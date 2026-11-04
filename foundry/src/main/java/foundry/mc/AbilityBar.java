@@ -93,12 +93,19 @@ public final class AbilityBar {
         FLASH.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
     }
 
+    /** True while this player's bar has something to say: a recent press or a ready ping. A hint waits for it. */
+    static boolean busy(UUID player, long now) {
+        return now < SHOW_UNTIL.getOrDefault(player, Long.MIN_VALUE) || FLASH.containsKey(player);
+    }
+
     /** Sends the line when it should show: the weapon in hand, and something recharging or a recent press. */
     private static void render(ServerPlayer player) {
         UUID id = player.getUUID();
         long now = now(player);
         if (Charging.casting(id) || player.isUsingItem()) return;
         ReadyFlash flash = FLASH.get(id);
+        // a hint owns the bar for a moment; only a ready ping may speak over it
+        if (flash == null && Hints.holding(id, now)) return;
         if (flash != null && now >= flash.until()) {
             FLASH.remove(id);
             flash = null;
@@ -164,7 +171,8 @@ public final class AbilityBar {
         play(player, sound, 0.4F, 0.7F);
     }
 
-    private static void play(ServerPlayer player, Holder<SoundEvent> sound, float volume, float pitch) {
+    /** Plays a sound to this player alone. */
+    static void play(ServerPlayer player, Holder<SoundEvent> sound, float volume, float pitch) {
         if (player.connection == null) return;
         player.connection.send(new ClientboundSoundPacket(sound, SoundSource.PLAYERS, player.getX(), player.getY(), player.getZ(),
                 volume, pitch, player.getRandom().nextLong()));

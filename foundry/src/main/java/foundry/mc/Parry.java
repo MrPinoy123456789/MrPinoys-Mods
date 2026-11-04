@@ -93,6 +93,7 @@ public final class Parry {
             var def = FoundryMod.loaded().items().get(foundry.core.Ident.parse(a.window().contentId()));
             if (def == null) continue;
             LivingEntity attacker = a.attacker() != null && a.attacker().isAlive() ? a.attacker() : null;
+            Hints.learn(player, foundry.core.HintBook.OATHBLADE);
             MechanicHost.parried(a.window().contentId(), def.mechanics(), a.window().index(), a.window().refundTicks(),
                     player, attacker);
         }

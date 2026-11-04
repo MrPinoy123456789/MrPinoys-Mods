@@ -58,6 +58,7 @@ public final class Quickdraw {
             player.sendSystemMessage(Component.literal("No room to draw here"), true);
             return 0;
         }
+        Hints.learn(player, foundry.core.HintBook.OATHBLADE);
         double range = foundry.core.Iai.reach(charge, action.decimalParam("min_range", action.decimalParam("range", 8)),
                 action.decimalParam("range", 8));
         float amount = (float) foundry.core.Iai.damage(charge, action.decimalParam("amount", 4),

@@ -66,6 +66,7 @@ public final class SwimDash {
 
     /** Throws the player the way they look and tells their client, with bubbles and a splash; public so a test can drive it. */
     public static void dash(ServerPlayer player) {
+        Hints.learn(player, foundry.core.HintBook.SWIM_DASH);
         Vec3 look = player.getLookAngle();
         player.setDeltaMovement(look.scale(SPEED));
         player.syncVelocity = true;

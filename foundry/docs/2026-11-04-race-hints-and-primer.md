@@ -1,6 +1,6 @@
 # Race hints and the Primer book
 
-Status: approved design, not built. Owner decision 2026-11-04.
+Status: approved 2026-11-04; the Foundry side is built on feature/hints-and-primer (HintBook, Primer, Hints, HintsGameTest). The Charter side is not.
 
 Companion spec: `charter/docs/2026-11-04-world-hints-and-primer-tab.md` holds
 the kingdom side. The two mods share a pattern and a player-facing idea, and

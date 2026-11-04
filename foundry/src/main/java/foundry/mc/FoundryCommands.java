@@ -33,6 +33,27 @@ final class FoundryCommands {
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(ctx -> worn(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("reload").executes(ctx -> reload(ctx.getSource())))
+                        .then(Commands.literal("hints")
+                                .then(Commands.literal("reset")
+                                        .then(Commands.argument("player", EntityArgument.player())
+                                                .executes(ctx -> hintsReset(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), null))
+                                                .then(Commands.argument("hint", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                                foundry.core.HintBook.LINES.keySet().stream().sorted().toList(), builder))
+                                                        .executes(ctx -> hintsReset(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"),
+                                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "hint"))))))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> hints(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                        .then(Commands.literal("primer")
+                                .executes(ctx -> primer(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                                .then(Commands.literal("lectern")
+                                        .then(Commands.argument("race", com.mojang.brigadier.arguments.StringArgumentType.string())
+                                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                                        Hints.races().keySet().stream().sorted().toList(), builder))
+                                                .executes(ctx -> lectern(ctx.getSource(),
+                                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "race")))))
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> primer(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
                         .then(Commands.literal("pack").then(Commands.literal("status")
                                 .executes(ctx -> packStatus(ctx.getSource())))
                                 .then(Commands.literal("build")
@@ -55,6 +76,46 @@ final class FoundryCommands {
                                                                 EntityArgument.getPlayer(ctx, "target"),
                                                                 IdentifierArgument.getId(ctx, "id").toString(),
                                                                 IntegerArgumentType.getInteger(ctx, "count")))))))));
+    }
+
+    /** A player's hint marks: which are learned, which were shown and how often. */
+    private static int hints(CommandSourceStack src, ServerPlayer player) {
+        src.sendSuccess(() -> Component.literal("Foundry hints for " + player.getGameProfile().name() + ":"), false);
+        for (String line : Hints.describe(player.getUUID())) src.sendSuccess(() -> Component.literal("  " + line), false);
+        return 1;
+    }
+
+    /** Forgets a player's hints (one, or all), so their first hour can be watched again. */
+    private static int hintsReset(CommandSourceStack src, ServerPlayer player, String hint) {
+        Hints.reset(player, hint);
+        src.sendSuccess(() -> Component.literal("Foundry: " + (hint == null ? "every hint" : hint) + " forgotten for "
+                + player.getGameProfile().name() + "."), true);
+        return 1;
+    }
+
+    /** Hands a player their Primer (rebuilt in place when they carry one). */
+    private static int primer(CommandSourceStack src, ServerPlayer player) {
+        String node = RaceTraitsRuntime.nodeOf(player.getUUID());
+        if (node == null) {
+            src.sendFailure(Component.literal("Foundry: " + player.getGameProfile().name() + " has no race yet, so no Primer."));
+            return 0;
+        }
+        Hints.give(player, node);
+        src.sendSuccess(() -> Component.literal("Foundry: Primer handed to " + player.getGameProfile().name() + "."), true);
+        return 1;
+    }
+
+    /** Gives the operator the lectern book for a race, to place in a keep hall. */
+    private static int lectern(CommandSourceStack src, String race) {
+        ServerPlayer op = src.getPlayer();
+        if (op == null) {
+            src.sendFailure(Component.literal("Foundry: run this as a player; the book goes in your hand."));
+            return 0;
+        }
+        ItemStack book = Hints.lecternBook(race);
+        if (!op.getInventory().add(book)) op.spawnAtLocation(op.level(), book);
+        src.sendSuccess(() -> Component.literal("Foundry: lectern book for " + race + " given. Put it on a lectern in the keep hall."), true);
+        return 1;
     }
 
     /** Debug: each player's worn trinkets and the displays drawn for them, with who is receiving them. */

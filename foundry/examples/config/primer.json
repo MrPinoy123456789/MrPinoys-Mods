@@ -1,0 +1,33 @@
+{
+  "_comment": "The Primer's words per race node (Foundry). Each field is optional and replaces the built in one: people, kingdom, direction (which way the keep lies from spawn, blank for unknown), stride (the movement control in one line), never (the one thing the sense never finds), promise (the last line of page one).",
+  "race:azrak": {
+    "people": "Dwarves",
+    "kingdom": "Azrak",
+    "direction": ""
+  },
+  "race:aurelia": {
+    "people": "Humans",
+    "kingdom": "Aurelia",
+    "direction": ""
+  },
+  "race:faeloria": {
+    "people": "Fae",
+    "kingdom": "Faeloria",
+    "direction": ""
+  },
+  "race:azurius": {
+    "people": "Merfolk",
+    "kingdom": "Azurius",
+    "direction": ""
+  },
+  "race:everdelle": {
+    "people": "Fairies",
+    "kingdom": "Everdelle",
+    "direction": ""
+  },
+  "race:mossbeard_s_muddle": {
+    "people": "Muddlefolk",
+    "kingdom": "Mossbeard's Muddle",
+    "direction": ""
+  }
+}

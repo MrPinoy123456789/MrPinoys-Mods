@@ -51,6 +51,7 @@ public final class HumanSlide {
 
     /** Slides the player forward the way they face and tells their client, with dust and a scrape; public so a test can drive it. */
     public static void slide(ServerPlayer player, RaceTraits.Slide slide) {
+        Hints.learn(player, foundry.core.HintBook.SLIDE);
         double[] push = CrouchSlide.push(player.getYRot(), slide.speed());
         Vec3 v = player.getDeltaMovement();
         player.setDeltaMovement(push[0], Math.max(0, v.y), push[1]);

@@ -159,8 +159,12 @@ public final class FoundryMod implements ModInitializer {
         Gate.register();
         Bonuses.register();
         Parry.register();
+        Hints.register();
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-            if (entity instanceof net.minecraft.server.level.ServerPlayer player && taken > 0 && !blocked) DoubleJump.hurt(player, source);
+            if (entity instanceof net.minecraft.server.level.ServerPlayer player && taken > 0 && !blocked) {
+                DoubleJump.hurt(player, source);
+                Hints.hurt(player);
+            }
         });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             Swings.tick(server);
@@ -180,6 +184,7 @@ public final class FoundryMod implements ModInitializer {
             RecipeUnlocks.tick(server);
             RaceTraitsRuntime.tick(server);
             FairyFlight.tick(server);
+            Hints.tick(server);
             BedrockLooks.tick(server);
             if (WornItems.trinkets() && server.getTickCount() % WornDisplays.SCAN_EVERY == 0) {
                 // Trinkets are locked away for now: anything still in a trinket slot is cleared (the race looks and
@@ -206,13 +211,15 @@ public final class FoundryMod implements ModInitializer {
             HumanSlide.clear();
             RaceTraitsRuntime.clear();
             FairyFlight.clear();
+            Hints.clear();
             BedrockLooks.clear();
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
                 { Charging.forget(handler.getPlayer().getUUID()); Parry.forget(handler.getPlayer().getUUID()); Quickdraw.forget(handler.getPlayer().getUUID()); AbilityBar.forget(handler.getPlayer().getUUID()); Wings.forget(handler.getPlayer().getUUID());
                   DoubleJump.forget(handler.getPlayer().getUUID()); SwimDash.forget(handler.getPlayer().getUUID()); HumanSlide.forget(handler.getPlayer().getUUID());
                   BedrockLooks.forget(handler.getPlayer().getUUID());
-                  RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID()); });
+                  RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID());
+                  Hints.forget(handler.getPlayer().getUUID()); });
         PackBuilds.markBaseline();
         LOG.info("Foundry: {} items registered, {} problems", FoundryItems.all().size(), set.problems().size());
     }
