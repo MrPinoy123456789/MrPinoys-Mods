@@ -383,6 +383,18 @@ public final class Knobs {
     public int siegeLogRetentionDays = 30;
     public int simStepTicks = 100;
 
+    // ---- world hints (docs/2026-11-04-world-hints-and-primer-tab.md) ----
+    /**
+     * The block id of a wild lodestone (Pocket Dungeons' entrance), for the hint that says what one is when a player
+     * first comes near. Blank turns that hint off. A keep's own Nexus lodestone is never counted, whatever the id.
+     */
+    public String wildLodestoneBlock = "";
+    /**
+     * The item id of a Gold Sovereign coin (Charter Currency's), for the hint that says what one is when a treasury first
+     * pays a player, and for noticing the first one spent. Blank turns that hint off.
+     */
+    public String sovereignItem = "";
+
     // ---- the Chronicle in the world (M13) ----
     /** Whether books also tell admin events, with the clerk's voice (PLAN.md section 3). Off keeps test scenarios out of the story. */
     public boolean chronicleShowAdmin = false;

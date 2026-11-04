@@ -155,6 +155,7 @@ public final class CharterServer {
         give(player);
         charter.mc.book.BookMod.onJoin(player);
         charter.mc.map.MapSync.join(player);
+        charter.mc.hints.Hints.joined(player);
     }
 
     /** Hands over whatever the treasury owes this player; what does not fit stays owed. */
@@ -201,7 +202,11 @@ public final class CharterServer {
         public boolean payOut(OrgId org, PlayerId to, long marks) {
             if (server == null) return false;
             String name = runtime.state.knownPlayer(to).map(p -> p.name).orElse("");
-            return Treasury.payOut(server, org, to, name, marks, online(to));
+            boolean paid = Treasury.payOut(server, org, to, name, marks, online(to));
+            // The first coin a treasury pays a player is where the Sovereign hint belongs.
+            ServerPlayer p = paid ? server.getPlayerList().getPlayer(to.value()) : null;
+            if (p != null) charter.mc.hints.Hints.paid(p);
+            return paid;
         }
 
         @Override
@@ -230,6 +235,12 @@ public final class CharterServer {
             // A quiet confirmation, not a fanfare (docs/DESIGN.md §4.8: volume 0.15 to 0.4).
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL,
                     net.minecraft.sounds.SoundSource.MASTER, p.getX(), p.getY(), p.getZ(), 0.3F, 1.0F, p.getRandom().nextLong()));
+        }
+
+        @Override
+        public void hint(PlayerId player, String text) {
+            ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(player.value());
+            if (p != null) p.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.GOLD), true);
         }
 
         @Override

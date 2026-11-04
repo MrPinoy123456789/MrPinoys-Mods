@@ -32,6 +32,7 @@ public final class FabricSuite {
         TerminalBookTest.run();
         MapSyncTest.run();
         LedgerGrantsTest.run();
+        HintBookTest.run();
 
         System.out.println("fabric: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {

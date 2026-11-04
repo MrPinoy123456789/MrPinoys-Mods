@@ -1,6 +1,6 @@
 # World hints and the Primer tab
 
-Status: approved design, not built. Owner decision 2026-11-04.
+Status: approved 2026-11-04; the Charter side is built on feature/charter-world-hints (HintBook in charter.gov, charter.mc.hints: Hints, HintStore, PrimerPage, PrimerLecterns, HintCommands; HintBookTest, HintsGameTest). Lines over the 60 character cap were trimmed to fit it (death, Sovereign, outpost, war, Chronicle, and the keep line drops "This is"). The Foundry side is on feature/hints-and-primer.
 
 Companion spec: `foundry/docs/2026-11-04-race-hints-and-primer.md` holds the
 race side and the five laws every hint obeys. Read it first. The two mods share

@@ -138,6 +138,18 @@ public final class MemberPages {
             }
         };
         String offices = v.yourOffices().isEmpty() ? Text.get("book.home.no_office") : String.join(", ", v.yourOffices());
+        List<BookButton> buttons = homeButtons(player);
+        // The Primer sits on Home while there is room, else under More.
+        if (primerOnHome(player)) buttons.add(charter.mc.hints.PrimerPage.button(player, MemberPages::home));
+        buttons.add(go(player, Text.get("book.button.more"), p -> MorePages.page(p, null)).icon(BookIcons.MORE));
+        net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component.literal(
+                Text.get("book.home.form", "form", form, "offices", offices)).withStyle(net.minecraft.ChatFormatting.GOLD);
+        BookDialogs.show(player, BookDialogs.list(Text.get("book.home.title", "org", v.orgName()),
+                lines(notice, List.of(line)), buttons, BookDialogs.close()));
+    }
+
+    /** Every button of a member's Home before the Primer and More: travel, needs, the leader's desk, stand and faction as the layout allows. */
+    private static List<BookButton> homeButtons(ServerPlayer player) {
         // Travel comes first: it is what players reach for most, and Bedrock players cannot type /home or /keep.
         List<BookButton> buttons = new ArrayList<>(TravelButtons.of(player, true, MemberPages::home));
         int needs = Needs.count(player);
@@ -148,11 +160,12 @@ public final class MemberPages {
         Layout layout = layout(buttons.size() + 1);
         if (layout.standOnHome()) buttons.add(go(player, Text.get("book.button.stand"), p -> StandPages.page(p, null)).icon(BookIcons.STAND));
         if (layout.factionOnHome()) buttons.add(go(player, Text.get("book.button.faction"), p -> faction(p, null)).icon(BookIcons.FACTION));
-        buttons.add(go(player, Text.get("book.button.more"), p -> MorePages.page(p, null)).icon(BookIcons.MORE));
-        net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component.literal(
-                Text.get("book.home.form", "form", form, "offices", offices)).withStyle(net.minecraft.ChatFormatting.GOLD);
-        BookDialogs.show(player, BookDialogs.list(Text.get("book.home.title", "org", v.orgName()),
-                lines(notice, List.of(line)), buttons, BookDialogs.close()));
+        return buttons;
+    }
+
+    /** Whether a member's Home has room for the Primer button (else it is under More). */
+    static boolean primerOnHome(ServerPlayer player) {
+        return homeButtons(player).size() + 1 < BookScreen.MAX_BUTTONS;
     }
 
     /** "Bargains, Bloodmoons, Ragnarok and Eclipse". */
@@ -531,6 +544,8 @@ public final class MemberPages {
         if (!member(player)) return;
         CharterRuntime rt = rt();
         OrgId org = view(player).orElseThrow().org();
+        // Opening the Chronicle is how the Chronicle hint is learned, and it writes the Primer's Chronicle section.
+        charter.mc.hints.Hints.learn(player, charter.gov.HintBook.CHRONICLE);
         ChronicleBooks.Volume volume = ChronicleBooks.faction(rt.state, Chronicles.templates(), rt.knobs.chronicleShowAdmin, org, 1);
         BookReading.open(player, Chronicles.book(volume, "org:" + org.value()));
     }
@@ -538,6 +553,7 @@ public final class MemberPages {
     /** For the Realm Chronicle button on the newcomer pages. */
     static void realmChronicle(ServerPlayer player) {
         CharterRuntime rt = rt();
+        charter.mc.hints.Hints.learn(player, charter.gov.HintBook.CHRONICLE);
         ChronicleBooks.Volume volume = ChronicleBooks.realm(rt.state, Chronicles.templates(), rt.knobs.chronicleShowAdmin, 1);
         BookReading.open(player, Chronicles.book(volume, "realm"));
     }

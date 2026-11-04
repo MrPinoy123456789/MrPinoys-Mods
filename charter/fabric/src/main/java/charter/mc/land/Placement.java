@@ -110,18 +110,25 @@ public final class Placement {
         ChunkKey chunk = chunkOf(level, pos);
         String problem = run(rt, player, new PlaceNexus(org.get(), chunk));
         if (problem != null) return problem;
-        recordNexus(rt, level, pos, chunk);
+        recordNexus(rt, level, pos, chunk, new PlayerId(player.getUUID()));
         player.sendSystemMessage(Component.literal(Text.get("land.nexus_placed", "org", rt.describe.org(org.get()))).withStyle(ChatFormatting.GREEN));
         return null;
     }
 
     /** Remembers the block of the nexus of the keep just raised on this chunk (shared with founding). */
     public static void recordNexus(CharterRuntime rt, Level level, BlockPos pos, ChunkKey chunk) {
+        recordNexus(rt, level, pos, chunk, null);
+    }
+
+    /** As above, naming who placed it: a mixed kingdom's Primer lectern takes the placer's race. */
+    public static void recordNexus(CharterRuntime rt, Level level, BlockPos pos, ChunkKey chunk, PlayerId placer) {
         Core core = rt.state.claimAt(chunk).flatMap(c -> rt.state.core(c.core())).orElseThrow();
         Fixtures.of(rt.state).add(new Fixtures.Fixture(Fixtures.Kind.NEXUS, Protection.dimension(level),
                 pos.getX(), pos.getY(), pos.getZ(), core.id));
         // A founded or moved keep gets a lectern terminal beside its Nexus (the keepTerminals knob).
         if (core.isKeep()) charter.mc.terminal.Terminals.placeBeside(rt, level, pos, core.id);
+        // And a Primer lectern on another side, holding the race book Foundry hands out.
+        if (core.isKeep()) charter.mc.hints.PrimerLecterns.placeBeside(rt, level, pos, core.id, placer);
     }
 
     private static String plantCamp(ServerPlayer player, Level level, BlockPos pos) {
@@ -208,6 +215,11 @@ public final class Placement {
                 rt.engine.run(new Actor.System(), new LoseCore(core.id));
                 player.sendSystemMessage(Component.literal(Text.get("land.camp_cut_down")).withStyle(ChatFormatting.YELLOW));
                 return true;
+            }
+            case PRIMER_LECTERN -> {
+                // Protected like the Nexus: nobody breaks it, the keep's own members included.
+                charter.mc.hints.PrimerLecterns.refuseBreak(player);
+                return false;
             }
             case CAMPFIRE -> {
                 if (core.phase() == CampPhase.RAISING) {

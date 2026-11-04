@@ -64,6 +64,8 @@ public final class CharterMod implements ModInitializer {
         charter.mc.terminal.Terminals.register();
         // The kingdom map for Xaero's maps, sent only to players who run the Charter Maps client mod.
         charter.mc.map.MapSync.register();
+        // World hints (one action bar line the first time a mechanic applies), the Primer page and the keep lecterns.
+        charter.mc.hints.HintsMod.register();
 
         LOG.info("Charter initialised (server-side only), time scale {}", knobs.timeScale);
     }

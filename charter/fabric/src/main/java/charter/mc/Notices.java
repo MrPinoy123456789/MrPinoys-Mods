@@ -50,6 +50,14 @@ public final class Notices {
         default void alert(PlayerId player, String text) {
             send(player, text);
         }
+
+        /**
+         * A world hint (docs/2026-11-04-world-hints-and-primer-tab.md): one short line on the action bar, for a player
+         * who is online. A hint is never mailed; by default it is a plain message.
+         */
+        default void hint(PlayerId player, String text) {
+            send(player, text);
+        }
     }
 
     private final CharterState state;
@@ -62,6 +70,11 @@ public final class Notices {
         this.mail = mail;
         this.describe = describe;
         this.messenger = messenger;
+    }
+
+    /** A world hint for a player who is online now; nothing happens for one who is away (a hint is never mailed). */
+    public void hint(PlayerId player, String text) {
+        if (player != null && messenger.online(player)) messenger.hint(player, text);
     }
 
     /** History listener. */

@@ -86,6 +86,11 @@ public final class NewcomerPages {
         return homeButtons(player).size() < BookScreen.MAX_BUTTONS;
     }
 
+    /** Whether the newcomer Home shows the Primer button (else it is under More). */
+    static boolean primerOnHome(ServerPlayer player) {
+        return homeButtons(player).stream().anyMatch(b -> b.label().equals(Text.get("book.button.primer")));
+    }
+
     /** Every button of the newcomer Home but the new book one, More last. */
     private static List<BookButton> homeButtons(ServerPlayer player) {
         CharterRuntime rt = rt();
@@ -102,6 +107,8 @@ public final class NewcomerPages {
         buttons.add(go(player, Text.get("book.button.merc"), p -> mercenary(p, null)).icon(BookIcons.WAR));
         // While the operators set the kingdoms, there is no founding to walk a newcomer through.
         if (rt.knobs.playerFounding) buttons.add(go(player, Text.get("book.button.found"), p -> found(p, null)).icon(BookIcons.KEEP));
+        // The Primer: where a newcomer reads what they have found out so far.
+        if (buttons.size() + 1 < BookScreen.MAX_BUTTONS) buttons.add(charter.mc.hints.PrimerPage.button(player, NewcomerPages::home));
         buttons.add(go(player, Text.get("book.button.more"), p -> more(p, null)).icon(BookIcons.MORE));
         return buttons;
     }
