@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -58,6 +59,10 @@ public final class FortuneMod implements ModInitializer {
             FortuneService service = Fortune.service();
             if (service != null) service.onJoin(handler.getPlayer());
         });
+
+        // Breaking a machine: an operator picks it up as the item, anyone else is refused.
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
+                !(player instanceof ServerPlayer sp) || level.isClientSide() || MachineItem.beforeBreak(level, sp, pos, state));
 
         // A right-click on a Fortune Machine opens the machine. Sneaking with something in hand builds against it as
         // vanilla does. Both hands of the click are answered, so the off hand never places a block into it. The

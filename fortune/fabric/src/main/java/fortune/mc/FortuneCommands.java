@@ -55,7 +55,7 @@ final class FortuneCommands {
                 .then(Commands.literal("admin").requires(admin())
                         .then(Commands.literal("machine")
                                 .then(Commands.literal("here").executes(FortuneCommands::machineHere))
-                                .then(Commands.literal("add").executes(FortuneCommands::machineAdd))
+                                .then(Commands.literal("add").executes(FortuneCommands::machineGive))
                                 .then(Commands.literal("remove").executes(FortuneCommands::machineRemove))
                                 .then(Commands.literal("list").executes(FortuneCommands::machineList))
                                 .then(Commands.literal("keeps").executes(ctx -> {
@@ -76,14 +76,16 @@ final class FortuneCommands {
 
     /** {@code fortune:admin} through the Fabric permission API, or operator level 2 where that cannot be asked. */
     private static Predicate<CommandSourceStack> admin() {
-        Predicate<CommandSourceStack> op = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
-        return source -> {
-            try {
-                return ((PermissionContextOwner) (Object) source).checkPermission(ADMIN, PermissionLevel.GAMEMASTERS);
-            } catch (ClassCastException e) {
-                return op.test(source);
-            }
-        };
+        return FortuneCommands::isAdmin;
+    }
+
+    /** True for a source holding {@code fortune:admin}, or operator level 2 where the permission API cannot be asked. */
+    static boolean isAdmin(CommandSourceStack source) {
+        try {
+            return ((PermissionContextOwner) (Object) source).checkPermission(ADMIN, PermissionLevel.GAMEMASTERS);
+        } catch (ClassCastException e) {
+            return Commands.<CommandSourceStack>hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+        }
     }
 
     private static FortuneService service(CommandContext<CommandSourceStack> ctx) {
@@ -134,20 +136,14 @@ final class FortuneCommands {
         return 1;
     }
 
-    private static int machineAdd(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    /** Gives the operator a Fortune Machine item; placing it sets the machine up where it lands. */
+    private static int machineGive(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        FortuneService service = service(ctx);
-        if (service == null) return 0;
-        BlockPos at = lookedAt(player);
-        if (at == null) {
-            ctx.getSource().sendFailure(Messages.bad("Look at a block within 8 blocks."));
+        if (!player.getInventory().add(MachineItem.create())) {
+            ctx.getSource().sendFailure(Messages.bad("Your inventory is full. Make room and try again."));
             return 0;
         }
-        if (!service.machines().add(player.level(), at)) {
-            ctx.getSource().sendFailure(Messages.bad("That block is already a Fortune Machine."));
-            return 0;
-        }
-        ctx.getSource().sendSuccess(() -> Messages.good("The block at " + text(at) + " is now a Fortune Machine."), true);
+        ctx.getSource().sendSuccess(() -> Messages.good("Here is a Fortune Machine. Place it where people gather."), true);
         return 1;
     }
 
