@@ -179,6 +179,10 @@ public final class CoreBlocks {
             if (p.suspendedUntil > 0) o.addProperty("suspendedUntil", p.suspendedUntil);
             if (p.suspendedFrom != null) o.add("suspendedFrom", gson.toJsonTree(p.suspendedFrom));
             if (p.ledgerUntil > 0) o.addProperty("ledgerUntil", p.ledgerUntil);
+            if (p.firstSeen > 0) o.addProperty("firstSeen", p.firstSeen);
+            if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
+            if (p.formerKingdom != null) o.add("formerKingdom", gson.toJsonTree(p.formerKingdom));
+            if (p.honour > 0) o.addProperty("honour", p.honour);
             players.add(o);
         }
         JsonObject root = new JsonObject();
@@ -199,6 +203,10 @@ public final class CoreBlocks {
             p.suspendedUntil = num(o, "suspendedUntil");
             p.suspendedFrom = get(o, "suspendedFrom", OrgId.class, gson);
             p.ledgerUntil = num(o, "ledgerUntil");
+            p.firstSeen = num(o, "firstSeen");
+            p.mercSince = num(o, "mercSince");
+            p.formerKingdom = get(o, "formerKingdom", OrgId.class, gson);
+            p.honour = num(o, "honour");
         }
     }
 

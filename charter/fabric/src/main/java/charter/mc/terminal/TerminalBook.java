@@ -41,6 +41,16 @@ public final class TerminalBook {
     }
 
     private final Map<Spot, Terminal> terminals = new LinkedHashMap<>();
+    private final String fileName;
+
+    public TerminalBook() {
+        this(FILE_NAME);
+    }
+
+    /** A book of the same kind in a file of its own (the Guild's boards). */
+    public TerminalBook(String fileName) {
+        this.fileName = fileName;
+    }
 
     public boolean isEmpty() {
         return terminals.isEmpty();
@@ -100,7 +110,7 @@ public final class TerminalBook {
     /** Reads the file over what is held. A bad entry is skipped; a file that cannot be read leaves no terminals and is left alone. */
     public void load(Path dir, Consumer<String> warn) {
         terminals.clear();
-        Path file = dir.resolve(FILE_NAME);
+        Path file = dir.resolve(fileName);
         if (!Files.exists(file)) return;
         try {
             JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
@@ -134,10 +144,10 @@ public final class TerminalBook {
         }
         JsonObject root = new JsonObject();
         root.add("terminals", list);
-        Path file = dir.resolve(FILE_NAME);
+        Path file = dir.resolve(fileName);
         try {
             Files.createDirectories(dir);
-            Path tmp = dir.resolve(FILE_NAME + ".tmp");
+            Path tmp = dir.resolve(fileName + ".tmp");
             Files.writeString(tmp, GSON.toJson(root) + "\n", StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {

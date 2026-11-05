@@ -52,6 +52,9 @@ public final class Guard {
         });
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (!(player instanceof ServerPlayer) || !CharterServer.running()) return InteractionResult.PASS;
+            // A Guild board opens for everyone too, for the same reason: it stands in the spawn.
+            InteractionResult guildBoard = charter.mc.guild.GuildBoards.useBlock((ServerPlayer) player, level, hand, hit);
+            if (guildBoard != null) return guildBoard;
             // A Charter terminal opens the menu for everyone, ahead of every rule below (drifters and the spawn included).
             InteractionResult terminal = charter.mc.terminal.Terminals.useBlock((ServerPlayer) player, level, hand, hit);
             if (terminal != null) return terminal;

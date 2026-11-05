@@ -97,7 +97,7 @@ public final class NewcomerPages {
         String line = asked.isPresent() ? Text.get("book.newcomer.waiting", "org", rt.describe.org(asked.get().org()))
                 : Text.get("book.newcomer.line");
         Optional<OrgId> race = rt.state.raceOf(me(player));
-        if (race.isPresent()) line += " " + Text.get("book.merc.status", "race", rt.state.raceLabel(race.get()));
+        if (race.isPresent()) line += " " + Text.get("book.merc.status", "race", rt.state.raceLabel(race.get())) + GuildPages.honourLine(me(player));
         body.add(BookDialogs.text(line));
         List<BookButton> buttons = homeButtons(player);
         // A copy of the book to carry, just before More, when Home has room; otherwise it waits under More.
@@ -155,7 +155,7 @@ public final class NewcomerPages {
         List<net.minecraft.network.chat.Component> body = new ArrayList<>();
         body.add(BookDialogs.text(Text.get("book.merc.intro")));
         body.add(BookDialogs.text(Text.get("book.merc.rules")));
-        if (current.isPresent()) body.add(BookDialogs.text(Text.get("book.merc.status", "race", rt.state.raceLabel(current.get()))));
+        if (current.isPresent()) body.add(BookDialogs.text(Text.get("book.merc.status", "race", rt.state.raceLabel(current.get())) + GuildPages.honourLine(me(player))));
         List<BookButton> buttons = new ArrayList<>();
         // Someone who already has a race can be a mercenary of it; someone with none chooses from the ordinary kingdoms.
         List<Organization> offered = current.isPresent() ? rt.state.org(current.get()).stream().toList()

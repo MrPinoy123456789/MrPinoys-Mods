@@ -103,6 +103,7 @@ public final class SiegeSim {
         raiseCamps(wall, now, events);
         upkeepPass(rules, dt / (double) Durations.HOUR, wall, now, events);
         warPass(rules, dt, wall, now, events);
+        events.addAll(charter.guild.Guild.pass(state, knobs, wall, now));
 
         spoilPass(rules, dt / (double) Durations.HOUR);
         timers(rules, wall, now, events);
@@ -216,9 +217,15 @@ public final class SiegeSim {
             if (!goal.opened) continue;
             // A defender anywhere in the outpost resets the hold. With none, enough attackers in the banner chunk add to
             // it; fewer than warMinAttackers leave it unattended, and unattended progress halves every siege hour.
-            if (warInputs.defenders(outpost) > 0) goal.progress = 0;
-            else if (warInputs.attackers(goal, outpost) >= Math.max(1, knobs.warMinAttackers)) goal.progress += dt;
-            else goal.progress = decayed(goal.progress, dt);
+            if (warInputs.defenders(outpost) > 0) {
+                goal.progress = 0;
+                charter.guild.Guild.holdBroken(state, goal);
+            } else if (warInputs.attackers(goal, outpost) >= Math.max(1, knobs.warMinAttackers)) {
+                goal.progress += dt;
+                charter.guild.Guild.held(state, goal, warInputs.contracted(goal, outpost), dt);
+            } else {
+                goal.progress = decayed(goal.progress, dt);
+            }
             if (goal.progress >= Durations.minutes(knobs.outpostCaptureMinutes)) capture(rules, goal, outpost, wall, now, events);
         }
     }
@@ -256,6 +263,8 @@ public final class SiegeSim {
             goal.stakeMarks = 0;
         }
         events.add(new SiegeEvents.OutpostCaptured(wall, now, goal.id, goal.attacker, goal.defender, goal.outpost, outpost.center, 0, deposit));
+        // While the goal still stands: mercenaries on a contract of this war are paid for the capture they stood in.
+        events.addAll(charter.guild.Guild.captured(state, knobs, goal, wall));
         for (var claim : List.copyOf(state.claimsOf(outpost.owner))) {
             if (goal.outpost.equals(claim.core())) state.removeClaim(claim.id);
         }

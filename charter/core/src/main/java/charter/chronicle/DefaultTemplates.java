@@ -201,6 +201,24 @@ public final class DefaultTemplates {
         // A player's own deposit is their business. An empty template keeps an event out of the books.
         t.put("ContractEvents.VaultDeposited", "", "", QUIET);
 
+        // ---- the Mercenary Guild (GuildEvents): every coin that moves is told, in Sovereigns ----
+        t.put("GuildEvents.ContractPosted", "On {when}, {kingdom} posted a contract at the Mercenary Guild: {marks#coin} for {slots#sellsword} against {target}. Coin up front, loyalty extra.",
+                "{kingdom} is hiring against {target}: {marks#coin} on the board at the Mercenary Guild.", REALM);
+        t.put("GuildEvents.ContractAccepted", "On {when}, {mercenary} signed on with {kingdom} against {target}, for coin and a clear conscience, in that order.",
+                "{mercenary} took the coin of {kingdom} against {target}.", KINGDOM);
+        t.put("GuildEvents.ContractPaid", "On {when}, {kingdom} paid {mercenary} {marks#coin} for {result}.",
+                "{mercenary} earned {marks#coin} from {kingdom} for {result}.", KINGDOM);
+        t.put("GuildEvents.ContractHonoured", "On {when}, {mercenary} did all that {kingdom} paid for and now holds {honour} Honour. A sellsword with a reputation!",
+                "{mercenary} honoured a contract for {kingdom}: {honour} Honour.", KINGDOM);
+        t.put("GuildEvents.ContractForfeited", "On {when}, {mercenary} joined {kingdom} partway through a contract and forfeited the rest of the pay, {marks#coin}.",
+                "{mercenary} joined {kingdom} and forfeited {marks#coin}.", KINGDOM);
+        t.put("GuildEvents.ContractLeft", "On {when}, {mercenary} walked out on a contract for {kingdom} and joined {joined}.",
+                "{mercenary} left a contract for {kingdom} to join {joined}.", KINGDOM);
+        t.put("GuildEvents.ContractCancelled", "On {when}, {kingdom} took its contract against {target} off the board.",
+                "{kingdom} took its contract against {target} off the board.", KINGDOM);
+        t.put("GuildEvents.ContractRefunded", "On {when}, {marks#coin} of a contract went back to the treasury of {kingdom}: {why}.",
+                "{marks#coin} went back to {kingdom}: {why}.", KINGDOM);
+
         // ---- ranks (RankEvents) ----
         t.put("RankEvents.RankAdded", "On {when}, {org} made a new rank: {name}.",
                 "{org} has a new rank: {name}.", KINGDOM);

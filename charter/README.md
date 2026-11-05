@@ -50,6 +50,14 @@ living things).
 Not protected on purpose: mob griefing (endermen, ravagers) follows the vanilla
 `mobGriefing` rule, and withers breaking blocks are a server rule problem.
 
+## The Mercenary Guild
+
+`charter.guild` holds hire contracts, an escrow ledger saved in the `guild` block, and the rules that verify a kill or a
+capture. It is off until `guildEnabled`. `docs/2026-11-05-mercenary-guild-phase-1.md` is the design;
+`docs/KINGDOM_SERVER.md` at the workspace root has the commands and knobs. `mc/book/GuildPages` is the board's screens and
+`mc/guild/GuildBoards` the board blocks and the kill hook. `SiegeSim` calls `Guild.held`, `Guild.captured` and `Guild.pass`
+from the war pass; `GuildTest` holds the rules and the escrow fuzz.
+
 ## Land in the world
 
 - A **nexus** is a lodestone item tagged `charter: nexus`; placing it runs

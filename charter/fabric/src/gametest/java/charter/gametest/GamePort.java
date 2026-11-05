@@ -11,6 +11,7 @@ import java.util.Map;
 final class GamePort implements PaymentPort {
 
     private final Map<String, Long> balances = new HashMap<>();
+    private final Map<java.util.UUID, Long> wallets = new HashMap<>();
 
     static GamePort of(CharterRuntime rt) {
         if (rt.state.payment instanceof GamePort port) return port;
@@ -21,6 +22,21 @@ final class GamePort implements PaymentPort {
 
     long marks(OrgId org) {
         return balance(org.toString());
+    }
+
+    long wallet(charter.id.PlayerId player) {
+        return wallets.getOrDefault(player.value(), 0L);
+    }
+
+    @Override
+    public boolean paysPlayers() {
+        return true;
+    }
+
+    @Override
+    public boolean creditPlayer(java.util.UUID player, long marks, String reason) {
+        wallets.merge(player, marks, Long::sum);
+        return true;
     }
 
     void drain(OrgId org) {

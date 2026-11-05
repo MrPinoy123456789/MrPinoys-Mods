@@ -31,4 +31,24 @@ public interface PaymentPort {
     default boolean chargePlayer(java.util.UUID player, long marks, String reason) {
         return false;
     }
+
+    /** True when {@link #creditPlayer} works. Charter refuses to hold a mercenary contract when it does not. */
+    default boolean paysPlayers() {
+        return false;
+    }
+
+    /**
+     * Adds marks to a player's own wallet, online or not. True only if they arrived: the Mercenary Guild keeps the coin in
+     * escrow and tries again on false. The default says there are no wallets.
+     */
+    default boolean creditPlayer(java.util.UUID player, long marks, String reason) {
+        return false;
+    }
+
+    /**
+     * Writes held balances to disk now. Charter calls it just before it saves an escrow change, so a crash cannot leave
+     * the two files disagreeing about where a contract's coin is for longer than the gap between the two writes.
+     */
+    default void flush() {
+    }
 }

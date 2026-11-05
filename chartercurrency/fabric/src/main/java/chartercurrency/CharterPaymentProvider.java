@@ -66,6 +66,31 @@ public final class CharterPaymentProvider implements PaymentProvider {
                             .put("from", "wallet").put("reason", reason));
             return ok;
         }
+
+        @Override
+        public boolean paysPlayers() {
+            return true;
+        }
+
+        /** Mercenary Guild pay: into the bank balance, so it reaches a player who is offline. */
+        @Override
+        public boolean creditPlayer(java.util.UUID player, long marks, String reason) {
+            Services s = Services.current;
+            if (s == null || player == null || marks <= 0) return false;
+            boolean ok = s.economy.deposit(player, s.coin(), marks).ok();
+            if (ok) s.log.tx("Charter credited " + marks + " Marks to the wallet of " + player + ": " + reason,
+                    Analytics.Event.of(Analytics.CHARTER_CREDIT).player(player, s.names.nameOf(player))
+                            .currency(Analytics.COIN).amount(marks)
+                            .balanceAfter(s.economy.getBalance(player, s.coin()))
+                            .put("to", "wallet").put("reason", reason));
+            return ok;
+        }
+
+        @Override
+        public void flush() {
+            Services s = Services.current;
+            if (s != null) s.flushMoney.run();
+        }
     };
 
     @Override
