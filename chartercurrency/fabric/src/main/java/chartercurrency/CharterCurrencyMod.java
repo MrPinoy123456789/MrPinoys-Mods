@@ -9,6 +9,7 @@ import chartercurrency.core.LeaderboardService;
 import chartercurrency.core.ManualKingdomSource;
 import chartercurrency.core.MintService;
 import chartercurrency.core.PlayerBook;
+import chartercurrency.core.Pledge;
 import chartercurrency.core.Treasury;
 import chartercurrency.core.ShopCatalog;
 import chartercurrency.core.ShopEntry;
@@ -84,7 +85,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         // always the UUID, so a rename moves the label and nothing else.
         LeaderboardService leaderboard = new LeaderboardService(economy, names::nameOf);
 
-        ShopConfig shopConfig = new ShopConfig(configDir, currencies);
+        ShopConfig shopConfig = new ShopConfig(configDir, currencies, settings);
         // The shop catalog itself is loaded on SERVER_STARTED, once registries exist.
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
                 Identifier.fromNamespaceAndPath(MOD_ID, "suite_items"),
@@ -143,6 +144,8 @@ public final class CharterCurrencyMod implements ModInitializer {
                 EarnConfigFile.loadEarn(configDir, EarnConfigFile.defaultsEarn()),
                 System::currentTimeMillis);
         services.catalog = EarnConfigFile.loadCatalog(configDir, EarnConfigFile.defaultsCatalog());
+        services.pledge = new Pledge(book, economy, treasury, services.valor(), System::currentTimeMillis,
+                () -> settings.pledgeWeeklyCap, () -> services.earn.config().probationDays());
         RenownCommands renownCommands = new RenownCommands(services, treasuryCommands);
         StatsCommands statsCommands = new StatsCommands(services, configDir, shopConfig, catalog);
 
@@ -157,6 +160,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             economyCommands.attach(services);
             economyCommands.register(dispatcher);
             renownCommands.register(dispatcher);
+            new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
             new ShopCommands(service, catalog, log, settings).register(dispatcher);
             new AdminCommands(service, currencies, names, log, catalog, shopConfig)

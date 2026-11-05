@@ -28,6 +28,7 @@ import java.util.Map;
  *                   marker -- a Spirit Stone is an echo shard with {@code custom_data}
  *                   on it, and naming {@code minecraft:echo_shard} alone would sell a
  *                   useless plain shard.
+ * @param details    what a listing does beyond handing over an item; never null
  */
 public record ShopEntry(
         String key,
@@ -36,7 +37,38 @@ public record ShopEntry(
         Map<Currency, Long> price,
         String category,
         boolean enabled,
-        String components) {
+        String components,
+        Details details) {
+
+    /**
+     * What a listing may carry beyond its item: everything a command listing needs, plus
+     * the plain words and the limits an item listing may use too. One component on the
+     * record, so a rebuild that names {@code details()} once keeps all of it.
+     *
+     * @param command      console command template, or null: see {@link ShopCommand}
+     * @param description  what the listing does, in plain words, shown in the tooltip
+     * @param name         the name shown for the listing, or null for the item's own
+     * @param icon         the item drawn for a listing with no item, or null for paper
+     * @param limitPerDay  how many one player may buy in a day; 0 is no limit
+     * @param limitPerWeek how many one player may buy in a week; 0 is no limit
+     */
+    public record Details(String command, String description, String name, String icon,
+                          int limitPerDay, int limitPerWeek) {
+
+        public static final Details NONE = new Details(null, null, null, null, 0, 0);
+
+        public boolean hasCommand() {
+            return command != null && !command.isBlank();
+        }
+
+        public boolean hasDescription() {
+            return description != null && !description.isBlank();
+        }
+
+        public boolean limited() {
+            return limitPerDay > 0 || limitPerWeek > 0;
+        }
+    }
 
     public ShopEntry {
         // NOT Map.copyOf. That returns a map whose iteration order is randomised per
@@ -45,6 +77,16 @@ public record ShopEntry(
         // rewritten in a different order every time an admin touched the shop.
         // LinkedHashMap keeps the order the owner wrote in shop.json.
         price = Collections.unmodifiableMap(new LinkedHashMap<>(price));
+        // Blank, never null: a command-only listing has no item, and the many readers of
+        // itemId() can all ask the same question of it.
+        if (itemId == null) itemId = "";
+        if (details == null) details = Details.NONE;
+    }
+
+    /** An entry with no extra details, as every entry was before command listings. */
+    public ShopEntry(String key, String itemId, int quantity, Map<Currency, Long> price,
+                     String category, boolean enabled, String components) {
+        this(key, itemId, quantity, price, category, enabled, components, Details.NONE);
     }
 
     /**
@@ -73,6 +115,54 @@ public record ShopEntry(
         return new ShopEntry(key, itemId, quantity, price, category, true, components);
     }
 
+    /** A listing that runs a console command and hands over no item. Its quantity is 1. */
+    public static ShopEntry command(String key, Map<Currency, Long> price, String category,
+                                    boolean enabled, Details details) {
+        return new ShopEntry(key, "", 1, price, category, enabled, null, details);
+    }
+
+    // ShopEntry is a record, so every edit is a new one. These name the field being changed
+    // and carry the rest, details included: a rebuild that dropped them would quietly turn
+    // a command listing into nothing at the first setprice.
+
+    public ShopEntry withKey(String newKey) {
+        return new ShopEntry(newKey, itemId, quantity, price, category, enabled, components, details);
+    }
+
+    public ShopEntry withItem(String newItemId, String newComponents) {
+        return new ShopEntry(key, newItemId, quantity, price, category, enabled, newComponents, details);
+    }
+
+    public ShopEntry withQuantity(int newQuantity) {
+        return new ShopEntry(key, itemId, newQuantity, price, category, enabled, components, details);
+    }
+
+    public ShopEntry withPrice(Map<Currency, Long> newPrice) {
+        return new ShopEntry(key, itemId, quantity, newPrice, category, enabled, components, details);
+    }
+
+    public ShopEntry withCategory(String newCategory) {
+        return new ShopEntry(key, itemId, quantity, price, newCategory, enabled, components, details);
+    }
+
+    public ShopEntry withEnabled(boolean newEnabled) {
+        return new ShopEntry(key, itemId, quantity, price, category, newEnabled, components, details);
+    }
+
+    public ShopEntry withComponents(String newComponents) {
+        return new ShopEntry(key, itemId, quantity, price, category, enabled, newComponents, details);
+    }
+
+    /** True if buying this hands over an item. A command listing may do both. */
+    public boolean hasItem() {
+        return !itemId.isBlank();
+    }
+
+    /** True if buying this runs a console command. */
+    public boolean hasCommand() {
+        return details.hasCommand();
+    }
+
     /** True if this entry carries data components beyond the plain registry item. */
     public boolean hasComponents() {
         return components != null && !components.isBlank();
@@ -93,10 +183,33 @@ public record ShopEntry(
 
     /** True if every price line is a positive amount in a real currency. */
     public boolean isValid() {
-        if (key == null || key.isBlank() || itemId == null || itemId.isBlank()) return false;
+        if (key == null || key.isBlank()) return false;
+        if (!hasItem() && !hasCommand()) return false;
         if (quantity <= 0 || price.isEmpty()) return false;
+        if (details.limitPerDay() < 0 || details.limitPerWeek() < 0) return false;
         for (Map.Entry<Currency, Long> line : price.entrySet()) {
             if (line.getKey() == null || line.getValue() == null || line.getValue() <= 0) return false;
+        }
+        if (runsValorCommand() && !pricedInValorAlone()) return false;
+        return true;
+    }
+
+    /**
+     * A {@code valor} command credits Renown on the understanding that the price was Valor.
+     * Priced in coin it would be coin buying Renown, an exchange rate nothing here may offer
+     * (SPEC section 16), and one {@code setprice} away. So it is simply not a valid listing.
+     */
+    private boolean runsValorCommand() {
+        if (!hasCommand()) return false;
+        String command = details.command().trim();
+        if (command.startsWith("/")) command = command.substring(1);
+        return command.split(" +")[0].equalsIgnoreCase(CurrencyRegistry.VALOR.id());
+    }
+
+    /** By id: {@code currencies.json} builds its own Valor, not this class's constant. */
+    private boolean pricedInValorAlone() {
+        for (Currency currency : price.keySet()) {
+            if (currency == null || !CurrencyRegistry.VALOR.id().equals(currency.id())) return false;
         }
         return true;
     }

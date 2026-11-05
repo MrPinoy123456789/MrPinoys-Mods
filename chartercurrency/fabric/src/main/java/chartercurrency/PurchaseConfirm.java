@@ -68,16 +68,24 @@ final class PurchaseConfirm {
      * balances and the same inventory, one tick apart, on the server thread.
      */
     static int plannedLots(EconomyService economy, ServerPlayer player, ShopEntry entry, int cap) {
-        Optional<Item> item = ShopPurchase.itemOf(entry);
-        if (item.isEmpty() || entry.quantity() <= 0) return 0;
+        if (entry.quantity() <= 0) return 0;
 
-        long lots = cap;
+        // A command runs once per click, however much the player could afford.
+        long lots = entry.hasCommand() ? Math.min(cap, 1) : cap;
+        if (entry.hasItem()) {
+            Optional<Item> item = ShopPurchase.itemOf(entry);
+            if (item.isEmpty()) return 0;
+            lots = Math.min(lots, ItemBank.freeCapacity(player, item.get()) / entry.quantity());
+        }
         for (Map.Entry<Currency, Long> line : entry.price().entrySet()) {
             long price = line.getValue();
             if (price <= 0) continue;
             lots = Math.min(lots, economy.getBalance(player.getUUID(), line.getKey()) / price);
         }
-        lots = Math.min(lots, ItemBank.freeCapacity(player, item.get()) / entry.quantity());
+        Services current = Services.current;
+        if (current != null) {
+            lots = Math.min(lots, current.shopLimits.left(player.getUUID(), entry, current.settings.today()));
+        }
         return (int) Math.max(0, lots);
     }
 }

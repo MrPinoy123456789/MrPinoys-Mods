@@ -91,6 +91,7 @@ public final class AdminCommands {
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop list", "List all shop entries"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop reload", "Reload shop.json"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop restock", "Add the starter stock; reprice untouched starter entries"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop examples", "Add the Valor reward examples, all disabled"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop add <key> <item> <qty> <price> <currency>", "Add a shop entry"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop remove <key>", "Remove a shop entry"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop setprice <key> <price> <currency>", "Set an entry's price"), false);
@@ -118,6 +119,7 @@ public final class AdminCommands {
                         .then(Commands.literal("list").executes(this::shopList))
                         .then(Commands.literal("reload").executes(this::shopReload))
                         .then(Commands.literal("restock").executes(this::shopRestock))
+                        .then(Commands.literal("examples").executes(this::shopExamples))
                         .then(Commands.literal("remove")
                                 .then(entryArg().executes(this::shopRemove)))
                         .then(Commands.literal("enable")
@@ -305,8 +307,9 @@ public final class AdminCommands {
         }
         for (ShopEntry entry : catalog.all()) {
             String state = !entry.enabled() ? " [disabled]" : entry.isValid() ? "" : " [INVALID]";
-            source.sendSuccess(() -> Messages.body(entry.key() + ": " + entry.quantity()
-                    + "x " + entry.itemId() + " for " + entry.describePrice()
+            String goods = entry.hasItem() ? entry.quantity() + "x " + entry.itemId()
+                    : "runs " + entry.details().command();
+            source.sendSuccess(() -> Messages.body(entry.key() + ": " + goods + " for " + entry.describePrice()
                     + " (" + entry.category() + ")" + state), false);
         }
         return 1;
@@ -319,6 +322,15 @@ public final class AdminCommands {
         ctx.getSource().sendSuccess(() -> Messages.good(
                 "Reloaded shop.json (" + catalog.size() + " entries)."), true);
         log.admin(ctx.getSource().getTextName() + " reloaded the shop config");
+        return 1;
+    }
+
+    private int shopExamples(CommandContext<CommandSourceStack> ctx) {
+        int added = ShopStarter.addRewardExamples(catalog);
+        if (added > 0) shopConfig.save(catalog);
+        ctx.getSource().sendSuccess(() -> Messages.good("Added " + added + " Valor reward examples, all disabled. "
+                + "Set a price, then /chartercurrency shop enable <key>."), true);
+        log.admin(ctx.getSource().getTextName() + " added " + added + " shop reward examples");
         return 1;
     }
 
@@ -389,8 +401,7 @@ public final class AdminCommands {
         // and that is a config-file job, not a chat-command job.
         Map<Currency, Long> newPrice = new LinkedHashMap<>();
         newPrice.put(currency.get(), price);
-        catalog.put(new ShopEntry(entry.key(), entry.itemId(), entry.quantity(),
-                newPrice, entry.category(), entry.enabled(), entry.components()));
+        catalog.put(entry.withPrice(newPrice));
         shopConfig.save(catalog);
 
         source.sendSuccess(() -> Messages.good(entry.key() + " now costs "
@@ -407,8 +418,7 @@ public final class AdminCommands {
 
         ShopEntry entry = found.get();
         int quantity = IntegerArgumentType.getInteger(ctx, "quantity");
-        catalog.put(new ShopEntry(entry.key(), entry.itemId(), quantity, entry.price(),
-                entry.category(), entry.enabled(), entry.components()));
+        catalog.put(entry.withQuantity(quantity));
         shopConfig.save(catalog);
 
         source.sendSuccess(() -> Messages.good(entry.key() + " now grants "
@@ -423,8 +433,7 @@ public final class AdminCommands {
         if (found.isEmpty()) return 0;
 
         ShopEntry entry = found.get();
-        catalog.put(new ShopEntry(entry.key(), entry.itemId(), entry.quantity(),
-                entry.price(), entry.category(), enabled, entry.components()));
+        catalog.put(entry.withEnabled(enabled));
         shopConfig.save(catalog);
 
         source.sendSuccess(() -> Messages.good(entry.key() + " is now "

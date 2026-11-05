@@ -31,6 +31,8 @@ public final class Analytics {
     public static final String WITHDRAW = "withdraw";
     public static final String PAY = "pay";
     public static final String SHOP_PURCHASE = "shop_purchase";
+    /** A listing charged, its command failed and the price went back. Not revenue. */
+    public static final String SHOP_REFUND = "shop_refund";
     public static final String TREASURY_DEPOSIT = "treasury_deposit";
     public static final String TREASURY_WITHDRAW = "treasury_withdraw";
     public static final String TREASURY_PAY = "treasury_pay";
@@ -40,6 +42,8 @@ public final class Analytics {
     public static final String CHARTER_CREDIT = "charter_credit";
     public static final String ADMIN_BALANCE = "admin_balance";
     public static final String VALOR_EARN = "valor_earn";
+    /** Valor a player turned into their kingdom's Renown. */
+    public static final String VALOR_PLEDGE = "valor_pledge";
     public static final String RENOWN_BUY = "renown_buy";
     public static final String RENOWN_ADMIN = "renown_admin";
     /** Coin another mod took from a player (Fortune's stake). */

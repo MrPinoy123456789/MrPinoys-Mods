@@ -90,6 +90,8 @@ public final class EconomyTest {
         shopCatalog();
         shopStarter();
         purchasing();
+        commandListings();
+        pledges();
         leaderboards();
         leaderboardMultiCurrency();
         analytics();
@@ -2073,6 +2075,264 @@ public final class EconomyTest {
         } catch (java.io.IOException e) {
             check("the command sources are readable: " + e, false);
         }
+    }
+
+    // ---- command listings -------------------------------------------------------
+
+    private static ShopEntry listing(String command, long valor, int perDay, int perWeek) {
+        return ShopEntry.command("title", Map.of(VALOR, valor), "Titles", true,
+                new ShopEntry.Details(command, "Shows a title.", null, null, perDay, perWeek));
+    }
+
+    private static void commandListings() {
+        section("Command listings");
+        List<String> roots = ShopCommand.DEFAULT_ROOTS;
+
+        check("an lp template passes", ShopCommand.problem("lp user %uuid% meta setsuffix 10 \" Delver\"", roots).isEmpty());
+        check("a leading slash is forgiven", ShopCommand.problem("/fortune admin ticket give %player%", roots).isEmpty());
+        check("a two word root passes", ShopCommand.problem("charter admin faction title x", roots).isEmpty());
+        check("a semicolon is refused", ShopCommand.problem("lp user %uuid% info; op %player%", roots).isPresent());
+        check("a line break is refused", ShopCommand.problem("lp user %uuid% info\nop x", roots).isPresent());
+        check("a carriage return is refused", ShopCommand.problem("give %uuid% dirt\rop x", roots).isPresent());
+        check("a command outside the list is refused", ShopCommand.problem("op %player%", roots).isPresent());
+        check("a root matches whole words, not a prefix", ShopCommand.problem("giveaway %player%", roots).isPresent());
+        check("half of a two word root is refused", ShopCommand.problem("charter faction disband x", roots).isPresent());
+        check("a root hidden behind execute is refused", ShopCommand.problem("execute run lp user x", roots).isPresent());
+        check("a selector is refused", ShopCommand.problem("give @a minecraft:diamond 64", roots).isPresent());
+        check("an unknown placeholder is refused", ShopCommand.problem("give %plaeyr% minecraft:dirt", roots).isPresent());
+        check("a blank template is refused", ShopCommand.problem("  ", roots).isPresent());
+        check("an empty allow list refuses everything", ShopCommand.problem("give %uuid% minecraft:dirt", List.of()).isPresent());
+        check("an operator's own root is honoured", ShopCommand.problem("say hello", List.of("say")).isEmpty());
+
+        check("a template expands",
+                ShopCommand.expand("/give %player% minecraft:dirt", "Alex", ALEX).orElseThrow().equals("give Alex minecraft:dirt"));
+        check("a Floodgate name expands",
+                ShopCommand.expand("lp user %player% info", ".StarlessTuna", ALEX).orElseThrow().equals("lp user .StarlessTuna info"));
+        check("the uuid expands", ShopCommand.expand("lp user %uuid% info", "x y", ALEX).orElseThrow().contains(ALEX.toString()));
+        check("a name with a space never reaches a command", ShopCommand.expand("give %player% dirt", "a b", ALEX).isEmpty());
+        check("a name with a quote never reaches a command", ShopCommand.expand("give %player% dirt", "a\"b", ALEX).isEmpty());
+
+        ShopEntry commandOnly = listing("give %uuid% minecraft:dirt", 20, 0, 0);
+        check("a command listing with no item is valid", commandOnly.isValid() && !commandOnly.hasItem() && commandOnly.hasCommand());
+        check("a listing with neither is not", !new ShopEntry("x", null, 1, Map.of(VALOR, 5L), "X", true).isValid());
+        check("a plain entry has no details",
+                ShopEntry.of("ice", "minecraft:ice", 64, COIN, 640, "X").details() == ShopEntry.Details.NONE);
+        check("every rebuild keeps the details",
+                commandOnly.withPrice(Map.of(VALOR, 9L)).withKey("y").withCategory("Z").withQuantity(1).withEnabled(false)
+                        .withComponents(null).details().equals(commandOnly.details()));
+
+        ShopCatalog restocked = ShopStarter.catalog();
+        restocked.put(ShopEntry.command("sand", Map.of(VALOR, 5L), "Mine", true,
+                new ShopEntry.Details("give %uuid% minecraft:sand", null, null, null, 0, 0)));
+        ShopStarter.restock(restocked);
+        check("restock leaves a command listing under a starter key alone",
+                restocked.find("sand").orElseThrow().hasCommand());
+
+        boolean examplesSafe = true;
+        for (ShopEntry example : ShopStarter.rewardExamples().all()) {
+            examplesSafe &= example.isValid() && !example.enabled() && example.hasCommand() && !example.hasItem()
+                    && ShopCommand.problem(example.details().command(), roots).isEmpty()
+                    && example.details().hasDescription()
+                    && example.price().keySet().equals(java.util.Set.of(VALOR))
+                    && !example.details().command().contains("gold");
+        }
+        check("every reward example is disabled, Valor priced, described and passes the allow list", examplesSafe);
+        check("the ticket example is the one the brief set", ShopStarter.rewardExamples().find("fortune_ticket").orElseThrow()
+                .price().get(VALOR) == 20);
+        check("the ticket example runs the ticket command", ShopStarter.rewardExamples().find("fortune_ticket").orElseThrow()
+                .details().command().equals("fortune admin ticket give %player%"));
+        List<ShopEntry> titles = ShopStarter.rewardExamples().inCategoryAll(ShopStarter.TITLES);
+        check("six titles from 40 to 300 Valor", titles.size() == 6
+                && titles.stream().mapToLong(t -> t.price().get(VALOR)).min().orElseThrow() == 40
+                && titles.stream().mapToLong(t -> t.price().get(VALOR)).max().orElseThrow() == 300);
+        check("every title is a LuckPerms suffix through a plain command, by uuid",
+                titles.stream().allMatch(t -> t.details().command().startsWith("lp user %uuid% meta setsuffix 10 \" ")));
+        ShopCatalog withExamples = ShopStarter.catalog();
+        int added = ShopStarter.addRewardExamples(withExamples);
+        check("examples are added disabled, so nothing new is for sale",
+                added == ShopStarter.rewardExamples().size() && withExamples.available().size() == 105);
+        check("adding them twice changes nothing", ShopStarter.addRewardExamples(withExamples) == 0);
+        check("a restock does not bring them in", ShopStarter.restock(ShopStarter.catalog()).added() == 0);
+
+        EconomyService e = fresh();
+        e.set(ALEX, VALOR, 100);
+        List<String> ran = new ArrayList<>();
+        Shop.CommandRunner works = c -> {
+            ran.add(c);
+            return true;
+        };
+        Shop.Delivery noItem = (item, qty) -> {
+            throw new AssertionError("A command listing tried to deliver an item");
+        };
+        Shop.PurchaseResult bought = Shop.buy(e, ALEX, "Alex", commandOnly, 0, noItem, works, null, 100);
+        check("charge, then command", bought.ok() && e.getBalance(ALEX, VALOR) == 80
+                && ran.equals(List.of("give " + ALEX + " minecraft:dirt")));
+        check("no runner means not for sale and not charged",
+                Shop.buy(e, ALEX, commandOnly, 0, noItem).status() == Shop.PurchaseStatus.UNAVAILABLE
+                        && e.getBalance(ALEX, VALOR) == 80);
+
+        Shop.PurchaseResult failed = Shop.buy(e, ALEX, "Alex", commandOnly, 0, noItem, c -> false, null, 100);
+        check("a command that fails refunds in full",
+                failed.status() == Shop.PurchaseStatus.COMMAND_FAILED && e.getBalance(ALEX, VALOR) == 80);
+        Shop.PurchaseResult threw = Shop.buy(e, ALEX, "Alex", commandOnly, 0, noItem, c -> {
+            throw new IllegalStateException("boom");
+        }, null, 100);
+        check("a command that throws refunds in full, and does not reach the player",
+                threw.status() == Shop.PurchaseStatus.COMMAND_FAILED && e.getBalance(ALEX, VALOR) == 80);
+        boolean[] during = new boolean[1];
+        Shop.buy(e, ALEX, "Alex", commandOnly, 0, noItem, c -> {
+            during[0] = e.getBalance(ALEX, VALOR) == 60;
+            return false;
+        }, null, 100);
+        check("the charge lands before the command runs", during[0]);
+
+        check("a poor player runs nothing", Shop.buy(e, JAMIE, "Jamie", commandOnly, 0, noItem, c -> {
+            throw new AssertionError("ran for a player who could not pay");
+        }, null, 100).status() == Shop.PurchaseStatus.INSUFFICIENT_FUNDS);
+        ShopEntry named = listing("give %player% minecraft:dirt", 20, 0, 0);
+        check("an unsafe name is refused before the charge",
+                Shop.buy(e, ALEX, "a b", named, 0, noItem, works, null, 100).status() == Shop.PurchaseStatus.UNAVAILABLE
+                        && e.getBalance(ALEX, VALOR) == 80);
+
+        ShopEntry both = new ShopEntry("both", "minecraft:ice", 4, Map.of(VALOR, 5L), "X", true, null,
+                new ShopEntry.Details("give %uuid% minecraft:dirt", null, null, null, 0, 0));
+        List<String> order = new ArrayList<>();
+        Shop.buy(e, ALEX, "Alex", both, 64, (item, qty) -> order.add("item"), c -> order.add("command"), null, 100);
+        check("a listing with both runs the command, then hands over the item",
+                order.equals(List.of("command", "item")) && e.getBalance(ALEX, VALOR) == 75);
+        order.clear();
+        Shop.PurchaseResult refused = Shop.buy(e, ALEX, "Alex", both, 64, (item, qty) -> order.add("item"), c -> false, null, 100);
+        check("a failed command hands over no item",
+                refused.status() == Shop.PurchaseStatus.COMMAND_FAILED && order.isEmpty() && e.getBalance(ALEX, VALOR) == 75);
+        check("a listing with both still needs the space",
+                Shop.buy(e, ALEX, "Alex", both, 3, (item, qty) -> true, works, null, 100).status()
+                        == Shop.PurchaseStatus.INSUFFICIENT_SPACE && e.getBalance(ALEX, VALOR) == 75);
+
+        // Limits. Day 18,995 was a Monday, 2022-01-03.
+        PlayerBook book = new PlayerBook();
+        ShopLimits limits = new ShopLimits(book);
+        check("a week starts on a Monday", ShopLimits.week(18_995) == ShopLimits.week(19_001)
+                && ShopLimits.week(18_994) + 1 == ShopLimits.week(18_995) && ShopLimits.week(19_002) == ShopLimits.week(18_995) + 1);
+        check("that is a real Monday", java.time.LocalDate.ofEpochDay(18_995).getDayOfWeek() == java.time.DayOfWeek.MONDAY);
+        ShopEntry daily = listing("give %uuid% minecraft:dirt", 1, 1, 3);
+        e.set(ALEX, VALOR, 100);
+        long day = 18_995;
+        check("no limit never runs out", limits.left(ALEX, listing("give %uuid% x", 1, 0, 0), day) == Integer.MAX_VALUE);
+        check("the first of the day goes through",
+                Shop.buy(e, ALEX, "Alex", daily, 0, noItem, works, limits, day).ok());
+        Shop.PurchaseResult second = Shop.buy(e, ALEX, "Alex", daily, 0, noItem, works, limits, day);
+        check("the second is refused and not charged",
+                second.status() == Shop.PurchaseStatus.LIMIT_REACHED && e.getBalance(ALEX, VALOR) == 99);
+        check("another player has their own count", limits.left(STEVE, daily, day) == 1);
+        check("a new day opens it", limits.left(ALEX, daily, day + 1) == 1);
+        Shop.buy(e, ALEX, "Alex", daily, 0, noItem, c -> false, limits, day + 1);
+        check("a refund does not use a limit up", limits.left(ALEX, daily, day + 1) == 1);
+        Shop.buy(e, ALEX, "Alex", daily, 0, noItem, works, limits, day + 1);
+        Shop.buy(e, ALEX, "Alex", daily, 0, noItem, works, limits, day + 2);
+        check("the weekly limit holds across days", limits.left(ALEX, daily, day + 3) == 0
+                && Shop.buy(e, ALEX, "Alex", daily, 0, noItem, works, limits, day + 3).status() == Shop.PurchaseStatus.LIMIT_REACHED);
+        check("a new week opens it", limits.left(ALEX, daily, day + 7) == 1);
+        ShopEntry itemLimited = new ShopEntry("rare", "minecraft:elytra", 1, Map.of(VALOR, 1L), "X", true, null,
+                new ShopEntry.Details(null, "One a week.", null, null, 0, 1));
+        check("an item listing may be limited too", Shop.buy(e, ALEX, "Alex", itemLimited, 1, (i, q) -> true, null, limits, day).ok()
+                && Shop.buy(e, ALEX, "Alex", itemLimited, 1, (i, q) -> true, null, limits, day).status()
+                        == Shop.PurchaseStatus.LIMIT_REACHED);
+    }
+
+    // ---- pledges -----------------------------------------------------------------
+
+    private static void pledges() {
+        section("Valor pledges");
+        long[] now = {100L * 86_400_000L};
+        long[] cap = {500};
+        EconomyService e = fresh();
+        PlayerBook book = new PlayerBook();
+        Treasury treasury = new Treasury(new Treasury.State(), () -> { }, () -> now[0]);
+        Pledge pledge = new Pledge(book, e, treasury, VALOR, () -> now[0], () -> cap[0], () -> 7);
+        long day = 18_995; // a Monday
+
+        e.set(ALEX, VALOR, 1_000);
+        Pledge.Result early = pledge.pledge(ALEX, "Alex", "red", 10, day);
+        check("a new member waits out probation, and their Valor stays",
+                early.status() == Pledge.Status.PROBATION && early.probationDaysLeft() == 7 && e.getBalance(ALEX, VALOR) == 1_000);
+        now[0] += 3 * 86_400_000L;
+        check("the wait counts down", pledge.pledge(ALEX, "Alex", "red", 10, day).probationDaysLeft() == 4);
+        now[0] += 4 * 86_400_000L;
+
+        Pledge.Result ok = pledge.pledge(ALEX, "Alex", "red", 200, day);
+        check("one Valor is one Renown", ok.ok() && e.getBalance(ALEX, VALOR) == 800 && treasury.renown("red") == 200);
+        check("the room left is reported", ok.roomLeft() == 300);
+        check("a pledge is not earned Renown", treasury.renownLifetime("red") == 0);
+        Treasury.Entry line = treasury.ledger("red", "renown").get(0);
+        check("a pledge has its own ledger line",
+                line.kind.equals("pledge") && line.delta == 200 && line.balanceAfter == 200 && line.actor.equals("Alex"));
+
+        Pledge.Result over = pledge.pledge(ALEX, "Alex", "red", 301, day);
+        check("past the cap is refused whole, not clipped",
+                over.status() == Pledge.Status.WEEK_FULL && over.roomLeft() == 300
+                        && e.getBalance(ALEX, VALOR) == 800 && treasury.renown("red") == 200);
+        check("exactly the room goes through", pledge.pledge(ALEX, "Alex", "red", 300, day).ok()
+                && treasury.renown("red") == 500);
+        pledge.check(STEVE, "red", 1, day);
+        book.locked(f -> f.players.get(STEVE.toString())).kingdomSince = 0;
+        check("the cap is per kingdom, not per player",
+                pledge.check(STEVE, "red", 1, day).status() == Pledge.Status.WEEK_FULL);
+
+        book.locked(f -> f.players.get(ALEX.toString())).kingdom = "blue";
+        book.locked(f -> f.players.get(ALEX.toString())).kingdomSince = 0;
+        check("another kingdom has its own cap", pledge.pledge(ALEX, "Alex", "blue", 100, day).ok()
+                && treasury.renown("blue") == 100);
+        check("a kingdom's cap does not fill on earned Renown",
+                treasury.creditRenown("blue", 450, "earn", "Alex", "dungeon") && pledge.roomLeft("blue", day) == 400);
+        check("earned Renown still counts as earned", treasury.renownLifetime("blue") == 450);
+
+        check("the next Monday opens it again", pledge.roomLeft("red", day + 6) == 0 && pledge.roomLeft("red", day + 7) == 500);
+
+        e.set(STEVE, VALOR, 5);
+        book.locked(f -> f.players.get(STEVE.toString())).kingdomSince = 0;
+        check("a pledge past the balance is refused",
+                pledge.pledge(STEVE, "Steve", "red", 6, day + 7).status() == Pledge.Status.NOT_ENOUGH_VALOR
+                        && e.getBalance(STEVE, VALOR) == 5);
+        check("no kingdom, no pledge", pledge.pledge(STEVE, "Steve", null, 1, day + 7).status() == Pledge.Status.NO_KINGDOM);
+        check("a blank kingdom is none", pledge.pledge(STEVE, "Steve", " ", 1, day + 7).status() == Pledge.Status.NO_KINGDOM);
+        check("nothing goes to the Commons", treasury.renown(Treasury.COMMONS) == 0);
+        check("zero is refused", pledge.pledge(STEVE, "Steve", "red", 0, day + 7).status() == Pledge.Status.BAD_AMOUNT);
+
+        // What a shop listing runs: the listing has already charged.
+        long before = e.getBalance(STEVE, VALOR);
+        check("a credit takes no Valor", pledge.credit(STEVE, "Steve", "red", 100, day + 7).ok()
+                && e.getBalance(STEVE, VALOR) == before && treasury.renown("red") == 600);
+        check("a credit is capped the same", pledge.credit(STEVE, "Steve", "red", 401, day + 7).status() == Pledge.Status.WEEK_FULL);
+        ShopEntry listed = ShopEntry.command("pledge_100", Map.of(VALOR, 100L), "Kingdom", true,
+                new ShopEntry.Details("valor admin pledge %uuid% 100", null, null, null, 0, 0));
+        e.set(STEVE, VALOR, 150);
+        Shop.PurchaseResult bought = Shop.buy(e, STEVE, "Steve", listed, 0, (i, q) -> true,
+                c -> pledge.credit(STEVE, "Steve", "red", 100, day + 7).ok(), null, day + 7);
+        check("a listing pays once, not twice", bought.ok() && e.getBalance(STEVE, VALOR) == 50 && treasury.renown("red") == 700);
+        for (int i = 0; i < 3; i++) pledge.credit(STEVE, "Steve", "red", 100, day + 7);
+        e.set(STEVE, VALOR, 150);
+        Shop.PurchaseResult full = Shop.buy(e, STEVE, "Steve", listed, 0, (i, q) -> true,
+                c -> pledge.credit(STEVE, "Steve", "red", 100, day + 7).ok(), null, day + 7);
+        check("a listing past the cap refunds in full",
+                full.status() == Shop.PurchaseStatus.COMMAND_FAILED && e.getBalance(STEVE, VALOR) == 150);
+
+        ShopEntry inCoin = listed.withPrice(Map.of(COIN, 6_400L));
+        check("a pledge listing priced in coin is not a listing: coin never buys Renown", listed.isValid() && !inCoin.isValid());
+        check("nor is one that adds coin to the Valor",
+                !listed.withPrice(Map.of(VALOR, 1L, COIN, 64L)).isValid());
+        check("and it is never charged", Shop.buy(e, STEVE, "Steve", inCoin, 0, (i, q) -> true, c -> true, null, day + 7).status()
+                == Shop.PurchaseStatus.UNAVAILABLE);
+        check("another command may still cost coin", ShopEntry.command("x", Map.of(COIN, 64L), "X", true,
+                new ShopEntry.Details("give %player% minecraft:dirt", null, null, null, 0, 0)).isValid());
+
+        cap[0] = 0;
+        check("a cap of 0 closes pledging", pledge.pledge(STEVE, "Steve", "red", 1, day + 14).status() == Pledge.Status.CLOSED);
+        cap[0] = 500;
+
+        book.locked(f -> f.players.get(STEVE.toString())).kingdomSince = 0;
+        book.locked(f -> f.players.get(STEVE.toString())).kingdom = "blue";
+        check("changing kingdom restarts probation",
+                pledge.pledge(STEVE, "Steve", "red", 1, day + 14).status() == Pledge.Status.PROBATION);
     }
 
     private static void section(String name) {

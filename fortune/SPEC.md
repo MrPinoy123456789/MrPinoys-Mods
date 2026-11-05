@@ -246,6 +246,13 @@ gold ingot, so the tiers cost half an ingot, one ingot and two ingots.
 The roll is a server side weighted pick of the result line first, then symbols that make that line, then filler. The
 Odds button shows this table with the live percentages, read from the same config the roll uses.
 
+### 6.2 Fortune Tickets (owner, 2026-11-05)
+
+A ticket grants exactly one extra spin, used automatically once the day's spin is used. It is a counter
+(`PlayerRecord.tickets`) given by `/fortune admin ticket give <player> [n]`. A ticket's spin pays no Valor and no Renown,
+items only, so it cannot loop: Valor buys a ticket, and a ticket pays no Valor. It rolls `normalTable` with no floor, and it
+is not a claim, so it moves nothing in sections 5.1 to 5.5. A stake works as on any spin, on the items alone.
+
 ## 7. Kingdom muster
 
 Each day, when `musterSize` (default 3) members of the same kingdom have spun, every member who spins that day gets

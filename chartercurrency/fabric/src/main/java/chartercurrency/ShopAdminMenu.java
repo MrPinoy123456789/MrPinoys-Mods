@@ -159,7 +159,8 @@ final class ShopAdminMenu {
                 : entry.enabled() ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY;
 
         List<Component> lore = new ArrayList<>();
-        lore.add(dim(entry.itemId()));
+        if (entry.hasItem()) lore.add(dim(entry.itemId()));
+        if (entry.hasCommand()) lore.add(dim("Runs " + entry.details().command()));
         lore.add(dim(entry.quantity() + " per purchase"));
         lore.add(Component.empty().append(dim("Costs "))
                 .append(ShopDisplay.priceComponent(entry)));
@@ -284,7 +285,8 @@ final class ShopAdminMenu {
         gui.setTitle(Component.literal(entry.key()).withStyle(ChatFormatting.GOLD));
 
         List<Component> itemLore = new ArrayList<>();
-        itemLore.add(value(entry.itemId()));
+        itemLore.add(value(entry.hasItem() ? entry.itemId() : "No item: this listing runs a command"));
+        if (entry.hasCommand()) itemLore.add(dim("Runs " + entry.details().command()));
         itemLore.add(dim("Click to sell what you are holding"));
         if (entry.hasComponents()) {
             itemLore.add(dim("Changing it clears the components block"));
@@ -459,8 +461,7 @@ final class ShopAdminMenu {
             return;
         }
 
-        ShopEntry updated = new ShopEntry(entry.key(), entry.itemId(), entry.quantity(),
-                price, entry.category(), entry.enabled(), entry.components());
+        ShopEntry updated = entry.withPrice(price);
         save(updated, entry.key() + " now costs " + updated.describePrice());
         openEntry(entry.key(), page);
     }
@@ -478,8 +479,7 @@ final class ShopAdminMenu {
         // The components block described the old item. Carrying it onto a new one sells
         // a Spirit Stone's name and lore stamped onto whatever is now in the listing,
         // which is worse than selling the plain item.
-        ShopEntry updated = new ShopEntry(entry.key(), itemId, entry.quantity(),
-                entry.price(), entry.category(), entry.enabled(), null);
+        ShopEntry updated = entry.withItem(itemId, null);
         save(updated, entry.key() + " now sells " + itemId);
         openEntry(entry.key(), page);
     }
@@ -525,8 +525,7 @@ final class ShopAdminMenu {
         }
 
         catalog.remove(entry.key());
-        ShopEntry updated = new ShopEntry(key, entry.itemId(), entry.quantity(),
-                entry.price(), entry.category(), entry.enabled(), entry.components());
+        ShopEntry updated = entry.withKey(key);
         save(updated, "renamed shop entry " + entry.key() + " to " + key);
         openEntry(key, page);
     }
@@ -549,29 +548,21 @@ final class ShopAdminMenu {
     }
 
     // ---- entry rebuilders ---------------------------------------------------
-    //
-    // ShopEntry is a record, so every edit is a new one. These exist so each call site
-    // names the one field it is changing instead of repeating a seven-argument
-    // constructor and getting an argument out of order.
 
     private static ShopEntry withQuantity(ShopEntry e, int quantity) {
-        return new ShopEntry(e.key(), e.itemId(), quantity, e.price(), e.category(),
-                e.enabled(), e.components());
+        return e.withQuantity(quantity);
     }
 
     private static ShopEntry withCategory(ShopEntry e, String category) {
-        return new ShopEntry(e.key(), e.itemId(), e.quantity(), e.price(), category,
-                e.enabled(), e.components());
+        return e.withCategory(category);
     }
 
     private static ShopEntry withEnabled(ShopEntry e, boolean enabled) {
-        return new ShopEntry(e.key(), e.itemId(), e.quantity(), e.price(), e.category(),
-                enabled, e.components());
+        return e.withEnabled(enabled);
     }
 
     private static ShopEntry withComponents(ShopEntry e, String components) {
-        return new ShopEntry(e.key(), e.itemId(), e.quantity(), e.price(), e.category(),
-                e.enabled(), components);
+        return e.withComponents(components);
     }
 
     // ---- text and number entry ----------------------------------------------

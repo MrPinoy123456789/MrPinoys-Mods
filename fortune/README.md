@@ -61,6 +61,17 @@ Drop the jar in `mods/`. It starts and runs without Charter Currency, Charter or
   is fixed and on disk before the first frame: closing the window reveals and pays at once, logging out or a crash mid
   spin leaves it pending and it is paid on the next join, and nothing allows a second roll that day.
 
+## Fortune Tickets
+
+A ticket is a counter on the player's record. Once the day's spin is used, the machine takes one for another pull: the
+lever says so, and a Bedrock form asks. It rolls the normal table with no floor. It runs no `payoutCommand`, so it pays the
+row's items and no Valor or Renown, which is what stops a ticket bought with Valor from paying for the next. A chosen stake
+still applies and raises the items, and the lever says what it would charge. The mark is saved with the reward, so a
+logout or crash mid spin finishes the same way. A ticket is not a claim: the week, the streak, milestones and
+`/fortune admin reset` are untouched.
+
+Charter Currency's example listing `fortune_ticket` sells one for 20 Valor. It ships disabled.
+
 ## Commands
 
 | Command | Who | What |
@@ -70,6 +81,7 @@ Drop the jar in `mods/`. It starts and runs without Charter Currency, Charter or
 | `/fortune admin machine here` | admin | Place a gold block at your feet and make it a Fortune Machine |
 | `/fortune admin machine add` / `remove` / `list` | admin | Register the block you look at, unregister it, list them |
 | `/fortune admin reset <player>` | admin | Give a player today's spin back (the reward stays theirs) |
+| `/fortune admin ticket give <player> [n]` | admin | Give Fortune Tickets; answers 0 on any refusal, so a shop listing refunds |
 | `/fortune admin stats` | admin | Daily spinners, D1 and D7 return, streaks, Welcome Backs, Coin drained by stakes |
 | `/fortune admin reload` | admin | Reread `fortune.json` (a file that fails the checks is refused whole) |
 

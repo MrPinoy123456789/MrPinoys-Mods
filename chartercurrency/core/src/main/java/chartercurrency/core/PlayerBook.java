@@ -27,6 +27,8 @@ public final class PlayerBook {
         /** The kingdom last resolved for this player ("" for none) and when first seen there (ms). */
         public String kingdom = "";
         public long kingdomSince;
+        /** Shop listing key to how many this player bought this day and this week. */
+        public Map<String, ShopCount> shop = new LinkedHashMap<>();
 
         public Player() {}
     }
@@ -39,6 +41,16 @@ public final class PlayerBook {
         public long earnedToday;
 
         public SourceDay() {}
+    }
+
+    /** One listing's purchase counts for one player ({@link ShopLimits}). */
+    public static final class ShopCount {
+        public long day;
+        public int dayCount;
+        public long week;
+        public int weekCount;
+
+        public ShopCount() {}
     }
 
     /** The file shape of {@code players.json}. */
@@ -82,6 +94,18 @@ public final class PlayerBook {
     /** The record for a player, created empty if absent. Caller must hold the lock. */
     Player player(UUID id) {
         return file.players.computeIfAbsent(id.toString(), k -> new Player());
+    }
+
+    /**
+     * Note the kingdom a player was resolved to just now. A change restarts the probation
+     * clock. Caller must hold the lock.
+     */
+    static void seenIn(Player p, String kingdomId, long now) {
+        String current = kingdomId == null ? "" : kingdomId.toLowerCase();
+        if (!java.util.Objects.equals(p.kingdom, current)) {
+            p.kingdom = current;
+            p.kingdomSince = now;
+        }
     }
 
     /** Add to a daily stat. Caller must hold the lock. */

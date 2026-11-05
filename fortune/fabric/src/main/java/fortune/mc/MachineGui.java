@@ -383,17 +383,31 @@ public final class MachineGui extends SimpleGui {
             lore.add(Messages.lore(chosen == null ? "Stake: none"
                     : "Stake: " + Stake.sovereignText(chosen.sovereigns) + " for +" + chosen.bonusPercent + "%", ChatFormatting.YELLOW));
             lore.add(Messages.lore("\"Do you feel lucky?\" Every pull pays something.", ChatFormatting.DARK_GRAY));
+            if (record.tickets > 0) {
+                lore.add(Messages.lore("You hold " + ticketCount(record) + " for after this spin.", ChatFormatting.GRAY));
+            }
+        } else if (record.tickets > 0) {
+            name = "Pull with a Fortune Ticket";
+            lore.add(Messages.lore("Today's spin is used. You hold " + ticketCount(record) + ".", ChatFormatting.GRAY));
+            lore.add(Messages.lore("A ticket pays items, never Valor.", ChatFormatting.GRAY));
+            Settings.StakeTier chosen = service.stakeOffered() ? Stake.tier(service.settings(), record.stakeTier) : null;
+            lore.add(Messages.lore(chosen == null ? "Stake: none"
+                    : "Stake: " + Stake.sovereignText(chosen.sovereigns) + " for +" + chosen.bonusPercent + "% items", ChatFormatting.YELLOW));
         } else {
             name = "Come back tomorrow";
             lore.add(Messages.lore("Next spin in " + service.nextSpinIn() + ".", ChatFormatting.GRAY));
         }
         return new GuiElementBuilder(Items.LEVER)
-                .setName(Messages.name(name, canSpin || spinning ? ChatFormatting.GOLD : ChatFormatting.GRAY))
+                .setName(Messages.name(name, canSpin || spinning || record.tickets > 0 ? ChatFormatting.GOLD : ChatFormatting.GRAY))
                 .setLore(lore)
                 .setCallback((i, t, a, g) -> {
                     if (clickable(t)) pullLever();
                 })
                 .build();
+    }
+
+    private static String ticketCount(PlayerRecord record) {
+        return record.tickets == 1 ? "a Fortune Ticket" : record.tickets + " Fortune Tickets";
     }
 
     private GuiElement stakeButton(Settings.StakeTier tier, Settings.StakeTier chosen, long balance) {

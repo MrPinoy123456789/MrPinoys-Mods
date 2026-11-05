@@ -17,7 +17,7 @@ import java.util.Optional;
  */
 public final class Claims {
 
-    public enum Kind { NORMAL, GOLDEN, WELCOME_BACK }
+    public enum Kind { NORMAL, GOLDEN, WELCOME_BACK, TICKET }
 
     /** What today's claim will be, decided before the roll. */
     public record Plan(long day, int weekDay, Kind kind, Line floor, int streakAfter, boolean comeback,
@@ -38,9 +38,21 @@ public final class Claims {
         Kind kind = weekDay >= 7 ? Kind.GOLDEN : comeback ? Kind.WELCOME_BACK : Kind.NORMAL;
         Line floor = switch (kind) {
             case GOLDEN, WELCOME_BACK -> Line.FIRST_TRIPLE;
-            case NORMAL -> weekDay >= 3 ? Line.PAIR : Line.NO_MATCH;
+            case NORMAL, TICKET -> weekDay >= 3 ? Line.PAIR : Line.NO_MATCH;
         };
         return Optional.of(new Plan(today, weekDay, kind, floor, streakAfter, comeback, record.bestStreak));
+    }
+
+    /**
+     * A Fortune Ticket's spin, once today's own is used, or empty with no ticket or a spin
+     * still free. It rolls the normal table with no floor. {@link #apply} must not be
+     * called for it: a ticket is not a claim, so the week, the streak, the milestones and
+     * what {@link #undoToday} gives back all stay as they are.
+     */
+    public static Optional<Plan> ticketPlan(PlayerRecord record, long today) {
+        if (!record.claimedOn(today) || record.tickets <= 0) return Optional.empty();
+        return Optional.of(new Plan(today, record.weekPosition + 1, Kind.TICKET, Line.NO_MATCH,
+                record.streak, false, record.bestStreak));
     }
 
     /** The reward floor shown for a future day of the week strip. */

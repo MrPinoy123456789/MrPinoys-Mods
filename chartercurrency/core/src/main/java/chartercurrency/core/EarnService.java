@@ -2,7 +2,6 @@ package chartercurrency.core;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
@@ -189,11 +188,7 @@ public final class EarnService {
                           String kingdomId, String target, String sourceKey, int level, String run,
                           long today, long now, long raw, long paid, boolean halved, boolean hardCapped) {
         // The kingdom the player is in now. A change restarts the probation clock.
-        String current = kingdomId == null ? "" : kingdomId.toLowerCase();
-        if (!Objects.equals(p.kingdom, current)) {
-            p.kingdom = current;
-            p.kingdomSince = now;
-        }
+        PlayerBook.seenIn(p, kingdomId, now);
 
         if (paid <= 0) {
             return new Result(Status.OK, raw, 0, halved, hardCapped, 0, target,

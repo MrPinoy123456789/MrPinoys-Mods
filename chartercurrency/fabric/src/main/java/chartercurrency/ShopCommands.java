@@ -117,7 +117,7 @@ public final class ShopCommands {
 
     /** {@code  64 Ice ............ 640 cobblestone   (/buy ice)} */
     private Component line(ShopEntry entry) {
-        String label = entry.quantity() + " " + ShopDisplay.displayName(entry);
+        String label = ShopDisplay.lotLabel(entry);
         Component priced = ShopDisplay.priceComponent(entry);
         return Component.literal("  " + Messages.padRight(label, 26))
                 .withStyle(Messages.BODY)
@@ -164,11 +164,14 @@ public final class ShopCommands {
      */
     private void prompt(ServerPlayer player, ShopEntry entry) {
         player.sendSystemMessage(Messages.body("Buy ")
-                .append(Component.literal(entry.quantity() + " " + ShopDisplay.displayName(entry))
+                .append(Component.literal(ShopDisplay.lotLabel(entry))
                         .withStyle(ChatFormatting.WHITE))
                 .append(Messages.body(" for "))
                 .append(ShopDisplay.priceComponent(entry))
                 .append(Messages.body("?")));
+        if (entry.details().hasDescription()) {
+            player.sendSystemMessage(Messages.body(entry.details().description()));
+        }
 
         for (Map.Entry<Currency, Long> line : entry.price().entrySet()) {
             Currency currency = line.getKey();

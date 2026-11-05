@@ -4,9 +4,12 @@ import chartercurrency.core.Analytics;
 import chartercurrency.core.Currency;
 import chartercurrency.core.EconomyService;
 import chartercurrency.core.Shop;
+import chartercurrency.core.ShopCommand;
 import chartercurrency.core.ShopEntry;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 
@@ -40,8 +43,8 @@ final class ShopPurchase {
 
     static Shop.PurchaseResult attempt(EconomyService economy, TransactionLog log,
                                        ServerPlayer player, ShopEntry entry, boolean announce) {
-        Optional<Item> maybeItem = itemOf(entry);
-        if (maybeItem.isEmpty()) {
+        Optional<Item> maybeItem = entry.hasItem() ? itemOf(entry) : Optional.empty();
+        if (entry.hasItem() && maybeItem.isEmpty()) {
             // Startup already warned about this; say something useful rather than
             // charging the player for an item that cannot be created.
             if (announce) {
@@ -51,10 +54,13 @@ final class ShopPurchase {
                     entry.key(), entry.itemId());
             return new Shop.PurchaseResult(Shop.PurchaseStatus.UNAVAILABLE, entry, null);
         }
-        Item item = maybeItem.get();
+        Item item = maybeItem.orElse(null);
 
-        long capacity = ItemBank.freeCapacity(player, item);
-        Shop.PurchaseResult result = Shop.buy(economy, player.getUUID(), entry, capacity,
+        long capacity = item == null ? 0 : ItemBank.freeCapacity(player, item);
+        Services current = Services.current;
+        long today = current == null ? 0 : current.settings.today();
+        String name = player.getName().getString();
+        Shop.PurchaseResult result = Shop.buy(economy, player.getUUID(), name, entry, capacity,
                 (itemId, quantity) -> {
                     if (SuiteItems.isSuiteItemId(itemId)) {
                         // The suite loader already validated the definition and its
@@ -74,20 +80,64 @@ final class ShopPurchase {
                                 player.getName().getString(), dropped);
                     }
                     return true;
-                });
+                },
+                command -> runCommand(player.level().getServer(), command),
+                current == null ? null : current.shopLimits, today);
 
         if (result.ok()) {
-            Services current = Services.current;
             if (current != null) current.flushMoney.run();
-            log.tx(player.getName().getString() + " purchased " + entry.quantity()
-                    + " " + entry.key() + " for " + entry.describePrice(), purchaseEvent(player, entry));
+            String ran = entry.hasCommand() ? " (ran: " + expanded(entry, player) + ")" : "";
+            log.tx(name + " purchased " + entry.quantity()
+                    + " " + entry.key() + " for " + entry.describePrice() + ran, purchaseEvent(player, entry));
             grantOnboarding(player);
+        } else if (result.status() == Shop.PurchaseStatus.COMMAND_FAILED) {
+            if (current != null) current.flushMoney.run();
+            log.tx(name + " was refunded " + entry.describePrice() + " for " + entry.key()
+                    + ": the command failed (" + expanded(entry, player) + ")", refundEvent(player, entry));
         }
 
         if (announce) {
             announce(economy, player, entry, result);
         }
         return result;
+    }
+
+    /**
+     * Runs a listing's command as the server, with no chat feedback: the buyer hears from
+     * the shop, and nobody else needs to. Any way of not working is false, which is what
+     * refunds the purchase.
+     *
+     * <p>A command that does its work later (LuckPerms hands {@code lp} to its own thread
+     * and answers at once) reports success here whether or not that work goes well. Only
+     * a command the server itself runs to the end can be refunded on failure.
+     */
+    static boolean runCommand(MinecraftServer server, String command) {
+        try {
+            int result = server.getCommands().getDispatcher()
+                    .execute(command, server.createCommandSourceStack().withSuppressedOutput());
+            if (result <= 0) CharterCurrencyMod.LOG.warn("Shop command did nothing: {}", command);
+            return result > 0;
+        } catch (CommandSyntaxException e) {
+            CharterCurrencyMod.LOG.warn("Shop command was refused: {} ({})", command, e.getMessage());
+            return false;
+        } catch (RuntimeException e) {
+            CharterCurrencyMod.LOG.error("Shop command failed: {}", command, e);
+            return false;
+        }
+    }
+
+    private static String expanded(ShopEntry entry, ServerPlayer player) {
+        return ShopCommand.expand(entry.details().command(), player.getName().getString(), player.getUUID())
+                .orElse(entry.details().command());
+    }
+
+    /** A refund nets to nothing, so it is its own line: a purchase line would count as revenue. */
+    private static Analytics.Event refundEvent(ServerPlayer player, ShopEntry entry) {
+        java.util.Map<String, Long> price = new java.util.LinkedHashMap<>();
+        entry.price().forEach((currency, amount) -> price.put(currency.id(), amount));
+        return Analytics.Event.of(Analytics.SHOP_REFUND)
+                .player(player.getUUID(), player.getName().getString())
+                .put("item", entry.key()).put("price", price);
     }
 
     /**
@@ -107,8 +157,10 @@ final class ShopPurchase {
         } else {
             event.currency("compound");
         }
-        return event.put("item", entry.key()).put("itemId", entry.itemId())
+        event.put("item", entry.key()).put("itemId", entry.itemId())
                 .put("quantity", entry.quantity()).put("price", price);
+        if (entry.hasCommand()) event.put("command", entry.details().command());
+        return event;
     }
 
     /** First purchase only -- {@code award} is a no-op once the criterion is already met. */
@@ -126,7 +178,7 @@ final class ShopPurchase {
             case OK -> {
                 Chime.purchased(player);
                 player.sendSystemMessage(Messages.good("Purchased ")
-                        .append(Messages.body(entry.quantity() + " " + ShopDisplay.displayName(entry)))
+                        .append(Messages.body(ShopDisplay.lotLabel(entry)))
                         .append(Messages.good(" for "))
                         .append(ShopDisplay.priceComponent(entry))
                         .append(Messages.good(".")));
@@ -146,6 +198,12 @@ final class ShopPurchase {
                 CharterCurrencyMod.LOG.error("Delivery failed for {} buying {}",
                         player.getName().getString(), entry.key());
             }
+            case COMMAND_FAILED -> {
+                player.sendSystemMessage(Messages.bad("That could not be done, so the full price came back."));
+                player.sendSystemMessage(ShopDisplay.youHave(economy, player.getUUID(), entry, false));
+            }
+            case LIMIT_REACHED -> player.sendSystemMessage(Messages.bad(
+                    "You have bought all you can of that for now. " + ShopDisplay.limitText(entry) + "."));
             case UNAVAILABLE -> player.sendSystemMessage(Messages.bad("That item is not for sale."));
         }
     }

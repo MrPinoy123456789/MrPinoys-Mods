@@ -30,6 +30,9 @@ public final class ShopStarter {
     public static final String BOOKS = "Enchanted Books";
     public static final String HONOURS = "Honours";
     public static final String GOLD = "Gold";
+    public static final String FORTUNE = "Fortune";
+    public static final String KINGDOM = "Kingdom";
+    public static final String TITLES = "Titles";
 
     private static final Currency COIN = CurrencyRegistry.COIN;
     private static final Currency VALOR = CurrencyRegistry.VALOR;
@@ -41,6 +44,57 @@ public final class ShopStarter {
     public static final long GOLD_INGOT_MARKS = (long) Mint.COINS_PER_STRIKE * 64;
 
     private ShopStarter() {}
+
+    /**
+     * Valor rewards a server may turn on, every one disabled. They stand apart from
+     * {@link #catalog} so a restock never brings them in. A fresh {@code shop.json} carries
+     * them; an existing one gets them with {@code /chartercurrency shop examples}. Prices
+     * are the owner's to set before any of them goes on sale.
+     */
+    public static ShopCatalog rewardExamples() {
+        ShopCatalog c = new ShopCatalog();
+        c.put(reward("fortune_ticket", "Fortune Ticket", "minecraft:paper", FORTUNE, 20,
+                "fortune admin ticket give %player%",
+                "One more pull after today's spin. It pays items, never Valor.", 1));
+        c.put(reward("pledge_100", "Pledge to your Kingdom", "minecraft:white_banner", KINGDOM, 100,
+                "valor admin pledge %uuid% 100",
+                "Turns 100 Valor into 100 Renown for your kingdom.", 0));
+        title(c, "delver", "Delver", 40, "\"Fortune and glory.\"");
+        title(c, "pathfinder", "Pathfinder", 70, "\"Not all who wander are lost.\"");
+        title(c, "sellsword", "Sellsword", 100, "\"I'm your huckleberry.\"");
+        title(c, "warden", "Warden", 150, "\"None shall pass.\"");
+        title(c, "dragonbane", "Dragonbane", 220, "\"Not today.\"");
+        title(c, "legend", "Legend", 300, "\"Legends never die.\"");
+        return c;
+    }
+
+    /**
+     * A title as a LuckPerms suffix. Commands only, so the jar needs no LuckPerms. The
+     * uuid, not the name: LuckPerms refuses a Floodgate name's leading dot as a username.
+     * One priority for all of them, so a new title replaces the old one.
+     */
+    private static void title(ShopCatalog c, String key, String title, long valor, String quip) {
+        c.put(reward("title_" + key, title + " Title", "minecraft:name_tag", TITLES, valor,
+                "lp user %uuid% meta setsuffix 10 \" " + title + "\"",
+                quip + " Shows " + title + " after your name, in place of any title you hold.", 1));
+    }
+
+    /** Add the examples a live catalog lacks, disabled. Returns how many were added. */
+    public static int addRewardExamples(ShopCatalog live) {
+        int added = 0;
+        for (ShopEntry example : rewardExamples().all()) {
+            if (live.find(example.key()).isPresent()) continue;
+            live.put(example);
+            added++;
+        }
+        return added;
+    }
+
+    private static ShopEntry reward(String key, String name, String icon, String category, long valor,
+                                    String command, String description, int perDay) {
+        return ShopEntry.command(key, java.util.Map.of(VALOR, valor), category, false,
+                new ShopEntry.Details(command, description, name, icon, perDay, 0));
+    }
 
     /** The current starter catalog. */
     public static ShopCatalog catalog() {
@@ -169,8 +223,7 @@ public final class ShopStarter {
                 // already current
             } else if (earlier.stream().anyMatch(old -> old.find(fresh.key())
                     .filter(was -> sameListing(current, was)).isPresent())) {
-                live.put(new ShopEntry(fresh.key(), fresh.itemId(), fresh.quantity(), fresh.price(),
-                        fresh.category(), current.enabled(), fresh.components()));
+                live.put(fresh.withEnabled(current.enabled()));
                 updated++;
             } else {
                 kept++;
@@ -183,7 +236,8 @@ public final class ShopStarter {
     static boolean sameListing(ShopEntry a, ShopEntry b) {
         return a.itemId().equals(b.itemId()) && a.quantity() == b.quantity()
                 && a.price().equals(b.price()) && a.category().equals(b.category())
-                && java.util.Objects.equals(blankToNull(a.components()), blankToNull(b.components()));
+                && java.util.Objects.equals(blankToNull(a.components()), blankToNull(b.components()))
+                && a.details().equals(b.details());
     }
 
     private static String blankToNull(String s) {

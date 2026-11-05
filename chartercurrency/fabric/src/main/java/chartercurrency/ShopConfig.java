@@ -3,6 +3,7 @@ package chartercurrency;
 import chartercurrency.core.Currency;
 import chartercurrency.core.CurrencyRegistry;
 import chartercurrency.core.ShopCatalog;
+import chartercurrency.core.ShopCommand;
 import chartercurrency.core.ShopEntry;
 import chartercurrency.core.ShopStarter;
 import com.google.gson.Gson;
@@ -47,6 +48,19 @@ import java.util.Map;
  * <p>Both land in the same {@link ShopEntry}, whose price is always a map. Writing the
  * reader to accept the compound form now costs a dozen lines; adding it later would
  * mean migrating every server owner's file.
+ *
+ * <p>A listing may run a console command instead of, or as well as, handing over an item:
+ *
+ * <pre>
+ *   "title_delver": { "command": "lp user %uuid% meta setsuffix 10 \" Delver\"",
+ *                     "name": "Delver Title", "icon": "minecraft:name_tag",
+ *                     "description": "Shows Delver after your name.",
+ *                     "price": 40, "currency": "valor",
+ *                     "limitPerDay": 1, "limitPerWeek": 3, "enabled": false }
+ * </pre>
+ *
+ * <p>A template that fails {@link ShopCommand#problem} is refused here like any other
+ * malformed entry, against the allow list in {@code settings.json}, even when disabled.
  */
 public final class ShopConfig {
 
@@ -54,6 +68,7 @@ public final class ShopConfig {
 
     private final Path file;
     private final CurrencyRegistry currencies;
+    private final EconomySettings settings;
 
     /**
      * Entries from the last load that could not be read, keyed by their shop key, held
@@ -63,9 +78,11 @@ public final class ShopConfig {
      */
     private volatile Map<String, JsonElement> preserved = Map.of();
 
-    public ShopConfig(Path directory, CurrencyRegistry currencies) {
+    /** @param settings read at every load, so a reload checks templates against the current allow list */
+    public ShopConfig(Path directory, CurrencyRegistry currencies, EconomySettings settings) {
         this.file = directory.resolve("shop.json");
         this.currencies = currencies;
+        this.settings = settings;
     }
 
     /**
@@ -133,11 +150,14 @@ public final class ShopConfig {
                 }
             } else if (object.has("item")) {
                 itemId = object.get("item").getAsString();
+            } else if (object.has("command")) {
+                itemId = "";
             } else {
-                CharterCurrencyMod.LOG.warn("Shop entry '{}' has neither 'item' nor 'suite_item'", key);
+                CharterCurrencyMod.LOG.warn("Shop entry '{}' has none of 'item', 'suite_item' or 'command'", key);
                 return null;
             }
-            int quantity = object.get("quantity").getAsInt();
+            // A command listing with no item is sold one at a time; it has no stack to size.
+            int quantity = itemId.isEmpty() && !object.has("quantity") ? 1 : object.get("quantity").getAsInt();
             String category = object.has("category")
                     ? object.get("category").getAsString() : "Goods";
             boolean enabled = !object.has("enabled") || object.get("enabled").getAsBoolean();
@@ -174,7 +194,7 @@ public final class ShopConfig {
             // itemId here is the internal "suite:<namespace>:<path>" marker, not a
             // registry id or a "wondrous:" id, so it must not be re-checked against
             // either lookup below.
-            if (!isSuiteItem) {
+            if (!isSuiteItem && !itemId.isEmpty()) {
                 if (ItemBank.resolve(itemId).isEmpty()) {
                     CharterCurrencyMod.LOG.warn("Shop entry '{}' names unknown item '{}'", key, itemId);
                     return null;
@@ -194,10 +214,41 @@ public final class ShopConfig {
                 }
             }
 
-            return new ShopEntry(key, itemId, quantity, price, category, enabled, components);
+            ShopEntry.Details details = readDetails(key, object);
+            if (details == null) return null;
+            return new ShopEntry(key, itemId, quantity, price, category, enabled, components, details);
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** The optional command, words and limits, or null when one of them is refused. */
+    private ShopEntry.Details readDetails(String key, JsonObject object) {
+        String command = text(object, "command");
+        if (command != null) {
+            String problem = ShopCommand.problem(command, settings.shop.commandRoots).orElse(null);
+            if (problem != null) {
+                CharterCurrencyMod.LOG.warn("Shop entry '{}' has a command that was refused: {}", key, problem);
+                return null;
+            }
+        }
+        String icon = text(object, "icon");
+        if (icon != null && ItemBank.resolve(icon).isEmpty()) {
+            CharterCurrencyMod.LOG.warn("Shop entry '{}' names unknown icon '{}'", key, icon);
+            return null;
+        }
+        int perDay = object.has("limitPerDay") ? object.get("limitPerDay").getAsInt() : 0;
+        int perWeek = object.has("limitPerWeek") ? object.get("limitPerWeek").getAsInt() : 0;
+        if (perDay < 0 || perWeek < 0) {
+            CharterCurrencyMod.LOG.warn("Shop entry '{}' has a negative limit", key);
+            return null;
+        }
+        return new ShopEntry.Details(command, text(object, "description"), text(object, "name"),
+                icon, perDay, perWeek);
+    }
+
+    private static String text(JsonObject object, String key) {
+        return object.has(key) ? object.get(key).getAsString() : null;
     }
 
     /**
@@ -219,7 +270,7 @@ public final class ShopConfig {
             JsonObject object = new JsonObject();
             if (SuiteItems.isSuiteItemId(entry.itemId())) {
                 object.addProperty("suite_item", SuiteItems.idFrom(entry.itemId()));
-            } else {
+            } else if (entry.hasItem()) {
                 object.addProperty("item", entry.itemId());
             }
             object.addProperty("quantity", entry.quantity());
@@ -243,6 +294,14 @@ public final class ShopConfig {
             if (entry.hasComponents()) {
                 object.add("components", JsonParser.parseString(entry.components()));
             }
+            // The same promise for everything else a listing can carry.
+            ShopEntry.Details details = entry.details();
+            if (details.hasCommand()) object.addProperty("command", details.command());
+            if (details.name() != null) object.addProperty("name", details.name());
+            if (details.icon() != null) object.addProperty("icon", details.icon());
+            if (details.description() != null) object.addProperty("description", details.description());
+            if (details.limitPerDay() > 0) object.addProperty("limitPerDay", details.limitPerDay());
+            if (details.limitPerWeek() > 0) object.addProperty("limitPerWeek", details.limitPerWeek());
             shop.add(entry.key(), object);
         }
 
@@ -275,7 +334,9 @@ public final class ShopConfig {
      * {@code /chartercurrency shop restock}.
      */
     private void writeDefaults() {
-        save(ShopStarter.catalog());
+        ShopCatalog starter = ShopStarter.catalog();
+        ShopStarter.addRewardExamples(starter);
+        save(starter);
         CharterCurrencyMod.LOG.info("Wrote a starter shop.json; edit it to set your own prices");
     }
 }

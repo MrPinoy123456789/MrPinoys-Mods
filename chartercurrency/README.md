@@ -181,6 +181,113 @@ City 4000, Realm 8000, each needing the one before) with a broadcast command onl
 a tier does belongs to Charter. Placeholders in commands: `%kingdom%`, `%kingdom_name%`,
 `%buyer%`. A command that fails is logged at ERROR and the purchase stands.
 
+## Valor rewards
+
+Valor buys things that are worth having and add no power: no stats, nothing a fight or
+progress needs, and never coin. Every listing below ships disabled, and a fresh
+`shop.json` carries them that way. An existing shop gets them with
+`/chartercurrency shop examples`, which adds what is missing, disabled, and touches
+nothing else. A restock never adds them. To put one on sale: check its price, then
+
+```
+/chartercurrency shop setprice title_delver 40 valor
+/chartercurrency shop enable title_delver
+```
+
+| Key | Valor | What it does |
+|---|---|---|
+| `fortune_ticket` | 20 | `fortune admin ticket give %player%`: one more Fortune pull, items only |
+| `pledge_100` | 100 | `valor admin pledge %uuid% 100`: 100 Renown for the buyer's kingdom |
+| `title_delver` | 40 | Suffix ` Delver` |
+| `title_pathfinder` | 70 | Suffix ` Pathfinder` |
+| `title_sellsword` | 100 | Suffix ` Sellsword` |
+| `title_warden` | 150 | Suffix ` Warden` |
+| `title_dragonbane` | 220 | Suffix ` Dragonbane` |
+| `title_legend` | 300 | Suffix ` Legend` |
+
+### Command listings
+
+A listing may run a console command instead of, or as well as, handing over an item.
+All of these keys are optional on any listing, and survive every admin edit:
+
+```json
+"title_delver": {
+  "command": "lp user %uuid% meta setsuffix 10 \" Delver\"",
+  "name": "Delver Title",
+  "icon": "minecraft:name_tag",
+  "description": "Shows Delver after your name.",
+  "price": 40, "currency": "valor",
+  "limitPerDay": 1, "limitPerWeek": 3,
+  "enabled": false
+}
+```
+
+| Key | Means |
+|---|---|
+| `command` | Console template. `%player%` is the buyer's name, `%uuid%` their uuid |
+| `name` | The name shown; a listing with no item otherwise shows its key |
+| `icon` | The item drawn for a listing with no item (default paper) |
+| `description` | Plain words for the tooltip, the confirm screen and `/buy` |
+| `limitPerDay`, `limitPerWeek` | Per player, counted in `players.json`, 0 for no limit. A week is Monday to Sunday in `timezone` |
+
+- A purchase charges, runs the command as the server, then hands over any item. If the
+  command fails or throws, the whole price comes back, no item is given and no limit is
+  used. It is one line in `transactions.log` and one `shop_purchase` event like any sale,
+  with the command added; a refund is a `shop_refund` event and not revenue.
+- A template is checked at load, disabled listings included. One with a semicolon, a line
+  break, a selector, a placeholder other than the two above, or a start outside
+  `shop.commandRoots` is refused with a warning and left in the file untouched.
+- `shop.commandRoots` in `settings.json` is the allow list, in whole words. It starts as
+  `lp`, `fortune`, `valor`, `charter admin` and `give`. An empty list refuses every
+  command listing.
+- Use `%uuid%` wherever the command takes one. `give` does not: it reads a uuid as a
+  selector, refuses it, and every sale refunds. Use `%player%` there.
+- A price is charged once per click. A shift-click on a command listing buys one, and a
+  command listing never buys in bulk.
+- Check that the price and the command agree. In `pledge_100` both say 100, and
+  `setprice` changes only the price. A listing that runs a `valor` command must be priced
+  in Valor alone; any coin in the price makes it malformed, so coin can never buy Renown.
+
+### Pledging Valor to your kingdom
+
+`/valor pledge <amount>` turns a player's Valor into their kingdom's Renown, one for one.
+`/valor` shows the balance and the room left this week. It asks first from
+`shop.confirmAt.valor` up; a Bedrock player types `/valor pledge <amount> confirm`.
+
+- `pledge.weeklyCap` in `settings.json` is the most one kingdom can take in a week,
+  Monday to Sunday in `timezone`, across all its members. Default 500; 0 closes pledging.
+  A pledge past the room left is refused whole.
+- Refused in plain words with no kingdom, with no Charter (the manual stand-in does not
+  count), and during probation, so a hoard cannot be carried into a new kingdom.
+- **How it sits with earn time Renown.** The two do not touch. Valor made its Renown when
+  it was earned, so a pledge counts that Valor a second time, and the weekly cap is what
+  bounds the second count. Earned Renown neither fills the week nor is held back by it, a
+  pledge uses none of `renown.perPlayerDailyCap`, and run limits do not apply.
+- Pledged Renown is spendable balance with a `pledge` line in the ledger. It does not add
+  to lifetime Renown, so `/renown top` still ranks what kingdoms earned by play.
+- A shop listing runs `/valor admin pledge <player> <amount>`, which credits without
+  charging, because the listing took the price. Any refusal refunds it.
+
+### Titles
+
+A title is a LuckPerms meta suffix set by a console command, for example
+`lp user %uuid% meta setsuffix 10 " Delver"`. The jar has no LuckPerms dependency: on a
+server without it the command does not exist, and the purchase refunds. To change a
+title, edit the `command` in `shop.json`; `/chartercurrency reload` picks it up. To take
+one off a player: `lp user <name> meta removesuffix 10`.
+
+- **Before enabling any title, make sure something draws it.** Nothing in this suite
+  shows a LuckPerms suffix. Charter's tags are scoreboard team prefixes, and those are
+  what chat, the tab list and name tags show. With no chat or tab mod reading LuckPerms
+  meta, a player pays and sees nothing change. As of 2026-11-05 the kingdom server has
+  no such mod in this repository's records, so check `/mods` first.
+- **A failed `lp` cannot be refunded.** LuckPerms takes the command, answers success at
+  once and does the work on its own thread. The shop refunds only when the command
+  fails where the server can see it: `lp` missing, or a line it cannot parse. Test each
+  title on yourself before enabling it.
+- All six use priority 10, so buying one replaces the last. Use `%uuid%`, not
+  `%player%`: LuckPerms refuses a Floodgate name's leading dot.
+
 ## Setting up a server
 
 1. Drop `chartercurrency-0.1.0.jar` in `mods/` next to Fabric API (and Charter, if used).
@@ -209,15 +316,15 @@ a tier does belongs to Charter. Placeholders in commands: `%kingdom%`, `%kingdom
 | File | Holds |
 |---|---|
 | `currencies.json` | Coin denominations (items, face values, words) and Valor. The coin marker is not configurable |
-| `settings.json` | Leaderboards, login snapshot, logging, `timezone`, `mint` soft cap numbers, `coins.models` (coin looks from Foundry's pack; off until that pack is live), `shop.confirmAt` per currency. There is no Mint tax setting: it is fixed at one coin in five |
+| `settings.json` | Leaderboards, login snapshot, logging, `timezone`, `mint` soft cap numbers, `coins.models` (coin looks from Foundry's pack; off until that pack is live), `shop.confirmAt` per currency, `shop.commandRoots` (what a command listing may run), `pledge.weeklyCap` (Renown a kingdom can take from pledges in a week, 0 closes it). There is no Mint tax setting: it is fixed at one coin in five |
 | `earn.json` | Earn sources and the Renown rules |
 | `renown_catalog.json` | What Renown buys |
-| `shop.json` | The shop; prices in `coin`, `valor` or both |
+| `shop.json` | The shop; prices in `coin`, `valor` or both; a listing may run a command (see Valor rewards) |
 | `kingdoms.json` | The manual kingdom source only; ignored while Charter answers |
 | `mints.json` | Bound Mint blocks |
 | `accounts.json` | Player coin and Valor. Refuses to load over a bad file |
-| `players.json` | Mint state and tax counters, earn caps, probation clocks, daily totals. Refuses to load over a bad file |
-| `kingdoms_state.json` | Per organization: treasury, Renown, purchases, last 500 ledger lines. Refuses to load over a bad file |
+| `players.json` | Mint state and tax counters, earn caps, probation clocks, daily totals, shop limit counts. Refuses to load over a bad file |
+| `kingdoms_state.json` | Per organization: treasury, Renown, the week's pledges, purchases, last 500 ledger lines. Refuses to load over a bad file |
 | `transactions.log` | Append-only audit trail of every movement |
 | `analytics/events-YYYY-MM-DD.jsonl` | The same movements as JSON lines, one file a day (`analytics.enabled` in `settings.json`, default on) |
 | `analytics/snapshots.jsonl` | One JSON line a day: supply, top ten, concentration, the day's flows, Valor, treasuries, shop sales. `/chartercurrency stats history [days]` shows them |

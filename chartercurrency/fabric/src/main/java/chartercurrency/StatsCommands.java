@@ -184,6 +184,8 @@ final class StatsCommands {
             if (s.analytics != null) s.analytics.setEnabled(fresh.analyticsEnabled);
             CoinStacks.models = fresh.coinModels;
             s.settings.shop.confirmAt = fresh.shop.confirmAt;
+            s.settings.shop.commandRoots = fresh.shop.commandRoots;
+            s.settings.pledgeWeeklyCap = fresh.pledgeWeeklyCap;
             s.mint.setRules(fresh.mint);
 
             s.earn.setConfig(EarnConfigFile.loadEarn(configDir, s.earn.config()));

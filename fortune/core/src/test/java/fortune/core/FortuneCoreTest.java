@@ -34,6 +34,7 @@ public final class FortuneCoreTest {
         stakeNeverPaysCoin();
         reelTiming();
         annalsAndStats();
+        tickets();
 
         System.out.println();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -343,6 +344,41 @@ public final class FortuneCoreTest {
         } catch (IllegalArgumentException e) {
             return true;
         }
+    }
+
+    private static void tickets() {
+        Settings s = new Settings();
+        Machine m = new Machine(s);
+        PlayerRecord r = new PlayerRecord();
+        long day = 100;
+        r.tickets = 2;
+        check("no ticket spin while the day's own is free", Claims.ticketPlan(r, day).isEmpty());
+        Claims.Plan first = m.plan(r, day).orElseThrow();
+        Claims.apply(r, first, "wheat", s);
+        Claims.Plan plan = Claims.ticketPlan(r, day).orElseThrow();
+        check("a ticket spin is planned once the day's is used", plan.kind() == Claims.Kind.TICKET && plan.floor() == Line.NO_MATCH);
+        check("it rolls the normal table", m.tableFor(plan).rows().size() == m.normal().rows().size());
+        check("a ticket does not open the day's spin", m.plan(r, day).isEmpty());
+        check("no ticket, no ticket spin", Claims.ticketPlan(new PlayerRecord(), day).isEmpty());
+        PlayerRecord none = new PlayerRecord();
+        none.lastClaimDay = day;
+        check("a used day with no ticket has no plan", Claims.ticketPlan(none, day).isEmpty());
+        boolean noValor = true;
+        boolean sameItems = true;
+        Random random = new Random(7);
+        for (int i = 0; i < 2000; i++) {
+            Settings.StakeTier stake = i % 2 == 0 ? null : s.stakeTiers.get(0);
+            Machine.Spin spin = m.decide(plan, stake, random);
+            noValor &= spin.reward().level() == 0;
+            int bonus = stake == null ? 0 : stake.bonusPercent;
+            sameItems &= spin.reward().extras().size() == Stake.reward(spin.outcome().row(), bonus, s).extras().size();
+        }
+        check("a ticket spin pays no Valor, staked or not, so a ticket can never buy the next", noValor);
+        check("it keeps the row's items", sameItems);
+        check("a ticket is no reason to change a golden week", m.plan(r, day + 1).orElseThrow().weekDay() == 2);
+        int before = r.tickets;
+        Claims.undoToday(r, day);
+        check("an operator reset gives the day back and leaves tickets", r.tickets == before && m.plan(r, day).isPresent());
     }
 
     private static void check(String name, boolean ok) {

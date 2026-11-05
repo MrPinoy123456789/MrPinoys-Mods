@@ -41,7 +41,8 @@ final class Reveal {
         Machine.Spin spin = pulled.spin();
         Settings settings = service.settings();
         String result = service.resultName(spin);
-        String payout = payoutText(service, spin.reward());
+        boolean ticket = spin.plan().kind() == Claims.Kind.TICKET;
+        String payout = payoutText(service, spin.reward(), ticket);
 
         player.connection.send(new ClientboundSetTitlesAnimationPacket(5, 50, 15));
         player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(result).withStyle(ChatFormatting.GOLD)));
@@ -64,6 +65,10 @@ final class Reveal {
             sparks(level, machineAt.getX() + 0.5, machineAt.getY() + 1.2, machineAt.getZ() + 0.5);
         }
 
+        if (ticket) {
+            int left = service.record(player.getUUID()).tickets;
+            player.sendSystemMessage(Messages.plain("Fortune Ticket used. " + left + (left == 1 ? " is" : " are") + " left."));
+        }
         if (spin.plan().kind() == Claims.Kind.WELCOME_BACK) {
             player.sendSystemMessage(Messages.info("The kingdom kept your seat warm."));
             if (spin.plan().previousBest() > 1) {
@@ -90,8 +95,8 @@ final class Reveal {
         }
     }
 
-    /** "+24 Valor and a diamond", "+6 Valor", or the items alone when Charter Currency is absent. */
-    static String payoutText(FortuneService service, Stake.Reward reward) {
+    /** "+24 Valor and a diamond", "+6 Valor", or the items alone on a ticket's spin or when Charter Currency is absent. */
+    static String payoutText(FortuneService service, Stake.Reward reward, boolean ticket) {
         List<String> parts = new ArrayList<>();
         for (Settings.Extra extra : reward.extras()) {
             ItemStack stack = ItemIds.stack(extra.item, 1);
@@ -101,6 +106,7 @@ final class Reveal {
                     : extra.count + " " + name.toLowerCase(java.util.Locale.ROOT) + (name.endsWith("s") ? "" : "s"));
         }
         String items = String.join(" and ", parts);
+        if (ticket) return items.isEmpty() ? "No items this time" : "+" + items;
         if (FortuneService.currencyLoaded()) {
             String valor = "+" + Stake.valor(reward.level(), service.settings()) + " Valor";
             return items.isEmpty() ? valor : valor + " and " + items;

@@ -120,7 +120,11 @@ public final class ShopDialogs {
         Map<Currency, Long> total = PurchaseConfirm.total(entry, lots);
 
         List<DialogBody> body = new ArrayList<>();
-        body.add(line(items + " x " + ShopDisplay.displayName(entry), ChatFormatting.WHITE));
+        body.add(line(entry.hasItem() ? items + " x " + ShopDisplay.displayName(entry)
+                : ShopDisplay.displayName(entry), ChatFormatting.WHITE));
+        if (entry.details().hasDescription()) {
+            body.add(line(entry.details().description(), ChatFormatting.GRAY));
+        }
         body.add(line("Costs " + describe(total), ChatFormatting.YELLOW));
         body.add(line(" ", ChatFormatting.GRAY));
         for (Map.Entry<Currency, Long> owed : total.entrySet()) {
@@ -207,7 +211,14 @@ public final class ShopDialogs {
         ShopEntry entry = found.get();
 
         List<DialogBody> body = new ArrayList<>();
-        body.add(line("Sells " + entry.itemId(), ChatFormatting.WHITE));
+        if (entry.hasItem()) body.add(line("Sells " + entry.itemId(), ChatFormatting.WHITE));
+        if (entry.hasCommand()) {
+            body.add(line("Runs " + entry.details().command(), ChatFormatting.WHITE));
+        }
+        if (!entry.details().equals(ShopEntry.Details.NONE)) {
+            body.add(line("Command, words and limits: edit those in shop.json",
+                    ChatFormatting.LIGHT_PURPLE));
+        }
         if (entry.hasComponents()) {
             body.add(line("Carries a components block; edit that in shop.json",
                     ChatFormatting.LIGHT_PURPLE));
@@ -331,17 +342,17 @@ public final class ShopDialogs {
         if (!key.equals(entry.key())) {
             catalog.remove(entry.key());
         }
-        ShopEntry updated = new ShopEntry(key, entry.itemId(), (int) quantity, price,
-                category, enabled, entry.components());
+        ShopEntry updated = entry.withKey(key).withQuantity((int) quantity).withPrice(price)
+                .withCategory(category).withEnabled(enabled);
         catalog.put(updated);
         config.save(catalog);
         log.admin(player.getName().getString() + " saved shop entry " + key
-                + " (" + updated.quantity() + "x " + updated.itemId()
+                + " (" + ShopDisplay.lotLabel(updated)
                 + " for " + updated.describePrice() + ", "
                 + (enabled ? "enabled" : "disabled") + ") (dialog editor)");
 
         player.sendSystemMessage(Messages.good("Saved " + key + ". ")
-                .append(Messages.body(updated.quantity() + "x " + ShopDisplay.displayName(updated)
+                .append(Messages.body(ShopDisplay.lotLabel(updated)
                         + " for " + updated.describePrice())));
 
         // Reopened rather than closed: an admin pricing a listing usually wants to see
@@ -417,7 +428,7 @@ public final class ShopDialogs {
         Dialog dialog = new ConfirmationDialog(
                 DialogKit.common("Delete " + entry.key() + "?",
                         List.of(
-                                line(entry.quantity() + "x " + entry.itemId()
+                                line(ShopDisplay.lotLabel(entry)
                                         + " for " + entry.describePrice(), ChatFormatting.WHITE),
                                 line(" ", ChatFormatting.GRAY),
                                 line("Removes it from shop.json. Anyone with /buy "
