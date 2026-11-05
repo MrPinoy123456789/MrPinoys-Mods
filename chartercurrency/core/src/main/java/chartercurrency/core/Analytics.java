@@ -31,6 +31,8 @@ public final class Analytics {
     public static final String WITHDRAW = "withdraw";
     public static final String PAY = "pay";
     public static final String SHOP_PURCHASE = "shop_purchase";
+    /** A listing charged, its command failed and the price went back. Not revenue. */
+    public static final String SHOP_REFUND = "shop_refund";
     public static final String TREASURY_DEPOSIT = "treasury_deposit";
     public static final String TREASURY_WITHDRAW = "treasury_withdraw";
     public static final String TREASURY_PAY = "treasury_pay";

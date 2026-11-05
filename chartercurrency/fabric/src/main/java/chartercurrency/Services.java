@@ -7,6 +7,7 @@ import chartercurrency.core.EconomyService;
 import chartercurrency.core.LeaderboardService;
 import chartercurrency.core.MintService;
 import chartercurrency.core.PlayerBook;
+import chartercurrency.core.ShopLimits;
 import chartercurrency.core.Treasury;
 
 /** The wired-up services, handed to the command classes instead of long constructors. */
@@ -26,6 +27,7 @@ final class Services {
     final MintService mint;
     final KingdomRuntime kingdoms;
     final MintSites sites;
+    final ShopLimits shopLimits;
     EarnService earn;
     /** Analytics lines and snapshots; set once the mod has wired it, null before. */
     AnalyticsRecorder analytics;
@@ -54,6 +56,7 @@ final class Services {
         this.mint = mint;
         this.kingdoms = kingdoms;
         this.sites = sites;
+        this.shopLimits = new ShopLimits(book);
     }
 
     Currency coin() {

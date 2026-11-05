@@ -1,0 +1,160 @@
+package chartercurrency;
+
+import chartercurrency.core.Currency;
+import chartercurrency.core.Shop;
+import chartercurrency.core.ShopCatalog;
+import chartercurrency.core.ShopEntry;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+/** Command listings in a real server: the real dispatcher, the refund, the config file round trip. */
+public final class ShopCommandGameTest {
+
+    private static final String RAN_TAG = "gametest_shop_ran";
+
+    private static Services services(GameTestHelper helper) {
+        Services s = Services.current;
+        helper.assertTrue(s != null, "Charter Currency did not start with the server");
+        return s;
+    }
+
+    private static ShopEntry listing(Services s, String key, String command, long valor, int perDay) {
+        Currency currency = s.currencies.byId("valor").orElseThrow();
+        return ShopEntry.command(key, Map.of(currency, valor), "Test", true,
+                new ShopEntry.Details(command, "A test listing.", null, null, perDay, 0));
+    }
+
+    @GameTest(maxTicks = 200)
+    public void aListingRunsItsCommandAndChargesOnce(GameTestHelper helper) {
+        Services s = services(helper);
+        Currency valor = s.currencies.byId("valor").orElseThrow();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        s.economy.deposit(player.getUUID(), valor, 30);
+
+        ShopEntry entry = listing(s, "gametest_harmless", "tag %uuid% add " + RAN_TAG, 20, 1);
+        Shop.PurchaseResult result = ShopPurchase.attempt(s.economy, s.log, player, entry, true);
+
+        helper.assertTrue(result.ok(), "The purchase failed: " + result.status());
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 10, "The price was not charged exactly");
+        helper.assertTrue(player.entityTags().contains(RAN_TAG), "The command did not run as the server");
+
+        Shop.PurchaseResult again = ShopPurchase.attempt(s.economy, s.log, player, entry, false);
+        helper.assertTrue(again.status() == Shop.PurchaseStatus.LIMIT_REACHED, "The daily limit did not hold: " + again.status());
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 10, "A refused purchase changed the balance");
+
+        Path log = FabricLoader.getInstance().getConfigDir().resolve("chartercurrency").resolve("transactions.log");
+        helper.succeedWhen(() -> {
+            String text;
+            try {
+                text = Files.exists(log) ? Files.readString(log) : "";
+            } catch (java.io.IOException e) {
+                text = "";
+            }
+            helper.assertTrue(text.contains("purchased 1 gametest_harmless for 20 Valor (ran: tag "),
+                    "transactions.log has no line for the command listing");
+        });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void aFailingCommandRefundsInFullAndCostsNoLimit(GameTestHelper helper) {
+        Services s = services(helper);
+        Currency valor = s.currencies.byId("valor").orElseThrow();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        s.economy.deposit(player.getUUID(), valor, 30);
+
+        ShopEntry bad = listing(s, "gametest_failing", "tag %uuid% remove gametest_never_had_this", 20, 1);
+        Shop.PurchaseResult result = ShopPurchase.attempt(s.economy, s.log, player, bad, true);
+        helper.assertTrue(result.status() == Shop.PurchaseStatus.COMMAND_FAILED, "The bad command was not refused: " + result.status());
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 30, "The refund was not in full");
+        helper.assertTrue(s.shopLimits.left(player.getUUID(), bad, s.settings.today()) == 1, "A refund used up the daily limit");
+
+        // A listing that sells an item as well: the item waits for the command, so a refund hands nothing over.
+        ShopEntry both = new ShopEntry("gametest_both", "minecraft:cobblestone", 1,
+                Map.of(valor, 5L), "Test", true, null, bad.details());
+        Shop.PurchaseResult mixed = ShopPurchase.attempt(s.economy, s.log, player, both, false);
+        helper.assertTrue(mixed.status() == Shop.PurchaseStatus.COMMAND_FAILED, "The mixed listing was not refused: " + mixed.status());
+        helper.assertTrue(ItemBank.count(player, Items.COBBLESTONE) == 0, "An item came with a refund");
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 30, "The mixed refund was not in full");
+
+        // A template the server cannot parse, and a root the server does not have, fail the same way.
+        ShopEntry unparsed = listing(s, "gametest_unparsed", "give %uuid% minecraft:no_such_item 1", 20, 0);
+        helper.assertTrue(ShopPurchase.attempt(s.economy, s.log, player, unparsed, false).status() == Shop.PurchaseStatus.COMMAND_FAILED,
+                "An unparsable command was not refunded");
+        ShopEntry missing = listing(s, "gametest_missing", "lp user %uuid% meta setsuffix 10 \" Test\"", 20, 0);
+        Shop.PurchaseResult absent = ShopPurchase.attempt(s.economy, s.log, player, missing, false);
+        helper.assertTrue(absent.status() == Shop.PurchaseStatus.COMMAND_FAILED, "A missing command root was not refunded: " + absent.status());
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 30, "A missing root kept the money");
+
+        Path log = FabricLoader.getInstance().getConfigDir().resolve("chartercurrency").resolve("transactions.log");
+        helper.succeedWhen(() -> {
+            String text;
+            try {
+                text = Files.exists(log) ? Files.readString(log) : "";
+            } catch (java.io.IOException e) {
+                text = "";
+            }
+            helper.assertTrue(text.contains("was refunded 20 Valor for gametest_failing"), "The refund was not logged");
+            helper.assertTrue(!text.contains("purchased 1 gametest_failing"), "A refunded attempt was logged as a purchase");
+        });
+    }
+
+    @GameTest
+    public void shopJsonRefusesAnUnsafeCommandAndKeepsEveryFieldThroughARewrite(GameTestHelper helper) throws Exception {
+        Services s = services(helper);
+        Path dir = Files.createTempDirectory("shop-command");
+        Files.writeString(dir.resolve("shop.json"), """
+                {"shop":{
+                  "title": {"command": "lp user %uuid% meta setsuffix 10 \\" Delver\\"", "name": "Delver Title",
+                            "icon": "minecraft:name_tag", "description": "Shows Delver after your name.",
+                            "price": 40, "currency": "valor", "limitPerDay": 1, "limitPerWeek": 3, "enabled": false},
+                  "chained": {"command": "lp user %uuid% parent add admin; op %player%", "price": 1, "currency": "valor"},
+                  "rooted": {"command": "op %player%", "price": 1, "currency": "valor"},
+                  "ice": {"item": "minecraft:ice", "quantity": 64, "price": 640, "currency": "coin"}
+                }}""");
+        ShopConfig config = new ShopConfig(dir, s.currencies, s.settings);
+        ShopCatalog catalog = config.load(helper.getLevel().registryAccess());
+
+        helper.assertTrue(catalog.find("chained").isEmpty(), "A chained command was loaded");
+        helper.assertTrue(catalog.find("rooted").isEmpty(), "A command outside the allow list was loaded");
+        ShopEntry title = catalog.find("title").orElseThrow();
+        helper.assertTrue(title.isValid() && !title.enabled() && title.hasCommand() && !title.hasItem() && title.quantity() == 1,
+                "The command listing did not load as written: " + title);
+        helper.assertTrue(catalog.available().stream().noneMatch(e -> e.key().equals("title")), "A disabled listing is on sale");
+        helper.assertTrue(ShopDisplay.displayName(title).equals("Delver Title"), "The listing's own name is not shown");
+        helper.assertTrue(ShopMenu.iconFor(title, helper.getLevel().registryAccess()).is(Items.NAME_TAG), "The listing's icon is not shown");
+
+        // An admin edit rewrites the file from the catalog: the command and the refused entries survive it.
+        catalog.put(title.withPrice(Map.of(s.currencies.byId("valor").orElseThrow(), 50L)));
+        config.save(catalog);
+        ShopCatalog again = new ShopConfig(dir, s.currencies, s.settings).load(helper.getLevel().registryAccess());
+        ShopEntry kept = again.find("title").orElseThrow();
+        helper.assertTrue(kept.details().equals(title.details()), "A rewrite lost part of the listing: " + kept.details());
+        helper.assertTrue(kept.describePrice().equals("50 Valor"), "The new price did not stick: " + kept.describePrice());
+        String file = Files.readString(dir.resolve("shop.json"));
+        helper.assertTrue(file.contains("\"chained\"") && file.contains("\"rooted\""), "A refused entry was deleted from the file");
+        helper.assertTrue(again.find("ice").orElseThrow().hasItem(), "An item listing changed");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void anOlderSettingsFileGainsTheCommandRootsAndKeepsItsOwnChoices(GameTestHelper helper) throws Exception {
+        Path dir = Files.createTempDirectory("settings-roots");
+        Files.writeString(dir.resolve("settings.json"), "{\"shop\":{\"confirmAt\":{\"valor\":7}},\"timezone\":\"UTC\"}");
+        EconomySettings first = EconomySettings.load(dir);
+        helper.assertTrue(first.shop.confirmAt("valor") == 7, "A choice was overwritten");
+        helper.assertTrue(first.shop.commandRoots.contains("lp"), "The default roots are missing");
+        String written = Files.readString(dir.resolve("settings.json"));
+        helper.assertTrue(written.contains("commandRoots"), "The new key was not written out");
+
+        Files.writeString(dir.resolve("settings.json"), written.replace("\"lp\",", ""));
+        helper.assertTrue(!EconomySettings.load(dir).shop.commandRoots.contains("lp"), "An operator's allow list was not honoured");
+        helper.succeed();
+    }
+}

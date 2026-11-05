@@ -109,6 +109,13 @@ public final class EconomySettings {
          */
         public Map<String, Long> confirmAt = defaultThresholds();
 
+        /**
+         * What a shop listing's command may start with, whole words, so {@code give} does
+         * not admit {@code giveaway}. See {@link chartercurrency.core.ShopCommand}. An
+         * empty list refuses every command listing.
+         */
+        public List<String> commandRoots = new ArrayList<>(chartercurrency.core.ShopCommand.DEFAULT_ROOTS);
+
         /** The threshold for a currency, or 0 if it never needs confirming. */
         public long confirmAt(String currencyId) {
             Long threshold = confirmAt.get(currencyId.toLowerCase(Locale.ROOT));
@@ -208,6 +215,14 @@ public final class EconomySettings {
                     }
                     settings.shop.confirmAt = parsed;
                 }
+                JsonArray roots = shop.getAsJsonArray("commandRoots");
+                if (roots == null) {
+                    rewrite = true;
+                } else {
+                    List<String> parsed = new ArrayList<>();
+                    for (JsonElement e : roots) parsed.add(e.getAsString());
+                    settings.shop.commandRoots = parsed;
+                }
             }
             if (root.has("timezone")) settings.timezone = root.get("timezone").getAsString();
             JsonObject mintBlock = root.getAsJsonObject("mint");
@@ -269,6 +284,9 @@ public final class EconomySettings {
         }
         JsonObject shop = new JsonObject();
         shop.add("confirmAt", confirmAt);
+        JsonArray roots = new JsonArray();
+        for (String root : this.shop.commandRoots) roots.add(root);
+        shop.add("commandRoots", roots);
 
         JsonObject root = new JsonObject();
         root.add("leaderboards", boards);

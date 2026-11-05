@@ -169,8 +169,7 @@ public final class ShopStarter {
                 // already current
             } else if (earlier.stream().anyMatch(old -> old.find(fresh.key())
                     .filter(was -> sameListing(current, was)).isPresent())) {
-                live.put(new ShopEntry(fresh.key(), fresh.itemId(), fresh.quantity(), fresh.price(),
-                        fresh.category(), current.enabled(), fresh.components()));
+                live.put(fresh.withEnabled(current.enabled()));
                 updated++;
             } else {
                 kept++;
@@ -183,7 +182,8 @@ public final class ShopStarter {
     static boolean sameListing(ShopEntry a, ShopEntry b) {
         return a.itemId().equals(b.itemId()) && a.quantity() == b.quantity()
                 && a.price().equals(b.price()) && a.category().equals(b.category())
-                && java.util.Objects.equals(blankToNull(a.components()), blankToNull(b.components()));
+                && java.util.Objects.equals(blankToNull(a.components()), blankToNull(b.components()))
+                && a.details().equals(b.details());
     }
 
     private static String blankToNull(String s) {

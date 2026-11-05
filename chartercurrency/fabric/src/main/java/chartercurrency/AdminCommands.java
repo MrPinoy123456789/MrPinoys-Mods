@@ -305,8 +305,9 @@ public final class AdminCommands {
         }
         for (ShopEntry entry : catalog.all()) {
             String state = !entry.enabled() ? " [disabled]" : entry.isValid() ? "" : " [INVALID]";
-            source.sendSuccess(() -> Messages.body(entry.key() + ": " + entry.quantity()
-                    + "x " + entry.itemId() + " for " + entry.describePrice()
+            String goods = entry.hasItem() ? entry.quantity() + "x " + entry.itemId()
+                    : "runs " + entry.details().command();
+            source.sendSuccess(() -> Messages.body(entry.key() + ": " + goods + " for " + entry.describePrice()
                     + " (" + entry.category() + ")" + state), false);
         }
         return 1;
@@ -389,8 +390,7 @@ public final class AdminCommands {
         // and that is a config-file job, not a chat-command job.
         Map<Currency, Long> newPrice = new LinkedHashMap<>();
         newPrice.put(currency.get(), price);
-        catalog.put(new ShopEntry(entry.key(), entry.itemId(), entry.quantity(),
-                newPrice, entry.category(), entry.enabled(), entry.components()));
+        catalog.put(entry.withPrice(newPrice));
         shopConfig.save(catalog);
 
         source.sendSuccess(() -> Messages.good(entry.key() + " now costs "
@@ -407,8 +407,7 @@ public final class AdminCommands {
 
         ShopEntry entry = found.get();
         int quantity = IntegerArgumentType.getInteger(ctx, "quantity");
-        catalog.put(new ShopEntry(entry.key(), entry.itemId(), quantity, entry.price(),
-                entry.category(), entry.enabled(), entry.components()));
+        catalog.put(entry.withQuantity(quantity));
         shopConfig.save(catalog);
 
         source.sendSuccess(() -> Messages.good(entry.key() + " now grants "
@@ -423,8 +422,7 @@ public final class AdminCommands {
         if (found.isEmpty()) return 0;
 
         ShopEntry entry = found.get();
-        catalog.put(new ShopEntry(entry.key(), entry.itemId(), entry.quantity(),
-                entry.price(), entry.category(), enabled, entry.components()));
+        catalog.put(entry.withEnabled(enabled));
         shopConfig.save(catalog);
 
         source.sendSuccess(() -> Messages.good(entry.key() + " is now "

@@ -27,6 +27,11 @@ final class ShopDisplay {
      * item's name if the mod is absent at the moment this renders.
      */
     static String displayName(ShopEntry entry) {
+        // The listing's own name, when it has one, ahead of everything below. A command
+        // listing has no item to be named after and falls back to its key.
+        String own = entry.details().name();
+        if (own != null && !own.isBlank()) return own;
+        if (!entry.hasItem()) return prettyName(entry.key());
         if (SuiteItems.isSuiteItemId(entry.itemId())) {
             return SuiteItems.displayName(SuiteItems.idFrom(entry.itemId()))
                     .map(Component::getString)
@@ -36,6 +41,42 @@ final class ShopDisplay {
         // list in /shop as "Echo Shard", which is the base item and not what is sold.
         return ItemComponents.itemName(entry.components())
                 .orElseGet(() -> prettyName(entry.itemId()));
+    }
+
+    /** {@code 64 Packed Ice}, or just the name for a command listing: "1 Delver Title" reads wrong. */
+    static String lotLabel(ShopEntry entry) {
+        String name = displayName(entry);
+        return entry.hasItem() ? entry.quantity() + " " + name : name;
+    }
+
+    /** {@code Limit: 1 a day, 3 a week}. Blank for a listing with no limit. */
+    static String limitText(ShopEntry entry) {
+        ShopEntry.Details d = entry.details();
+        if (!d.limited()) return "";
+        StringBuilder out = new StringBuilder("Limit: ");
+        if (d.limitPerDay() > 0) out.append(d.limitPerDay()).append(" a day");
+        if (d.limitPerDay() > 0 && d.limitPerWeek() > 0) out.append(", ");
+        if (d.limitPerWeek() > 0) out.append(d.limitPerWeek()).append(" a week");
+        return out.toString();
+    }
+
+    /**
+     * A description cut into tooltip lines. Tooltips do not wrap by themselves, and a long
+     * line runs off a Bedrock screen first. A line is cut at a space, never in a word.
+     */
+    static java.util.List<String> wrap(String text, int width) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.trim().split("\\s+")) {
+            if (!line.isEmpty() && line.length() + 1 + word.length() > width) {
+                out.add(line.toString());
+                line.setLength(0);
+            }
+            if (!line.isEmpty()) line.append(' ');
+            line.append(word);
+        }
+        if (!line.isEmpty()) out.add(line.toString());
+        return out;
     }
 
     /** {@code minecraft:packed_ice} to {@code Packed Ice}, for display only. */

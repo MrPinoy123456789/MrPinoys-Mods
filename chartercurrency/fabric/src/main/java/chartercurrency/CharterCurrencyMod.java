@@ -84,7 +84,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         // always the UUID, so a rename moves the label and nothing else.
         LeaderboardService leaderboard = new LeaderboardService(economy, names::nameOf);
 
-        ShopConfig shopConfig = new ShopConfig(configDir, currencies);
+        ShopConfig shopConfig = new ShopConfig(configDir, currencies, settings);
         // The shop catalog itself is loaded on SERVER_STARTED, once registries exist.
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(
                 Identifier.fromNamespaceAndPath(MOD_ID, "suite_items"),

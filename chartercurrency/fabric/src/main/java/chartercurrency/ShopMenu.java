@@ -48,6 +48,9 @@ final class ShopMenu {
      *  space. */
     private static final int BULK_CAP = 64;
 
+    /** Characters on a description line in a tooltip. */
+    private static final int TOOLTIP_WIDTH = 38;
+
     // ---- category hub ---------------------------------------------------------
 
     static void openCategories(ServerPlayer player, EconomyService economy, ShopCatalog catalog,
@@ -184,10 +187,22 @@ final class ShopMenu {
         // it never reads as a second price. The lot size lives in the click hint, where
         // "buy 1" used to leave it unclear whether one item or one lot was meant.
         List<Component> lore = new java.util.ArrayList<>();
+        if (entry.details().hasDescription()) {
+            for (String line : ShopDisplay.wrap(entry.details().description(), TOOLTIP_WIDTH)) {
+                lore.add(Messages.body(line));
+            }
+        }
         lore.add(Messages.body("Price: ").append(ShopDisplay.priceComponent(entry)));
         lore.add(ShopDisplay.youHave(economy, player.getUUID(), entry, true));
-        lore.add(dim("Click: buy " + entry.quantity()));
-        lore.add(dim("Shift-click: buy all you can afford"));
+        if (entry.details().limited()) {
+            Services current = Services.current;
+            int left = current == null ? 0 : current.shopLimits.left(player.getUUID(), entry, current.settings.today());
+            lore.add(Component.literal(ShopDisplay.limitText(entry) + " (" + left + " left)")
+                    .withStyle(left > 0 ? ChatFormatting.YELLOW : ChatFormatting.RED));
+        }
+        lore.add(dim(entry.hasItem() ? "Click: buy " + entry.quantity() : "Click: buy"));
+        // A command runs once per click, so a shift-click is an ordinary click here.
+        if (!entry.hasCommand()) lore.add(dim("Shift-click: buy all you can afford"));
         if (PurchaseConfirm.required(entry, 1, settings)) {
             lore.add(Component.literal("Asks you to confirm first")
                     .withStyle(ChatFormatting.YELLOW));
@@ -195,7 +210,7 @@ final class ShopMenu {
         b.setLore(lore);
 
         b.setCallback((i, t, a, g) -> {
-            boolean bulk = t.shift;
+            boolean bulk = t.shift && !entry.hasCommand();
             // A bulk buy is sized before anything is charged, so the prompt can name the
             // real total. One lot at a time would let a shift-click spend a stack of
             // diamonds while only ever confirming the first one.
@@ -225,7 +240,8 @@ final class ShopMenu {
                         ShopEntry entry) {
         int bought = 0;
         Shop.PurchaseResult last = null;
-        for (int i = 0; i < BULK_CAP; i++) {
+        int cap = entry.hasCommand() ? 1 : BULK_CAP;
+        for (int i = 0; i < cap; i++) {
             last = ShopPurchase.attempt(economy, log, player, entry, false);
             if (!last.ok()) break;
             bought++;
@@ -265,6 +281,11 @@ final class ShopMenu {
      * players buy is editing the wrong thing.
      */
     static ItemStack iconFor(ShopEntry entry, HolderLookup.Provider registries) {
+        if (!entry.hasItem()) {
+            String icon = entry.details().icon();
+            return (icon == null ? java.util.Optional.<net.minecraft.world.item.Item>empty() : ItemBank.resolve(icon))
+                    .map(ItemStack::new).orElse(new ItemStack(Items.PAPER));
+        }
         if (SuiteItems.isSuiteItemId(entry.itemId())) {
             String id = SuiteItems.idFrom(entry.itemId());
             return SuiteItems.iconStack(id, registries)

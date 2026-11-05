@@ -14,6 +14,11 @@ import java.util.UUID;
  * <p>The ordering is the spec's, and the reason for it is that money is recoverable
  * and items are not: the charge happens last of the two irreversible steps, after
  * space has already been proven, and if delivery still fails the money goes back.
+ *
+ * <p>A command listing turns part of that round. A console command cannot be taken back
+ * and cannot be tried without doing it, so it runs after the charge and before any item,
+ * and a command that fails or throws gives the whole price back. The limit counter moves
+ * only on a purchase that stands, so a refund does not use one up.
  */
 public final class Shop {
 
@@ -25,6 +30,12 @@ public final class Shop {
         boolean give(String itemId, int quantity);
     }
 
+    /** Runs an expanded command as the server. Returns false if it did not work. */
+    @FunctionalInterface
+    public interface CommandRunner {
+        boolean run(String command);
+    }
+
     public enum PurchaseStatus {
         OK,
         /** The entry is disabled, malformed, or does not exist. */
@@ -34,7 +45,11 @@ public final class Shop {
         /** The purchase would not fit in the player's inventory. */
         INSUFFICIENT_SPACE,
         /** Charged, delivery failed, money returned. Should never happen. */
-        DELIVERY_FAILED
+        DELIVERY_FAILED,
+        /** Charged, the command failed or threw, money returned in full. */
+        COMMAND_FAILED,
+        /** The player has bought all this listing allows today or this week. */
+        LIMIT_REACHED
     }
 
     /**
@@ -49,20 +64,49 @@ public final class Shop {
     }
 
     /**
-     * Buy one lot of {@code entry}.
+     * Buy one lot of a listing with no command and no limits. A command listing needs the
+     * full form: with no runner it is simply unavailable, never charged.
      *
      * @param freeCapacity how many of the item the player's inventory can accept
      */
     public static PurchaseResult buy(EconomyService economy, UUID player, ShopEntry entry,
                                      long freeCapacity, Delivery delivery) {
+        return buy(economy, player, "", entry, freeCapacity, delivery, null, null, 0);
+    }
+
+    /**
+     * Buy one lot of {@code entry}.
+     *
+     * @param playerName   fills {@code %player%} in a command template
+     * @param freeCapacity how many of the item the player's inventory can accept
+     * @param runner       runs a command listing's command; null refuses such a listing
+     * @param limits       per player limits, or null for none
+     * @param today        the day number the limits count in
+     */
+    public static PurchaseResult buy(EconomyService economy, UUID player, String playerName,
+                                     ShopEntry entry, long freeCapacity, Delivery delivery,
+                                     CommandRunner runner, ShopLimits limits, long today) {
         if (entry == null || !entry.enabled() || !entry.isValid()) {
             return new PurchaseResult(PurchaseStatus.UNAVAILABLE, entry, null);
+        }
+
+        // Before the money, for the same reason as space below.
+        if (limits != null && limits.left(player, entry, today) <= 0) {
+            return new PurchaseResult(PurchaseStatus.LIMIT_REACHED, entry, null);
+        }
+
+        String command = null;
+        if (entry.hasCommand()) {
+            command = ShopCommand.expand(entry.details().command(), playerName, player).orElse(null);
+            if (command == null || runner == null) {
+                return new PurchaseResult(PurchaseStatus.UNAVAILABLE, entry, null);
+            }
         }
 
         // Space before money. Checking the other way round means a player with a full
         // inventory watches their balance drop and bounce back, which looks exactly
         // like a bug even when the refund is perfect.
-        if (freeCapacity < entry.quantity()) {
+        if (entry.hasItem() && freeCapacity < entry.quantity()) {
             return new PurchaseResult(PurchaseStatus.INSUFFICIENT_SPACE, entry, null);
         }
 
@@ -74,20 +118,39 @@ public final class Shop {
             return new PurchaseResult(status, entry, charge);
         }
 
-        boolean delivered;
-        try {
-            delivered = delivery.give(entry.itemId(), entry.quantity());
-        } catch (RuntimeException e) {
-            // A throwing delivery is still a failed delivery. Letting this propagate
-            // would leave the player charged with nothing to show for it.
-            economy.refund(player, entry.price());
-            throw e;
+        if (command != null) {
+            boolean ran;
+            try {
+                ran = runner.run(command);
+            } catch (RuntimeException e) {
+                // Unlike a throwing delivery this is not rethrown: a command is config
+                // the player cannot fix, and the answer to them is the same refund.
+                ran = false;
+            }
+            if (!ran) {
+                economy.refund(player, entry.price());
+                return new PurchaseResult(PurchaseStatus.COMMAND_FAILED, entry, charge);
+            }
         }
 
-        if (!delivered) {
-            economy.refund(player, entry.price());
-            return new PurchaseResult(PurchaseStatus.DELIVERY_FAILED, entry, charge);
+        if (entry.hasItem()) {
+            boolean delivered;
+            try {
+                delivered = delivery.give(entry.itemId(), entry.quantity());
+            } catch (RuntimeException e) {
+                // A throwing delivery is still a failed delivery. Letting this propagate
+                // would leave the player charged with nothing to show for it.
+                economy.refund(player, entry.price());
+                throw e;
+            }
+
+            if (!delivered) {
+                economy.refund(player, entry.price());
+                return new PurchaseResult(PurchaseStatus.DELIVERY_FAILED, entry, charge);
+            }
         }
+
+        if (limits != null) limits.record(player, entry, today);
         return new PurchaseResult(PurchaseStatus.OK, entry, charge);
     }
 }

@@ -27,6 +27,8 @@ public final class PlayerBook {
         /** The kingdom last resolved for this player ("" for none) and when first seen there (ms). */
         public String kingdom = "";
         public long kingdomSince;
+        /** Shop listing key to how many this player bought this day and this week. */
+        public Map<String, ShopCount> shop = new LinkedHashMap<>();
 
         public Player() {}
     }
@@ -39,6 +41,16 @@ public final class PlayerBook {
         public long earnedToday;
 
         public SourceDay() {}
+    }
+
+    /** One listing's purchase counts for one player ({@link ShopLimits}). */
+    public static final class ShopCount {
+        public long day;
+        public int dayCount;
+        public long week;
+        public int weekCount;
+
+        public ShopCount() {}
     }
 
     /** The file shape of {@code players.json}. */
