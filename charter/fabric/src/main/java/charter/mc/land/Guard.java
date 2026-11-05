@@ -1,6 +1,7 @@
 package charter.mc.land;
 
 import charter.mc.CharterServer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -97,6 +98,9 @@ public final class Guard {
             }
             return entityVerdict(player, level, entity);
         });
+        // Arrows, tridents, potions, fire charges and dispensers: the damage a melee check never sees.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                !CharterServer.running() || Hazards.thingMayBeHurt(entity.level(), entity, source));
         UseEntityCallback.EVENT.addPhaseOrdering(ENTITY_PHASE, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(ENTITY_PHASE, (player, level, hand, entity, hit) -> {
             InteractionResult spawn = drifterSafe(player) ? SpawnRules.useEntityVerdict(player, hand, entity) : null;

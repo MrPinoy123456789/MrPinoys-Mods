@@ -53,7 +53,8 @@
       "charter.gametest.MapSyncGameTest",
       "charter.gametest.LordModerationGameTest",
       "charter.gametest.DisciplineGameTest",
-      "charter.gametest.NewcomerFirstMinutesGameTest"
+      "charter.gametest.NewcomerFirstMinutesGameTest",
+      "charter.gametest.LivingThingsProtectionGameTest"
     ]
   },
   "mixins": [

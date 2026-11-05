@@ -4,8 +4,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TraceableEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.AbstractWindCharge;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
 
@@ -73,9 +77,65 @@ public final class Hazards {
         return Protection.mayAct(cause, level, pos);
     }
 
-    /** Whether an explosion may hurt this entity: not in the spawn, unless an operator set it off. */
+    /**
+     * Whether a living thing, armour stand, item frame or painting in protected land may be hurt by this source. Only a
+     * player's doing is judged: the player behind the damage (melee, or the owner of an arrow, trident, potion or fire
+     * charge) must be allowed to act there, and a projectile or potion cloud with no owner (a dispenser's) is refused. Lava, fall, fire,
+     * mobs and anything else with no player behind it are untouched, as are players and hostile mobs. Refusals are logged.
+     */
+    public static boolean thingMayBeHurt(Level level, Entity thing, DamageSource source) {
+        if (!charter.mc.CharterServer.running() || !charter.mc.land.Guard.isProtectedKind(thing)) return true;
+        if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
+        BlockPos pos = thing.blockPosition();
+        if (!Protection.guarded(level, pos)) return true;
+        Entity cause = source.getEntity();
+        Entity direct = source.getDirectEntity();
+        if (cause instanceof Player player) {
+            if (Protection.mayAct(player, level, pos)) return true;
+            String how = direct instanceof Projectile ? direct.getType().getDescriptionId() : "a direct hit";
+            logRefusal(player.getName().getString() + " (" + player.getUUID() + ") with " + how, level, thing);
+            return false;
+        }
+        // An ownerless arrow or trident names itself as the cause, so the owner is what tells a dispenser from a mob.
+        // A dispensed lingering potion arrives as a cloud, which is no projectile but has an owner the same way.
+        boolean ownerless = direct instanceof Projectile shot && shot.getOwner() == null
+                || direct instanceof AreaEffectCloud cloud && cloud.getOwner() == null;
+        if (ownerless) {
+            logRefusal("an ownerless " + direct.getType().getDescriptionId() + " (a dispenser)", level, thing);
+            return false;
+        }
+        return true;
+    }
+
+    private static long lastLogged;
+    private static String lastLine = "";
+
+    private static void logRefusal(String who, Level level, Entity thing) {
+        String line = "Land protection refused " + who + " hurting " + thing.getType().getDescriptionId() + " at "
+                + thing.getBlockX() + "," + thing.getBlockY() + "," + thing.getBlockZ() + " in " + Protection.dimension(level);
+        long now = System.currentTimeMillis();
+        if (line.equals(lastLine) && now - lastLogged < 2000) return;
+        lastLine = line;
+        lastLogged = now;
+        charter.mc.CharterMod.LOG.warn(line);
+    }
+
+    /**
+     * Whether an explosion may hurt this entity: not in the spawn, unless an operator set it off; and a wind charge does
+     * not fling a protected living thing in protected land unless its thrower may act there (an ownerless one may not).
+     */
     public static boolean explosionMayHurt(Entity entity, Entity source) {
-        return !SpawnRules.sparesEntityFromExplosion(entity, source);
+        if (SpawnRules.sparesEntityFromExplosion(entity, source)) return false;
+        if (!(source instanceof AbstractWindCharge wind) || !Guard.isProtectedKind(entity)) return true;
+        if (!charter.mc.CharterServer.running()) return true;
+        Level level = entity.level();
+        BlockPos pos = entity.blockPosition();
+        if (!Protection.guarded(level, pos)) return true;
+        if (wind.getOwner() instanceof Player p && Protection.mayAct(p, level, pos)) return true;
+        String who = wind.getOwner() instanceof Player p ? p.getName().getString() + " (" + p.getUUID() + ") with a wind charge"
+                : "an ownerless wind charge";
+        logRefusal(who, level, entity);
+        return false;
     }
 
     /** Whether an entity landing on farmland may trample it. */
