@@ -20,6 +20,9 @@ import java.util.List;
  * every rank a player was given. A save from before ranks has no block, so every kingdom reads as the default ladder
  * (Lord, Commoner) with every member at the default rank; nothing is written until a Lord edits.
  *
+ * <p>{@code titles} holds each seat holder's own title (player, kingdom, title) and is written only when one exists. A
+ * save from before titles has no such array, so every Lord shows the shared top rank's name as before.
+ *
  * <p>Action names are written into saved votes, so they never change once released.
  */
 public final class RankTypes {
@@ -33,7 +36,8 @@ public final class RankTypes {
                 .register("rank.remove", charter.org.actions.RemoveRank.class)
                 .register("rank.move", charter.org.actions.MoveRank.class)
                 .register("rank.give", charter.org.actions.GiveRank.class)
-                .register("rank.set_power", charter.org.actions.SetRankPower.class);
+                .register("rank.set_power", charter.org.actions.SetRankPower.class)
+                .register("rank.title", charter.org.actions.SetSeatTitle.class);
         events.registerNested(RankEvents.class, HistoryEvent.class);
         Persistence.block(CoreBlocks.block("ranks", RankTypes::write, RankTypes::read));
     }
@@ -65,6 +69,17 @@ public final class RankTypes {
             held.add(o);
         }
         root.add("held", held);
+        if (!state.ranks.storedTitles().isEmpty()) {
+            JsonArray titles = new JsonArray();
+            for (var e : state.ranks.storedTitles().entrySet()) {
+                JsonObject o = new JsonObject();
+                o.add("player", gson.toJsonTree(e.getKey()));
+                o.add("kingdom", gson.toJsonTree(e.getValue().kingdom()));
+                o.addProperty("title", e.getValue().name());
+                titles.add(o);
+            }
+            root.add("titles", titles);
+        }
         return root;
     }
 
@@ -94,6 +109,21 @@ public final class RankTypes {
                 PlayerId player = gson.fromJson(o.get("player"), PlayerId.class);
                 OrgId kingdom = gson.fromJson(o.get("kingdom"), OrgId.class);
                 state.ranks.restoreHeld(player, new Ranks.Held(kingdom, text(o, "rank")));
+            }
+        }
+        if (root.has("titles") && root.get("titles").isJsonArray()) {
+            for (JsonElement e : root.getAsJsonArray("titles")) {
+                if (!e.isJsonObject()) continue;
+                JsonObject o = e.getAsJsonObject();
+                PlayerId player = gson.fromJson(o.get("player"), PlayerId.class);
+                OrgId kingdom = gson.fromJson(o.get("kingdom"), OrgId.class);
+                if (kingdom == null || state.org(kingdom).isEmpty()) {
+                    repairs.note("title_dropped", "the title of " + player + " in " + kingdom + ", which is gone");
+                    continue;
+                }
+                if (!state.ranks.restoreTitle(player, kingdom, text(o, "title"))) {
+                    repairs.note("title_dropped", "the title of " + player + " in " + kingdom + ", which was not a usable name");
+                }
             }
         }
     }

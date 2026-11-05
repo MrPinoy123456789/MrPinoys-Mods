@@ -143,6 +143,8 @@ public final class ChronicleStoryTest {
                 IN + "Ashfall gave the rank of Royal Commander the power to declare war.");
         golden(new RankEvents.RankPowerTaken(AT, ASHFALL, "r1", "Royal Commander", charter.grant.Power.DECLARE_WAR),
                 IN + "Ashfall took from the rank of Royal Commander the power to declare war.");
+        golden(new RankEvents.TitleTaken(AT, ASHFALL, GIL, "King", "Lord"), IN + "Gil, who was Lord of Ashfall, took the title of King.");
+        golden(new RankEvents.TitleCleared(AT, ASHFALL, GIL, "King", "Lord"), IN + "Gil of Ashfall set aside the title of King and is Lord again.");
 
         for (Map.Entry<String, HistoryEvent> e : EVENTS.entrySet()) {
             eq("golden: " + e.getKey(), EXPECTED.get(e.getKey()), told(e.getValue()));

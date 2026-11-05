@@ -30,6 +30,10 @@ import java.util.Optional;
  * both vanilla Java clients and Geyser draw before a name. A kingdom whose ranks were never edited keeps its one team
  * and the tag exactly as before. With {@code rankInChat} off, chat shows the kingdom tag alone (see
  * {@link #chatBound}); the name over the head and in the tab list keep the rank.
+ *
+ * <p>A Lord with a title of their own shows it in place of the top rank's name, "[Faeloria] King Heather" beside
+ * "[Faeloria] Queen Buck", even in a kingdom whose ranks were never edited. Each titled seat has its own team (code
+ * {@code t1}, {@code t2} by seat), so two Lords never share one prefix.
  */
 public final class Tags {
 
@@ -71,7 +75,7 @@ public final class Tags {
         // Someone else's team: leave the player there, and make no team of ours for the sweep to drop again.
         if (current != null && !current.getName().startsWith(PREFIX)) return;
         Optional<Ranks.Rank> rank = MERCENARY.equals(key) ? Optional.empty() : shownRank(rt, id);
-        String teamName = teamName(key, rank.map(Ranks.Rank::id).orElse(null));
+        String teamName = teamName(key, rank.map(r -> teamRank(rt, id, r)).orElse(null));
         PlayerTeam team = board.getPlayerTeam(teamName);
         if (team == null) team = board.addPlayerTeam(teamName);
         Component prefix = prefix(rt, key, colour, rank.map(Ranks.Rank::name).orElse(null));
@@ -89,12 +93,24 @@ public final class Tags {
         return rt.state.raceOf(player).isPresent() ? MERCENARY : null;
     }
 
-    /** The rank to show after the tag: only with the knob on and in a kingdom whose ranks were edited. */
+    /**
+     * The rank to show after the tag: only with the knob on, and in a kingdom whose ranks were edited or for a Lord who
+     * carries a title of their own. A titled Lord's rank reads as the title.
+     */
     public static Optional<Ranks.Rank> shownRank(CharterRuntime rt, PlayerId player) {
         if (!rt.knobs.showRankTags) return Optional.empty();
         Optional<OrgId> kingdom = Ranks.kingdomOf(rt.state, player);
-        if (kingdom.isEmpty() || !rt.state.ranks.edited(kingdom.get())) return Optional.empty();
-        return rt.state.ranks.rankOf(rt.state, player);
+        if (kingdom.isEmpty()) return Optional.empty();
+        boolean titled = rt.state.ranks.title(rt.state, player).isPresent();
+        if (!titled && !rt.state.ranks.edited(kingdom.get())) return Optional.empty();
+        return rt.state.ranks.shown(rt.state, player);
+    }
+
+    /** The rank part of a team name: the rank's id, or {@code t} and the seat for a Lord who carries a title. */
+    static String teamRank(CharterRuntime rt, PlayerId player, Ranks.Rank rank) {
+        if (!rank.id().equals(Ranks.TOP) || rt.state.ranks.title(rt.state, player).isEmpty()) return rank.id();
+        Optional<OrgId> kingdom = Ranks.kingdomOf(rt.state, player);
+        return "t" + kingdom.map(k -> Ranks.seatNumber(rt.state, player, k)).orElse(0);
     }
 
     /**

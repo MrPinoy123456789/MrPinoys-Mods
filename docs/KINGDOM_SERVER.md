@@ -782,6 +782,26 @@ colour, the rank in grey. That takes one scoreboard team per kingdom and rank (`
 `showRankTags` (default true) shows the rank in the tag; `rankInChat` (default true) off shows only the kingdom tag in
 chat while the head and tab list keep the rank.
 
+Lords' titles (2026-11-04): each holder of a seat in the decision office (either of two Lords, or a council member) may
+carry a title of their own, shown in place of the shared top rank's name: Faeloria's two Lords can read King and Queen
+while both hold the one top rank. A title is a name only. It carries no powers, gives no rank (a Lord titled King is
+not a holder of an ordinary rank named King and gets none of its powers), and does not change who rules; the top rank
+stays shared and renamable, and ladders are not touched. A title may match an ordinary rank's name, but no two seat
+holders of one kingdom carry the same title (any case), and the top rank cannot be renamed to a title a seat holder
+carries (`rank_title_held`). Blank, or the top rank's own name, clears a title. A title counts only while its holder
+sits in the office; one left over from an earlier seat that clashes with a newer holder's yields to the earlier seat.
+Leaving the kingdom forgets it. Who may: the seat holder for their own title, always; another seat holder who may
+manage ranks (not through a council that decides together); an operator. Where: My faction's Ranks list has "Your
+title" for a seat holder, and the Leader's Desk Ranks page has "Lords' titles" for a ruler who manages ranks; each
+offers "Choose a title" (the same dropdown or typed name as ranks) and "Clear the title". Commands, behind the same
+checks: `/charter rank lordtitle <player> [title]`, and for operators `/charter admin faction title <kingdom> lordtitle
+<player> [title]`; with no title it clears. The Ranks list reads "Lord:
+Heather (King), Buck (Queen)". The title shows on the tag (a titled seat gets its own team, `...t1`, `...t2`, so two
+Lords never share a prefix, and it shows even in a kingdom whose ladder was never edited), in Where I stand, and on the
+operator's member and player pages. Chronicle: "Heather, who was Lord of Faeloria, took the title of King." and
+"Heather of Faeloria set aside the title of King and is Lord again." Action `rank.title` (`SetSeatTitle`); saved as a
+`titles` array in the `ranks` block, written only when a title exists, so an old save loads with no titles.
+
 Bedrock (through Geyser), expected but unconfirmed until a Bedrock client looks: Geyser builds the Bedrock name tag from
 the Java team prefix, so the head should read the same, with the kingdom colour rounded to the nearest of Bedrock's 16
 colours (grey is one of them, so the rank colour is exact). Chat carries the same prefix. The Bedrock player list may
