@@ -85,6 +85,9 @@ public final class LandCommands {
                                                 .then(Commands.argument("y", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                                         .then(Commands.argument("z", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                                                 .executes(LandCommands::createKingdom))))))
+                        .then(Commands.literal("createrace")
+                                .then(Commands.argument("name", StringArgumentType.string())
+                                        .executes(LandCommands::createRace)))
                         .then(Commands.literal("move")
                                 .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
                                         .then(Commands.argument("x", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
@@ -324,6 +327,15 @@ public final class LandCommands {
         charter.mc.land.Placement.recordNexus(rt, level, nexus, chunk);
         rt.claims.rebuild();
         return ok(ctx, Text.get("land.admin.created", "name", name.strip(), "x", nexus.getX(), "y", nexus.getY(), "z", nexus.getZ()));
+    }
+
+    /** {@code faction createrace "<name>"}: a race with no kingdom, offered only to mercenaries. */
+    private static int createRace(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        String name = StringArgumentType.getString(ctx, "name");
+        Outcome outcome = rt.engine.run(new Actor.Admin(ctx.getSource().getTextName()), new charter.org.actions.CreateRace(name));
+        if (outcome instanceof Outcome.Refused(Reason reason)) return fail(ctx, Chat.reason(reason));
+        return ok(ctx, Text.get("land.admin.race_created", "name", name.strip()));
     }
 
     /** {@code faction move "<faction>" <x> <y> <z>}: the keep and its Nexus move there; members, race, treasury and history stay. */

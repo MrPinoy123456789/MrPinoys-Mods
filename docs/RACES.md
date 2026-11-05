@@ -149,6 +149,7 @@ one sense, on top of the combat and gathering passives every race already has (s
 | Azurius Merfolk (`race:azurius`) | Swim dash (2 s cooldown) and Dolphin's Grace | Water Breathing | Tide sense, 10 blocks: sponge, wet sponge, suspicious sand and gravel | Tidewrath | Looting I on water things |
 | Everdelle Fairies (`race:everdelle`) | Glide, always, nothing in the chest slot; a takeoff leap (sneak and jump, 5 s cooldown) and 3 wingbeats while gliding (jump), no rockets needed | none (their Featherlight already spares all fall damage) | Glimmer sense, 7 blocks, every 4 s: diamond and emerald ores, amethyst clusters, budding amethyst | Featherlight | Fortune and Looting I on dusts |
 | Mossbeard's Muddle (`race:mossbeard_s_muddle`) | Old Forest Walk: +15% walking speed on living ground (grass, moss, podzol, mycelium, rooted or coarse dirt, mud, leaves) | Keeps everything on death (Charter `racesKeepInventory`) | Kindred sense, 12 blocks: bee nests, beehives, turtle eggs, sniffer eggs, frogspawn | none | none |
+| Goblins (`race:goblin`, no kingdom) | Wall Scrabble: press jump in the air beside a wall to kick about 3 blocks up it; 3 kicks, all back on landing, 6 ticks apart (`scrabble` in `race_traits.json`: `kicks`, `lift` 0.62, `gap`) | Iron Gut: food never gives a harmful effect (`iron_gut`); a golden apple's good ones stay, and a spider or a witch still poisons them | Burgle sense, 10 blocks: unopened dungeon, desert pyramid, jungle temple, pillager outpost and igloo chests | Cornered: +0.5 attack for each attacker that hit them in the last 10 s, 3 at most | Looting I on monsters: zombies, husks, skeletons, strays, spiders, enderman, phantoms, slimes, drop items only |
 
 How the new traits work (Foundry, `config/foundry/race_traits.json`, built in defaults match the shipped example):
 - Movement is server side, so Bedrock players get it: speed bonuses are movement speed attribute modifiers (a share of
@@ -206,6 +207,8 @@ Where this differs from earlier parts of this document, this section wins:
 - Section 7 item 1 said nothing more was planned for Humans before the server ships; Horsemanship and Treasure sense
   are new.
 - Mossbeard's Muddle (the admin kingdom) is not in sections 1 to 6; its traits are only in the table above.
+- The Goblins have no kingdom and are not in sections 1 to 6; see "A race with no kingdom" in docs/KINGDOM_SERVER.md. Cornered's
+  knobs are `goblinCorneredPerAttacker` 0.5, `goblinCorneredMaxAttackers` 3 and `goblinCorneredWindowTicks` 200.
 - Section 2 gives the Fairy a height of 1.2 blocks and the Fae 1.8. Heights are not built (everyone is player sized),
   and no height or vision for the other races is written anywhere in the repository.
 

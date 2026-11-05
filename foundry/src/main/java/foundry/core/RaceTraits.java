@@ -50,7 +50,12 @@ public record RaceTraits(Map<String, Trait> races) {
      * {@code tradeDiscount} is the share taken off villager and wandering trader prices (see {@link #discount}).
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
-                        Flight flight, Dash dash, Slide slide) {
+                        Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, null, false);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense) {
             this(stride, mount, fallDamage, jumpDrift, sense, 0, null, null, null);
         }
@@ -93,6 +98,15 @@ public record RaceTraits(Map<String, Trait> races) {
         public static final Slide DEFAULT = new Slide(2.55, 40);
     }
 
+    /**
+     * The Goblins' Wall Scrabble (see {@link WallKick}): {@code kicks} kicks up a wall each time off the ground, all back on
+     * landing, at least {@code gap} ticks apart, each one setting their upward speed to {@code lift} blocks per tick (a
+     * plain jump is 0.42; 0.62 climbs about 3 blocks).
+     */
+    public record Scrabble(int kicks, double lift, int gap) {
+        public static final Scrabble DEFAULT = new Scrabble(3, 0.62, 6);
+    }
+
     public record Dash(int charges, int refill, int gap, double up, double forward, double maxSpeed, int ceiling, int hitDrop) {
         public static final Dash DEFAULT = new Dash(3, 30, 8, 0.8, 1.2, 1.3, 12, 20);
     }
@@ -130,6 +144,9 @@ public record RaceTraits(Map<String, Trait> races) {
     public static final List<String> GLIMMER = List.of("minecraft:diamond_ore", "minecraft:deepslate_diamond_ore",
             "minecraft:emerald_ore", "minecraft:deepslate_emerald_ore", "minecraft:amethyst_cluster",
             "minecraft:budding_amethyst");
+    /** The Goblins' pickings: unopened chests underground and in the ruins, none of them the Humans' surface loot. */
+    public static final List<String> BURGLE = List.of("#loot:minecraft:chests/simple_dungeon", "#loot:minecraft:chests/desert_pyramid",
+            "#loot:minecraft:chests/jungle_temple", "#loot:minecraft:chests/pillager_outpost", "#loot:minecraft:chests/igloo_chest");
     public static final List<String> NESTS = List.of("minecraft:bee_nest", "minecraft:beehive", "minecraft:turtle_egg",
             "minecraft:sniffer_egg", "minecraft:frogspawn");
 
@@ -153,6 +170,8 @@ public record RaceTraits(Map<String, Trait> races) {
                 new Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2)));
         r.put("race:mossbeard_s_muddle", new Trait(new Stride(0.15, Ground.WILD), null, 0, 0,
                 new Sense("Kindred sense", NESTS, 12, 40, 0x6FAF3A)));
+        r.put("race:goblin", new Trait(null, null, 0, 0, new Sense("Burgle sense", BURGLE, 10, 40, 0xB5A642), 0,
+                null, null, null, Scrabble.DEFAULT, true));
         return new RaceTraits(Map.copyOf(r));
     }
 
@@ -288,7 +307,19 @@ public record RaceTraits(Map<String, Trait> races) {
             }
             slide = new Slide(Math.max(0.1, Math.min(3, speed)), Math.max(10, cooldown));
         }
-        return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide);
+        Scrabble scrabble = null;
+        if (o.has("scrabble")) {
+            JsonObject sc = o.getAsJsonObject("scrabble");
+            int kicks = sc.has("kicks") ? sc.get("kicks").getAsInt() : Scrabble.DEFAULT.kicks();
+            double lift = sc.has("lift") ? sc.get("lift").getAsDouble() : Scrabble.DEFAULT.lift();
+            int gap = sc.has("gap") ? sc.get("gap").getAsInt() : Scrabble.DEFAULT.gap();
+            if (kicks < 1 || kicks > 10 || lift <= 0 || lift > 1.5 || gap < 0) {
+                problems.add(where + " scrabble: kicks 1 to 10, lift above 0 up to 1.5, gap 0 or more");
+            }
+            scrabble = new Scrabble(Math.max(1, Math.min(10, kicks)), Math.max(0.1, Math.min(1.5, lift)), Math.max(0, gap));
+        }
+        boolean ironGut = o.has("iron_gut") && o.get("iron_gut").getAsBoolean();
+        return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut);
     }
 
     /**

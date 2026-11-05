@@ -72,6 +72,7 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         items.put("kingdoms:fae_wings", new WornPlacement(1.2f, 0.34f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
         // the dorsal fin's root is the spine itself (model z 8), so it sits at the back's surface, not out behind it
         items.put("kingdoms:dorsal_fin", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
+        items.put("kingdoms:goblin_sack", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
         return new Table(Map.copyOf(slots), Map.copyOf(items), defaultRaces());
     }
 
@@ -84,7 +85,8 @@ public record WornPlacement(float up, float back, float side, float scale, boole
      * The built in races: each kingdom's race and the looks it always shows. The Fairies of Everdelle glide on gauzy
      * wings; the Fae of Faeloria wear antlers in a wreath of flowers, have leaf wings, and jump twice instead of gliding;
      * the Merfolk of Azurius have fin ears and a dorsal fin, and dash through the water; the folk of Mossbeard's Muddle
-     * (the admin kingdom, node race:mossbeard_s_muddle) wear an old blue hat with a long feather in the band.
+     * (the admin kingdom, node race:mossbeard_s_muddle) wear an old blue hat with a long feather in the band; the Goblins,
+     * who have no kingdom (node race:goblin), have long notched ears and carry everything they own in a sack.
      */
     public static Map<String, List<RaceLook>> defaultRaces() {
         Map<String, List<RaceLook>> races = new LinkedHashMap<>();
@@ -96,6 +98,8 @@ public record WornPlacement(float up, float back, float side, float scale, boole
                 new RaceLook("kingdoms:dorsal_fin", "chest/cape", false, false, 0, MERFOLK_SWIM_DASH)));
         races.put("race:everdelle", List.of(new RaceLook("kingdoms:fairy_wings", "chest/cape", true, true)));
         races.put("race:mossbeard_s_muddle", List.of(new RaceLook("kingdoms:bombadil_cap", "head/hat", false, false)));
+        races.put("race:goblin", List.of(new RaceLook("kingdoms:goblin_ears", "head/hat", false, false),
+                new RaceLook("kingdoms:goblin_sack", "chest/cape", false, false)));
         return Map.copyOf(races);
     }
 

@@ -17,7 +17,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The race combat passives, always on and mild. The rules and numbers are in {@link RaceCombat} and the
@@ -39,6 +42,9 @@ public final class RaceCombatPassives {
     /** Vanilla divides mining by this when the player stands on nothing, floating in the water included. */
     private static final double OFF_GROUND_PENALTY = 5.0;
 
+    /** For each Goblin, who hit them and when (the server tick), kept only as long as Cornered counts it. */
+    private static final Map<UUID, Map<UUID, Long>> ATTACKERS = new HashMap<>();
+
     private RaceCombatPassives() {
     }
 
@@ -53,6 +59,23 @@ public final class RaceCombatPassives {
             boolean melee = source.getDirectEntity() instanceof LivingEntity && !source.is(DamageTypeTags.IS_PROJECTILE);
             return !(melee && RaceCombat.dodges(rt.knobs, race, player.getRandom().nextDouble()));
         });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damage, blocked) -> {
+            if (!(entity instanceof ServerPlayer player) || damage <= 0) return;
+            if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == player) return;
+            CharterRuntime rt = CharterServer.runtime();
+            if (rt == null || !rt.knobs.raceCombat || !RaceCombat.GOBLIN.equals(raceOf(rt, player).orElse(""))) return;
+            ATTACKERS.computeIfAbsent(player.getUUID(), k -> new HashMap<>()).put(attacker.getUUID(), (long) player.level().getServer().getTickCount());
+        });
+    }
+
+    /** How many attackers hit this player within the Cornered window; older ones are forgotten. */
+    public static int recentAttackers(ServerPlayer player, CharterRuntime rt) {
+        Map<UUID, Long> hits = ATTACKERS.get(player.getUUID());
+        if (hits == null) return 0;
+        long since = player.level().getServer().getTickCount() - (long) rt.knobs.goblinCorneredWindowTicks;
+        hits.values().removeIf(at -> at < since);
+        if (hits.isEmpty()) ATTACKERS.remove(player.getUUID());
+        return hits.size();
     }
 
     public static void apply(MinecraftServer server, CharterRuntime rt) {
@@ -67,7 +90,8 @@ public final class RaceCombatPassives {
                 RaceCombat.sneakKnockbackResist(rt.knobs, race, player.isShiftKeyDown()));
 
         double damage = RaceCombat.waterDamageBonus(rt.knobs, race, player.isInWater())
-                + RaceCombat.rallyBonus(rt.knobs, race, alliesNear(player, rt));
+                + RaceCombat.rallyBonus(rt.knobs, race, alliesNear(player, rt))
+                + RaceCombat.corneredBonus(rt.knobs, race, recentAttackers(player, rt));
         set(player, Attributes.ATTACK_DAMAGE, DAMAGE, damage);
 
         mining(player, rt, race);

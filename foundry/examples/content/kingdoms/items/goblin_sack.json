@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_sack",
+  "display_name": "Goblin Sack",
+  "lore": [
+    "Everything a Goblin owns.",
+    "Press jump in the air beside a wall to kick up it."
+  ],
+  "base_item": "minecraft:bundle",
+  "texture": "kingdoms:item/goblin_sack",
+  "worn_model": "kingdoms:item/worn/goblin_sack",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

@@ -35,6 +35,14 @@ public final class Organization {
      */
     public boolean adminKingdom;
 
+    /**
+     * A race with no kingdom (the Goblins): this organization exists only so a race has something to point at, because
+     * {@code PlayerRecord.race} and the {@code race:<name>} node both read an organization. It has no members, land, keep
+     * or Lord, cannot be joined, and is offered only as a mercenary's race. Made with {@code /charter admin faction createrace}.
+     * Hook for the Mercenary Guild: everyone of such a race is a mercenary (a race and no kingdom), so the Guild needs no case for it.
+     */
+    public boolean raceOnly;
+
     /** True when the kingdom takes members of any race. Otherwise it takes only its own. Set with the mixed option of the admin faction command. */
     public boolean mixedRace;
 

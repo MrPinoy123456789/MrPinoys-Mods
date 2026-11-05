@@ -37,6 +37,7 @@ inventory's 2 by 2 grid (Java and Bedrock):
 | Tide Trident | 2 iron ingots, kelp and an ink sac |
 | Briarthorn Staff | a stick, an iron ingot, a vine and sweet berries |
 | Everdelle Wand | a stick, an iron ingot, a feather and any small flower |
+| Snaghook | 2 iron ingots, a string and a bone |
 
 - The recipe carries `unlock_permission` (`race:<kingdom>`). Foundry (`RecipeUnlocks`) checks every online player every
   2 s: a player who holds the race node gets the recipe in their recipe book, the vanilla "New Recipes" toast on Java
@@ -65,6 +66,7 @@ both). Roles and tier I to III numbers:
 | Oathblade (Humans) | Duelist | 5, 6, 6 at 1.6, plus 1, 1, 2 and a 1 in 4 chance of Weakness, a silver sweep arc | | Mikiri: a 0.75 s parry; the next melee hit or projectile is stopped and the attacker is countered for 6, 7, 8 with 2 s Weakness and Slowness; half the recharge back when it lands; at III it also gives Strength I for 5 s to you and allies within 6 blocks (12, 11, 10 s) | Quickdraw (hold, let go): dash up to 10 blocks along the ground, straight through mobs, and cut everything passed for up to 6, 7, 8 and 1 s Slowness; a release from 0.25 s goes 3 blocks at half damage, full at 1 s; stops at walls, not in water or riding (12, 11, 10 s) |
 | Tide Trident (Merfolk) | Close fighter that throws and drags | 7, 8, 9 at 1.1, plus 1, 1, 2 in water or rain | (melee) | Throw: a visible trident that flies out and returns, 5, 6, 7 damage | Undertow: 2, 3, 4 damage to all within 6 blocks, dragged toward you (30, 28, 26 s) |
 | Briarthorn Staff (Fae) | Control | none | Thorn Bolt every 0.8 s, 4, 5, 6 damage and 3 to 5 s of poison, 36 blocks | Bramble Burst (hold 1 s): bursts where it lands (a body, a block, or 36 blocks out); every enemy within 3 blocks takes 6, 7, 8 damage, poison and a 2 to 3 s root (Slowness IV); 12, 11, 10 s recharge | Glamour: invisible and swift 8 to 12 s, 60, 55, 50 s recharge |
+| Snaghook (Goblins) | Anti-air skirmisher | 6, 7, 8 at 1.6, no rider: the sword yardstick | | Snag: a hook on a line flies 20 blocks. On a body 3, 4, 5 physical damage and a yank straight at you, which ends a glide; on a block it pulls you there; past 20 blocks nothing happens. 12, 11, 10 s recharge | Pocket Sand!: bursts 4 blocks out; everyone within 3 blocks of it is blind for 1.5 s, Goblins spared, and you get 2 s of Speed. 30, 28, 26 s recharge |
 | Everdelle Wand (Fairies) | Ranged crowd control and support | none | Sparkle every 0.8 s, 5, 6, 7 damage, 36 blocks | Mischief: a bolt that bursts where it lands (a body, a block, or 36 blocks out); every enemy within 3, 3.5, 4 blocks takes 5, 6, 7 damage and floats for 1.5 to 2.5 s; 14, 12, 10 s recharge | Healing Light: regeneration for 8 to 12 s for players within 5 blocks |
 
 - The Oathblade (2026-11-03) traded Holy Lance and Rally for Iaijutsu, Mikiri and Quickdraw above. The dash is a push
@@ -124,6 +126,9 @@ both). Roles and tier I to III numbers:
   tick it is in their inventory. Their old upgrade recipes are gone; on a server, delete
   `config/foundry/content/demo/recipes/fairy_wand_2.json` and `fairy_wand_3.json` (the deploy script uploads but never
   deletes).
+- For the Snaghook (2026-11-05): `damage` takes `physical` (a player's attack, which armour counts, on a struck target only);
+  `knockback` takes `yank` (straight at the caster through the air, ending a glide); `launch_bolt` takes `grapple` (a bolt
+  that meets a block pulls its caster to it, at up to that many blocks a tick).
 - New mechanic actions and conditions (Foundry): `damage` and `knockback` take `target: area` with a `radius` (every
   living thing around the struck entity, or the caster, never the caster); `knockback` (`strength`, `lift`);
   `particle_shape` (`ring`, `burst`, `line`, `column`, `arc`, `spiral`, with a plain `particle` or a `colour` for dust);
@@ -253,6 +258,22 @@ A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with
   does not, change the list in `charter.json` (for example drop it) with no new build.
 - Planned, not designed: an altar that swaps a player's race.
 
+### A race with no kingdom: the Goblins (2026-11-05)
+
+`PlayerRecord.race` is an organization and the `race:<name>` node is its name, so a race with no kingdom is an organization
+flagged `raceOnly` (`/charter admin faction createrace "Goblin"`, action `CreateRace`). It has no land, no keep and a Lord's
+office with no seats, so no election ever opens. `Joining.closed` refuses asking, invites and admitting; `AddMember`,
+`AppointLeader` and `AppointCoLeader` refuse it; the Join page and `StateKingdomView.orgIds` leave it out, so Charter Currency
+never sees it as a kingdom. It has no outposts, so it is never a war target or on the map. It stays on Become a mercenary,
+`/charter merc` and the operator menu, tagged "(race only)". The flag is saved as `raceOnly` and old saves read false.
+
+The usual race rules hold: only a player with no race can choose it, and a Goblin who joins a kingdom that is not mixed
+takes that kingdom's race and cannot come back without an operator. A Mixed Race kingdom lets them stay Goblin. Everyone
+who holds the race is a mercenary, so the Mercenary Guild's board takes them with no change.
+
+To turn them on: deploy Charter and Foundry with `--content --bedrock`, restart, then run the command once, with the name
+`Goblin` exactly, because the node, the traits and the weapon lock all read `race:goblin`. Nothing happens until then.
+
 ## Locks on leaders
 
 Two knobs in `charter.json` (both default true, set both false on the kingdom server): `leadersChangeGovernance` stops
@@ -303,6 +324,7 @@ To give a kingdom two Lords on the live server (names in quotes when they have s
 | Azurius Merfolk (`race:azurius`) | Swim dash (2 s cooldown) and Dolphin's Grace | Water Breathing | Tide sense, 10 blocks: sponge, wet sponge, suspicious sand and gravel | Tidewrath | Looting I on water things |
 | Everdelle Fairies (`race:everdelle`) | Glide, always, nothing in the chest slot; a takeoff leap (sneak and jump, 5 s cooldown) and 3 wingbeats while gliding (jump), no rockets needed | none (their Featherlight already spares all fall damage) | Glimmer sense, 7 blocks, every 4 s: diamond and emerald ores, amethyst clusters, budding amethyst | Featherlight | Fortune and Looting I on dusts |
 | Mossbeard's Muddle (`race:mossbeard_s_muddle`) | Old Forest Walk: +15% walking speed on living ground (grass, moss, podzol, mycelium, rooted or coarse dirt, mud, leaves) | Keeps everything on death (Charter `racesKeepInventory`) | Kindred sense, 12 blocks: bee nests, beehives, turtle eggs, sniffer eggs, frogspawn | none | none |
+| Goblins (`race:goblin`, no kingdom) | Wall Scrabble: press jump in the air beside a wall to kick about 3 blocks up it; 3 kicks, all back on landing, 6 ticks apart (`scrabble` in `race_traits.json`: `kicks`, `lift` 0.62, `gap`) | Iron Gut: food never gives a harmful effect (`iron_gut`); a golden apple's good ones stay, and a spider or a witch still poisons them | Burgle sense, 10 blocks: unopened dungeon, desert pyramid, jungle temple, pillager outpost and igloo chests | Cornered: +0.5 attack for each attacker that hit them in the last 10 s, 3 at most | Looting I on monsters: zombies, husks, skeletons, strays, spiders, enderman, phantoms, slimes, drop items only |
 
 How the new traits work (Foundry, `config/foundry/race_traits.json`, built in defaults match the shipped example):
 - Movement is server side, so Bedrock players get it: speed bonuses are movement speed attribute modifiers (a share of

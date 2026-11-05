@@ -253,6 +253,51 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_snaghook_1",
+        "bedrock_identifier": "kingdoms:goblin_snaghook_1",
+        "display_name": "Snaghook",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_snaghook_1",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_snaghook_2",
+        "bedrock_identifier": "kingdoms:goblin_snaghook_2",
+        "display_name": "Snaghook II",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_snaghook_2",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_snaghook_3",
+        "bedrock_identifier": "kingdoms:goblin_snaghook_3",
+        "display_name": "Snaghook III",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_snaghook_3",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:stone_pickaxe": [
@@ -521,6 +566,40 @@
         "display_name": "Forgeman's Pauldron",
         "bedrock_options": {
           "icon": "kingdoms:forgeman_pauldron",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:leather": [
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_ears",
+        "bedrock_identifier": "kingdoms:goblin_ears",
+        "display_name": "Goblin Ears",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_ears",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:bundle": [
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_sack",
+        "bedrock_identifier": "kingdoms:goblin_sack",
+        "display_name": "Goblin Sack",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_sack",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"

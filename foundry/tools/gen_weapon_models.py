@@ -13,7 +13,10 @@ richer: plain, then better metal and a gem, then the finest with inlays.
 import json
 import os
 
+from PIL import Image
+
 import gen_trinket_models as g
+import preview_model as pm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "examples", "assets", "kingdoms")
@@ -49,6 +52,10 @@ g.MATERIALS.update({
     "hamon": dict(base="#eef3fa", pattern="sheen", noise=3, bevel=40),
     "silk_red": dict(base="#8e1b26", pattern="leather", noise=6, bevel=16),
     "ray_skin": dict(base="#e8e2d2", pattern="dot", noise=6, bevel=14),
+    "rust_iron": dict(base="#7a5a44", pattern="brushed", noise=12, bevel=24),
+    "brass": dict(base="#b5a642", pattern="sheen", noise=6, bevel=36),
+    "line": dict(base="#c9b98a", pattern="ringed", noise=8, bevel=14),
+    "bone_grip": dict(base="#d8cfb6", pattern="ringed", noise=7, bevel=18),
 })
 
 
@@ -178,8 +185,35 @@ def everdelle_wand(t):
     return parts
 
 
+def snaghook(t):
+    """A short sword haft ending in a barbed hook bent back on itself, a coil of line tied below the guard. Rusty scrap, then
+    clean steel and brass, then black iron and gold with a bright barb."""
+    metal = ["rust_iron", "steel", "blade_dark"][t]
+    trim = ["copper_trim", "brass", "gold"][t]
+    grip = ["haft", "grip", "grip_black"][t]
+    parts = [
+        box(7.3, 8.7, -3, 10, grip, 0.7),
+        box(6.9, 9.1, -3.8, -2.6, trim, 1.1),                       # the pommel
+        box(6.7, 9.3, 8.6, 10.0, trim, 1.2),                        # the guard
+        box(6.9, 9.1, 3.2, 3.8, "line", 1.0), box(6.8, 9.2, 3.8, 4.4, "line", 1.1), box(6.9, 9.1, 4.4, 5.0, "line", 1.0),
+        box(9.1, 9.6, 1.4, 3.4, "line", 0.3),                       # the loose end of the line
+        box(7.0, 9.0, 10.0, 15.0, metal, 0.45),                     # the blade going up
+        box(6.6, 8.8, 15.0, 17.2, metal, 0.45),
+        box(5.0, 7.4, 16.8, 18.8, metal, 0.45),                     # bending over the top
+        box(3.2, 5.4, 16.0, 18.2, metal, 0.45),
+        box(2.4, 4.0, 13.8, 16.4, metal, 0.42),                     # and down
+        box(2.8, 4.4, 12.4, 14.0, metal, 0.4),
+        box(4.2, 5.8, 11.6, 13.0, metal, 0.36),                     # the barb, pointing back in
+    ]
+    if t >= 1:
+        parts += [box(8.9, 9.25, 10.4, 14.6, "steel" if t == 2 else "iron_dark", 0.3), box(5.7, 6.5, 11.3, 12.1, trim, 0.4)]
+    if t == 2:
+        parts += [box(7.4, 8.6, 11.0, 12.4, "rune_gold", 0.5), box(4.8, 5.9, 11.8, 12.8, "gold", 0.4)]
+    return parts
+
+
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
-           "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand}
+           "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
 
 
 def model(name, parts):
@@ -192,6 +226,8 @@ def model(name, parts):
 
 
 ICONS = os.path.join(ASSETS, "textures", "item")
+# Weapons whose flat icon is drawn here from the model; the older ones are gen_icons.py's pixel art.
+DRAWN_FROM_MODEL = {"goblin_snaghook"}
 
 
 def icon(path):
@@ -225,6 +261,8 @@ def main():
                 f.write("\n")
             tex.save(os.path.join(TEXTURES, name + ".png"))
             print(name, len(m["elements"]), "elements,", f"{tex.width}x{tex.height}")
+            if key in DRAWN_FROM_MODEL:
+                icon(os.path.join(MODELS, name + ".json")).save(os.path.join(ICONS, name + ".png"))
 
 
 if __name__ == "__main__":

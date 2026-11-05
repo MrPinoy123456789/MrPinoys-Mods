@@ -8,7 +8,7 @@ again. The output is plain Foundry JSON, so nothing here is needed at runtime.
 Balance (2026-11-02). Each tier's strongest attack is worth about a vanilla sword of that tier: iron (6 damage at 1.6
 attacks a second, about 9.6 a second), diamond (7, 11.2) and netherite (8, 12.8). A basic ranged attack (a left click
 bolt) does about 60 percent of that, as it is safe at range; the Fairies' wand, a support weapon, about 40 to 50 percent.
-Abilities sit on cooldowns. Roles: the Dwarves' War Pick breaks armour up close, the Humans' Oathblade duels and
+Abilities sit on cooldowns. Roles: the Goblins' Snaghook is a plain sword that pulls flyers down and its owner up, the Dwarves' War Pick breaks armour up close, the Humans' Oathblade duels and
 leads, the Merfolk's Tide Trident fights close, throws, drags foes in and is stronger wet, the Fae's Briarthorn Staff controls with
 poison and roots, and the Fairies' Everdelle Wand supports and harries. Projectiles carry a visible model for Java
 players (Bedrock players see the particle trail), and hits draw their own shapes.
@@ -50,17 +50,21 @@ def particles(name, count, spread=0.3, target=None):
     return a
 
 
-def damage(amount, target="hit", ignore_hit_delay=False, radius=None):
+def damage(amount, target="hit", ignore_hit_delay=False, radius=None, physical=False):
     a = {"type": "damage", "amount": amount, "target": target}
     if ignore_hit_delay:
         a["ignore_hit_delay"] = True
+    if physical:
+        a["physical"] = True
     if radius:
         a["radius"] = radius
     return a
 
 
-def knock(strength, lift, target="hit", radius=None):
+def knock(strength, lift, target="hit", radius=None, yank=False):
     a = {"type": "knockback", "strength": strength, "lift": lift, "target": target}
+    if yank:
+        a["yank"] = True
     if radius:
         a["radius"] = radius
     return a
@@ -362,7 +366,53 @@ def everdelle(t):
     )
 
 
-WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle]
+def goblin(t):
+    snag = [3, 4, 5][t]
+    snag_cd = [240, 220, 200][t]
+    blind = 30
+    sand_cd = [600, 560, 520][t]
+    brass = "#B5A642"
+    sandy = "#D8C690"
+    # the hook passes Goblins by, and the sand never gets in a Goblin's eyes
+    own = "race:goblin"
+
+    def spare(a):
+        a["exclude_permission"] = own
+        return a
+
+    return dict(
+        key="goblin_snaghook", name="Snaghook", base="minecraft:iron_sword", damage=[6, 7, 8][t], speed=1.6,
+        lore=[f"Right click: Snag, a hook on a line that flies 20 blocks. {secs(snag_cd)}s recharge.",
+              f"  On a body: {snag} damage and a yank toward you, right out of the air. On a block: it pulls you there.",
+              f"Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for {secs(blind)}s. {secs(sand_cd)}s recharge."],
+        mechanics=[
+            {"trigger": "on_hit_entity", "actions": [sound("minecraft:entity.player.attack.sweep", 0.6, 1.5)]},
+            use("Snag", snag_cd, [sound("minecraft:entity.fishing_bobber.throw", 1.0, 0.8),
+                                  sound("minecraft:block.chain.break", 0.6, 1.4),
+                                  spare(bolt("snag", 20, 1.8, "minecraft:crit", radius=0.7, grapple=1.8,
+                                             model="minecraft:tripwire_hook", model_scale=0.7, colour=brass))], False),
+            hit("snag", [damage(snag, physical=True), knock(0.75, 0.2, yank=True),
+                         sound("minecraft:entity.fishing_bobber.retrieve", 1.0, 0.8),
+                         sound("minecraft:block.chain.hit", 1.0, 0.7),
+                         shape("line", 16, 1.0, "hit", colour=brass, size=0.8)]),
+            use("Pocket Sand", sand_cd, [sound("minecraft:block.sand.break", 1.0, 1.3),
+                                         sound("minecraft:entity.witch.throw", 0.8, 1.3),
+                                         effect("minecraft:speed", 40, 0),
+                                         spare(bolt("sand", 4, 1.0, "minecraft:ash",
+                                                    radius=0.6, colour=sandy, bursts=True))], True),
+            hit("sand", [spare(effect("minecraft:blindness", blind, 0, "impact", 3)),
+                         sound_at("minecraft:block.sand.fall", 1.0, 1.2),
+                         shape("burst", 40, 1.6, "impact", colour=sandy, size=1.2),
+                         shape("ring", 24, 3.0, "impact", colour=sandy, size=1.0)]),
+        ],
+        upgrade=[None,
+                 ["minecraft:diamond", "minecraft:diamond", "minecraft:phantom_membrane", "minecraft:phantom_membrane"],
+                 ["minecraft:echo_shard", "minecraft:echo_shard", "minecraft:slime_block"]],
+        upgrade_text=[None, "2 diamonds and 2 phantom membranes", "2 echo shards and a slime block"],
+    )
+
+
+WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle, goblin]
 DEFAULT_NS = "kingdoms"
 # The Fairies' wand used to be demo:fairy_wand, demo:fairy_wand_2 and demo:fairy_wand_3. Those ids stay as placeholders
 # that turn into the new wand in a player's inventory (replaced_by), so nobody loses one.
@@ -372,7 +422,7 @@ NUMERALS = ["", " II", " III"]
 # Each weapon belongs to one kingdom: only its members hold the race node Charter grants.
 GATES = {"azrak_pick": ("azrak", "Dwarves of Azrak"), "aurelia_oathblade": ("aurelia", "Humans of Aurelia"),
          "azurius_trident": ("azurius", "Merfolk of Azurius"), "faeloria_staff": ("faeloria", "Fae of Faeloria"),
-         "everdelle_wand": ("everdelle", "Fairies of Everdelle")}
+         "everdelle_wand": ("everdelle", "Fairies of Everdelle"), "goblin_snaghook": ("goblin", "Goblins")}
 
 # The rank 1 recipe of each weapon: a cheap starter, so a player who loses one can make another. Only players of the race
 # get it in their recipe book (unlock_permission); 4 items or fewer, so it fits the inventory's 2 by 2 grid.
@@ -387,6 +437,8 @@ STARTERS = {
                        "a stick, an iron ingot, a vine and sweet berries"),
     "everdelle_wand": (["minecraft:stick", "minecraft:iron_ingot", "minecraft:feather", "#minecraft:small_flowers"],
                        "a stick, an iron ingot, a feather and any small flower"),
+    "goblin_snaghook": (["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:string", "minecraft:bone"],
+                        "2 iron ingots, a string and a bone"),
 }
 
 

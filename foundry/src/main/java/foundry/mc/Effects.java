@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
  * the {@code knockback} and {@code particle_shape} actions. Everything is vanilla particles and motion, so Bedrock
  * players see and feel it too.
  */
-final class Effects {
+public final class Effects {
     private Effects() {}
 
     /**
@@ -37,6 +37,33 @@ final class Effects {
                 net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)));
         target.push(flat.x, lift, flat.z);
         target.syncVelocity = true;
+    }
+
+    /**
+     * Pulls a target straight at the caster at {@code speed} blocks a tick, plus {@code lift}, through the air rather than
+     * along the ground, so a flyer comes down to them; a glide ends. Knockback resistance counts, as for a shove.
+     */
+    public static void yank(ServerPlayer from, LivingEntity target, double speed, double lift) {
+        Vec3 toward = from.position().subtract(target.position());
+        toward = toward.lengthSqr() < 1.0E-4 ? Vec3.ZERO : toward.normalize().scale(speed * (1 - target.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)));
+        if (target instanceof ServerPlayer glider && glider.isFallFlying()) glider.stopFallFlying();
+        target.setDeltaMovement(toward.x, toward.y + lift, toward.z);
+        target.syncVelocity = true;
+    }
+
+    /**
+     * The caster is pulled to a spot at up to {@code speed} blocks a tick: enough to carry them there through air drag, with a
+     * little lift so they clear the ground. The fall is forgotten.
+     */
+    static void pullTo(ServerPlayer player, Vec3 spot, double speed) {
+        Vec3 way = spot.subtract(player.position());
+        double pull = Math.min(speed, way.length() * 0.1 + 0.3);
+        Vec3 v = way.lengthSqr() < 1.0E-4 ? Vec3.ZERO : way.normalize().scale(pull);
+        player.setDeltaMovement(v.x, v.y + 0.25, v.z);
+        player.syncVelocity = true;
+        player.resetFallDistance();
+        if (player.connection != null) player.connection.resetFlyingTicks();
     }
 
     /**

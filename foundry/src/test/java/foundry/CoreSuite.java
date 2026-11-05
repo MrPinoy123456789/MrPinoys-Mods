@@ -40,6 +40,7 @@ public final class CoreSuite {
         dwarfBeardClearsTheFace();
         raceTraits();
         wingFlight();
+        goblins();
         wingDash();
         enchanting();
         iaijutsu();
@@ -229,7 +230,7 @@ public final class CoreSuite {
         check(foundry.core.BonusParser.parse("t.json", "[1]").def() == null, "a non-object file is refused");
         var shipped = foundry.core.BonusParser.load(java.nio.file.Path.of("examples/content"));
         check(shipped.problems().isEmpty(), "the example race bonuses have no problems: " + shipped.problems());
-        check(shipped.bonuses().size() == 7, "the example content holds seven race bonuses, got " + shipped.bonuses().size());
+        check(shipped.bonuses().size() == 8, "the example content holds eight race bonuses, got " + shipped.bonuses().size());
         try {
             java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("bonus");
             java.nio.file.Path folder = dir.resolve("kingdoms").resolve("bonuses");
@@ -242,6 +243,33 @@ public final class CoreSuite {
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The Goblins (race_traits.json scrabble and iron_gut, and their looks). */
+    private static void goblins() {
+        var trait = foundry.core.RaceTraits.defaults().of("race:goblin");
+        var s = trait.scrabble();
+        check(s != null && s.kicks() == 3 && trait.ironGut() && trait.sense().name().equals("Burgle sense"), "Goblins scrabble, have an iron gut and a nose for chests");
+        check(foundry.core.RaceTraits.defaults().of("race:azrak").scrabble() == null && !foundry.core.RaceTraits.defaults().of("race:azrak").ironGut(),
+                "nobody else has them");
+        check(java.util.Collections.disjoint(foundry.core.RaceTraits.BURGLE, foundry.core.RaceTraits.TREASURE), "Goblins and Humans sense different chests");
+        var k = new foundry.core.WallKick();
+        check(!k.tick(true, true, true, 0, s), "a jump from the ground is no kick");
+        check(!k.tick(false, false, true, 1, s) && !k.tick(true, false, true, 2, s), "not in the first ticks off the ground");
+        check(!k.tick(false, false, true, 3, s) && !k.tick(false, false, true, 4, s) && !k.tick(true, false, false, 5, s), "no wall, no kick");
+        check(!k.tick(false, false, true, 6, s) && k.tick(true, false, true, 7, s) && k.left(s) == 2, "a fresh press beside a wall kicks");
+        check(!k.tick(false, false, true, 8, s) && !k.tick(true, false, true, 9, s), "not again inside the gap");
+        check(!k.tick(false, false, true, 13, s) && k.tick(true, false, true, 14, s), "again after the gap");
+        check(!k.tick(false, false, true, 20, s) && k.tick(true, false, true, 21, s) && k.left(s) == 0, "three kicks");
+        check(!k.tick(false, false, true, 30, s) && !k.tick(true, false, true, 31, s), "and no more in the air");
+        check(!k.tick(false, true, false, 40, s) && k.left(s) == 3, "landing gives them all back");
+        var parsed = foundry.core.RaceTraits.parse("{\"race:goblin\":{\"scrabble\":{\"kicks\":2,\"lift\":0.5},\"iron_gut\":true}}");
+        check(parsed.problems().isEmpty() && parsed.traits().of("race:goblin").scrabble().kicks() == 2
+                && parsed.traits().of("race:goblin").ironGut(), "scrabble and iron_gut are read from the file");
+        check(!foundry.core.RaceTraits.parse("{\"race:goblin\":{\"scrabble\":{\"lift\":9}}}").problems().isEmpty(), "a wild lift is reported");
+        var looks = foundry.core.WornPlacement.defaults().races().get("race:goblin");
+        check(looks.size() == 2 && looks.get(0).item().equals("kingdoms:goblin_ears") && looks.get(1).item().equals("kingdoms:goblin_sack"),
+                "Goblins wear ears and a sack");
     }
 
     /** Fairy flight (race_traits.json flight): the takeoff leap, a few wingbeats, and how they come back. */
@@ -596,7 +624,7 @@ public final class CoreSuite {
                     shape + ": every armour bone hangs from the bone it covers, so a helmet shows with a race look");
         }
         var looks = resourceJson("looks.json").getAsJsonArray();
-        check(looks.size() == 4, "the jar has Bedrock bones for the four head looks, has " + looks.size());
+        check(looks.size() == 5, "the jar has Bedrock bones for the five head looks, has " + looks.size());
         for (var e : looks) {
             String name = e.getAsString().substring(e.getAsString().indexOf(':') + 1);
             var look = resourceJson(name + ".json").getAsJsonObject();
@@ -1025,7 +1053,7 @@ public final class CoreSuite {
             try (var files = Files.list(itemDir)) {
                 for (Path f : files.toList()) {
                     String name = f.getFileName().toString();
-                    if (!name.matches("(azrak_pick|aurelia_oathblade|azurius_trident|faeloria_staff|everdelle_wand)_[123]\\.json")) continue;
+                    if (!name.matches("(azrak_pick|aurelia_oathblade|azurius_trident|faeloria_staff|everdelle_wand|goblin_snaghook)_[123]\\.json")) continue;
                     var r = ItemParser.parse(name, Files.readString(f));
                     check(r.def() != null && r.problems().stream().noneMatch(Problem::blocking), name + " parses with no blocking problem");
                     check(r.def().mechanics().size() <= foundry.core.mechanics.MechanicDef.MAX_MECHANICS_PER_ITEM, name + " is within the mechanic limit");
@@ -1042,7 +1070,7 @@ public final class CoreSuite {
             try (var files = Files.list(recipeDir)) {
                 for (Path f : files.toList()) {
                     String name = f.getFileName().toString();
-                    if (!name.matches("(azrak_pick|aurelia_oathblade|azurius_trident|faeloria_staff|everdelle_wand)_[23]\\.json")) continue;
+                    if (!name.matches("(azrak_pick|aurelia_oathblade|azurius_trident|faeloria_staff|everdelle_wand|goblin_snaghook)_[23]\\.json")) continue;
                     var r = foundry.core.RecipeParser.parse(name, Files.readString(f));
                     check(r.def() != null, name + " parses");
                     String result = r.def().result().toString();
@@ -1057,7 +1085,7 @@ public final class CoreSuite {
             try (var files = Files.list(recipeDir)) {
                 for (Path f : files.toList()) {
                     String name = f.getFileName().toString();
-                    if (!name.matches("(azrak_pick|aurelia_oathblade|azurius_trident|faeloria_staff|everdelle_wand)_1\\.json")) continue;
+                    if (!name.matches("(azrak_pick|aurelia_oathblade|azurius_trident|faeloria_staff|everdelle_wand|goblin_snaghook)_1\\.json")) continue;
                     var r = foundry.core.RecipeParser.parse(name, Files.readString(f));
                     check(r.def() != null, name + " parses");
                     String race = name.substring(0, name.indexOf('_'));
@@ -1071,8 +1099,8 @@ public final class CoreSuite {
                 }
             }
         }
-        check(items == 15 && recipes == 10, "five weapons of three tiers and ten upgrades are shipped (" + items + " items, " + recipes + " recipes)");
-        check(starters == 5, "every race weapon has a rank 1 recipe (" + starters + ")");
+        check(items == 18 && recipes == 12, "six weapons of three tiers and twelve upgrades are shipped (" + items + " items, " + recipes + " recipes)");
+        check(starters == 6, "every race weapon has a rank 1 recipe (" + starters + ")");
     }
 
     /**

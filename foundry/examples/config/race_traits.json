@@ -121,6 +121,27 @@
       "max_speed": 1.2
     }
   },
+  "race:goblin": {
+    "scrabble": {
+      "kicks": 3,
+      "lift": 0.62,
+      "gap": 6
+    },
+    "iron_gut": true,
+    "sense": {
+      "name": "Burgle sense",
+      "blocks": [
+        "#loot:minecraft:chests/simple_dungeon",
+        "#loot:minecraft:chests/desert_pyramid",
+        "#loot:minecraft:chests/jungle_temple",
+        "#loot:minecraft:chests/pillager_outpost",
+        "#loot:minecraft:chests/igloo_chest"
+      ],
+      "radius": 10,
+      "every": 40,
+      "colour": "#B5A642"
+    }
+  },
   "race:mossbeard_s_muddle": {
     "stride": {
       "bonus": 0.15,

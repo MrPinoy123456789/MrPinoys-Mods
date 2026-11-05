@@ -55,6 +55,7 @@ public final class CoreTypes {
                 .register("org.set_race", SetRace.class)
                 .register("org.found_keep", charter.org.actions.FoundKeep.class)
                 .register("org.create_kingdom", charter.org.actions.CreateKingdom.class)
+                .register("org.create_race", charter.org.actions.CreateRace.class)
                 .register("org.appoint_leader", charter.org.actions.AppointLeader.class)
                 .register("org.appoint_coleader", charter.org.actions.AppointCoLeader.class)
                 .register("org.remove_lord", charter.org.actions.RemoveLord.class)
