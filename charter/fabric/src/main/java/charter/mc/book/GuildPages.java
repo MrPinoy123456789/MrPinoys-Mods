@@ -35,6 +35,11 @@ public final class GuildPages {
 
     private static final int ROW_NAME = 10;
 
+    /** A contract's button: the kingdom and the pay for each mercenary, cut to fit. */
+    public static String rowLabel(HireContract c) {
+        return BookDialogs.clip(Text.get("book.guild.row", "org", BookDialogs.clip(rt().describe.org(c.kingdom), ROW_NAME), "share", Coin.words(c.share)), BookScreen.MAX_LABEL);
+    }
+
     private GuildPages() {
     }
 
@@ -93,8 +98,7 @@ public final class GuildPages {
         if (working != null) buttons.add(BookDialogs.act(player, Text.get("book.guild.mine"), null, GuildPages::mine).icon(BookIcons.STAND));
         for (HireContract c : shown) {
             long contract = c.id;
-            buttons.add(BookDialogs.act(player, Text.get("book.guild.row", "org", BookDialogs.clip(rt.describe.org(c.kingdom), ROW_NAME), "share", Coin.words(c.share)),
-                    null, p -> contract(p, contract, null)).icon(BookIcons.WAR));
+            buttons.add(BookDialogs.act(player, rowLabel(c), null, p -> contract(p, contract, null)).icon(BookIcons.WAR));
         }
         if (mayCommit(player, kingdom) && !wars(kingdom).isEmpty()) {
             buttons.add(BookDialogs.act(player, Text.get("book.guild.post"), null, p -> postForm(p, null)).icon(BookIcons.LEADER));

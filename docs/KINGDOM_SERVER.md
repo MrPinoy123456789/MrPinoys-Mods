@@ -150,6 +150,68 @@ both). Roles and tier I to III numbers:
 - Bedrock: Geyser cannot read Polymer models. `foundry/tools/gen_bedrock.py` writes the Geyser mappings and the
   Bedrock pack; deploy with `--bedrock`. Geyser needs `enable-custom-content: true` (already set).
 
+## The Mercenary Guild
+
+Phase 1 is built and **off** (`guildEnabled` false). Design note: `charter/docs/2026-11-05-mercenary-guild-phase-1.md`.
+Lords of a kingdom at war post contracts on a board at the hall; mercenaries sign and are paid only for verified war
+results. Nothing here touches Renown. The side switch penalty, ranks, the duel arena and the leaderboard are later phases.
+
+- **Post.** Anyone holding the spend right over a kingdom, at a board, once that kingdom has declared war on the target.
+  They choose the Sovereigns per mercenary, how many mercenaries and the hours. The total leaves the treasury at once,
+  through the usual spend limit and vote, and is held in the Guild's escrow.
+- **Sign.** A mercenary (a race and no kingdom), one contract at a time, after `guildMinMercHours`. Someone who left that
+  kingdom in the last `guildFormerMemberDays` cannot take its coin.
+- **Earn.** Two results and no others. A kill of a member of the named kingdom while the war's goal is open pays
+  `guildKillSharePercent` of the share, the same victim once in `guildKillCooldownMinutes` whoever kills them, and only if
+  the victim has been a member for `presenceMinMemberSeconds` and was not idle. A capture the kingdom wins pays the rest of
+  the share to whoever stood in the banner chunk for `guildCapturePresencePercent` of the capture time. Mercenaries do
+  **not** count as attackers: a real member still has to hold the chunk.
+- **Honour.** The share paid in full is one contract honoured, `+guildHonourPerContract`, stored on `PlayerRecord.honour`
+  and shown on the mercenary's page in the Charter book and at the board.
+- **Refund.** What nobody earned goes back to the treasury when the term runs out, the war ends, or everyone is done. A
+  cancel returns unfilled places at once, and anyone signed works on to the end of the term.
+- **Join a kingdom** and the contract stops. Joining the poster's kingdom forfeits the rest of the share.
+
+Coin moves through `PaymentPort.creditPlayer` into the mercenary's bank balance, which works offline. **Charter and Charter
+Currency must ship together:** an older Currency jar makes posting refuse with "no coin" and nothing gets stuck.
+
+An escrow change saves `state.json` and flushes Currency at the end of that tick, not with the world (audit CF-2).
+Every post, payment, forfeit and refund is in history and the Chronicle.
+
+Operator commands:
+
+```
+/charter admin guild board give      a board to carry; placing it registers it
+/charter admin guild board add       the lectern you look at becomes a board
+/charter admin guild board remove    the board you look at stops being one
+/charter admin guild board list      every board
+/charter admin guild ledger          what escrow holds, every open contract
+/charter admin guild cancel <id>     takes a contract off the board
+```
+
+What the hall needs: a spot in the spawn, one or more boards where a crowd can stand, and nothing else. A board is a
+lectern listed in the world's `charter/guild_boards.json`; it answers ahead of the spawn rules, shows quiet sparks and
+only an operator can break it. To open the Guild set `guildEnabled` to true in `charter.json` and restart.
+
+Knobs (`charter.json`, Marks at 64 to the Sovereign):
+
+| Knob | Default | Why |
+|---|---|---|
+| `guildEnabled` | `false` | Off stops posting, signing and pay for results; refunds and cancels still run |
+| `guildMaxContractMarks` | `4096` (64 Sovereigns) | The real ceiling on one post, since `lordSpendLimitMarks` is unlimited by default |
+| `guildMaxEarnPerDayMarks` | `2048` (32 Sovereigns) | What one mercenary can earn a day; a share may not exceed it |
+| `guildMinMercHours` | `72` | Known to the server and a mercenary this long before signing; an alt made for the job waits |
+| `guildFormerMemberDays` | `14` | A friend who stepped out of the kingdom cannot be paid by it |
+| `guildMaxTermHours` | `48` | A war's length; a contract ends with its war anyway |
+| `guildMaxSlots` | `8` | Mercenaries on one contract |
+| `guildMaxOpenContractsPerKingdom` | `3` | A treasury cannot be parked in escrow |
+| `guildActiveContractsPerMerc` | `1` | One job at a time |
+| `guildKillCooldownMinutes` | `30` | The same victim counts once in this long, for anyone; stops spawn kill farming |
+| `guildKillSharePercent` | `20` | Five kills for a whole share |
+| `guildCapturePresencePercent` | `50` | Walking in at the end earns nothing |
+| `guildHonourPerContract` | `1` | Honour for each share paid in full |
+| `guildCancelFeePercent` | `0` | A fee could only destroy coin, since only results pay mercenaries; the owner decides |
+
 ## Races and mercenaries
 
 A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with `CharterState.raceOf`. The weapons ask
@@ -158,7 +220,7 @@ A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with
 - A member gets their kingdom's race when they first join. Leaving does not change it.
 - A mercenary is a player with no organization who has chosen a race with the Charter book (Become a mercenary) or
   `/charter merc <kingdom>` (`ChooseMercenaryRace`). They belong to no kingdom, hold no land and are killable anywhere.
-  Grouping up is left to the players for now.
+  Grouping up is left to the players for now, but they can earn: see The Mercenary Guild.
 - A player cannot choose a race twice. Joining a kingdom that is not mixed makes them of its race (so a mercenary who
   is accepted elsewhere swaps race). Operators can also set it with the same action.
 - Admin kingdoms (flag `adminKingdom`, for example Hey Dol Hollow) cannot be chosen as a mercenary race.

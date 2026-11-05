@@ -776,6 +776,14 @@ same caps for everyone.
 - Every arrest, sentence, escape and pardon is in the Chronicle under the judge's
   name.
 
+### Hired swords: the Mercenary Guild
+
+A kingdom at war can post a hire contract at the Guild's board. The coin leaves the treasury through the spend right and
+limit and sits in escrow, and it reaches a mercenary only through a verified result: a kill of a member of the named
+kingdom while the goal is open, or standing in the banner chunk through enough of a capture the kingdom wins. Whatever is
+not earned comes back. A contract honoured earns personal Honour, which is not Renown and belongs to no kingdom. See
+`docs/2026-11-05-mercenary-guild-phase-1.md`, which also says what phase 1 leaves for later.
+
 ## 16. Political transitions
 
 ### 16.1 Secession

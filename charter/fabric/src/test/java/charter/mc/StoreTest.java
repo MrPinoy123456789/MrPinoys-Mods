@@ -52,6 +52,7 @@ final class StoreTest {
         raiderWavesRoundTripAndOldSavesRead();
         aSaveFromBeforeProtectedKeepsLoads();
         theOldItemTreasuryStaysStoredButUnread();
+        theGuildRoundTripsAndOldSavesRead();
     }
 
     static CharterStore store(Path dir) {
@@ -468,6 +469,60 @@ final class StoreTest {
 
     static JsonObject read(Path dir) throws Exception {
         return JsonParser.parseString(Files.readString(dir.resolve(CharterStore.STATE), StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+
+    /** The escrow survives a save field by field; a save from before the Guild reads as no contracts and no Honour. */
+    static void theGuildRoundTripsAndOldSavesRead() throws Exception {
+        FullState f = FullState.build();
+        var book = f.state.guild;
+        var c = new charter.guild.HireContract();
+        c.id = book.nextId++;
+        c.postedBy = f.alice;
+        c.kingdom = f.ironhold;
+        c.target = f.oakvale;
+        c.share = 64;
+        c.slots = 2;
+        c.total = 128;
+        c.escrow = 100;
+        c.paid = 28;
+        c.postedAtSiege = 5;
+        c.expiresAtSiege = 9_000;
+        var a = new charter.guild.Assignment(f.bob, 6);
+        a.paid = 28;
+        a.owed = 4;
+        a.owedFor = charter.guild.Guild.RESULT_KILL;
+        a.held.put(7L, 1_000L);
+        c.assignments.add(a);
+        book.contracts.add(c);
+        book.posted = 128;
+        book.paidOut = 28;
+        book.earned.put(f.bob, new charter.guild.GuildBook.DayEarned(20_000, 28));
+        book.killCounted.put(f.cara, 77L);
+        var record = f.state.player(f.bob);
+        record.honour = 3;
+        record.firstSeen = 11;
+        record.mercSince = 12;
+        record.formerKingdom = f.ironhold;
+
+        Path dir = Files.createTempDirectory("charter-guild");
+        store(dir).save(f.state, f.clock.now());
+        CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
+        check("guild: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        
+        var again = back.guild.contract(c.id).orElseThrow();
+        check("guild: escrow is held after a load", again.escrow == 100 && again.assignment(f.bob).orElseThrow().owed == 4);
+        check("guild: the time held reads back", again.assignment(f.bob).orElseThrow().held.get(7L) == 1_000L);
+        check("guild: Honour reads back", back.player(f.bob).honour == 3 && f.ironhold.equals(back.player(f.bob).formerKingdom));
+
+        CharterStore.Loaded old = edited(f, root -> {
+            root.remove("guild");
+            for (JsonElement e : root.getAsJsonObject("players").getAsJsonArray("players")) {
+                JsonObject o = e.getAsJsonObject();
+                for (String key : java.util.List.of("honour", "firstSeen", "mercSince", "formerKingdom")) o.remove(key);
+            }
+        });
+        check("guild: an old save has an empty book", old.state().guild.contracts.isEmpty() && old.state().guild.nextId == 1);
+        check("guild: and everyone at no Honour", old.state().player(f.bob).honour == 0 && old.state().player(f.bob).mercSince == 0);
     }
 
     static void write(Path dir, JsonObject root) throws Exception {

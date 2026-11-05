@@ -202,7 +202,7 @@ public final class DefaultTemplates {
         t.put("ContractEvents.VaultDeposited", "", "", QUIET);
 
         // ---- the Mercenary Guild (GuildEvents): every coin that moves is told, in Sovereigns ----
-        t.put("GuildEvents.ContractPosted", "On {when}, {kingdom} posted a contract at the Mercenary Guild: {marks#coin} for {slots} sellswords against {target}. Coin up front, loyalty extra.",
+        t.put("GuildEvents.ContractPosted", "On {when}, {kingdom} posted a contract at the Mercenary Guild: {marks#coin} for {slots#sellsword} against {target}. Coin up front, loyalty extra.",
                 "{kingdom} is hiring against {target}: {marks#coin} on the board at the Mercenary Guild.", REALM);
         t.put("GuildEvents.ContractAccepted", "On {when}, {mercenary} signed on with {kingdom} against {target}, for coin and a clear conscience, in that order.",
                 "{mercenary} took the coin of {kingdom} against {target}.", KINGDOM);
@@ -216,7 +216,7 @@ public final class DefaultTemplates {
                 "{mercenary} left a contract for {kingdom} to join {joined}.", KINGDOM);
         t.put("GuildEvents.ContractCancelled", "On {when}, {kingdom} took its contract against {target} off the board.",
                 "{kingdom} took its contract against {target} off the board.", KINGDOM);
-        t.put("GuildEvents.ContractRefunded", "On {when}, {marks#coin} of a contract went back to the treasury of {kingdom}, for {why}.",
+        t.put("GuildEvents.ContractRefunded", "On {when}, {marks#coin} of a contract went back to the treasury of {kingdom}: {why}.",
                 "{marks#coin} went back to {kingdom}: {why}.", KINGDOM);
 
         // ---- ranks (RankEvents) ----

@@ -109,6 +109,12 @@ The safest default is built in each case.
 4. **Amounts.** `guildMaxContractMarks` 4096 (64 Sovereigns) and `guildMaxEarnPerDayMarks` 2048 (32 Sovereigns) are sized
    against the keep price and want a second look with the audit's repricing.
 
+## Built beyond the note's first draft
+
+The share and the number of mercenaries are chosen and the total is their product, so the three can never disagree.
+Whoever holds the spend right may cancel, not only the poster. `/charter admin guild cancel` exists as an operator's
+escape. A mercenary cannot resign a contract in phase 1; the term or joining a kingdom ends it.
+
 ## The hall
 
 The owner builds it. It needs a spot at spawn, one or more boards from `/charter admin guild board give`, and room for a

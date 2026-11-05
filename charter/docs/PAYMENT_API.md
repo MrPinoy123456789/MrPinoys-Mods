@@ -8,7 +8,7 @@ The API is the `charter.api` package of the `core` module. It has no Minecraft i
 
 | Type | What it is |
 |---|---|
-| `PaymentPort` | `balance(orgId)`, `charge(orgId, marks, reason)`, `credit(orgId, marks, reason)`. Server thread only. Two optional player methods, `balanceOfPlayer(uuid)` and `chargePlayer(uuid, marks, reason)`, default to 0 and false (no player wallets); a provider that keeps wallets overrides them so custody fines can be collected. |
+| `PaymentPort` | `balance(orgId)`, `charge(orgId, marks, reason)`, `credit(orgId, marks, reason)`. Server thread only. Two optional player methods, `balanceOfPlayer(uuid)` and `chargePlayer(uuid, marks, reason)`, default to 0 and false (no player wallets); a provider that keeps wallets overrides them so custody fines can be collected. `paysPlayers()` and `creditPlayer(uuid, marks, reason)` default to false too; Mercenary Guild pay needs them, and `creditPlayer` returns true only if the coin arrived. `flush()` writes held balances now and does nothing by default. |
 | `PaymentProvider` | What a provider implements: `port()` and `bind(KingdomView)`. Optionally `coinIcon()`: a Bedrock texture path for the money buttons, or null for the vanilla nugget. |
 | `KingdomView` | Charter's answers to the provider: `kingdomOf(player)`, `lordOf(orgId)`, `displayName(orgId)`, `orgIds()`. |
 | `NoPayment` | The port used when no provider is installed. |
@@ -42,6 +42,9 @@ provider says "kingdom" (Renown, Mint tax) it means the top level organization t
 | `transfer` | `Transfer` | charge the payer, then credit the payee (the credit follows a successful charge) |
 | `deposit` | `Deposit`, operators and scenarios only | credit |
 | `npc_treasury` | a raider site is raised | credit `npcTreasuryMarks` for its tier |
+| `guild_contract` | `PostContract` | charge the whole contract; the Marks are held in Charter's escrow ledger, `GuildBook` |
+| `guild_pay` | a verified result at the Mercenary Guild | `creditPlayer` from escrow; on false the Marks stay in escrow and it is tried again |
+| `guild_refund` | a contract ends or is cancelled | credit the kingdom what nobody earned, less any cancel fee |
 
 `Withdraw` does not call the port. Charter checks the spend right and the balance, records the withdrawal, then asks the
 provider to pay out with its own console route (`chartercurrency treasury give|pay <orgId> <player> <marks>`, the id
