@@ -59,7 +59,6 @@ public final class Terminals {
 
     private static final TerminalBook BOOK = new TerminalBook();
     private static Path dir;
-    private static long ticks;
     private static final Map<UUID, Long> LAST_OPEN = new HashMap<>();
     /** For tests: how many times a terminal has opened the menu for each player. */
     private static final Map<UUID, Integer> OPENED = new HashMap<>();
@@ -234,9 +233,12 @@ public final class Terminals {
 
     private static void tick(MinecraftServer server) {
         if (!CharterServer.running() || BOOK.isEmpty()) return;
-        ticks++;
-        if (ticks % CUE_EVERY_TICKS != 0 || !CharterServer.runtime().knobs.terminalCues) return;
-        List<TerminalBook.Terminal> all = BOOK.all();
+        sparks(server, BOOK.all());
+    }
+
+    /** The quiet sparks over these spots, on the terminals' own beat. Call it every tick; the Guild's boards use it too. */
+    public static void sparks(MinecraftServer server, List<TerminalBook.Terminal> all) {
+        if (server.getTickCount() % CUE_EVERY_TICKS != 0 || !CharterServer.runtime().knobs.terminalCues) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ServerLevel level = player.level();
             String dimension = Protection.dimension(level);

@@ -98,6 +98,11 @@ public final class CharterServer {
 
     private static void tick(MinecraftServer s) {
         if (runtime == null) return;
+        // Escrow is coin, so it is not left waiting for the world save (audit CF-2): at most one save a tick.
+        if (runtime.state.guild.takeDirty()) {
+            runtime.state.payment.flush();
+            runtime.save();
+        }
         runtime.areas.flush();
         ticks++;
         charter.mc.map.MapSync.tick(s, runtime, ticks);

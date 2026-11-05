@@ -63,6 +63,9 @@ public final class CharterState {
     /** Contracts block (M6): contracts, custody, the punishment ledger, players' own deposits, breach marks. */
     public final charter.contract.ContractBook contracts = new charter.contract.ContractBook();
 
+    /** The Mercenary Guild: hire contracts and the escrow ledger. */
+    public final charter.guild.GuildBook guild = new charter.guild.GuildBook();
+
     /**
      * Where every Mark moves. Never saved: the host installs a provider's port at server start, and with none the cost of
      * everything is waived ({@link charter.api.NoPayment}).
@@ -194,6 +197,11 @@ public final class CharterState {
         PlayerRecord record = player(id);
         if (name != null && !name.isEmpty()) record.name = name;
         record.lastSeen = Math.max(record.lastSeen, now);
+        // The Guild's clocks: an old save has neither, so everyone starts counting at their first look.
+        if (record.firstSeen == 0) record.firstSeen = now;
+        boolean mercenary = membership(id).isEmpty() && raceOf(id).isPresent();
+        if (!mercenary) record.mercSince = 0;
+        else if (record.mercSince == 0) record.mercSince = now;
     }
 
     public Optional<MemberRecord> membership(PlayerId player) {
@@ -216,6 +224,7 @@ public final class CharterState {
             record.race = root(org);
             record.noRace = false;
         }
+        record.mercSince = 0;
         memberships.put(player, MemberRecord.of(player, org, now));
         // Whoever joins a kingdom, by any route, has nothing left to ask for.
         joinRequests.removeIf(r -> r.player().equals(player));
@@ -242,6 +251,7 @@ public final class CharterState {
             // A member keeps their race when they leave.
             PlayerRecord record = player(player);
             if (!record.noRace && (record.race == null || !orgs.containsKey(record.race))) record.race = root(gone.org());
+            record.formerKingdom = root(gone.org());
             memberships.remove(player);
             // A rank belongs to the kingdom; whoever comes back starts at its default rank.
             ranks.forget(player);

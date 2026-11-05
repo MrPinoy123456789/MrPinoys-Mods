@@ -34,6 +34,7 @@ public final class CoreSuite {
         charter.siege.NpcPlacementTest.run();
         charter.siege.NpcWaveTest.run();
         charter.siege.WarTest.run();
+        charter.siege.GuildTest.run();
         charter.grant.AuthorityTest.run();
         charter.land.LandTest.run();
         charter.food.FoodTest.run();

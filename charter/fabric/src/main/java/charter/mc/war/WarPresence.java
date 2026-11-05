@@ -26,17 +26,24 @@ public final class WarPresence implements WarInputs {
 
     private final Map<CoreId, Integer> attackers = new HashMap<>();
     private final Map<CoreId, Integer> defenders = new HashMap<>();
+    /** Mercenaries working a contract of a war, in its banner chunk, by goal id. They never count as attackers. */
+    private final Map<Long, java.util.Set<PlayerId>> contracted = new HashMap<>();
 
     public void refresh(MinecraftServer server, CharterRuntime rt) {
         attackers.clear();
         defenders.clear();
+        contracted.clear();
         if (rt.state.wars.goals.isEmpty()) return;
         long now = rt.clock.now();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!player.isAlive() || player.isSpectator()) continue;
             if (net.minecraft.util.Util.getMillis() - player.getLastActionTime() > Durations.minutes(rt.knobs.presenceAfkMinutes)) continue;
             MemberRecord member = rt.state.membership(new PlayerId(player.getUUID())).orElse(null);
-            if (member == null || now - member.joinedAt() < Durations.seconds(rt.knobs.presenceMinMemberSeconds)) continue;
+            if (member == null) {
+                contractedHere(rt, player);
+                continue;
+            }
+            if (now - member.joinedAt() < Durations.seconds(rt.knobs.presenceMinMemberSeconds)) continue;
             String dimension = Protection.dimension(player.level());
             int cx = player.getBlockX() >> 4;
             int cz = player.getBlockZ() >> 4;
@@ -50,6 +57,21 @@ public final class WarPresence implements WarInputs {
                 if (isUnder(rt, member.org(), outpost.owner) && (inBannerChunk || inOutpostClaims(rt, outpost, dimension, cx, cz))) {
                     defenders.merge(goal.outpost, 1, Integer::sum);
                 }
+            }
+        }
+    }
+
+    /** A player with no kingdom standing in the banner chunk of a war they are contracted to. */
+    private void contractedHere(CharterRuntime rt, ServerPlayer player) {
+        PlayerId id = new PlayerId(player.getUUID());
+        String dimension = Protection.dimension(player.level());
+        int cx = player.getBlockX() >> 4;
+        int cz = player.getBlockZ() >> 4;
+        for (charter.guild.HireContract c : rt.state.guild.activeFor(id)) {
+            for (WarBook.Goal goal : charter.guild.Guild.goals(rt.state, c.kingdom, c.target)) {
+                Core outpost = rt.state.core(goal.outpost).orElse(null);
+                if (outpost == null || !outpost.center.dimension().equals(dimension) || outpost.center.x() != cx || outpost.center.z() != cz) continue;
+                contracted.computeIfAbsent(goal.id, g -> new java.util.LinkedHashSet<>()).add(id);
             }
         }
     }
@@ -73,6 +95,11 @@ public final class WarPresence implements WarInputs {
     @Override
     public int attackers(WarBook.Goal goal, Core outpost) {
         return attackers.getOrDefault(outpost.id, 0);
+    }
+
+    @Override
+    public java.util.Set<PlayerId> contracted(WarBook.Goal goal, Core outpost) {
+        return contracted.getOrDefault(goal.id, java.util.Set.of());
     }
 
     @Override

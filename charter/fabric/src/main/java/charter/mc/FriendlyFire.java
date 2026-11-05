@@ -38,7 +38,7 @@ public final class FriendlyFire {
     }
 
     /** The player behind an entity: itself, the owner of an arrow or lit TNT, or the owner of a tamed wolf. */
-    private static Player playerBehind(Entity entity) {
+    public static Player playerBehind(Entity entity) {
         if (entity instanceof Player p) return p;
         if (entity instanceof TraceableEntity t && t.getOwner() instanceof Player p) return p;
         if (entity instanceof OwnableEntity o && o.getOwner() instanceof Player p) return p;

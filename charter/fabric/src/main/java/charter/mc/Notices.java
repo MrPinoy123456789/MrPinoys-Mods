@@ -163,6 +163,13 @@ public final class Notices {
             case charter.contract.ContractEvents.PrisonersFreed e -> {
                 for (PlayerId freed : e.prisoners()) tell(e.at(), Set.of(freed), Text.get("notice.freed", "site", describe.core(e.keep())));
             }
+            // ---- the Mercenary Guild: to the mercenary, who may be anywhere ----
+            case charter.guild.GuildEvents.ContractPaid e -> tell(e.at(), Set.of(e.mercenary()), Text.get("notice.guild_paid",
+                    "amount", charter.api.Coin.words(e.marks()), "org", describe.org(e.kingdom()), "result", e.result()));
+            case charter.guild.GuildEvents.ContractHonoured e -> tell(e.at(), Set.of(e.mercenary()), Text.get("notice.guild_honoured",
+                    "org", describe.org(e.kingdom()), "honour", e.honour()));
+            case charter.guild.GuildEvents.ContractForfeited e -> tell(e.at(), Set.of(e.mercenary()), Text.get("notice.guild_forfeited",
+                    "org", describe.org(e.kingdom()), "amount", charter.api.Coin.words(e.marks())));
             case charter.contract.ContractEvents.Fulfilled e -> state.contracts.get(e.contract()).ifPresent(c -> {
                 if (c.basis == charter.contract.Basis.CUSTODY && c.subject.isPlayer()) {
                     tell(e.at(), Set.of(c.subject.player()), Text.get("notice.served"));

@@ -20,4 +20,18 @@ public interface PaymentPort {
     default boolean chargePlayer(java.util.UUID player, long marks, String reason) {
         return false;
     }
+
+    /** True when {@link #creditPlayer} works (a copy of Charter's default). */
+    default boolean paysPlayers() {
+        return false;
+    }
+
+    /** Adds marks to a player's own wallet; true only if they arrived (a copy of Charter's default). */
+    default boolean creditPlayer(java.util.UUID player, long marks, String reason) {
+        return false;
+    }
+
+    /** Writes held balances to disk now (a copy of Charter's default). */
+    default void flush() {
+    }
 }

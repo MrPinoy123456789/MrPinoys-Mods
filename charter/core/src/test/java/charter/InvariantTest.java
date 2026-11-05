@@ -419,6 +419,7 @@ public final class InvariantTest {
             }
             // The old item ledger is closed: nothing may ever put anything in it.
             if (!org.ledger.snapshot().isEmpty()) return "9: " + org.id + " holds old ledger balances " + org.ledger.snapshot();
+            if (!charter.guild.Guild.balanced(s.guild)) return "33: the Guild's escrow does not add up";
             for (MemberRecord m : s.members(org.id)) {
                 if (!s.membership(m.player()).map(r -> r.org().equals(org.id)).orElse(false)) return "4: membership index disagrees for " + m.player();
             }

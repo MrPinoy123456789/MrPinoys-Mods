@@ -29,6 +29,8 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import charter.guild.GuildEvents;
+
 import static charter.Check.check;
 import static charter.Check.eq;
 
@@ -106,6 +108,19 @@ public final class ChronicleStoryTest {
                 IN + "the notice was over: Ashfall may now try to take the outpost of the Eastern Guard, if they hold it with none of its people there.");
         golden(new SiegeEvents.OutpostCaptured(AT, 0, 1, ASHFALL, EASTERN, CAMP, CHUNK, 0, 8),
                 IN + "Ashfall took the outpost of the Eastern Guard, banner and land.");
+        // the Mercenary Guild
+        golden(new GuildEvents.ContractPosted(AT, 1, ASHFALL, EASTERN, KRIS, 128, 2, 64),
+                IN + "Ashfall posted a contract at the Mercenary Guild: 2 Sovereigns for 2 sellswords against the Eastern Guard. Coin up front, loyalty extra.");
+        golden(new GuildEvents.ContractAccepted(AT, 1, GIL, ASHFALL, EASTERN),
+                IN + "Gil signed on with Ashfall against the Eastern Guard, for coin and a clear conscience, in that order.");
+        golden(new GuildEvents.ContractPaid(AT, 1, GIL, ASHFALL, 64, "a kill"), IN + "Ashfall paid Gil 1 Sovereign for a kill.");
+        golden(new GuildEvents.ContractHonoured(AT, 1, GIL, ASHFALL, 3),
+                IN + "Gil did all that Ashfall paid for and now holds 3 Honour. A sellsword with a reputation!");
+        golden(new GuildEvents.ContractForfeited(AT, 1, GIL, ASHFALL, 32),
+                IN + "Gil joined Ashfall partway through a contract and forfeited the rest of the pay, 0.5 Sovereigns.");
+        golden(new GuildEvents.ContractLeft(AT, 1, GIL, ASHFALL, EASTERN), IN + "Gil walked out on a contract for Ashfall and joined the Eastern Guard.");
+        golden(new GuildEvents.ContractCancelled(AT, 1, ASHFALL, EASTERN), IN + "Ashfall took its contract against the Eastern Guard off the board.");
+        golden(new GuildEvents.ContractRefunded(AT, 1, ASHFALL, 192, 0, "its term ran out"), IN + "3 Sovereigns of a contract went back to the treasury of Ashfall, for its term ran out.");
         golden(new SiegeEvents.WarLapsed(AT, 0, 1, ASHFALL, EASTERN, CAMP),
                 IN + "the war of Ashfall on the outpost of the Eastern Guard ran out and nothing was taken. They may not fight again for a while. Held the Line.");
         golden(new SiegeEvents.KeepRunningLow(AT, 0, KEEP, ASHFALL, 7),
@@ -158,7 +173,7 @@ public final class ChronicleStoryTest {
 
     static void everyNewEventIsCovered() {
         TemplateSet defaults = DefaultTemplates.get();
-        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class}) {
+        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class}) {
             for (Class<?> type : events.getDeclaredClasses()) {
                 if (!HistoryEvent.class.isAssignableFrom(type)) continue;
                 String key = TemplateSet.keyOf(type);
@@ -173,7 +188,7 @@ public final class ChronicleStoryTest {
     /** A hole that names no field would print "unknown" to players. */
     static void holesNameRealFields() {
         Pattern hole = Pattern.compile("\\{([A-Za-z_]+)[#?]?[^}]*}");
-        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class}) {
+        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class}) {
             for (Class<?> type : events.getDeclaredClasses()) {
                 if (!type.isRecord()) continue;
                 String key = TemplateSet.keyOf(type);

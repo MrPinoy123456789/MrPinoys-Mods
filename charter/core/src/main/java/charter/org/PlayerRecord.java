@@ -29,6 +29,14 @@ public final class PlayerRecord {
     public charter.id.OrgId suspendedFrom;
     /** Wall time until which an operator's one hour Ledger grant stands; 0 when none was given. */
     public long ledgerUntil;
+    /** Wall time the rules first saw this player; 0 until the first look after this field was added. */
+    public long firstSeen;
+    /** Wall time they last became a mercenary (a race and no kingdom); 0 while a member, or before anyone looked. */
+    public long mercSince;
+    /** The kingdom they last left; null if none is known. */
+    public charter.id.OrgId formerKingdom;
+    /** Personal Honour from contracts honoured at the Mercenary Guild. It is never any kingdom's Renown. */
+    public long honour;
 
     public PlayerRecord(PlayerId id, String name, long lastSeen) {
         this.id = id;

@@ -418,6 +418,48 @@ public final class Knobs {
      */
     public boolean chronicleFeed = true;
 
+    // ---- the Mercenary Guild (docs/2026-11-05-mercenary-guild-phase-1.md); amounts in Marks, 64 to the Sovereign ----
+    /** Off until an operator opens the Guild. Off stops new contracts and payment for results; refunds and cancels still run. */
+    public boolean guildEnabled = false;
+    /**
+     * The most one contract may hold: 64 Sovereigns, two keeps' worth. The Lord's own limit defaults to none
+     * ({@link #lordSpendLimitMarks}), so this is the real ceiling on what one post can lock up.
+     */
+    public long guildMaxContractMarks = 4096;
+    /**
+     * The most one mercenary can earn in a day: 32 Sovereigns, one keep's worth. Limits what a Lord can move to an alt in
+     * a day, and a share may not exceed it, so a big contract has to be split across real mercenaries.
+     */
+    public long guildMaxEarnPerDayMarks = 2048;
+    /** Hours a player must be known to the server and a mercenary before they may sign, so an alt made for the job waits. */
+    public int guildMinMercHours = 72;
+    /** Days after leaving a kingdom before a player may take that kingdom's contracts, so a Lord cannot pay a friend who stepped out. */
+    public int guildFormerMemberDays = 14;
+    /** The longest term: a war's whole length ({@link #warGoalHours}), since a contract ends with its war anyway. */
+    public int guildMaxTermHours = 48;
+    /** Mercenaries on one contract. */
+    public int guildMaxSlots = 8;
+    /** Contracts one kingdom may have open at once, so a treasury cannot be parked in escrow. */
+    public int guildMaxOpenContractsPerKingdom = 3;
+    /** Contracts one mercenary may work at once. */
+    public int guildActiveContractsPerMerc = 1;
+    /** Minutes before the same victim counts again, for any mercenary. Stops spawn kill farming. */
+    public int guildKillCooldownMinutes = 30;
+    /** Percent of a share one counted kill pays: 20 is five kills for the whole share. */
+    public int guildKillSharePercent = 20;
+    /**
+     * Percent of {@link #outpostCaptureMinutes} a mercenary must have stood in the banner chunk for the capture to count
+     * for them. Half, so someone who walks in at the end is paid nothing.
+     */
+    public int guildCapturePresencePercent = 50;
+    /** Honour for each contract honoured (a share paid in full). */
+    public int guildHonourPerContract = 1;
+    /**
+     * Percent kept when a contract is cancelled. 0 for now: only results may pay a mercenary, so a fee could only destroy
+     * coin, and that is the owner's call (design note, decision 2). Unfilled slots come back at once either way.
+     */
+    public int guildCancelFeePercent = 0;
+
     /**
      * Problems that would make the rules misbehave, one plain sentence each. An
      * empty list means the knobs are usable. The fabric side logs these and falls
@@ -438,6 +480,10 @@ public final class Knobs {
         if (spawnRules == null) out.add("spawnRules must be a section of rules, not null.");
         if (nexusLiftMinutes < 1) out.add("nexusLiftMinutes must be at least 1.");
         if (nexusLiftLogoutSeconds < 0) out.add("nexusLiftLogoutSeconds must not be negative.");
+        if (guildCancelFeePercent < 0 || guildCancelFeePercent > 100) out.add("guildCancelFeePercent must be 0 to 100.");
+        if (guildKillSharePercent < 1) out.add("guildKillSharePercent must be at least 1.");
+        if (guildCapturePresencePercent < 1 || guildCapturePresencePercent > 100) out.add("guildCapturePresencePercent must be 1 to 100.");
+        if (guildActiveContractsPerMerc < 1) out.add("guildActiveContractsPerMerc must be at least 1.");
         return out;
     }
 }

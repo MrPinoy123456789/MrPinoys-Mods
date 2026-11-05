@@ -16,6 +16,10 @@ public final class FakePort implements PaymentPort {
     public final Map<String, Long> balances = new HashMap<>();
     public final Map<java.util.UUID, Long> wallets = new HashMap<>();
     public final List<Call> calls = new ArrayList<>();
+    /** Turn off to stand in for a Currency jar older than player credits. */
+    public boolean paysPlayers = true;
+    /** Turn on to stand in for a wallet that will not take a credit right now. */
+    public boolean refuseWallets;
 
     @Override
     public long balance(String orgId) {
@@ -46,6 +50,19 @@ public final class FakePort implements PaymentPort {
         boolean ok = balanceOfPlayer(player) >= marks;
         if (ok) wallets.merge(player, -marks, Long::sum);
         calls.add(new Call("chargePlayer", player.toString(), marks, reason, ok));
+        return ok;
+    }
+
+    @Override
+    public boolean paysPlayers() {
+        return paysPlayers;
+    }
+
+    @Override
+    public boolean creditPlayer(java.util.UUID player, long marks, String reason) {
+        boolean ok = paysPlayers && !refuseWallets;
+        if (ok) wallets.merge(player, marks, Long::sum);
+        calls.add(new Call("creditPlayer", player.toString(), marks, reason, ok));
         return ok;
     }
 
