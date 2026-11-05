@@ -8,12 +8,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Kingdom land protects living things, not only blocks (audit CF-1, CF-10): villagers, frames and armour stands in a keep
@@ -37,6 +40,21 @@ public final class LivingThingsProtectionGameTest {
         arrow.snapTo(target.getX() - 3.5, target.getY() + 0.9, target.getZ() + 0.5);
         arrow.setDeltaMovement(1.5, 0, 0);
         kit.level.addFreshEntity(arrow);
+    }
+
+    private static Chicken chicken(LandKit kit, BlockPos pos) {
+        Chicken c = EntityTypes.CHICKEN.create(kit.level, EntitySpawnReason.COMMAND);
+        c.setNoAi(true);
+        c.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        kit.level.addFreshEntity(c);
+        return c;
+    }
+
+    /** Sends an ownerless projectile, as a dispenser does, flying at a chicken's middle. */
+    private static void launch(LandKit kit, Entity shot, BlockPos target) {
+        shot.snapTo(target.getX() - 3.5, target.getY() + 0.35, target.getZ() + 0.5);
+        shot.setDeltaMovement(1.5, 0, 0);
+        kit.level.addFreshEntity(shot);
     }
 
     private static boolean hurt(LivingEntity e) {
@@ -73,6 +91,95 @@ public final class LivingThingsProtectionGameTest {
         } catch (RuntimeException e) {
             kit.close();
             throw e;
+        }
+    }
+
+    /**
+     * A dispenser egg or chicken farm in a keep: eggs and snowballs deal nothing, so they pass and the chicks still come
+     * (each egg rolls 1 in 8, so 96 eggs miss all of them about once in 400,000 runs). A real ownerless arrow does not.
+     */
+    @GameTest(maxTicks = 120)
+    public void dispenserEggsAndSnowballsPassButAnOwnerlessArrowDoesNot(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        try {
+            ServerPlayer lord = kit.faction("Farmer");
+            kit.keep(lord);
+            BlockPos eggLane = kit.pos(8, 0);
+            Chicken byEggs = chicken(kit, eggLane);
+            Chicken bySnowball = chicken(kit, kit.pos(8, 6));
+            Chicken byArrow = chicken(kit, kit.pos(8, -6));
+            Chicken free = chicken(kit, kit.pos(-8, 0));
+            for (int i = 0; i < 96; i++) launch(kit, EntityTypes.EGG.create(kit.level, EntitySpawnReason.COMMAND), eggLane);
+            launch(kit, EntityTypes.SNOWBALL.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(8, 6));
+            for (BlockPos lane : new BlockPos[]{kit.pos(8, -6), kit.pos(-8, 0)}) {
+                Arrow arrow = EntityTypes.ARROW.create(kit.level, EntitySpawnReason.COMMAND);
+                arrow.setBaseDamage(50.0);
+                launch(kit, arrow, lane);
+            }
+            helper.runAfterDelay(40, () -> {
+                try {
+                    helper.assertTrue(hurt(free), "The control missed: an ownerless arrow did not hurt a chicken on neutral land");
+                    helper.assertTrue(!hurt(byArrow), "An ownerless arrow hurt a chicken in a keep");
+                    helper.assertTrue(!hurt(byEggs), "An egg hurt a chicken");
+                    helper.assertTrue(!hurt(bySnowball), "A snowball hurt a chicken");
+                    var chicks = kit.level.getEntitiesOfClass(Chicken.class, new AABB(eggLane).inflate(6), Chicken::isBaby);
+                    helper.assertTrue(!chicks.isEmpty(), "96 dispenser eggs in a keep hatched no chick");
+                    helper.succeed();
+                } finally {
+                    kit.close();
+                }
+            });
+        } catch (RuntimeException e) {
+            kit.close();
+            throw e;
+        }
+    }
+
+    /** The rule is the amount, not the projectile: nothing dealt passes, and real damage from the same shot does not. */
+    @GameTest(maxTicks = 100)
+    public void onlyAShotThatDealsNothingPassesAKeepAnimal(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Amount");
+            kit.keep(lord);
+            ServerPlayer stranger = kit.outsider();
+            var damage = kit.level.damageSources();
+            Chicken inside = chicken(kit, kit.pos(8, 0));
+            var egg = EntityTypes.EGG.create(kit.level, EntitySpawnReason.COMMAND);
+            var snowball = EntityTypes.SNOWBALL.create(kit.level, EntitySpawnReason.COMMAND);
+            var fireball = EntityTypes.SMALL_FIREBALL.create(kit.level, EntitySpawnReason.COMMAND);
+            helper.assertTrue(Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(egg, null), 0f), "A dispenser egg was refused");
+            helper.assertTrue(Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(snowball, null), 0f), "A dispenser snowball was refused");
+            helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(snowball, null), 3f), "A snowball that dealt damage passed");
+            helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.fireball(fireball, null), 5f), "A dispenser fire charge passed");
+            helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.playerAttack(stranger), 0f), "A hit with no projectile passed on its amount");
+            helper.succeed();
+        }
+    }
+
+    /** A frame or painting breaks at any amount, so a zero damage egg is still refused in a keep. */
+    @GameTest(maxTicks = 100)
+    public void anEggStillCannotBreakAFrameInAKeep(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Eggshell");
+            kit.keep(lord);
+            ServerPlayer stranger = kit.outsider();
+            var damage = kit.level.damageSources();
+            var egg = EntityTypes.EGG.create(kit.level, EntitySpawnReason.COMMAND);
+            egg.setOwner(stranger);
+            var loose = EntityTypes.EGG.create(kit.level, EntitySpawnReason.COMMAND);
+            ItemFrame[] frames = new ItemFrame[2];
+            BlockPos[] walls = {kit.pos(8, 4).above(2), kit.pos(-8, 4).above(2)};
+            for (int i = 0; i < 2; i++) {
+                kit.level.setBlockAndUpdate(walls[i], Blocks.STONE.defaultBlockState());
+                frames[i] = new ItemFrame(kit.level, walls[i].north(), Direction.NORTH);
+                kit.level.addFreshEntity(frames[i]);
+            }
+            frames[0].hurtServer(kit.level, damage.thrown(egg, stranger), 0f);
+            frames[0].hurtServer(kit.level, damage.thrown(loose, null), 0f);
+            helper.assertTrue(!frames[0].isRemoved(), "An egg broke an item frame in a keep");
+            frames[1].hurtServer(kit.level, damage.thrown(egg, stranger), 0f);
+            helper.assertTrue(frames[1].isRemoved(), "The control missed: an egg did not break a frame on neutral land");
+            helper.succeed();
         }
     }
 

@@ -78,6 +78,16 @@ public final class Hazards {
     }
 
     /**
+     * The damage event's question for a living thing. A projectile that deals nothing (an egg, a snowball, an ender
+     * pearl) passes: there is nothing to refuse, and an egg's chick comes from the hit itself, so a farm goes on working.
+     * This is for living things only. A frame or painting breaks at any amount, so {@link #thingMayBeHurt} never looks at it.
+     */
+    public static boolean livingMayBeHurt(Level level, Entity living, DamageSource source, float amount) {
+        if (amount <= 0 && source.getDirectEntity() instanceof Projectile) return true;
+        return thingMayBeHurt(level, living, source);
+    }
+
+    /**
      * Whether a living thing, armour stand, item frame or painting in protected land may be hurt by this source. Only a
      * player's doing is judged: the player behind the damage (melee, or the owner of an arrow, trident, potion or fire
      * charge) must be allowed to act there, and a projectile or potion cloud with no owner (a dispenser's) is refused. Lava, fall, fire,
@@ -93,7 +103,7 @@ public final class Hazards {
         if (cause instanceof Player player) {
             if (Protection.mayAct(player, level, pos)) return true;
             String how = direct instanceof Projectile ? direct.getType().getDescriptionId() : "a direct hit";
-            logRefusal(player.getName().getString() + " (" + player.getUUID() + ") with " + how, level, thing);
+            logRefusal(player.getName().getString() + " (" + player.getUUID() + ")", " with " + how, level, thing);
             return false;
         }
         // An ownerless arrow or trident names itself as the cause, so the owner is what tells a dispenser from a mob.
@@ -101,23 +111,22 @@ public final class Hazards {
         boolean ownerless = direct instanceof Projectile shot && shot.getOwner() == null
                 || direct instanceof AreaEffectCloud cloud && cloud.getOwner() == null;
         if (ownerless) {
-            logRefusal("an ownerless " + direct.getType().getDescriptionId() + " (a dispenser)", level, thing);
+            logRefusal("an ownerless " + direct.getType().getDescriptionId(), " (a dispenser)", level, thing);
             return false;
         }
         return true;
     }
 
-    private static long lastLogged;
-    private static String lastLine = "";
+    private static final RefusalLog REFUSALS = new RefusalLog();
 
-    private static void logRefusal(String who, Level level, Entity thing) {
-        String line = "Land protection refused " + who + " hurting " + thing.getType().getDescriptionId() + " at "
-                + thing.getBlockX() + "," + thing.getBlockY() + "," + thing.getBlockZ() + " in " + Protection.dimension(level);
-        long now = System.currentTimeMillis();
-        if (line.equals(lastLine) && now - lastLogged < 2000) return;
-        lastLine = line;
-        lastLogged = now;
-        charter.mc.CharterMod.LOG.warn(line);
+    /** One line per shooter and chunk per minute: animals in a farm wander, so the exact block would not hold it down. */
+    private static void logRefusal(String shooter, String how, Level level, Entity thing) {
+        String key = shooter + "|" + Protection.dimension(level) + "|" + (thing.getBlockX() >> 4) + "," + (thing.getBlockZ() >> 4);
+        int heldBack = REFUSALS.admit(key, System.currentTimeMillis());
+        if (heldBack < 0) return;
+        charter.mc.CharterMod.LOG.warn("Land protection refused " + shooter + how + " hurting " + thing.getType().getDescriptionId()
+                + " at " + thing.getBlockX() + "," + thing.getBlockY() + "," + thing.getBlockZ() + " in " + Protection.dimension(level)
+                + (heldBack > 0 ? " (" + heldBack + " more held back here in the last minute)" : ""));
     }
 
     /**
@@ -132,9 +141,8 @@ public final class Hazards {
         BlockPos pos = entity.blockPosition();
         if (!Protection.guarded(level, pos)) return true;
         if (wind.getOwner() instanceof Player p && Protection.mayAct(p, level, pos)) return true;
-        String who = wind.getOwner() instanceof Player p ? p.getName().getString() + " (" + p.getUUID() + ") with a wind charge"
-                : "an ownerless wind charge";
-        logRefusal(who, level, entity);
+        if (wind.getOwner() instanceof Player p) logRefusal(p.getName().getString() + " (" + p.getUUID() + ")", " with a wind charge", level, entity);
+        else logRefusal("an ownerless wind charge", "", level, entity);
         return false;
     }
 

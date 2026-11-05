@@ -100,7 +100,7 @@ public final class Guard {
         });
         // Arrows, tridents, potions, fire charges and dispensers: the damage a melee check never sees.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-                !CharterServer.running() || Hazards.thingMayBeHurt(entity.level(), entity, source));
+                !CharterServer.running() || Hazards.livingMayBeHurt(entity.level(), entity, source, amount));
         UseEntityCallback.EVENT.addPhaseOrdering(ENTITY_PHASE, Event.DEFAULT_PHASE);
         UseEntityCallback.EVENT.register(ENTITY_PHASE, (player, level, hand, entity, hit) -> {
             InteractionResult spawn = drifterSafe(player) ? SpawnRules.useEntityVerdict(player, hand, entity) : null;
