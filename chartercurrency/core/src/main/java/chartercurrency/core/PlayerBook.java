@@ -96,6 +96,18 @@ public final class PlayerBook {
         return file.players.computeIfAbsent(id.toString(), k -> new Player());
     }
 
+    /**
+     * Note the kingdom a player was resolved to just now. A change restarts the probation
+     * clock. Caller must hold the lock.
+     */
+    static void seenIn(Player p, String kingdomId, long now) {
+        String current = kingdomId == null ? "" : kingdomId.toLowerCase();
+        if (!java.util.Objects.equals(p.kingdom, current)) {
+            p.kingdom = current;
+            p.kingdomSince = now;
+        }
+    }
+
     /** Add to a daily stat. Caller must hold the lock. */
     void addStat(String kind, long day, long amount) {
         file.stats.merge(kind + "." + day, amount, Long::sum);

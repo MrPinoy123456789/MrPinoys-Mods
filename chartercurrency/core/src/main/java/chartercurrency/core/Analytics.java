@@ -42,6 +42,8 @@ public final class Analytics {
     public static final String CHARTER_CREDIT = "charter_credit";
     public static final String ADMIN_BALANCE = "admin_balance";
     public static final String VALOR_EARN = "valor_earn";
+    /** Valor a player turned into their kingdom's Renown. */
+    public static final String VALOR_PLEDGE = "valor_pledge";
     public static final String RENOWN_BUY = "renown_buy";
     public static final String RENOWN_ADMIN = "renown_admin";
     /** Coin another mod took from a player (Fortune's stake). */

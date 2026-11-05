@@ -91,6 +91,7 @@ public final class EconomyTest {
         shopStarter();
         purchasing();
         commandListings();
+        pledges();
         leaderboards();
         leaderboardMultiCurrency();
         analytics();
@@ -2210,6 +2211,93 @@ public final class EconomyTest {
         check("an item listing may be limited too", Shop.buy(e, ALEX, "Alex", itemLimited, 1, (i, q) -> true, null, limits, day).ok()
                 && Shop.buy(e, ALEX, "Alex", itemLimited, 1, (i, q) -> true, null, limits, day).status()
                         == Shop.PurchaseStatus.LIMIT_REACHED);
+    }
+
+    // ---- pledges -----------------------------------------------------------------
+
+    private static void pledges() {
+        section("Valor pledges");
+        long[] now = {100L * 86_400_000L};
+        long[] cap = {500};
+        EconomyService e = fresh();
+        PlayerBook book = new PlayerBook();
+        Treasury treasury = new Treasury(new Treasury.State(), () -> { }, () -> now[0]);
+        Pledge pledge = new Pledge(book, e, treasury, VALOR, () -> now[0], () -> cap[0], () -> 7);
+        long day = 18_995; // a Monday
+
+        e.set(ALEX, VALOR, 1_000);
+        Pledge.Result early = pledge.pledge(ALEX, "Alex", "red", 10, day);
+        check("a new member waits out probation, and their Valor stays",
+                early.status() == Pledge.Status.PROBATION && early.probationDaysLeft() == 7 && e.getBalance(ALEX, VALOR) == 1_000);
+        now[0] += 3 * 86_400_000L;
+        check("the wait counts down", pledge.pledge(ALEX, "Alex", "red", 10, day).probationDaysLeft() == 4);
+        now[0] += 4 * 86_400_000L;
+
+        Pledge.Result ok = pledge.pledge(ALEX, "Alex", "red", 200, day);
+        check("one Valor is one Renown", ok.ok() && e.getBalance(ALEX, VALOR) == 800 && treasury.renown("red") == 200);
+        check("the room left is reported", ok.roomLeft() == 300);
+        check("a pledge is not earned Renown", treasury.renownLifetime("red") == 0);
+        Treasury.Entry line = treasury.ledger("red", "renown").get(0);
+        check("a pledge has its own ledger line",
+                line.kind.equals("pledge") && line.delta == 200 && line.balanceAfter == 200 && line.actor.equals("Alex"));
+
+        Pledge.Result over = pledge.pledge(ALEX, "Alex", "red", 301, day);
+        check("past the cap is refused whole, not clipped",
+                over.status() == Pledge.Status.WEEK_FULL && over.roomLeft() == 300
+                        && e.getBalance(ALEX, VALOR) == 800 && treasury.renown("red") == 200);
+        check("exactly the room goes through", pledge.pledge(ALEX, "Alex", "red", 300, day).ok()
+                && treasury.renown("red") == 500);
+        pledge.check(STEVE, "red", 1, day);
+        book.locked(f -> f.players.get(STEVE.toString())).kingdomSince = 0;
+        check("the cap is per kingdom, not per player",
+                pledge.check(STEVE, "red", 1, day).status() == Pledge.Status.WEEK_FULL);
+
+        book.locked(f -> f.players.get(ALEX.toString())).kingdom = "blue";
+        book.locked(f -> f.players.get(ALEX.toString())).kingdomSince = 0;
+        check("another kingdom has its own cap", pledge.pledge(ALEX, "Alex", "blue", 100, day).ok()
+                && treasury.renown("blue") == 100);
+        check("a kingdom's cap does not fill on earned Renown",
+                treasury.creditRenown("blue", 450, "earn", "Alex", "dungeon") && pledge.roomLeft("blue", day) == 400);
+        check("earned Renown still counts as earned", treasury.renownLifetime("blue") == 450);
+
+        check("the next Monday opens it again", pledge.roomLeft("red", day + 6) == 0 && pledge.roomLeft("red", day + 7) == 500);
+
+        e.set(STEVE, VALOR, 5);
+        book.locked(f -> f.players.get(STEVE.toString())).kingdomSince = 0;
+        check("a pledge past the balance is refused",
+                pledge.pledge(STEVE, "Steve", "red", 6, day + 7).status() == Pledge.Status.NOT_ENOUGH_VALOR
+                        && e.getBalance(STEVE, VALOR) == 5);
+        check("no kingdom, no pledge", pledge.pledge(STEVE, "Steve", null, 1, day + 7).status() == Pledge.Status.NO_KINGDOM);
+        check("a blank kingdom is none", pledge.pledge(STEVE, "Steve", " ", 1, day + 7).status() == Pledge.Status.NO_KINGDOM);
+        check("nothing goes to the Commons", treasury.renown(Treasury.COMMONS) == 0);
+        check("zero is refused", pledge.pledge(STEVE, "Steve", "red", 0, day + 7).status() == Pledge.Status.BAD_AMOUNT);
+
+        // What a shop listing runs: the listing has already charged.
+        long before = e.getBalance(STEVE, VALOR);
+        check("a credit takes no Valor", pledge.credit(STEVE, "Steve", "red", 100, day + 7).ok()
+                && e.getBalance(STEVE, VALOR) == before && treasury.renown("red") == 600);
+        check("a credit is capped the same", pledge.credit(STEVE, "Steve", "red", 401, day + 7).status() == Pledge.Status.WEEK_FULL);
+        ShopEntry listed = ShopEntry.command("pledge_100", Map.of(VALOR, 100L), "Kingdom", true,
+                new ShopEntry.Details("valor admin pledge %uuid% 100", null, null, null, 0, 0));
+        e.set(STEVE, VALOR, 150);
+        Shop.PurchaseResult bought = Shop.buy(e, STEVE, "Steve", listed, 0, (i, q) -> true,
+                c -> pledge.credit(STEVE, "Steve", "red", 100, day + 7).ok(), null, day + 7);
+        check("a listing pays once, not twice", bought.ok() && e.getBalance(STEVE, VALOR) == 50 && treasury.renown("red") == 700);
+        for (int i = 0; i < 3; i++) pledge.credit(STEVE, "Steve", "red", 100, day + 7);
+        e.set(STEVE, VALOR, 150);
+        Shop.PurchaseResult full = Shop.buy(e, STEVE, "Steve", listed, 0, (i, q) -> true,
+                c -> pledge.credit(STEVE, "Steve", "red", 100, day + 7).ok(), null, day + 7);
+        check("a listing past the cap refunds in full",
+                full.status() == Shop.PurchaseStatus.COMMAND_FAILED && e.getBalance(STEVE, VALOR) == 150);
+
+        cap[0] = 0;
+        check("a cap of 0 closes pledging", pledge.pledge(STEVE, "Steve", "red", 1, day + 14).status() == Pledge.Status.CLOSED);
+        cap[0] = 500;
+
+        book.locked(f -> f.players.get(STEVE.toString())).kingdomSince = 0;
+        book.locked(f -> f.players.get(STEVE.toString())).kingdom = "blue";
+        check("changing kingdom restarts probation",
+                pledge.pledge(STEVE, "Steve", "red", 1, day + 14).status() == Pledge.Status.PROBATION);
     }
 
     private static void section(String name) {

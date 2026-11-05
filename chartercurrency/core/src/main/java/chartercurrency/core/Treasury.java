@@ -44,6 +44,9 @@ public final class Treasury {
         public long taxCollected;
         public long renown;
         public long renownLifetime;
+        /** The week {@code pledgedThisWeek} was counted in, and the Renown pledged in it. */
+        public long pledgeWeek;
+        public long pledgedThisWeek;
         /** Catalogue key to times bought. */
         public Map<String, Integer> bought = new java.util.LinkedHashMap<>();
         public List<Entry> ledger = new ArrayList<>();
@@ -266,6 +269,39 @@ public final class Treasury {
             if (delta > 0 && org.renown > Long.MAX_VALUE - delta) return false;
             org.renown += delta;
             append(org, "renown", delta > 0 ? "admin_add" : "admin_remove", delta, org.renown, actor, "");
+        }
+        onChange.run();
+        return true;
+    }
+
+    /** Renown a kingdom can still take from pledges in a week. */
+    public long pledgeRoom(String orgId, long week, long cap) {
+        synchronized (lock) {
+            Org org = state.orgs.get(key(orgId));
+            long used = org == null || org.pledgeWeek != week ? 0 : org.pledgedThisWeek;
+            return Math.max(0, cap - used);
+        }
+    }
+
+    /**
+     * Renown a member pledged. The cap check and the credit are one step under the lock.
+     * All or nothing, and like an admin add it does not count as earned, so a pledge
+     * cannot move a kingdom up the lifetime ranking.
+     *
+     * @return false if the week does not have room for the whole amount
+     */
+    public boolean pledgeRenown(String orgId, long amount, long week, long cap, String actor) {
+        if (amount <= 0 || orgId == null || orgId.isBlank()) return false;
+        synchronized (lock) {
+            Org org = org(orgId);
+            if (org.pledgeWeek != week) {
+                org.pledgeWeek = week;
+                org.pledgedThisWeek = 0;
+            }
+            if (amount > cap - org.pledgedThisWeek || org.renown > Long.MAX_VALUE - amount) return false;
+            org.pledgedThisWeek += amount;
+            org.renown += amount;
+            append(org, "renown", "pledge", amount, org.renown, actor, "Valor pledge");
         }
         onChange.run();
         return true;

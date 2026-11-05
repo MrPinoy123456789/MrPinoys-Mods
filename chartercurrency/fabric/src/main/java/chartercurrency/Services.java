@@ -6,6 +6,7 @@ import chartercurrency.core.EarnService;
 import chartercurrency.core.EconomyService;
 import chartercurrency.core.LeaderboardService;
 import chartercurrency.core.MintService;
+import chartercurrency.core.Pledge;
 import chartercurrency.core.PlayerBook;
 import chartercurrency.core.ShopLimits;
 import chartercurrency.core.Treasury;
@@ -29,6 +30,8 @@ final class Services {
     final MintSites sites;
     final ShopLimits shopLimits;
     EarnService earn;
+    /** Valor pledges; set once the mod has wired it, null before. */
+    Pledge pledge;
     /** Analytics lines and snapshots; set once the mod has wired it, null before. */
     AnalyticsRecorder analytics;
     /** The Banks; set once the mod has wired them, null before. */
@@ -61,5 +64,9 @@ final class Services {
 
     Currency coin() {
         return currencies.coin();
+    }
+
+    Currency valor() {
+        return currencies.byId("valor").orElse(CurrencyRegistry.VALOR);
     }
 }

@@ -52,6 +52,12 @@ public final class EconomySettings {
 
     public final ShopSettings shop = new ShopSettings();
 
+    /**
+     * {@code pledge.weeklyCap}: the most Renown one kingdom can take from {@code /valor
+     * pledge} in a week, Monday to Sunday in {@link #zone()}. 0 closes pledging.
+     */
+    public long pledgeWeeklyCap = 500;
+
     /** Time zone for "today" (Mint allowance, daily caps). Blank means the server's own. */
     public String timezone = "";
 
@@ -243,6 +249,12 @@ public final class EconomySettings {
             } else {
                 settings.coinModels = bool(coins, "models", settings.coinModels);
             }
+            JsonObject pledge = root.getAsJsonObject("pledge");
+            if (pledge == null || !pledge.has("weeklyCap")) {
+                rewrite = true;
+            } else {
+                settings.pledgeWeeklyCap = Math.max(0, pledge.get("weeklyCap").getAsLong());
+            }
             JsonObject analytics = root.getAsJsonObject("analytics");
             if (analytics == null) {
                 rewrite = true;
@@ -301,6 +313,9 @@ public final class EconomySettings {
         JsonObject coins = new JsonObject();
         coins.addProperty("models", coinModels);
         root.add("coins", coins);
+        JsonObject pledge = new JsonObject();
+        pledge.addProperty("weeklyCap", pledgeWeeklyCap);
+        root.add("pledge", pledge);
         JsonObject analytics = new JsonObject();
         analytics.addProperty("enabled", analyticsEnabled);
         root.add("analytics", analytics);

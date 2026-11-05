@@ -105,6 +105,78 @@ public final class ShopCommandGameTest {
         });
     }
 
+    private static int run(GameTestHelper helper, net.minecraft.commands.CommandSourceStack source, String command) {
+        try {
+            return helper.getLevel().getServer().getCommands().getDispatcher().execute(command, source);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return -1;
+        }
+    }
+
+    @GameTest
+    public void withoutCharterAPledgeIsRefusedAndAListingRefunds(GameTestHelper helper) {
+        Services s = services(helper);
+        Currency valor = s.valor();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        s.economy.deposit(player.getUUID(), valor, 30);
+        helper.assertTrue(s.kingdoms.manualActive(), "This test needs the manual stand-in answering");
+
+        helper.assertTrue(run(helper, player.createCommandSourceStack(), "valor pledge 10") == 0, "A pledge went through with no Charter");
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 30, "A refused pledge took Valor");
+
+        ShopEntry listing = listing(s, "gametest_pledge", "valor admin pledge %uuid% 10", 10, 0);
+        Shop.PurchaseResult result = ShopPurchase.attempt(s.economy, s.log, player, listing, false);
+        helper.assertTrue(result.status() == Shop.PurchaseStatus.COMMAND_FAILED, "The listing was not refused: " + result.status());
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 30, "The listing kept the Valor");
+        helper.succeed();
+    }
+
+    /** Runs on the server thread and restores the source before returning, so no other test sees it. */
+    @GameTest
+    public void aPledgeTurnsValorIntoRenownAndAListingPaysOnce(GameTestHelper helper) {
+        Services s = services(helper);
+        Currency valor = s.valor();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        java.util.UUID id = player.getUUID();
+        String kingdom = "gametest_" + id.toString().substring(0, 8);
+
+        chartercurrency.core.ManualKingdomSource source = new chartercurrency.core.ManualKingdomSource();
+        source.create(kingdom, "Gametest");
+        source.setMember(id, kingdom);
+        s.book.locked(file -> {
+            chartercurrency.core.PlayerBook.Player p = new chartercurrency.core.PlayerBook.Player();
+            p.kingdom = kingdom;
+            file.players.put(id.toString(), p);
+            return p;
+        });
+        s.economy.deposit(id, valor, 700);
+        s.kingdoms.use(source, "gametest");
+        try {
+            // Asks first at the confirm threshold, and the typed confirm goes through.
+            helper.assertTrue(run(helper, player.createCommandSourceStack(), "valor pledge 150") == 0, "A large pledge did not ask");
+            helper.assertTrue(s.economy.getBalance(id, valor) == 700, "Asking spent Valor");
+            helper.assertTrue(run(helper, player.createCommandSourceStack(), "valor pledge 150 confirm") == 1, "A confirmed pledge failed");
+            helper.assertTrue(s.economy.getBalance(id, valor) == 550 && s.treasury.renown(kingdom) == 150,
+                    "One Valor was not one Renown: " + s.treasury.renown(kingdom));
+            helper.assertTrue(s.treasury.renownLifetime(kingdom) == 0, "A pledge counted as earned");
+
+            ShopEntry listing = listing(s, "gametest_pledge_ok", "valor admin pledge %uuid% 100", 100, 0);
+            Shop.PurchaseResult bought = ShopPurchase.attempt(s.economy, s.log, player, listing, false);
+            helper.assertTrue(bought.ok(), "The listing failed: " + bought.status());
+            helper.assertTrue(s.economy.getBalance(id, valor) == 450 && s.treasury.renown(kingdom) == 250,
+                    "The listing did not pay exactly once");
+
+            helper.assertTrue(run(helper, player.createCommandSourceStack(), "valor pledge 251 confirm") == 0, "The weekly cap did not hold");
+            ShopEntry over = listing(s, "gametest_pledge_over", "valor admin pledge %uuid% 300", 300, 0);
+            helper.assertTrue(ShopPurchase.attempt(s.economy, s.log, player, over, false).status() == Shop.PurchaseStatus.COMMAND_FAILED,
+                    "A listing past the cap was not refused");
+            helper.assertTrue(s.economy.getBalance(id, valor) == 450, "A listing past the cap kept the Valor");
+        } finally {
+            s.kingdoms.use(null, null);
+        }
+        helper.succeed();
+    }
+
     @GameTest
     public void shopJsonRefusesAnUnsafeCommandAndKeepsEveryFieldThroughARewrite(GameTestHelper helper) throws Exception {
         Services s = services(helper);
