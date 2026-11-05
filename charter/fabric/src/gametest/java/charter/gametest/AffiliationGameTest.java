@@ -129,4 +129,22 @@ public final class AffiliationGameTest {
             helper.succeed();
         }
     }
+
+    @GameTest(maxTicks = 100)
+    public void anOperatorCommandTurnsAwayARequest(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Rej");
+            var org = kit.orgOf(lord);
+            ServerPlayer asker = kit.outsider();
+            kit.rt.state.touch(idOf(asker), asker.getPlainTextName(), kit.rt.clock.now());
+            helper.assertTrue(kit.rt.engine.run(new charter.engine.Actor.Player(idOf(asker)),
+                    new charter.org.actions.Apply(idOf(asker), org)).done(), "The request was refused");
+            String name = kit.rt.state.org(org).orElseThrow().name();
+            kit.server.getCommands().performPrefixedCommand(kit.server.createCommandSourceStack(),
+                    "charter admin faction reject \"" + name + "\" " + asker.getUUID());
+            helper.assertTrue(kit.rt.state.joinRequestOf(idOf(asker)).isEmpty(), "The admin reject left the request standing");
+            helper.assertTrue(kit.rt.state.membership(idOf(asker)).isEmpty(), "The admin reject admitted the player");
+            helper.succeed();
+        }
+    }
 }

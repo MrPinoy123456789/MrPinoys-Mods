@@ -1245,6 +1245,8 @@
   "admin.votes.line": "#{number} in {org}: {about}. Closes in {time}.",
   "admin.votes.close": "Close now",
   "admin.votes.none": "No vote is open.",
+  "admin.help.faction_reject": "faction reject <faction> <player>: turn away a player's request to join, without the Lord's book",
+  "admin.rejected": "{player}'s request to join {name} was turned away.",
   "admin.removed": "{player} is no longer a member of {name}.",
   "admin.renamed": "{from} is now called {to}.",
   "admin.book.not_op": "{player} is not an operator, so they cannot hold an Admin Book.",

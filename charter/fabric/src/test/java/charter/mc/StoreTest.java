@@ -47,6 +47,7 @@ final class StoreTest {
         repairClosesVotesItCannotRun();
         repairDropsSiegeRecordsOfGoneSites();
         liveRepairRevokesBrokenGrant();
+        repairDropsStaleJoinRequests();
         seatsRoundTripAndOldSavesRead();
         raiderWavesRoundTripAndOldSavesRead();
         aSaveFromBeforeProtectedKeepsLoads();
@@ -274,6 +275,23 @@ final class StoreTest {
         charter.mc.store.Repair.run(f.state, f.knobs, again);
         check("repair: on the live state a missing parent moves the organization to the top",
                 f.state.org(f.guard).orElseThrow().isTopLevel() && again.count() == 1);
+    }
+
+    /** A request of a player who already belongs to a kingdom, or one that is too old, is dropped on load and by repair. */
+    static void repairDropsStaleJoinRequests() {
+        FullState f = FullState.build();
+        charter.id.PlayerId member = f.state.members(f.guard).iterator().next().player();
+        f.state.addJoinRequest(new charter.org.JoinRequest(f.guard, member, f.clock.now()));
+        charter.id.PlayerId stranger = new charter.id.PlayerId(new java.util.UUID(7, 7));
+        f.state.addJoinRequest(new charter.org.JoinRequest(f.guard, stranger, f.clock.now() - charter.time.Durations.days(f.knobs.joinRequestDays) - 60_000));
+        charter.id.PlayerId fresh = new charter.id.PlayerId(new java.util.UUID(8, 8));
+        f.state.addJoinRequest(new charter.org.JoinRequest(f.guard, fresh, f.clock.now()));
+        Repairs repairs = new Repairs(f.clock.now());
+        charter.mc.store.Repair.run(f.state, f.knobs, repairs);
+        check("repair: a request of a member is dropped", f.state.joinRequest(f.guard, member).isEmpty());
+        check("repair: an expired request is dropped", f.state.joinRequestOf(stranger).isEmpty());
+        check("repair: a fresh request of a stranger stays", f.state.joinRequestOf(fresh).isPresent());
+        check("repair: both drops are noted", repairs.count() == 2);
     }
 
     /** S1: a council and its seat vote survive a save; a state saved before seats reads as one seat, and a Commune gets its office. */

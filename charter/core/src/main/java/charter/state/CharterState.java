@@ -217,6 +217,8 @@ public final class CharterState {
             record.noRace = false;
         }
         memberships.put(player, MemberRecord.of(player, org, now));
+        // Whoever joins a kingdom, by any route, has nothing left to ask for.
+        joinRequests.removeIf(r -> r.player().equals(player));
         treeVersion++;
     }
 

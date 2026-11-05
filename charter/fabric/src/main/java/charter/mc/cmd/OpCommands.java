@@ -80,6 +80,10 @@ public final class OpCommands {
                                                 .then(Commands.argument("player", StringArgumentType.string())
                                                         .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
                                                         .executes(OpCommands::remove))))
+                                .then(Commands.literal("reject")
+                                        .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
+                                                .then(Commands.argument("player", StringArgumentType.string())
+                                                        .executes(OpCommands::reject))))
                                 .then(Commands.literal("rename")
                                         .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
                                                 .then(Commands.argument("name", StringArgumentType.string())
@@ -118,7 +122,7 @@ public final class OpCommands {
 
     /** One line per operator command, from the lang file so a server can reword it. */
     static final List<String> HELP = List.of("menu", "help", "kingdoms", "keeps", "goto", "player", "votes", "vote_close",
-            "faction_create", "faction_add", "faction_remove", "faction_leader", "faction_coleader", "faction_unlord",
+            "faction_create", "faction_add", "faction_remove", "faction_reject", "faction_leader", "faction_coleader", "faction_unlord",
             "faction_rename", "faction_ranks", "faction_move", "faction_race", "faction_racename", "faction_mixed", "faction_admin",
             "faction_claims", "dissolve", "moderation", "ledger", "give", "areas", "time", "save", "repair", "npc", "granary", "supply", "chronicle");
 
@@ -344,6 +348,21 @@ public final class OpCommands {
                 new charter.org.actions.Expel(org.get().id, who.get().id()));
         if (outcome instanceof Outcome.Refused(Reason reason)) return fail(ctx, Chat.reason(reason));
         return ok(ctx, Text.get("admin.removed", "player", who.get().name(), "name", org.get().name()));
+    }
+
+    /** Turns away a player's request to join a kingdom without the Lord's book. */
+    private static int reject(CommandContext<CommandSourceStack> ctx) {
+        if (!running(ctx)) return 0;
+        CharterRuntime rt = rt();
+        String wanted = StringArgumentType.getString(ctx, "faction");
+        Optional<Organization> org = Resolve.faction(rt, wanted);
+        if (org.isEmpty()) return fail(ctx, Text.get("land.admin.no_faction", "name", wanted));
+        Optional<Resolve.Who> who = Resolve.player(ctx, rt);
+        if (who.isEmpty()) return fail(ctx, Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player")));
+        Outcome outcome = rt.engine.run(new Actor.Admin(ctx.getSource().getTextName()),
+                new charter.org.actions.Reject(org.get().id, who.get().id()));
+        if (outcome instanceof Outcome.Refused(Reason reason)) return fail(ctx, Chat.reason(reason));
+        return ok(ctx, Text.get("admin.rejected", "player", who.get().name(), "name", org.get().name()));
     }
 
     private static int rename(CommandContext<CommandSourceStack> ctx) {
