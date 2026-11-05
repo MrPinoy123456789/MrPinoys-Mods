@@ -116,6 +116,14 @@ so a stray import fails the build). All money, mint and earn arithmetic lives in
   coin is given it by the same 5 second refresh. Turned off again, the refresh puts
   the nugget look back. Off by default: a client without the pack would draw the
   missing texture. `/chartercurrency reload` applies a change.
+- **Coin icons** (owner, 2026-11-05): the same switch dresses every picture of a coin.
+  The Bank menu's Your money, Take out, Give and Take buttons, and the coin a Bank shows
+  in its vault (from `bank/display_coin`; a standing Bank catches up at its next sweep),
+  wear `gold_sovereign`. Fortune's stake buttons ask `EconomyApi.coinModel(itemId)`.
+  Charter's money buttons on Bedrock ask `PaymentProvider.coinIcon()`, which gives the
+  pack's `textures/items/chartercurrency_gold_sovereign`. A menu icon is a nugget with
+  the model and no marker, so it is never coin. With the switch off all of these are
+  what they were: a gold ingot on Your money, nuggets elsewhere.
 - The three are defined in `currencies.json` (section 9), not hard-coded, but the
   defaults above are what ships.
 - **Display: Gold Sovereigns only** (owner, 2026-11-04). Every coin amount a player

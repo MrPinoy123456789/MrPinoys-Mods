@@ -1,9 +1,12 @@
 package charter.mc.book;
 
+import java.util.function.Supplier;
+
 /**
  * Bedrock button icons: vanilla texture paths inside Bedrock's own resource pack, so a player needs no pack of ours.
  * A wrong path shows a blank square, not an error, and none of these has been seen on a client yet: they are the
- * first thing to check in the live Bedrock pass (the Bedrock plan, Phase 6). Java dialogs ignore icons.
+ * first thing to check in the live Bedrock pass (the Bedrock plan, Phase 6). Java dialogs ignore icons. The one that
+ * can come from a pack is {@link #treasury}, and only when the currency mod says the pack is live.
  */
 public final class BookIcons {
 
@@ -24,7 +27,6 @@ public final class BookIcons {
     public static final String BORDERS = "textures/items/spyglass";
     public static final String WORDS = "textures/items/book_enchanted";
     public static final String TRINKETS = "textures/items/emerald";
-    public static final String TREASURY = "textures/items/gold_nugget";
     public static final String JUSTICE = "textures/items/iron_bars";
     public static final String VOTE = "textures/items/book_writable";
     public static final String JOIN = "textures/items/lead";
@@ -35,6 +37,22 @@ public final class BookIcons {
     /** Ranks and titles: a golden helmet, the nearest thing to a crown in the vanilla pack. */
     public static final String RANKS = "textures/items/gold_helmet";
 
+    private static final String NUGGET = "textures/items/gold_nugget";
+
+    /** Asks the currency mod for its coin texture; see {@link charter.api.PaymentProvider#coinIcon}. */
+    private static volatile Supplier<String> coinIcon = () -> null;
+
     private BookIcons() {
+    }
+
+    /** The money buttons: the currency mod's coin while it offers one, otherwise the vanilla nugget. */
+    public static String treasury() {
+        String coin = coinIcon.get();
+        return coin == null ? NUGGET : coin;
+    }
+
+    /** Where {@link #treasury} asks. Set when the payment provider is found, so a server without one keeps the nugget. */
+    public static void coinIcon(Supplier<String> source) {
+        coinIcon = source;
     }
 }

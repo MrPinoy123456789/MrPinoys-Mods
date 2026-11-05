@@ -124,7 +124,7 @@ public final class LeaderPages {
         buttons.add(go(player, Text.get("book.leader.grant"), p -> grant(p, null)).icon(BookIcons.LEADER));
         if (RankPages.manages(player)) buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.ranks(p, null)).icon(BookIcons.RANKS));
         if (Treasury.available(rt) && holds(player, org, Power.SPEND)) {
-            buttons.add(go(player, Text.get("book.leader.treasury"), p -> treasury(p, null)).icon(BookIcons.TREASURY));
+            buttons.add(go(player, Text.get("book.leader.treasury"), p -> treasury(p, null)).icon(BookIcons.treasury()));
         }
         // Discipline citizens is a Lord's: moderation of their citizens, with Prisoners and justice inside it. Anyone else who
         // judges keeps a Justice button of their own, so neither costs an extra press.
@@ -380,9 +380,9 @@ public final class LeaderPages {
         List<BookButton> buttons = new ArrayList<>();
         for (long marks : PRESETS) {
             if (marks > balance) continue;
-            buttons.add(go(player, Text.get("book.leader.take", "n", Coin.words(marks)), p -> take(p, (int) marks)).icon(BookIcons.TREASURY));
+            buttons.add(go(player, Text.get("book.leader.take", "n", Coin.words(marks)), p -> take(p, (int) marks)).icon(BookIcons.treasury()));
         }
-        if (balance >= Coin.marks(2)) buttons.add(go(player, Text.get("book.leader.take_other"), p -> takeSlider(p, null)).icon(BookIcons.TREASURY));
+        if (balance >= Coin.marks(2)) buttons.add(go(player, Text.get("book.leader.take_other"), p -> takeSlider(p, null)).icon(BookIcons.treasury()));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.treasury"), BookDialogs.withNotice(notice, body), buttons, back));
     }
 

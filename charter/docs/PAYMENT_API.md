@@ -9,7 +9,7 @@ The API is the `charter.api` package of the `core` module. It has no Minecraft i
 | Type | What it is |
 |---|---|
 | `PaymentPort` | `balance(orgId)`, `charge(orgId, marks, reason)`, `credit(orgId, marks, reason)`. Server thread only. Two optional player methods, `balanceOfPlayer(uuid)` and `chargePlayer(uuid, marks, reason)`, default to 0 and false (no player wallets); a provider that keeps wallets overrides them so custody fines can be collected. |
-| `PaymentProvider` | What a provider implements: `port()` and `bind(KingdomView)`. |
+| `PaymentProvider` | What a provider implements: `port()` and `bind(KingdomView)`. Optionally `coinIcon()`: a Bedrock texture path for the money buttons, or null for the vanilla nugget. |
 | `KingdomView` | Charter's answers to the provider: `kingdomOf(player)`, `lordOf(orgId)`, `displayName(orgId)`, `orgIds()`. |
 | `NoPayment` | The port used when no provider is installed. |
 | `StateKingdomView` | Charter's own `KingdomView`, read from the live state. |

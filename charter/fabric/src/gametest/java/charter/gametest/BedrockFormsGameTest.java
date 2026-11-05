@@ -4,8 +4,10 @@ import charter.mc.CharterServer;
 import charter.mc.book.BedrockForms;
 import charter.mc.book.BookButton;
 import charter.mc.book.BookDialogs;
+import charter.mc.book.BookIcons;
 import charter.mc.book.BookInput;
 import charter.mc.book.BookScreen;
+import charter.mc.book.LeaderPages;
 import charter.mc.cmd.CharterCommands;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.ChatFormatting;
@@ -84,6 +86,37 @@ public final class BedrockFormsGameTest {
 
     private static List<String> entryLabels(BedrockForms.Form.Simple form) {
         return form.entries().stream().map(BedrockForms.Entry::label).toList();
+    }
+
+    @GameTest(maxTicks = 40)
+    public void theTreasuryButtonsWearTheCoinOnlyWhileTheCurrencyModOffersIt(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Ci");
+            GamePort.of(kit.rt).fund(kit.orgOf(lord), 6_400);
+            Fake fake = new Fake(lord.getUUID());
+            boolean knob = CharterServer.runtime().knobs.bedrockNativeForms;
+            BedrockForms.install(fake);
+            BedrockForms.executor(Runnable::run);
+            String coin = "textures/items/chartercurrency_gold_sovereign";
+            try {
+                CharterServer.runtime().knobs.bedrockNativeForms = true;
+                LeaderPages.treasury(lord, null);
+                String off = ((BedrockForms.Form.Simple) fake.last()).entries().get(0).icon();
+                helper.assertTrue("textures/items/gold_nugget".equals(off), "With no coin offered the button is not the nugget: " + off);
+
+                BookIcons.coinIcon(() -> coin);
+                LeaderPages.treasury(lord, null);
+                String on = ((BedrockForms.Form.Simple) fake.last()).entries().get(0).icon();
+                helper.assertTrue(coin.equals(on), "The button does not wear the offered coin: " + on);
+            } finally {
+                BookIcons.coinIcon(() -> null);
+                BedrockForms.install(null);
+                BedrockForms.executor(null);
+                CharterServer.runtime().knobs.bedrockNativeForms = knob;
+                BedrockForms.forget(lord.getUUID());
+            }
+            helper.succeed();
+        }
     }
 
     @GameTest(maxTicks = 20)

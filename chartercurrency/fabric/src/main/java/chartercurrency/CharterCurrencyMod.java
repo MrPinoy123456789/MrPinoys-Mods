@@ -133,7 +133,8 @@ public final class CharterCurrencyMod implements ModInitializer {
         BankSites bankSites = new BankSites(banksFile.load(), banksFile::markDirty);
         banksFile.bind(bankSites::json);
         services.banks = bankSites;
-        new BankStation(services, bankSites, mintListener).register();
+        services.station = new BankStation(services, bankSites, mintListener);
+        services.station.register();
         new CoinBankClick(services).register();
         TreasuryCommands treasuryCommands = new TreasuryCommands(services, mintListener);
         KingdomAdminCommands kingdomAdmin = new KingdomAdminCommands(services, treasuryCommands);

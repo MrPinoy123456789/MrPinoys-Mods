@@ -72,6 +72,8 @@ final class BankStation {
             Identifier.fromNamespaceAndPath(CharterCurrencyMod.MOD_ID, "bank/no_loot"));
     private static final ResourceKey<LootTable> SHOWN = ResourceKey.create(Registries.LOOT_TABLE,
             Identifier.fromNamespaceAndPath(CharterCurrencyMod.MOD_ID, "bank/display"));
+    private static final ResourceKey<LootTable> SHOWN_COIN = ResourceKey.create(Registries.LOOT_TABLE,
+            Identifier.fromNamespaceAndPath(CharterCurrencyMod.MOD_ID, "bank/display_coin"));
 
     /** How often stale Banks are looked for, and how often the look-at line is refreshed. */
     private static final int SWEEP_TICKS = 200;
@@ -192,15 +194,28 @@ final class BankStation {
                 + " placed " + where + " at " + BankSites.key(p.level(), p.pos()));
     }
 
-    /** No loot, a key nobody can hold, and a gold nugget on show. */
-    private static void tame(Level level, BlockPos pos) {
+    /** No loot, a key nobody can hold, and a coin on show: a Sovereign while coins wear their looks, otherwise a nugget. */
+    static void tame(Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof VaultBlockEntity vault) {
-            vault.setConfig(new VaultConfig(NO_LOOT, 4.0, 4.5, new ItemStack(Items.BARRIER), Optional.of(SHOWN)));
+            vault.setConfig(new VaultConfig(NO_LOOT, 4.0, 4.5, new ItemStack(Items.BARRIER), Optional.of(shown())));
             vault.setChanged();
         }
     }
 
-    /** Forgets a Bank whose chunk is loaded and whose vault is gone. */
+    /** The table a Bank shows from right now. */
+    static ResourceKey<LootTable> shown() {
+        return CoinStacks.models ? SHOWN_COIN : SHOWN;
+    }
+
+    /** Brings a standing Bank's display up to {@link #shown}: Banks placed before the switch changed keep the old table. */
+    static void showTheCoin(Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof VaultBlockEntity vault
+                && !vault.getConfig().overrideLootTableToDisplay().equals(Optional.of(shown()))) {
+            tame(level, pos);
+        }
+    }
+
+    /** Forgets a Bank whose chunk is loaded and whose vault is gone, and keeps a standing one's display current. */
     private void sweep(MinecraftServer server) {
         for (String site : banks.list()) forgetIfGone(server, site);
     }
@@ -219,6 +234,8 @@ final class BankStation {
             if (level.isLoaded(pos) && !level.getBlockState(pos).is(Blocks.VAULT)) {
                 banks.remove(site);
                 s.log.admin("Forgot the Bank at " + site + ": its vault is gone");
+            } else if (level.isLoaded(pos)) {
+                showTheCoin(level, pos);
             }
             return;
         }
@@ -270,10 +287,15 @@ final class BankStation {
     // ---- the menu -----------------------------------------------------------------
 
     void open(ServerPlayer player) {
+        menu(player).open();
+    }
+
+    /** The drawn menu, not yet open. */
+    SimpleGui menu(ServerPlayer player) {
         SimpleGui gui = new SimpleGui(MenuType.GENERIC_9x3, player, false);
         gui.setTitle(Component.literal("Bank").withStyle(ChatFormatting.GOLD));
         draw(gui, player);
-        gui.open();
+        return gui;
     }
 
     /**
@@ -290,7 +312,7 @@ final class BankStation {
         for (Denomination d : coin.denominations()) carried += CoinOps.carried(player, d) * d.value();
 
         // ---- row one: yours ----
-        gui.setSlot(0, new GuiElementBuilder(Items.GOLD_INGOT)
+        gui.setSlot(0, new GuiElementBuilder(moneyIcon(top))
                 .setName(Component.literal("Your money").withStyle(ChatFormatting.GOLD))
                 .setLore(List.of(
                         line("In the bank: ", ShopDisplay.coins(coin, banked)),
@@ -306,7 +328,7 @@ final class BankStation {
         int[] amounts = {1, 8, 64};
         for (int n = 0; n < amounts.length; n++) {
             int count = amounts[n];
-            gui.setSlot(4 + n, new GuiElementBuilder(coinItem(top))
+            gui.setSlot(4 + n, new GuiElementBuilder(CoinStacks.icon(top))
                     .setCount(count)
                     .setName(Component.literal("Take out " + top.describe(count)).withStyle(ChatFormatting.YELLOW))
                     .setLore(List.of(dim(banked >= (long) count * top.value()
@@ -387,7 +409,7 @@ final class BankStation {
                 .build());
         for (int n = 0; n < Banks.TREASURY_GIVES.length; n++) {
             int count = Banks.TREASURY_GIVES[n];
-            gui.setSlot(12 + n, new GuiElementBuilder(coinItem(top))
+            gui.setSlot(12 + n, new GuiElementBuilder(CoinStacks.icon(top))
                     .setCount(count)
                     .setName(Component.literal("Give " + top.describe(count)).withStyle(ChatFormatting.GREEN))
                     .setLore(List.of(dim(carried >= (long) count * top.value()
@@ -405,7 +427,7 @@ final class BankStation {
             String door = kingdoms.governsSpending() && kingdoms.maySpend(org, player.getUUID(), marks)
                     ? "charter vault withdraw " + marks
                     : "treasury withdraw " + count + " " + top.id();
-            gui.setSlot(15 + n, new GuiElementBuilder(coinItem(top))
+            gui.setSlot(15 + n, new GuiElementBuilder(CoinStacks.icon(top))
                     .setCount(count)
                     .setName(Component.literal("Take " + top.describe(count) + " from the treasury").withStyle(ChatFormatting.YELLOW))
                     .setLore(List.of(dim(balance >= marks ? "From the treasury into your pockets." : "The treasury does not hold that much."),
@@ -424,8 +446,9 @@ final class BankStation {
                 .build());
     }
 
-    private static net.minecraft.world.item.Item coinItem(Denomination d) {
-        return ItemBank.resolve(d.itemId()).orElse(Items.GOLD_NUGGET);
+    /** The balance button: a gold ingot, until coins have a look of their own to show instead. */
+    private static ItemStack moneyIcon(Denomination top) {
+        return CoinStacks.models ? CoinStacks.icon(top) : new ItemStack(Items.GOLD_INGOT);
     }
 
     /** Runs the same command a player would type, so the menu and chat can never differ, then redraws. */

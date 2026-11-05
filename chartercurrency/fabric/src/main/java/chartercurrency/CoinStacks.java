@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 
@@ -108,6 +109,39 @@ final class CoinStacks {
         Identifier own = MODELS.get(denomination.id());
         if (models && own != null) return own;
         return item.components().get(DataComponents.ITEM_MODEL);
+    }
+
+    /**
+     * A coin's picture for a menu button: the look and nothing else. It has no marker, so it
+     * is not coin and could never be spent as coin. With {@link #models} off it is the plain
+     * nugget menus have always drawn.
+     */
+    static ItemStack icon(Denomination denomination) {
+        Item item = ItemBank.resolve(denomination.itemId()).orElse(Items.GOLD_NUGGET);
+        ItemStack stack = new ItemStack(item);
+        stack.set(DataComponents.ITEM_MODEL, modelFor(denomination, item));
+        return stack;
+    }
+
+    /** The look of a coin's base item, for a mod that holds only an item id. Empty while {@link #models} is off. */
+    static Optional<Identifier> lookOf(String itemId, Currency coin) {
+        if (!models) return Optional.empty();
+        for (Denomination d : coin.denominations()) {
+            Identifier own = MODELS.get(d.id());
+            if (own != null && d.itemId().equals(itemId)) return Optional.of(own);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The same coin for a Bedrock form, which takes a texture path, not an item. Foundry's
+     * gen_bedrock.py names each texture in the pack {@code textures/items/<namespace>_<path>}.
+     * Null while {@link #models} is off: a client without the pack would draw a blank square.
+     */
+    static String formIcon(String denominationId) {
+        Identifier own = MODELS.get(denominationId);
+        if (!models || own == null) return null;
+        return "textures/items/" + own.getNamespace() + "_" + own.getPath();
     }
 
     /**
