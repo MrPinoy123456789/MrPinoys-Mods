@@ -117,4 +117,4 @@ never break, add it here and to that test.
     balance, and what an old save holds is saved back unchanged. (InvariantTest, StoreTest)
 33. **Escrow is conservative.** For every hire contract `escrow + paid + refunded + fees` equals its total, escrow is
     never negative and never less than what mercenaries may still claim, and coin outside the Guild changes only by a
-    post, a payment, a refund or a cancel fee. (GuildTest's fuzz, InvariantTest)
+    post, a payment, a refund or a cancel fee. (GuildTest's fuzz; InvariantTest's random worlds post no contracts)

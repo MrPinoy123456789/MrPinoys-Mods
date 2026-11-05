@@ -11,7 +11,7 @@ public final class GuildReasons {
     public static final Reason SHUT = new Reason("guild_shut", "The Mercenary Guild is not open yet.");
     public static final Reason NOT_YOU = new Reason("guild_not_you", "That has to be done by the player themselves.");
     public static final Reason NO_COIN = new Reason("guild_no_coin", "There is no coin on this server that can reach a mercenary, so the Guild cannot hold a contract.");
-    public static final Reason NOT_A_KINGDOM = new Reason("guild_not_a_kingdom", "Only a kingdom posts contracts, not a sub-faction.");
+    public static final Reason NOT_A_KINGDOM = new Reason("guild_not_a_kingdom", "Only a kingdom posts contracts, not one of its offices or outposts.");
     public static final Reason NO_WAR = new Reason("guild_no_war", "Your kingdom has no war declared against that kingdom. Declare one first.");
     public static final Reason BAD_SHARE = new Reason("guild_bad_share", "Each mercenary has to be paid something.");
     public static final Reason BAD_SLOTS = new Reason("guild_bad_slots", "That is the wrong number of mercenaries for one contract.");

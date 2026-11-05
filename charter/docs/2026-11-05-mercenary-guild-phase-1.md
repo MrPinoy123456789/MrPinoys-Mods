@@ -73,7 +73,8 @@ exist to keep the board honest and to stop Honour farming. `lordSpendLimitMarks`
 - `guildMaxEarnPerDayMarks`, `guildMaxOpenContractsPerKingdom`, `guildMaxSlots`, `guildMaxTermHours` and one active
   contract per mercenary (`guildActiveContractsPerMerc`) bound the flow.
 - `guildMinMercHours` must have passed since both `firstSeen` and `mercSince`; an alt made for the job waits.
-- Someone who left the poster's kingdom cannot take its contracts for `guildFormerMemberDays`.
+- Someone who left the poster's kingdom cannot take its contracts for `guildFormerMemberDays`. Only the last kingdom left
+  is remembered, so leaving A, joining B and leaving B clears A's block.
 - A mercenary who joins any kingdom during the term stops at once. Joining the poster's kingdom forfeits: the unpaid
   share stays in escrow and comes back to the treasury. Joining the target carries the marked side switch hook for the
   later phase.
@@ -95,6 +96,10 @@ Charter has no idea who owns which account, so these rules slow an alt and limit
 - **Kingdom dissolved.** Its goals end, so the contract closes and the refund lands in the dead kingdom's treasury key,
   the same place the rest of its coin stays.
 - **A mercenary who vanishes.** They hold a slot until the term ends; the money comes back then.
+- **A wallet that keeps refusing.** Earned coin stays held on a closed contract and is retried every step. It is safe but
+  unreachable until the wallet takes it, and the operator's cancel does not touch a closed contract.
+- **Tick time.** A flush writes Currency's files on the server thread, at most once a tick while escrow is changing, and
+  every counted kill changes it. Watch this in a busy war.
 
 ## Decisions for the owner
 
@@ -106,7 +111,9 @@ The safest default is built in each case.
    `guildCancelFeePercent` 0. A cancel refunds unfilled slots now, and accepted slots run to the end of the term, so a
    Lord cannot pull a mercenary's pay away.
 3. **May defenders hire?** Built: no, attackers only, the plain reading of the brief.
-4. **Amounts.** `guildMaxContractMarks` 4096 (64 Sovereigns) and `guildMaxEarnPerDayMarks` 2048 (32 Sovereigns) are sized
+4. **Opening day.** `firstSeen` and `mercSince` start at each player's first look after the jar lands, so if the Guild
+   opens at the same restart nobody can sign for `guildMinMercHours`. Land the jar that long ahead, or lower the knob.
+5. **Amounts.** `guildMaxContractMarks` 4096 (64 Sovereigns) and `guildMaxEarnPerDayMarks` 2048 (32 Sovereigns) are sized
    against the keep price and want a second look with the audit's repricing.
 
 ## Built beyond the note's first draft

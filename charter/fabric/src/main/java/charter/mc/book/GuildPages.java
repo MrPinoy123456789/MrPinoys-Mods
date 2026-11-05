@@ -91,8 +91,8 @@ public final class GuildPages {
         }
         PlayerId id = me(player);
         OrgId kingdom = kingdom(player);
-        List<HireContract> shown = rt.state.guild.contracts.stream()
-                .filter(c -> !c.closed && (c.accepting() || c.kingdom.equals(kingdom))).toList();
+        // Everyone sees what is posted, full or cancelled too; the contract's own page says what this player may do.
+        List<HireContract> shown = rt.state.guild.contracts.stream().filter(c -> !c.closed).toList();
         List<BookButton> buttons = new ArrayList<>();
         HireContract working = Guild.working(rt.state, id);
         if (working != null) buttons.add(BookDialogs.act(player, Text.get("book.guild.mine"), null, GuildPages::mine).icon(BookIcons.STAND));
@@ -134,7 +134,7 @@ public final class GuildPages {
         CharterRuntime rt = rt();
         HireContract c = rt.state.guild.contract(id).filter(x -> !x.closed).orElse(null);
         if (c == null) {
-            board(player, Text.get("reason.guild_no_contract"));
+            board(player, BookRouter.refusal(charter.guild.GuildReasons.NO_CONTRACT));
             return;
         }
         List<Component> body = BookDialogs.withNotice(notice, describe(rt, c));
