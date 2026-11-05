@@ -43,7 +43,9 @@ Protection that does use a Fabric API event (`Guard`): `PlayerBlockBreakEvents.B
 steel, fire charges, spawn eggs), `AttackEntityCallback`, `UseEntityCallback`,
 `ServerLivingEntityEvents.ALLOW_DAMAGE` (arrows, tridents, potions and dispenser shots at villagers, animals and pets in
 protected land: the player behind the damage must be allowed to act there, an ownerless projectile is refused, every
-refusal is a WARN line in the server log naming who, where and what; wind charges do not fling protected living things).
+refusal is a WARN line in the server log naming who, where and what, one per shooter and chunk per minute; a projectile
+that deals nothing, such as an egg or snowball, passes a living thing, so farms work; wind charges do not fling protected
+living things).
 
 Not protected on purpose: mob griefing (endermen, ravagers) follows the vanilla
 `mobGriefing` rule, and withers breaking blocks are a server rule problem.
