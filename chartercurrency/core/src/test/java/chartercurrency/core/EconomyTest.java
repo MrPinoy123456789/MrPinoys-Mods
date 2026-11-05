@@ -2139,6 +2139,14 @@ public final class EconomyTest {
         check("every reward example is disabled, Valor priced, described and passes the allow list", examplesSafe);
         check("the ticket example is the one the brief set", ShopStarter.rewardExamples().find("fortune_ticket").orElseThrow()
                 .price().get(VALOR) == 20);
+        check("the ticket example runs the ticket command", ShopStarter.rewardExamples().find("fortune_ticket").orElseThrow()
+                .details().command().equals("fortune admin ticket give %player%"));
+        List<ShopEntry> titles = ShopStarter.rewardExamples().inCategoryAll(ShopStarter.TITLES);
+        check("six titles from 40 to 300 Valor", titles.size() == 6
+                && titles.stream().mapToLong(t -> t.price().get(VALOR)).min().orElseThrow() == 40
+                && titles.stream().mapToLong(t -> t.price().get(VALOR)).max().orElseThrow() == 300);
+        check("every title is a LuckPerms suffix through a plain command, by uuid",
+                titles.stream().allMatch(t -> t.details().command().startsWith("lp user %uuid% meta setsuffix 10 \" ")));
         ShopCatalog withExamples = ShopStarter.catalog();
         int added = ShopStarter.addRewardExamples(withExamples);
         check("examples are added disabled, so nothing new is for sale",

@@ -32,6 +32,7 @@ public final class ShopStarter {
     public static final String GOLD = "Gold";
     public static final String FORTUNE = "Fortune";
     public static final String KINGDOM = "Kingdom";
+    public static final String TITLES = "Titles";
 
     private static final Currency COIN = CurrencyRegistry.COIN;
     private static final Currency VALOR = CurrencyRegistry.VALOR;
@@ -53,12 +54,29 @@ public final class ShopStarter {
     public static ShopCatalog rewardExamples() {
         ShopCatalog c = new ShopCatalog();
         c.put(reward("fortune_ticket", "Fortune Ticket", "minecraft:paper", FORTUNE, 20,
-                "fortune admin ticket give %uuid%",
+                "fortune admin ticket give %player%",
                 "One more pull after today's spin. It pays items, never Valor.", 1));
         c.put(reward("pledge_100", "Pledge to your Kingdom", "minecraft:white_banner", KINGDOM, 100,
                 "valor admin pledge %uuid% 100",
                 "Turns 100 Valor into 100 Renown for your kingdom.", 0));
+        title(c, "delver", "Delver", 40, "\"Fortune and glory.\"");
+        title(c, "pathfinder", "Pathfinder", 70, "\"Not all who wander are lost.\"");
+        title(c, "sellsword", "Sellsword", 100, "\"I'm your huckleberry.\"");
+        title(c, "warden", "Warden", 150, "\"None shall pass.\"");
+        title(c, "dragonbane", "Dragonbane", 220, "\"Not today.\"");
+        title(c, "legend", "Legend", 300, "\"Legends never die.\"");
         return c;
+    }
+
+    /**
+     * A title as a LuckPerms suffix. Commands only, so the jar needs no LuckPerms. The
+     * uuid, not the name: LuckPerms refuses a Floodgate name's leading dot as a username.
+     * One priority for all of them, so a new title replaces the old one.
+     */
+    private static void title(ShopCatalog c, String key, String title, long valor, String quip) {
+        c.put(reward("title_" + key, title + " Title", "minecraft:name_tag", TITLES, valor,
+                "lp user %uuid% meta setsuffix 10 \" " + title + "\"",
+                quip + " Shows " + title + " after your name, in place of any title you hold.", 1));
     }
 
     /** Add the examples a live catalog lacks, disabled. Returns how many were added. */

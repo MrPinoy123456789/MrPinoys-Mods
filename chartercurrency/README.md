@@ -181,6 +181,50 @@ City 4000, Realm 8000, each needing the one before) with a broadcast command onl
 a tier does belongs to Charter. Placeholders in commands: `%kingdom%`, `%kingdom_name%`,
 `%buyer%`. A command that fails is logged at ERROR and the purchase stands.
 
+## Valor rewards
+
+Valor buys things that are worth having and add no power: no stats, nothing a fight or
+progress needs, and never coin. Every listing below ships disabled, and a fresh
+`shop.json` carries them that way. An existing shop gets them with
+`/chartercurrency shop examples`, which adds what is missing, disabled, and touches
+nothing else. A restock never adds them. To put one on sale: check its price, then
+
+```
+/chartercurrency shop setprice title_delver 40 valor
+/chartercurrency shop enable title_delver
+```
+
+| Key | Valor | What it does |
+|---|---|---|
+| `fortune_ticket` | 20 | `fortune admin ticket give %player%`: one more Fortune pull, items only |
+| `pledge_100` | 100 | `valor admin pledge %uuid% 100`: 100 Renown for the buyer's kingdom |
+| `title_delver` | 40 | Suffix ` Delver` |
+| `title_pathfinder` | 70 | Suffix ` Pathfinder` |
+| `title_sellsword` | 100 | Suffix ` Sellsword` |
+| `title_warden` | 150 | Suffix ` Warden` |
+| `title_dragonbane` | 220 | Suffix ` Dragonbane` |
+| `title_legend` | 300 | Suffix ` Legend` |
+
+### Titles
+
+A title is a LuckPerms meta suffix set by a console command, for example
+`lp user %uuid% meta setsuffix 10 " Delver"`. The jar has no LuckPerms dependency: on a
+server without it the command does not exist, and the purchase refunds. To change a
+title, edit the `command` in `shop.json`; `/chartercurrency reload` picks it up. To take
+one off a player: `lp user <name> meta removesuffix 10`.
+
+- **Before enabling any title, make sure something draws it.** Nothing in this suite
+  shows a LuckPerms suffix. Charter's tags are scoreboard team prefixes, and those are
+  what chat, the tab list and name tags show. With no chat or tab mod reading LuckPerms
+  meta, a player pays and sees nothing change. As of 2026-11-05 the kingdom server has
+  no such mod in this repository's records, so check `/mods` first.
+- **A failed `lp` cannot be refunded.** LuckPerms takes the command, answers success at
+  once and does the work on its own thread. The shop refunds only when the command
+  fails where the server can see it: `lp` missing, or a line it cannot parse. Test each
+  title on yourself before enabling it.
+- All six use priority 10, so buying one replaces the last. Use `%uuid%`, not
+  `%player%`: LuckPerms refuses a Floodgate name's leading dot.
+
 ## Setting up a server
 
 1. Drop `chartercurrency-0.1.0.jar` in `mods/` next to Fabric API (and Charter, if used).

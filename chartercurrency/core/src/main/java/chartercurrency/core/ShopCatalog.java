@@ -65,6 +65,15 @@ public final class ShopCatalog {
         return out;
     }
 
+    /** One category's entries, disabled ones included. For admin listings. */
+    public List<ShopEntry> inCategoryAll(String category) {
+        List<ShopEntry> out = new ArrayList<>();
+        for (ShopEntry entry : entries.values()) {
+            if (entry.category().equals(category)) out.add(entry);
+        }
+        return out;
+    }
+
     /** Buyable keys, for tab completion. */
     public List<String> keys() {
         List<String> out = new ArrayList<>();
