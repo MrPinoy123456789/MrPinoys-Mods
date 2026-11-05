@@ -205,6 +205,68 @@ nothing else. A restock never adds them. To put one on sale: check its price, th
 | `title_dragonbane` | 220 | Suffix ` Dragonbane` |
 | `title_legend` | 300 | Suffix ` Legend` |
 
+### Command listings
+
+A listing may run a console command instead of, or as well as, handing over an item.
+All of these keys are optional on any listing, and survive every admin edit:
+
+```json
+"title_delver": {
+  "command": "lp user %uuid% meta setsuffix 10 \" Delver\"",
+  "name": "Delver Title",
+  "icon": "minecraft:name_tag",
+  "description": "Shows Delver after your name.",
+  "price": 40, "currency": "valor",
+  "limitPerDay": 1, "limitPerWeek": 3,
+  "enabled": false
+}
+```
+
+| Key | Means |
+|---|---|
+| `command` | Console template. `%player%` is the buyer's name, `%uuid%` their uuid |
+| `name` | The name shown; a listing with no item otherwise shows its key |
+| `icon` | The item drawn for a listing with no item (default paper) |
+| `description` | Plain words for the tooltip, the confirm screen and `/buy` |
+| `limitPerDay`, `limitPerWeek` | Per player, counted in `players.json`, 0 for no limit. A week is Monday to Sunday in `timezone` |
+
+- A purchase charges, runs the command as the server, then hands over any item. If the
+  command fails or throws, the whole price comes back, no item is given and no limit is
+  used. It is one line in `transactions.log` and one `shop_purchase` event like any sale,
+  with the command added; a refund is a `shop_refund` event and not revenue.
+- A template is checked at load, disabled listings included. One with a semicolon, a line
+  break, a selector, a placeholder other than the two above, or a start outside
+  `shop.commandRoots` is refused with a warning and left in the file untouched.
+- `shop.commandRoots` in `settings.json` is the allow list, in whole words. It starts as
+  `lp`, `fortune`, `valor`, `charter admin` and `give`. An empty list refuses every
+  command listing.
+- Use `%uuid%` wherever the command takes one. `give` does not: it reads a uuid as a
+  selector, refuses it, and every sale refunds. Use `%player%` there.
+- A price is charged once per click. A shift-click on a command listing buys one, and a
+  command listing never buys in bulk.
+- Check that the price and the command agree. In `pledge_100` both say 100, and
+  `setprice` changes only the price.
+
+### Pledging Valor to your kingdom
+
+`/valor pledge <amount>` turns a player's Valor into their kingdom's Renown, one for one.
+`/valor` shows the balance and the room left this week. It asks first from
+`shop.confirmAt.valor` up; a Bedrock player types `/valor pledge <amount> confirm`.
+
+- `pledge.weeklyCap` in `settings.json` is the most one kingdom can take in a week,
+  Monday to Sunday in `timezone`, across all its members. Default 500; 0 closes pledging.
+  A pledge past the room left is refused whole.
+- Refused in plain words with no kingdom, with no Charter (the manual stand-in does not
+  count), and during probation, so a hoard cannot be carried into a new kingdom.
+- **How it sits with earn time Renown.** The two do not touch. Valor made its Renown when
+  it was earned, so a pledge counts that Valor a second time, and the weekly cap is what
+  bounds the second count. Earned Renown neither fills the week nor is held back by it, a
+  pledge uses none of `renown.perPlayerDailyCap`, and run limits do not apply.
+- Pledged Renown is spendable balance with a `pledge` line in the ledger. It does not add
+  to lifetime Renown, so `/renown top` still ranks what kingdoms earned by play.
+- A shop listing runs `/valor admin pledge <player> <amount>`, which credits without
+  charging, because the listing took the price. Any refusal refunds it.
+
 ### Titles
 
 A title is a LuckPerms meta suffix set by a console command, for example
@@ -253,15 +315,15 @@ one off a player: `lp user <name> meta removesuffix 10`.
 | File | Holds |
 |---|---|
 | `currencies.json` | Coin denominations (items, face values, words) and Valor. The coin marker is not configurable |
-| `settings.json` | Leaderboards, login snapshot, logging, `timezone`, `mint` soft cap numbers, `coins.models` (coin looks from Foundry's pack; off until that pack is live), `shop.confirmAt` per currency. There is no Mint tax setting: it is fixed at one coin in five |
+| `settings.json` | Leaderboards, login snapshot, logging, `timezone`, `mint` soft cap numbers, `coins.models` (coin looks from Foundry's pack; off until that pack is live), `shop.confirmAt` per currency, `shop.commandRoots` (what a command listing may run), `pledge.weeklyCap` (Renown a kingdom can take from pledges in a week, 0 closes it). There is no Mint tax setting: it is fixed at one coin in five |
 | `earn.json` | Earn sources and the Renown rules |
 | `renown_catalog.json` | What Renown buys |
-| `shop.json` | The shop; prices in `coin`, `valor` or both |
+| `shop.json` | The shop; prices in `coin`, `valor` or both; a listing may run a command (see Valor rewards) |
 | `kingdoms.json` | The manual kingdom source only; ignored while Charter answers |
 | `mints.json` | Bound Mint blocks |
 | `accounts.json` | Player coin and Valor. Refuses to load over a bad file |
-| `players.json` | Mint state and tax counters, earn caps, probation clocks, daily totals. Refuses to load over a bad file |
-| `kingdoms_state.json` | Per organization: treasury, Renown, purchases, last 500 ledger lines. Refuses to load over a bad file |
+| `players.json` | Mint state and tax counters, earn caps, probation clocks, daily totals, shop limit counts. Refuses to load over a bad file |
+| `kingdoms_state.json` | Per organization: treasury, Renown, the week's pledges, purchases, last 500 ledger lines. Refuses to load over a bad file |
 | `transactions.log` | Append-only audit trail of every movement |
 | `analytics/events-YYYY-MM-DD.jsonl` | The same movements as JSON lines, one file a day (`analytics.enabled` in `settings.json`, default on) |
 | `analytics/snapshots.jsonl` | One JSON line a day: supply, top ten, concentration, the day's flows, Valor, treasuries, shop sales. `/chartercurrency stats history [days]` shows them |

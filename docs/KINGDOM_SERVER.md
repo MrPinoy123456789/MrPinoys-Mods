@@ -877,6 +877,26 @@ gametests, then merge to master before deploying so master never lags the server
 - The Charter tutorial still teaches player founding and needs a rewrite for ops set kingdoms.
 - Old Mossbeard's Muddle (the admin kingdom at spawn) has not been re-founded in the current world.
 
+## Valor rewards (2026-11-05)
+
+Valor had no sink once the three thin listings came out. Pocket Dungeons wild mode is optional but valuable, like trial
+chambers, so what Valor buys is worth having and power neutral: no raw stats, nothing a fight or progress needs, never a
+coin or gold exchange. The full rules are in `chartercurrency/README.md`, under Valor rewards.
+
+- **Shop command listings.** A listing can run a console command, with a full refund if the command fails where the
+  server can see it. `shop.commandRoots` in `settings.json` is the allow list. Per player `limitPerDay` and `limitPerWeek`.
+- **Nothing is on sale yet.** Every example is disabled, and the live `shop.json` does not have them until someone runs
+  `/chartercurrency shop examples`. A restock never adds them. The owner approves each price, and `enable` puts one on sale.
+- **Kingdom pledge.** `/valor pledge <amount>` goes live with the jar, because it is a command and not a listing: Valor to
+  the player's kingdom's Renown, one for one, 500 Renown per kingdom a week (`pledge.weeklyCap`; set 0 before the deploy to
+  hold it back). It is balance only and leaves `/renown top` alone. Refused with no kingdom and during probation.
+- **Fortune Ticket.** `/fortune admin ticket give <player> [n]`. One more pull once the day's is used, paying items and no
+  Valor or Renown, and not a claim: the week, the streak and milestones do not move. A stake still applies to the items.
+  The normal table pays items on only 18 percent of pulls, so most tickets pay nothing. Weigh that at the 20 Valor price.
+- **Titles.** Six LuckPerms suffix listings, 40 to 300 Valor. They need something that draws a suffix: Charter's tags are
+  team prefixes, and nothing in this suite reads LuckPerms meta. Check `/mods` before enabling one, or a player pays and
+  sees nothing. A failed `lp` cannot be refunded, because LuckPerms answers before it does the work.
+
 ## Server build notes
 
 - The panel's version switch installs vanilla and deletes the Fabric launcher; never use it. The launcher was rebuilt with Fabric's installer.

@@ -169,7 +169,8 @@ between coin and Valor or Renown, ever.
 - Held per kingdom, plus one special ledger called **Commons** for Renown earned
   by players who are in no kingdom.
 - Never withdrawn, transferred, paid or converted. Only spent on the Renown
-  catalogue (section 7.2) or adjusted by an admin.
+  catalogue (section 7.2) or adjusted by an admin. Valor may be pledged into Renown
+  (section 7.3), never the other way.
 - Each kingdom stores: current balance, lifetime earned, and an append-only
   ledger of every credit and spend.
 
@@ -398,6 +399,22 @@ Sovereigns:
 
 Every price is a placeholder the owner will retune.
 
+**Command listings** (owner, 2026-11-05). A listing may carry a `command`, a console
+template with `%player%` and `%uuid%`, instead of or as well as an item, plus
+`description`, `name`, `icon`, `limitPerDay` and `limitPerWeek`. Order of a purchase:
+limits, space, charge, command, item, count the limit. A command that fails or throws
+refunds the whole price, gives no item and uses no limit. Templates are checked at load
+against `shop.commandRoots`; see `core/ShopCommand`. Rank gates are deliberately not a
+feature of the shop. A listing's command is the only way Valor reaches another system,
+and it never pays out coin.
+
+**Valor rewards** (owner, 2026-11-05). Pocket Dungeons wild mode is optional but valuable,
+like trial chambers, so what Valor buys is worth having and power neutral: no raw stats,
+nothing required for fights or progress, never a coin or gold exchange. The examples in
+`ShopStarter.rewardExamples` (a Fortune Ticket, a pledge, six titles) all ship disabled.
+They are in a fresh `shop.json`; an existing shop gets them with
+`/chartercurrency shop examples`, never from a restock. The owner sets each price.
+
 ### 7.2 The Renown catalogue
 
 `renown_catalog.json` lists what a kingdom can buy with Renown. Each entry:
@@ -453,6 +470,23 @@ spent; an admin can refund with `renown add`). Commons is bought from by ops onl
 | `/renown buy <key>` | The Lord, ops | Purchase, with confirmation |
 | `/renown ledger [page]` | Members of that kingdom, ops | Recent credits and spends |
 | `/renown top` | Anyone | Kingdoms by lifetime Renown earned |
+
+### 7.3 Valor pledges (owner, 2026-11-05)
+
+`/valor pledge <amount>` moves a player's Valor into their kingdom's Renown, one for one,
+as a voluntary sink. The code is `core/Pledge`.
+
+- At most `pledge.weeklyCap` (default 500, 0 closes it) per kingdom per week, Monday to
+  Sunday in the configured time zone. Past the room left it is refused whole.
+- Refused with no kingdom (it never goes to the Commons), with no Charter, and during
+  probation under the rule in section 6.3, so a hoard cannot move with a player.
+- The Valor already made Renown when earned, so a pledge counts it twice. The cap bounds
+  that. It is separate from earn time Renown: earned Renown does not fill the week, and a
+  pledge uses none of the daily cap and no run credit.
+- Pledged Renown is balance only, with ledger kind `pledge`. It does not add to lifetime
+  Renown, so the ranking stays what kingdoms earned by play.
+- `/valor admin pledge <player> <amount>` credits without charging. It is what a shop
+  listing runs, and a refusal answers 0, which refunds the listing.
 
 ## 8. The Mint
 
@@ -661,7 +695,8 @@ this file is ignored.
 **`renown_catalog.json`**: section 7.2. **`shop.json`**: as the fork, prices in
 `coin` or `valor`. **`mints.json`**: bound positions (dimension and block pos).
 
-**`settings.json`**: the fork's settings plus:
+**`settings.json`**: `shop.commandRoots` (section 7.1), `pledge.weeklyCap` (section 7.3),
+the fork's settings, plus:
 
 ```json
 {
