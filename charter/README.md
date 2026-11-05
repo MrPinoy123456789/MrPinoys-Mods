@@ -36,10 +36,14 @@ All live in `fabric/src/main/java/charter/mc/mixin` and are listed in
 | 9 | `VehicleEntityMixin` | `VehicleEntity.hurtServer` | `AttackEntityCallback` covers melee only; arrows, tridents and fire charges hurt a cart through `hurtServer` | In protected land only a permitted player can hurt a minecart or boat (test K4) |
 | 10 | `FarmlandBlockMixin` | `FarmlandBlock.fallOn` (the `turnToDirt` call; the class was `FarmBlock` before 26.2) | Trampling fires no event | Outsiders and mobs cannot trample farmland in protected land; fall damage still works |
 | 11 | `CommandsMixin` | `Commands.performCommand` (head) | No Fabric API event sees every command a player runs, and a prisoner must not `/home`, `/tpa` or `/spawn` out of a cell | Asks `CommandGate` first: a player in custody or held by a sentence may run `/charter` and nothing else. The console and command blocks pass |
+| 12 | `SpawnHangingEntityMixin` | `BlockAttachedEntity`, `ItemFrame` and `ArmorStand` `hurtServer` (head) | Frames, paintings, leash knots and armour stands are not living (or override the living damage path), so `ALLOW_DAMAGE` and `AttackEntityCallback` never see an arrow, trident or dispenser hit | Spawn rules, and in protected land only the player behind the damage may hurt them; an ownerless projectile is refused and logged |
 
 Protection that does use a Fabric API event (`Guard`): `PlayerBlockBreakEvents.BEFORE`,
 `AttackBlockCallback`, `UseBlockCallback`, `UseItemCallback` (buckets, flint and
-steel, fire charges, spawn eggs), `AttackEntityCallback`, `UseEntityCallback`.
+steel, fire charges, spawn eggs), `AttackEntityCallback`, `UseEntityCallback`,
+`ServerLivingEntityEvents.ALLOW_DAMAGE` (arrows, tridents, potions and dispenser shots at villagers, animals and pets in
+protected land: the player behind the damage must be allowed to act there, an ownerless projectile is refused, every
+refusal is a WARN line in the server log naming who, where and what; wind charges do not fling protected living things).
 
 Not protected on purpose: mob griefing (endermen, ravagers) follows the vanilla
 `mobGriefing` rule, and withers breaking blocks are a server rule problem.
