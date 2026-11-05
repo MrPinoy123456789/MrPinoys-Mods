@@ -245,7 +245,8 @@ All of these keys are optional on any listing, and survive every admin edit:
 - A price is charged once per click. A shift-click on a command listing buys one, and a
   command listing never buys in bulk.
 - Check that the price and the command agree. In `pledge_100` both say 100, and
-  `setprice` changes only the price.
+  `setprice` changes only the price. A listing that runs a `valor` command must be priced
+  in Valor alone; any coin in the price makes it malformed, so coin can never buy Renown.
 
 ### Pledging Valor to your kingdom
 

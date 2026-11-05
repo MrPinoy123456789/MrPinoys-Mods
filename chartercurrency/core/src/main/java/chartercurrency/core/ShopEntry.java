@@ -190,6 +190,27 @@ public record ShopEntry(
         for (Map.Entry<Currency, Long> line : price.entrySet()) {
             if (line.getKey() == null || line.getValue() == null || line.getValue() <= 0) return false;
         }
+        if (runsValorCommand() && !pricedInValorAlone()) return false;
+        return true;
+    }
+
+    /**
+     * A {@code valor} command credits Renown on the understanding that the price was Valor.
+     * Priced in coin it would be coin buying Renown, an exchange rate nothing here may offer
+     * (SPEC section 16), and one {@code setprice} away. So it is simply not a valid listing.
+     */
+    private boolean runsValorCommand() {
+        if (!hasCommand()) return false;
+        String command = details.command().trim();
+        if (command.startsWith("/")) command = command.substring(1);
+        return command.split(" +")[0].equalsIgnoreCase(CurrencyRegistry.VALOR.id());
+    }
+
+    /** By id: {@code currencies.json} builds its own Valor, not this class's constant. */
+    private boolean pricedInValorAlone() {
+        for (Currency currency : price.keySet()) {
+            if (currency == null || !CurrencyRegistry.VALOR.id().equals(currency.id())) return false;
+        }
         return true;
     }
 }

@@ -2316,6 +2316,15 @@ public final class EconomyTest {
         check("a listing past the cap refunds in full",
                 full.status() == Shop.PurchaseStatus.COMMAND_FAILED && e.getBalance(STEVE, VALOR) == 150);
 
+        ShopEntry inCoin = listed.withPrice(Map.of(COIN, 6_400L));
+        check("a pledge listing priced in coin is not a listing: coin never buys Renown", listed.isValid() && !inCoin.isValid());
+        check("nor is one that adds coin to the Valor",
+                !listed.withPrice(Map.of(VALOR, 1L, COIN, 64L)).isValid());
+        check("and it is never charged", Shop.buy(e, STEVE, "Steve", inCoin, 0, (i, q) -> true, c -> true, null, day + 7).status()
+                == Shop.PurchaseStatus.UNAVAILABLE);
+        check("another command may still cost coin", ShopEntry.command("x", Map.of(COIN, 64L), "X", true,
+                new ShopEntry.Details("give %player% minecraft:dirt", null, null, null, 0, 0)).isValid());
+
         cap[0] = 0;
         check("a cap of 0 closes pledging", pledge.pledge(STEVE, "Steve", "red", 1, day + 14).status() == Pledge.Status.CLOSED);
         cap[0] = 500;
