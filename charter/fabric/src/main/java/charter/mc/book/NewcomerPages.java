@@ -192,7 +192,7 @@ public final class NewcomerPages {
     public static void join(ServerPlayer player, String notice) {
         if (!alone(player)) return;
         CharterRuntime rt = rt();
-        List<Organization> orgs = rt.state.orgs().stream().filter(o -> o.isTopLevel() && o.exists() && !o.npc && !o.adminKingdom)
+        List<Organization> orgs = rt.state.orgs().stream().filter(o -> o.isTopLevel() && o.exists() && !o.npc && !o.adminKingdom && !o.raceOnly)
                 .sorted(Comparator.comparingInt((Organization o) -> rt.state.members(o.id).size())
                         .thenComparing(Organization::name)).toList();
         List<net.minecraft.network.chat.Component> body = new ArrayList<>();

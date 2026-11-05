@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_snaghook_1",
+  "type": "shapeless",
+  "unlock_permission": "race:goblin",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:string",
+    "minecraft:bone"
+  ],
+  "result": "kingdoms:goblin_snaghook_1"
+}

@@ -32,6 +32,26 @@ public final class RaceNodeGameTest {
         }
     }
 
+    /** A race with no kingdom answers its node as any race does and is on no kingdom list. */
+    @GameTest(maxTicks = 100)
+    public void aRaceWithNoKingdomGivesItsNode(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer merc = kit.outsider();
+            charter.id.PlayerId id = new charter.id.PlayerId(merc.getUUID());
+            var actor = new charter.engine.Actor.Admin("test");
+            helper.assertTrue(kit.rt.engine.run(actor, new charter.org.actions.CreateRace("Kobold")).done(), "the operators add the race");
+            var org = kit.rt.state.orgNamed("Kobold").orElseThrow();
+            helper.assertTrue(org.raceOnly && kit.rt.state.cores().stream().noneMatch(c -> c.owner.equals(org.id)), "it has no land");
+            helper.assertTrue(kit.rt.engine.run(new charter.engine.Actor.Player(id), new charter.org.actions.ChooseMercenaryRace(id, org.id)).done(),
+                    "a mercenary can take it");
+            helper.assertTrue(holds(merc, "Kobold"), "and then holds race:kobold");
+            helper.assertTrue(kit.rt.state.membership(id).isEmpty(), "while belonging to nothing");
+            helper.assertTrue(!new charter.api.StateKingdomView(kit.rt.state).orgIds().contains(charter.api.StateKingdomView.idOf(org.id)),
+                    "other mods are not told of it as a kingdom");
+            helper.succeed();
+        }
+    }
+
     @GameTest(maxTicks = 100)
     public void aMercenaryHoldsTheRaceTheyChoseWithoutJoining(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {

@@ -12,6 +12,7 @@ public final class RaceCombat {
     public static final String MERFOLK = "azurius";
     public static final String FAE = "faeloria";
     public static final String FAIRY = "everdelle";
+    public static final String GOBLIN = "goblin";
 
     private RaceCombat() {
     }
@@ -32,6 +33,12 @@ public final class RaceCombat {
     public static double rallyBonus(Knobs k, String race, int allies) {
         if (!k.raceCombat || !HUMAN.equals(race) || allies <= 0) return 0;
         return Math.max(0, k.humanRallyPerAlly) * Math.min(allies, Math.max(0, k.humanRallyMaxAllies));
+    }
+
+    /** Goblin Cornered: the extra attack damage for this many attackers that hit them lately, a kingdomless Rally. */
+    public static double corneredBonus(Knobs k, String race, int attackers) {
+        if (!k.raceCombat || !GOBLIN.equals(race) || attackers <= 0) return 0;
+        return Math.max(0, k.goblinCorneredPerAttacker) * Math.min(attackers, Math.max(0, k.goblinCorneredMaxAttackers));
     }
 
     /**

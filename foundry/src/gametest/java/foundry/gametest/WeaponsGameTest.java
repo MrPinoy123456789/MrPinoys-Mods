@@ -26,7 +26,7 @@ import net.minecraft.world.item.Items;
  */
 public final class WeaponsGameTest {
     private static final List<String> WEAPONS = List.of("kingdoms:azrak_pick", "kingdoms:aurelia_oathblade",
-            "kingdoms:azurius_trident", "kingdoms:faeloria_staff", "kingdoms:everdelle_wand");
+            "kingdoms:azurius_trident", "kingdoms:faeloria_staff", "kingdoms:everdelle_wand", "kingdoms:goblin_snaghook");
 
     private static Item item(String id) {
         return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
@@ -49,7 +49,7 @@ public final class WeaponsGameTest {
     private static final java.util.Map<String, String> NODES = java.util.Map.of(
             "kingdoms:azrak_pick", "race:azrak", "kingdoms:aurelia_oathblade", "race:aurelia",
             "kingdoms:azurius_trident", "race:azurius", "kingdoms:faeloria_staff", "race:faeloria",
-            "kingdoms:everdelle_wand", "race:everdelle");
+            "kingdoms:everdelle_wand", "race:everdelle", "kingdoms:goblin_snaghook", "race:goblin");
 
     @SuppressWarnings("removal")
     private static ServerPlayer outsider(GameTestHelper helper, String id) {

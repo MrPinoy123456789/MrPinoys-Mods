@@ -47,7 +47,7 @@ public record AppointCoLeader(OrgId org, PlayerId player) implements Action {
         if (!ctx.admin()) return Outcome.refuse(OrgReasons.NOT_YOU);
         Organization o = ctx.state.org(org).orElse(null);
         if (o == null || !o.exists()) return Outcome.refuse(OrgReasons.NOT_YOU);
-        if (!o.isTopLevel()) return Outcome.refuse(AppointLeader.NOT_A_KINGDOM);
+        if (!o.isTopLevel() || o.raceOnly) return Outcome.refuse(AppointLeader.NOT_A_KINGDOM);
         if (o.governance.preset != Preset.LORDSHIP || o.governance.deciders == null) return Outcome.refuse(NOT_A_LORDSHIP);
         var member = ctx.state.membership(player);
         if (member.isPresent() && !member.get().org().equals(org)) return Outcome.refuse(AppointLeader.ELSEWHERE);

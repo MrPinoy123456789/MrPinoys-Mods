@@ -206,6 +206,7 @@ public final class Bolts {
                         2, 0.05, 0.05, 0.05, 0.01);
                 // burst just short of the face, so the spot is in the open air the targets stand in
                 if (b.bursts) landed(b, owner, null, b.tag, block.getLocation().subtract(b.dir.scale(0.2)));
+                if (b.spec.decimalParam("grapple", 0) > 0) Effects.pullTo(owner, block.getLocation(), b.spec.decimalParam("grapple", 0));
                 return b.returns ? turnBack(b, null) : false;
             }
             b.pos = next;

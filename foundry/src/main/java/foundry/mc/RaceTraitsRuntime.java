@@ -70,6 +70,12 @@ public final class RaceTraitsRuntime {
         return OF.getOrDefault(player, traits.of(""));
     }
 
+    /** These effects with the harmful ones left out: what food gives a race with Iron Gut (the FoodEffects mixin). */
+    public static List<net.minecraft.world.effect.MobEffectInstance> harmless(List<net.minecraft.world.effect.MobEffectInstance> effects) {
+        return effects.stream().filter(e -> e.getEffect().value().getCategory()
+                != net.minecraft.world.effect.MobEffectCategory.HARMFUL).toList();
+    }
+
     /** The share of fall damage this player is spared (the Fae), 0 for most. */
     public static double fallDamageCut(UUID player) {
         return of(player).fallDamage();

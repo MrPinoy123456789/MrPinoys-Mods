@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_looting",
+  "require_permission": "race:goblin",
+  "kind": "looting",
+  "level": 1,
+  "cap": 3,
+  "targets": [
+    "minecraft:zombie",
+    "minecraft:husk",
+    "minecraft:skeleton",
+    "minecraft:stray",
+    "minecraft:spider",
+    "minecraft:cave_spider",
+    "minecraft:enderman",
+    "minecraft:phantom",
+    "minecraft:slime"
+  ],
+  "only_items": [
+    "minecraft:rotten_flesh",
+    "minecraft:bone",
+    "minecraft:arrow",
+    "minecraft:string",
+    "minecraft:spider_eye",
+    "minecraft:ender_pearl",
+    "minecraft:phantom_membrane",
+    "minecraft:slime_ball"
+  ]
+}

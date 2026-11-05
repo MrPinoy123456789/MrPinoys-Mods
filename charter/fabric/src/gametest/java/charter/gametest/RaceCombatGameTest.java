@@ -114,6 +114,41 @@ public final class RaceCombatGameTest {
         }
     }
 
+    /** Each attacker who lands a hit adds to a Goblin's blows, up to the cap; someone of another race hit the same way gets nothing. */
+    @GameTest(maxTicks = 200)
+    public void aCorneredGoblinHitsHarder(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        ServerPlayer goblin = kit.outsider();
+        ServerPlayer dwarf = kit.faction("Control");
+        var race = kit.rt.engine.run(new Actor.Admin("test"), new charter.org.actions.CreateRace("Goblin"));
+        helper.assertTrue(race.done(), "The operators could not add the race");
+        PlayerId id = new PlayerId(goblin.getUUID());
+        var goblins = kit.rt.state.orgNamed("Goblin").orElseThrow();
+        helper.assertTrue(kit.rt.engine.run(new Actor.Player(id), new charter.org.actions.ChooseMercenaryRace(id, goblins.id)).done(), "A player could not choose Goblin");
+        helper.runAfterDelay(100, () -> {
+            try {
+                for (int i = 0; i < 5; i++) {
+                    Zombie zombie = EntityTypes.ZOMBIE.create(kit.level, EntitySpawnReason.COMMAND);
+                    goblin.damageCooldownTime = 0;
+                    dwarf.damageCooldownTime = 0;
+                    goblin.hurtServer(kit.level, kit.level.damageSources().mobAttack(zombie), 1.0F);
+                    dwarf.hurtServer(kit.level, kit.level.damageSources().mobAttack(zombie), 1.0F);
+                }
+                helper.assertTrue(RaceCombatPassives.recentAttackers(goblin, kit.rt) == 5, "The hits were not counted: " + RaceCombatPassives.recentAttackers(goblin, kit.rt));
+                RaceCombatPassives.applyTo(goblin, kit.rt);
+                RaceCombatPassives.applyTo(dwarf, kit.rt);
+                double base = goblin.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue();
+                double held = goblin.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                helper.assertTrue(Math.abs(held - base - 1.5) < 1e-6, "Cornered did not stop at +1.5: " + (held - base));
+                helper.assertTrue(dwarf.getAttributeValue(Attributes.ATTACK_DAMAGE) == dwarf.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue(),
+                        "Someone of another race got the bonus");
+                helper.succeed();
+            } finally {
+                kit.close();
+            }
+        });
+    }
+
     @GameTest(maxTicks = 100)
     public void merfolkMineUnderwaterAtNormalSpeedAndTheSwitchTurnsItOff(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {

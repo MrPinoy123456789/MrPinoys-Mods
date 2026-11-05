@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_snaghook_3",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:goblin_snaghook_2",
+    "minecraft:echo_shard",
+    "minecraft:echo_shard",
+    "minecraft:slime_block"
+  ],
+  "result": "kingdoms:goblin_snaghook_3"
+}

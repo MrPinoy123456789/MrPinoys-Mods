@@ -18,9 +18,9 @@ final class Joining {
     private Joining() {
     }
 
-    /** An admin kingdom takes no new members, however they come: asking, an invite, or being admitted. */
+    /** An admin kingdom or a race with no kingdom takes no new members, however they come: asking, an invite, or being admitted. */
     static boolean closed(ActionContext ctx, OrgId org) {
-        return ctx.state.org(ctx.state.root(org)).map(o -> o.adminKingdom).orElse(false);
+        return ctx.state.org(ctx.state.root(org)).map(o -> o.adminKingdom || o.raceOnly).orElse(false);
     }
 
     static List<HistoryEvent> join(ActionContext ctx, PlayerId player, OrgId org) {

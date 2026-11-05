@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_snaghook_2",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:goblin_snaghook_1",
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:phantom_membrane",
+    "minecraft:phantom_membrane"
+  ],
+  "result": "kingdoms:goblin_snaghook_2"
+}

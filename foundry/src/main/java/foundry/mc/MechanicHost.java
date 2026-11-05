@@ -315,13 +315,18 @@ public final class MechanicHost implements MechanicRunner.Host {
                 // A hit that follows a melee swing lands inside the target's hit window, where vanilla only applies
                 // the amount above the last hit. A bonus that must land in full asks to clear the window first.
                 if (Boolean.parseBoolean(action.param("ignore_hit_delay", "false"))) target.damageCooldownTime = 0;
-                target.hurtServer(level, level.damageSources().indirectMagic(player, player), amount);
+                target.hurtServer(level, Boolean.parseBoolean(action.param("physical", "false"))
+                        ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), amount);
             }
             case "knockback" -> {
                 double strength = action.decimalParam("strength", 0.5), lift = action.decimalParam("lift", 0.2);
                 List<LivingEntity> who = "area".equals(action.param("target", "self")) ? around(action)
                         : target == player ? List.of() : List.of(target);
-                for (LivingEntity e : who) Effects.knock(player, e, strength, lift);
+                boolean yank = Boolean.parseBoolean(action.param("yank", "false"));
+                for (LivingEntity e : who) {
+                    if (yank) Effects.yank(player, e, Math.abs(strength), lift);
+                    else Effects.knock(player, e, strength, lift);
+                }
             }
             case "particle_shape" -> Effects.shape(level, player, "hit".equals(action.param("target", "self")) ? hit : null, action);
             case "spawn_particles" -> {

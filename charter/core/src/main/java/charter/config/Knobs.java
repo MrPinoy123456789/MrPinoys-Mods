@@ -168,6 +168,13 @@ public final class Knobs {
     public int faeGlamourGraceTicks = 200;
     /** Fairy (Everdelle) Featherlight: the chance, 0 to 1, to dodge one melee hit. Fairies also take no fall damage. */
     public double fairyDodgeChance = 0.08;
+    // ---- goblins ----
+    /** Goblin Cornered: extra melee attack damage for each recent attacker. 0.5 is Rally's own number, so neither out-hits the other. */
+    public double goblinCorneredPerAttacker = 0.5;
+    /** Cornered counts at most this many attackers. 3 caps it at +1.5, Rally's cap, half of Strength I. */
+    public int goblinCorneredMaxAttackers = 3;
+    /** Cornered remembers a hit this many ticks. 200 is 10 s: long enough to last a scrap, too short to carry into the next one. */
+    public int goblinCorneredWindowTicks = 200;
     /**
      * Whether members of the same kingdom can hurt each other: by hand, with arrows, tridents and other projectiles,
      * with lit TNT and through tamed pets. Off: those hits do nothing. A player can still hurt themselves.

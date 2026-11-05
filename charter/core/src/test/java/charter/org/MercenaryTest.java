@@ -4,10 +4,13 @@ import charter.Fixture;
 import charter.id.ChunkKey;
 import charter.id.OrgId;
 import charter.id.PlayerId;
+import charter.org.actions.AddMember;
 import charter.org.actions.Admit;
 import charter.org.actions.Apply;
+import charter.org.actions.AppointLeader;
 import charter.org.actions.ChooseMercenaryRace;
 import charter.org.actions.CreateKingdom;
+import charter.org.actions.CreateRace;
 import charter.org.actions.Leave;
 import charter.org.actions.SetRace;
 
@@ -40,6 +43,8 @@ public final class MercenaryTest {
         operatorsCanSetAndRemoveARace();
         aFormerMemberCanBeAMercenaryOfTheirRace();
         aRaceHasANameOfItsOwn();
+        aRaceWithNoKingdomIsForMercenariesOnly();
+        joiningAKingdomEndsARaceWithNoKingdom();
     }
 
     private static OrgId kingdom(Fixture f, String name, int x) {
@@ -53,6 +58,41 @@ public final class MercenaryTest {
         f.seen(who);
         check("setup: " + who + " asks", f.as(who, new Apply(who, org)).done());
         check("setup: " + who + " is admitted", f.admin(new Admit(org, who)).done());
+    }
+
+    private static OrgId goblins(Fixture f) {
+        check("setup: the operators add the race", f.admin(new CreateRace("Goblin")).done());
+        return f.state.orgNamed("Goblin").orElseThrow().id;
+    }
+
+    static void aRaceWithNoKingdomIsForMercenariesOnly() {
+        Fixture f = new Fixture();
+        OrgId goblin = goblins(f);
+        f.seen(RIA);
+        f.seen(LEO);
+        check("13: only operators add a race", !f.as(RIA, new CreateRace("Kobold")).done());
+        check("13: it is marked", f.org(goblin).raceOnly);
+        check("13: it has no land", f.state.cores().stream().noneMatch(c -> c.owner.equals(goblin)));
+        check("13: a mercenary can take it", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).done());
+        eq("13: it is their race", goblin, f.state.raceOf(RIA).orElseThrow());
+        eq("13: its label is its name", "Goblin", f.state.raceLabel(goblin));
+        check("13: asking to join is refused", !f.as(LEO, new Apply(LEO, goblin)).done());
+        check("13: an operator cannot add a member", !f.admin(new AddMember(goblin, LEO)).done());
+        check("13: an operator cannot seat a Lord", !f.admin(new AppointLeader(goblin, LEO)).done());
+        check("13: an operator can set the race", f.admin(new SetRace(LEO, goblin)).done());
+        check("13: and nobody ended up a member", f.state.members(goblin).isEmpty());
+    }
+
+    static void joiningAKingdomEndsARaceWithNoKingdom() {
+        Fixture f = new Fixture();
+        OrgId goblin = goblins(f);
+        OrgId azrak = kingdom(f, "Azrak", 0);
+        f.seen(RIA);
+        check("14: Ria goes Goblin", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).done());
+        enter(f, RIA, azrak);
+        eq("14: a kingdom that is not mixed makes her a Dwarf", azrak, f.state.raceOf(RIA).orElseThrow());
+        check("14: she leaves", f.as(RIA, new Leave(RIA)).done());
+        eq("14: and cannot go back", "race_chosen", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).reasonKey());
     }
 
     static void aMercenaryTakesARace() {

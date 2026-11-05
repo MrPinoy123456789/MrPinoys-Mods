@@ -80,10 +80,12 @@ public final class MechanicTypes {
                 Param.integer("amplifier", false, 0, 255), Param.target(), Param.decimal("radius", false, 0.5, 16),
                 Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude());
         action("give_item", Param.id("item"), Param.integer("count", false, 1, 99), Param.target());
-        action("damage", Param.decimal("amount", true, 0.5, 100), Param.target(), Param.bool("ignore_hit_delay"),
+        // physical: a player's attack, which armour counts (without it a step is magic, which armour ignores); struck targets only
+        action("damage", Param.decimal("amount", true, 0.5, 100), Param.target(), Param.bool("ignore_hit_delay"), Param.bool("physical"),
                 Param.decimal("radius", false, 0.5, 8), Param.optId("require_permission"), Param.optId("exclude_permission"),
                 Param.exclude());
-        action("knockback", Param.decimal("strength", true, -3, 3), Param.decimal("lift", false, 0, 2), Param.target(),
+        // yank: straight at the caster through the air, so a flyer comes down, and a glide ends; struck targets only
+        action("knockback", Param.decimal("strength", true, -3, 3), Param.decimal("lift", false, 0, 2), Param.target(), Param.bool("yank"),
                 Param.decimal("radius", false, 0.5, 8), Param.optId("require_permission"), Param.optId("exclude_permission"),
                 Param.exclude());
         action("particle_shape", Param.name("shape"), Param.optId("particle"), Param.colour("colour"),
@@ -95,7 +97,9 @@ public final class MechanicTypes {
         action("launch_bolt", Param.name("tag"), Param.decimal("range", false, 1, 64), Param.decimal("speed", false, 0.2, 3),
                 Param.decimal("radius", false, 0.1, 2), Param.optId("particle"), Param.optId("require_permission"),
                 Param.optId("exclude_permission"), Param.bool("returns"), Param.optName("return_tag"), Param.optId("model"),
-                Param.colour("colour"), Param.bool("spin"), Param.decimal("model_scale", false, 0.1, 3), Param.bool("bursts"));
+                Param.colour("colour"), Param.bool("spin"), Param.decimal("model_scale", false, 0.1, 3), Param.bool("bursts"),
+                // a bolt that meets a block pulls its caster to it, at up to this many blocks a tick (the Snaghook)
+                Param.decimal("grapple", false, 0.2, 3));
         // Quickdraw: push the player along the ground the way they face (speed blocks a tick), through mobs and stopped by
         // walls, and cut every living thing passed once.
         // range and amount are at full charge; a part charge (see min_charge_ticks) scales down to min_range and

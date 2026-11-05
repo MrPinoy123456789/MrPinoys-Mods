@@ -29,6 +29,12 @@ public final class RaceCombatTest {
         eq("a fae gets no rally", 0.0, RaceCombat.rallyBonus(k, RaceCombat.FAE, 3));
         check("the rally cap stays under Strength I", RaceCombat.rallyBonus(k, RaceCombat.HUMAN, 99) < 3);
 
+        eq("nobody on them, no bonus", 0.0, RaceCombat.corneredBonus(k, RaceCombat.GOBLIN, 0));
+        eq("two attackers", 1.0, RaceCombat.corneredBonus(k, RaceCombat.GOBLIN, 2));
+        eq("cornered stops at three", 1.5, RaceCombat.corneredBonus(k, RaceCombat.GOBLIN, 9));
+        eq("a human is not cornered", 0.0, RaceCombat.corneredBonus(k, RaceCombat.HUMAN, 3));
+        check("the cornered cap stays under Strength I", RaceCombat.corneredBonus(k, RaceCombat.GOBLIN, 99) < 3);
+
         check("a far mob loses a fae", RaceCombat.glamourDropsTarget(k, RaceCombat.FAE, 10, 1000));
         check("a near mob keeps its target", !RaceCombat.glamourDropsTarget(k, RaceCombat.FAE, 3, 1000));
         check("a fae who just attacked is seen", !RaceCombat.glamourDropsTarget(k, RaceCombat.FAE, 10, 20));
@@ -42,7 +48,7 @@ public final class RaceCombatTest {
         check("the dodge chance is small", k.fairyDodgeChance <= 0.1);
 
         k.raceCombat = false;
-        eq("the master switch turns every passive off", 0.0, RaceCombat.waterDamageBonus(k, RaceCombat.MERFOLK, true)
+        eq("the master switch turns every passive off", 0.0, RaceCombat.corneredBonus(k, RaceCombat.GOBLIN, 3) + RaceCombat.waterDamageBonus(k, RaceCombat.MERFOLK, true)
                 + RaceCombat.rallyBonus(k, RaceCombat.HUMAN, 3) + RaceCombat.sneakKnockbackResist(k, RaceCombat.DWARF, true));
         check("and fairies fall normally", !RaceCombat.ignoresFall(k, RaceCombat.FAIRY) && !RaceCombat.dodges(k, RaceCombat.FAIRY, 0));
     }

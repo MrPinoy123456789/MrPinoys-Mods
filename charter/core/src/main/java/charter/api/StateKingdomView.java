@@ -83,6 +83,6 @@ public final class StateKingdomView implements KingdomView {
 
     @Override
     public Collection<String> orgIds() {
-        return state.orgs().stream().map(o -> idOf(o.id)).toList();
+        return state.orgs().stream().filter(o -> !o.raceOnly).map(o -> idOf(o.id)).toList();
     }
 }

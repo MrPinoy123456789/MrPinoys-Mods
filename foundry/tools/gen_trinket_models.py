@@ -96,6 +96,15 @@ MATERIALS = {
     "felt_dark": dict(base="#203b6c", pattern="felt", noise=8, bevel=14),
     "felt_worn": dict(base="#3a619f", pattern="felt", noise=10, bevel=16),
     "hatband": dict(base="#9c7f3a", pattern="hatband", noise=6, bevel=26),
+    "burlap": dict(base="#8f7a55", pattern="felt", noise=12, bevel=20),
+    "burlap_dark": dict(base="#6f5c3e", pattern="felt", noise=12, bevel=18),
+    "patch_red": dict(base="#7a3b2e", pattern="leather", noise=8, bevel=14),
+    "patch_blue": dict(base="#3f5a6b", pattern="leather", noise=8, bevel=14),
+    "rope": dict(base="#b7a176", pattern="ringed", noise=8, bevel=14),
+    "bedroll": dict(base="#4f6b3a", pattern="ringed", noise=8, bevel=20),
+    "bone_white": dict(base="#ddd5bd", pattern="ringed", noise=6, bevel=16),
+    "brass": dict(base="#b5a642", pattern="sheen", noise=6, bevel=36),
+    "mug": dict(base="#9a6a3c", pattern="sheen", noise=7, bevel=30),
 }
 
 
@@ -435,8 +444,8 @@ def side_plate(frm, to, box, rot=None, name=None):
     return el
 
 
-def solid(frm, to, name=None):
-    el = {"from": list(frm), "to": list(to), "faces": {f: {"uv": fin_uv(FIN_SOLID), "texture": "#0"} for f in FACES}}
+def solid(frm, to, name=None, box=None):
+    el = {"from": list(frm), "to": list(to), "faces": {f: {"uv": fin_uv(box or FIN_SOLID), "texture": "#0"} for f in FACES}}
     if name:
         el["name"] = name
     return el
@@ -1097,6 +1106,102 @@ def paint_wings():
 # to the display's +x. A body display sits behind the player with its -z toward their back, so these models are built
 # front first as usual and then mirrored front to back (never turned, which would also swap left and right), so their
 # outer face looks out from the back while the pauldron's lames still point out over the arm.
+# ---- the Goblins: long notched ears and a patched sack ----
+GOBLIN_EAR = (0, 0, 128, 80)     # one 128 texture holds the ear: root at the left, tip at the top right; 14 by 8.75 units
+GOBLIN_SKIN = (0, 88, 8, 96)     # solid skin, for the ear roots
+
+
+def paint_goblin_ears():
+    """The ear, drawn large and shrunk so its edge stays clean: olive skin, a warm inner ear, a notch bitten from the lower
+    edge and two brass rings. It stays flat colour, with a hard alpha edge, so it reads at the distance players stand."""
+    k = 4
+    big = Image.new("RGBA", (128 * k, 128 * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    pts = lambda *ps: [(x * k, y * k) for x, y in ps]
+    skin, shade, inner, edge = "#7d9a3c", "#5f7a2c", "#b0705a", "#3e5220"
+    outer = pts((0, 26), (30, 22), (70, 13), (125, 4), (104, 28), (84, 36), (76, 31), (68, 45), (40, 56), (0, 64))
+    d.polygon(outer, fill=skin, outline=edge)
+    d.line(outer + outer[:1], fill=edge, width=2 * k)
+    d.polygon(pts((6, 34), (34, 30), (62, 24), (92, 16), (72, 28), (58, 38), (34, 46), (6, 54)), fill=shade)
+    d.polygon(pts((10, 38), (36, 34), (60, 28), (44, 37), (26, 44), (10, 49)), fill=inner)
+    for x, y in ((90, 34), (100, 29)):
+        d.ellipse([(x - 6) * k, (y - 2) * k, (x + 6) * k, (y + 11) * k], outline="#b5a642", width=2 * k)
+    img = big.resize((128, 128), Image.LANCZOS)
+    img.putalpha(img.getchannel("A").point(lambda v: 255 if v > 100 else 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([GOBLIN_SKIN[0], GOBLIN_SKIN[1], GOBLIN_SKIN[2] - 1, GOBLIN_SKIN[3] - 1], fill=skin)
+    return img
+
+
+def goblin_ears():
+    """An ear on each side of the head, standing out and back at 45 degrees and rising to the tip, on a short root. Named
+    "ear", so the helmet versions move them out past the helmet's sides (see write_helmet)."""
+    left = [
+        solid((1.0, 7.4, 6.6), (1.6, 10.0, 8.6), "ear", GOBLIN_SKIN),
+        side_plate((1.15, 5.2, 7.2), (1.25, 13.95, 21.2), GOBLIN_EAR, ("y", -45, (1.2, 8.5, 7.5)), "ear"),
+    ]
+    out = []
+    for el in left:
+        out += [el, mirror(el)]
+    return out
+
+
+def goblin_sack():
+    """The sack on a Goblin's back: built facing the back already (+z is behind), so it is not mirrored like the others. A
+    patched burlap sack tied at the neck, a bedroll strapped on top, shoulder straps down the back, a bone and a tin mug
+    hanging off the sides. Everything they own."""
+    p = part
+    parts = [
+        p((3.6, 1.0, 8.5), (12.4, 11.8, 14.4), "burlap"),
+        p((3.0, 0.4, 9.0), (13.0, 6.0, 15.0), "burlap_dark"),
+        p((5.6, 11.8, 10.0), (10.4, 13.0, 13.0), "rope"),
+        p((4.8, 13.0, 9.6), (11.2, 14.4, 13.4), "burlap"),
+        p((4.6, 6.6, 14.4), (8.4, 10.4, 14.6), "patch_red", only=["south"]),
+        p((8.8, 2.0, 15.0), (11.8, 4.6, 15.2), "patch_blue", only=["south"]),
+        p((2.0, 14.4, 10.0), (14.0, 16.8, 12.8), "bedroll"),
+        p((1.6, 14.2, 11.0), (2.2, 17.0, 11.8), "rope"), p((13.8, 14.2, 11.0), (14.4, 17.0, 11.8), "rope"),
+        p((4.2, -1.0, 7.8), (5.2, 16.0, 8.5), "leather"), p((10.8, -1.0, 7.8), (11.8, 16.0, 8.5), "leather"),
+        p((4.0, 7.0, 7.6), (5.4, 8.4, 8.6), "brass"), p((10.6, 7.0, 7.6), (12.0, 8.4, 8.6), "brass"),
+        p((13.0, 3.0, 11.2), (13.5, 9.4, 11.8), "bone_white"), p((12.9, 2.2, 11.0), (13.6, 3.2, 12.0), "bone_white"),
+        p((2.0, 4.0, 10.8), (3.0, 6.4, 12.4), "mug"), p((2.2, 6.4, 11.3), (2.7, 8.2, 11.8), "rope"),
+    ]
+    return parts
+
+
+def paint_ears_icon(ears):
+    icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    icon.paste(ears.crop(GOBLIN_EAR).resize((16, 10), Image.LANCZOS), (0, 3))
+    icon.putalpha(icon.getchannel("A").point(lambda v: 255 if v > 100 else 0))
+    return icon
+
+
+def paint_sack_icon():
+    rows = ["""
+................
+....gggggggg....
+...gGGGGGGGGg...
+....gggggggg....
+......rrrr......
+......rrrr......
+.....bBBBBb.....
+....bBBBBBBb....
+...bBBBBPPBBb...
+...bBBBBPPBBb...
+..bBBBBBBBBBBb..
+..bBBQQBBBBBBb..
+..bBBQQBBBBBBb..
+...bBBBBBBBBb...
+....bbbbbbbb....
+................"""]
+    colours = {"g": "#34492a", "G": "#4f6b3a", "r": "#b7a176", "b": "#5a4a30", "B": "#8f7a55", "P": "#7a3b2e", "Q": "#3f5a6b"}
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, row in enumerate(rows[0].strip().split("\n")):
+        for x, c in enumerate(row):
+            if c in colours:
+                img.putpixel((x, y), rgb(colours[c]) + (255,))
+    return img
+
+
 BACK_ITEMS = {"forgeman_pauldron", "kingdom_cape", "fairy_wings", "aurelia_banner", "fae_wings"}
 
 
@@ -1243,6 +1348,9 @@ def main():
     built["merfolk_fins"] = (merfolk_fins(), fins)
     built["bombadil_cap"] = bombadil_cap_model()
     built["dorsal_fin"] = (dorsal_fin_model(), fins)
+    ears = paint_goblin_ears()
+    built["goblin_ears"] = (goblin_ears(), ears)
+    built["goblin_sack"] = bake("goblin_sack", goblin_sack())
     for name, (elements, texture) in built.items():
         if name in BACK_ITEMS:
             elements = [mirror_front_to_back(e) for e in elements]
@@ -1264,7 +1372,10 @@ def main():
     paint_banner_cloth().save(BANNER_CLOTH)
     paint_banner_icon().save(os.path.join(ASSETS, "textures", "item", "aurelia_banner.png"))
     write_helmets({"antler_circlet": built["antler_circlet"][0], "dwarf_beard": built["dwarf_beard"][0],
-                   "merfolk_fins": built["merfolk_fins"][0], "bombadil_cap": built["bombadil_cap"][0]})
+                   "merfolk_fins": built["merfolk_fins"][0], "bombadil_cap": built["bombadil_cap"][0],
+                   "goblin_ears": built["goblin_ears"][0]})
+    paint_ears_icon(ears).save(os.path.join(ASSETS, "textures", "item", "goblin_ears.png"))
+    paint_sack_icon().save(os.path.join(ASSETS, "textures", "item", "goblin_sack.png"))
     paint_cap_icon().save(os.path.join(ASSETS, "textures", "item", "bombadil_cap.png"))
     icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     icon.paste(fins.crop(FIN_EAR).resize((12, 16), Image.LANCZOS), (2, 0))

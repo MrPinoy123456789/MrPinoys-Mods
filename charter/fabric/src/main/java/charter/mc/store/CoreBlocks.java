@@ -218,6 +218,7 @@ public final class CoreBlocks {
             if (org.claimBonus != 0) o.addProperty("claimBonus", org.claimBonus);
             if (org.adminKingdom) o.addProperty("adminKingdom", true);
             if (org.mixedRace) o.addProperty("mixedRace", true);
+            if (org.raceOnly) o.addProperty("raceOnly", true);
             if (!org.raceName.isBlank()) o.addProperty("raceName", org.raceName);
 
             JsonObject gov = new JsonObject();
@@ -260,6 +261,7 @@ public final class CoreBlocks {
             org.claimBonus = (int) num(o, "claimBonus");
             org.adminKingdom = bool(o, "adminKingdom");
             org.mixedRace = bool(o, "mixedRace");
+            org.raceOnly = bool(o, "raceOnly");
             org.raceName = str(o, "raceName");
             Map<Currency, Long> balances = get(o, "ledger", BALANCES, gson);
             if (balances != null) balances.forEach(org.ledger::add);

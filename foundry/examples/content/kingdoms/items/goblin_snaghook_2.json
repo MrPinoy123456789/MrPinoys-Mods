@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_snaghook_2",
+  "display_name": "Snaghook II",
+  "lore": [
+    "Right click: Snag, a hook on a line that flies 20 blocks. 11s recharge.",
+    "  On a body: 4 damage and a yank toward you, right out of the air. On a block: it pulls you there.",
+    "Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for 1.5s. 28s recharge.",
+    "Upgrade: 2 echo shards and a slime block, crafted with this."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "texture": "kingdoms:item/goblin_snaghook_2",
+  "held_model": "kingdoms:item/held/goblin_snaghook_2",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "rare",
+  "attack_damage": 7,
+  "attack_speed": 1.6,
+  "enchantable": {
+    "value": 12,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:goblin",
+  "locked_message": "Only the Goblins can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.sweep",
+          "volume": 0.6,
+          "pitch": 1.5
+        }
+      ]
+    },
+    {
+      "name": "Snag",
+      "trigger": "on_use",
+      "cooldown_ticks": 220,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.fishing_bobber.throw",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.chain.break",
+          "volume": 0.6,
+          "pitch": 1.4
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "snag",
+          "range": 20,
+          "speed": 1.8,
+          "particle": "minecraft:crit",
+          "radius": 0.7,
+          "grapple": 1.8,
+          "model": "minecraft:tripwire_hook",
+          "model_scale": 0.7,
+          "colour": "#B5A642",
+          "exclude_permission": "race:goblin"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "snag",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 4,
+          "target": "hit",
+          "physical": true
+        },
+        {
+          "type": "knockback",
+          "strength": 0.75,
+          "lift": 0.2,
+          "target": "hit",
+          "yank": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.fishing_bobber.retrieve",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.chain.hit",
+          "volume": 1.0,
+          "pitch": 0.7
+        },
+        {
+          "type": "particle_shape",
+          "shape": "line",
+          "count": 16,
+          "radius": 1.0,
+          "colour": "#B5A642",
+          "size": 0.8,
+          "target": "hit"
+        }
+      ]
+    },
+    {
+      "name": "Pocket Sand",
+      "trigger": "on_use",
+      "cooldown_ticks": 560,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.sand.break",
+          "volume": 1.0,
+          "pitch": 1.3
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.witch.throw",
+          "volume": 0.8,
+          "pitch": 1.3
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:speed",
+          "duration": 40,
+          "amplifier": 0
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "sand",
+          "range": 4,
+          "speed": 1.0,
+          "particle": "minecraft:ash",
+          "radius": 0.6,
+          "colour": "#D8C690",
+          "bursts": true,
+          "exclude_permission": "race:goblin"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "sand",
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:blindness",
+          "duration": 30,
+          "amplifier": 0,
+          "target": "impact",
+          "radius": 3,
+          "exclude_permission": "race:goblin",
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.sand.fall",
+          "volume": 1.0,
+          "pitch": 1.2,
+          "target": "impact"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 40,
+          "radius": 1.6,
+          "colour": "#D8C690",
+          "size": 1.2,
+          "target": "impact"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 24,
+          "radius": 3.0,
+          "colour": "#D8C690",
+          "size": 1.0,
+          "target": "impact"
+        }
+      ]
+    }
+  ]
+}

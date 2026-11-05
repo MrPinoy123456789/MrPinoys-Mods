@@ -165,7 +165,8 @@ public final class AdminPages {
         if (all.isEmpty()) body.add(BookDialogs.text(Text.get("admin.kingdoms.none")));
         for (Organization org : all) {
             OrgId id = org.id;
-            String label = org.name() + (org.adminKingdom ? Text.get("admin.kingdoms.admin_tag") : "");
+            String label = org.name() + (org.adminKingdom ? Text.get("admin.kingdoms.admin_tag")
+                    : org.raceOnly ? Text.get("admin.kingdoms.race_tag") : "");
             buttons.add(go(player, label, null, p -> kingdom(p, id, null)));
         }
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.kingdoms.title"), with(notice, body), buttons,

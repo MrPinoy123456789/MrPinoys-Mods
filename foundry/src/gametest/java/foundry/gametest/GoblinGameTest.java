@@ -1,0 +1,161 @@
+package foundry.gametest;
+
+import foundry.core.RaceTraits;
+import foundry.mc.RaceTraitsRuntime;
+import foundry.mc.WallScrabble;
+import java.util.List;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** The Goblins: the wall kick, Iron Gut and the Snaghook, each against a control that must not get the same. */
+public class GoblinGameTest {
+    private static ServerPlayer player(GameTestHelper helper, double x, double y, double z, boolean goblin) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        var at = helper.absoluteVec(new Vec3(x, y, z));
+        player.snapTo(at.x, at.y, at.z, 0f, 0f);
+        if (goblin) TestPerms.grant(player, "race:goblin");
+        return player;
+    }
+
+    private static ItemStack hook(int tier) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:goblin_snaghook_" + tier)));
+    }
+
+    /** A wall counts only within reach of the body, and a kick lifts by the trait's number and forgets the fall. */
+    @GameTest(maxTicks = 20)
+    public void aKickNeedsAWallAndLiftsTheGoblin(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 2.5, 3, 2.5, true);
+        helper.assertFalse(WallScrabble.byWall(goblin), "Open air counted as a wall");
+        for (int y = 2; y < 6; y++) helper.setBlock(new BlockPos(3, y, 2), Blocks.STONE);
+        helper.assertTrue(WallScrabble.byWall(goblin), "A wall beside the Goblin was not found");
+        goblin.setDeltaMovement(0.1, -0.5, 0);
+        goblin.fallDistance = 6;
+        RaceTraits.Scrabble s = RaceTraits.defaults().of("race:goblin").scrabble();
+        WallScrabble.kick(goblin, s);
+        Vec3 v = goblin.getDeltaMovement();
+        helper.assertTrue(v.y == s.lift() && v.x == 0.1, "The kick did not lift and keep the way: " + v);
+        helper.assertTrue(goblin.fallDistance == 0, "The kick kept the fall: " + goblin.fallDistance);
+        helper.succeed();
+    }
+
+    /** Food's harm is left out for a Goblin, its good effects are not, and anyone else is poisoned as usual. */
+    @GameTest(maxTicks = 60)
+    public void ironGutLeavesOutOnlyTheHarmOfFood(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        ServerPlayer control = player(helper, 3.5, 2, 1.5, false);
+        var meal = new ApplyStatusEffectsConsumeEffect(List.of(new MobEffectInstance(MobEffects.POISON, 200),
+                new MobEffectInstance(MobEffects.REGENERATION, 200)));
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(RaceTraitsRuntime.of(goblin.getUUID()).ironGut(), "The Goblin has no Iron Gut");
+            meal.apply(helper.getLevel(), new ItemStack(Items.ROTTEN_FLESH), goblin);
+            meal.apply(helper.getLevel(), new ItemStack(Items.ROTTEN_FLESH), control);
+            helper.assertFalse(goblin.hasEffect(MobEffects.POISON), "Food poisoned a Goblin");
+            helper.assertTrue(goblin.hasEffect(MobEffects.REGENERATION), "Iron Gut took the good effect too");
+            helper.assertTrue(control.hasEffect(MobEffects.POISON), "The control was not poisoned, so this proves nothing");
+            helper.succeed();
+        });
+    }
+
+    /** Thrown at a block the hook pulls its owner toward it. */
+    @GameTest(maxTicks = 60)
+    public void aSnagOnABlockPullsTheGoblinToIt(GameTestHelper helper) {
+        for (int y = 1; y < 6; y++) helper.setBlock(new BlockPos(1, y, 8), Blocks.STONE);
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
+        goblin.snapTo(goblin.getX(), goblin.getY(), goblin.getZ(), 0f, 0f);
+        var yaw = goblin.getLookAngle();
+        helper.runAfterDelay(25, () -> {
+            goblin.setDeltaMovement(Vec3.ZERO);
+            goblin.getMainHandItem().getItem().use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
+            helper.runAfterDelay(8, () -> {
+                double along = goblin.getDeltaMovement().dot(yaw);
+                helper.assertTrue(along > 0.3, "The hook did not pull: " + goblin.getDeltaMovement() + " along " + yaw);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Thrown at a body the hook hurts it and yanks it in, a player's blow that armour counts. */
+    @GameTest(maxTicks = 60)
+    public void aSnagOnABodyYanksItIn(GameTestHelper helper) {
+        // both on the floor, so the level hook meets the cow
+        ServerPlayer goblin = player(helper, 1.5, 0, 1.5, true);
+        goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
+        Cow cow = helper.spawnWithNoFreeWill(EntityTypes.COW, new Vec3(1.5, 0, 7.5));
+        float full = cow.getHealth();
+        helper.runAfterDelay(25, () -> {
+            cow.setDeltaMovement(Vec3.ZERO);
+            goblin.getMainHandItem().getItem().use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
+            helper.runAfterDelay(6, () -> {
+                helper.assertTrue(cow.getHealth() < full, "The hook did no damage: " + cow.getHealth());
+                Vec3 toward = goblin.position().subtract(cow.position()).normalize();
+                helper.assertTrue(cow.getDeltaMovement().dot(toward) > 0.1, "The cow was not yanked in: " + cow.getDeltaMovement());
+                helper.succeed();
+            });
+        });
+    }
+
+    /** The point of the hook: a flyer overhead is pulled down toward the Goblin, and a glide ends. */
+    @GameTest(maxTicks = 20)
+    public void theYankBringsAFlyerDownAndEndsItsGlide(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        ServerPlayer flyer = player(helper, 1.5, 8, 7.5, false);
+        flyer.startFallFlying();
+        helper.assertTrue(flyer.isFallFlying(), "The flyer never started gliding, so this proves nothing");
+        flyer.setDeltaMovement(0.5, 0.2, 1.0);
+        foundry.mc.Effects.yank(goblin, flyer, 0.75, 0.2);
+        Vec3 v = flyer.getDeltaMovement();
+        helper.assertFalse(flyer.isFallFlying(), "The glide did not end");
+        helper.assertTrue(v.y < 0, "The flyer was not pulled down: " + v);
+        helper.assertTrue(v.z < 0 && Math.abs(v.x) < 1e-6, "The flyer was not pulled at the Goblin, or kept its own way: " + v);
+        helper.succeed();
+    }
+
+    /** Pocket Sand blinds what stands by the burst, never another Goblin, and quickens the thrower. */
+    @GameTest(maxTicks = 60)
+    public void pocketSandBlindsEnemiesAndNeverAGoblin(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
+        ServerPlayer friend = player(helper, 0.5, 2, 4.5, true);
+        ServerPlayer enemy = player(helper, 2.5, 2, 4.5, false);
+        helper.runAfterDelay(25, () -> {
+            goblin.setShiftKeyDown(true);
+            goblin.getMainHandItem().getItem().use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
+            helper.runAfterDelay(8, () -> {
+                helper.assertTrue(enemy.hasEffect(MobEffects.BLINDNESS), "The sand missed the enemy");
+                helper.assertFalse(friend.hasEffect(MobEffects.BLINDNESS), "The sand blinded a Goblin");
+                helper.assertTrue(goblin.hasEffect(MobEffects.SPEED), "The thrower did not get away quicker");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** The race shows both its looks, the ears on the head. */
+    @GameTest(maxTicks = 40)
+    public void aGoblinShowsItsEarsAndSack(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(foundry.mc.WornDisplays.shownFor(goblin.getUUID()) == 2, "A Goblin should show the ears and the sack");
+            var head = foundry.mc.WornDisplays.headItemFor(goblin.getUUID());
+            helper.assertTrue(head != null && head.is(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:goblin_ears"))),
+                    "The ears are not on the head: " + head);
+            helper.succeed();
+        });
+    }
+}
