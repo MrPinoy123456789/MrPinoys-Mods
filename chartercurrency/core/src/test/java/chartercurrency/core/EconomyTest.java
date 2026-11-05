@@ -2128,6 +2128,24 @@ public final class EconomyTest {
         check("restock leaves a command listing under a starter key alone",
                 restocked.find("sand").orElseThrow().hasCommand());
 
+        boolean examplesSafe = true;
+        for (ShopEntry example : ShopStarter.rewardExamples().all()) {
+            examplesSafe &= example.isValid() && !example.enabled() && example.hasCommand() && !example.hasItem()
+                    && ShopCommand.problem(example.details().command(), roots).isEmpty()
+                    && example.details().hasDescription()
+                    && example.price().keySet().equals(java.util.Set.of(VALOR))
+                    && !example.details().command().contains("gold");
+        }
+        check("every reward example is disabled, Valor priced, described and passes the allow list", examplesSafe);
+        check("the ticket example is the one the brief set", ShopStarter.rewardExamples().find("fortune_ticket").orElseThrow()
+                .price().get(VALOR) == 20);
+        ShopCatalog withExamples = ShopStarter.catalog();
+        int added = ShopStarter.addRewardExamples(withExamples);
+        check("examples are added disabled, so nothing new is for sale",
+                added == ShopStarter.rewardExamples().size() && withExamples.available().size() == 105);
+        check("adding them twice changes nothing", ShopStarter.addRewardExamples(withExamples) == 0);
+        check("a restock does not bring them in", ShopStarter.restock(ShopStarter.catalog()).added() == 0);
+
         EconomyService e = fresh();
         e.set(ALEX, VALOR, 100);
         List<String> ran = new ArrayList<>();

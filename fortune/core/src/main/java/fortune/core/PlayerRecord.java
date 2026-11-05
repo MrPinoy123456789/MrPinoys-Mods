@@ -22,6 +22,8 @@ public final class PlayerRecord {
     public int totalClaims;
     /** The stake tier chosen last time ("none" or a tier id). Remembered, never charged until the lever is pulled. */
     public String stakeTier = "none";
+    /** Fortune Tickets held. Each is one extra pull once the day's spin is used. */
+    public int tickets;
 
     // ---- the calendar before the last claim, so an operator can give today's spin back ----
 
@@ -43,6 +45,8 @@ public final class PlayerRecord {
     public List<Settings.Extra> pendingExtras = new ArrayList<>();
     public boolean pendingKeepsake;
     public int pendingMilestone;
+    /** The pending spin was a ticket's: no payout command, so no Valor and no Renown. */
+    public boolean pendingNoValor;
 
     // ---- not built yet ----
 

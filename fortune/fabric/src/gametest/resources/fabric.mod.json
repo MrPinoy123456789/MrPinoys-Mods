@@ -9,7 +9,8 @@
   "entrypoints": {
     "fabric-gametest": [
       "fortune.gametest.FortuneGameTest",
-      "fortune.gametest.MachineBlockGameTest"
+      "fortune.gametest.MachineBlockGameTest",
+      "fortune.gametest.FortuneTicketGameTest"
     ]
   },
   "depends": {

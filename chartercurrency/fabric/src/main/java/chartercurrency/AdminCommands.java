@@ -91,6 +91,7 @@ public final class AdminCommands {
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop list", "List all shop entries"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop reload", "Reload shop.json"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop restock", "Add the starter stock; reprice untouched starter entries"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop examples", "Add the Valor reward examples, all disabled"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop add <key> <item> <qty> <price> <currency>", "Add a shop entry"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop remove <key>", "Remove a shop entry"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop setprice <key> <price> <currency>", "Set an entry's price"), false);
@@ -118,6 +119,7 @@ public final class AdminCommands {
                         .then(Commands.literal("list").executes(this::shopList))
                         .then(Commands.literal("reload").executes(this::shopReload))
                         .then(Commands.literal("restock").executes(this::shopRestock))
+                        .then(Commands.literal("examples").executes(this::shopExamples))
                         .then(Commands.literal("remove")
                                 .then(entryArg().executes(this::shopRemove)))
                         .then(Commands.literal("enable")
@@ -320,6 +322,15 @@ public final class AdminCommands {
         ctx.getSource().sendSuccess(() -> Messages.good(
                 "Reloaded shop.json (" + catalog.size() + " entries)."), true);
         log.admin(ctx.getSource().getTextName() + " reloaded the shop config");
+        return 1;
+    }
+
+    private int shopExamples(CommandContext<CommandSourceStack> ctx) {
+        int added = ShopStarter.addRewardExamples(catalog);
+        if (added > 0) shopConfig.save(catalog);
+        ctx.getSource().sendSuccess(() -> Messages.good("Added " + added + " Valor reward examples, all disabled. "
+                + "Set a price, then /chartercurrency shop enable <key>."), true);
+        log.admin(ctx.getSource().getTextName() + " added " + added + " shop reward examples");
         return 1;
     }
 

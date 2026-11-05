@@ -62,7 +62,7 @@ public final class Machine {
     /** The table a plan rolls on, floored. */
     public Paytable tableFor(Claims.Plan plan) {
         Paytable base = switch (plan.kind()) {
-            case NORMAL -> normal;
+            case NORMAL, TICKET -> normal;
             case GOLDEN -> golden;
             case WELCOME_BACK -> welcomeBack;
         };
@@ -76,7 +76,10 @@ public final class Machine {
     public Spin decide(Claims.Plan plan, Settings.StakeTier chargedStake, RandomGenerator random) {
         Roller.Outcome outcome = roller.roll(tableFor(plan), random);
         int bonus = chargedStake == null ? 0 : chargedStake.bonusPercent;
-        return new Spin(plan, outcome, chargedStake, Stake.reward(outcome.row(), bonus, settings));
+        Stake.Reward reward = Stake.reward(outcome.row(), bonus, settings);
+        // A ticket pays items only. Valor back would let a ticket bought with Valor buy the next one.
+        if (plan.kind() == Claims.Kind.TICKET) reward = new Stake.Reward(0, reward.extras());
+        return new Spin(plan, outcome, chargedStake, reward);
     }
 
     /** Today's plan for a player, or empty when today's spin is used. */

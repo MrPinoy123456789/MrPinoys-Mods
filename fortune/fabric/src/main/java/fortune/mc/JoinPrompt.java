@@ -49,7 +49,8 @@ final class JoinPrompt {
     /** Sends the prompt now. Package private for the gametests. */
     void send(ServerPlayer player) {
         if (!service.canSpinToday(player.getUUID())) {
-            player.sendSystemMessage(Messages.plain("Fantasy's Fortune: next spin in " + service.nextSpinIn() + "."));
+            player.sendSystemMessage(Messages.plain("Fantasy's Fortune: next spin in " + service.nextSpinIn() + "."
+                    + (service.canPull(player.getUUID()) ? " You hold a Fortune Ticket: /spin" : "")));
             return;
         }
         Reveal.sound(player, SoundEvents.NOTE_BLOCK_CHIME, 0.4f, 1.0f);

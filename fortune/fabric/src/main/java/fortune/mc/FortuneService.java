@@ -114,6 +114,24 @@ public final class FortuneService {
         return !store.player(player).claimedOn(today());
     }
 
+    /** True when a pull would spin: today's own, or a ticket's once that is used. */
+    public boolean canPull(UUID player) {
+        return canSpinToday(player) || store.player(player).tickets > 0;
+    }
+
+    /** Adds Fortune Tickets. False, with nothing given, when the record could not be saved. */
+    public boolean giveTickets(UUID player, String name, int count) {
+        if (count <= 0 || store.broken() != null) return false;
+        PlayerRecord record = store.player(player);
+        if (name != null && !name.isBlank()) record.name = name;
+        record.tickets += count;
+        if (!store.savePlayers()) {
+            record.tickets -= count;
+            return false;
+        }
+        return true;
+    }
+
     public String nextSpinIn() {
         return Calendar.countdown(Calendar.millisToNextDay(now(), settings().rolloverHourUtc));
     }
@@ -166,10 +184,13 @@ public final class FortuneService {
     public void openFor(ServerPlayer player, BlockPos at) {
         if ("form".equalsIgnoreCase(settings().bedrockMode) && Bedrock.isBedrock(player.getUUID())) {
             UUID id = player.getUUID();
-            String content = canSpinToday(id) ? "Pull the lever?" : "Today's spin is used. Next spin in " + nextSpinIn() + ".";
+            int tickets = record(id).tickets;
+            String content = canSpinToday(id) ? "Pull the lever?"
+                    : tickets > 0 ? "Today's spin is used. Pull with a Fortune Ticket? It pays items, never Valor. You hold " + tickets + "."
+                    : "Today's spin is used. Next spin in " + nextSpinIn() + ".";
             boolean sent = Bedrock.modal(server, id, "Fantasy's Fortune", content, "Pull", "Later", button -> {
                 ServerPlayer again = server.getPlayerList().getPlayer(id);
-                if (button != 0 || again == null || !canSpinToday(id)) return;
+                if (button != 0 || again == null || !canPull(id)) return;
                 switch (pull(again, at)) {
                     case Pull.Refused refused -> again.sendSystemMessage(Messages.bad(refused.message()));
                     case Pull.Spun spun -> {
@@ -177,7 +198,8 @@ public final class FortuneService {
                         StringBuilder reels = new StringBuilder();
                         for (int s : payline) reels.append(reels.isEmpty() ? "" : ", ").append(settings().symbols.get(s).name);
                         Bedrock.modal(server, id, "Fantasy's Fortune", reels + "\n\n" + resultName(spun.spin()) + "\n"
-                                + Reveal.payoutText(this, spun.spin().reward()), "OK", "Close", b -> { });
+                                + Reveal.payoutText(this, spun.spin().reward(), spun.spin().plan().kind() == Claims.Kind.TICKET),
+                                "OK", "Close", b -> { });
                         Reveal.show(this, again, spun, at);
                     }
                 }
@@ -205,7 +227,9 @@ public final class FortuneService {
         record.name = player.getPlainTextName();
         long today = today();
         Optional<Claims.Plan> plan = machine.plan(record, today);
+        if (plan.isEmpty()) plan = Claims.ticketPlan(record, today);
         if (plan.isEmpty()) return new Pull.Refused("Today's spin is used. Next spin in " + nextSpinIn() + ".");
+        boolean ticket = plan.get().kind() == Claims.Kind.TICKET;
         // An earlier reward still pending (an operator reset mid spin) is paid before this spin replaces it.
         deliver(player);
         if (record.totalClaims == 0 && settings.firstSpinMinutes > 0) {
@@ -227,7 +251,9 @@ public final class FortuneService {
         Machine.Spin spin = machine.decide(plan.get(), stake, random);
         int[] payline = spin.outcome().payline();
         String headline = settings.symbols.get(spin.outcome().headline(settings.symbols)).id;
-        int milestone = Claims.apply(record, plan.get(), headline, settings);
+        int milestone = 0;
+        if (ticket) record.tickets--;
+        else milestone = Claims.apply(record, plan.get(), headline, settings);
 
         record.lastLine = spin.outcome().line().name();
         record.lastPayline = new ArrayList<>();
@@ -240,9 +266,12 @@ public final class FortuneService {
         for (Settings.Extra e : spin.reward().extras()) record.pendingExtras.add(new Settings.Extra(e.item, e.count));
         record.pendingKeepsake = spin.outcome().row().jackpot();
         record.pendingMilestone = milestone;
+        record.pendingNoValor = ticket;
         if (spin.outcome().line().isTriple()) {
+            // The Annals rank wins by level. A ticket pays level 0, but a win is a win.
+            int annalsLevel = ticket ? spin.outcome().row().level() : spin.reward().level();
             store.setAnnals(Annals.add(store.annals(),
-                    new Annals.Win(record.name, machine.resultName(spin.outcome()), spin.reward().level(), today), today));
+                    new Annals.Win(record.name, machine.resultName(spin.outcome()), annalsLevel, today), today));
         }
         if (!store.savePlayers()) {
             FortuneMod.LOG.error("A spin for {} could not be saved; it is still paid at the reveal", record.name);
@@ -359,6 +388,7 @@ public final class FortuneService {
         line.put("stake", stake == null ? "none" : stake.id);
         line.put("stakeSovereigns", stake == null ? 0 : stake.sovereigns);
         line.put("stakeReason", stake == null ? "" : "fortune_stake");
+        if (spin.plan().kind() == Claims.Kind.TICKET) line.put("ticket", true);
         if (at != null) line.put("machine", at.getX() + "," + at.getY() + "," + at.getZ());
         return line;
     }

@@ -3,6 +3,7 @@ package fortune.mc;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -70,6 +71,15 @@ final class FortuneCommands {
                                                 ctx.getSource().getServer().getPlayerList().getPlayers().stream()
                                                         .map(ServerPlayer::getPlainTextName), b))
                                         .executes(FortuneCommands::reset)))
+                        .then(Commands.literal("ticket")
+                                .then(Commands.literal("give")
+                                        .then(Commands.argument("player", StringArgumentType.word())
+                                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
+                                                        ctx.getSource().getServer().getPlayerList().getPlayers().stream()
+                                                                .map(ServerPlayer::getPlainTextName), b))
+                                                .executes(ctx -> ticketGive(ctx, 1))
+                                                .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+                                                        .executes(ctx -> ticketGive(ctx, IntegerArgumentType.getInteger(ctx, "count")))))))
                         .then(Commands.literal("stats").executes(FortuneCommands::stats))
                         .then(Commands.literal("reload").executes(FortuneCommands::reload))));
     }
@@ -105,6 +115,7 @@ final class FortuneCommands {
         source.sendSuccess(() -> Messages.info("Fantasy's Fortune"), false);
         source.sendSuccess(() -> Messages.plain("/spin or /daily: open the machine, one pull a day"), false);
         source.sendSuccess(() -> Messages.plain("/fortune odds: the paytable"), false);
+        source.sendSuccess(() -> Messages.plain("A Fortune Ticket is one more pull after today's. It pays items, never Valor."), false);
         return 1;
     }
 
@@ -218,6 +229,45 @@ final class FortuneCommands {
         }
         ctx.getSource().sendSuccess(() -> Messages.good("Gave " + name + " today's spin back. What they won stays theirs."), true);
         if (online != null) online.sendSystemMessage(Messages.info("Fantasy's Fortune: an operator gave you today's spin back. /spin"));
+        return 1;
+    }
+
+    /**
+     * Gives Fortune Tickets. Run as the console by a shop listing, whose refund hangs on the
+     * result: 0 for any refusal, and never a player the server has not seen.
+     */
+    private static int ticketGive(CommandContext<CommandSourceStack> ctx, int count) {
+        FortuneService service = service(ctx);
+        if (service == null) return 0;
+        String typed = StringArgumentType.getString(ctx, "player");
+        var players = ctx.getSource().getServer().getPlayerList();
+        ServerPlayer online = players.getPlayer(typed);
+        UUID id = online != null ? online.getUUID() : null;
+        if (id == null) {
+            try {
+                id = UUID.fromString(typed);
+                online = players.getPlayer(id);
+                if (online == null && !service.store().allPlayers().containsKey(id.toString())) id = null;
+            } catch (IllegalArgumentException e) {
+                for (Map.Entry<String, PlayerRecord> e2 : service.store().allPlayers().entrySet()) {
+                    if (e2.getValue().name.equalsIgnoreCase(typed)) id = UUID.fromString(e2.getKey());
+                }
+            }
+        }
+        if (id == null) {
+            ctx.getSource().sendFailure(Messages.bad("No Fortune record for " + typed + "."));
+            return 0;
+        }
+        if (!service.giveTickets(id, online == null ? null : online.getPlainTextName(), count)) {
+            ctx.getSource().sendFailure(Messages.bad("The ticket could not be saved, so none was given."));
+            return 0;
+        }
+        String given = count == 1 ? "a Fortune Ticket" : count + " Fortune Tickets";
+        ctx.getSource().sendSuccess(() -> Messages.good("Gave " + typed + " " + given + "."), true);
+        if (online != null) {
+            online.sendSystemMessage(Messages.info("Fantasy's Fortune: you hold " + given
+                    + ". Once today's spin is used, the machine takes one for another pull. It pays items, never Valor. /spin"));
+        }
         return 1;
     }
 

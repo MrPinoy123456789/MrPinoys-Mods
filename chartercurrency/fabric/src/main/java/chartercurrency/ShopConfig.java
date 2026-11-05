@@ -334,7 +334,9 @@ public final class ShopConfig {
      * {@code /chartercurrency shop restock}.
      */
     private void writeDefaults() {
-        save(ShopStarter.catalog());
+        ShopCatalog starter = ShopStarter.catalog();
+        ShopStarter.addRewardExamples(starter);
+        save(starter);
         CharterCurrencyMod.LOG.info("Wrote a starter shop.json; edit it to set your own prices");
     }
 }

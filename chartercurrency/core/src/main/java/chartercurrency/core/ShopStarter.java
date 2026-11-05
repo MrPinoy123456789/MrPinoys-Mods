@@ -30,6 +30,8 @@ public final class ShopStarter {
     public static final String BOOKS = "Enchanted Books";
     public static final String HONOURS = "Honours";
     public static final String GOLD = "Gold";
+    public static final String FORTUNE = "Fortune";
+    public static final String KINGDOM = "Kingdom";
 
     private static final Currency COIN = CurrencyRegistry.COIN;
     private static final Currency VALOR = CurrencyRegistry.VALOR;
@@ -41,6 +43,40 @@ public final class ShopStarter {
     public static final long GOLD_INGOT_MARKS = (long) Mint.COINS_PER_STRIKE * 64;
 
     private ShopStarter() {}
+
+    /**
+     * Valor rewards a server may turn on, every one disabled. They stand apart from
+     * {@link #catalog} so a restock never brings them in. A fresh {@code shop.json} carries
+     * them; an existing one gets them with {@code /chartercurrency shop examples}. Prices
+     * are the owner's to set before any of them goes on sale.
+     */
+    public static ShopCatalog rewardExamples() {
+        ShopCatalog c = new ShopCatalog();
+        c.put(reward("fortune_ticket", "Fortune Ticket", "minecraft:paper", FORTUNE, 20,
+                "fortune admin ticket give %uuid%",
+                "One more pull after today's spin. It pays items, never Valor.", 1));
+        c.put(reward("pledge_100", "Pledge to your Kingdom", "minecraft:white_banner", KINGDOM, 100,
+                "valor admin pledge %uuid% 100",
+                "Turns 100 Valor into 100 Renown for your kingdom.", 0));
+        return c;
+    }
+
+    /** Add the examples a live catalog lacks, disabled. Returns how many were added. */
+    public static int addRewardExamples(ShopCatalog live) {
+        int added = 0;
+        for (ShopEntry example : rewardExamples().all()) {
+            if (live.find(example.key()).isPresent()) continue;
+            live.put(example);
+            added++;
+        }
+        return added;
+    }
+
+    private static ShopEntry reward(String key, String name, String icon, String category, long valor,
+                                    String command, String description, int perDay) {
+        return ShopEntry.command(key, java.util.Map.of(VALOR, valor), category, false,
+                new ShopEntry.Details(command, description, name, icon, perDay, 0));
+    }
 
     /** The current starter catalog. */
     public static ShopCatalog catalog() {

@@ -24,8 +24,11 @@ final class Payout {
 
     static void pay(FortuneService service, ServerPlayer player, PlayerRecord record) {
         Settings settings = service.settings();
-        int paid = runCommand(service.server(), settings.payoutCommand, player, record, null);
-        service.noteEarnResult(paid, settings.payoutCommand);
+        // No command at all on a ticket's spin: the Valor and the Renown both come through it.
+        if (!record.pendingNoValor) {
+            int paid = runCommand(service.server(), settings.payoutCommand, player, record, null);
+            service.noteEarnResult(paid, settings.payoutCommand);
+        }
         for (Settings.Extra extra : record.pendingExtras) give(player, ItemIds.stack(extra.item, extra.count));
         if (record.pendingKeepsake) {
             give(player, ItemIds.keepsake(settings.jackpotKeepsake.item, settings.jackpotKeepsake.name,
@@ -43,6 +46,7 @@ final class Payout {
         record.pendingExtras = new ArrayList<>();
         record.pendingKeepsake = false;
         record.pendingMilestone = 0;
+        record.pendingNoValor = false;
     }
 
     /**
