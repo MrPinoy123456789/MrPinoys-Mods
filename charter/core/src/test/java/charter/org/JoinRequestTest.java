@@ -33,6 +33,8 @@ public final class JoinRequestTest {
         onlyThoseWithThePowerAdmit();
         oneRequestAtATime();
         anInviteAcceptedClearsTheRequest();
+        everyRouteIntoAKingdomClearsTheRequest();
+        anOperatorCanRejectARequest();
     }
 
     private static OrgId world(Fixture f) {
@@ -103,5 +105,55 @@ public final class JoinRequestTest {
         check("6: accepted", f.as(DEE, new AcceptInvite(DEE, org)).done());
         check("6: the request went with it", f.state.joinRequest(org, DEE).isEmpty());
         eq("6: a later admit is refused", OrgReasons.NO_REQUEST.key(), f.as(KRIS, new Admit(org, DEE)).reasonKey());
+    }
+
+    static void everyRouteIntoAKingdomClearsTheRequest() {
+        // An operator adds the player straight in (the live bug: the request stayed behind).
+        Fixture f = new Fixture();
+        OrgId org = world(f);
+        f.as(DEE, new Apply(DEE, org));
+        check("7: an operator adds Dee", f.admin(new charter.org.actions.AddMember(org, DEE)).done());
+        check("7: AddMember cleared the request", f.state.joinRequestOf(DEE).isEmpty());
+
+        // Joining a different kingdom than the one asked.
+        Fixture g = new Fixture();
+        OrgId ashfall = world(g);
+        PlayerId lee = player("Lee");
+        g.found("Brightwater", Preset.LORDSHIP, lee, player("Max"));
+        OrgId bright = g.state.orgNamed("Brightwater").orElseThrow().id;
+        g.as(DEE, new Apply(DEE, ashfall));
+        g.admin(new charter.org.actions.AddMember(bright, DEE));
+        check("7: joining another kingdom clears the request too", g.state.joinRequestOf(DEE).isEmpty());
+
+        // Signing on as a mercenary.
+        Fixture h = new Fixture();
+        OrgId hOrg = world(h);
+        h.as(DEE, new Apply(DEE, hOrg));
+        check("7: Dee signs on as a mercenary", h.as(DEE, new charter.org.actions.ChooseMercenaryRace(DEE, hOrg)).done());
+        check("7: the mercenary has no request", h.state.joinRequestOf(DEE).isEmpty());
+
+        // The raw state join, which appointments and founding use.
+        Fixture i = new Fixture();
+        OrgId iOrg = world(i);
+        i.as(DEE, new Apply(DEE, iOrg));
+        i.state.join(DEE, iOrg, i.clock.now());
+        check("7: State.join clears the request", i.state.joinRequestOf(DEE).isEmpty());
+
+        // A kingdom that dissolves takes its requests.
+        Fixture j = new Fixture();
+        OrgId jOrg = world(j);
+        j.as(DEE, new Apply(DEE, jOrg));
+        j.state.setStatus(jOrg, OrgStatus.DISSOLVED);
+        check("7: a dissolved kingdom keeps no requests", j.state.joinRequestOf(DEE).isEmpty());
+    }
+
+    static void anOperatorCanRejectARequest() {
+        Fixture f = new Fixture();
+        OrgId org = world(f);
+        f.as(DEE, new Apply(DEE, org));
+        check("8: an operator rejects", f.admin(new Reject(org, DEE)).done());
+        check("8: the request is gone", f.state.joinRequestOf(DEE).isEmpty());
+        check("8: nobody joined", !f.state.isMember(DEE, org));
+        eq("8: a second reject finds nothing", OrgReasons.NO_REQUEST.key(), f.admin(new Reject(org, DEE)).reasonKey());
     }
 }

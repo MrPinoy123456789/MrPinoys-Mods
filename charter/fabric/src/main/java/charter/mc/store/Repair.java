@@ -38,6 +38,22 @@ public final class Repair {
         votes(state, repairs);
         claims(state, knobs, repairs);
         siege(state, repairs);
+        requests(state, knobs, repairs);
+    }
+
+    /**
+     * A join request of a player who already belongs to the kingdom it names, or that has waited longer than joinRequestDays, is
+     * dropped. The Joined event used to leave requests behind when a Lord added the player by another route.
+     */
+    private static void requests(CharterState state, Knobs knobs, Repairs repairs) {
+        long limit = repairs.now() - charter.time.Durations.days(knobs.joinRequestDays);
+        for (charter.org.JoinRequest request : List.copyOf(state.joinRequests())) {
+            String why = state.isMember(request.player(), request.org()) ? "the player already belongs to that kingdom"
+                    : request.at() < limit ? "it waited longer than joinRequestDays" : null;
+            if (why == null) continue;
+            state.removeJoinRequest(request.org(), request.player());
+            repairs.note("request_dropped", "a request of " + request.player() + " to join " + request.org() + ": " + why);
+        }
     }
 
     /** An organization saved before seats gets its decision makers office (S1). */

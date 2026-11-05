@@ -54,6 +54,8 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
         var record = ctx.state.player(player);
         record.race = kingdom;
         record.noRace = false;
+        // A player who signs on as a mercenary is no longer waiting on a kingdom.
+        ctx.state.removeJoinRequestsOf(player);
         return List.of();
     }
 }
