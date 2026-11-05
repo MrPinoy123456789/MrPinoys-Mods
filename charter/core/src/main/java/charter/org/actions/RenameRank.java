@@ -35,6 +35,10 @@ public record RenameRank(OrgId kingdom, String rank, String name) implements Act
         if (clean.isEmpty()) return Outcome.refuse(Ranks.BAD_NAME);
         if (clean.get().equals(found.get().name())) return Outcome.refuse(Ranks.UNCHANGED);
         if (ctx.state.ranks.nameTaken(kingdom, clean.get(), rank)) return Outcome.refuse(Ranks.NAME_TAKEN);
+        // The top rank is the name every untitled seat holder shows; it may not match a title a seat holder carries.
+        if (rank.equals(Ranks.TOP) && ctx.state.ranks.titleTaken(ctx.state, kingdom, clean.get(), null)) {
+            return Outcome.refuse(Ranks.TITLE_HELD);
+        }
         return Outcome.OK;
     }
 

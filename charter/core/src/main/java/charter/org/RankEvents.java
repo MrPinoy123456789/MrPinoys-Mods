@@ -41,4 +41,12 @@ public final class RankEvents {
 
     public record RankPowerTaken(long at, OrgId org, String rank, String name, Power power) implements HistoryEvent {
     }
+
+    /** A seat holder took a title of their own; {@code from} is the name they showed before (a title, or the top rank's). */
+    public record TitleTaken(long at, OrgId org, PlayerId player, String title, String from) implements HistoryEvent {
+    }
+
+    /** A seat holder set their title aside and shows the top rank's name, {@code rank}, again. */
+    public record TitleCleared(long at, OrgId org, PlayerId player, String from, String rank) implements HistoryEvent {
+    }
 }

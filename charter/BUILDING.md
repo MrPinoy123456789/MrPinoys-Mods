@@ -16,6 +16,18 @@ Each suite prints its count. The gametest names are in
 `fabric/build/gametest-report.xml`; the vanilla `minecraft:always_pass` test is
 always one of them, so our count is the total minus one.
 
+The gametest server's heap is 3G, and a whole build peaks at about 4 GB of commit
+memory. On a machine short of memory, lower it for one run with a Gradle property:
+
+```
+./gradlew build -PgametestHeap=2500m
+```
+
+Without the property the heap stays 3G. 2500m passes the whole suite (255 gametests,
+2026-11-05). 2000m and 1500m do not: the run does not fail quickly, it stops logging at
+the last batch of tests with one core pinned by the garbage collector, and 1500m ran
+over an hour without finishing. If a run goes quiet for several minutes, stop it and use a larger heap.
+
 ## The rules model (`core`)
 
 - **Every consequential change is an `Action`** run by `ActionEngine.run(actor,

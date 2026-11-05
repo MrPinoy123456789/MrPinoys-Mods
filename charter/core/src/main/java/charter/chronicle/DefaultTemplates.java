@@ -216,6 +216,10 @@ public final class DefaultTemplates {
                 "The {name} of {org} may now {power}.", QUIET);
         t.put("RankEvents.RankPowerTaken", "On {when}, {org} took from the rank of {name} the power to {power}.",
                 "The {name} of {org} may no longer {power}.", QUIET);
+        t.put("RankEvents.TitleTaken", "On {when}, {player}, who was {from} of {org}, took the title of {title}.",
+                "{player} is now {title} of {org}.", KINGDOM);
+        t.put("RankEvents.TitleCleared", "On {when}, {player} of {org} set aside the title of {from} and is {rank} again.",
+                "{player} of {org} is {rank} again.", KINGDOM);
 
         // ---- milestones (MilestoneEvents): the realm's news whoever caused them ----
         t.put("MilestoneEvents.MembersReached", "On {when}, {org} counted {count} members.",

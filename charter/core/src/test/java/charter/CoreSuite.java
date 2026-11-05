@@ -24,6 +24,7 @@ public final class CoreSuite {
         charter.org.MercenaryTest.run();
         charter.org.AddMemberTest.run();
         charter.org.RankTest.run();
+        charter.org.SeatTitleTest.run();
         charter.land.MoveKeepTest.run();
         charter.gov.GovernanceLockTest.run();
         charter.org.FoundKeepTest.run();

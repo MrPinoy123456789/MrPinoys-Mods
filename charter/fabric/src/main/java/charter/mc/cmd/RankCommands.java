@@ -18,6 +18,7 @@ import charter.org.actions.MoveRank;
 import charter.org.actions.RemoveRank;
 import charter.org.actions.RenameRank;
 import charter.org.actions.SetRankPower;
+import charter.org.actions.SetSeatTitle;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -111,6 +112,12 @@ public final class RankCommands {
                                                     k -> Text.get("rank.cmd.given", "player", rt().describe.player(who.get()),
                                                             "rank", rt().state.ranks.find(k, rankArg(c)).map(Ranks.Rank::name).orElse(rankArg(c))));
                                         }))))
+                .then(Commands.literal("lordtitle")
+                        .then(Commands.argument("player", StringArgumentType.string())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                .executes(c -> title(c, where, admin, ""))
+                                .then(Commands.argument("title", StringArgumentType.greedyString())
+                                        .executes(c -> title(c, where, admin, str(c, "title"))))))
                 .then(Commands.literal("power")
                         .then(Commands.argument("rank", StringArgumentType.string()).suggests(ranks)
                                 .then(Commands.argument("power", StringArgumentType.word()).suggests(powers)
@@ -207,6 +214,17 @@ public final class RankCommands {
         return 1;
     }
 
+    /** Sets a Lord's own title, or clears it back to the top rank's name when {@code title} is blank. */
+    private static int title(CommandContext<CommandSourceStack> c, Where where, boolean admin, String title) throws CommandSyntaxException {
+        if (!CharterServer.running()) return fail(c, Text.get("book.not_running"));
+        Optional<PlayerId> who = player(c);
+        if (who.isEmpty()) return fail(c, Text.get("land.admin.no_player", "name", str(c, "player")));
+        String name = rt().describe.player(who.get());
+        return act(c, where, admin, k -> new SetSeatTitle(k, who.get(), title), k -> title.isBlank()
+                ? Text.get("rank.cmd.title_cleared", "player", name, "rank", rt().state.ranks.ladder(k).get(0).name())
+                : Text.get("rank.cmd.title_set", "player", name, "title", Ranks.clean(title).orElse(title)));
+    }
+
     private static int power(CommandContext<CommandSourceStack> c, Where where, boolean admin, boolean on) throws CommandSyntaxException {
         Power power;
         try {
@@ -231,7 +249,7 @@ public final class RankCommands {
         c.getSource().sendSuccess(() -> Chat.header(Text.get("rank.cmd.head", "kingdom", rt.describe.org(k))), false);
         int place = 1;
         for (Ranks.Rank rank : rt.state.ranks.ladder(k)) {
-            List<String> who = rt.state.ranks.holders(rt.state, k, rank.id()).stream().map(rt.describe::player).toList();
+            List<String> who = rt.state.ranks.holders(rt.state, k, rank.id()).stream().map(p -> charter.mc.book.RankPages.holderName(rt, p)).toList();
             String powers = charter.mc.book.RankPages.powersLine(k, rank.id());
             String line = Text.get("rank.cmd.line", "n", place++, "rank", rank.name(), "id", rank.id(),
                     "who", who.isEmpty() ? Text.get("book.ranks.nobody") : String.join(", ", who), "powers", powers);

@@ -2,6 +2,7 @@ package charter.org;
 
 import charter.engine.Reason;
 import charter.gov.Deciders;
+import charter.gov.Office;
 import charter.grant.Grant;
 import charter.grant.Holder;
 import charter.grant.Power;
@@ -30,6 +31,11 @@ import java.util.Set;
  *
  * <p>A kingdom whose ladder was never edited has the default ladder (Lord, Commoner) without anything being stored,
  * so an old save needs no migration and nothing changes for players until a Lord edits ranks ({@link #edited}).
+ *
+ * <p>Each holder of a seat in the decision office may also carry a title of their own ({@link #title}), so one of two
+ * Lords reads King and the other Queen while both hold the one shared top rank. A title is a name and nothing more: it
+ * carries no powers, does not change who rules, and counts only while its holder sits in that office. No two seat
+ * holders of one kingdom show the same title, and none shows the top rank's own name as a title.
  *
  * <p>A rank's powers are ordinary grants to {@link Holder.OfRank}, made by {@code SetRankPower}: the resolver walks
  * them like any other grant, live, so a rank never carries more than the Lord could pass on, and revoking the Lord's
@@ -72,6 +78,13 @@ public final class Ranks {
     public static final Reason NOT_LORD = new Reason("rank_not_lord", "Only the Lord sets what a rank may do.");
     public static final Reason POWERED = new Reason("rank_powered", "Only the Lord gives or takes away a rank that carries powers.");
     public static final Reason UNCHANGED = new Reason("rank_unchanged", "Nothing would change.");
+    public static final Reason TITLE_NOT_SEATED = new Reason("rank_title_not_seated",
+            "Only a Lord, or a member of the ruling council, carries a title of their own.");
+    public static final Reason TITLE_TAKEN = new Reason("rank_title_taken", "Another Lord of this kingdom already carries that title.");
+    public static final Reason TITLE_OTHERS = new Reason("rank_title_others",
+            "Only a Lord who may manage ranks sets another Lord's title. You may always set your own.");
+    public static final Reason TITLE_HELD = new Reason("rank_title_held",
+            "A Lord of this kingdom carries that as their own title. Pick another name for the top rank.");
 
     /** One rank of a ladder. The id never changes; the name is what players see. */
     public record Rank(String id, String name) {
@@ -88,8 +101,13 @@ public final class Ranks {
     public record Held(OrgId kingdom, String rank) {
     }
 
+    /** A seat holder's own title, in the kingdom they set it in. It counts only while they sit in its decision office. */
+    public record Title(OrgId kingdom, String name) {
+    }
+
     private final Map<OrgId, Ladder> ladders = new LinkedHashMap<>();
     private final Map<PlayerId, Held> held = new LinkedHashMap<>();
+    private final Map<PlayerId, Title> titles = new LinkedHashMap<>();
 
     /** The ladder every kingdom starts with. */
     public static List<Rank> defaults() {
@@ -153,6 +171,61 @@ public final class Ranks {
         return Optional.of(ranks.get(ranks.size() - 1));
     }
 
+    /**
+     * The rank as players see it on this player: their rank, except that a seat holder with a title of their own shows
+     * that title in place of the top rank's name. The id stays the top rank's, so nothing that decides by id changes.
+     */
+    public Optional<Rank> shown(CharterState state, PlayerId player) {
+        Optional<Rank> rank = rankOf(state, player);
+        if (rank.isEmpty() || !rank.get().id().equals(TOP)) return rank;
+        return title(state, player).map(t -> new Rank(TOP, t)).or(() -> rank);
+    }
+
+    /** The title this player carries now: only while they sit in their kingdom's decision office. */
+    public Optional<String> title(CharterState state, PlayerId player) {
+        Optional<OrgId> kingdom = kingdomOf(state, player);
+        if (kingdom.isEmpty()) return Optional.empty();
+        return Optional.ofNullable(titles(state, kingdom.get()).get(player));
+    }
+
+    /**
+     * Every title the kingdom's seat holders carry now, in seating order. A stored title counts only for a player who
+     * sits in the office and belongs to that kingdom, never when it is the top rank's own name, and never twice: if
+     * two holders stored the same title (one was away from the seat when the other took it), the earlier seat keeps it.
+     */
+    public Map<PlayerId, String> titles(CharterState state, OrgId kingdom) {
+        Map<PlayerId, String> out = new LinkedHashMap<>();
+        if (titles.isEmpty()) return out;
+        Optional<Office> office = Deciders.of(state, kingdom);
+        if (office.isEmpty()) return out;
+        Set<String> seen = new LinkedHashSet<>();
+        seen.add(ladder(kingdom).get(0).name().toLowerCase(Locale.ROOT));
+        for (Office.Seat seat : office.get().holders()) {
+            Title t = titles.get(seat.player());
+            if (t == null || !t.kingdom().equals(kingdom)) continue;
+            if (!kingdomOf(state, seat.player()).map(kingdom::equals).orElse(false)) continue;
+            if (seen.add(t.name().toLowerCase(Locale.ROOT))) out.put(seat.player(), t.name());
+        }
+        return out;
+    }
+
+    /** True when a seat holder of the kingdom other than {@code except} carries this title now, in any case. */
+    public boolean titleTaken(CharterState state, OrgId kingdom, String name, PlayerId except) {
+        for (Map.Entry<PlayerId, String> e : titles(state, kingdom).entrySet()) {
+            if (!e.getKey().equals(except) && e.getValue().equalsIgnoreCase(name)) return true;
+        }
+        return false;
+    }
+
+    /** Which seat the player holds in the kingdom's decision office, 1 for the first; 0 when they hold none. */
+    public static int seatNumber(CharterState state, PlayerId player, OrgId kingdom) {
+        Optional<Office> office = Deciders.of(state, kingdom);
+        if (office.isEmpty()) return 0;
+        List<Office.Seat> seats = office.get().holders();
+        for (int i = 0; i < seats.size(); i++) if (seats.get(i).player().equals(player)) return i + 1;
+        return 0;
+    }
+
     /** Every member of the kingdom (its sub-factions too) who holds this rank now, in joining order. */
     public List<PlayerId> holders(CharterState state, OrgId kingdom, String rankId) {
         List<PlayerId> out = new ArrayList<>();
@@ -208,9 +281,21 @@ public final class Ranks {
         return Optional.ofNullable(held.get(player));
     }
 
-    /** Drops what the player was given: they hold the default rank wherever they go next. */
+    /** Drops what the player was given and their own title: they hold the default rank wherever they go next. */
     public void forget(PlayerId player) {
         held.remove(player);
+        titles.remove(player);
+    }
+
+    /** Stores or clears (null) a seat holder's own title. The title action checks it first. */
+    public void setTitle(PlayerId player, OrgId kingdom, String name) {
+        if (name == null) titles.remove(player);
+        else titles.put(player, new Title(kingdom, name));
+    }
+
+    /** The title the player stored, if any, whether or not it counts now. */
+    public Optional<Title> storedTitle(PlayerId player) {
+        return Optional.ofNullable(titles.get(player));
     }
 
     /** Everyone given this rank goes back to the default rank. */
@@ -226,6 +311,22 @@ public final class Ranks {
 
     public Map<PlayerId, Held> held() {
         return Collections.unmodifiableMap(held);
+    }
+
+    public Map<PlayerId, Title> storedTitles() {
+        return Collections.unmodifiableMap(titles);
+    }
+
+    /**
+     * Puts a saved title back, cleaned as a rank name is. Returns false (and keeps nothing) for one that cannot be a
+     * name; {@link #titles} ignores one that no longer applies, so nothing else is checked here.
+     */
+    public boolean restoreTitle(PlayerId player, OrgId kingdom, String name) {
+        if (player == null || kingdom == null) return false;
+        Optional<String> clean = clean(name);
+        if (clean.isEmpty()) return false;
+        titles.put(player, new Title(kingdom, clean.get()));
+        return true;
     }
 
     /**

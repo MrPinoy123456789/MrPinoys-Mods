@@ -55,7 +55,8 @@ loom {
             vmArg("-Dfabric-api.gametest.report-file=${layout.buildDirectory.get().asFile}/gametest-report.xml")
             // A fixed heap: the default share of RAM ran the machine out of commit
             // space while other sessions were open. 2G ran out once the NPC site tests were added.
-            vmArg("-Xmx3G")
+            // -PgametestHeap=2500m lowers it for one run on a machine short of memory; 2000m thrashes.
+            vmArg("-Xmx" + ((findProperty("gametestHeap") as String?) ?: "3G"))
         }
     }
 }

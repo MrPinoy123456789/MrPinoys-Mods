@@ -11,6 +11,7 @@ import charter.id.PlayerId;
 import charter.mc.CharterRuntime;
 import charter.mc.Mail;
 import charter.mc.Tags;
+import charter.mc.Text;
 import charter.mc.book.BedrockForms;
 import charter.mc.book.BookDialogs;
 import charter.mc.book.BookScreen;
@@ -426,6 +427,234 @@ public final class RankGameTest {
             helper.succeed();
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new AssertionError("The ranks command did not parse: " + e.getMessage());
+        }
+    }
+
+    // ---- Lords' titles ----
+
+    private static void press(GameTestHelper helper, ServerPlayer player, String label) {
+        var tokens = charter.mc.cmd.CharterCommands.tokens();
+        String token = tokens.newest(player.getUUID(), label).orElse(null);
+        helper.assertTrue(token != null, "No [" + label + "] button was shown on " + shownTitle(player));
+        tokens.take(token, player.getUUID(), System.currentTimeMillis()).orElseThrow().accept(player);
+    }
+
+    private static void submit(GameTestHelper helper, ServerPlayer player, String label, List<String> values) {
+        var forms = charter.mc.cmd.CharterCommands.forms();
+        String token = forms.newest(player.getUUID(), label).orElse(null);
+        helper.assertTrue(token != null, "No [" + label + "] submit button was shown on " + shownTitle(player));
+        forms.take(token, player.getUUID(), System.currentTimeMillis()).orElseThrow()
+                .accept(new charter.mc.cmd.CharterCommands.Form(player, charter.mc.book.FormValues.join(values)));
+    }
+
+    private static String shownTitle(ServerPlayer player) {
+        BookScreen screen = BookDialogs.LAST.get(player.getUUID());
+        return screen == null ? "no page" : screen.title();
+    }
+
+    private static Optional<String> shown(CharterRuntime rt, PlayerId player) {
+        return rt.state.ranks.shown(rt.state, player).map(Ranks.Rank::name);
+    }
+
+    private static void checkPage(GameTestHelper helper, ServerPlayer player) {
+        BookScreen page = BookDialogs.LAST.get(player.getUUID());
+        helper.assertTrue(page != null && page.violations().isEmpty(), "The page " + shownTitle(player) + ": "
+                + (page == null ? null : page.violations()));
+    }
+
+    /**
+     * Faeloria's case: two Lords on one shared top rank, with ordinary ranks King and Queen that no Lord can hold. One
+     * Lord takes King from My faction's Ranks list, the other Queen from the Leader's Desk, by the book; the ordinary
+     * ranks stay as they were; the tab tag shows each Lord's own title on a team of its own; a second King is refused;
+     * clearing goes back to the shared name.
+     */
+    @GameTest(maxTicks = 200)
+    public void twoLordsTakeKingAndQueenThroughTheBook(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            CharterRuntime rt = kit.rt;
+            ServerPlayer ann = kit.faction("Tl");
+            OrgId k = kit.orgOf(ann);
+            ServerPlayer bob = member(kit, k);
+            ServerPlayer cy = member(kit, k);
+            helper.assertTrue(rt.engine.run(new Actor.Admin("gametest"), new charter.org.actions.AppointCoLeader(k, id(bob))).done(),
+                    "Could not name a second Lord");
+            Actor asAnn = new Actor.Player(id(ann));
+            rt.engine.run(asAnn, new AddRank(k, "King"));
+            rt.engine.run(asAnn, new AddRank(k, "Queen"));
+            List<String> ladder = rt.state.ranks.ladder(k).stream().map(Ranks.Rank::name).toList();
+            helper.assertTrue(ladder.equals(List.of("Lord", "King", "Queen", "Commoner")), "The ladder: " + ladder);
+            String name = kingdomName(rt, k);
+            String key = name.toLowerCase(Locale.ROOT);
+            java.util.Map<String, String> colours = rt.knobs.tagColors;
+            rt.knobs.tagColors = new java.util.LinkedHashMap<>(colours);
+            rt.knobs.tagColors.put(key, "#2E7D32");
+            try {
+                // Ann, from My faction's Ranks list: Your title, Choose a title, King from the dropdown.
+                BookDialogs.LAST.remove(ann.getUUID());
+                RankPages.list(ann, null);
+                checkPage(helper, ann);
+                press(helper, ann, Text.get("book.ranks.my_title"));
+                checkPage(helper, ann);
+                press(helper, ann, Text.get("book.ranks.title_choose"));
+                checkPage(helper, ann);
+                submit(helper, ann, Text.get("book.ranks.title_send"), List.of("s0", ""));
+                helper.assertTrue(shown(rt, id(ann)).equals(Optional.of("King")), "Ann is not King: " + shown(rt, id(ann)));
+                helper.assertTrue(shownTitle(ann).equals(Text.get("book.ranks.my_title")), "After the form Ann is on " + shownTitle(ann));
+
+                // Bob, from the Leader's Desk: Lords' titles, his own entry, Choose a title, Queen typed.
+                BookDialogs.LAST.remove(bob.getUUID());
+                RankPages.ranks(bob, null);
+                press(helper, bob, Text.get("book.ranks.titles"));
+                checkPage(helper, bob);
+                String bobName = rt.describe.player(id(bob));
+                press(helper, bob, Text.get("book.ranks.title_entry", "player", BookDialogs.clip(bobName, 16), "shown", "Lord"));
+                press(helper, bob, Text.get("book.ranks.title_choose"));
+                submit(helper, bob, Text.get("book.ranks.title_send"), List.of("-", "King"));
+                helper.assertTrue(shown(rt, id(bob)).equals(Optional.of("Lord")), "Bob took a second King: " + shown(rt, id(bob)));
+                helper.assertTrue(shownTitle(bob).equals(Text.get("book.ranks.title_form")), "A refused title left the form: " + shownTitle(bob));
+                submit(helper, bob, Text.get("book.ranks.title_send"), List.of("-", "Queen"));
+                helper.assertTrue(shown(rt, id(bob)).equals(Optional.of("Queen")), "Bob is not Queen: " + shown(rt, id(bob)));
+
+                // Nothing about the ranks moved: the ordinary King and Queen are still there and held by nobody.
+                helper.assertTrue(rt.state.ranks.ladder(k).stream().map(Ranks.Rank::name).toList().equals(ladder), "The ladder changed");
+                helper.assertTrue(rt.state.ranks.holders(rt.state, k, rankId(rt, k, "King")).isEmpty()
+                        && rt.state.ranks.holders(rt.state, k, rankId(rt, k, "Queen")).isEmpty(), "A Lord holds an ordinary rank");
+                helper.assertTrue(rankName(rt, id(ann)).equals(Optional.of("Lord")) && rankName(rt, id(bob)).equals(Optional.of("Lord")),
+                        "The shared top rank was renamed");
+                rt.engine.run(asAnn, new GiveRank(k, id(cy), rankId(rt, k, "King")));
+                helper.assertTrue(shown(rt, id(cy)).equals(Optional.of("King")), "The ordinary rank King could not be given");
+
+                // The tag: each Lord shows their own title, each on a team of its own (mock players share one name).
+                String who = ann.getScoreboardName();
+                helper.assertTrue(Tags.tagText(rt, id(ann), who).equals("[" + name + "] King " + who), "Ann's tag: " + Tags.tagText(rt, id(ann), who));
+                helper.assertTrue(Tags.tagText(rt, id(bob), who).equals("[" + name + "] Queen " + who), "Bob's tag: " + Tags.tagText(rt, id(bob), who));
+                Tags.applyTo(ann, rt);
+                PlayerTeam annTeam = kit.server.getScoreboard().getPlayersTeam(who);
+                Tags.applyTo(bob, rt);
+                PlayerTeam bobTeam = kit.server.getScoreboard().getPlayersTeam(who);
+                helper.assertTrue(annTeam != null && bobTeam != null && !annTeam.getName().equals(bobTeam.getName()),
+                        "The two Lords share a team: " + (annTeam == null ? null : annTeam.getName()));
+                helper.assertTrue(annTeam.getName().length() <= 16 && bobTeam.getName().length() <= 16, "A team name is long");
+                helper.assertTrue(annTeam.getPlayerPrefix().getString().equals("[" + name + "] King ")
+                        && bobTeam.getPlayerPrefix().getString().equals("[" + name + "] Queen "),
+                        "The prefixes: " + annTeam.getPlayerPrefix().getString() + " / " + bobTeam.getPlayerPrefix().getString());
+
+                // The read only list names both titles on the Lord line.
+                BookDialogs.LAST.remove(cy.getUUID());
+                RankPages.list(cy, null);
+                String text = BookDialogs.LAST.get(cy.getUUID()).body().stream().map(c -> c.getString()).reduce("", String::concat);
+                helper.assertTrue(text.contains(Text.get("book.ranks.holder_titled", "player", rt.describe.player(id(ann)), "title", "King"))
+                        && text.contains(Text.get("book.ranks.holder_titled", "player", bobName, "title", "Queen")), "The ranks list: " + text);
+                helper.assertTrue(BookDialogs.buttons(BookDialogs.LAST.get(cy.getUUID())).stream()
+                        .noneMatch(b -> b.label().equals(Text.get("book.ranks.my_title"))), "A member was offered a title");
+
+                // Ann sets her title aside from her own page.
+                RankPages.title(ann, id(ann), null);
+                press(helper, ann, Text.get("book.ranks.title_clear"));
+                helper.assertTrue(shown(rt, id(ann)).equals(Optional.of("Lord")), "Clearing did not bring back the top rank: " + shown(rt, id(ann)));
+                helper.assertTrue(Tags.tagText(rt, id(ann), who).equals("[" + name + "] Lord " + who), "Ann's tag after clearing: " + Tags.tagText(rt, id(ann), who));
+            } finally {
+                rt.knobs.tagColors = colours;
+                Tags.applyTo(ann, rt);
+            }
+            helper.succeed();
+        }
+    }
+
+    /** An operator sets and clears each Lord's title by command; a Lord sets their own, and a plain member is refused. */
+    @GameTest(maxTicks = 100)
+    public void titlesAreSetByCommand(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            CharterRuntime rt = kit.rt;
+            ServerPlayer ann = kit.faction("Tc");
+            OrgId k = kit.orgOf(ann);
+            ServerPlayer bob = member(kit, k);
+            ServerPlayer cy = member(kit, k);
+            rt.engine.run(new Actor.Admin("gametest"), new charter.org.actions.AppointCoLeader(k, id(bob)));
+            rt.engine.run(new Actor.Player(id(ann)), new AddRank(k, "King"));
+            String prefix = "charter admin faction title \"" + kingdomName(rt, k) + "\" lordtitle ";
+
+            // Mock players all share one name, so each is named by UUID.
+            asOp(kit, prefix + ann.getUUID() + " Queen");
+            asOp(kit, prefix + bob.getUUID() + " King");
+            helper.assertTrue(shown(rt, id(ann)).equals(Optional.of("Queen")), "The operator did not make Ann Queen: " + shown(rt, id(ann)));
+            helper.assertTrue(shown(rt, id(bob)).equals(Optional.of("King")), "The operator did not make Bob King: " + shown(rt, id(bob)));
+            asOp(kit, prefix + bob.getUUID() + " queen");
+            helper.assertTrue(shown(rt, id(bob)).equals(Optional.of("King")), "A second Queen was taken by command: " + shown(rt, id(bob)));
+            asOp(kit, prefix + bob.getUUID());
+            helper.assertTrue(shown(rt, id(bob)).equals(Optional.of("Lord")), "No title did not clear: " + shown(rt, id(bob)));
+
+            asPlayer(kit, bob, "charter rank lordtitle " + bob.getUUID() + " High King");
+            helper.assertTrue(shown(rt, id(bob)).equals(Optional.of("High King")), "A Lord could not set their own by command: " + shown(rt, id(bob)));
+            asPlayer(kit, cy, "charter rank lordtitle " + ann.getUUID() + " Fool");
+            helper.assertTrue(shown(rt, id(ann)).equals(Optional.of("Queen")), "A plain member set a Lord's title: " + shown(rt, id(ann)));
+            helper.succeed();
+        }
+    }
+
+    /** A title in a kingdom whose ladder was never edited shows on the tag, and nobody else's tag changes. */
+    @GameTest(maxTicks = 100)
+    public void aTitleShowsWithoutEditingTheLadder(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            CharterRuntime rt = kit.rt;
+            ServerPlayer lord = kit.faction("Tu");
+            OrgId k = kit.orgOf(lord);
+            ServerPlayer gil = member(kit, k);
+            String name = kingdomName(rt, k);
+            java.util.Map<String, String> colours = rt.knobs.tagColors;
+            rt.knobs.tagColors = new java.util.LinkedHashMap<>(colours);
+            rt.knobs.tagColors.put(name.toLowerCase(Locale.ROOT), "#1565C0");
+            try {
+                helper.assertTrue(rt.engine.run(new Actor.Player(id(lord)), new charter.org.actions.SetSeatTitle(k, id(lord), "Empress")).done(),
+                        "The Lord could not take a title");
+                helper.assertTrue(!rt.state.ranks.edited(k), "Taking a title edited the ladder");
+                String who = lord.getScoreboardName();
+                helper.assertTrue(Tags.tagText(rt, id(lord), who).equals("[" + name + "] Empress " + who), "The Lord's tag: " + Tags.tagText(rt, id(lord), who));
+                helper.assertTrue(Tags.tagText(rt, id(gil), who).equals("[" + name + "] " + who), "A member's tag changed: " + Tags.tagText(rt, id(gil), who));
+            } finally {
+                rt.knobs.tagColors = colours;
+                Tags.applyTo(lord, rt);
+            }
+            helper.succeed();
+        }
+    }
+
+    /** Titles are saved and read back; a save from before titles loads with every Lord on the shared top rank. */
+    @GameTest(maxTicks = 100)
+    public void titlesSurviveAReloadAndAnOldSaveHasNone(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            CharterRuntime rt = kit.rt;
+            ServerPlayer ann = kit.faction("Ts");
+            OrgId k = kit.orgOf(ann);
+            ServerPlayer bob = member(kit, k);
+            rt.engine.run(new Actor.Admin("gametest"), new charter.org.actions.AppointCoLeader(k, id(bob)));
+            rt.engine.run(new Actor.Player(id(ann)), new charter.org.actions.SetSeatTitle(k, id(ann), "King"));
+            rt.engine.run(new Actor.Player(id(bob)), new charter.org.actions.SetSeatTitle(k, id(bob), "Queen"));
+            helper.assertTrue(shown(rt, id(bob)).equals(Optional.of("Queen")), "Setup: Bob is not Queen");
+
+            StateCodec codec = codec(rt);
+            JsonObject written = codec.write(rt.state);
+            helper.assertTrue(written.getAsJsonObject("ranks").has("titles"), "No titles were written");
+            CharterState back = codec.read(written.deepCopy(), rt.knobs, new Repairs(rt.clock.now()));
+            helper.assertTrue(back.ranks.shown(back, id(ann)).map(Ranks.Rank::name).equals(Optional.of("King"))
+                    && back.ranks.shown(back, id(bob)).map(Ranks.Rank::name).equals(Optional.of("Queen")), "The titles did not reload");
+            String again = rt.json.gson.toJson(codec.write(back).get("ranks"));
+            helper.assertTrue(again.equals(rt.json.gson.toJson(written.get("ranks"))), "The ranks block does not write the same after reload");
+
+            JsonObject old = written.deepCopy();
+            old.getAsJsonObject("ranks").remove("titles");
+            CharterState before = codec.read(old, rt.knobs, new Repairs(rt.clock.now()));
+            helper.assertTrue(before.ranks.storedTitles().isEmpty(), "An old save has titles");
+            helper.assertTrue(before.ranks.shown(before, id(ann)).map(Ranks.Rank::name).equals(Optional.of("Lord"))
+                    && before.ranks.shown(before, id(bob)).map(Ranks.Rank::name).equals(Optional.of("Lord")), "Lords of an old save are not Lord");
+            helper.assertTrue(!rt.json.gson.toJson(codec.write(before).get("ranks")).contains("titles"), "An old save writes an empty titles block");
+
+            JsonObject bad = written.deepCopy();
+            for (JsonElement t : bad.getAsJsonObject("ranks").getAsJsonArray("titles")) t.getAsJsonObject().addProperty("title", "§cKing");
+            Repairs repairs = new Repairs(rt.clock.now());
+            CharterState mended = codec.read(bad, rt.knobs, repairs);
+            helper.assertTrue(mended.ranks.storedTitles().isEmpty(), "A bad saved title was kept");
+            helper.succeed();
         }
     }
 }

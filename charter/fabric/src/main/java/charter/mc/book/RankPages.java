@@ -16,6 +16,7 @@ import charter.org.actions.MoveRank;
 import charter.org.actions.RemoveRank;
 import charter.org.actions.RenameRank;
 import charter.org.actions.SetRankPower;
+import charter.org.actions.SetSeatTitle;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +34,10 @@ import java.util.function.Consumer;
  * Give a rank, Add a rank; a rank's own page renames it, moves it up or down, removes it (asking first) and, for the
  * Lord, sets what it may do (grouped as Give a power is, one button per power that turns it on or off). My faction has
  * a read only list of the ranks and who holds them.
+ *
+ * <p>Lords' titles: each seat holder of the decision office may carry a title of their own in place of the top rank's
+ * name. A Lord sets their own from My faction's Ranks list ("Your title"), and a Lord who may manage ranks sets any
+ * Lord's from the Leader's Desk ("Lords' titles"). Blank is never sent: "Clear the title" goes back to the top rank.
  *
  * <p>Nothing here decides anything: every press runs a rank action through the engine, which checks the player's
  * powers again, and every page is rebuilt from live state. A name is the one thing a player may type, and a dropdown of
@@ -104,6 +109,7 @@ public final class RankPages {
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(go(player, Text.get("book.ranks.give"), p -> give(p, null)).icon(BookIcons.RANKS));
         if (ladder(kingdom).size() < Ranks.MAX_RANKS) buttons.add(go(player, Text.get("book.ranks.add"), p -> add(p, null)).icon(BookIcons.YES));
+        if (rules(player, kingdom)) buttons.add(go(player, Text.get("book.ranks.titles"), p -> titles(p, null)).icon(BookIcons.LEADER));
         for (Ranks.Rank rank : ladder(kingdom)) {
             String id = rank.id();
             String label = Text.get("book.ranks.entry", "rank", BookDialogs.clip(rank.name(), 17), "n", holders(kingdom, id));
@@ -393,20 +399,115 @@ public final class RankPages {
                 BookResult.of(line, Text.get(on ? "book.ranks.power_given" : "book.ranks.power_taken", "power", what))));
     }
 
+    // ---- Lords' titles: a name of their own in place of the top rank's ----
+
+    /** "Heather (King)" for a Lord who carries a title, the plain name for anyone else. */
+    public static String holderName(CharterRuntime rt, PlayerId player) {
+        String name = rt.describe.player(player);
+        return rt.state.ranks.title(rt.state, player).map(t -> Text.get("book.ranks.holder_titled", "player", name, "title", t)).orElse(name);
+    }
+
+    private static String topName(OrgId kingdom) {
+        return ladder(kingdom).get(0).name();
+    }
+
+    private static String shownName(PlayerId player) {
+        return rt().state.ranks.shown(rt().state, player).map(Ranks.Rank::name).orElse("");
+    }
+
+    /** Every seat holder of the decision office and what each shows as. For a Lord who may manage ranks. */
+    public static void titles(ServerPlayer player, String notice) {
+        OrgId kingdom = kingdom(player);
+        if (kingdom == null) return;
+        CharterRuntime rt = rt();
+        if (!rules(player, kingdom) || !manages(player)) {
+            list(player, notice);
+            return;
+        }
+        List<BookButton> buttons = new ArrayList<>();
+        for (charter.gov.Office.Seat seat : charter.gov.Deciders.of(rt.state, kingdom).map(o -> o.holders()).orElse(List.of())) {
+            PlayerId who = seat.player();
+            String label = Text.get("book.ranks.title_entry", "player", BookDialogs.clip(rt.describe.player(who), 16),
+                    "shown", BookDialogs.clip(shownName(who), 20));
+            buttons.add(go(player, label, p -> title(p, who, null)).icon(BookIcons.RANKS));
+        }
+        List<Component> body = List.of(BookDialogs.text(Text.get("book.ranks.titles_intro", "top", topName(kingdom))));
+        BookDialogs.show(player, BookDialogs.list(Text.get("book.ranks.titles"), BookDialogs.withNotice(notice, body), buttons,
+                BookDialogs.back(player, p -> ranks(p, null))));
+    }
+
+    /** One Lord's title: what they show as, then choose a title or clear it. */
+    public static void title(ServerPlayer player, PlayerId who, String notice) {
+        OrgId kingdom = kingdom(player);
+        if (kingdom == null) return;
+        CharterRuntime rt = rt();
+        boolean self = who.equals(me(player));
+        BookButton back = BookDialogs.back(player, p -> {
+            if (!self || manages(p)) titles(p, null);
+            else list(p, null);
+        });
+        if (!Ranks.isRuler(rt.state, who, kingdom)) {
+            if (self) list(player, BookRouter.refusal(Ranks.TITLE_NOT_SEATED));
+            else titles(player, BookRouter.refusal(Ranks.TITLE_NOT_SEATED));
+            return;
+        }
+        String name = rt.describe.player(who);
+        List<Component> body = List.of(BookDialogs.text(Text.get("book.ranks.title_about", "player", name, "shown", shownName(who),
+                "top", topName(kingdom))));
+        List<BookButton> buttons = new ArrayList<>();
+        buttons.add(go(player, Text.get("book.ranks.title_choose"), p -> titleForm(p, who, null)).icon(BookIcons.RANKS));
+        if (rt.state.ranks.storedTitle(who).isPresent()) {
+            buttons.add(go(player, Text.get("book.ranks.title_clear"), p -> {
+                OrgId now = kingdom(p);
+                if (now == null) return;
+                BookRouter.run(p, new SetSeatTitle(now, who, ""), line -> title(p, who, BookResult.of(line,
+                        Text.get("book.ranks.title_cleared", "player", name, "top", topName(now)))));
+            }).icon(BookIcons.NO));
+        }
+        BookDialogs.show(player, BookDialogs.list(Text.get(self ? "book.ranks.my_title" : "book.ranks.title_of", "player",
+                BookDialogs.clip(name, 16)), BookDialogs.withNotice(notice, body), buttons, back));
+    }
+
+    /** The naming form for a title: a dropdown of common names, or typed. */
+    public static void titleForm(ServerPlayer player, PlayerId who, String notice) {
+        OrgId kingdom = kingdom(player);
+        if (kingdom == null) return;
+        String current = rt().state.ranks.title(rt().state, who).orElse("");
+        List<BookInput> inputs = nameInputs(current);
+        String name = rt().describe.player(who);
+        BookButton submit = BookDialogs.submit(player, Text.get("book.ranks.title_send"), null, inputs, form -> {
+            ServerPlayer p = form.player();
+            OrgId now = kingdom(p);
+            if (now == null) return;
+            Optional<String> chosen = chosenName(form.raw());
+            if (chosen.isEmpty()) {
+                titleForm(p, who, Text.get("book.ranks.no_title", "top", topName(now)));
+                return;
+            }
+            BookRouter.run(p, new SetSeatTitle(now, who, chosen.get()), line -> {
+                if (line != null) titleForm(p, who, line);
+                else title(p, who, BookResult.ok(Text.get("book.ranks.title_set", "player", name, "shown", shownName(who))));
+            });
+        });
+        BookDialogs.show(player, BookDialogs.form(Text.get("book.ranks.title_form"),
+                BookDialogs.withNotice(notice, List.of(BookDialogs.text(Text.get("book.ranks.title_intro")))), inputs, submit,
+                BookDialogs.back(player, p -> title(p, who, null))));
+    }
+
     // ---- My faction: the ranks, read only ----
 
     public static void list(ServerPlayer player, String notice) {
         OrgId kingdom = kingdom(player);
         if (kingdom == null) return;
         CharterRuntime rt = rt();
-        String mine = rt.state.ranks.rankOf(rt.state, me(player)).map(Ranks.Rank::name).orElse("");
+        String mine = rt.state.ranks.shown(rt.state, me(player)).map(Ranks.Rank::name).orElse("");
         StringBuilder lines = new StringBuilder();
         for (Ranks.Rank rank : ladder(kingdom)) {
             List<PlayerId> who = rt.state.ranks.holders(rt.state, kingdom, rank.id());
             String held;
             if (who.isEmpty()) held = Text.get("book.ranks.nobody");
-            else if (who.size() <= 3) held = String.join(", ", who.stream().map(rt.describe::player).toList());
-            else held = String.join(", ", who.subList(0, 2).stream().map(rt.describe::player).toList())
+            else if (who.size() <= 3) held = String.join(", ", who.stream().map(w -> holderName(rt, w)).toList());
+            else held = String.join(", ", who.subList(0, 2).stream().map(w -> holderName(rt, w)).toList())
                     + " " + Text.get("book.faction.and_more", "n", who.size() - 2);
             if (lines.length() > 0) lines.append('\n');
             lines.append(Text.get("book.ranks.line", "rank", rank.name(), "who", held));
@@ -415,6 +516,7 @@ public final class RankPages {
         body.add(Component.literal(Text.get("book.ranks.yours", "rank", mine)).withStyle(ChatFormatting.GOLD));
         body.add(Component.literal(lines.toString()));
         List<BookButton> buttons = new ArrayList<>();
+        if (rules(player, kingdom)) buttons.add(go(player, Text.get("book.ranks.my_title"), p -> title(p, me(p), null)).icon(BookIcons.LEADER));
         if (manages(player)) buttons.add(go(player, Text.get("book.ranks.change"), p -> ranks(p, null)).icon(BookIcons.RANKS));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.ranks.title"), BookDialogs.withNotice(notice, body), buttons,
                 BookDialogs.back(player, p -> MemberPages.faction(p, null))));

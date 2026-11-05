@@ -325,7 +325,7 @@ public final class AdminPages {
         List<BookButton> buttons = new ArrayList<>();
         for (charter.org.MemberRecord m : all.subList(at * OP_PAGE, Math.min(all.size(), (at + 1) * OP_PAGE))) {
             java.util.UUID uuid = m.player().value();
-            String rank = rt().state.ranks.rankOf(rt().state, m.player()).map(charter.org.Ranks.Rank::name).orElse("");
+            String rank = rt().state.ranks.shown(rt().state, m.player()).map(charter.org.Ranks.Rank::name).orElse("");
             buttons.add(go(player, Text.get("admin.members.entry", "name", rt().describe.player(m.player()), "rank", rank), null,
                     p -> playerPage(p, uuid, null)));
         }
