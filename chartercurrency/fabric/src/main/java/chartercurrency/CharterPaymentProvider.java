@@ -73,6 +73,12 @@ public final class CharterPaymentProvider implements PaymentProvider {
         return port;
     }
 
+    /** Charter's coin buttons on Bedrock wear the Sovereign while coins wear their looks. */
+    @Override
+    public String coinIcon() {
+        return CoinStacks.formIcon("gold");
+    }
+
     @Override
     public void bind(KingdomView view) {
         Services s = Services.current;

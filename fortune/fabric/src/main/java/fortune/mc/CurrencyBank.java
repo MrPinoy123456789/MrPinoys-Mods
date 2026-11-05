@@ -37,6 +37,16 @@ final class CurrencyBank implements StakeBank {
         return EconomyApi.chargeExternal(player, name, marks, reason).ok();
     }
 
+    @Override
+    public String coinModel(String itemId) {
+        try {
+            return EconomyApi.coinModel(itemId);
+        } catch (LinkageError older) {
+            // A Charter Currency jar from before coin icons: the stake button stays a nugget.
+            return null;
+        }
+    }
+
     private static Currency coin() {
         CurrencyRegistry registry = EconomyApi.currencies();
         return registry != null ? registry.coin() : CurrencyRegistry.COIN;

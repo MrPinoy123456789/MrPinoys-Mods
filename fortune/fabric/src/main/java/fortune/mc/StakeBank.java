@@ -23,6 +23,11 @@ public interface StakeBank {
      */
     boolean charge(UUID player, String name, long marks, String reason);
 
+    /** The item model that makes this item look like coin on a stake button, or null to draw the item as it is. */
+    default String coinModel(String itemId) {
+        return null;
+    }
+
     StakeBank NONE = new StakeBank() {
         @Override
         public boolean available() {

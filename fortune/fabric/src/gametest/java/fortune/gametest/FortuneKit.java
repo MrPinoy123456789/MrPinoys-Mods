@@ -65,6 +65,8 @@ final class FortuneKit {
         final Map<UUID, Long> balances = new ConcurrentHashMap<>();
         final List<String> reasons = java.util.Collections.synchronizedList(new ArrayList<>());
         final List<UUID> charges = java.util.Collections.synchronizedList(new ArrayList<>());
+        /** What {@link #coinModel} answers for the gold nugget; null is {@code coins.models} off. */
+        volatile String coinLook;
 
         @Override
         public boolean available() {
@@ -84,6 +86,11 @@ final class FortuneKit {
             charges.add(player);
             reasons.add(reason);
             return true;
+        }
+
+        @Override
+        public String coinModel(String itemId) {
+            return "minecraft:gold_nugget".equals(itemId) ? coinLook : null;
         }
 
         long chargesFor(UUID player) {

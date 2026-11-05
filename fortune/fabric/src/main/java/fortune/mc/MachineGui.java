@@ -15,11 +15,15 @@ import fortune.core.Settings;
 import fortune.core.Stake;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
@@ -408,7 +412,7 @@ public final class MachineGui extends SimpleGui {
                     .build();
         }
         boolean selected = chosen != null && chosen.id.equals(tier.id);
-        GuiElementBuilder b = new GuiElementBuilder(ItemIds.item(tier.item, Items.GOLD_NUGGET))
+        GuiElementBuilder b = new GuiElementBuilder(stakeIcon(tier))
                 .setCount(Math.max(1, Math.min(64, tier.sovereigns)))
                 .setName(Messages.name(title, selected ? ChatFormatting.GREEN : ChatFormatting.WHITE))
                 .setLore(List.of(Messages.lore("+" + tier.bonusPercent + "% Valor and items", ChatFormatting.YELLOW),
@@ -423,6 +427,15 @@ public final class MachineGui extends SimpleGui {
                 });
         if (selected) b.glow();
         return b.build();
+    }
+
+    /** The tier's item, wearing the coin's look when Charter Currency has one on. Only the look: this is a button, not coin. */
+    private ItemStack stakeIcon(Settings.StakeTier tier) {
+        ItemStack icon = new ItemStack(ItemIds.item(tier.item, Items.GOLD_NUGGET));
+        String model = service.bank().coinModel(BuiltInRegistries.ITEM.getKey(icon.getItem()).toString());
+        Identifier look = model == null ? null : Identifier.tryParse(model);
+        if (look != null) icon.set(DataComponents.ITEM_MODEL, look);
+        return icon;
     }
 
     private List<Component> oddsLore() {

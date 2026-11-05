@@ -50,6 +50,17 @@ public final class EconomyApi {
         return currencies;
     }
 
+    /**
+     * The item model a coin wears, for another mod's menu icon, or null: the item is no coin's,
+     * the mod has not started, or {@code coins.models} is off. A marker-free nugget set to this
+     * model looks like coin and still is not coin.
+     */
+    public static String coinModel(String itemId) {
+        CurrencyRegistry registry = currencies;
+        if (registry == null) return null;
+        return CoinStacks.lookOf(itemId, registry.coin()).map(Object::toString).orElse(null);
+    }
+
     /** The live shop catalog, or null. */
     public static ShopCatalog shop() {
         return shop;

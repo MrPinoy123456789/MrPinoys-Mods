@@ -2,6 +2,7 @@ package charter.mc;
 
 import charter.api.NoPayment;
 import charter.api.PaymentProvider;
+import charter.mc.book.BookIcons;
 import charter.api.StateKingdomView;
 import charter.state.CharterState;
 import net.fabricmc.loader.api.FabricLoader;
@@ -23,6 +24,7 @@ public final class PaymentLookup {
 
     public static void install(CharterState state, charter.time.Clock clock, Consumer<String> info, Consumer<String> warn) {
         state.payment = new NoPayment(warn);
+        BookIcons.coinIcon(() -> null);
         List<PaymentProvider> found;
         try {
             found = FabricLoader.getInstance().getEntrypoints(ENTRYPOINT, PaymentProvider.class);
@@ -39,6 +41,7 @@ public final class PaymentLookup {
             PaymentProvider provider = found.get(0);
             provider.bind(new StateKingdomView(state, clock));
             state.payment = provider.port();
+            BookIcons.coinIcon(provider::coinIcon);
             info.accept("Charter pays through " + provider.getClass().getName() + ".");
         } catch (RuntimeException | LinkageError e) {
             state.payment = new NoPayment(warn);

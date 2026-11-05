@@ -18,6 +18,11 @@ public final class EconomyApi {
         throw new UnsupportedOperationException("stub");
     }
 
+    /** The item model a coin wears, or null. Added with the coin icons, 2026-11-05; older jars have no such method. */
+    public static String coinModel(String itemId) {
+        throw new UnsupportedOperationException("stub");
+    }
+
     /** The currencies this server supports, or null. */
     public static CurrencyRegistry currencies() {
         throw new UnsupportedOperationException("stub");

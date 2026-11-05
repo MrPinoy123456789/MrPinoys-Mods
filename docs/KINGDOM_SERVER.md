@@ -676,6 +676,10 @@ drawn by `foundry/tools/gen_coins.py`; no Foundry code is involved. `gen_bedrock
 `SKINS` list, keyed on the item model. Deploy with `--content --bedrock` (the content set now uploads the
 `chartercurrency` asset folders); a Java client sees them once the pack is resent, a Bedrock one after a Geyser restart.
 
+Menus and forms follow the same `coins.models` switch (2026-11-05): the Bank menu, the coin inside a Bank vault, Fortune's
+stake buttons, and on Bedrock the money buttons of the Charter book, which use the pack's
+`textures/items/chartercurrency_gold_sovereign`. With the switch off they stay nuggets, and Your money stays a gold ingot.
+
 ## Entering messages and borders
 
 - `Crossings` tells a player on the action bar when they enter a kingdom ("Entering Azrak, land of the Dwarf"), an

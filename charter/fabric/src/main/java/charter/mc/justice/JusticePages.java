@@ -104,7 +104,7 @@ public final class JusticePages {
                     p -> held(p, prisoner)).icon(BookIcons.JUSTICE));
         }
         buttons.add(go(player, Text.get("book.justice.cells"), p -> cells(p, null)).icon(BookIcons.KEEP));
-        if (!bailable(root).isEmpty()) buttons.add(go(player, Text.get("book.justice.bail"), p -> bail(p, null)).icon(BookIcons.TREASURY));
+        if (!bailable(root).isEmpty()) buttons.add(go(player, Text.get("book.justice.bail"), p -> bail(p, null)).icon(BookIcons.treasury()));
         List<Component> body = new ArrayList<>();
         body.add(BookDialogs.text(Text.get(buttons.size() > 1 ? "book.justice.intro" : "book.justice.nobody")));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.justice"), BookDialogs.withNotice(notice, body), buttons,
@@ -162,7 +162,7 @@ public final class JusticePages {
                 if (!checked.ok()) continue;
                 long shown = ((Term.FineMarks) checked.term()).marks();
                 buttons.add(go(judge, Text.get("book.justice.fine", "count", charter.api.Coin.words(shown)), p -> run(p, new FineCustody(me, prisoner, marks),
-                        Text.get("justice.done_fine", "player", name), line -> home(p, line))).icon(BookIcons.TREASURY));
+                        Text.get("justice.done_fine", "player", name), line -> home(p, line))).icon(BookIcons.treasury()));
             }
         }
         List<Component> body = List.of(BookDialogs.text(Text.get("justice.sentence_info",
@@ -251,7 +251,7 @@ public final class JusticePages {
         for (PlayerId who : bailable(root)) {
             String name = rt().describe.player(who);
             buttons.add(go(judge, Text.get("book.justice.bail_one", "player", BookDialogs.clip(name, 18)), p -> run(p,
-                    new Bail(root, who), Text.get("justice.bailed", "player", name), l -> bail(p, l))).icon(BookIcons.TREASURY));
+                    new Bail(root, who), Text.get("justice.bailed", "player", name), l -> bail(p, l))).icon(BookIcons.treasury()));
         }
         BookDialogs.show(judge, BookDialogs.list(Text.get("book.justice.bail"),
                 BookDialogs.withNotice(notice, List.of(BookDialogs.text(Text.get(buttons.isEmpty() ? "book.justice.bail_none" : "book.justice.bail_intro")))),

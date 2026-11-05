@@ -5,6 +5,7 @@ import fortune.core.Settings;
 import fortune.mc.FortuneService;
 import fortune.mc.MachineGui;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.ContainerInput;
@@ -196,6 +197,35 @@ public final class FortuneGameTest {
         FortuneKit.click(player, MachineGui.LEVER, 0, ContainerInput.PICKUP);
         helper.assertTrue(gui.spinning(), "A plain click on the lever did not pull it");
         gui.close();
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aStakeButtonWearsTheCoinLookOnlyWhileTheBankOffersOne(GameTestHelper helper) {
+        FortuneService service = FortuneKit.service(helper);
+        ServerPlayer player = FortuneKit.player(helper);
+        FortuneKit.BANK.balances.put(player.getUUID(), 64 * 64L);
+        int slot = MachineGui.STAKE_SLOTS[0];
+
+        MachineGui plain = service.open(player, null);
+        ItemStack before = plain.getGuiElement(slot).getItemStack();
+        helper.assertTrue(before.is(Items.GOLD_NUGGET), "The stake button is not a nugget with the switch off");
+        helper.assertTrue(Items.GOLD_NUGGET.components().get(DataComponents.ITEM_MODEL).equals(before.get(DataComponents.ITEM_MODEL)),
+                "With the switch off the stake button changed its look: " + before.get(DataComponents.ITEM_MODEL));
+        plain.close();
+
+        FortuneKit.BANK.coinLook = "chartercurrency:gold_sovereign";
+        try {
+            MachineGui coin = service.open(player, null);
+            ItemStack after = coin.getGuiElement(slot).getItemStack();
+            helper.assertTrue(after.is(Items.GOLD_NUGGET) && after.getCount() == before.getCount(),
+                    "The look changed the button itself: " + after);
+            helper.assertTrue("chartercurrency:gold_sovereign".equals(String.valueOf(after.get(DataComponents.ITEM_MODEL))),
+                    "The stake button does not wear the Sovereign: " + after.get(DataComponents.ITEM_MODEL));
+            coin.close();
+        } finally {
+            FortuneKit.BANK.coinLook = null;
+        }
         helper.succeed();
     }
 
