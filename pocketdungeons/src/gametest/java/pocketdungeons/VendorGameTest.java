@@ -26,7 +26,7 @@ import java.util.UUID;
  */
 public final class VendorGameTest {
 
-    private static final int SLOT = 9982;
+    private static final int SLOT = 12393;
 
     @GameTest(maxTicks = 40)
     public void vendorOffersCarryTheCapMendingAndHalfRateBuys(GameTestHelper helper) {

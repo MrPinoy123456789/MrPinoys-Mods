@@ -106,6 +106,38 @@ fix the cause; do not delete or loosen the assertion. Say what tests cannot prov
 timing, remote-server behaviour) and leave that to a live check (`docs/playtests/LIVE_CHECKS.md`).
 
 
+## What protects one test from another (added 2026-11-06)
+
+Tests run in list order, 50 to a batch, side by side, in one world, and the server runs **unthrottled**: hundreds of ticks
+can pass in the time a chunk takes to load. Before this section the suite stalled or flaked on some runs. The rules below
+live in `src/gametest/java/pocketdungeons/gametest` and apply to every test without being asked for:
+
+- `ChunkForceGuard` refuses a force-load release inside any unfinished test's footprint (its structure plus 32 blocks), so
+  `setChunkForced(x, z, false)` can return false during a run. A force ticket is a flag, not a count: before this, a test
+  releasing its own fixture also released the ticket the runner held for its neighbours, and a neighbour that had not
+  started then waited for ever while the heap filled. A test that never starts now fails after 60 seconds, naming chunks.
+- A force during a run returns only once the chunk's entities are loaded and ticking, so a tick count in a test means game
+  time. A chunk you did not force gets no such promise: force it.
+- The grid leaves 32 blocks between tests, so a 16 block cell at a test's own origin cannot reach the next test.
+- `TestSlots`: a slot from 9000 up belongs to the first class that uses it, and a second class fails on every run. Pick
+  a free number; a full run with `PD_CHUNK_GUARD=log` prints every claim as `[TESTSLOT]`.
+- `runGameTest` deletes the test world first, so nothing carries over from an earlier run.
+
+What you still have to do yourself:
+
+- A test that holds a global switch across ticks (wild mode, the wild store, a config override) changes what every other
+  test sees. Set and clear it inside one tick, or give the test `environment = "pocketdungeons-gametest:alone"`, which puts
+  it in a batch of its own. `InventorySwap.Probe.useDimensionForTesting(Level.OVERWORLD)` never outlives its callback: the
+  tick sweep reads it for every player and would stash a neighbour's inventory.
+- A wide box finds other tests' entities. `DeepslateFinaleGameTest` counted and discarded a neighbour's whelp through a 64
+  block box. Filter by tag, target or id.
+- A fixture bigger than a cell, or a mob that walks far, belongs off the grid: `helper.absolutePos(BlockPos.ZERO).offset(7000, 30, 0)`.
+
+To prove a change does not depend on class order: `python tools/shuffle_gametests.py <seed>` (or `--first StairRoom`), run
+`tools/ship.sh --only 'pocketdungeons-gametest:*'`, then `python tools/shuffle_gametests.py --restore`. Judge a run by the
+`All N required tests passed` line, never the exit code: a killed run still printed `BUILD SUCCESSFUL`. `PD_CHUNK_GUARD=off`
+runs without the guard and the wide grid, to see what they prevent, and logs each release that would have hurt a test.
+
 ## Passes alone, fails in the full run (added 2026-10-12)
 
 `tools/ship.sh --only <Class>` runs one class in about 20 seconds and can hide an interaction. Four tests passed alone and
@@ -113,8 +145,8 @@ failed in the full suite during the roadmap build. The causes, in order of how o
 
 1. **Shared finale state by slot number.** Every finale gametest drives `FinaleWave` state through a record slot. Two
    classes using the same slot unregister each other's script or read each other's mobs (symptoms: "already registered",
-   a `Cow cannot be cast to Wolf`, an occupant that never wakes). Grep `src/gametest` for the slot constants and pick an
-   unused range. In use at the end of the roadmap build: 9921 to 9925, 9941 to 9942, 9961 to 9984.
+   a `Cow cannot be cast to Wolf`, an occupant that never wakes). `TestSlots` now fails the second class on every run, so
+   grep `src/gametest` for the slot constants and pick an unused range; 12500 and up was free on 2026-11-06.
 2. **Anything seeded from the test's absolute world position.** Plan seeds mix in the cell origin, and tests are placed at
    different positions in a full run. A single late sample ("at tick 2320 every brick is still there") passes at one
    position and fails at another. Poll in small steps and record what ever happened, or assert on the seeds themselves.

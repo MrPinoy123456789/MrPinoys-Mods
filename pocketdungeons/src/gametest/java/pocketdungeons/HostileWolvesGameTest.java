@@ -29,7 +29,7 @@ import java.util.Set;
  */
 public final class HostileWolvesGameTest {
 
-    private static final int SLOT = 9983;
+    private static final int SLOT = 12353;
 
     @GameTest(maxTicks = 60)
     public void aKennelsWolfTargetsAPlayer(GameTestHelper helper) {

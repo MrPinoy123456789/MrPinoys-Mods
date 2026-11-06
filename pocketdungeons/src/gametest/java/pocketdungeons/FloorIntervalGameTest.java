@@ -56,7 +56,7 @@ public final class FloorIntervalGameTest {
     @GameTest(maxTicks = 20)
     public void consecutiveSafeVisitsResetLives(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        InstanceRecord record = new InstanceRecord(9981, helper.absolutePos(BlockPos.ZERO),
+        InstanceRecord record = new InstanceRecord(11428, helper.absolutePos(BlockPos.ZERO),
                 server.getTickCount(), null, Set.of(), UUID.randomUUID(), false);
         for (int visit = 0; visit < 2; visit++) {
             // J3: omen is the trip's deaths and carries across floors; the
@@ -95,7 +95,7 @@ public final class FloorIntervalGameTest {
     public void unfinishedSafeReturnLeavesTheLeverWorking(GameTestHelper helper) {
         ServerPlayer owner = standInALoadedChunk(helper);
         MinecraftServer server = owner.level().getServer();
-        InstanceRecord record = floorRecord(helper, server, 9982, owner.getUUID());
+        InstanceRecord record = floorRecord(helper, server, 11429, owner.getUUID());
         record.phase = RunSession.Phase.FLOOR_CLEARED;
         record.floor.completed.add(owner.getUUID());
         InstanceRegistry.byMember.put(owner.getUUID(), record);
@@ -125,7 +125,7 @@ public final class FloorIntervalGameTest {
         ServerPlayer second = standInALoadedChunk(helper);
         MinecraftServer server = first.level().getServer();
         DungeonLog log = DungeonLog.forServer(server);
-        InstanceRecord record = floorRecord(helper, server, 9983, first.getUUID());
+        InstanceRecord record = floorRecord(helper, server, 11430, first.getUUID());
         ReturnPoint outside = new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f);
         record.members.put(first.getUUID(), outside);
         record.members.put(second.getUUID(), outside);
@@ -185,7 +185,7 @@ public final class FloorIntervalGameTest {
     public void ownerRejoiningBetweenFloorsKeepsTheInterval(GameTestHelper helper) {
         ServerPlayer owner = standInALoadedChunk(helper);
         MinecraftServer server = owner.level().getServer();
-        int slot = 9984;
+        int slot = 11431;
         InstanceRecord record = floorRecord(helper, server, slot, owner.getUUID());
         ReturnPoint outside = new ReturnPoint(Level.OVERWORLD, new Vec3(12.5, 70.0, -4.5), 90.0f, 0.0f);
         BlockPos staging = helper.absolutePos(new BlockPos(0, 1, RoomGeometry.CELL));
@@ -257,7 +257,7 @@ public final class FloorIntervalGameTest {
     @GameTest(maxTicks = 20)
     public void omenBarFollowsThePhase(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        InstanceRecord record = floorRecord(helper, server, 9985, UUID.randomUUID());
+        InstanceRecord record = floorRecord(helper, server, 11432, UUID.randomUUID());
         record.phase = RunSession.Phase.HOME;
         OmenBar.sync(server, record);
         if (OmenBar.shows(record) || record.omenBar != null) {
@@ -288,7 +288,7 @@ public final class FloorIntervalGameTest {
             helper.fail("teardown should let the bar go");
             return;
         }
-        InstanceRecord untimed = new InstanceRecord(9986, record.origin, server.getTickCount(),
+        InstanceRecord untimed = new InstanceRecord(11433, record.origin, server.getTickCount(),
                 record.layout, Set.of(), UUID.randomUUID(), true);
         untimed.phase = RunSession.Phase.ACTIVE;
         OmenBar.cue(server, untimed, Omen.Source.SHRIEK);
@@ -309,7 +309,7 @@ public final class FloorIntervalGameTest {
         ServerPlayer player = standInALoadedChunk(helper);
         MinecraftServer server = player.level().getServer();
         DungeonLog log = DungeonLog.forServer(server);
-        int slot = 9983;
+        int slot = 11430;
         InstanceRecord record = floorRecord(helper, server, slot, player.getUUID());
         record.members.put(player.getUUID(),
                 new ReturnPoint(Level.OVERWORLD, Vec3.atBottomCenterOf(player.blockPosition()), 0.0f, 0.0f));

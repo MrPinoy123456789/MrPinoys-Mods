@@ -28,9 +28,13 @@ public final class TestSlots {
             return;
         }
         String caller = testClass();
-        if (caller == null) {
-            return;
+        if (caller != null) {
+            claimAs(slot, caller);
         }
+    }
+
+    /** Takes {@code slot} for {@code caller}, or refuses if another class has it. */
+    static void claimAs(int slot, String caller) {
         String owner = OWNERS.putIfAbsent(slot, caller);
         if (LOG) {
             System.out.println("[TESTSLOT] " + slot + " " + caller);

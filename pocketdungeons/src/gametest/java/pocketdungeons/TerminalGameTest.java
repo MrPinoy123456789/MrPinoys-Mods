@@ -23,7 +23,7 @@ import net.minecraft.world.phys.AABB;
  */
 public final class TerminalGameTest {
 
-    private static final int SLOT = 9971;
+    private static final int SLOT = 12373;
 
     /** The 12 by 5 wall stamps in one piece and clears back to bare shell wall. */
     @GameTest

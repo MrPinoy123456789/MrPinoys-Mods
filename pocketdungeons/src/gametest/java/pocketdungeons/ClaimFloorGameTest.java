@@ -33,8 +33,8 @@ import java.util.UUID;
  */
 public final class ClaimFloorGameTest {
 
-    private static final int SLOT = 9983;
-    private static final int FALLBACK_SLOT = 9984;
+    private static final int SLOT = 12232;
+    private static final int FALLBACK_SLOT = 12233;
 
     /** Entrance, mid (critical path), terminal, and one branch cell off the path. */
     private static final PlanCell ENTRANCE = new PlanCell(0, 0);

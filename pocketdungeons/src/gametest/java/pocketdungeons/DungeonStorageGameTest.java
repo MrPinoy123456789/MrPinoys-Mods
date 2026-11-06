@@ -27,7 +27,7 @@ import java.util.UUID;
  */
 public final class DungeonStorageGameTest {
 
-    private static final int SLOT = 9981;
+    private static final int SLOT = 12293;
 
     private static InstanceRecord floorRecord(GameTestHelper helper, MinecraftServer server, UUID owner) {
         BlockPos origin = helper.absolutePos(BlockPos.ZERO);

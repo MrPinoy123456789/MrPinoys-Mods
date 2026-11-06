@@ -10,6 +10,7 @@
   "entrypoints": {
     "fabric-gametest": [
       "pocketdungeons.gametest.HarnessGameTest",
+      "pocketdungeons.gametest.TestIsolationGameTest",
       "pocketdungeons.InfestationFinaleGameTest",
       "pocketdungeons.gametest.InventorySwapGameTest",
       "pocketdungeons.CustodyGameTest",

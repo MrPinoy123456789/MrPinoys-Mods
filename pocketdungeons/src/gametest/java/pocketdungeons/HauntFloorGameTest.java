@@ -42,9 +42,9 @@ import java.util.UUID;
  */
 public final class HauntFloorGameTest {
 
-    private static final int SLOT = 9985;
-    private static final int BANISH_SLOT = 9986;
-    private static final int FALLBACK_SLOT = 9987;
+    private static final int SLOT = 11453;
+    private static final int BANISH_SLOT = 11454;
+    private static final int FALLBACK_SLOT = 11455;
     private static final String TEST_DUNGEON = "pocketdungeons:test_haunt";
 
     /** Entrance, mid (critical path), terminal, and one branch cell off the path. */
@@ -168,8 +168,8 @@ public final class HauntFloorGameTest {
 
     @GameTest(maxTicks = 40)
     public void finishingOneRigPreservesAnotherRigsPinnedHaunt(GameTestHelper helper) {
-        Rig first = new Rig(helper, 10610, 10000, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
-        Rig second = new Rig(helper, 10611, 10300, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
+        Rig first = new Rig(helper, 12078, 10000, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
+        Rig second = new Rig(helper, 12079, 10300, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
         try {
             helper.assertTrue(Haunts.hauntOf(second.record) == KEEPER, "the second rig uses its pinned haunt");
             first.finish();

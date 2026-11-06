@@ -58,7 +58,7 @@ public final class FrostFinaleGameTest {
     public void frostworksHasAScriptAndTheScanFindsLitCampfiresOnly(GameTestHelper helper) {
         helper.assertTrue(FinaleScripts.forDungeon("pocketdungeons:frostworks") instanceof FrostFinale,
                 "the Frostworks dungeon has a finale script");
-        Run run = new Run(helper, 9941);
+        Run run = new Run(helper, 11229);
         try {
             run.campfire(10, 2, 10, true, false);
             run.campfire(11, 2, 10, false, false);
@@ -76,7 +76,7 @@ public final class FrostFinaleGameTest {
 
     @GameTest(maxTicks = 60)
     public void theColdWaitsForTheTellThenFreezesAtTheRate(GameTestHelper helper) {
-        Run run = new Run(helper, 9942);
+        Run run = new Run(helper, 11230);
         try {
             run.campfire(10, 2, 10, true, false);
             run.start();
@@ -104,7 +104,7 @@ public final class FrostFinaleGameTest {
 
     @GameTest(maxTicks = 60)
     public void standingByABrazierThaws(GameTestHelper helper) {
-        Run run = new Run(helper, 9943);
+        Run run = new Run(helper, 11231);
         try {
             run.campfire(10, 2, 10, true, false);
             run.start();
@@ -133,7 +133,7 @@ public final class FrostFinaleGameTest {
 
     @GameTest(maxTicks = 60)
     public void theColdIsNeverLethalAtOneHeart(GameTestHelper helper) {
-        Run run = new Run(helper, 9944);
+        Run run = new Run(helper, 11232);
         try {
             run.campfire(10, 2, 10, true, false);
             run.start();
@@ -160,7 +160,7 @@ public final class FrostFinaleGameTest {
 
     @GameTest(maxTicks = 60)
     public void winningStopsTheColdAtOnce(GameTestHelper helper) {
-        Run run = new Run(helper, 9945);
+        Run run = new Run(helper, 11233);
         try {
             run.campfire(10, 2, 10, true, false);
             run.start();
@@ -185,7 +185,7 @@ public final class FrostFinaleGameTest {
 
     @GameTest(maxTicks = 60)
     public void theFloorEndingStopsTheCold(GameTestHelper helper) {
-        Run run = new Run(helper, 9946);
+        Run run = new Run(helper, 11234);
         try {
             run.campfire(10, 2, 10, true, false);
             run.start();
@@ -206,7 +206,7 @@ public final class FrostFinaleGameTest {
 
     @GameTest(maxTicks = 60)
     public void aRoomWithoutABrazierGetsNoCold(GameTestHelper helper) {
-        Run run = new Run(helper, 9947);
+        Run run = new Run(helper, 11235);
         try {
             run.start();
             helper.assertTrue(!FrostFinale.coldRunning(run.record.slot), "no braziers, no cold");
