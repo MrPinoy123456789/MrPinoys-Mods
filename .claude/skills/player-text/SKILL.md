@@ -1,18 +1,48 @@
 ---
 name: player-text
-description: Write the words a Pocket Dungeons player reads (signs, titles, subtitles, the door board, the sidebar, action bar lines, item lore, dialogs, chat lines) the way the owner wants them: few words, the next action instead of a verdict, no jargon, colour doing the grouping. Use whenever you write or change any string a player will see in game.
+description: How we write anything a person reads, in every mod and on Discord. Holds the house punctuation rule (no em dashes, no double hyphens, also for docs, comments and commits), the voice (short, human, Minecraft server, never AI walls of text) and the rules for chat, boards, signs, buttons, rules pages and announcements. Load before writing or rewording any such text.
 ---
 
-# Player-facing text
-
-House rule for everything you write: no em dashes and no spaced double hyphens as punctuation
-(`A:\MrPinoys Mods\CLAUDE.md`).
+# Text writing
 
 The test the owner uses: **what would Steve Jobs put on it?** Fewer words, the thing the player does next,
 nothing that explains the system. Players do not read chat live (playtest 2026-10-08-1), so anything that must
 be seen goes on a title, the sidebar, the action bar, a sign or a board; chat is only the log.
 
 Where the words sit on a wall board (sizes, wrapping, icons in place of words) is the `wall-boards` skill.
+
+## Voice
+
+Owner rule, 2026-11-06: text is optimal and concise for Minecraft players. No walls of text, no AI
+gobbledigook. If it sounds like a manual or a chatbot, rewrite it.
+
+- **Fragments beat sentences.** `/home  Your bed`, not `/home takes you to your bed.`
+- **Answer the worry first.** `+8 Valor, all yours. 8 Renown to the Commons (no kingdom).` A player who sees a
+  number go somewhere else thinks they lost it, so say what they kept.
+- **Cut the throat clearing.** No "please note", "in order to", "you are able to", "it is important to", "this
+  allows you to", "simply". No "Welcome, traveler" unless the owner asks for a persona.
+- **No rule of three, no "not just X, but Y", no closing summary line.** That is what AI sounds like.
+- **Rules pages:** short numbered rules, a concrete example each ("no x-ray, flight or auto-clickers"), who
+  decides, and "use common sense" for the rest. See how small servers do it, for example
+  [Folktales](https://folktales.tebex.io/rules).
+- **Jokes are welcome** on buttons and flavour text, with the plain meaning beside them, never on errors.
+
+### How the owner sounds
+
+Discord and announcements in the owner's name read like this (Discord `krisean`, aka mossman, Kri'sean,
+MrPinoy123456789). Lowercase is fine, slang is fine, own your mistakes, say when it lands:
+
+- "should be fixed next reset"
+- "Done, should be next restart"
+- "Yeah, that's a bug. I got you"
+- "does someone want to test it?"
+- "I made y'all tiny btw. if it's annoying i'll switch it back"
+- "that's my fault for not making the ui more clear, I'll see if I can make it better for y'all"
+- "they also kinda hard to break which is also mb, if you need help moving it lemme know"
+
+That is Discord voice. In-game strings stay plain and short; keep the same directness, drop the slang. Lemon Berry
+and the Town Crier are separate voices with their own memory notes. The owner approves anything posted in their
+name. To read more of their writing: `node tools/discord/kof.mjs read all --since <date>`, lines by `krisean`.
 
 ## The rules
 
@@ -54,3 +84,46 @@ Where the words sit on a wall board (sizes, wrapping, icons in place of words) i
 - Does it say the next action, not a verdict?
 - Does it use only settled words, and no dash punctuation?
 - Does it agree with the blocks, bulbs and colours around it?
+
+## Punctuation: no em dashes, no double hyphens
+
+**Never write an em dash (the long one) or a double hyphen (`--`) as punctuation.**
+Treat either one in your own output as a mistake to fix, not a style choice to
+defend. This holds everywhere:
+
+- player-facing and operator-facing strings (chat, dialogs, item lore, command
+  output, log lines)
+- markdown documents: specs, plans, handoffs, reports
+- javadoc and code comments
+- commit messages and pull request text
+
+Reach for the punctuation that actually fits the sentence instead:
+
+| Instead of a dash | Use | Example |
+|---|---|---|
+| introducing a list or an explanation | `:` | `The dungeon collapsed into its oldest shape: four rooms, heading east.` |
+| joining two independent clauses | `;` | `Nobody was removed; your party had already changed.` |
+| an aside, mid sentence | `,` or `( )` | `slot 3 at 128,64,0 (UNTIMED, never expires): Bob` |
+| a hard break between thoughts | `.` and a new sentence | `Feral: wolves in the halls. Swing and they are lost.` |
+| a label and its value | `-` or `:` | `Ominous Door - Keystone [5]` |
+
+If a sentence seems to need a dash, it usually needs to be two sentences.
+
+**Not covered by this rule** (these are not punctuation, leave them alone):
+
+- command line flags: `--warning-mode`, `git log --oneline`, `gradlew --stacktrace`
+- operators in code: `i--`, `count--`
+- horizontal rules in markdown (`---`) and table separators
+- a single hyphen in a compound word (`server-side`, `client-side`, `read-only`)
+- section separator comments in existing source (`// ---- section 1 ----`)
+- text somebody else wrote: a quoted spec, a vendored file, a sibling mod's docs
+
+**Do not mass rewrite existing comments to satisfy this.** Plenty of older code in
+this workspace uses `--` in javadoc; it stays until that line is being edited for
+another reason. The rule governs what you write from now on.
+
+To find violations in text you just wrote:
+
+```bash
+grep -rn -e $'—' -e ' -- ' --include='*.java' --include='*.md' .
+```
