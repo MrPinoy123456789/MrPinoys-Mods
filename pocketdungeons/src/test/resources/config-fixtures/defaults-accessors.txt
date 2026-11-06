@@ -202,6 +202,7 @@ whelpSeconds = 15
 whelpSpeed = 0.3
 wildBlockedCommands = 
 wildClaimsSource = 
+wildClearCommand = chartercurrency earn %player% dungeon %level% %run%
 wildCollapseWarnHours = 24
 wildGridSize = 800
 wildLifespanDays = 7

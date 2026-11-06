@@ -9,23 +9,36 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * The claimed land of the Charter mod, read from its {@code areas.json} (plan 4.4): the pure parse of an immutable
  * snapshot plus a thin reader. Only overworld entries count and every kind is claimed land. The reader fails closed: a
- * configured source that is missing or unreadable means nothing is placed.
+ * configured source that is missing or unreadable means nothing is placed. Outposts are also kept by holder, for
+ * {@link WildHeld}.
  */
 final class ClaimSource {
 
     static final String OVERWORLD = "minecraft:overworld";
 
-    /** An immutable set of packed overworld chunk coordinates. */
-    record Snapshot(Set<Long> chunks) {
+    /** An immutable set of packed overworld chunk coordinates, and the kingdom holding each outpost chunk among them. */
+    record Snapshot(Set<Long> chunks, Map<Long, String> outposts) {
 
         Snapshot {
             chunks = Set.copyOf(chunks);
+            outposts = Map.copyOf(outposts);
+        }
+
+        Snapshot(Set<Long> chunks) {
+            this(chunks, Map.of());
+        }
+
+        /** The kingdom whose outpost covers the block point, or {@code null}. */
+        String outpostAt(int x, int z) {
+            return outposts.get(pack(x >> 4, z >> 4));
         }
 
         /** Whether any claimed chunk lies within {@code bufferBlocks} of the block point. */
@@ -69,6 +82,7 @@ final class ClaimSource {
         }
         JsonArray areas = root.getAsJsonArray("areas");
         Set<Long> chunks = new HashSet<>();
+        Map<Long, String> outposts = new HashMap<>();
         int parsed = 0;
         for (JsonElement element : areas) {
             try {
@@ -83,6 +97,12 @@ final class ClaimSource {
                 parsed++;
                 if (OVERWORLD.equals(dimension)) {
                     chunks.addAll(mine);
+                    if (area.has("kingdom") && area.has("kind") && "outpost".equals(area.get("kind").getAsString())) {
+                        String kingdom = area.get("kingdom").getAsString();
+                        for (long chunk : mine) {
+                            outposts.put(chunk, kingdom);
+                        }
+                    }
                 }
             } catch (RuntimeException e) {
                 PocketDungeonsMod.LOG.warn("Skipping an unreadable claim entry: {}", e.getMessage());
@@ -91,7 +111,7 @@ final class ClaimSource {
         if (areas.size() > 0 && parsed == 0) {
             throw new IllegalArgumentException("no claim entry could be read; the format may have changed");
         }
-        return new Snapshot(chunks);
+        return new Snapshot(chunks, outposts);
     }
 
     /** Reads and parses a file; throws when it is missing or unusable so the caller can fail closed. */

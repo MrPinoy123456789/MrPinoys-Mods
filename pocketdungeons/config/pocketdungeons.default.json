@@ -22,6 +22,7 @@
   "wildSpawnProtectionSeconds": 5,
   "wildLostAndFoundMaxChests": 64,
   "wildClaimsSource": "",
+  "wildClearCommand": "chartercurrency earn %player% dungeon %level% %run%",
   "wildBlockedCommands": "",
   "playtestJournal": true,
   "omenDangerScalePerOmen": 0.1,

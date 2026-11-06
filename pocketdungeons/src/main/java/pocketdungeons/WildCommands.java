@@ -112,7 +112,10 @@ final class WildCommands {
             if (l.phase == WildState.Phase.CLEARED) {
                 line.append(" resets in ").append(WildText.duration(l.resetAt - now));
             }
-            line.append(" collapses in ").append(WildText.duration(l.expiresAt - now));
+            if (l.heldBy != null) {
+                line.append(" held by ").append(l.heldBy);
+            }
+            line.append(" collapses in ").append(WildText.duration(l.secondsToCollapse(now)));
             if (!l.lostAndFound.isEmpty()) {
                 line.append(" lost and found: ").append(l.lostAndFound.size()).append(" chest(s)");
             }

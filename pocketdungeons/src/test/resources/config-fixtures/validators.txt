@@ -274,6 +274,18 @@ wildClaimsSource [String, default (empty)]
   odd empty array ->  | ERROR pocketdungeons.json field 'wildClaimsSource' is not a valid string; using default ''
   odd null ->  | ERROR pocketdungeons.json field 'wildClaimsSource' is not a valid string; using default ''
   odd empty object ->  | ERROR pocketdungeons.json field 'wildClaimsSource' is not a valid string; using default ''
+wildClearCommand [String, default chartercurrency earn %player% dungeon %level% %run%]
+  probes YYYY
+  values , ,minecraft:stone,say hi
+  rejected (none)
+  disturbs (nothing else)
+  odd string abc -> abc | (no warning)
+  odd string 7 -> 7 | (no warning)
+  odd boolean true -> true | (no warning)
+  odd number 1.5 -> 1.5 | (no warning)
+  odd empty array -> chartercurrency earn %player% dungeon %level% %run% | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default 'chartercurrency earn %player% dungeon %level% %run%'
+  odd null -> chartercurrency earn %player% dungeon %level% %run% | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default 'chartercurrency earn %player% dungeon %level% %run%'
+  odd empty object -> chartercurrency earn %player% dungeon %level% %run% | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default 'chartercurrency earn %player% dungeon %level% %run%'
 wildBlockedCommands [String, default (empty)]
   probes YYYY
   values , ,minecraft:stone,say hi

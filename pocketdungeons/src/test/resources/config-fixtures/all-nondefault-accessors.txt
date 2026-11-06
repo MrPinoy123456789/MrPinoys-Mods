@@ -202,6 +202,7 @@ whelpSeconds = 3
 whelpSpeed = 0.1
 wildBlockedCommands = minecraft:stone
 wildClaimsSource = minecraft:stone
+wildClearCommand = minecraft:stone
 wildCollapseWarnHours = 0
 wildGridSize = 600
 wildLifespanDays = 1

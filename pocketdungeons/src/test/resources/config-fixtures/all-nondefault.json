@@ -22,6 +22,7 @@
   "wildSpawnProtectionSeconds": 0,
   "wildLostAndFoundMaxChests": 1,
   "wildClaimsSource": "minecraft:stone",
+  "wildClearCommand": "minecraft:stone",
   "wildBlockedCommands": "minecraft:stone",
   "playtestJournal": false,
   "omenDangerScalePerOmen": 0.0,

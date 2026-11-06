@@ -41,6 +41,7 @@ final class WildCollapse {
             return;
         }
         long now = WildClock.now();
+        WildHeld.tick(server, state, now);
         for (WildState.Lodestone lodestone : new ArrayList<>(state.all())) {
             step(server, lodestone, now);
         }
@@ -48,6 +49,10 @@ final class WildCollapse {
 
     /** One lodestone's lifespan bookkeeping. Package private for the gametest. */
     static void step(MinecraftServer server, WildState.Lodestone lodestone, long now) {
+        if (lodestone.heldBy != null) {
+            WARNED.remove(lodestone.id);
+            return;
+        }
         if (lodestone.expired(now)) {
             collapse(server, lodestone);
             return;

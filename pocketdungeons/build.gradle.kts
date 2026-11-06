@@ -532,7 +532,9 @@ for ((taskName, testClass) in mapOf(
     // Wild clear gate: asked on every watch tick, never tied to the world clock phase (playtest 2026-11-02).
     "wildClearGateTest" to "WildClearGateTest",
     // Wild loot: war supplies only, a wild twin for every table a wild floor resolves (owner, 2026-11-02).
-    "wildLootTest" to "WildLootTest"
+    "wildLootTest" to "WildLootTest",
+    "wildHeldTest" to "WildHeldTest",
+    "wildHoardTest" to "WildHoardTest"
 )) {
     tasks.register<JavaExec>(taskName) {
         group = "verification"
@@ -544,6 +546,8 @@ for ((taskName, testClass) in mapOf(
 tasks.test {
     dependsOn("wildClearGateTest")
     dependsOn("wildLootTest")
+    dependsOn("wildHeldTest")
+    dependsOn("wildHoardTest")
     dependsOn("dungeonThemeMetaTest")
     dependsOn("keystoneOfferTest")
     dependsOn("adventureGraphTest")

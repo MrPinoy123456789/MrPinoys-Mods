@@ -58,6 +58,12 @@ final class WildText {
      */
     static List<String> outsideBody(String promise, WildState.Phase phase, int inside, long secondsToReset,
                                     long secondsToCollapse) {
+        return outsideBody(promise, phase, inside, secondsToReset, secondsToCollapse, null);
+    }
+
+    /** As above for a lodestone that may be held: {@code heldBy} names the kingdom, and it cannot collapse. */
+    static List<String> outsideBody(String promise, WildState.Phase phase, int inside, long secondsToReset,
+                                    long secondsToCollapse, String heldBy) {
         List<String> lines = new ArrayList<>();
         lines.add(promise);
         switch (phase) {
@@ -65,7 +71,9 @@ final class WildText {
             case IN_PROGRESS -> lines.add(inside > 0 ? "In progress. " + inside + " inside." : "In progress.");
             case CLEARED -> lines.add("Cleared. Resets in " + duration(secondsToReset) + ".");
         }
-        if (secondsToCollapse <= COLLAPSE_NOTICE_SECONDS) {
+        if (heldBy != null) {
+            lines.add("Held by " + heldBy + ". It will not collapse.");
+        } else if (secondsToCollapse <= COLLAPSE_NOTICE_SECONDS) {
             lines.add("Collapses in " + duration(secondsToCollapse) + ".");
         }
         return lines;

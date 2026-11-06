@@ -1556,6 +1556,17 @@ One outpost per kingdom caps Held Ground at 5 of 30 lodestones, so it cannot be 
 pays what it paid. A capture still deletes the outpost, so the winner does not inherit the lodestone; that needs the
 study's Fiefs, which are Charter's call.
 
+**Built, 2026-11-06.** Held Ground (`WildHeld`, `WildState.Lodestone.hold`) reads Charter's `charter/areas.json`, or
+`wildClaimsSource` when that knob is set, once a minute. Only `outpost` areas hold; keeps and plain claims do not. The menu
+reads "Held by Azrak. It will not collapse." Valor for clears is the default `WildRewards` sink, which runs the new
+`wildClearCommand` knob (default `chartercurrency earn %player% dungeon %level% %run%`) once per player, with one run id per
+clear so a kingdom is credited once. It is skipped on a server without that command.
+
+**The Hoard: started, not finished, on purpose (owner, 2026-11-06).** `WildHoard` holds the one rule that needs no other
+mod: which items ride in the box. Nothing calls it, and `WildHoardTest` fails if something does before that test is
+updated. Still to do: wait for the Hollow and for Charter's Strongbox rules; the box item; `WildClear` filling the box from
+the barrel's rolls; delivery at a keep; drop on death and the teleport lock; the Bedrock check.
+
 Not taken: a fixed Fief Hollow with a holder window, and sieges fought in a Hollow. Held dungeons do not get richer over
 time; that would raise the gold faucet before clears can be measured.
 

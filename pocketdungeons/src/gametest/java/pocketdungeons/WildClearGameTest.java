@@ -389,6 +389,38 @@ public final class WildClearGameTest {
         helper.succeed();
     }
 
+    /** Held Ground (decision 2026-11-06): a held lodestone outlives its date, and ages out from where it stopped. */
+    @SuppressWarnings("removal")
+    @GameTest
+    public void aHeldLodestoneDoesNotCollapse(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        WildDungeons.loadFrom(server);
+        BlockPos site = helper.absolutePos(new BlockPos(2, 1, 2));
+        WildState.Lodestone lode = lodestone(level, "pocketdungeons:boiler_hall", "w-held", site);
+        WildState state = new WildState();
+        state.add(lode);
+        WildStore.setForTesting(state);
+        WildMode.setActiveForTesting(true);
+        try {
+            WildLodestones.stamp(level, site);
+            long now = WildClock.now();
+            lode.expiresAt = now + 60L;
+            lode.hold("Azrak", now);
+            WildCollapse.step(server, lode, now + 100_000L);
+            helper.assertTrue(state.get(lode.id) != null, "a held lodestone stands past its date");
+            lode.hold(null, now + 100_000L);
+            WildCollapse.step(server, lode, now + 100_059L);
+            helper.assertTrue(state.get(lode.id) != null, "it keeps the time it had left when the hold ended");
+            WildCollapse.step(server, lode, now + 100_060L);
+            helper.assertTrue(state.get(lode.id) == null, "and then collapses as normal");
+        } finally {
+            WildMode.setActiveForTesting(null);
+            WildStore.setForTesting(null);
+        }
+        helper.succeed();
+    }
+
     /** The top up places a ruin, records the lodestone with a lifespan and a level by distance. */
     @SuppressWarnings("removal")
     @GameTest

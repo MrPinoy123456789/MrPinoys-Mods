@@ -50,10 +50,14 @@ final class WildState {
         final String dungeon;
         final int level;
         final long createdAt;
-        final long expiresAt;
+        long expiresAt;
         Phase phase = Phase.READY;
         long clearedAt;
         long resetAt;
+        /** The kingdom whose outpost stands on this lodestone, or {@code null}: see {@link WildHeld}. */
+        String heldBy;
+        /** Seconds of life left, frozen for as long as the lodestone is held. */
+        long heldRemaining;
         /** Chests placed at collapse for items left on the floor, as {x, y, z} triples. */
         final List<int[]> lostAndFound = new ArrayList<>();
 
@@ -70,13 +74,30 @@ final class WildState {
             this.expiresAt = expiresAt;
         }
 
+        /**
+         * Sets who holds this lodestone, {@code null} for nobody. Its life is frozen while held, and runs on from where
+         * it stopped when the hold ends. Returns whether anything changed, so the caller saves only then.
+         */
+        boolean hold(String kingdom, long now) {
+            if (java.util.Objects.equals(kingdom, heldBy)) {
+                return false;
+            }
+            if (kingdom == null) {
+                expiresAt = now + heldRemaining;
+            } else if (heldBy == null) {
+                heldRemaining = Math.max(0L, expiresAt - now);
+            }
+            heldBy = kingdom;
+            return true;
+        }
+
         boolean at(String dimension, int x, int y, int z) {
             return this.dimension.equals(dimension) && this.x == x && this.y == y && this.z == z;
         }
 
         /** Whether the lifespan has run out and the dungeon should collapse. */
         boolean expired(long now) {
-            return now >= expiresAt;
+            return heldBy == null && now >= expiresAt;
         }
 
         /** Whether a cleared dungeon's cooldown has run out. */
@@ -91,7 +112,7 @@ final class WildState {
 
         /** Seconds until the collapse, never negative. */
         long secondsToCollapse(long now) {
-            return Math.max(0L, expiresAt - now);
+            return heldBy != null ? heldRemaining : Math.max(0L, expiresAt - now);
         }
 
         void markInProgress() {
@@ -203,6 +224,10 @@ final class WildState {
             o.addProperty("phase", l.phase.name());
             o.addProperty("clearedAt", l.clearedAt);
             o.addProperty("resetAt", l.resetAt);
+            if (l.heldBy != null) {
+                o.addProperty("heldBy", l.heldBy);
+                o.addProperty("heldRemaining", l.heldRemaining);
+            }
             JsonArray chests = new JsonArray();
             for (int[] c : l.lostAndFound) {
                 JsonArray triple = new JsonArray();
@@ -262,6 +287,10 @@ final class WildState {
                 l.phase = Phase.valueOf(o.get("phase").getAsString());
                 l.clearedAt = o.get("clearedAt").getAsLong();
                 l.resetAt = o.get("resetAt").getAsLong();
+                if (o.has("heldBy")) {
+                    l.heldBy = o.get("heldBy").getAsString();
+                    l.heldRemaining = o.get("heldRemaining").getAsLong();
+                }
                 for (JsonElement chest : o.getAsJsonArray("lostAndFound")) {
                     JsonArray t = chest.getAsJsonArray();
                     l.lostAndFound.add(new int[] {t.get(0).getAsInt(), t.get(1).getAsInt(), t.get(2).getAsInt()});

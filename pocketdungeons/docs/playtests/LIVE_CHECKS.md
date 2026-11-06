@@ -972,3 +972,10 @@ Play a Lush Caves run (or two, the pool is random) and check floors 1 and 2:
 - **Do:** Preview a door with two affixes, one on a resource dungeon, and a last floor. Read each board from the middle of the room, then right-click every icon. Ask a new player what the TNT and the clock mean before they click.
 - **Pass:** The board reads at a glance; each icon's click line matches it; nothing overlaps the doors, the ceiling or the left sheet; a last floor's long row stays inside the backdrop.
 - **Fail signs:** an icon floating off the backdrop or behind the wall, a click box that does not answer, a count too small to read, a deal line wrapping into the icons, a stale row left after the board goes idle.
+
+## L121: Held Ground and Valor for wild clears (2026-11-06)
+- **Status:** owed (on `feature/wild-held-ground`, not merged, not deployed)
+- **Changed:** decision 2026-11-06, "Land links". A lodestone inside an outpost stops ageing; a wild clear runs `wildClearCommand` once per player.
+- **Do:** Plant an outpost over a wild lodestone, wait a minute and open its menu. Remove the outpost, wait a minute and open it again. Clear a wild dungeon with two players of one kingdom and read `/renown ledger`.
+- **Pass:** The menu says "Held by <kingdom>. It will not collapse." while held, and the old collapse time returns after. Each player earns Valor, the kingdom is credited once.
+- **Fail signs:** an outpost refused over a lodestone, a menu that never changes (check `charter/areas.json` exists under the world), `Unknown` or an error from `chartercurrency earn` in the log (check `earn.json` has a `dungeon` source), Valor paid twice for one clear.

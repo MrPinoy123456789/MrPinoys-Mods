@@ -36,7 +36,7 @@ final class WildDialogs {
         String title = offering != null ? offering.name() : lodestone.dungeon;
         String promise = offering != null ? offering.promise() : "";
         List<String> lines = WildText.outsideBody(promise, lodestone.phase, inside,
-                lodestone.resetAt - now, lodestone.expiresAt - now);
+                lodestone.resetAt - now, lodestone.secondsToCollapse(now), lodestone.heldBy);
         if (promise.isEmpty()) {
             lines.remove(0);
         }
