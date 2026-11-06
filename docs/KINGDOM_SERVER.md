@@ -417,7 +417,11 @@ their race at a glance, and the race traits come with the race:
 - An alternate Merfolk look exists but nobody wears it yet: `kingdoms:merfolk_fins_dusk` (Dusk Fins, 2026-11-05) is the
   same fin ears to the texel in the owner's colours, muted purple `#615880` with deep crimson `#8F1D2B` tips in place of
   the pearly edge. It is a Foundry item with a worn model, helmet versions and a Bedrock look, and is not in any race's
-  table. The dorsal fin has no dusk version.
+  table. FroggieLiz2005 wears it through `player_looks` in `worn_displays.json`. The dorsal fin has no dusk version.
+- `player_looks` (2026-11-06) gives one player a skin of one race look: player uuid, then race look item to skin item.
+  The slot, the traits and the rest of the race's looks stay, and only a player of that race shows it. The file is
+  re-read while the server runs, so an entry for a skin the server already has needs no restart. It is a stopgap until
+  race skins are sold for Valor.
 - The looks are drawn by Foundry from the race node (`races` in `config/foundry/worn_displays.json`: node, then one look
   or an array of looks, each with item, slot, glide, flap, and `double_jump` and `swim_dash` as cooldowns in ticks). Always on, no toggle; `/trinketview` only decides whether you see your own (the antlers are always on your own
   head, as a helmet item).

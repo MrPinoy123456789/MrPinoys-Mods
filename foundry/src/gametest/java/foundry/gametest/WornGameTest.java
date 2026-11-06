@@ -527,6 +527,29 @@ public final class WornGameTest {
      * The Merfolk wear fin ears on the head (on a helmet's sides when one is worn) and a dorsal fin on the back, and dash
      * through the water: the dash throws them the way they look, fast, and only a Merfolk has it.
      */
+    /** A skin in player_looks replaces one race look for that player alone, keeps the race's traits, and reaches Bedrock. */
+    @GameTest(maxTicks = 60)
+    public void aPlayerLookReplacesTheRaceLookForThatPlayerOnly(GameTestHelper helper) {
+        ServerPlayer dusk = player(helper, "race:azurius");
+        ServerPlayer sea = player(helper, "race:azurius");
+        var live = foundry.mc.WornDisplays.swapTable(foundry.core.WornPlacement.defaults());
+        foundry.mc.WornDisplays.swapTable(new foundry.core.WornPlacement.Table(live.slots(), live.items(), live.races(),
+                java.util.Map.of(dusk.getStringUUID(), java.util.Map.of("kingdoms:merfolk_fins", "kingdoms:merfolk_fins_dusk"))));
+        helper.runAfterDelay(25, () -> {
+            var head = foundry.mc.WornDisplays.headItemFor(dusk.getUUID());
+            var other = foundry.mc.WornDisplays.headItemFor(sea.getUUID());
+            var bedrock = foundry.mc.BedrockLooks.worn(dusk.getUUID());
+            int shown = foundry.mc.WornDisplays.shownFor(dusk.getUUID());
+            int dash = foundry.mc.SwimDash.cooldownOf(dusk.getUUID());
+            foundry.mc.WornDisplays.swapTable(live);
+            helper.assertTrue(head != null && head.is(item("kingdoms:merfolk_fins_dusk")), "The skin is not on the head: " + head);
+            helper.assertTrue(other != null && other.is(item("kingdoms:merfolk_fins")), "Another Merfolk changed too: " + other);
+            helper.assertTrue(bedrock.equals(java.util.List.of("kingdoms:merfolk_fins_dusk")), "Bedrock shows " + bedrock);
+            helper.assertTrue(shown == 2 && dash == foundry.core.WornPlacement.MERFOLK_SWIM_DASH, "The dorsal fin and swim dash should stay");
+            helper.succeed();
+        });
+    }
+
     @GameTest(maxTicks = 60)
     public void theMerfolkWearFinsAndDashThroughTheWater(GameTestHelper helper) {
         ServerPlayer mer = player(helper, "race:azurius");

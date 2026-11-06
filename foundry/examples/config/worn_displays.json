@@ -180,5 +180,10 @@
         "flap": false
       }
     ]
+  },
+  "player_looks": {
+    "029a7ced-947b-4026-a0c8-8bcf2ef2d9d2": {
+      "kingdoms:merfolk_fins": "kingdoms:merfolk_fins_dusk"
+    }
   }
 }

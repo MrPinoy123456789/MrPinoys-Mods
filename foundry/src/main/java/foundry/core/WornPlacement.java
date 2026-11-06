@@ -40,7 +40,14 @@ public record WornPlacement(float up, float back, float side, float scale, boole
      * The table read from {@code config/foundry/worn_displays.json}: slot entries, per item overrides, and the races, by
      * permission node, with the looks each race always shows (one or more: the Fae wear a wreath and leaf wings).
      */
-    public record Table(Map<String, WornPlacement> slots, Map<String, WornPlacement> items, Map<String, List<RaceLook>> races) {
+    public record Table(Map<String, WornPlacement> slots, Map<String, WornPlacement> items, Map<String, List<RaceLook>> races,
+                        Map<String, Map<String, String>> playerLooks) {
+        /** The look this player wears in place of {@code item}: their own skin of it if they have one, else the item. */
+        public String lookFor(String player, String item) {
+            Map<String, String> own = playerLooks.get(player);
+            return own == null ? item : own.getOrDefault(item, item);
+        }
+
         /** The placement for a trinket: the item's own entry if it has one, else its slot's, else none (not drawn). */
         public Optional<WornPlacement> find(String itemId, String slot) {
             WornPlacement item = items.get(itemId);
@@ -73,7 +80,7 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         // the dorsal fin's root is the spine itself (model z 8), so it sits at the back's surface, not out behind it
         items.put("kingdoms:dorsal_fin", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
         items.put("kingdoms:goblin_sack", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
-        return new Table(Map.copyOf(slots), Map.copyOf(items), defaultRaces());
+        return new Table(Map.copyOf(slots), Map.copyOf(items), defaultRaces(), Map.of());
     }
 
     /** The Fae's double jump cooldown, in ticks: two and a quarter seconds. */
@@ -113,7 +120,9 @@ public record WornPlacement(float up, float back, float side, float scale, boole
      * entry may leave any field out; a slot entry then takes the built in default for that slot (or a plain default),
      * and an item entry takes its slot's values, so one number can be tuned alone. Fields: up, back, side, scale,
      * on_head, rotation [x, y, z], hide_from_wearer, head_slot, ride, swing. Races: {@code {"race:x": {"item", "slot",
-     * "glide", "flap", "double_jump", "swim_dash"}}}, or an array of such looks. A bad file gives the defaults and a problem line.
+     * "glide", "flap", "double_jump", "swim_dash"}}}, or an array of such looks. Player looks: {@code {"player_looks":
+     * {"<player uuid>": {"kingdoms:race_look": "kingdoms:their_skin"}}}}, a skin worn in place of one race look (same
+     * slot and traits). A bad file gives the defaults and a problem line.
      */
     public static Parsed parse(String json) {
         List<String> problems = new ArrayList<>();
@@ -170,7 +179,31 @@ public record WornPlacement(float up, float back, float side, float scale, boole
             }
             races = Map.copyOf(read);
         }
-        return new Parsed(new Table(Map.copyOf(slots), Map.copyOf(items), races), List.copyOf(problems));
+        Map<String, Map<String, String>> playerLooks = new LinkedHashMap<>();
+        if (root.has("player_looks") && root.get("player_looks").isJsonObject()) {
+            for (var en : root.getAsJsonObject("player_looks").entrySet()) {
+                try {
+                    java.util.UUID.fromString(en.getKey());
+                } catch (IllegalArgumentException ex) {
+                    problems.add("worn_displays.json: player_looks needs a player uuid, not " + en.getKey());
+                    continue;
+                }
+                if (!en.getValue().isJsonObject()) {
+                    problems.add("worn_displays.json: player_looks of " + en.getKey() + " must be an object");
+                    continue;
+                }
+                Map<String, String> own = new LinkedHashMap<>();
+                for (var swap : en.getValue().getAsJsonObject().entrySet()) {
+                    if (swap.getValue().isJsonPrimitive() && swap.getValue().getAsJsonPrimitive().isString()) {
+                        own.put(swap.getKey(), swap.getValue().getAsString());
+                    } else {
+                        problems.add("worn_displays.json: player_looks of " + en.getKey() + ": " + swap.getKey() + " must name an item");
+                    }
+                }
+                playerLooks.put(en.getKey().toLowerCase(java.util.Locale.ROOT), Map.copyOf(own));
+            }
+        }
+        return new Parsed(new Table(Map.copyOf(slots), Map.copyOf(items), races, Map.copyOf(playerLooks)), List.copyOf(problems));
     }
 
     private static WornPlacement entry(String name, JsonElement value, WornPlacement base, List<String> problems) {

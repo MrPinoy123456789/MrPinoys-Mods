@@ -169,6 +169,13 @@ public final class CoreSuite {
         check(looks.problems().isEmpty() && looks.table().races().get("race:a").size() == 2
                 && looks.table().races().get("race:a").get(1).doubleJump() == 30
                 && looks.table().races().get("race:b").size() == 1, "a race takes one look or an array of looks");
+        var skins = foundry.core.WornPlacement.parse("{\"player_looks\":{\"029A7CED-947B-4026-A0C8-8BCF2EF2D9D2\":{\"k:x\":\"k:y\"}}}");
+        check(skins.problems().isEmpty() && skins.table().lookFor("029a7ced-947b-4026-a0c8-8bcf2ef2d9d2", "k:x").equals("k:y")
+                && skins.table().lookFor("029a7ced-947b-4026-a0c8-8bcf2ef2d9d2", "k:z").equals("k:z")
+                && skins.table().lookFor("00000000-0000-0000-0000-000000000000", "k:x").equals("k:x"),
+                "a player look replaces that item for that player only");
+        check(!foundry.core.WornPlacement.parse("{\"player_looks\":{\"FroggieLiz2005\":{\"k:x\":\"k:y\"}}}").problems().isEmpty(),
+                "player_looks is keyed by uuid, not name");
         check(foundry.core.WornPlacement.parse("{\"races\":{\"race:a\":[{\"item\":\"k:x\"}]}}").problems().size() == 1,
                 "a look with no slot is reported");
         check(foundry.core.WingBeat.state(false, true, 0.0) == foundry.core.WingBeat.State.STILL
