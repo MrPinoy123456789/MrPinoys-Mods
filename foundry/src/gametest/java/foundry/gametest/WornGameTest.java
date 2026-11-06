@@ -372,7 +372,7 @@ public final class WornGameTest {
                     def.id() + " worn model file is missing");
             checked++;
         }
-        helper.assertTrue(checked == 13, "Expected thirteen items with a worn model but checked " + checked);
+        helper.assertTrue(checked == 14, "Expected fourteen items with a worn model but checked " + checked);
         helper.succeed();
     }
 
@@ -380,7 +380,7 @@ public final class WornGameTest {
     @GameTest(maxTicks = 20)
     public void theClientIsSentTheItemModelThePackSelectsOn(GameTestHelper helper) {
         ServerPlayer viewer = player(helper, null);
-        for (String id : new String[] {"forgeman_pauldron", "kingdom_cape", "antler_circlet", "tidal_gills", "fairy_wings", "dwarf_beard", "aurelia_banner", "fae_wings", "merfolk_fins", "dorsal_fin", "bombadil_cap", "goblin_ears", "goblin_sack"}) {
+        for (String id : new String[] {"forgeman_pauldron", "kingdom_cape", "antler_circlet", "tidal_gills", "fairy_wings", "dwarf_beard", "aurelia_banner", "fae_wings", "merfolk_fins", "merfolk_fins_dusk", "dorsal_fin", "bombadil_cap", "goblin_ears", "goblin_sack"}) {
             String seen = foundry.mc.WornDisplays.clientView(viewer, new ItemStack(item("kingdoms:" + id)));
             foundry.mc.FoundryMod.LOG.info("client stack for kingdoms:{}: {}", id, seen);
             helper.assertTrue(seen.contains("item_model=kingdoms:" + id), "The client does not get item_model kingdoms:" + id + ": " + seen);
@@ -586,7 +586,7 @@ public final class WornGameTest {
     public void bedrockSkinsKnowEachPlayersLook(GameTestHelper helper) {
         ServerPlayer dwarf = player(helper, "race:azrak");
         ServerPlayer mer = player(helper, "race:azurius");
-        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 5, "The jar's Bedrock looks did not load: "
+        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 6, "The jar's Bedrock looks did not load: "
                 + foundry.mc.BedrockLooks.pieces().keySet());
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(foundry.mc.BedrockLooks.worn(dwarf.getUUID()).equals(java.util.List.of("kingdoms:dwarf_beard")),

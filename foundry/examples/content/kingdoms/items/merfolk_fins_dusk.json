@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:merfolk_fins_dusk",
+  "display_name": "Dusk Fins",
+  "lore": [
+    "Merfolk fins the colour of the sea at dusk.",
+    "They sit on a helmet's sides when one is worn."
+  ],
+  "base_item": "minecraft:prismarine_shard",
+  "texture": "kingdoms:item/merfolk_fins_dusk",
+  "worn_model": "kingdoms:item/worn/merfolk_fins_dusk",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}
