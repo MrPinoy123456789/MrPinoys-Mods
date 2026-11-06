@@ -1152,8 +1152,8 @@ final class TrialContent {
 
     // ---- shared -------------------------------------------------------------
 
-    private static ResourceKey<LootTable> resolveLootTable(ServerLevel level, String basePath,
-                                                            String suffix) {
+    static ResourceKey<LootTable> resolveLootTable(ServerLevel level, String basePath,
+                                                   String suffix) {
         return resolveLootTable(level, basePath, suffix, null);
     }
 
