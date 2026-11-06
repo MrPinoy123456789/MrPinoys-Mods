@@ -360,6 +360,9 @@ final class LayoutStamper {
                 new RoomContent.CellRules(run.profile, p.affixes(), lootSuffix, lootTableOverride,
                         isAnomalyCell && !"store".equals(entry.meta.content) ? null : p.theme()),
                 run.voidedCells.contains(cell), isAnomalyCell);
+        if (p.wild()) {
+            RoomContent.applyWildChests(level, cellOrigin, run.profile.lootTier(), plan.seed());
+        }
         PressureSources.arm(level, cellOrigin, entry.meta, p.theme(), p.affixes().contains(AffixIds.OMINOUS));
         CreepingBricks.armRoom(level, p.origin(), cellOrigin, JsonPackSupport.qualify(placed.name()), p.theme(),
                 plan.seed());

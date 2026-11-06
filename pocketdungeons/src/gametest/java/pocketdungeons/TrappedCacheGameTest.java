@@ -34,7 +34,9 @@ public final class TrappedCacheGameTest {
     @SuppressWarnings("removal")
     public void openingTheCacheSpringsOneAmbushAndKeepsTheLoot(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos base = helper.absolutePos(BlockPos.ZERO);
+        // Off the test grid: a chunk here is shared with neighbours, and a neighbour's succeed() discards every mob
+        // inside its bounds, ambush included.
+        BlockPos base = helper.absolutePos(BlockPos.ZERO).offset(7000, 30, 0);
         BlockPos origin = new BlockPos(base.getX() & ~15, base.getY(), base.getZ() & ~15);
         int chunkX = origin.getX() >> 4;
         int chunkZ = origin.getZ() >> 4;
