@@ -91,6 +91,15 @@ public final class Teleports {
                 dispatcher.register(Commands.literal(name).executes(run));
                 dispatcher.register(Commands.literal("charter").then(Commands.literal(name).executes(run)));
             }
+            // Players look for /warp. It moves nobody; it lists the journeys they can make.
+            Command<CommandSourceStack> warp = ctx -> {
+                ServerPlayer player = ctx.getSource().getPlayer();
+                if (player == null) return 0;
+                list(player).forEach(player::sendSystemMessage);
+                return 1;
+            };
+            dispatcher.register(Commands.literal("warp").executes(warp));
+            dispatcher.register(Commands.literal("charter").then(Commands.literal("warp").executes(warp)));
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (PENDING.isEmpty() || !CharterServer.running()) return;
@@ -128,6 +137,18 @@ public final class Teleports {
                 cancel(player, "teleport.hurt");
             }
         });
+    }
+
+    /** The {@code /warp} page: a heading, then one line for each journey that applies to this player. */
+    public static List<Component> list(ServerPlayer player) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Chat.header(Text.get("teleport.list.header")));
+        for (Kind kind : Kind.values()) {
+            if (!option(player, kind).shown()) continue;
+            String name = kind.name().toLowerCase(java.util.Locale.ROOT);
+            lines.add(Chat.run("/" + name, "/" + name).append(Chat.line(" " + Text.get("teleport.list." + name))));
+        }
+        return lines;
     }
 
     /** Whether this player is waiting on a teleport (for tests). */
