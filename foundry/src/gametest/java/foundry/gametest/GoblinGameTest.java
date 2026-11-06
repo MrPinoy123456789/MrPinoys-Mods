@@ -183,8 +183,8 @@ public class GoblinGameTest {
             goblin.getMainHandItem().getItem().use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
             helper.runAfterDelay(6, () -> {
                 helper.assertTrue(cow.getHealth() < full, "The hook did no damage: " + cow.getHealth());
-                Vec3 toward = goblin.position().subtract(cow.position()).normalize();
-                helper.assertTrue(cow.getDeltaMovement().dot(toward) > 0.1, "The cow was not yanked in: " + cow.getDeltaMovement());
+                // the hook now flies twice as fast, so the cow may already be at the Goblin: judge where it went, not its speed
+                helper.assertTrue(cow.distanceTo(goblin) < 4, "The cow was not yanked in, it is still " + cow.distanceTo(goblin) + " away");
                 helper.succeed();
             });
         });
@@ -203,6 +203,19 @@ public class GoblinGameTest {
         helper.assertFalse(flyer.isFallFlying(), "The glide did not end");
         helper.assertTrue(v.y < 0, "The flyer was not pulled down: " + v);
         helper.assertTrue(v.z < 0 && Math.abs(v.x) < 1e-6, "The flyer was not pulled at the Goblin, or kept its own way: " + v);
+        helper.succeed();
+    }
+
+    /** The reel: a yank grows with the distance as a fishing rod's does, so a far target comes the whole way in. */
+    @GameTest(maxTicks = 20)
+    public void aFarSnagReelsHarderThanANearOne(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        ServerPlayer near = player(helper, 1.5, 2, 6.5, false);
+        ServerPlayer far = player(helper, 1.5, 2, 61.5, false);
+        double close = foundry.mc.Effects.reeled(goblin, near, 1.5, 8), away = foundry.mc.Effects.reeled(goblin, far, 1.5, 8);
+        helper.assertTrue(close == 1.5, "A near target is pulled at the plain strength, not " + close);
+        helper.assertTrue(Math.abs(away - 6) < 0.01, "Sixty blocks reels at six a tick, not " + away);
+        helper.assertTrue(foundry.mc.Effects.reeled(goblin, far, 1.5, 0) == 1.5, "Without a reel a yank is a flat pull");
         helper.succeed();
     }
 

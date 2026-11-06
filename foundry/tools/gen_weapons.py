@@ -61,10 +61,12 @@ def damage(amount, target="hit", ignore_hit_delay=False, radius=None, physical=F
     return a
 
 
-def knock(strength, lift, target="hit", radius=None, yank=False):
+def knock(strength, lift, target="hit", radius=None, yank=False, reel=None):
     a = {"type": "knockback", "strength": strength, "lift": lift, "target": target}
     if yank:
         a["yank"] = True
+    if reel:
+        a["reel"] = reel
     if radius:
         a["radius"] = radius
     return a
@@ -368,7 +370,7 @@ def everdelle(t):
 
 def goblin(t):
     snag = [3, 4, 5][t]
-    snag_cd = [240, 220, 200][t]
+    snag_cd = [40, 35, 30][t]
     blind = 30
     sand_cd = [600, 560, 520][t]
     sandy = "#D8C690"
@@ -381,15 +383,15 @@ def goblin(t):
 
     return dict(
         key="goblin_snaghook", name="Snaghook", base="minecraft:fishing_rod", damage=[6, 7, 8][t], speed=1.6,
-        lore=[f"Right click: Snag, a hook on a line that flies 40 blocks. {secs(snag_cd)}s recharge.",
+        lore=[f"Right click: Snag, a hook on a line that flies 80 blocks. {secs(snag_cd)}s recharge.",
               f"  On a body: {snag} damage and a yank toward you, right out of the air. On a block: it pulls you there.",
               f"Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for {secs(blind)}s. {secs(sand_cd)}s recharge."],
         mechanics=[
             {"trigger": "on_hit_entity", "actions": [sound("minecraft:entity.player.attack.sweep", 0.6, 1.5)]},
             use("Snag", snag_cd, [sound("minecraft:entity.fishing_bobber.throw", 1.0, 0.8),
                                   sound("minecraft:block.chain.break", 0.6, 1.4),
-                                  spare(bolt("snag", 40, 1.8, "minecraft:white_ash", radius=0.7, grapple=3.6, line=True))], False),
-            hit("snag", [damage(snag, physical=True), knock(1.5, 0.2, yank=True),
+                                  spare(bolt("snag", 80, 3.6, "minecraft:white_ash", radius=0.7, grapple=8, line=True))], False),
+            hit("snag", [damage(snag, physical=True), knock(1.5, 0.2, yank=True, reel=8),
                          sound("minecraft:entity.fishing_bobber.retrieve", 1.0, 0.8),
                          sound("minecraft:block.chain.hit", 1.0, 0.7)]),
             use("Pocket Sand", sand_cd, [sound("minecraft:block.sand.break", 1.0, 1.3),
