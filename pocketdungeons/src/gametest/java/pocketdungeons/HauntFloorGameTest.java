@@ -258,11 +258,22 @@ public final class HauntFloorGameTest {
                     helper.assertTrue(Haunts.seenByAny(List.of(rig.player), body),
                             "the member looks straight at the keeper");
                     double seen = body.position().distanceTo(rig.player.position());
+                    int ticksAtSeen = body.tickCount;
                     helper.runAfterDelay(20, () -> {
                         try {
                             helper.assertTrue(body.position().distanceTo(rig.player.position()) < seen - 0.4,
                                     "the keeper advances while seen: " + seen + " to "
-                                            + body.position().distanceTo(rig.player.position()));
+                                            + body.position().distanceTo(rig.player.position()) + "; noAi "
+                                            + body.isNoAi() + " ticks " + (body.tickCount - ticksAtSeen) + " removal "
+                                            + body.getRemovalReason() + " pathing "
+                                            + body.getNavigation().isInProgress() + " on ground " + body.onGround()
+                                            + " body at " + body.blockPosition().toShortString() + " chunk ticking "
+                                            + rig.level.isPositionEntityTicking(body.blockPosition()) + " member "
+                                            + (rig.level.getServer().getPlayerList().getPlayer(
+                                                    rig.player.getUUID()) != null)
+                                            + " alive " + rig.player.isAlive() + " has body "
+                                            + Haunts.hasBody(rig.slot) + " same body "
+                                            + (rig.body() == body));
                             // 5. A hit never lands: it staggers, then the immunity window forbids a re-stagger.
                             // Park it east in the pad cell first, out of the member's reach: a keeper frozen
                             // at the entrance line would keep its noAi after the stagger and read the same.
