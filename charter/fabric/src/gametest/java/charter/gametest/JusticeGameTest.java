@@ -520,6 +520,21 @@ public final class JusticeGameTest {
         }
     }
 
+    /** The book's travel buttons and the pads do not pass the command gate, and a leash does not reach another dimension. */
+    @GameTest(maxTicks = 100)
+    public void aHeldPlayerCannotTravelFromTheBookOrAPad(GameTestHelper helper) {
+        try (Rig r = new Rig(helper)) {
+            r.arrest(r.prisoner, 5, 6);
+            charter.mc.cmd.Teleports.reset();
+            String refusal = charter.mc.cmd.Teleports.start(r.prisoner, charter.mc.cmd.Teleports.Kind.SPAWN);
+            r.check(charter.mc.Text.get("teleport.held").equals(refusal), "A player in custody set off for spawn: " + refusal);
+            r.check(!charter.mc.cmd.Teleports.waiting(r.prisoner), "A player in custody is waiting on a trip");
+            r.check(charter.mc.Text.get("teleport.held.short").equals(charter.mc.cmd.Teleports.option(r.prisoner, charter.mc.cmd.Teleports.Kind.SPAWN).why()),
+                    "The book did not grey the journey for a player in custody");
+            helper.succeed();
+        }
+    }
+
     @GameTest(maxTicks = 100)
     public void banishmentPushesAPlayerOffTheLandItNamesAndNoOther(GameTestHelper helper) {
         try (Rig r = new Rig(helper)) {

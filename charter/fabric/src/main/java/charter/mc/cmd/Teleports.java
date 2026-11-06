@@ -1,5 +1,6 @@
 package charter.mc.cmd;
 
+import charter.config.Knobs;
 import charter.id.CoreId;
 import charter.id.OrgId;
 import charter.land.Core;
@@ -9,6 +10,7 @@ import charter.mc.Text;
 import charter.mc.book.Cues;
 import charter.mc.granary.GranaryService;
 import charter.mc.granary.Granaries;
+import charter.mc.justice.Jail;
 import charter.mc.land.Fixtures;
 import charter.mc.land.Protection;
 import charter.org.MemberRecord;
@@ -41,16 +43,21 @@ import java.util.UUID;
 /**
  * {@code /home}, {@code /keep}, {@code /outpost}, {@code /spawn} and {@code /hub} (protected keeps, K3). {@code /hub} takes anyone
  * to the Nexus of the admin kingdom, the server's spawn town, whatever kingdom they belong to. Each waits a few seconds, cancelled by moving
- * or taking damage, then takes the player to their bed, their nation's keep, or their organization's outpost in the
- * same dimension. A cooldown follows. {@code /outpost} also costs food from that outpost's supply and is refused when
- * the supply is empty; the other two are free. Charter does not own beds: {@code /home} reads the vanilla spawn point.
+ * or taking damage, then takes the player to their bed, their nation's keep, or their organization's outpost. A journey
+ * may cross dimensions when both ends are on {@link Knobs#teleportDimensions}; Pocket Dungeons dimensions never are, and
+ * nobody held by the law travels. A cooldown follows. {@code /outpost} also costs food from that outpost's supply and is
+ * refused when the supply is empty; the other two are free. Charter does not own beds: {@code /home} reads the vanilla
+ * spawn point.
  */
 public final class Teleports {
 
     public enum Kind { HOME, KEEP, OUTPOST, SPAWN, HUB }
 
-    /** A journey waiting to start. {@code bar} is the boss bar that fills over the warm-up; it goes when the wait ends. */
-    private record Pending(Kind kind, Vec3 start, int ticksLeft, float health, int total, ServerBossEvent bar) {
+    /**
+     * A journey waiting to start. {@code bar} is the boss bar that fills over the warm-up; it goes when the wait ends.
+     * {@code level} goes with {@code start}: the same coordinates in another dimension are not the same place.
+     */
+    private record Pending(Kind kind, ServerLevel level, Vec3 start, int ticksLeft, float health, int total, ServerBossEvent bar) {
     }
 
     /** Where a journey ends. {@code note} is a lang key said on arrival, or null. */
@@ -92,7 +99,7 @@ public final class Teleports {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player == null) {
                     PENDING.remove(id).bar().removeAllPlayers();
-                } else if (player.position().distanceToSqr(pending.start()) > 0.04) {
+                } else if (player.level() != pending.level() || player.position().distanceToSqr(pending.start()) > 0.04) {
                     cancel(player, "teleport.moved");
                 } else if (player.getHealth() < pending.health()) {
                     cancel(player, "teleport.hurt");
@@ -106,7 +113,7 @@ public final class Teleports {
                 } else {
                     int left = pending.ticksLeft() - 1;
                     pending.bar().setProgress(1.0F - (float) left / pending.total());
-                    PENDING.put(id, new Pending(pending.kind(), pending.start(), left, Math.min(pending.health(), player.getHealth()),
+                    PENDING.put(id, new Pending(pending.kind(), pending.level(), pending.start(), left, Math.min(pending.health(), player.getHealth()),
                             pending.total(), pending.bar()));
                 }
             }
@@ -165,7 +172,7 @@ public final class Teleports {
                 BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
         bar.setProgress(0.0F);
         bar.addPlayer(player);
-        PENDING.put(player.getUUID(), new Pending(kind, player.position(), total, player.getHealth(), total, bar));
+        PENDING.put(player.getUUID(), new Pending(kind, player.level(), player.position(), total, player.getHealth(), total, bar));
         player.sendSystemMessage(Chat.line(Text.get("teleport.hold_still", "seconds", rt.knobs.teleportWarmupSeconds)));
         return null;
     }
@@ -224,6 +231,8 @@ public final class Teleports {
     /** A {@link Dest}, or the {@link Refusal} that says why not. {@code cheap} reads state only: no chunk is loaded. */
     private static Object destination(ServerPlayer player, Kind kind, boolean cheap) {
         CharterRuntime rt = CharterServer.runtime();
+        // The book and the pads come here without the command gate. A leash holds only within a dimension, so this is the gate.
+        if (Jail.held(new charter.id.PlayerId(player.getUUID()))) return no("teleport.held");
         switch (kind) {
             case HOME -> {
                 var respawn = player.getRespawnConfig();
@@ -231,13 +240,13 @@ public final class Teleports {
                 var data = respawn.respawnData();
                 ServerLevel level = levelOf(player, data.dimension().identifier().toString());
                 if (level == null) return no("teleport.no_bed");
-                if (!Protection.dimension(level).equals(Protection.dimension(player.level()))) return no("teleport.other_dimension");
+                if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
                 if (!(cheap && !level.isLoaded(data.pos())) && !level.getBlockState(data.pos()).is(BlockTags.BEDS)) return no("teleport.no_bed");
                 return new Dest(level, data.pos().getX() + 0.5, data.pos().getY() + 0.6, data.pos().getZ() + 0.5, null);
             }
             case SPAWN -> {
                 ServerLevel level = player.level().getServer().overworld();
-                if (!Protection.dimension(level).equals(Protection.dimension(player.level()))) return no("teleport.other_dimension");
+                if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
                 BlockPos at = level.getRespawnData().pos();
                 if (cheap) return new Dest(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, null);
                 level.getChunk(at.getX() >> 4, at.getZ() >> 4);
@@ -280,7 +289,7 @@ public final class Teleports {
         if (fixture == null) return no("teleport.nowhere");
         ServerLevel level = levelOf(player, fixture.dimension());
         if (level == null) return no("teleport.nowhere");
-        if (!Protection.dimension(level).equals(Protection.dimension(player.level()))) return no("teleport.other_dimension");
+        if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
         if (!cheap) level.getChunk(fixture.x() >> 4, fixture.z() >> 4);
         return new Dest(level, fixture.x() + 0.5, fixture.y() + 1.0, fixture.z() + 0.5, outpost);
     }
@@ -290,15 +299,21 @@ public final class Teleports {
      * chunk instead, and the arrival line says why.
      */
     private static Object liftedKeep(ServerPlayer player, Core keep, boolean cheap) {
+        CharterRuntime rt = CharterServer.runtime();
         ServerLevel level = levelOf(player, keep.center.dimension());
         if (level == null) return no("teleport.nowhere");
-        if (!Protection.dimension(level).equals(Protection.dimension(player.level()))) return no("teleport.other_dimension");
+        if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
         int x = keep.center.x() * 16 + 8;
         int z = keep.center.z() * 16 + 8;
         if (cheap) return new Dest(level, x + 0.5, player.getY(), z + 0.5, null, "nexus_lift.arrive_middle");
         level.getChunk(x >> 4, z >> 4);
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         return new Dest(level, x + 0.5, y, z + 0.5, null, "nexus_lift.arrive_middle");
+    }
+
+    /** Whether this player may leave the level they are in for that one. Read before any chunk there is loaded. */
+    private static boolean canTravel(CharterRuntime rt, ServerPlayer player, ServerLevel to) {
+        return Knobs.teleportAllowed(rt.knobs.teleportDimensions, Protection.dimension(player.level()), Protection.dimension(to));
     }
 
     private static ServerLevel levelOf(ServerPlayer player, String dimension) {
