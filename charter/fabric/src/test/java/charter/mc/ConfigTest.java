@@ -46,6 +46,8 @@ final class ConfigTest {
         check("config: a value in the file is used", knobs.timeScale == 24 && knobs.keepPriceMarks == 10);
         check("config: a key missing from the file keeps its default", knobs.storageLimitHours == 84 && knobs.drainPerMouthPerHour == 10);
         check("config: a missing list keeps its default", knobs.claimDimensions.equals(List.of("minecraft:overworld")));
+        check("config: a file from before teleportDimensions still gets all three vanilla dimensions", knobs.teleportDimensions.equals(
+                List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end")));
         check("config: a file without spawn rules gets them all on", knobs.spawnRulesEnabled && knobs.spawnRules != null
                 && knobs.spawnRules.spawnNoPvp && knobs.spawnRules.spawnInvulnerable && !knobs.explosionsInKingdoms);
     }

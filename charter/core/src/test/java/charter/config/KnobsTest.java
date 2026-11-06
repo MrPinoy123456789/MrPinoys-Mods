@@ -11,6 +11,7 @@ public final class KnobsTest {
     public static void run() {
         defaultsMatchTheDesign();
         unusableValuesAreNamed();
+        teleportsCrossOnlyListedDimensions();
     }
 
     static void defaultsMatchTheDesign() {
@@ -28,5 +29,38 @@ public final class KnobsTest {
         k.drainPerMouthPerHour = 0;
         k.confinementMinMinutes = 25 * 60;
         eq("knobs: three problems are reported", 3, k.problems().size());
+    }
+
+    static void teleportsCrossOnlyListedDimensions() {
+        Knobs k = new Knobs();
+        var list = k.teleportDimensions;
+        String world = "minecraft:overworld";
+        String nether = "minecraft:the_nether";
+        String end = "minecraft:the_end";
+        String dungeon = "pocketdungeons:void";
+        check("teleport: overworld to nether", Knobs.teleportAllowed(list, world, nether));
+        check("teleport: nether to overworld", Knobs.teleportAllowed(list, nether, world));
+        check("teleport: end to nether", Knobs.teleportAllowed(list, end, nether));
+        check("teleport: within the overworld", Knobs.teleportAllowed(list, world, world));
+        check("teleport: never out of a dungeon", !Knobs.teleportAllowed(list, dungeon, world));
+        check("teleport: never into a dungeon", !Knobs.teleportAllowed(list, world, dungeon));
+        check("teleport: not within a dungeon", !Knobs.teleportAllowed(list, dungeon, dungeon));
+        check("teleport: any other Pocket Dungeons dimension too", !Knobs.teleportAllowed(list, "pocketdungeons:staging", world));
+        check("teleport: a dimension not on the list, as the end", !Knobs.teleportAllowed(list, world, "wayfarers:deep"));
+        check("teleport: a dimension not on the list, as the start", !Knobs.teleportAllowed(list, "wayfarers:deep", world));
+        check("teleport: not within an unlisted dimension", !Knobs.teleportAllowed(list, "wayfarers:deep", "wayfarers:deep"));
+        check("teleport: the namespace is matched, not a word in the path",
+                Knobs.teleportAllowed(java.util.List.of("other:pocketdungeons"), "other:pocketdungeons", "other:pocketdungeons"));
+
+        java.util.List<String> careless = new java.util.ArrayList<>(list);
+        careless.add(dungeon);
+        check("teleport: listing a dungeon does not open it", !Knobs.teleportAllowed(careless, dungeon, world)
+                && !Knobs.teleportAllowed(careless, world, dungeon));
+        check("teleport: taking a dimension off the list closes it",
+                !Knobs.teleportAllowed(java.util.List.of(world), nether, world));
+        check("teleport: no list, no travel", !Knobs.teleportAllowed(null, world, world));
+
+        k.teleportDimensions = new java.util.ArrayList<>();
+        check("knobs: an empty teleport list is a problem", k.problems().size() == 1);
     }
 }

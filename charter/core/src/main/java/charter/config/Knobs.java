@@ -99,6 +99,11 @@ public final class Knobs {
     public int teleportWarmupSeconds = 5;
     /** Seconds before the same player may teleport again. */
     public int teleportCooldownSeconds = 30;
+    /**
+     * Dimensions /home, /keep, /outpost, /spawn and /hub work in. A journey needs both ends on this list, so it may cross
+     * between them; anywhere else (another mod's dimension) cannot be left or reached this way.
+     */
+    public List<String> teleportDimensions = new ArrayList<>(List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"));
     /** Food taken from an outpost's supply by each /outpost. */
     public int outpostTeleportFood = 1;
     /** Members a sub-faction needs before it may place an outpost. */
@@ -467,6 +472,16 @@ public final class Knobs {
      */
     public int guildCancelFeePercent = 0;
 
+    /** Dimensions of this namespace are never a teleport's start or end, even when listed: Pocket Dungeons runs must be left its own way. */
+    public static final String NO_TELEPORT_NAMESPACE = "pocketdungeons:";
+
+    /** Whether a teleport may go from one dimension to the other: both on the list, neither a Pocket Dungeons one. */
+    public static boolean teleportAllowed(List<String> dimensions, String from, String to) {
+        if (dimensions == null || from == null || to == null) return false;
+        if (from.startsWith(NO_TELEPORT_NAMESPACE) || to.startsWith(NO_TELEPORT_NAMESPACE)) return false;
+        return dimensions.contains(from) && dimensions.contains(to);
+    }
+
     /**
      * Problems that would make the rules misbehave, one plain sentence each. An
      * empty list means the knobs are usable. The fabric side logs these and falls
@@ -476,6 +491,7 @@ public final class Knobs {
         List<String> out = new ArrayList<>();
         if (!(timeScale > 0)) out.add("timeScale must be above 0.");
         if (claimDimensions == null || claimDimensions.isEmpty()) out.add("claimDimensions must name at least one dimension.");
+        if (teleportDimensions == null || teleportDimensions.isEmpty()) out.add("teleportDimensions must name at least one dimension.");
         if (minMouthsPerKeep < 1) out.add("minMouthsPerKeep must be at least 1.");
         if (!(storageLimitHours > 0)) out.add("storageLimitHours must be above 0.");
         if (!(drainPerMouthPerHour > 0)) out.add("drainPerMouthPerHour must be above 0.");

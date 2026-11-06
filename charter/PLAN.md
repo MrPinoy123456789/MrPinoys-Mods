@@ -706,6 +706,7 @@ marked (S); they are all scaled by `timeScale`.
 {
   "timeScale": 1.0,
   "claimDimensions": ["minecraft:overworld"],
+  "teleportDimensions": ["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"],
 
   "keepPriceDiamonds": 64,
   "warBannerPriceCobblestone": 256,
