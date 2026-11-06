@@ -34,6 +34,7 @@ public final class Bolts {
     /** A returning bolt gives up after four seconds, and may strike the entity it left again after a quarter second. */
     private static final int RETURN_TICK_CAP = 80;
     private static final int RETURN_FORGET_TICKS = 5;
+    private static final int REEL_TICKS = 14;
 
     private static final class Bolt {
         final ServerLevel level;
@@ -58,6 +59,10 @@ public final class Bolts {
         final java.util.Set<UUID> struckOnReturn = new java.util.HashSet<>();
         /** The visible projectile (a model riding the bolt) for Java players, or null; and its coloured trail, or null. */
         Model model;
+        /** A fishing line and bobber in place of a model, or null; and what it stays hooked in once it lands. */
+        Bobber line;
+        boolean hooked;
+        LivingEntity hookedIn;
         final net.minecraft.core.particles.DustParticleOptions trail;
 
         Bolt(ServerLevel level, ServerPlayer owner, String contentId, Step spec, SimpleParticleType particle) {
@@ -129,7 +134,57 @@ public final class Bolts {
         }
     }
 
+    /**
+     * A fishing bobber that exists only on clients. A real FishingHook removes itself unless its owner holds a vanilla
+     * rod; this one is a packet entity the server moves, with its owner's id in the spawn data, so clients draw the line
+     * from that player's hand to it themselves.
+     */
+    private static final class Bobber extends eu.pb4.polymer.virtualentity.api.ElementHolder {
+        final eu.pb4.polymer.virtualentity.api.elements.GenericEntityElement element;
+        final Vec3 origin;
+
+        Bobber(ServerLevel level, Vec3 origin, int ownerId) {
+            this.origin = origin;
+            element = new eu.pb4.polymer.virtualentity.api.elements.GenericEntityElement() {
+                @Override
+                protected net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Entity> getEntityType() {
+                    return net.minecraft.world.entity.EntityTypes.FISHING_BOBBER;
+                }
+
+                @Override
+                protected net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> createSpawnPacket(ServerPlayer player) {
+                    var plain = (net.minecraft.network.protocol.game.ClientboundAddEntityPacket) super.createSpawnPacket(player);
+                    return new net.minecraft.network.protocol.game.ClientboundAddEntityPacket(getEntityId(), getUuid(), plain.getX(),
+                            plain.getY(), plain.getZ(), 0f, 0f, getEntityType(), ownerId, Vec3.ZERO, 0);
+                }
+            };
+            // absolute every tick: the client also runs its own hook physics, and this keeps the bobber on the server's path
+            element.setAlwaysSyncAbsolutePosition(true);
+            addElement(element);
+            eu.pb4.polymer.virtualentity.api.attachment.ChunkAttachment.ofTicking(this, level, origin);
+        }
+
+        void follow(Vec3 pos) {
+            element.setOffset(pos.subtract(origin));
+        }
+    }
+
+    /** A landed line stays taut for a moment while the pull or the yank runs. */
+    private static final class Reel {
+        final UUID owner;
+        final Bobber line;
+        final LivingEntity in;
+        int left = REEL_TICKS;
+
+        Reel(UUID owner, Bobber line, LivingEntity in) {
+            this.owner = owner;
+            this.line = line;
+            this.in = in;
+        }
+    }
+
     private static final List<Bolt> LIVE = new ArrayList<>();
+    private static final List<Reel> REELS = new ArrayList<>();
 
     private Bolts() {}
 
@@ -141,9 +196,18 @@ public final class Bolts {
         return LIVE.size();
     }
 
+    /** How many fishing lines are out for this player, flying or reeling in; for tests. */
+    public static int linesFor(java.util.UUID owner) {
+        return (int) (LIVE.stream().filter(b -> b.owner.equals(owner) && b.line != null).count()
+                + REELS.stream().filter(r -> r.owner.equals(owner)).count());
+    }
+
     public static void clear() {
+        LIVE.forEach(b -> b.hooked = false);
         LIVE.forEach(Bolts::end);
         LIVE.clear();
+        REELS.forEach(r -> r.line.destroy());
+        REELS.clear();
     }
 
     /** Starts a bolt from the player's eye along their look direction. Refused quietly at the caps. */
@@ -156,6 +220,9 @@ public final class Bolts {
         var type = BuiltInRegistries.PARTICLE_TYPE.getValue(id);
         SimpleParticleType particle = type instanceof SimpleParticleType s ? s : ParticleTypes.END_ROD;
         Bolt bolt = new Bolt(player.level(), player, contentId, spec, particle);
+        if (Boolean.parseBoolean(spec.param("line", "false"))) {
+            bolt.line = new Bobber(player.level(), bolt.pos, player.getId());
+        }
         String model = spec.param("model", "");
         if (!model.isEmpty()) {
             var item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(model)).orElse(null);
@@ -171,6 +238,11 @@ public final class Bolts {
     private static void end(Bolt b) {
         if (b.model != null) b.model.destroy();
         b.model = null;
+        if (b.line != null) {
+            if (b.hooked) REELS.add(new Reel(b.owner, b.line, b.hookedIn));
+            else b.line.destroy();
+        }
+        b.line = null;
     }
 
     static void tick(MinecraftServer server) {
@@ -181,8 +253,18 @@ public final class Bolts {
             if (owner == null || !owner.isAlive() || !advance(b, owner)) {
                 end(b);
                 it.remove();
-            } else if (b.model != null) {
-                b.model.follow(b.pos, b.coming ? owner.getEyePosition().subtract(b.pos).normalize() : b.dir);
+            } else {
+                if (b.model != null) b.model.follow(b.pos, b.coming ? owner.getEyePosition().subtract(b.pos).normalize() : b.dir);
+                if (b.line != null) b.line.follow(b.pos);
+            }
+        }
+        var reels = REELS.iterator();
+        while (reels.hasNext()) {
+            Reel r = reels.next();
+            if (r.in != null && r.in.isAlive()) r.line.follow(r.in.position().add(0, r.in.getBbHeight() / 2, 0));
+            if (--r.left <= 0) {
+                r.line.destroy();
+                reels.remove();
             }
         }
     }
@@ -198,6 +280,8 @@ public final class Bolts {
             LivingEntity struck = firstEntity(b, owner, b.pos, next);
             var block = b.level.clip(new ClipContext(b.pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
             if (struck != null) {
+                b.hooked = true;
+                b.hookedIn = struck;
                 landed(b, owner, struck, b.tag);
                 return b.returns ? turnBack(b, struck) : false;
             }
@@ -207,6 +291,9 @@ public final class Bolts {
                 // burst just short of the face, so the spot is in the open air the targets stand in
                 if (b.bursts) landed(b, owner, null, b.tag, block.getLocation().subtract(b.dir.scale(0.2)));
                 if (b.spec.decimalParam("grapple", 0) > 0) Effects.pullTo(owner, block.getLocation(), b.spec.decimalParam("grapple", 0));
+                b.hooked = true;
+                b.pos = block.getLocation();
+                if (b.line != null) b.line.follow(b.pos);
                 return b.returns ? turnBack(b, null) : false;
             }
             b.pos = next;

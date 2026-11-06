@@ -54,6 +54,85 @@ public class GoblinGameTest {
         helper.succeed();
     }
 
+    /** Sneaking beside a wall stops the fall and forgets it; kicks come back only while holding on. */
+    @GameTest(maxTicks = 20)
+    public void clingingStopsTheFallAndGivesKicksBack(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 2.5, 3, 2.5, true);
+        goblin.setDeltaMovement(0.1, -0.5, 0);
+        goblin.fallDistance = 6;
+        WallScrabble.hold(goblin);
+        helper.assertTrue(goblin.getDeltaMovement().equals(Vec3.ZERO), "The fall did not stop: " + goblin.getDeltaMovement());
+        helper.assertTrue(goblin.fallDistance == 0, "The cling kept the fall: " + goblin.fallDistance);
+        helper.assertTrue(goblin.hasEffect(MobEffects.SLOW_FALLING), "The client would drop between pushes");
+        helper.succeed();
+    }
+
+    /**
+     * Goblins and Fairies stand half size and the size comes off with the race. The sack keeps its full size on a small
+     * body and stays out of the ground; the Fairy wings shrink with theirs.
+     */
+    @GameTest(maxTicks = 40)
+    public void goblinsAndFairiesAreHalfSizeAndTheSackIsNot(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        ServerPlayer fairy = player(helper, 2.5, 2, 1.5, false);
+        TestPerms.grant(fairy, "race:everdelle");
+        ServerPlayer control = player(helper, 3.5, 2, 1.5, false);
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(goblin.getScale() == 0.5f && fairy.getScale() == 0.5f && control.getScale() == 1f,
+                    "Sizes: " + goblin.getScale() + " " + fairy.getScale() + " " + control.getScale());
+            var worn = foundry.core.WornPlacement.defaults();
+            var sack = worn.find("kingdoms:goblin_sack", "chest/cape").get();
+            var wings = worn.find("kingdoms:fairy_wings", "chest/cape").get();
+            var size = new org.joml.Vector3f();
+            foundry.mc.WornDisplays.transformFor(goblin, sack).getScale(size);
+            helper.assertTrue(Math.abs(size.x - sack.scale()) < 1e-3, "The sack changed size: " + size.x);
+            var place = new org.joml.Vector3f();
+            foundry.mc.WornDisplays.transformFor(goblin, sack).getTranslation(place);
+            float bottom = place.y + goblin.getBbHeight() + (-1f - 8f) / 16f * sack.scale();
+            helper.assertTrue(bottom > -0.05f, "The sack sinks into the ground: its bottom is at " + bottom);
+            foundry.mc.WornDisplays.transformFor(fairy, wings).getScale(size);
+            helper.assertTrue(Math.abs(size.x - wings.scale() / 2) < 1e-3, "The wings did not shrink: " + size.x);
+            TestPerms.revoke(goblin, "race:goblin");
+            helper.runAfterDelay(15, () -> {
+                helper.assertTrue(goblin.getScale() == 1f, "The size stayed after the race went: " + goblin.getScale());
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A Goblin runs 10% faster anywhere, and nobody else gets it. */
+    @GameTest(maxTicks = 40)
+    public void aGoblinRunsTenPercentFaster(GameTestHelper helper) {
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        ServerPlayer control = player(helper, 3.5, 2, 1.5, false);
+        helper.runAfterDelay(25, () -> {
+            double ratio = goblin.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)
+                    / control.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            helper.assertTrue(Math.abs(ratio - 1.1) < 1e-6, "A Goblin should run 1.1 times as fast, was " + ratio);
+            helper.succeed();
+        });
+    }
+
+    /** The hook is a fishing line: out while it flies, taut for a moment after it lands, then gone. */
+    @GameTest(maxTicks = 80)
+    public void theHookIsAFishingLine(GameTestHelper helper) {
+        for (int y = 1; y < 6; y++) helper.setBlock(new BlockPos(1, y, 7), Blocks.STONE);
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
+        helper.runAfterDelay(25, () -> {
+            goblin.getMainHandItem().getItem().use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
+            helper.assertTrue(foundry.mc.Bolts.linesFor(goblin.getUUID()) == 1, "No line went out");
+            helper.runAfterDelay(8, () -> {
+                helper.assertTrue(foundry.mc.Bolts.liveFor(goblin.getUUID()) == 0, "The hook should have landed");
+                helper.assertTrue(foundry.mc.Bolts.linesFor(goblin.getUUID()) == 1, "The line let go on landing");
+                helper.runAfterDelay(20, () -> {
+                    helper.assertTrue(foundry.mc.Bolts.linesFor(goblin.getUUID()) == 0, "The line was never reeled in");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
     /** Food's harm is left out for a Goblin, its good effects are not, and anyone else is poisoned as usual. */
     @GameTest(maxTicks = 60)
     public void ironGutLeavesOutOnlyTheHarmOfFood(GameTestHelper helper) {
@@ -119,7 +198,7 @@ public class GoblinGameTest {
         flyer.startFallFlying();
         helper.assertTrue(flyer.isFallFlying(), "The flyer never started gliding, so this proves nothing");
         flyer.setDeltaMovement(0.5, 0.2, 1.0);
-        foundry.mc.Effects.yank(goblin, flyer, 0.75, 0.2);
+        foundry.mc.Effects.yank(goblin, flyer, 1.5, 0.2);
         Vec3 v = flyer.getDeltaMovement();
         helper.assertFalse(flyer.isFallFlying(), "The glide did not end");
         helper.assertTrue(v.y < 0, "The flyer was not pulled down: " + v);

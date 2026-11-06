@@ -47,6 +47,7 @@ import net.minecraft.world.phys.Vec3;
 public final class RaceTraitsRuntime {
     private static final String FILE = "race_traits.json";
     private static final Identifier STRIDE = Identifier.fromNamespaceAndPath("foundry", "race_stride");
+    private static final Identifier SCALE = Identifier.fromNamespaceAndPath("foundry", "race_scale");
     private static final Identifier MOUNT_SPEED = Identifier.fromNamespaceAndPath("foundry", "race_mount_speed");
     private static final Identifier MOUNT_JUMP = Identifier.fromNamespaceAndPath("foundry", "race_mount_jump");
     private static RaceTraits traits = RaceTraits.defaults();
@@ -135,6 +136,7 @@ public final class RaceTraitsRuntime {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 RaceTraits.Trait trait = OF.get(player.getUUID());
                 stride(player, trait);
+                scale(player, trait);
                 mount(player, trait);
             }
         }
@@ -161,6 +163,19 @@ public final class RaceTraitsRuntime {
             }
         } else if (speed.getModifier(STRIDE) != null) {
             speed.removeModifier(STRIDE);
+        }
+    }
+
+    /** Puts on or takes off this player's race size; public so a test can drive it. */
+    public static void scale(ServerPlayer player, RaceTraits.Trait trait) {
+        AttributeInstance size = player.getAttribute(Attributes.SCALE);
+        if (size == null) return;
+        double change = trait == null ? 0 : trait.scale() - 1;
+        var have = size.getModifier(SCALE);
+        if (change == 0) {
+            if (have != null) size.removeModifier(SCALE);
+        } else if (have == null || have.amount() != change) {
+            size.addOrUpdateTransientModifier(new AttributeModifier(SCALE, change, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         }
     }
 

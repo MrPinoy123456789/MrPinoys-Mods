@@ -276,6 +276,27 @@ public final class CoreSuite {
         check(parsed.problems().isEmpty() && parsed.traits().of("race:goblin").scrabble().kicks() == 2
                 && parsed.traits().of("race:goblin").ironGut(), "scrabble and iron_gut are read from the file");
         check(!foundry.core.RaceTraits.parse("{\"race:goblin\":{\"scrabble\":{\"lift\":9}}}").problems().isEmpty(), "a wild lift is reported");
+        check(foundry.core.RaceTraits.defaults().of("race:goblin").scale() == 0.5 && foundry.core.RaceTraits.defaults().of("race:everdelle").scale() == 0.5
+                && foundry.core.RaceTraits.defaults().of("race:azrak").scale() == 1, "Goblins and Fairies are half size, nobody else");
+        check(foundry.core.RaceTraits.parse("{\"race:a\":{\"scale\":0.75}}").traits().of("race:a").scale() == 0.75, "scale is read from the file");
+        check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"scale\":9}}").problems().isEmpty(), "a wild scale is reported");
+        var cling = new foundry.core.WallKick();
+        var two = new foundry.core.RaceTraits.Scrabble(1, 0.62, 0, 20);
+        check(!cling.tick(false, true, false, 100, two) && !cling.tick(false, false, true, 101, two) && !cling.tick(false, false, true, 102, two)
+                && !cling.tick(false, false, true, 103, two) && cling.tick(true, false, true, 104, two) && cling.left(two) == 0, "the kick is spent");
+        check(!cling.cling(200, two) && !cling.cling(201, two) && cling.left(two) == 0, "a kick does not come back at once");
+        boolean back = false;
+        for (long t = 202; t <= 220; t++) back |= cling.cling(t, two);
+        check(back && cling.left(two) == 1, "a kick comes back after a second of clinging");
+        var gone = new foundry.core.WallKick();
+        gone.tick(false, true, false, 300, two);
+        for (long t = 301; t <= 304; t++) gone.tick(t == 304, false, true, t, two);
+        gone.cling(310, two);
+        gone.cling(325, two);   // let go in between: the wait starts again
+        check(gone.left(two) == 0, "letting go starts the wait again");
+        check(foundry.core.RaceTraits.defaults().of("race:goblin").stride().bonus() == 0.1
+                && foundry.core.RaceTraits.defaults().of("race:goblin").stride().ground() == foundry.core.RaceTraits.Ground.ANYWHERE,
+                "Goblins run 10% faster everywhere");
         var looks = foundry.core.WornPlacement.defaults().races().get("race:goblin");
         check(looks.size() == 2 && looks.get(0).item().equals("kingdoms:goblin_ears") && looks.get(1).item().equals("kingdoms:goblin_sack"),
                 "Goblins wear ears and a sack");
