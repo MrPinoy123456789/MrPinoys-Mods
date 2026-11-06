@@ -38,6 +38,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 public final class ChunkForceGuard {
     /** Blocks around a test's structure that stay force-loaded while it runs. */
     public static final int MARGIN = 32;
+    /** Blocks left between tests in the grid, in place of vanilla's 5 and 6. */
+    private static final int GRID_GAP = 32;
     /** A test that has not started after this long is failed. */
     private static final long START_LIMIT_NANOS = TimeUnit.SECONDS.toNanos(60);
     /** How long one force may wait for its chunk before the test carries on and finds out. */
@@ -54,6 +56,11 @@ public final class ChunkForceGuard {
     private static boolean placing;
 
     private ChunkForceGuard() {
+    }
+
+    /** The space to leave between tests. */
+    public static int gridGap(int vanilla) {
+        return ENABLED ? GRID_GAP : vanilla;
     }
 
     /** The area one test owns: its structure and the margin around it. */

@@ -5,7 +5,9 @@
   "mixins": [
     "GameTestInfoMixin",
     "GameTestTickerMixin",
+    "InstanceRecordMixin",
     "ServerLevelChunkForceMixin",
+    "StructureGridSpawnerMixin",
     "TestInstanceBlockEntityMixin"
   ],
   "injectors": {
