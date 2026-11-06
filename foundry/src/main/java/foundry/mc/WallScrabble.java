@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
  * Wall Scrabble, the Goblins' movement (the {@code scrabble} trait): press jump in the air beside a wall to kick up it.
  * Each kick is a server push, the same kind of packet a knockback sends, so it works on vanilla and Bedrock clients
  * alike. It keeps what speed they had across the ground, resets the fall and shows the kicks left on the action bar.
+ * Holding sneak beside a wall stops the fall, and kicks come back while they hang there, so they can rest and climb on.
  */
 public final class WallScrabble {
     private static final Map<UUID, WallKick> STATE = new HashMap<>();
@@ -36,7 +37,7 @@ public final class WallScrabble {
             }
             WallKick state = STATE.computeIfAbsent(player.getUUID(), id -> new WallKick());
             if (TAUGHT.add(player.getUUID()) && !state.kicked()) {
-                player.sendSystemMessage(Component.literal("Press jump in the air beside a wall to kick up it.")
+                player.sendSystemMessage(Component.literal("Press jump in the air beside a wall to kick up it. Hold sneak there to cling and get kicks back.")
                         .withStyle(net.minecraft.ChatFormatting.GREEN));
             }
             boolean grounded = player.onGround() || player.isInWater() || player.isInLava() || player.isPassenger()
@@ -46,6 +47,11 @@ public final class WallScrabble {
                 kick(player, scrabble);
                 player.sendSystemMessage(Component.literal("Scrabble " + "●".repeat(state.left(scrabble))
                         + "○".repeat(scrabble.kicks() - state.left(scrabble))), true);
+            } else if (!grounded && player.getLastClientInput().shift() && player.getKnownMovement().y <= 0 && byWall(player)) {
+                hold(player);
+                state.cling(now, scrabble);
+                player.sendSystemMessage(Component.literal("Clinging " + "●".repeat(state.left(scrabble))
+                        + "○".repeat(scrabble.kicks() - state.left(scrabble))), true);
             }
         }
     }
@@ -53,6 +59,22 @@ public final class WallScrabble {
     /** True when something solid stands within reach of the player's sides. Public so a test can drive it. */
     public static boolean byWall(ServerPlayer player) {
         return !player.level().noBlockCollision(player, player.getBoundingBox().inflate(REACH, -0.1, REACH));
+    }
+
+    /**
+     * One tick hanging on a wall: the push stops the fall, and a moment of Slow Falling (a client runs it itself, on
+     * Bedrock too) stops the client dropping between pushes. Public so a test can drive it.
+     */
+    public static void hold(ServerPlayer player) {
+        player.setDeltaMovement(Vec3.ZERO);
+        player.syncVelocity = true;
+        player.resetFallDistance();
+        if (player.connection != null) player.connection.resetFlyingTicks();
+        var slow = player.getEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING);
+        if (slow == null || slow.getDuration() < 3) {
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING,
+                    6, 0, false, false, false));
+        }
     }
 
     /** One kick: up the wall, the fall forgotten. Public so a test can drive it. */

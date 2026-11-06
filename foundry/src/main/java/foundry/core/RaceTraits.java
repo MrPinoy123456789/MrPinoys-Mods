@@ -19,6 +19,9 @@ import java.util.Map;
  */
 public record RaceTraits(Map<String, Trait> races) {
 
+    /** How big the small folk stand: half a player. */
+    public static final double SMALL = 0.5;
+
     /** Where a race's stride bonus applies. */
     public enum Ground {
         /** Under a roof of blocks (no open sky straight above): Dwarves in their halls and mines. */
@@ -50,7 +53,12 @@ public record RaceTraits(Map<String, Trait> races) {
      * {@code tradeDiscount} is the share taken off villager and wandering trader prices (see {@link #discount}).
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
-                        Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut) {
+                        Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, 1);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                      Flight flight, Dash dash, Slide slide) {
             this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, null, false);
@@ -101,10 +109,11 @@ public record RaceTraits(Map<String, Trait> races) {
     /**
      * The Goblins' Wall Scrabble (see {@link WallKick}): {@code kicks} kicks up a wall each time off the ground, all back on
      * landing, at least {@code gap} ticks apart, each one setting their upward speed to {@code lift} blocks per tick (a
-     * plain jump is 0.42; 0.62 climbs about 3 blocks).
+     * plain jump is 0.42; 0.62 climbs about 3 blocks). Holding sneak beside a wall in the air stops the fall and gives one
+     * kick back every {@code clingRefill} ticks.
      */
-    public record Scrabble(int kicks, double lift, int gap) {
-        public static final Scrabble DEFAULT = new Scrabble(3, 0.62, 6);
+    public record Scrabble(int kicks, double lift, int gap, int clingRefill) {
+        public static final Scrabble DEFAULT = new Scrabble(3, 0.62, 6, 20);
     }
 
     public record Dash(int charges, int refill, int gap, double up, double forward, double maxSpeed, int ceiling, int hitDrop) {
@@ -159,6 +168,7 @@ public record RaceTraits(Map<String, Trait> races) {
 
     /** Built in values, used when the file is absent; they match the shipped example file. */
     public static RaceTraits defaults() {
+        // SMALL: the size of the small folk, the Goblins and the Fairies
         Map<String, Trait> r = new LinkedHashMap<>();
         r.put("race:azrak", new Trait(new Stride(0.15, Ground.UNDERGROUND), null, 0, 0,
                 new Sense("Ore sense", ORES, 8, 40, 0xE0B040)));
@@ -167,11 +177,11 @@ public record RaceTraits(Map<String, Trait> races) {
         r.put("race:faeloria", new Trait(null, null, 0.5, 0.15, new Sense("Herb sense", HERBS, 12, 40, 0x7CD35A)));
         r.put("race:azurius", new Trait(null, null, 0, 0, new Sense("Tide sense", TIDE, 10, 40, 0x3FC2CF)));
         r.put("race:everdelle", new Trait(null, null, 0, 0, new Sense("Glimmer sense", GLIMMER, 7, 80, 0xF59AC4), 0,
-                new Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2)));
+                new Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2), null, null, null, false, SMALL));
         r.put("race:mossbeard_s_muddle", new Trait(new Stride(0.15, Ground.WILD), null, 0, 0,
                 new Sense("Kindred sense", NESTS, 12, 40, 0x6FAF3A)));
-        r.put("race:goblin", new Trait(null, null, 0, 0, new Sense("Burgle sense", BURGLE, 10, 40, 0xB5A642), 0,
-                null, null, null, Scrabble.DEFAULT, true));
+        r.put("race:goblin", new Trait(new Stride(0.1, Ground.ANYWHERE), null, 0, 0, new Sense("Burgle sense", BURGLE, 10, 40, 0xB5A642), 0,
+                null, null, null, Scrabble.DEFAULT, true, SMALL));
         return new RaceTraits(Map.copyOf(r));
     }
 
@@ -313,13 +323,17 @@ public record RaceTraits(Map<String, Trait> races) {
             int kicks = sc.has("kicks") ? sc.get("kicks").getAsInt() : Scrabble.DEFAULT.kicks();
             double lift = sc.has("lift") ? sc.get("lift").getAsDouble() : Scrabble.DEFAULT.lift();
             int gap = sc.has("gap") ? sc.get("gap").getAsInt() : Scrabble.DEFAULT.gap();
-            if (kicks < 1 || kicks > 10 || lift <= 0 || lift > 1.5 || gap < 0) {
-                problems.add(where + " scrabble: kicks 1 to 10, lift above 0 up to 1.5, gap 0 or more");
+            int refill = sc.has("cling_refill") ? sc.get("cling_refill").getAsInt() : Scrabble.DEFAULT.clingRefill();
+            if (kicks < 1 || kicks > 10 || lift <= 0 || lift > 1.5 || gap < 0 || refill < 1) {
+                problems.add(where + " scrabble: kicks 1 to 10, lift above 0 up to 1.5, gap 0 or more, cling_refill 1 or more");
             }
-            scrabble = new Scrabble(Math.max(1, Math.min(10, kicks)), Math.max(0.1, Math.min(1.5, lift)), Math.max(0, gap));
+            scrabble = new Scrabble(Math.max(1, Math.min(10, kicks)), Math.max(0.1, Math.min(1.5, lift)), Math.max(0, gap), Math.max(1, refill));
         }
         boolean ironGut = o.has("iron_gut") && o.get("iron_gut").getAsBoolean();
-        return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut);
+        double scale = o.has("scale") ? o.get("scale").getAsDouble() : 1;
+        if (scale < 0.1 || scale > 2) problems.add(where + " scale must be 0.1 to 2");
+        return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut,
+                Math.max(0.1, Math.min(2, scale)));
     }
 
     /**

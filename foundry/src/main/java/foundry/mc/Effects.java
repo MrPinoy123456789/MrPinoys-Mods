@@ -60,7 +60,9 @@ public final class Effects {
         Vec3 way = spot.subtract(player.position());
         double pull = Math.min(speed, way.length() * 0.1 + 0.3);
         Vec3 v = way.lengthSqr() < 1.0E-4 ? Vec3.ZERO : way.normalize().scale(pull);
-        player.setDeltaMovement(v.x, v.y + 0.25, v.z);
+        // gravity spends an upward push more slowly than air drag spends a level one: this much climbs about that far
+        double up = way.y > 0 ? Math.min(v.y, Math.sqrt(0.2 * way.y)) : v.y;
+        player.setDeltaMovement(v.x, up + 0.25, v.z);
         player.syncVelocity = true;
         player.resetFallDistance();
         if (player.connection != null) player.connection.resetFlyingTicks();

@@ -108,7 +108,8 @@
       "up": 1.2,
       "back": 0.14,
       "scale": 1.3,
-      "swing": false
+      "swing": false,
+      "fixed_size": true
     }
   },
   "races": {

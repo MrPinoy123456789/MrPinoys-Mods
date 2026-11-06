@@ -595,6 +595,8 @@ public final class WornDisplays {
         return 1;
     }
 
+    /** Blocks a fixed size item is lifted on a player scaled to nothing; half this on a half size player. */
+    private static final float FIXED_LIFT = 0.3f;
     /** One block in the player model is 16 model pixels at the player's 0.9375 scale. */
     private static final float PX = 0.9375f / 16f;
     /** Height of the neck (the head and body pivot) above the feet when standing: 24 model pixels. */
@@ -672,6 +674,9 @@ public final class WornDisplays {
         Matrix4f m = new Matrix4f();
         if (p.ride()) m.translate(0, -player.getBbHeight(), 0);
         m.rotateY((float) Math.toRadians(180f - body));
+        // a scaled player's body: every place below is on the body, so it all shrinks with it
+        float size = player.getScale();
+        m.scale(size);
         boolean crouch = player.isCrouching();
         if (crouch) m.translate(0, -2 * PX, 0);
         float pitch = headPitch;
@@ -698,7 +703,9 @@ public final class WornDisplays {
             m.translate(0, NECK - (crouch ? 3.2f * PX : 0f), 0);
             if (crouch) m.rotateX(-0.5f);
         }
-        m.translate(p.side(), p.up() - NECK, p.back());
+        // a load that keeps its size on a small body is lifted, or it would sink into the ground
+        float lift = p.fixedSize() ? FIXED_LIFT * (1 - size) / size : 0f;
+        m.translate(p.side(), p.up() - NECK + lift, p.back());
         if (p.swing() && !p.onHead()) {
             // Hung from its top edge here and swung back like vanilla's cape, then dropped by half its height
             // (16 model units are half a block at scale 1, so half the item is a quarter block times the scale).
@@ -714,7 +721,7 @@ public final class WornDisplays {
         if (hinge != 0f) m.rotateY((float) Math.toRadians(hinge));
         m.rotateXYZ((float) Math.toRadians(p.rx()), (float) Math.toRadians(p.ry()), (float) Math.toRadians(p.rz()));
         boolean shown = !player.isInvisible() && !player.isSleeping();
-        float scale = shown ? p.scale() : 0f;
+        float scale = shown ? (p.fixedSize() ? p.scale() / size : p.scale()) : 0f;
         m.scale(scale);
         return m;
     }

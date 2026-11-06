@@ -71,9 +71,9 @@ public final class BonusesGameTest {
         return sweep(helper).getOrDefault("minecraft:raw_iron", 0);
     }
 
-    /** Nether gold ore is no longer on the Dwarf Fortune list (about 10 Sovereigns a block with the War Pick), so it pays as vanilla. */
+    /** Nether gold ore is on the Dwarf Fortune list (the owner confirmed the live list, 2026-11-06), so it pays above vanilla. */
     @GameTest(maxTicks = 200)
-    public void aDwarfGetsNoExtraFromNetherGoldOre(GameTestHelper helper) {
+    public void aDwarfGetsFortuneOnNetherGoldOre(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer dwarf = player(helper, "race:azrak");
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
@@ -85,9 +85,8 @@ public final class BonusesGameTest {
         }
         var counts = sweep(helper);
         int nuggets = counts.getOrDefault("minecraft:gold_nugget", 0);
-        // vanilla: 2 to 6 nuggets an ore (avg 4), so at most 6 each; a Fortune bonus would push the average over 6
-        helper.assertTrue(nuggets <= ORE_BREAKS * 6, "No Fortune bonus on nether gold: " + nuggets + " nuggets");
-        helper.assertTrue(nuggets < ORE_BREAKS * 5, "Average stays near vanilla 4 a block: " + nuggets);
+        // vanilla: 2 to 6 nuggets an ore, 4 on average
+        helper.assertTrue(nuggets > ORE_BREAKS * 4.4, "Fortune should lift the average above vanilla's 4 a block: " + nuggets + " nuggets");
         helper.succeed();
     }
 

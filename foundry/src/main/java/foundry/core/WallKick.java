@@ -12,6 +12,8 @@ public final class WallKick {
     private int airTicks;
     private long nextAt = Long.MIN_VALUE;
     private boolean kicked;
+    private long lastCling = Long.MIN_VALUE;
+    private long refillAt;
 
     /**
      * Feeds one tick and answers whether to kick now. {@code grounded} is anything that ends a time in the air (on the
@@ -30,6 +32,17 @@ public final class WallKick {
         used++;
         nextAt = now + scrabble.gap();
         kicked = true;
+        return true;
+    }
+
+    /** One tick holding on to a wall: a kick comes back each refill. True when one just did. */
+    public boolean cling(long now, RaceTraits.Scrabble scrabble) {
+        boolean held = lastCling == now - 1;
+        lastCling = now;
+        if (!held) refillAt = now + scrabble.clingRefill();
+        if (now < refillAt || used == 0) return false;
+        used--;
+        refillAt = now + scrabble.clingRefill();
         return true;
     }
 

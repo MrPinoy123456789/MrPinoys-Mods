@@ -253,51 +253,6 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
-      },
-      {
-        "type": "definition",
-        "model": "kingdoms:goblin_snaghook_1",
-        "bedrock_identifier": "kingdoms:goblin_snaghook_1",
-        "display_name": "Snaghook",
-        "bedrock_options": {
-          "icon": "kingdoms:goblin_snaghook_1",
-          "display_handheld": true,
-          "allow_offhand": true,
-          "creative_category": "equipment"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      },
-      {
-        "type": "definition",
-        "model": "kingdoms:goblin_snaghook_2",
-        "bedrock_identifier": "kingdoms:goblin_snaghook_2",
-        "display_name": "Snaghook II",
-        "bedrock_options": {
-          "icon": "kingdoms:goblin_snaghook_2",
-          "display_handheld": true,
-          "allow_offhand": true,
-          "creative_category": "equipment"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      },
-      {
-        "type": "definition",
-        "model": "kingdoms:goblin_snaghook_3",
-        "bedrock_identifier": "kingdoms:goblin_snaghook_3",
-        "display_name": "Snaghook III",
-        "bedrock_options": {
-          "icon": "kingdoms:goblin_snaghook_3",
-          "display_handheld": true,
-          "allow_offhand": true,
-          "creative_category": "equipment"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
       }
     ],
     "minecraft:stone_pickaxe": [
@@ -618,6 +573,53 @@
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:fishing_rod": [
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_snaghook_1",
+        "bedrock_identifier": "kingdoms:goblin_snaghook_1",
+        "display_name": "Snaghook",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_snaghook_1",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_snaghook_2",
+        "bedrock_identifier": "kingdoms:goblin_snaghook_2",
+        "display_name": "Snaghook II",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_snaghook_2",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_snaghook_3",
+        "bedrock_identifier": "kingdoms:goblin_snaghook_3",
+        "display_name": "Snaghook III",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_snaghook_3",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
         },
         "components": {
           "minecraft:max_stack_size": 1

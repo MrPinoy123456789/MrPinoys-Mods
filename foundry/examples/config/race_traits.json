@@ -97,6 +97,7 @@
     }
   },
   "race:everdelle": {
+    "scale": 0.5,
     "sense": {
       "name": "Glimmer sense",
       "blocks": [
@@ -122,10 +123,16 @@
     }
   },
   "race:goblin": {
+    "scale": 0.5,
+    "stride": {
+      "bonus": 0.1,
+      "ground": "anywhere"
+    },
     "scrabble": {
       "kicks": 3,
       "lift": 0.62,
-      "gap": 6
+      "gap": 6,
+      "cling_refill": 20
     },
     "iron_gut": true,
     "sense": {

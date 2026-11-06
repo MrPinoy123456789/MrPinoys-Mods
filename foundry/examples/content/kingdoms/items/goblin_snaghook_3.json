@@ -3,12 +3,12 @@
   "id": "kingdoms:goblin_snaghook_3",
   "display_name": "Snaghook III",
   "lore": [
-    "Right click: Snag, a hook on a line that flies 20 blocks. 10s recharge.",
+    "Right click: Snag, a hook on a line that flies 40 blocks. 10s recharge.",
     "  On a body: 5 damage and a yank toward you, right out of the air. On a block: it pulls you there.",
     "Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for 1.5s. 26s recharge.",
     "Fully upgraded."
   ],
-  "base_item": "minecraft:iron_sword",
+  "base_item": "minecraft:fishing_rod",
   "texture": "kingdoms:item/goblin_snaghook_3",
   "held_model": "kingdoms:item/held/goblin_snaghook_3",
   "stack_size": 1,
@@ -65,14 +65,12 @@
         {
           "type": "launch_bolt",
           "tag": "snag",
-          "range": 20,
+          "range": 40,
           "speed": 1.8,
-          "particle": "minecraft:crit",
+          "particle": "minecraft:white_ash",
           "radius": 0.7,
-          "grapple": 1.8,
-          "model": "minecraft:tripwire_hook",
-          "model_scale": 0.7,
-          "colour": "#B5A642",
+          "grapple": 3.6,
+          "line": true,
           "exclude_permission": "race:goblin"
         }
       ]
@@ -89,7 +87,7 @@
         },
         {
           "type": "knockback",
-          "strength": 0.75,
+          "strength": 1.5,
           "lift": 0.2,
           "target": "hit",
           "yank": true
@@ -105,15 +103,6 @@
           "sound": "minecraft:block.chain.hit",
           "volume": 1.0,
           "pitch": 0.7
-        },
-        {
-          "type": "particle_shape",
-          "shape": "line",
-          "count": 16,
-          "radius": 1.0,
-          "colour": "#B5A642",
-          "size": 0.8,
-          "target": "hit"
         }
       ]
     },

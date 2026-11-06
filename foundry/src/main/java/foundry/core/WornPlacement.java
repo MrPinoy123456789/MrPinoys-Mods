@@ -18,10 +18,16 @@ import java.util.Optional;
  * {@code headSlot} shows the item to other players as if worn in the helmet slot (no lag, only while the real helmet slot is
  * empty; otherwise the display is used, and the wearer always gets the display). {@code ride} mounts the display on
  * the player so the client moves it every frame. {@code swing} hangs the item from its top edge at {@code up} and
- * swings it back as the player moves, the way vanilla swings a cape.
+ * swings it back as the player moves, the way vanilla swings a cape. Everything follows a scaled player's body; with
+ * {@code fixedSize} the item sits in the same place on the body but stays its own size (the Goblin's oversized sack).
  */
 public record WornPlacement(float up, float back, float side, float scale, boolean onHead, float rx, float ry, float rz,
-                            boolean hideFromWearer, boolean headSlot, boolean ride, boolean swing) {
+                            boolean hideFromWearer, boolean headSlot, boolean ride, boolean swing, boolean fixedSize) {
+
+    public WornPlacement(float up, float back, float side, float scale, boolean onHead, float rx, float ry, float rz,
+                         boolean hideFromWearer, boolean headSlot, boolean ride, boolean swing) {
+        this(up, back, side, scale, onHead, rx, ry, rz, hideFromWearer, headSlot, ride, swing, false);
+    }
 
     /**
      * A race's look: the permission node that marks the race (race:azrak), the Foundry item drawn on everyone of that
@@ -82,7 +88,7 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         items.put("kingdoms:fae_wings", new WornPlacement(1.2f, 0.34f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
         // the dorsal fin's root is the spine itself (model z 8), so it sits at the back's surface, not out behind it
         items.put("kingdoms:dorsal_fin", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
-        items.put("kingdoms:goblin_sack", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
+        items.put("kingdoms:goblin_sack", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false, true));
         return new Table(Map.copyOf(slots), Map.copyOf(items), defaultRaces(), defaultSkins());
     }
 
@@ -132,7 +138,7 @@ public record WornPlacement(float up, float back, float side, float scale, boole
      * Parses the file. Shape: {@code {"slots": {"head/hat": {"up": 2.0, ...}}, "items": {"kingdoms:x": {...}}}}. An
      * entry may leave any field out; a slot entry then takes the built in default for that slot (or a plain default),
      * and an item entry takes its slot's values, so one number can be tuned alone. Fields: up, back, side, scale,
-     * on_head, rotation [x, y, z], hide_from_wearer, head_slot, ride, swing. Races: {@code {"race:x": {"item", "slot",
+     * on_head, rotation [x, y, z], hide_from_wearer, head_slot, ride, swing, fixed_size. Races: {@code {"race:x": {"item", "slot",
      * "glide", "flap", "double_jump", "swim_dash"}}}, or an array of such looks. Skins: {@code {"skins":
      * {"skin:name": {"kingdoms:race_look": "kingdoms:skin_item"}}}} replaces the built in skins. A bad file gives the
      * defaults and a problem line.
@@ -236,7 +242,8 @@ public record WornPlacement(float up, float back, float side, float scale, boole
                     o.has("hide_from_wearer") ? o.get("hide_from_wearer").getAsBoolean() : base.hideFromWearer,
                     o.has("head_slot") ? o.get("head_slot").getAsBoolean() : base.headSlot,
                     o.has("ride") ? o.get("ride").getAsBoolean() : base.ride,
-                    o.has("swing") ? o.get("swing").getAsBoolean() : base.swing);
+                    o.has("swing") ? o.get("swing").getAsBoolean() : base.swing,
+                    o.has("fixed_size") ? o.get("fixed_size").getAsBoolean() : base.fixedSize);
         } catch (RuntimeException ex) {
             problems.add("worn_displays.json: " + name + " has a value of the wrong type (" + ex.getMessage() + ")");
             return base;

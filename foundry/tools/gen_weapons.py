@@ -371,7 +371,6 @@ def goblin(t):
     snag_cd = [240, 220, 200][t]
     blind = 30
     sand_cd = [600, 560, 520][t]
-    brass = "#B5A642"
     sandy = "#D8C690"
     # the hook passes Goblins by, and the sand never gets in a Goblin's eyes
     own = "race:goblin"
@@ -381,20 +380,18 @@ def goblin(t):
         return a
 
     return dict(
-        key="goblin_snaghook", name="Snaghook", base="minecraft:iron_sword", damage=[6, 7, 8][t], speed=1.6,
-        lore=[f"Right click: Snag, a hook on a line that flies 20 blocks. {secs(snag_cd)}s recharge.",
+        key="goblin_snaghook", name="Snaghook", base="minecraft:fishing_rod", damage=[6, 7, 8][t], speed=1.6,
+        lore=[f"Right click: Snag, a hook on a line that flies 40 blocks. {secs(snag_cd)}s recharge.",
               f"  On a body: {snag} damage and a yank toward you, right out of the air. On a block: it pulls you there.",
               f"Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for {secs(blind)}s. {secs(sand_cd)}s recharge."],
         mechanics=[
             {"trigger": "on_hit_entity", "actions": [sound("minecraft:entity.player.attack.sweep", 0.6, 1.5)]},
             use("Snag", snag_cd, [sound("minecraft:entity.fishing_bobber.throw", 1.0, 0.8),
                                   sound("minecraft:block.chain.break", 0.6, 1.4),
-                                  spare(bolt("snag", 20, 1.8, "minecraft:crit", radius=0.7, grapple=1.8,
-                                             model="minecraft:tripwire_hook", model_scale=0.7, colour=brass))], False),
-            hit("snag", [damage(snag, physical=True), knock(0.75, 0.2, yank=True),
+                                  spare(bolt("snag", 40, 1.8, "minecraft:white_ash", radius=0.7, grapple=3.6, line=True))], False),
+            hit("snag", [damage(snag, physical=True), knock(1.5, 0.2, yank=True),
                          sound("minecraft:entity.fishing_bobber.retrieve", 1.0, 0.8),
-                         sound("minecraft:block.chain.hit", 1.0, 0.7),
-                         shape("line", 16, 1.0, "hit", colour=brass, size=0.8)]),
+                         sound("minecraft:block.chain.hit", 1.0, 0.7)]),
             use("Pocket Sand", sand_cd, [sound("minecraft:block.sand.break", 1.0, 1.3),
                                          sound("minecraft:entity.witch.throw", 0.8, 1.3),
                                          effect("minecraft:speed", 40, 0),
