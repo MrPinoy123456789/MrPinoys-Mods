@@ -47,19 +47,21 @@ final class Gates {
         return answer(player, pad).refusal();
     }
 
-    /** Runs the pad for this player, asked again because the wait may have changed things. Returns a refusal or null. */
+    /**
+     * Runs the pad for this player, asked again because the wait may have changed things. Returns null when they went, a
+     * refusal to show, or nothing to show when Pocket Dungeons said no and has told them why itself.
+     */
     static String enter(ServerPlayer player, PadBook.Pad pad) {
         Answer answer = answer(player, pad);
         if (answer.refusal() != null) return answer.refusal();
         MinecraftServer server = player.level().getServer();
         try {
             // Pocket Dungeons tells the player itself why it said no: the gates are shut, their side is full.
-            server.getCommands().getDispatcher().execute(answer.command(), server.createCommandSourceStack());
+            return server.getCommands().getDispatcher().execute(answer.command(), server.createCommandSourceStack()) > 0 ? null : "";
         } catch (CommandSyntaxException | RuntimeException e) {
             CharterMod.LOG.warn("Gate pad: '{}' failed: {}", answer.command(), e.getMessage());
             return Text.get("gate.shut");
         }
-        return null;
     }
 
     private static Answer answer(ServerPlayer player, PadBook.Pad pad) {

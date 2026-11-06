@@ -330,11 +330,11 @@ public final class Pads {
             } else {
                 HOLDS.remove(id);
                 String refusal = Gates.enter(player, hold.pad());
-                if (refusal != null) {
+                if (refusal == null) {
+                    arrived(player, hold.pad());
+                } else if (!refusal.isEmpty()) {
                     ANSWER.put(id, refusal);
                     player.sendSystemMessage(Chat.bad(refusal));
-                } else {
-                    arrived(player, hold.pad());
                 }
             }
         }
