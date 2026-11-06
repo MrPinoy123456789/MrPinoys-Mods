@@ -124,7 +124,7 @@ public final class PadGameTest {
         kit.keep(lord);
         BlockPos pad = padBlock(kit, -8);
         PadBook.Spot spot = Pads.spot(kit.level, pad);
-        helper.assertTrue(Pads.add(spot, Teleports.Kind.KEEP), "The pad was not made");
+        helper.assertTrue(Pads.add(spot, PadBook.Kind.KEEP), "The pad was not made");
         lord.teleportTo(kit.border - 14, kit.y, kit.zc);
         new Steps(helper, () -> {
             Pads.remove(spot);
@@ -157,7 +157,7 @@ public final class PadGameTest {
         kit.keep(lord);
         BlockPos pad = padBlock(kit, -10);
         PadBook.Spot spot = Pads.spot(kit.level, pad);
-        Pads.add(spot, Teleports.Kind.KEEP);
+        Pads.add(spot, PadBook.Kind.KEEP);
         lord.teleportTo(kit.border - 16, kit.y, kit.zc);
         new Steps(helper, () -> {
             Pads.remove(spot);
@@ -185,7 +185,7 @@ public final class PadGameTest {
         ServerPlayer drifter = kit.outsider();
         BlockPos pad = padBlock(kit, -12);
         PadBook.Spot spot = Pads.spot(kit.level, pad);
-        Pads.add(spot, Teleports.Kind.KEEP);
+        Pads.add(spot, PadBook.Kind.KEEP);
         drifter.teleportTo(kit.border - 18, kit.y, kit.zc);
         new Steps(helper, () -> {
             Pads.remove(spot);
@@ -208,7 +208,7 @@ public final class PadGameTest {
         kit.keep(lord);
         BlockPos pad = padBlock(kit, -6);
         PadBook.Spot spot = Pads.spot(kit.level, pad);
-        Pads.add(spot, Teleports.Kind.KEEP);
+        Pads.add(spot, PadBook.Kind.KEEP);
         lord.teleportTo(kit.border - 18, kit.y, kit.zc + 4);
         Pig pig = net.minecraft.world.entity.EntityTypes.PIG.create(kit.level, EntitySpawnReason.COMMAND);
         helper.assertTrue(pig != null, "No pig");
@@ -252,7 +252,7 @@ public final class PadGameTest {
 
                 run(kit, op, "charter admin pad add keep");
                 PadBook.Pad made = Pads.book().at(spot);
-                helper.assertTrue(made != null && made.kind() == Teleports.Kind.KEEP, "The operator's pad was not made under their feet");
+                helper.assertTrue(made != null && made.kind() == PadBook.Kind.KEEP, "The operator's pad was not made under their feet");
                 int size = Pads.book().size();
                 run(kit, op, "charter admin pad add keep");
                 helper.assertTrue(Pads.book().size() == size, "A second pad was made on the same block");

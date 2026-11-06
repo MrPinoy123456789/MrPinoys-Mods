@@ -59,6 +59,10 @@ public final class Pads {
     static final int JUMP = 2;
     /** A trip that ended this far from where its wait began arrived somewhere; nearer, it was cancelled. */
     static final double ARRIVED = 4;
+    /** How long a player stands still on a gate pad. */
+    static final int GATE_HOLD_TICKS = 3 * 20;
+    /** Blocks a player may drift during a gate's wait, squared, as a teleport's wait allows. */
+    private static final double DRIFT = 0.04;
 
     private static final PadBook BOOK = new PadBook();
     private static Path dir;
@@ -76,11 +80,16 @@ public final class Pads {
     private record Trip(PadBook.Pad pad, Level level, Vec3 from) {
     }
 
+    /** A gate pad counting down. A trip has {@link Teleports} to wait for it; a gate waits here. */
+    private record Hold(PadBook.Pad pad, Level level, Vec3 from, float health, int ticksLeft) {
+    }
+
     private static final Map<UUID, Seen> SEEN = new HashMap<>();
     private static final Map<UUID, Standing> ON = new HashMap<>();
     private static final Set<UUID> FIRED = new HashSet<>();
     private static final Map<UUID, Vec3> PREV = new HashMap<>();
     private static final Map<UUID, Trip> TRIPS = new HashMap<>();
+    private static final Map<UUID, Hold> HOLDS = new HashMap<>();
     /** For tests: how many times a pad has fired for each player, and the line it last answered with. */
     private static final Map<UUID, Integer> COUNT = new HashMap<>();
     private static final Map<UUID, String> ANSWER = new HashMap<>();
@@ -121,7 +130,7 @@ public final class Pads {
         return player.getRootVehicle().getOnPos();
     }
 
-    public static boolean add(PadBook.Spot spot, Teleports.Kind kind) {
+    public static boolean add(PadBook.Spot spot, PadBook.Kind kind) {
         boolean added = BOOK.add(spot, kind);
         if (added) save();
         return added;
@@ -166,6 +175,7 @@ public final class Pads {
         FIRED.remove(id);
         PREV.remove(id);
         TRIPS.remove(id);
+        HOLDS.remove(id);
         COUNT.remove(id);
         ANSWER.remove(id);
     }
@@ -176,6 +186,7 @@ public final class Pads {
         FIRED.clear();
         PREV.clear();
         TRIPS.clear();
+        HOLDS.clear();
         COUNT.clear();
         ANSWER.clear();
     }
@@ -184,7 +195,7 @@ public final class Pads {
 
     private static void tick(MinecraftServer server) {
         if (!CharterServer.running()) return;
-        if (BOOK.isEmpty() && ON.isEmpty() && TRIPS.isEmpty()) {
+        if (BOOK.isEmpty() && ON.isEmpty() && TRIPS.isEmpty() && HOLDS.isEmpty()) {
             if (!SEEN.isEmpty()) SEEN.clear();
             return;
         }
@@ -207,6 +218,7 @@ public final class Pads {
             if (standing != null && standing.onTop() && !FIRED.contains(id)) settle(player, body, standing.pad());
         }
         if (!TRIPS.isEmpty()) trips(server);
+        if (!HOLDS.isEmpty()) holds(server);
         if (!BOOK.isEmpty() && ticks % CUE_EVERY_TICKS == 0 && CharterServer.runtime().knobs.padParticles) cue(server);
     }
 
@@ -263,9 +275,13 @@ public final class Pads {
         UUID id = player.getUUID();
         FIRED.add(id);
         COUNT.merge(id, 1, Integer::sum);
+        if (pad.kind() != PadBook.Kind.KEEP) {
+            startGate(player, body, pad);
+            return;
+        }
         Level from = body.level();
         Vec3 at = player.position();
-        String refusal = Teleports.start(player, pad.kind());
+        String refusal = Teleports.start(player, Teleports.Kind.KEEP);
         if (refusal != null) {
             ANSWER.put(id, refusal);
             player.sendSystemMessage(Chat.bad(refusal));
@@ -280,6 +296,47 @@ public final class Pads {
             player.sendSystemMessage(Component.literal(Text.get("pad.hold_still")).withStyle(ChatFormatting.AQUA), true);
         } else {
             arrived(player, pad);
+        }
+    }
+
+    /** A gate says no at once, or the player holds still for three seconds. */
+    private static void startGate(ServerPlayer player, Entity body, PadBook.Pad pad) {
+        UUID id = player.getUUID();
+        String refusal = Gates.refusal(player, pad);
+        if (refusal != null) {
+            ANSWER.put(id, refusal);
+            player.sendSystemMessage(Chat.bad(refusal));
+            return;
+        }
+        ANSWER.put(id, "");
+        HOLDS.put(id, new Hold(pad, body.level(), player.position(), player.getHealth(), GATE_HOLD_TICKS));
+        player.sendSystemMessage(Component.literal(Text.get("pad.hold_still")).withStyle(ChatFormatting.AQUA), true);
+    }
+
+    /** Gate waits: moving or being hurt ends one, and the pad fires again once they stand still. */
+    private static void holds(MinecraftServer server) {
+        for (UUID id : List.copyOf(HOLDS.keySet())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            Hold hold = HOLDS.get(id);
+            if (player == null) {
+                HOLDS.remove(id);
+            } else if (player.level() != hold.level() || player.position().distanceToSqr(hold.from()) > DRIFT
+                    || player.getHealth() < hold.health()) {
+                HOLDS.remove(id);
+                FIRED.remove(id);
+                PREV.remove(id);
+            } else if (hold.ticksLeft() > 1) {
+                HOLDS.put(id, new Hold(hold.pad(), hold.level(), hold.from(), hold.health(), hold.ticksLeft() - 1));
+            } else {
+                HOLDS.remove(id);
+                String refusal = Gates.enter(player, hold.pad());
+                if (refusal != null) {
+                    ANSWER.put(id, refusal);
+                    player.sendSystemMessage(Chat.bad(refusal));
+                } else {
+                    arrived(player, hold.pad());
+                }
+            }
         }
     }
 

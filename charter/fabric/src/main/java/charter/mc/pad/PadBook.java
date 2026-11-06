@@ -14,14 +14,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -29,14 +26,17 @@ import java.util.function.Consumer;
  * Minecraft types, so the plain Java tests can run it. The world's {@code charter/pads.json} holds it, beside the state.
  *
  * <p>A pad is keyed by its exact block, so finding the pad under a player is one hash lookup. Only the kinds in
- * {@link #KINDS} can be made; another trip becomes a pad kind by adding its {@link Teleports.Kind} there.
+ * {@link Kind} can be made.
  */
 public final class PadBook {
 
     public static final String FILE_NAME = "pads.json";
 
-    /** The trips a pad can take. Add HOME, OUTPOST, HUB or SPAWN here to offer them. */
-    public static final Set<Teleports.Kind> KINDS = Collections.unmodifiableSet(EnumSet.of(Teleports.Kind.KEEP));
+    /**
+     * What a pad does. KEEP is the {@code /keep} trip. GATE and WATCH are the Five Gates, an arena bout in Pocket Dungeons:
+     * FIGHT and WATCH on their signs. To offer another trip, add it here and send it to {@link Teleports} in {@link Pads}.
+     */
+    public enum Kind { KEEP, GATE, WATCH }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -45,15 +45,15 @@ public final class PadBook {
     }
 
     /** One pad. */
-    public record Pad(Spot spot, Teleports.Kind kind) {
+    public record Pad(Spot spot, Kind kind) {
     }
 
     private final Map<Spot, Pad> pads = new LinkedHashMap<>();
 
     /** The kind with this name in any case ("keep"), if pads may take that trip. */
-    public static Optional<Teleports.Kind> kind(String name) {
+    public static Optional<Kind> kind(String name) {
         if (name == null) return Optional.empty();
-        for (Teleports.Kind kind : KINDS) {
+        for (Kind kind : Kind.values()) {
             if (kind.name().equalsIgnoreCase(name.trim())) return Optional.of(kind);
         }
         return Optional.empty();
@@ -62,7 +62,7 @@ public final class PadBook {
     /** The lower case names of the kinds, for tab completion. */
     public static List<String> kindNames() {
         List<String> out = new ArrayList<>();
-        for (Teleports.Kind kind : KINDS) out.add(kind.name().toLowerCase(Locale.ROOT));
+        for (Kind kind : Kind.values()) out.add(kind.name().toLowerCase(Locale.ROOT));
         return out;
     }
 
@@ -85,7 +85,7 @@ public final class PadBook {
     }
 
     /** Makes a pad. False when the block is a pad already (it is left as it was). */
-    public boolean add(Spot spot, Teleports.Kind kind) {
+    public boolean add(Spot spot, Kind kind) {
         if (pads.containsKey(spot)) return false;
         pads.put(spot, new Pad(spot, kind));
         return true;
@@ -116,7 +116,7 @@ public final class PadBook {
                 try {
                     JsonObject o = e.getAsJsonObject();
                     Spot spot = new Spot(o.get("dimension").getAsString(), o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt());
-                    Optional<Teleports.Kind> kind = kind(o.get("kind").getAsString());
+                    Optional<Kind> kind = kind(o.get("kind").getAsString());
                     if (kind.isEmpty()) {
                         warn.accept("Skipped a pad in " + file + ": no pad takes the trip " + o.get("kind").getAsString() + ".");
                         continue;

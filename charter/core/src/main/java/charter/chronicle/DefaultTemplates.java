@@ -27,6 +27,10 @@ public final class DefaultTemplates {
         t.put(TemplateSet.FALLBACK, "On {when}, it was written that something happened: {type}.");
         t.put(TemplateSet.ADMIN, "So it was done by order of the crown's clerk.");
 
+        // ---- the Five Gates ----
+        t.put("GatesEvents.Won", "On {when}, {kingdom} took the Gates with {left} to spare. Are you not entertained?",
+                "{kingdom} took the Gates with {left} to spare. Are you not entertained?", REALM);
+
         // ---- organizations and membership (OrgEvents) ----
         t.put("OrgEvents.Founded", "On {when}, {founder} founded {name} as a {preset}.",
                 "{founder} founded {name}.", REALM);

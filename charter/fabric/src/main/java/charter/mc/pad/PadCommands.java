@@ -3,7 +3,12 @@ package charter.mc.pad;
 import charter.mc.CharterServer;
 import charter.mc.Text;
 import charter.mc.cmd.Chat;
-import charter.mc.cmd.Teleports;
+import charter.engine.Actor;
+import charter.engine.Outcome;
+import charter.engine.Reason;
+import charter.gates.RecordGatesWon;
+import charter.mc.cmd.Resolve;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -27,10 +32,11 @@ import java.util.Optional;
  * The operator's pad tools, a separate {@code /charter admin} tree that Brigadier merges with the others.
  *
  * <pre>
- *   /charter admin pad add &lt;kind&gt;   the block you stand on becomes a pad (kinds: keep)
+ *   /charter admin pad add &lt;kind&gt;   the block you stand on becomes a pad (kinds: keep, gate, watch)
  *   /charter admin pad remove       the pad you stand on, or else the one you look at
  *   /charter admin pad list         every pad, each a link that takes you there
  *   /charter admin pad clear        removes every pad
+ *   /charter admin gates-won &lt;lives&gt; &lt;kingdom&gt;   writes a Five Gates win in the Chronicle (Pocket Dungeons runs this)
  * </pre>
  */
 public final class PadCommands {
@@ -54,14 +60,30 @@ public final class PadCommands {
                                                         .executes(PadCommands::add)))
                                         .then(Commands.literal("remove").executes(PadCommands::remove))
                                         .then(Commands.literal("list").executes(PadCommands::list))
-                                        .then(Commands.literal("clear").executes(PadCommands::clear))))));
+                                        .then(Commands.literal("clear").executes(PadCommands::clear)))
+                                .then(Commands.literal("gates-won")
+                                        .then(Commands.argument("lives", IntegerArgumentType.integer(0))
+                                                .then(Commands.argument("kingdom", StringArgumentType.greedyString())
+                                                        .executes(PadCommands::gatesWon)))))));
+    }
+
+    /** As the rules' own act, not an operator's: see {@link RecordGatesWon}. */
+    private static int gatesWon(CommandContext<CommandSourceStack> ctx) {
+        if (!CharterServer.running()) return fail(ctx, Text.get("teleport.not_running"));
+        var rt = CharterServer.runtime();
+        var kingdom = Resolve.faction(rt, StringArgumentType.getString(ctx, "kingdom")).filter(org -> org.isTopLevel());
+        if (kingdom.isEmpty()) return fail(ctx, Text.get("gate.no_kingdom"));
+        Outcome outcome = rt.engine.run(new Actor.System(),
+                new RecordGatesWon(kingdom.get().id, IntegerArgumentType.getInteger(ctx, "lives")));
+        if (outcome instanceof Outcome.Refused(Reason reason)) return fail(ctx, reason.text());
+        return 1;
     }
 
     private static int add(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!CharterServer.running()) return fail(ctx, Text.get("teleport.not_running"));
         String name = StringArgumentType.getString(ctx, "kind");
-        Optional<Teleports.Kind> kind = PadBook.kind(name);
+        Optional<PadBook.Kind> kind = PadBook.kind(name);
         if (kind.isEmpty()) return fail(ctx, Text.get("pad.bad_kind", "kinds", String.join(", ", PadBook.kindNames())));
         PadBook.Spot spot = Pads.spot(player.level(), Pads.feet(player));
         if (!Pads.add(spot, kind.get())) return fail(ctx, Text.get("pad.taken", "x", spot.x(), "y", spot.y(), "z", spot.z()));

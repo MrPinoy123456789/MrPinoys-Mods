@@ -111,6 +111,9 @@ public final class ChronicleStoryTest {
                 IN + "the notice was over: Ashfall may now try to take the outpost of the Eastern Guard, if they hold it with none of its people there.");
         golden(new SiegeEvents.OutpostCaptured(AT, 0, 1, ASHFALL, EASTERN, CAMP, CHUNK, 0, 8),
                 IN + "Ashfall took the outpost of the Eastern Guard, banner and land.");
+        // the Five Gates
+        golden(new charter.gates.GatesEvents.Won(AT, ASHFALL, "2 lives"),
+                IN + "Ashfall took the Gates with 2 lives to spare. Are you not entertained?");
         // the Mercenary Guild
         golden(new GuildEvents.ContractPosted(AT, 1, ASHFALL, EASTERN, KRIS, 128, 2, 64),
                 IN + "Ashfall posted a contract at the Mercenary Guild: 2 Sovereigns for 2 sellswords against the Eastern Guard. Coin up front, loyalty extra.");
@@ -194,7 +197,8 @@ public final class ChronicleStoryTest {
 
     static void everyNewEventIsCovered() {
         TemplateSet defaults = DefaultTemplates.get();
-        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class, GuestEvents.class}) {
+        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class, GuestEvents.class,
+                charter.gates.GatesEvents.class}) {
             for (Class<?> type : events.getDeclaredClasses()) {
                 if (!HistoryEvent.class.isAssignableFrom(type)) continue;
                 String key = TemplateSet.keyOf(type);
@@ -209,7 +213,8 @@ public final class ChronicleStoryTest {
     /** A hole that names no field would print "unknown" to players. */
     static void holesNameRealFields() {
         Pattern hole = Pattern.compile("\\{([A-Za-z_]+)[#?]?[^}]*}");
-        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class, GuestEvents.class}) {
+        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class, GuestEvents.class,
+                charter.gates.GatesEvents.class}) {
             for (Class<?> type : events.getDeclaredClasses()) {
                 if (!type.isRecord()) continue;
                 String key = TemplateSet.keyOf(type);
