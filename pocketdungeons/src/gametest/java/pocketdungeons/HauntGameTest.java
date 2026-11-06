@@ -158,7 +158,8 @@ public final class HauntGameTest {
                             // Look away: it comes.
                             rig.face(18.5, 8.5, 90.0f);
                             Vec3 before = body.position();
-                            helper.runAfterDelay(16, () -> {
+                            // Long enough that the wait for its next path tick cannot decide the distance.
+                            helper.runAfterDelay(30, () -> {
                                 try {
                                     helper.assertTrue(!Haunts.seenByAny(List.of(rig.player), body),
                                             "the member looks away");

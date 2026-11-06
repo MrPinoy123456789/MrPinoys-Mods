@@ -276,8 +276,9 @@ public final class StairRoomGameTest {
 
     private static BlockPos nearOrigin(GameTestHelper helper, int slot) {
         BlockPos near = helper.absolutePos(BlockPos.ZERO);
-        // Tests run side by side; each takes its own 64 block lane so one test's clear never reaches another's room.
-        return new BlockPos(((near.getX() >> 4) << 4) + 64 * slot, near.getY() + 24, (near.getZ() >> 4) << 4);
+        // Off the grid, with lanes wider than the grid itself: the tests in this class sit side by side, so a lane
+        // measured from a test's own position can land on another's room, and its clear then wipes that room.
+        return new BlockPos(((near.getX() >> 4) << 4) + 7000 + 1024 * slot, near.getY() + 24, (near.getZ() >> 4) << 4);
     }
 
     private static void forceLoad(ServerLevel level, BlockPos origin, boolean forced) {
