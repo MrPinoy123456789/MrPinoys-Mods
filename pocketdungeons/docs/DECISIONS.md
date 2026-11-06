@@ -1483,3 +1483,95 @@ count of the five supplies (half up, never below 1); the war tier and trial keys
 table above are now roughly halved: a plain clear pays about 45 iron, 40 wart, 23 gold, 16 emeralds and 5 golden
 apples at tier 1, and 80 iron, 80 wart, 47 gold, 33 emeralds and 8 or 9 golden apples at tier 3. Set the scale back to
 1.0 to undo it.
+
+## 2026-11-06: The Hollow (a wild dungeon that is not rooms on a plane)
+
+The player's sentence: *I walk into the Hollow, see what stands in my way, go back for the right gear, and return to
+crack it before someone else does.*
+
+Approved by the owner on 2026-11-06. *"The Hollow"* is the working name. The owner asked for generation not based on
+rooms on a plane and leaned to the Hollow over the Well and the Lattice, then asked that it be tested against the goals
+of the server. The owner then pointed out what the first pitch missed: wild players bring their own gear and can go back
+for more. Nothing is built.
+
+| Thing | Rule | Lives in (planned) | What is at risk |
+|---|---|---|---|
+| Shape | Carved caverns from a 3D plan: chambers at different heights joined by tunnels, chasms and ledges. No cells, no door masks, no stories | a second generator beside `LayoutGraphGenerator` | |
+| Size | About 5 by 5 chunks and 48 blocks tall, near the 25 chunks a wild dungeon holds today. An estimate until the spike measures it | generator knob | server load |
+| Home | One wild offering first, at a low spawn chance. The campaign only if that plays well | `wild_dungeon/*.json` | |
+| Loot | The same wild tables. The Hollow adds variety, not yield | `WildLoot` | |
+| Mobs | The same spawner and mob limits as a wild dungeon today. Danger comes from position: ambushes, ledges, fights above a drop | generator knob | your gear, which drops where you die |
+| Obstacles | Allowed on the way to the clear, each with at least two answers in ordinary survival gear | generator content | a trip home, and the lead you had |
+| Digging | Most rock is protected. Marked veins and soft seams can be mined, so a pick matters but cannot cut straight to the loot | new protection rule | |
+| Arrival | Several arrival points, which also answers entrance camping (audit PD-W8) | generator | |
+
+### The rules
+
+1. **Scout, leave, return.** A wild dungeon already stays up with nobody in it, and the gear is the player's own. Each
+   obstacle can be seen from a distance, so a player knows what to bring before committing.
+2. **Every obstacle has at least two answers.** Worked examples, not a final list:
+
+   | You see | Bring | Or |
+   |---|---|---|
+   | Chasm | Blocks to bridge | A water bucket to climb down; Fae and Fairies cross free |
+   | Flooded tunnel | Water breathing or Respiration | Merfolk swim it |
+   | Lava river | Blocks to bridge | Fire resistance |
+   | Sealed rock | A good pickaxe | Dwarf Haste makes it quicker |
+   | Dark gallery | Torches | Night vision; Fae have it |
+
+3. **Race powers are one answer among several.** There are no separate race routes, and no obstacle needs a race.
+4. **Ordinary gear only.** No keys, no custom items, nothing a player cannot get on this server. No obstacle may depend on
+   a potion while the Nether is off (audit `ECONOMY.md`, 2026-11-04), so each potion answer has a plain one beside it.
+5. **Nobody is trapped.** Every chamber has a walkable way back to an Exit block, or a second Exit below it. A drop stays
+   one-way only if that holds.
+6. **Lava does not eat gear by accident.** Keep it shallow, or away from any spot a player can fall from. Dying in lava
+   burns what you carried, and failing should cost progress but not everything.
+7. **Phones can finish it.** No jump puzzles on the way on, and no obstacle whose only answer is bridging. The way on
+   shows in blocks: a glowing seam in vanilla blocks leads onward, with no resource pack and no hover text.
+8. **Every seed is proved.** A pure test walks the carved shape block by block and proves each answer reaches the clear.
+9. **The outpost needs no new mechanic.** A kingdom with chests at the entrance is a minute from its kit, and a rival
+   rides home. This delivers the owner's goal of holding dungeons (2026-11-02) with no tribute.
+10. **Server side only.** Vanilla clients, Bedrock through Geyser, and no new mixins where a block write will do.
+
+### Goals it was tested against
+
+Optional but valuable, like trial chambers (owner, 2026-11-05). Lag: Spark showed TPS 13 at 9 players before the lag
+package, and a first entry already writes 50,000 to 70,000 blocks in one tick (audit PD-W3). Wild gold: about 230
+Sovereigns a clear at tier 1 and 470 at tier 3, possibly the largest faucet (audit EC section, finding 5). About half the
+players are on Bedrock and they read little. Faeloria and Everdelle ignore falls, which is why the Well waits.
+
+### Build order
+
+| Phase | Scope | Owed before the next |
+|---|---|---|
+| 0 | Audit tasks 13 and 14 (no stutter, no erased builds, no lost gear, a dungeon players can see), plus a clear count. Check first that the master session has not assigned them elsewhere | wild can be found and measured |
+| 1 | Stamping spread over ticks, for every wild dungeon | a first entry with no freeze |
+| 2 | Spike: shape, walk proof, stamp time, mob pathing, race powers in the dungeon dimension, whether placing blocks works everywhere inside | go or no-go |
+| 3 | One Hollow offering with its protection, Exit blocks and obstacles | one live clear, including a trip home |
+| 4 | Themes, set pieces, the map; the Well as a second recipe if wanted | |
+
+### Migration
+
+None. No saved data changes, and no existing offering changes.
+
+### Supersedes
+
+- The scarcity rule "do not require crafted or keyed items to finish a floor" for wild Hollows only. The campaign keeps
+  it, because a campaign player cannot go home. A Hollow player always can (rule 5).
+
+Amends nothing else. The vertical floors decision (2026-10-17) still governs campaign floors, and its rules on walkable
+ways on and one-way drops carry into rules 5 and 7.
+
+### Knobs
+
+All planned, none built: footprint in chunks and height, the Hollow offering's spawn weight, chamber count, obstacles per
+floor, the share of rock that can be mined, and the number of arrival points.
+
+### Open until played
+
+- Whether players read an obstacle as "come back with X", or just give up and leave.
+- Whether a trip home feels like a plan or a chore, and how far players will ride.
+- Whether a rival finishing a half cleared Hollow is a good story or a reason to quit.
+- How vanilla mobs path over rough ground, and whether ledge fights feel fair on a phone.
+- Whether mob numbers threaten diamond and netherite gear, which has not been measured.
+- What half cleared dungeons sitting empty for days cost the server (audit PD-W13).
