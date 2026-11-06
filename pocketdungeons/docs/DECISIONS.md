@@ -1529,8 +1529,9 @@ for more. Nothing is built.
 7. **Phones can finish it.** No jump puzzles on the way on, and no obstacle whose only answer is bridging. The way on
    shows in blocks: a glowing seam in vanilla blocks leads onward, with no resource pack and no hover text.
 8. **Every seed is proved.** A pure test walks the carved shape block by block and proves each answer reaches the clear.
-9. **The outpost needs no new mechanic.** A kingdom with chests at the entrance is a minute from its kit, and a rival
-   rides home. This delivers the owner's goal of holding dungeons (2026-11-02) with no tribute.
+9. **The outpost is the forward base.** A kingdom with chests at the entrance is a minute from its kit, and a rival
+   rides home. That only pays if the dungeon lasts, so it depends on Held Ground below; the first version of this rule
+   claimed no mechanic was needed, and the 7 day collapse made that wrong.
 10. **Server side only.** Vanilla clients, Bedrock through Geyser, and no new mixins where a block write will do.
 
 ### Goals it was tested against
@@ -1540,11 +1541,29 @@ package, and a first entry already writes 50,000 to 70,000 blocks in one tick (a
 Sovereigns a clear at tier 1 and 470 at tier 3, possibly the largest faucet (audit EC section, finding 5). About half the
 players are on Bedrock and they read little. Faeloria and Everdelle ignore falls, which is why the Well waits.
 
+### Land links
+
+The Warfare and outposts study (2026-11-06) found that a capture destroys the prize, an outpost is a liability, and
+nothing pulls two kingdoms to one spot. The owner took these from wild's side of that problem:
+
+| Thing | Rule | When | Needs |
+|---|---|---|---|
+| Held Ground | A lodestone inside an outpost stops ageing while held, for every offering, not only Hollows. Its clock resumes if the outpost falls | Phase 0 | Charter's land map, read only (`Area` kind and kingdom) |
+| Valor for clears | Register the `WildRewards` sink so a clear pays through the existing `dungeon` earn source | Phase 0 | Agree the amounts with the Valor rewards work |
+| The Hoard | A Hollow's war tier loot comes in one carried box: no teleport, drops on death, delivered to your keep. Stacks stay in the barrel. It needs no Fief, so it tests carrying loot before income depends on it | After the Hollow, once Charter's Strongbox rules are approved | Charter's carrier rules |
+
+One outpost per kingdom caps Held Ground at 5 of 30 lodestones, so it cannot be hogged. It adds no loot: a held lodestone
+pays what it paid. A capture still deletes the outpost, so the winner does not inherit the lodestone; that needs the
+study's Fiefs, which are Charter's call.
+
+Not taken: a fixed Fief Hollow with a holder window, and sieges fought in a Hollow. Held dungeons do not get richer over
+time; that would raise the gold faucet before clears can be measured.
+
 ### Build order
 
 | Phase | Scope | Owed before the next |
 |---|---|---|
-| 0 | Audit tasks 13 and 14 (no stutter, no erased builds, no lost gear, a dungeon players can see), plus a clear count. Check first that the master session has not assigned them elsewhere | wild can be found and measured |
+| 0 | Audit tasks 13 and 14 (no stutter, no erased builds, no lost gear, a dungeon players can see), a clear count, Held Ground and Valor for clears. Check first that the master session has not assigned them elsewhere | wild can be found and measured; an outpost planted over a lodestone works |
 | 1 | Stamping spread over ticks, for every wild dungeon | a first entry with no freeze |
 | 2 | Spike: shape, walk proof, stamp time, mob pathing, race powers in the dungeon dimension, whether placing blocks works everywhere inside | go or no-go |
 | 3 | One Hollow offering with its protection, Exit blocks and obstacles | one live clear, including a trip home |
@@ -1575,3 +1594,4 @@ floor, the share of rock that can be mined, and the number of arrival points.
 - How vanilla mobs path over rough ground, and whether ledge fights feel fair on a phone.
 - Whether mob numbers threaten diamond and netherite gear, which has not been measured.
 - What half cleared dungeons sitting empty for days cost the server (audit PD-W13).
+- Whether Held Ground gets anyone to plant an outpost, and whether a second kingdom contests one.
