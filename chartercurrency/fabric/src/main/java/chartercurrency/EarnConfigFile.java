@@ -43,6 +43,12 @@ final class EarnConfigFile {
         // Fantasy's Fortune pays its Valor through this source (base 4 + 2 per level, soft cap 60).
         // The half Renown multiplier keeps alt accounts from farming a kingdom's Renown (EC-10).
         sources.put("fortune", new EarnService.Source("fortune", 4, 2, 60, 0, 0.5));
+        // The Five Gates. Renown is Valor times the multiplier and a hired sword's cut must not shrink it, so each award pays
+        // its Renown on 1 Valor and arena_valor carries the rest, with level as the amount and no Renown at all.
+        sources.put("arena_first", new EarnService.Source("arena_first", 1, 0, 0, 0, 100.0));
+        sources.put("arena_second", new EarnService.Source("arena_second", 1, 0, 0, 0, 40.0));
+        sources.put("arena_fought", new EarnService.Source("arena_fought", 1, 0, 0, 0, 20.0));
+        sources.put("arena_valor", new EarnService.Source("arena_valor", 0, 1, 0, 0, 0.0));
         return new EarnService.Config(sources, 120, 30, 7);
     }
 
