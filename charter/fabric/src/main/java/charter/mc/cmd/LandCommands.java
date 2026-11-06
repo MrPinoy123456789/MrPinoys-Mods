@@ -94,6 +94,13 @@ public final class LandCommands {
                                                 .then(Commands.argument("y", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                                         .then(Commands.argument("z", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
                                                                 .executes(LandCommands::moveKeep))))))
+                        .then(Commands.literal("grow")
+                                .executes(ctx -> growKeeps(ctx, null, false))
+                                .then(Commands.literal("apply").executes(ctx -> growKeeps(ctx, null, true)))
+                                .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
+                                        .executes(ctx -> growKeeps(ctx, StringArgumentType.getString(ctx, "faction"), false))
+                                        .then(Commands.literal("apply")
+                                                .executes(ctx -> growKeeps(ctx, StringArgumentType.getString(ctx, "faction"), true)))))
                         .then(Commands.literal("nexus")
                                 .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
                                         .executes(ctx -> moveNexus(ctx, false))
@@ -378,6 +385,60 @@ public final class LandCommands {
         rt.claims.rebuild();
         return ok(ctx, Text.get("land.admin.keep_moved", "name", org.name(), "x", nexus.getX(), "y", nexus.getY(), "z", nexus.getZ(),
                 "ox", old.getX(), "oy", old.getY(), "oz", old.getZ()));
+    }
+
+    /**
+     * {@code faction grow [<faction>] [apply]}: the one-time grow step. Without {@code apply} it lists, per player keep, the
+     * chunks it would add or why it refuses, and changes nothing. With {@code apply} it lays the missing keep chunks down,
+     * keeps stay where they are, and the state is saved. Set {@code keepRadiusChunks} first; the step grows to that.
+     */
+    private static int growKeeps(CommandContext<CommandSourceStack> ctx, String only, boolean apply) {
+        CharterRuntime rt = rt();
+        var graph = new charter.land.LandGraph(rt.state, rt.knobs);
+        List<charter.land.LandGraph.GrowPlan> plans = new java.util.ArrayList<>(graph.growPlans());
+        if (only != null) {
+            var found = Resolve.faction(rt, only).filter(o -> o.isTopLevel());
+            if (found.isEmpty()) return fail(ctx, Text.get("land.admin.no_faction", "name", only));
+            plans.removeIf(p -> !p.owner().equals(found.get().id));
+            if (plans.isEmpty()) return fail(ctx, Text.get("land.admin.grow_none"));
+        }
+        if (plans.isEmpty()) return fail(ctx, Text.get("land.admin.grow_none"));
+        int size = Math.max(1, rt.knobs.keepRadiusChunks) * 2 + 1;
+        if (!apply) ctx.getSource().sendSuccess(() -> Chat.line(Text.get("land.admin.grow_head", "size", size)), false);
+        int grown = 0;
+        int chunks = 0;
+        int refused = 0;
+        for (var plan : plans) {
+            String name = rt.state.org(plan.owner()).map(o -> o.name()).orElse(plan.owner().toString());
+            if (plan.refusal().isPresent()) {
+                refused++;
+                String line = Text.get("land.admin.grow_refused", "name", name, "reason", Chat.reason(plan.refusal().get()));
+                if (apply) ctx.getSource().sendFailure(Chat.bad(line)); else ctx.getSource().sendSuccess(() -> Chat.line(line), false);
+                continue;
+            }
+            if (plan.missing().isEmpty()) {
+                String line = Text.get("land.admin.grow_full", "name", name, "size", size);
+                ctx.getSource().sendSuccess(() -> Chat.line(line), false);
+                continue;
+            }
+            if (!apply) {
+                String line = Text.get("land.admin.grow_line", "name", name, "count", plan.missing().size(), "size", size);
+                ctx.getSource().sendSuccess(() -> Chat.line(line), false);
+                continue;
+            }
+            Outcome outcome = rt.engine.run(new Actor.Admin(ctx.getSource().getTextName()), new charter.land.actions.GrowKeep(plan.owner()));
+            if (outcome instanceof Outcome.Refused(Reason reason)) {
+                refused++;
+                ctx.getSource().sendFailure(Chat.bad(Text.get("land.admin.grow_refused", "name", name, "reason", Chat.reason(reason))));
+                continue;
+            }
+            grown++;
+            chunks += plan.missing().size();
+        }
+        if (!apply) return 1;
+        rt.claims.rebuild();
+        rt.save();
+        return ok(ctx, Text.get("land.admin.grow_done", "grown", grown, "chunks", chunks, "refused", refused));
     }
 
     /**
