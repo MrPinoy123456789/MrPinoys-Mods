@@ -2208,6 +2208,34 @@ public final class EconomyTest {
                 Shop.buy(e, ALEX, "Alex", both, 3, (item, qty) -> true, works, null, 100).status()
                         == Shop.PurchaseStatus.INSUFFICIENT_SPACE && e.getBalance(ALEX, VALOR) == 75);
 
+        // Permission gates: a skin a player has is not sold twice, and a look is for its race.
+        ShopEntry skin = ShopEntry.command("skin", Map.of(VALOR, 10L), "Skins", true,
+                new ShopEntry.Details("lp user %uuid% permission set skin.dusk", "For Merfolk.", null, null, 1, 0,
+                        "skin:dusk", "race:azurius"));
+        check("a gated listing keeps its gates through a rebuild", skin.withPrice(Map.of(VALOR, 9L)).details().equals(skin.details()));
+        e.set(ALEX, VALOR, 100);
+        List<String> skinRuns = new ArrayList<>();
+        Shop.CommandRunner setsNode = c -> skinRuns.add(c);
+        Shop.PurchaseResult ownedAlready = Shop.buy(e, ALEX, "Alex", skin, 0, noItem, setsNode, null, 100,
+                node -> node.equals("skin:dusk") || node.equals("race:azurius"));
+        check("a node given by hand counts as owned: nothing charged, nothing run",
+                ownedAlready.status() == Shop.PurchaseStatus.ALREADY_OWNED && e.getBalance(ALEX, VALOR) == 100 && skinRuns.isEmpty());
+        Shop.PurchaseResult wrongRace = Shop.buy(e, ALEX, "Alex", skin, 0, noItem, setsNode, null, 100, node -> false);
+        check("the wrong race is refused, nothing charged",
+                wrongRace.status() == Shop.PurchaseStatus.NOT_FOR_YOU && e.getBalance(ALEX, VALOR) == 100 && skinRuns.isEmpty());
+        check("the right race without the skin buys it",
+                Shop.buy(e, ALEX, "Alex", skin, 0, noItem, setsNode, null, 100, node -> node.equals("race:azurius")).ok()
+                        && e.getBalance(ALEX, VALOR) == 90 && skinRuns.size() == 1);
+        check("a listing with gates and nobody to ask is refused, never sold unchecked",
+                Shop.buy(e, ALEX, "Alex", skin, 0, noItem, setsNode, null, 100).status() == Shop.PurchaseStatus.UNAVAILABLE
+                        && e.getBalance(ALEX, VALOR) == 90);
+        ShopLimits skinLimits = new ShopLimits(new PlayerBook());
+        check("the first of two quick clicks buys",
+                Shop.buy(e, ALEX, "Alex", skin, 0, noItem, setsNode, skinLimits, 100, node -> node.equals("race:azurius")).ok());
+        check("the second, before the node lands, is stopped by the day limit",
+                Shop.buy(e, ALEX, "Alex", skin, 0, noItem, setsNode, skinLimits, 100, node -> node.equals("race:azurius")).status()
+                        == Shop.PurchaseStatus.LIMIT_REACHED && e.getBalance(ALEX, VALOR) == 80);
+
         // Limits. Day 18,995 was a Monday, 2022-01-03.
         PlayerBook book = new PlayerBook();
         ShopLimits limits = new ShopLimits(book);

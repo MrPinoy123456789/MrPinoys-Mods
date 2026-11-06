@@ -7,10 +7,12 @@ import chartercurrency.core.Shop;
 import chartercurrency.core.ShopCommand;
 import chartercurrency.core.ShopEntry;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission;
 import net.minecraft.world.item.Item;
 
 import java.util.Map;
@@ -82,7 +84,7 @@ final class ShopPurchase {
                     return true;
                 },
                 command -> runCommand(player.level().getServer(), command),
-                current == null ? null : current.shopLimits, today);
+                current == null ? null : current.shopLimits, today, node -> holds(player, node));
 
         if (result.ok()) {
             if (current != null) current.flushMoney.run();
@@ -124,6 +126,19 @@ final class ShopPurchase {
             CharterCurrencyMod.LOG.error("Shop command failed: {}", command, e);
             return false;
         }
+    }
+
+    /**
+     * Whether a player holds a permission node, asked the way Foundry asks it, so a listing
+     * and the look it sells cannot disagree. The Fabric permission API is fed by Charter
+     * ({@code race:<kingdom>}) and LuckPerms, which spells {@code skin:merfolk_dusk} with a
+     * dot. The jar needs neither: with no answer the node is simply not held.
+     */
+    static boolean holds(ServerPlayer player, String node) {
+        Identifier id = Identifier.tryParse(node);
+        if (id == null) return false;
+        if (((PermissionContextOwner) player).checkPermission(id, false)) return true;
+        return player.permissions().hasPermission(Permission.Atom.create(id));
     }
 
     private static String expanded(ShopEntry entry, ServerPlayer player) {
@@ -204,6 +219,14 @@ final class ShopPurchase {
             }
             case LIMIT_REACHED -> player.sendSystemMessage(Messages.bad(
                     "You have bought all you can of that for now. " + ShopDisplay.limitText(entry) + "."));
+            case ALREADY_OWNED -> player.sendSystemMessage(Messages.bad(
+                    "You already have " + ShopDisplay.displayName(entry) + ". Nothing was charged."));
+            case NOT_FOR_YOU -> {
+                player.sendSystemMessage(Messages.bad("That is not open to you. Nothing was charged."));
+                if (entry.details().hasDescription()) {
+                    player.sendSystemMessage(Messages.body(entry.details().description()));
+                }
+            }
             case UNAVAILABLE -> player.sendSystemMessage(Messages.bad("That item is not for sale."));
         }
     }

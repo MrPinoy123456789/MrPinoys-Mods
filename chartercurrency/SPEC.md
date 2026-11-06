@@ -405,7 +405,8 @@ template with `%player%` and `%uuid%`, instead of or as well as an item, plus
 limits, space, charge, command, item, count the limit. A command that fails or throws
 refunds the whole price, gives no item and uses no limit. Templates are checked at load
 against `shop.commandRoots`; see `core/ShopCommand`. Rank gates are deliberately not a
-feature of the shop. A listing's command is the only way Valor reaches another system,
+feature of the shop. A listing may ask the permission API instead: `ownedNode` refuses a player who
+already holds what it grants, and `requiresNode` limits it to holders of a node such as `race:azurius`. A listing's command is the only way Valor reaches another system,
 and it never pays out coin.
 
 **Valor rewards** (owner, 2026-11-05). Pocket Dungeons wild mode is optional but valuable,

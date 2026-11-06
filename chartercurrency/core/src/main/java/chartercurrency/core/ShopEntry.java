@@ -51,11 +51,21 @@ public record ShopEntry(
      * @param icon         the item drawn for a listing with no item, or null for paper
      * @param limitPerDay  how many one player may buy in a day; 0 is no limit
      * @param limitPerWeek how many one player may buy in a week; 0 is no limit
+     * @param ownedNode    a permission node that means the player has this already, so it
+     *                     is not sold to them, or null. It is asked of the server, not of
+     *                     past sales, so a node an operator gave counts too
+     * @param requiresNode a permission node the player must hold to buy this, or null
      */
     public record Details(String command, String description, String name, String icon,
-                          int limitPerDay, int limitPerWeek) {
+                          int limitPerDay, int limitPerWeek, String ownedNode, String requiresNode) {
 
-        public static final Details NONE = new Details(null, null, null, null, 0, 0);
+        public static final Details NONE = new Details(null, null, null, null, 0, 0, null, null);
+
+        /** Details with no permission gates. */
+        public Details(String command, String description, String name, String icon,
+                       int limitPerDay, int limitPerWeek) {
+            this(command, description, name, icon, limitPerDay, limitPerWeek, null, null);
+        }
 
         public boolean hasCommand() {
             return command != null && !command.isBlank();

@@ -2,6 +2,7 @@ package chartercurrency;
 
 import chartercurrency.core.Currency;
 import chartercurrency.core.EconomyService;
+import chartercurrency.core.Shop;
 import chartercurrency.core.ShopEntry;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
@@ -69,6 +70,8 @@ final class PurchaseConfirm {
      */
     static int plannedLots(EconomyService economy, ServerPlayer player, ShopEntry entry, int cap) {
         if (entry.quantity() <= 0) return 0;
+        // The purchase path says why, not a prompt that cannot go anywhere.
+        if (Shop.gate(entry, node -> ShopPurchase.holds(player, node)) != null) return 0;
 
         // A command runs once per click, however much the player could afford.
         long lots = entry.hasCommand() ? Math.min(cap, 1) : cap;

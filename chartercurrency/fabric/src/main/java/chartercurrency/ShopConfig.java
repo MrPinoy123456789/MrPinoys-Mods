@@ -12,6 +12,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -243,8 +244,18 @@ public final class ShopConfig {
             CharterCurrencyMod.LOG.warn("Shop entry '{}' has a negative limit", key);
             return null;
         }
+        String ownedNode = text(object, "ownedNode");
+        String requiresNode = text(object, "requiresNode");
+        for (String node : new String[] {ownedNode, requiresNode}) {
+            // Written as Foundry and Charter name it, namespace:path. A node with no namespace
+            // would read as minecraft:... and quietly never match, selling a skin twice.
+            if (node != null && (node.indexOf(':') < 1 || Identifier.tryParse(node) == null)) {
+                CharterCurrencyMod.LOG.warn("Shop entry '{}' has a bad node '{}': write it as namespace:path", key, node);
+                return null;
+            }
+        }
         return new ShopEntry.Details(command, text(object, "description"), text(object, "name"),
-                icon, perDay, perWeek);
+                icon, perDay, perWeek, ownedNode, requiresNode);
     }
 
     private static String text(JsonObject object, String key) {
@@ -302,6 +313,8 @@ public final class ShopConfig {
             if (details.description() != null) object.addProperty("description", details.description());
             if (details.limitPerDay() > 0) object.addProperty("limitPerDay", details.limitPerDay());
             if (details.limitPerWeek() > 0) object.addProperty("limitPerWeek", details.limitPerWeek());
+            if (details.ownedNode() != null) object.addProperty("ownedNode", details.ownedNode());
+            if (details.requiresNode() != null) object.addProperty("requiresNode", details.requiresNode());
             shop.add(entry.key(), object);
         }
 

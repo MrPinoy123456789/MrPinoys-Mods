@@ -1,6 +1,7 @@
 package chartercurrency.core;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * The purchase transaction, section 18, with the inventory abstracted to two things:
@@ -49,7 +50,11 @@ public final class Shop {
         /** Charged, the command failed or threw, money returned in full. */
         COMMAND_FAILED,
         /** The player has bought all this listing allows today or this week. */
-        LIMIT_REACHED
+        LIMIT_REACHED,
+        /** The player already holds what this listing grants. */
+        ALREADY_OWNED,
+        /** The player does not hold the node this listing requires. */
+        NOT_FOR_YOU
     }
 
     /**
@@ -71,7 +76,14 @@ public final class Shop {
      */
     public static PurchaseResult buy(EconomyService economy, UUID player, ShopEntry entry,
                                      long freeCapacity, Delivery delivery) {
-        return buy(economy, player, "", entry, freeCapacity, delivery, null, null, 0);
+        return buy(economy, player, "", entry, freeCapacity, delivery, null, null, 0, null);
+    }
+
+    /** {@link #buy(EconomyService, UUID, String, ShopEntry, long, Delivery, CommandRunner, ShopLimits, long, Predicate)} with nothing to ask about nodes. */
+    public static PurchaseResult buy(EconomyService economy, UUID player, String playerName,
+                                     ShopEntry entry, long freeCapacity, Delivery delivery,
+                                     CommandRunner runner, ShopLimits limits, long today) {
+        return buy(economy, player, playerName, entry, freeCapacity, delivery, runner, limits, today, null);
     }
 
     /**
@@ -82,13 +94,20 @@ public final class Shop {
      * @param runner       runs a command listing's command; null refuses such a listing
      * @param limits       per player limits, or null for none
      * @param today        the day number the limits count in
+     * @param holds        whether this player holds a permission node; null refuses a
+     *                     listing that has to ask, rather than selling it unchecked
      */
     public static PurchaseResult buy(EconomyService economy, UUID player, String playerName,
                                      ShopEntry entry, long freeCapacity, Delivery delivery,
-                                     CommandRunner runner, ShopLimits limits, long today) {
+                                     CommandRunner runner, ShopLimits limits, long today,
+                                     Predicate<String> holds) {
         if (entry == null || !entry.enabled() || !entry.isValid()) {
             return new PurchaseResult(PurchaseStatus.UNAVAILABLE, entry, null);
         }
+
+        // Before the money. The owned check comes first: someone who has it should hear that.
+        PurchaseStatus gate = gate(entry, holds);
+        if (gate != null) return new PurchaseResult(gate, entry, null);
 
         // Before the money, for the same reason as space below.
         if (limits != null && limits.left(player, entry, today) <= 0) {
@@ -152,5 +171,15 @@ public final class Shop {
 
         if (limits != null) limits.record(player, entry, today);
         return new PurchaseResult(PurchaseStatus.OK, entry, charge);
+    }
+
+    /** What the listing's permission nodes say about this player, or null when they may buy. */
+    public static PurchaseStatus gate(ShopEntry entry, Predicate<String> holds) {
+        ShopEntry.Details d = entry.details();
+        if (d.ownedNode() == null && d.requiresNode() == null) return null;
+        if (holds == null) return PurchaseStatus.UNAVAILABLE;
+        if (d.ownedNode() != null && holds.test(d.ownedNode())) return PurchaseStatus.ALREADY_OWNED;
+        if (d.requiresNode() != null && !holds.test(d.requiresNode())) return PurchaseStatus.NOT_FOR_YOU;
+        return null;
     }
 }
