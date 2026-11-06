@@ -5,6 +5,7 @@
   "mixins": [
     "CreativeSlotGuard",
     "FoodEffects",
+    "FurnaceExp",
     "LivingEntityGlide",
     "LivingEntityFall",
     "MerchantDiscount",

@@ -51,9 +51,16 @@ public record RaceTraits(Map<String, Trait> races) {
      * One race's traits. {@code fallDamage} is the share of fall damage taken off (0.5 halves it). {@code jumpDrift} is
      * the forward push of a double jump (blocks per tick along the way the player faces), for a race that has one.
      * {@code tradeDiscount} is the share taken off villager and wandering trader prices (see {@link #discount}).
+     * {@code furnaceExp} is the extra share of experience for taking smelted items from a furnace (0.5 is 50% more).
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
-                        Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale) {
+                        Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
+                        double furnaceExp) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, 0);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                      Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut) {
             this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, 1);
@@ -171,7 +178,7 @@ public record RaceTraits(Map<String, Trait> races) {
         // SMALL: the size of the small folk, the Goblins and the Fairies
         Map<String, Trait> r = new LinkedHashMap<>();
         r.put("race:azrak", new Trait(new Stride(0.15, Ground.UNDERGROUND), null, 0, 0,
-                new Sense("Ore sense", ORES, 8, 40, 0xE0B040)));
+                new Sense("Ore sense", ORES, 8, 40, 0xE0B040), 0, null, null, null, null, false, 1, 0.5));
         r.put("race:aurelia", new Trait(null, new Mount(0.2, 0.1), 0, 0,
                 new Sense("Treasure sense", TREASURE, 8, 40, 0xC9CED8), 0.1, null, null, Slide.DEFAULT));
         r.put("race:faeloria", new Trait(null, null, 0.5, 0.15, new Sense("Herb sense", HERBS, 12, 40, 0x7CD35A)));
@@ -332,8 +339,10 @@ public record RaceTraits(Map<String, Trait> races) {
         boolean ironGut = o.has("iron_gut") && o.get("iron_gut").getAsBoolean();
         double scale = o.has("scale") ? o.get("scale").getAsDouble() : 1;
         if (scale < 0.1 || scale > 2) problems.add(where + " scale must be 0.1 to 2");
+        double furnaceExp = o.has("furnace_exp") ? o.get("furnace_exp").getAsDouble() : 0;
+        if (furnaceExp < 0 || furnaceExp > 2) problems.add(where + " furnace_exp must be 0 to 2");
         return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut,
-                Math.max(0.1, Math.min(2, scale)));
+                Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)));
     }
 
     /**

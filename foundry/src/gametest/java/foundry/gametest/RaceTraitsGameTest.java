@@ -33,6 +33,43 @@ public class RaceTraitsGameTest {
         return RaceTraits.defaults().of(node);
     }
 
+    /** Twenty raw iron smelted (14 experience): what taking it from a furnace pops around this player, as experience. */
+    private static int furnaceExpFor(GameTestHelper helper, ServerPlayer player, BlockPos furnaceAt) {
+        var level = helper.getLevel();
+        helper.setBlock(furnaceAt, Blocks.FURNACE);
+        var furnace = (net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) level.getBlockEntity(helper.absolutePos(furnaceAt));
+        var recipe = level.getServer().getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, Identifier.withDefaultNamespace("iron_ingot_from_smelting_raw_iron"))).orElseThrow();
+        for (int i = 0; i < 20; i++) furnace.setRecipeUsed(recipe);
+        furnace.awardUsedRecipesAndPopExperience(player);
+        int total = 0;
+        for (var orb : level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, player.getBoundingBox().inflate(1))) {
+            try {
+                var count = net.minecraft.world.entity.ExperienceOrb.class.getDeclaredField("count");
+                count.setAccessible(true);
+                total += orb.getValue() * count.getInt(orb);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return total;
+    }
+
+    /** A Dwarf takes half as much experience again from a furnace; a player of no such race the plain amount. */
+    @GameTest(maxTicks = 60)
+    public void dwarvesTakeMoreExperienceFromAFurnace(GameTestHelper helper) {
+        ServerPlayer dwarf = player(helper, 1.5, 2, 1.5);
+        ServerPlayer control = player(helper, 6.5, 2, 1.5);
+        TestPerms.grant(dwarf, "race:azrak");
+        helper.runAfterDelay(25, () -> {
+            int more = furnaceExpFor(helper, dwarf, new BlockPos(1, 1, 3));
+            int plain = furnaceExpFor(helper, control, new BlockPos(6, 1, 3));
+            helper.assertTrue(plain == 14 || plain == 15, "The plain furnace exp changed: " + plain);
+            helper.assertTrue(more == 21 || more == 22, "A Dwarf should take half as much again, took " + more);
+            helper.succeed();
+        });
+    }
+
     /**
      * A Fairy's takeoff leap throws them upward, and a wingbeat while gliding lifts them out of a fall and pushes them
      * on, with no rocket and nothing in the chest slot.
