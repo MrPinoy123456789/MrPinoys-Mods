@@ -47,7 +47,7 @@ public final class EarnAndChargeGameTest {
         EarnService.Result commons = new EarnService.Result(EarnService.Status.OK, 8, 8, false, false, 8,
                 "commons", EarnService.RenownOutcome.CREDITED, 0);
         String line = RenownCommands.line(commons, null);
-        helper.assertTrue(line.equals("+8 Valor for you. Plus 8 Renown for the Commons, since you have no kingdom."),
+        helper.assertTrue(line.equals("+8 Valor, all yours. 8 Renown to the Commons (no kingdom)."),
                 "The Commons line changed: " + line);
         EarnService.Result kingdom = new EarnService.Result(EarnService.Status.OK, 8, 8, false, false, 8,
                 "k", EarnService.RenownOutcome.CREDITED, 0);
