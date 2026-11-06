@@ -1356,6 +1356,7 @@ def main():
     built["merfolk_fins_dusk"] = (merfolk_fins(), dusk)
     built["bombadil_cap"] = bombadil_cap_model()
     built["dorsal_fin"] = (dorsal_fin_model(), fins)
+    built["dorsal_fin_dusk"] = (dorsal_fin_model(), dusk)
     ears = paint_goblin_ears()
     built["goblin_ears"] = (goblin_ears(), ears)
     built["goblin_sack"] = bake("goblin_sack", goblin_sack())
@@ -1395,6 +1396,9 @@ def main():
     icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     icon.paste(fins.crop(FIN_DORSAL).resize((8, 16), Image.LANCZOS), (4, 0))
     icon.save(os.path.join(ASSETS, "textures", "item", "dorsal_fin.png"))
+    icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    icon.paste(dusk.crop(FIN_DORSAL).resize((8, 16), Image.LANCZOS), (4, 0))
+    icon.save(os.path.join(ASSETS, "textures", "item", "dorsal_fin_dusk.png"))
 
 
 if __name__ == "__main__":

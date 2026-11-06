@@ -169,13 +169,15 @@ public final class CoreSuite {
         check(looks.problems().isEmpty() && looks.table().races().get("race:a").size() == 2
                 && looks.table().races().get("race:a").get(1).doubleJump() == 30
                 && looks.table().races().get("race:b").size() == 1, "a race takes one look or an array of looks");
-        var skins = foundry.core.WornPlacement.parse("{\"player_looks\":{\"029A7CED-947B-4026-A0C8-8BCF2EF2D9D2\":{\"k:x\":\"k:y\"}}}");
-        check(skins.problems().isEmpty() && skins.table().lookFor("029a7ced-947b-4026-a0c8-8bcf2ef2d9d2", "k:x").equals("k:y")
-                && skins.table().lookFor("029a7ced-947b-4026-a0c8-8bcf2ef2d9d2", "k:z").equals("k:z")
-                && skins.table().lookFor("00000000-0000-0000-0000-000000000000", "k:x").equals("k:x"),
-                "a player look replaces that item for that player only");
-        check(!foundry.core.WornPlacement.parse("{\"player_looks\":{\"FroggieLiz2005\":{\"k:x\":\"k:y\"}}}").problems().isEmpty(),
-                "player_looks is keyed by uuid, not name");
+        var skinned = foundry.core.WornPlacement.defaults();
+        for (var look : skinned.races().get("race:azurius")) {
+            check(!skinned.lookFor(n -> n.equals("skin:merfolk_dusk"), look.item()).equals(look.item()), "the dusk skin replaces every Merfolk look: " + look.item());
+            check(skinned.lookFor(n -> false, look.item()).equals(look.item()), "without the node the look is the race's");
+        }
+        check(skinned.lookFor(n -> true, "kingdoms:antler_circlet").equals("kingdoms:antler_circlet"), "a skin leaves other races' looks alone");
+        var filed = foundry.core.WornPlacement.parse("{\"skins\":{\"skin:a\":{\"k:x\":\"k:y\"}}}");
+        check(filed.problems().isEmpty() && filed.table().lookFor(n -> n.equals("skin:a"), "k:x").equals("k:y"), "skins are read from the file");
+        check(!foundry.core.WornPlacement.parse("{\"skins\":{\"skin:a\":{\"k:x\":3}}}").problems().isEmpty(), "a skin must name an item");
         check(foundry.core.WornPlacement.parse("{\"races\":{\"race:a\":[{\"item\":\"k:x\"}]}}").problems().size() == 1,
                 "a look with no slot is reported");
         check(foundry.core.WingBeat.state(false, true, 0.0) == foundry.core.WingBeat.State.STILL

@@ -171,6 +171,12 @@ public final class WornDisplays {
         return transformFor(s.player, s.parts.get(index).place);
     }
 
+    /** Test hook: the item of each look drawn on this player. */
+    public static List<String> itemsShownFor(UUID player) {
+        Shown s = SHOWN.get(player);
+        return s == null ? List.of() : s.parts.stream().map(Part::item).toList();
+    }
+
     /** Test hook: "head_slot" or "display" for one of a player's parts, or null. */
     public static String modeOf(UUID player, int index) {
         Shown s = SHOWN.get(player);
@@ -208,7 +214,7 @@ public final class WornDisplays {
             for (var race : table.races().entrySet()) {
                 if (!Gate.hasNode(player, race.getKey())) continue;
                 for (var look : race.getValue()) {
-                    worn.add(race.getKey() + ": " + table.lookFor(player.getStringUUID(), look.item()));
+                    worn.add(race.getKey() + ": " + table.lookFor(n -> Gate.hasNode(player, n), look.item()));
                 }
             }
             var chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
@@ -369,12 +375,12 @@ public final class WornDisplays {
             for (var race : current.races().entrySet()) {
                 if (!Gate.hasNode(player, race.getKey())) continue;
                 for (var look : race.getValue()) {
-                    // a player's own skin of this look, if they have one (player_looks in worn_displays.json)
-                    String id = current.lookFor(player.getStringUUID(), look.item());
+                    // a skin node swaps the picture only: it takes the place of this look and sits where this look sits
+                    String id = current.lookFor(n -> Gate.hasNode(player, n), look.item());
                     var ident = foundry.core.Ident.parse(id);
                     var item = ident == null ? null : FoundryItems.get(ident);
                     if (item == null) continue;
-                    current.find(id, look.slot()).ifPresent(p -> {
+                    current.find(look.item(), look.slot()).ifPresent(p -> {
                         stacks.add(new ItemStack(item));
                         places.add(p);
                         ids.add(id);
