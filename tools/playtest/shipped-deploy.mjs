@@ -83,6 +83,8 @@ const ex = resolve(FOUNDRY, 'examples')
 const content = has('--content') ? [
   ['/config/foundry/content/kingdoms/items', files(resolve(ex, 'content/kingdoms/items'), /\.json$/)],
   ['/config/foundry/content/kingdoms/recipes', files(resolve(ex, 'content/kingdoms/recipes'), /\.json$/)],
+  // only the Goblins' bonus: the live azrak_fortune.json differs from the repo's, so the folder is not overwritten whole
+  ['/config/foundry/content/kingdoms/bonuses', files(resolve(ex, 'content/kingdoms/bonuses'), /^goblin_.*\.json$/)],
   ['/config/foundry/content/demo/items', files(resolve(ex, 'content/demo/items'), /^fairy_wand.*\.json$/)],
   ['/config/foundry/assets/kingdoms/textures/item', files(resolve(ex, 'assets/kingdoms/textures/item'), /\.png$/)],
   // the race weapons' 3D models (held_model) and their textures

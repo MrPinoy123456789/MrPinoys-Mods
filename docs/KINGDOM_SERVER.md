@@ -271,8 +271,11 @@ The usual race rules hold: only a player with no race can choose it, and a Gobli
 takes that kingdom's race and cannot come back without an operator. A Mixed Race kingdom lets them stay Goblin. Everyone
 who holds the race is a mercenary, so the Mercenary Guild's board takes them with no change.
 
-To turn them on: deploy Charter and Foundry with `--content --bedrock`, restart, then run the command once, with the name
-`Goblin` exactly, because the node, the traits and the weapon lock all read `race:goblin`. Nothing happens until then.
+To turn them on: deploy Charter and Foundry with `--content --worn --bedrock`, restart, then run the command once, with the
+name `Goblin` exactly, because the node, the traits and the weapon lock all read `race:goblin`. Nothing happens until then.
+`--worn` is not optional: the live `races` block in `worn_displays.json` replaces the built in looks, and without the worn
+models `kingdoms:goblin_ears` and `kingdoms:goblin_sack` fail to load at boot. `--content` sends `goblin_looting.json` only.
+Bedrock Goblins get the ears but not the sack, as back looks are not in `gen_bedrock_looks.py`.
 
 ## Locks on leaders
 
