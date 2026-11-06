@@ -174,7 +174,29 @@ public final class CoreSuite {
             check(!skinned.lookFor(n -> n.equals("skin:merfolk_dusk"), look.item()).equals(look.item()), "the dusk skin replaces every Merfolk look: " + look.item());
             check(skinned.lookFor(n -> false, look.item()).equals(look.item()), "without the node the look is the race's");
         }
-        check(skinned.lookFor(n -> true, "kingdoms:antler_circlet").equals("kingdoms:antler_circlet"), "a skin leaves other races' looks alone");
+        check(skinned.lookFor(n -> n.equals("skin:merfolk_dusk"), "kingdoms:antler_circlet").equals("kingdoms:antler_circlet"), "a skin leaves other races' looks alone");
+        // every skin dresses a whole race, and each of its items has a model, a texture and a flapping pair's two halves
+        var everyRace = skinned.races();
+        for (var skin : skinned.skins().entrySet()) {
+            var dressed = everyRace.values().stream().filter(l -> skin.getValue().containsKey(l.get(0).item())).findFirst().orElse(null);
+            check(dressed != null && skin.getKey().startsWith("skin:"), skin.getKey() + " dresses a race");
+            if (dressed == null) continue;
+            for (var look : dressed) {
+                String item = skin.getValue().get(look.item());
+                check(item != null, skin.getKey() + " replaces " + look.item());
+                if (item == null) continue;
+                String name = item.substring("kingdoms:".length());
+                var assets = java.nio.file.Path.of("examples/assets/kingdoms");
+                check(java.nio.file.Files.isRegularFile(assets.resolve("models/item/worn/" + name + ".json"))
+                        && java.nio.file.Files.isRegularFile(assets.resolve("textures/item/" + name + ".png"))
+                        && java.nio.file.Files.isRegularFile(java.nio.file.Path.of("examples/content/kingdoms/items/" + name + ".json")),
+                        item + " has its model, icon and item");
+                if (look.flap()) check(java.nio.file.Files.isRegularFile(assets.resolve("items/" + name + "_left.json"))
+                        && java.nio.file.Files.isRegularFile(assets.resolve("models/item/worn/" + name + "_right.json")), item + " has its halves");
+                if (look.slot().equals("head/hat")) check(java.nio.file.Files.isRegularFile(assets.resolve("items/" + name + "_on_iron.json")),
+                        item + " has its helmet versions");
+            }
+        }
         var filed = foundry.core.WornPlacement.parse("{\"skins\":{\"skin:a\":{\"k:x\":\"k:y\"}}}");
         check(filed.problems().isEmpty() && filed.table().lookFor(n -> n.equals("skin:a"), "k:x").equals("k:y"), "skins are read from the file");
         check(!foundry.core.WornPlacement.parse("{\"skins\":{\"skin:a\":{\"k:x\":3}}}").problems().isEmpty(), "a skin must name an item");
@@ -654,7 +676,7 @@ public final class CoreSuite {
                     shape + ": every armour bone hangs from the bone it covers, so a helmet shows with a race look");
         }
         var looks = resourceJson("looks.json").getAsJsonArray();
-        check(looks.size() == 6, "the jar has Bedrock bones for the six head looks, has " + looks.size());
+        check(looks.size() == 9, "the jar has Bedrock bones for the nine head looks, has " + looks.size());
         for (var e : looks) {
             String name = e.getAsString().substring(e.getAsString().indexOf(':') + 1);
             var look = resourceJson(name + ".json").getAsJsonObject();

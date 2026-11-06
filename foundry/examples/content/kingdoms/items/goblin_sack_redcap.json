@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_sack_redcap",
+  "display_name": "Redcap Sack",
+  "lore": [
+    "Everything a Redcap owns, and some of what you do.",
+    "A skin: it changes the look and nothing else."
+  ],
+  "base_item": "minecraft:bundle",
+  "texture": "kingdoms:item/goblin_sack_redcap",
+  "worn_model": "kingdoms:item/worn/goblin_sack_redcap",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

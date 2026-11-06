@@ -162,6 +162,21 @@
       },
       {
         "type": "definition",
+        "model": "kingdoms:antler_circlet_autumn",
+        "bedrock_identifier": "kingdoms:antler_circlet_autumn",
+        "display_name": "Autumn Circlet",
+        "bedrock_options": {
+          "icon": "kingdoms:antler_circlet_autumn",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
         "model": "kingdoms:gold_coin",
         "bedrock_identifier": "kingdoms:gold_coin",
         "display_name": "Gold Coin",
@@ -199,6 +214,21 @@
         "display_name": "Aurelian War Banner",
         "bedrock_options": {
           "icon": "kingdoms:aurelia_banner",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:aurelia_banner_gilded",
+        "bedrock_identifier": "kingdoms:aurelia_banner_gilded",
+        "display_name": "Gilded Oath Banner",
+        "bedrock_options": {
+          "icon": "kingdoms:aurelia_banner_gilded",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
@@ -445,6 +475,21 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:dwarf_beard_frost",
+        "bedrock_identifier": "kingdoms:dwarf_beard_frost",
+        "display_name": "Frostbeard",
+        "bedrock_options": {
+          "icon": "kingdoms:dwarf_beard_frost",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:green_dye": [
@@ -455,6 +500,21 @@
         "display_name": "Fae Wings",
         "bedrock_options": {
           "icon": "kingdoms:fae_wings",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:fae_wings_autumn",
+        "bedrock_identifier": "kingdoms:fae_wings_autumn",
+        "display_name": "Autumn Wings",
+        "bedrock_options": {
+          "icon": "kingdoms:fae_wings_autumn",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
@@ -526,6 +586,21 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:fairy_wings_monarch",
+        "bedrock_identifier": "kingdoms:fairy_wings_monarch",
+        "display_name": "Monarch Wings",
+        "bedrock_options": {
+          "icon": "kingdoms:fairy_wings_monarch",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:iron_ingot": [
@@ -560,6 +635,21 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_ears_redcap",
+        "bedrock_identifier": "kingdoms:goblin_ears_redcap",
+        "display_name": "Redcap Ears",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_ears_redcap",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:bundle": [
@@ -570,6 +660,21 @@
         "display_name": "Goblin Sack",
         "bedrock_options": {
           "icon": "kingdoms:goblin_sack",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_sack_redcap",
+        "bedrock_identifier": "kingdoms:goblin_sack_redcap",
+        "display_name": "Redcap Sack",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_sack_redcap",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
