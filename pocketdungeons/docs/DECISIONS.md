@@ -1509,15 +1509,15 @@ for more. Nothing is built.
 
 1. **Scout, leave, return.** A wild dungeon already stays up with nobody in it, and the gear is the player's own. Each
    obstacle can be seen from a distance, so a player knows what to bring before committing.
-2. **Every obstacle has at least two answers.** Worked examples, not a final list:
+2. **Every gate has at least two answers.** A gate has two ways through, so the two answers can be two routes. The first
+   set of gates, amended by the detailed design below:
 
    | You see | Bring | Or |
    |---|---|---|
-   | Chasm | Blocks to bridge | A water bucket to climb down; Fae and Fairies cross free |
-   | Flooded tunnel | Water breathing or Respiration | Merfolk swim it |
-   | Lava river | Blocks to bridge | Fire resistance |
-   | Sealed rock | A good pickaxe | Dwarf Haste makes it quicker |
-   | Dark gallery | Torches | Night vision; Fae have it |
+   | Chasm | Blocks to bridge | Climb down and walk the long way up; wings cross free |
+   | Cliff | Blocks to pillar | Ladders; wings cross free |
+   | Lava river | Blocks to bridge | A water bucket, which turns lava to stone you can cross. Fire resistance once the Nether opens |
+   | Seal | A good pickaxe | Dwarf Haste makes it quicker; the other way through the gate |
 
 3. **Race powers are one answer among several.** There are no separate race routes, and no obstacle needs a race.
 4. **Ordinary gear only.** No keys, no custom items, nothing a player cannot get on this server. No obstacle may depend on
@@ -1570,15 +1570,66 @@ the barrel's rolls; delivery at a keep; drop on death and the teleport lock; the
 Not taken: a fixed Fief Hollow with a holder window, and sieges fought in a Hollow. Held dungeons do not get richer over
 time; that would raise the gold faucet before clears can be measured.
 
+### Detailed design (owner, 2026-11-06)
+
+The owner picked the Braid, the Heart as the clear, restart survival, and fights plus Seals. This came from a throwaway
+sizing prototype and a read of the wild code. The prototype had no gates, ore or spawners, so its numbers are a floor.
+
+| What checking found | Evidence | What it changed |
+|---|---|---|
+| A Hollow is cheap to stamp | The dimension is already air, so only a 2 block skin of rock is written: about 18,500 blocks, against 50,000 to 70,000 today and 228,000 for a solid fill | The Hollow no longer waits for spread stamping |
+| A raw carved cave is often not walkable | 12 of 40 seeds let every chamber walk back to an arrival; 40 of 40 did once walkable ribbons were laid first | Paths are generated first, and the cave grows around them |
+| The 75% spawner gate can skip obstacles | `spawnerClearThreshold` | The clear sits behind the last gate |
+| A spawner counts as cleared only during its 30 minute cooldown | `trialSpawnerCooldownTicks` | Same fix; side chambers refilling becomes a cost of a long trip |
+| A restart wipes a live wild dungeon | Wild records are memory only (`WildState`, `WildReset`) | A Hollow is saved and adopted again at boot |
+| Water and darkness cannot stop anyone | A sprint swimmer covers about 80 blocks on a breath, and a Hollow is 80 wide | Flood and Dark are hazards, not gates |
+| The lava row leaned on a potion while the Nether is off | Rule 4 | Its second answer is a water bucket |
+| Cobblestone answers most gates | Wild players carry it | See rule 16 |
+
+11. **The Braid.** Three arrivals on a top ring, gate one, a middle Hall, gate two, the Heart: about 9 chambers. Each gate has
+    two ways through, and the pair never shares an answer.
+12. **Paths first.** Lay the walkable ribbons, grow chambers and tunnels around them with noise that widens and never
+    narrows the ribbon, then write only the skin of rock. Flat pads in each chamber let mobs path and spawners stand level.
+13. **The Heart is the clear.** Beating the Heart's spawners clears the Hollow, and the barrel and clear Exit appear there.
+    Every other spawner is optional and rearms after its cooldown. So a long trip home costs a second fight, not progress.
+14. **A Hollow survives a restart.** It saves its slot, seed, level, affixes and theme. Its shape is pure from the seed, and
+    the world keeps its blocks, spawners and whatever players built, so the record is adopted again at boot.
+15. **One trip home is enough.** A barred window from the first Gallery looks down on both ways through the second gate.
+    Iron bars are protected.
+16. **Blocks are not enough by themselves.** Skeleton ledges cover every chasm, cliff and lava gate, so bridging is exposed
+    and shields, armour and bows are real answers. A Seal cannot be bypassed with blocks: a plug six deep and two tall, of
+    softer rock at low compass and obsidian at high compass. Obsidian is about 9 seconds a block with a plain diamond pick,
+    a little under 2 minutes under fire, and Efficiency and Dwarf Haste shorten it.
+17. **Your bridge is everyone's bridge.** Placed blocks stay until the reset. A rival may use yours, or cut it with the right
+    tool. `/tpa` stays allowed, so a friend who crossed can bring you over; somebody still had to cross.
+18. **A pickaxe never opens the void.** Seals and veins sit between chambers, never on the outer skin.
+19. **Hazards fill the tunnels.** Flooded dips sit level, so the water never flows, and dark galleries need no answer to pass.
+
+**How it joins the code.** The Hollow poses as stacked chunk cells: `PlanGeometry` gets its 5 by 5 chunks on 6 stories, so
+bounds, force loading and most lookups work unchanged, instead of a new layout type that would touch all 26 files reading
+`layout.geometry()`. A new `HollowShape`, rebuilt from the seed, answers where a cell's rules are wrong:
+
+| Place | Today | For a Hollow |
+|---|---|---|
+| `RoomProtection` | Interior breaks with the right tool | Rock refuses, except Seals and veins |
+| `WildRun.sweepStrays`, `inCell` | Mobs outside a short cell band are deleted | Inside means inside the rock map |
+| `WildClear.clear` | Pays at `terminal()` | Pays at the Heart |
+| `placeArrivalExit` | Finds a wall in the entrance cell | Set by the generator |
+| `RunLifecycle.padRefusal` | 75% of spawners | The Heart's spawners |
+| `InstanceTeardown.clearCells` | Cell by cell | Unchanged, then a check that nothing is left |
+
+Open until the spike: how much of the `DungeonPlan` that `Instances.startWildFloor` expects a Hollow can skip, and whether
+generation needs its own thread, since the prototype visits 300,000 cells per seed.
+
 ### Build order
 
 | Phase | Scope | Owed before the next |
 |---|---|---|
-| 0 | Audit tasks 13 and 14 (no stutter, no erased builds, no lost gear, a dungeon players can see), a clear count, Held Ground and Valor for clears. Check first that the master session has not assigned them elsewhere | wild can be found and measured; an outpost planted over a lodestone works |
-| 1 | Stamping spread over ticks, for every wild dungeon | a first entry with no freeze |
-| 2 | Spike: shape, walk proof, stamp time, mob pathing, race powers in the dungeon dimension, whether placing blocks works everywhere inside | go or no-go |
-| 3 | One Hollow offering with its protection, Exit blocks and obstacles | one live clear, including a trip home |
-| 4 | Themes, set pieces, the map; the Well as a second recipe if wanted | |
+| 0 | Audit tasks 13 and 14 (no stutter, no erased builds, no lost gear, a dungeon players can see) and a clear count. Check first that the master session has not assigned them elsewhere. Held Ground and Valor for clears are built | wild can be found and measured; an outpost planted over a lodestone works |
+| 1 | Spike: the Java generator, the walk proof with each gate's answers, stamp time, mob pathing, race powers in the dungeon dimension, whether placing blocks and buckets works everywhere inside | go or no-go |
+| 2 | One Hollow offering with its protection, Exit blocks, gates, the Heart clear and restart survival | one live clear, including a trip home |
+| 3 | Themes, set pieces, the map; the Well as a second recipe if wanted | |
+| Any time | Stamping spread over ticks, for today's dungeons. It no longer blocks the Hollow | a first entry with no freeze |
 
 ### Migration
 
@@ -1594,11 +1645,16 @@ ways on and one-way drops carry into rules 5 and 7.
 
 ### Knobs
 
-All planned, none built: footprint in chunks and height, the Hollow offering's spawn weight, chamber count, obstacles per
-floor, the share of rock that can be mined, and the number of arrival points.
+All planned, none built: footprint in chunks and height, the Hollow offering's spawn weight, chamber count, gates per
+Hollow, the share of rock that can be mined, the number of arrival points, Seal depth and block by compass, rock skin
+thickness, and skeleton ledges per gate.
 
 ### Open until played
 
+- Whether anyone goes home for gear, or cobblestone answers everything anyway.
+- Whether skeleton ledges are fair on a phone.
+- Whether a choice of two feels like a choice, or everyone takes the same one.
+- How long a clear with one trip home takes. Under 30 minutes is the goal.
 - Whether players read an obstacle as "come back with X", or just give up and leave.
 - Whether a trip home feels like a plan or a chore, and how far players will ride.
 - Whether a rival finishing a half cleared Hollow is a good story or a reason to quit.
