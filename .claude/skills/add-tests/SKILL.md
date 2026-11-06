@@ -116,6 +116,8 @@ live in `src/gametest/java/pocketdungeons/gametest` and apply to every test with
   `setChunkForced(x, z, false)` can return false during a run. A force ticket is a flag, not a count: before this, a test
   releasing its own fixture also released the ticket the runner held for its neighbours, and a neighbour that had not
   started then waited for ever while the heap filled. A test that never starts now fails after 60 seconds, naming chunks.
+  Far fixtures are covered too: a force is held for the test that made it, and a release takes effect once no unfinished
+  test holds the chunk.
 - A force during a run returns only once the chunk's entities are loaded and ticking, so a tick count in a test means game
   time. A chunk you did not force gets no such promise: force it.
 - The grid leaves 32 blocks between tests, so a 16 block cell at a test's own origin cannot reach the next test.

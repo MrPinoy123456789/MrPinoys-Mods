@@ -1,9 +1,12 @@
 package pocketdungeons.gametest;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.network.chat.Component;
@@ -27,6 +30,11 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * their structure (a terminal wall is a whole cell wide); and {@link #tick} fails a test that has waited too long to
  * start, so an unknown cause ends in a named failure, not a hang. The runner's own release at the end of a batch comes
  * when no test is unfinished, so it passes.
+ *
+ * <p>Far fixtures share chunks too: two tests in neighbouring grid cells that each build at their own position plus 6500
+ * overlap, and the first to finish used to freeze the other's mobs. So a force is remembered against the test that made
+ * it, and a release only takes effect once no unfinished test holds the chunk. One test forcing a chunk twice is one
+ * holder, not two, so a test that releases what it forced still sees the ticket go.
  *
  * <p>The gametest server runs unthrottled, so hundreds of ticks can pass while a chunk loads on another thread. A test
  * that forces a far fixture and waits 40 ticks may still act on a chunk whose entities are not in play, and a mob placed
@@ -52,6 +60,10 @@ public final class ChunkForceGuard {
     private static final Map<GameTestInfo, Long> WAITING = new IdentityHashMap<>();
     /** The runner's live list, as last handed to {@link #tick}. */
     private static Collection<GameTestInfo> running = List.of();
+    /** The tests holding each chunk they forced for themselves, by packed chunk position. */
+    private static final Map<Long, Set<GameTestInfo>> HOLDERS = new HashMap<>();
+    /** The test whose tick is running, or {@code null} between tests. */
+    private static GameTestInfo current;
     /** True while the runner places a batch: it forces hundreds of chunks and each test waits for its own. */
     private static boolean placing;
 
@@ -74,8 +86,35 @@ public final class ChunkForceGuard {
                 && (box.minZ() >> 4) <= chunkZ && chunkZ <= (box.maxZ() >> 4);
     }
 
+    /** The test about to tick, or {@code null} once it has. */
+    public static void ticking(GameTestInfo info) {
+        current = info;
+    }
+
+    /** Remembers the running test as a holder of a chunk it just forced. */
+    public static void noteForce(int chunkX, int chunkZ) {
+        if (ENABLED && current != null) {
+            HOLDERS.computeIfAbsent(ChunkPos.pack(chunkX, chunkZ), key -> new HashSet<>()).add(current);
+        }
+    }
+
     /** Whether a release must wait because an unfinished test still owns the chunk. */
     public static boolean refuseRelease(int chunkX, int chunkZ) {
+        long key = ChunkPos.pack(chunkX, chunkZ);
+        Set<GameTestInfo> holders = ENABLED ? HOLDERS.get(key) : null;
+        if (holders != null) {
+            holders.remove(current);
+            holders.removeIf(GameTestInfo::isDone);
+            if (holders.isEmpty()) {
+                HOLDERS.remove(key);
+            } else {
+                if (LOG) {
+                    System.out.println("[CHUNKGUARD] held " + chunkX + "," + chunkZ + " for "
+                            + holders.iterator().next().id().getPath());
+                }
+                return true;
+            }
+        }
         for (GameTestInfo info : running) {
             if (!info.isDone() && touches(footprint(info.getTestInstanceBlockEntity()), chunkX, chunkZ)) {
                 if (!ENABLED || LOG) {

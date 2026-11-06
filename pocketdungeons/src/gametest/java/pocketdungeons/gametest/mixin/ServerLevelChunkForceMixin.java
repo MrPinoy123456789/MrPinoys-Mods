@@ -21,7 +21,9 @@ public abstract class ServerLevelChunkForceMixin {
     @Inject(method = "setChunkForced", at = @At("HEAD"), cancellable = true)
     private void pocketdungeons$keepTestChunks(int chunkX, int chunkZ, boolean forced,
             CallbackInfoReturnable<Boolean> cir) {
-        if (!forced && ChunkForceGuard.refuseRelease(chunkX, chunkZ)) {
+        if (forced) {
+            ChunkForceGuard.noteForce(chunkX, chunkZ);
+        } else if (ChunkForceGuard.refuseRelease(chunkX, chunkZ)) {
             cir.setReturnValue(false);
         }
     }
