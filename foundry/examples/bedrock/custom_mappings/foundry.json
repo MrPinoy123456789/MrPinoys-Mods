@@ -458,6 +458,21 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:dorsal_fin_dusk",
+        "bedrock_identifier": "kingdoms:dorsal_fin_dusk",
+        "display_name": "Dusk Dorsal Fin",
+        "bedrock_options": {
+          "icon": "kingdoms:dorsal_fin_dusk",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:brown_dye": [
@@ -666,6 +681,21 @@
         "display_name": "Merfolk Fins",
         "bedrock_options": {
           "icon": "kingdoms:merfolk_fins",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:merfolk_fins_dusk",
+        "bedrock_identifier": "kingdoms:merfolk_fins_dusk",
+        "display_name": "Dusk Fins",
+        "bedrock_options": {
+          "icon": "kingdoms:merfolk_fins_dusk",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"

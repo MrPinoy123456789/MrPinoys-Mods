@@ -32,6 +32,7 @@ LOOKS = {
     "dwarf_beard": "head",
     "antler_circlet": "head",
     "merfolk_fins": "head",
+    "merfolk_fins_dusk": "head",
     "bombadil_cap": "head",
     "goblin_ears": "head",
 }

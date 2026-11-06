@@ -171,6 +171,12 @@ public final class WornDisplays {
         return transformFor(s.player, s.parts.get(index).place);
     }
 
+    /** Test hook: the item of each look drawn on this player. */
+    public static List<String> itemsShownFor(UUID player) {
+        Shown s = SHOWN.get(player);
+        return s == null ? List.of() : s.parts.stream().map(Part::item).toList();
+    }
+
     /** Test hook: "head_slot" or "display" for one of a player's parts, or null. */
     public static String modeOf(UUID player, int index) {
         Shown s = SHOWN.get(player);
@@ -207,7 +213,9 @@ public final class WornDisplays {
             List<String> worn = new ArrayList<>();
             for (var race : table.races().entrySet()) {
                 if (!Gate.hasNode(player, race.getKey())) continue;
-                for (var look : race.getValue()) worn.add(race.getKey() + ": " + look.item());
+                for (var look : race.getValue()) {
+                    worn.add(race.getKey() + ": " + table.lookFor(n -> Gate.hasNode(player, n), look.item()));
+                }
             }
             var chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
             lines.add(name + " chest slot: " + (chest.isEmpty() ? "empty" : net.minecraft.core.registries.BuiltInRegistries.ITEM
@@ -253,6 +261,14 @@ public final class WornDisplays {
     /** The placements and race looks now in force. */
     static WornPlacement.Table table() {
         return table;
+    }
+
+    /** Test hook: puts a table in force and returns the one it replaced, for the test to put back. */
+    public static WornPlacement.Table swapTable(WornPlacement.Table next) {
+        WornPlacement.Table was = table;
+        table = next;
+        tableVersion++;
+        return was;
     }
 
     /** True when someone has a display up, so the per tick turning has work to do. */
@@ -359,13 +375,15 @@ public final class WornDisplays {
             for (var race : current.races().entrySet()) {
                 if (!Gate.hasNode(player, race.getKey())) continue;
                 for (var look : race.getValue()) {
-                    var ident = foundry.core.Ident.parse(look.item());
+                    // a skin node swaps the picture only: it takes the place of this look and sits where this look sits
+                    String id = current.lookFor(n -> Gate.hasNode(player, n), look.item());
+                    var ident = foundry.core.Ident.parse(id);
                     var item = ident == null ? null : FoundryItems.get(ident);
                     if (item == null) continue;
                     current.find(look.item(), look.slot()).ifPresent(p -> {
                         stacks.add(new ItemStack(item));
                         places.add(p);
-                        ids.add(look.item());
+                        ids.add(id);
                         slotNames.add(look.slot());
                         flaps.add(look.flap());
                     });

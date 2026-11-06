@@ -372,7 +372,7 @@ public final class WornGameTest {
                     def.id() + " worn model file is missing");
             checked++;
         }
-        helper.assertTrue(checked == 13, "Expected thirteen items with a worn model but checked " + checked);
+        helper.assertTrue(checked == 15, "Expected fifteen items with a worn model but checked " + checked);
         helper.succeed();
     }
 
@@ -380,7 +380,7 @@ public final class WornGameTest {
     @GameTest(maxTicks = 20)
     public void theClientIsSentTheItemModelThePackSelectsOn(GameTestHelper helper) {
         ServerPlayer viewer = player(helper, null);
-        for (String id : new String[] {"forgeman_pauldron", "kingdom_cape", "antler_circlet", "tidal_gills", "fairy_wings", "dwarf_beard", "aurelia_banner", "fae_wings", "merfolk_fins", "dorsal_fin", "bombadil_cap", "goblin_ears", "goblin_sack"}) {
+        for (String id : new String[] {"forgeman_pauldron", "kingdom_cape", "antler_circlet", "tidal_gills", "fairy_wings", "dwarf_beard", "aurelia_banner", "fae_wings", "merfolk_fins", "merfolk_fins_dusk", "dorsal_fin", "dorsal_fin_dusk", "bombadil_cap", "goblin_ears", "goblin_sack"}) {
             String seen = foundry.mc.WornDisplays.clientView(viewer, new ItemStack(item("kingdoms:" + id)));
             foundry.mc.FoundryMod.LOG.info("client stack for kingdoms:{}: {}", id, seen);
             helper.assertTrue(seen.contains("item_model=kingdoms:" + id), "The client does not get item_model kingdoms:" + id + ": " + seen);
@@ -527,6 +527,49 @@ public final class WornGameTest {
      * The Merfolk wear fin ears on the head (on a helmet's sides when one is worn) and a dorsal fin on the back, and dash
      * through the water: the dash throws them the way they look, fast, and only a Merfolk has it.
      */
+    /**
+     * The skin node swaps the whole Merfolk set for that player, live: never both sets, the race's traits stay, it sits
+     * where the blue fins sit, other Merfolk keep the blue set, and it comes off with the node. A Fae holding it sees no
+     * change.
+     */
+    @GameTest(maxTicks = 100)
+    public void theDuskNodeSwapsTheWholeSetForThatPlayerOnly(GameTestHelper helper) {
+        var blue = java.util.List.of("kingdoms:merfolk_fins", "kingdoms:dorsal_fin");
+        var dusk = java.util.List.of("kingdoms:merfolk_fins_dusk", "kingdoms:dorsal_fin_dusk");
+        ServerPlayer skinned = player(helper, "race:azurius");
+        ServerPlayer plain = player(helper, "race:azurius");
+        ServerPlayer fae = player(helper, "race:faeloria");
+        TestPerms.grant(skinned, "skin:merfolk_dusk");
+        TestPerms.grant(fae, "skin:merfolk_dusk");
+        helper.onEachTick(() -> {
+            // at no tick do the two sets share a player
+            var worn = foundry.mc.WornDisplays.itemsShownFor(skinned.getUUID());
+            helper.assertTrue(worn.size() <= 2 && !(worn.stream().anyMatch(blue::contains) && worn.stream().anyMatch(dusk::contains)),
+                    "Both fin sets were drawn together: " + worn);
+        });
+        helper.runAfterDelay(25, () -> {
+            helper.assertValueEqual(foundry.mc.WornDisplays.itemsShownFor(skinned.getUUID()), dusk, "the node swaps both fins");
+            helper.assertValueEqual(foundry.mc.WornDisplays.itemsShownFor(plain.getUUID()), blue, "another Merfolk keeps the blue set");
+            var faeLooks = foundry.mc.WornDisplays.itemsShownFor(fae.getUUID());
+            helper.assertTrue(faeLooks.contains("kingdoms:antler_circlet") && faeLooks.contains("kingdoms:fae_wings")
+                    && faeLooks.stream().noneMatch(dusk::contains), "A Fae with the node should see no change: " + faeLooks);
+            var head = foundry.mc.WornDisplays.headItemFor(skinned.getUUID());
+            helper.assertTrue(head != null && head.is(item("kingdoms:merfolk_fins_dusk")), "The skin is not on the head: " + head);
+            helper.assertTrue(foundry.mc.BedrockLooks.worn(skinned.getUUID()).equals(java.util.List.of("kingdoms:merfolk_fins_dusk")),
+                    "Bedrock shows " + foundry.mc.BedrockLooks.worn(skinned.getUUID()));
+            helper.assertTrue(foundry.mc.SwimDash.cooldownOf(skinned.getUUID()) == foundry.core.WornPlacement.MERFOLK_SWIM_DASH,
+                    "The swim dash should stay");
+            var sea = foundry.mc.WornDisplays.transformOf(plain.getUUID(), 1);
+            var skin = foundry.mc.WornDisplays.transformOf(skinned.getUUID(), 1);
+            helper.assertTrue(sea != null && sea.equals(skin), "The dusk dorsal fin should sit where the blue one sits");
+            TestPerms.revoke(skinned, "skin:merfolk_dusk");
+            helper.runAfterDelay(25, () -> {
+                helper.assertValueEqual(foundry.mc.WornDisplays.itemsShownFor(skinned.getUUID()), blue, "taking the node gives the blue set back");
+                helper.succeed();
+            });
+        });
+    }
+
     @GameTest(maxTicks = 60)
     public void theMerfolkWearFinsAndDashThroughTheWater(GameTestHelper helper) {
         ServerPlayer mer = player(helper, "race:azurius");
@@ -586,7 +629,7 @@ public final class WornGameTest {
     public void bedrockSkinsKnowEachPlayersLook(GameTestHelper helper) {
         ServerPlayer dwarf = player(helper, "race:azrak");
         ServerPlayer mer = player(helper, "race:azurius");
-        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 5, "The jar's Bedrock looks did not load: "
+        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 6, "The jar's Bedrock looks did not load: "
                 + foundry.mc.BedrockLooks.pieces().keySet());
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(foundry.mc.BedrockLooks.worn(dwarf.getUUID()).equals(java.util.List.of("kingdoms:dwarf_beard")),

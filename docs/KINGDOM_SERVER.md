@@ -414,6 +414,16 @@ their race at a glance, and the race traits come with the race:
 | Everdelle Fairies (`race:everdelle`) | Fairy Wings that flap (a slow beat standing, livelier moving, a fast flutter in the air, spread wide gliding), shading rose to lilac to aqua to gold, with veins, eye spots and swallowtails; a sparkle trail while gliding | Glide, always, with nothing in the chest slot |
 | Mossbeard's Muddle (`race:mossbeard_s_muddle`, the admin kingdom) | An old blue hat (`kingdoms:bombadil_cap`): a tall felt crown leaning in gentle steps to a slumped tip, a dull gold and brown band, a floppy brim drooping at the front and sides and turned up at the back, and a long curved bright blue feather in the band; combined with any vanilla helmet (the hat sits on the helmet's top) | None of its own |
 
+- An alternate Merfolk look exists but nobody wears it yet: `kingdoms:merfolk_fins_dusk` (Dusk Fins, 2026-11-05) is the
+  same fin ears to the texel in the owner's colours, muted purple `#615880` with deep crimson `#8F1D2B` tips in place of
+  the pearly edge. It has a worn model, helmet versions and a Bedrock look. `kingdoms:dorsal_fin_dusk` matches it.
+- Skins (2026-11-06): a permission node swaps a race's looks for that player. `skins` in `worn_displays.json` (built in
+  defaults as for `races`) maps a node to race look item and skin item; `skin:merfolk_dusk` swaps both Merfolk fins. The
+  player keeps their race node, weapons and traits; the skin sits where the look sits. A player of another race with the
+  node sees no change. LuckPerms names the node with a dot, so give it with `lp user Name permission set skin.merfolk_dusk`
+  and take it with `lp user Name permission unset skin.merfolk_dusk`. No restart: the look changes within moments.
+  Bedrock players get the ears in their skin but no dorsal fin, dusk or blue. Race skins sold for Valor can grant the
+  same kind of node.
 - The looks are drawn by Foundry from the race node (`races` in `config/foundry/worn_displays.json`: node, then one look
   or an array of looks, each with item, slot, glide, flap, and `double_jump` and `swim_dash` as cooldowns in ticks). Always on, no toggle; `/trinketview` only decides whether you see your own (the antlers are always on your own
   head, as a helmet item).

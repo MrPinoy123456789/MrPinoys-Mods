@@ -180,5 +180,11 @@
         "flap": false
       }
     ]
+  },
+  "skins": {
+    "skin:merfolk_dusk": {
+      "kingdoms:merfolk_fins": "kingdoms:merfolk_fins_dusk",
+      "kingdoms:dorsal_fin": "kingdoms:dorsal_fin_dusk"
+    }
   }
 }

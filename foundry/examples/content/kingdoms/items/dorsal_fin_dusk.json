@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:dorsal_fin_dusk",
+  "display_name": "Dusk Dorsal Fin",
+  "lore": [
+    "The fin down a Merfolk's back, the colour of the sea at dusk.",
+    "Sprint swim and press jump to dart forward."
+  ],
+  "base_item": "minecraft:prismarine_crystals",
+  "texture": "kingdoms:item/dorsal_fin_dusk",
+  "worn_model": "kingdoms:item/worn/dorsal_fin_dusk",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

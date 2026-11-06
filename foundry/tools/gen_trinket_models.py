@@ -477,15 +477,21 @@ def dorsal_fin_model():
     ]
 
 
-def paint_fins():
+# The fins' colours: root, middle and edge of the membrane, the spine and its light core, the tip, the solid base ridge.
+FINS_SEA = ("#1a6f9a", "#33d6d0", "#d8fff4", "#0b3f63", "#8ff0ee", "#eefcfa", "#1f7d8f")
+# The owner's alternate: a muted purple, and deep crimson where the sea fins have their pearly scalloped edge.
+FINS_DUSK = ("#463f60", "#615880", "#8f1d2b", "#2b2640", "#8a80a8", "#8f1d2b", "#4c4468")
+
+
+def paint_fins(colours=FINS_SEA):
     """The Merfolk fins, painted texel by texel into one 128 texture (layout above). Each fin is spines radiating from its
     root, a membrane filling between them (see through, alpha about 200, with faint rays), its edge scalloped between
-    the spine tips, the spines opaque and darker with a light core, and the tips a pale pearl."""
+    the spine tips, the spines opaque and darker with a light core, and the tips a pale pearl. The same seed for every
+    set of colours, so an alternate is the same fin to the texel."""
     size = 128
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     rng = random.Random("merfolk-fins")
-    root_c, mid_c, edge_c = rgb("#1a6f9a"), rgb("#33d6d0"), rgb("#d8fff4")
-    spine_c, spine_hi = rgb("#0b3f63"), rgb("#8ff0ee")
+    root_c, mid_c, edge_c, spine_c, spine_hi, tip_c, solid_c = (rgb(c) for c in colours)
 
     def fin(box, spines):
         """spines: a list of (root, tip) pixel pairs inside box, in order round the fan."""
@@ -532,7 +538,7 @@ def paint_fins():
                 # a light core beside the spine near its root, so it reads as rounded
                 if u < 0.7 and x0 <= px + 1 < x1:
                     img.putpixel((int(px + 1), int(py)), tint(spine_hi, -10) + (255,))
-            img.putpixel((int(t[0]), int(t[1])), rgb("#eefcfa") + (255,))  # a pearl at the tip
+            img.putpixel((int(t[0]), int(t[1])), tip_c + (255,))  # a pearl at the tip
 
     def fan(box, root, angles, lengths):
         return [(root, (root[0] + math.cos(math.radians(a)) * L, root[1] + math.sin(math.radians(a)) * L))
@@ -559,7 +565,7 @@ def paint_fins():
     sx0, sy0, sx1, sy1 = FIN_SOLID
     for y in range(sy0, sy1):
         for x in range(sx0, sx1):
-            img.putpixel((x, y), tint(rgb("#1f7d8f"), rng.randint(-6, 6) + (10 if y == sy0 else 0)) + (255,))
+            img.putpixel((x, y), tint(solid_c, rng.randint(-6, 6) + (10 if y == sy0 else 0)) + (255,))
     return img
 
 
@@ -1346,8 +1352,11 @@ def main():
     built["fae_wings"] = (wings_model(), paint_leaf_wings())
     fins = paint_fins()
     built["merfolk_fins"] = (merfolk_fins(), fins)
+    dusk = paint_fins(FINS_DUSK)
+    built["merfolk_fins_dusk"] = (merfolk_fins(), dusk)
     built["bombadil_cap"] = bombadil_cap_model()
     built["dorsal_fin"] = (dorsal_fin_model(), fins)
+    built["dorsal_fin_dusk"] = (dorsal_fin_model(), dusk)
     ears = paint_goblin_ears()
     built["goblin_ears"] = (goblin_ears(), ears)
     built["goblin_sack"] = bake("goblin_sack", goblin_sack())
@@ -1372,7 +1381,8 @@ def main():
     paint_banner_cloth().save(BANNER_CLOTH)
     paint_banner_icon().save(os.path.join(ASSETS, "textures", "item", "aurelia_banner.png"))
     write_helmets({"antler_circlet": built["antler_circlet"][0], "dwarf_beard": built["dwarf_beard"][0],
-                   "merfolk_fins": built["merfolk_fins"][0], "bombadil_cap": built["bombadil_cap"][0],
+                   "merfolk_fins": built["merfolk_fins"][0], "merfolk_fins_dusk": built["merfolk_fins_dusk"][0],
+                   "bombadil_cap": built["bombadil_cap"][0],
                    "goblin_ears": built["goblin_ears"][0]})
     paint_ears_icon(ears).save(os.path.join(ASSETS, "textures", "item", "goblin_ears.png"))
     paint_sack_icon().save(os.path.join(ASSETS, "textures", "item", "goblin_sack.png"))
@@ -1381,8 +1391,14 @@ def main():
     icon.paste(fins.crop(FIN_EAR).resize((12, 16), Image.LANCZOS), (2, 0))
     icon.save(os.path.join(ASSETS, "textures", "item", "merfolk_fins.png"))
     icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    icon.paste(dusk.crop(FIN_EAR).resize((12, 16), Image.LANCZOS), (2, 0))
+    icon.save(os.path.join(ASSETS, "textures", "item", "merfolk_fins_dusk.png"))
+    icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     icon.paste(fins.crop(FIN_DORSAL).resize((8, 16), Image.LANCZOS), (4, 0))
     icon.save(os.path.join(ASSETS, "textures", "item", "dorsal_fin.png"))
+    icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    icon.paste(dusk.crop(FIN_DORSAL).resize((8, 16), Image.LANCZOS), (4, 0))
+    icon.save(os.path.join(ASSETS, "textures", "item", "dorsal_fin_dusk.png"))
 
 
 if __name__ == "__main__":

@@ -169,6 +169,15 @@ public final class CoreSuite {
         check(looks.problems().isEmpty() && looks.table().races().get("race:a").size() == 2
                 && looks.table().races().get("race:a").get(1).doubleJump() == 30
                 && looks.table().races().get("race:b").size() == 1, "a race takes one look or an array of looks");
+        var skinned = foundry.core.WornPlacement.defaults();
+        for (var look : skinned.races().get("race:azurius")) {
+            check(!skinned.lookFor(n -> n.equals("skin:merfolk_dusk"), look.item()).equals(look.item()), "the dusk skin replaces every Merfolk look: " + look.item());
+            check(skinned.lookFor(n -> false, look.item()).equals(look.item()), "without the node the look is the race's");
+        }
+        check(skinned.lookFor(n -> true, "kingdoms:antler_circlet").equals("kingdoms:antler_circlet"), "a skin leaves other races' looks alone");
+        var filed = foundry.core.WornPlacement.parse("{\"skins\":{\"skin:a\":{\"k:x\":\"k:y\"}}}");
+        check(filed.problems().isEmpty() && filed.table().lookFor(n -> n.equals("skin:a"), "k:x").equals("k:y"), "skins are read from the file");
+        check(!foundry.core.WornPlacement.parse("{\"skins\":{\"skin:a\":{\"k:x\":3}}}").problems().isEmpty(), "a skin must name an item");
         check(foundry.core.WornPlacement.parse("{\"races\":{\"race:a\":[{\"item\":\"k:x\"}]}}").problems().size() == 1,
                 "a look with no slot is reported");
         check(foundry.core.WingBeat.state(false, true, 0.0) == foundry.core.WingBeat.State.STILL
@@ -624,7 +633,7 @@ public final class CoreSuite {
                     shape + ": every armour bone hangs from the bone it covers, so a helmet shows with a race look");
         }
         var looks = resourceJson("looks.json").getAsJsonArray();
-        check(looks.size() == 5, "the jar has Bedrock bones for the five head looks, has " + looks.size());
+        check(looks.size() == 6, "the jar has Bedrock bones for the six head looks, has " + looks.size());
         for (var e : looks) {
             String name = e.getAsString().substring(e.getAsString().indexOf(':') + 1);
             var look = resourceJson(name + ".json").getAsJsonObject();
