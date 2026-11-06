@@ -51,6 +51,12 @@ fabricApi.configureTests {
     enableClientGameTests = false
 }
 
+// The gametest server loads the same world every run, so fixtures at fixed coordinates and saved mod data could carry
+// over from an earlier run, and a killed run skips its tests' cleanup. Each run starts from nothing.
+tasks.named("runGameTest") {
+    doFirst { delete(layout.buildDirectory.dir("run/gameTest/world")) }
+}
+
 providers.gradleProperty("lemonTestJar").orNull?.let { jar ->
     loom.runs.named("gameTest") {
         property("fabric.addMods", file(jar).absolutePath)

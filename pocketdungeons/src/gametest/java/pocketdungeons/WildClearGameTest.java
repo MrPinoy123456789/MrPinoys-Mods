@@ -230,9 +230,15 @@ public final class WildClearGameTest {
         helper.succeed();
     }
 
-    /** A reset sweeps ground items into chests beside the lodestone, tears down and reopens the lodestone. */
+    /**
+     * A reset sweeps ground items into chests beside the lodestone, tears down and reopens the lodestone.
+     *
+     * <p>This one holds wild mode, the wild store and the wild clock across ticks, and every wild service and
+     * RitualListener read them server-wide, so it runs in a batch of its own. Every other wild test sets them and
+     * clears them inside one tick.
+     */
     @SuppressWarnings("removal")
-    @GameTest(maxTicks = 600)
+    @GameTest(maxTicks = 600, environment = "pocketdungeons-gametest:alone")
     public void aResetSweepsItemsAndReopensTheLodestone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();

@@ -34,6 +34,10 @@ public final class ChunkForceGuard {
     /** A test that has not started after this many ticks is failed. */
     static final int START_LIMIT_TICKS = 1200;
 
+    /** PD_CHUNK_GUARD=off runs without the guard, to see what it prevents; =log names every refusal. */
+    private static final boolean ENABLED = !"off".equals(System.getenv("PD_CHUNK_GUARD"));
+    private static final boolean LOG = "log".equals(System.getenv("PD_CHUNK_GUARD"));
+
     private static final Map<GameTestInfo, Integer> WAITING = new IdentityHashMap<>();
     /** The runner's live list, as last handed to {@link #tick}. */
     private static Collection<GameTestInfo> running = List.of();
@@ -43,7 +47,7 @@ public final class ChunkForceGuard {
 
     /** The area one test owns: its structure and the margin around it. */
     public static BoundingBox footprint(TestInstanceBlockEntity block) {
-        return block.getStructureBoundingBox().inflatedBy(MARGIN);
+        return ENABLED ? block.getStructureBoundingBox().inflatedBy(MARGIN) : block.getStructureBoundingBox();
     }
 
     /** Whether a chunk touches a box, by chunk column. */
@@ -56,7 +60,11 @@ public final class ChunkForceGuard {
     public static boolean refuseRelease(int chunkX, int chunkZ) {
         for (GameTestInfo info : running) {
             if (!info.isDone() && touches(footprint(info.getTestInstanceBlockEntity()), chunkX, chunkZ)) {
-                return true;
+                if (!ENABLED || LOG) {
+                    System.out.println("[CHUNKGUARD] " + (ENABLED ? "kept " : "lost ") + chunkX + "," + chunkZ + " for "
+                            + info.id().getPath() + " started=" + info.hasStarted() + " tick=" + info.getTick());
+                }
+                return ENABLED;
             }
         }
         return false;
