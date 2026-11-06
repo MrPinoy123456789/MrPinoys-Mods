@@ -90,6 +90,7 @@ public final class ChronicleStoryTest {
         // land
         golden(new LandEvents.NexusPlaced(AT, ASHFALL, KEEP, CHUNK), IN + "Ashfall raised a keep at 200, -56 and laid claim to the ground around it.");
         golden(new LandEvents.KeepMoved(AT, ASHFALL, KEEP, CHUNK, new ChunkKey("minecraft:overworld", 0, 0)), IN + "Ashfall moved its keep from 200, -56 to 8, 8.");
+        golden(new LandEvents.KeepGrown(AT, ASHFALL, KEEP, 88), IN + "the keep of Ashfall grew by 88 chunks of its own ground.");
         golden(new LandEvents.NexusMoved(AT, ASHFALL, KEEP), IN + "the Nexus of Ashfall was moved by an operator.");
         golden(new LandEvents.CampPlanted(AT, EASTERN, CAMP, CHUNK), IN + "the Eastern Guard planted a war banner at 200, -56.");
         golden(new LandEvents.Claimed(AT, ASHFALL, CHUNK, KEEP), IN + "Ashfall claimed the land at 200, -56.");

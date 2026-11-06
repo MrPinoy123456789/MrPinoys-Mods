@@ -245,6 +245,70 @@ public final class LandGraph {
         return events;
     }
 
+    /**
+     * What growing one keep out to the current {@link #radiusOf} would do: the chunks it would add, or the reason it
+     * cannot. A refused plan adds nothing (no partial growth).
+     */
+    public record GrowPlan(OrgId owner, Core keep, int radius, List<ChunkKey> missing, Optional<Reason> refusal) {
+        public boolean grows() {
+            return refusal.isEmpty() && !missing.isEmpty();
+        }
+    }
+
+    /**
+     * Plans the growth of one keep to its current radius. Land already held is never touched and a keep never shrinks.
+     * Refuses when a needed chunk is held by anything but this keep, or when the grown plot would sit closer than
+     * {@code keepGapChunks} to another faction's keep (the same gap math as {@link #keepProblem}).
+     */
+    public GrowPlan growPlan(Core keep) {
+        int r = radiusOf(keep.owner);
+        List<ChunkKey> missing = new ArrayList<>();
+        Optional<Reason> refusal = Optional.empty();
+        for (ChunkKey chunk : footprint(keep.center, r)) {
+            var claim = state.claimAt(chunk);
+            if (claim.isEmpty()) {
+                missing.add(chunk);
+            } else if (!keep.id.equals(claim.get().core())) {
+                refusal = Optional.of(LandReasons.KEEP_NEEDS_ROOM);
+                break;
+            }
+        }
+        if (refusal.isEmpty() && !missing.isEmpty()) {
+            OrgId faction = faction(keep.owner);
+            for (Core other : state.cores()) {
+                if (!other.isKeep() || other.id.equals(keep.id) || faction(other.owner).equals(faction)) continue;
+                if (gapBetween(keep.center, r, other.center, radiusOf(other.owner)) < knobs.keepGapChunks) {
+                    refusal = Optional.of(LandReasons.KEEP_GAP);
+                    break;
+                }
+            }
+        }
+        return new GrowPlan(keep.owner, keep, r, refusal.isPresent() ? List.of() : List.copyOf(missing), refusal);
+    }
+
+    /** A plan for every player keep. The raiders' strongholds are skipped: they stay 3 by 3. */
+    public List<GrowPlan> growPlans() {
+        List<GrowPlan> out = new ArrayList<>();
+        for (Core core : state.cores()) {
+            if (!core.isKeep() || state.org(core.owner).map(o -> o.npc).orElse(false)) continue;
+            out.add(growPlan(core));
+        }
+        return out;
+    }
+
+    /** Lays down the missing keep chunks of one keep. The caller has checked {@link #growPlan}; nothing missing is a no-op. */
+    public List<HistoryEvent> growKeep(Core keep, long wallNow) {
+        GrowPlan plan = growPlan(keep);
+        List<HistoryEvent> events = new ArrayList<>();
+        if (!plan.grows()) return events;
+        for (ChunkKey chunk : plan.missing()) {
+            state.addClaim(new Claim(state.ids.claim(), chunk, keep.owner, ClaimKind.KEEP_RING, keep.id, 0, wallNow));
+        }
+        events.add(new LandEvents.KeepGrown(wallNow, keep.owner, keep.id, plan.missing().size()));
+        events.addAll(reconcile(keep.owner, wallNow));
+        return events;
+    }
+
     /** A camp may stand beside foreign land but never inside it. */
     public Optional<Reason> campProblem(ChunkKey center) {
         if (!dimensionAllowed(center)) return Optional.of(LandReasons.WRONG_DIMENSION);
