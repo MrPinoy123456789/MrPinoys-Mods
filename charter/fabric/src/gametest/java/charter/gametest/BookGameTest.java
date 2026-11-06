@@ -116,11 +116,17 @@ public final class BookGameTest {
     // ---- B4 ----
 
     @GameTest(maxTicks = 20)
-    public void aJoinGivesNoBookButKeepsOnlyOne(GameTestHelper helper) {
+    public void onlyAFirstJoinGivesABookAndAJoinKeepsOnlyOne(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) player.getInventory().setItem(i, ItemStack.EMPTY);
         BookMod.onJoin(player);
-        helper.assertTrue(books(player) == 0, "A join handed out " + books(player) + " books");
+        helper.assertTrue(books(player) == 1, "A first join left " + books(player) + " books");
+        BookMod.onJoin(player);
+        helper.assertTrue(books(player) == 1, "A second join in the first second left " + books(player) + " books");
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) player.getInventory().setItem(i, ItemStack.EMPTY);
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 1000);
+        BookMod.onJoin(player);
+        helper.assertTrue(books(player) == 0, "A returning player was handed " + books(player) + " books");
         player.getInventory().setItem(2, CharterBook.create(player.getUUID()));
         player.getInventory().setItem(5, CharterBook.create(player.getUUID()));
         BookMod.onJoin(player);

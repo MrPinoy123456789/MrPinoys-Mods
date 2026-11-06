@@ -32,7 +32,7 @@ import java.util.UUID;
 
 /**
  * The Charter book's rules: one copy per player, their own; it outlives death without dropping; the portable button
- * gives one and never a second; nobody is handed one otherwise; and the book stays out of containers, bundles, frames
+ * gives one and never a second; only a first join is handed one otherwise; and the book stays out of containers, bundles, frames
  * and other players' hands. Knobs changed here are put back in the same tick.
  */
 public final class BookRulesGameTest {
@@ -139,7 +139,7 @@ public final class BookRulesGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    public void nobodyIsHandedABookOnlyTheButtonGivesOne(GameTestHelper helper) {
+    public void returningPlayersAreNotHandedABookOnlyTheButtonGivesOne(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("BookGift");
             ServerPlayer merc = kit.outsider();
@@ -148,6 +148,7 @@ public final class BookRulesGameTest {
             ServerPlayer newcomer = kit.outsider();
             for (ServerPlayer p : java.util.List.of(lord, merc, newcomer)) {
                 for (int i = 0; i < p.getInventory().getContainerSize(); i++) p.getInventory().setItem(i, ItemStack.EMPTY);
+                p.getStats().setValue(p, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 1000);
                 BookMod.onJoin(p);
                 BookMod.respawned(p);
             }
