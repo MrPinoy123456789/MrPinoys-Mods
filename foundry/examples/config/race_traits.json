@@ -1,6 +1,7 @@
 {
   "_comment": "Race traits (Foundry): movement and senses per race node. Shares are 0 to 1 of base speed or of fall damage. Sense radius 1 to 16 blocks, every N ticks.",
   "race:azrak": {
+    "furnace_exp": 0.5,
     "stride": {
       "bonus": 0.15,
       "ground": "underground"

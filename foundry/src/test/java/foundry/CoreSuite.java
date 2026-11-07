@@ -262,6 +262,16 @@ public final class CoreSuite {
         check(foundry.core.RaceTraits.defaults().of("race:azrak").scrabble() == null && !foundry.core.RaceTraits.defaults().of("race:azrak").ironGut(),
                 "nobody else has them");
         check(java.util.Collections.disjoint(foundry.core.RaceTraits.BURGLE, foundry.core.RaceTraits.TREASURE), "Goblins and Humans sense different chests");
+        check(foundry.core.RaceTraits.defaults().of("race:azrak").furnaceExp() == 0.5 && foundry.core.RaceTraits.defaults().of("race:aurelia").furnaceExp() == 0,
+                "Dwarves get 50% more furnace exp, nobody else");
+        check(foundry.core.RaceTraits.parse("{\"race:a\":{\"furnace_exp\":0.25}}").traits().of("race:a").furnaceExp() == 0.25, "furnace_exp is read from the file");
+        check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"furnace_exp\":9}}").problems().isEmpty(), "a wild furnace_exp is reported");
+        try {
+            var filed = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
+            check(filed.getAsJsonObject().getAsJsonObject("race:azrak").get("furnace_exp").getAsDouble() == 0.5, "the shipped race_traits.json keeps the Dwarves' furnace exp");
+        } catch (java.io.IOException e) {
+            check(false, "race_traits.json could not be read: " + e);
+        }
         var k = new foundry.core.WallKick();
         check(!k.tick(true, true, true, 0, s), "a jump from the ground is no kick");
         check(!k.tick(false, false, true, 1, s) && !k.tick(true, false, true, 2, s), "not in the first ticks off the ground");
