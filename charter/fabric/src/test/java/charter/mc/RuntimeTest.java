@@ -20,6 +20,7 @@ import charter.mc.store.CharterStore;
 import charter.org.MemberRecord;
 import charter.org.actions.AcceptInvite;
 import charter.org.actions.Found;
+import charter.org.actions.AddMember;
 import charter.org.actions.InviteMember;
 import charter.siege.SiegeEvents;
 import charter.time.Clock;
@@ -82,6 +83,7 @@ final class RuntimeTest {
 
     static void run() throws Exception {
         aVoteRunsAndSurvivesARestart();
+        anAdminAddNamesTheOpToTheLeaders();
         claimIndexFollowsTheLand();
         siegeLogWritesTheDebriefLines();
         repairsLandInTheHistoryFile();
@@ -150,6 +152,65 @@ final class RuntimeTest {
         check("runtime: history.jsonl names each event's type", history.contains("\"type\":\"OrgEvents.Founded\""));
         check("runtime: history.jsonl is not rewritten on restart", history.lines().count() == entries);
         back.close();
+    }
+
+    static void anAdminAddNamesTheOpToTheLeaders() throws Exception {
+        Path dir = Files.createTempDirectory("charter-admin-add");
+        Clock.Manual clock = new Clock.Manual(1_800_000_000_000L);
+        FakeMessenger messenger = new FakeMessenger();
+        PlayerId lord = FullState.player(1), bob = FullState.player(2), carol = FullState.player(3), dan = FullState.player(4);
+        messenger.online.add(lord);
+        messenger.online.add(bob);
+
+        List<String> logged = new ArrayList<>();
+        CharterRuntime rt = CharterRuntime.open(dir, new Knobs(), clock, messenger, logged::add, s -> { });
+        rt.state.touch(lord, "Lord", clock.now());
+        rt.state.touch(bob, "Bob", clock.now());
+        rt.state.touch(carol, "Carol", clock.now());
+        rt.state.touch(dan, "Dan", clock.now());
+        rt.engine.run(new Actor.Player(lord), new Found(lord, "Oakvale", Preset.LORDSHIP));
+        OrgId oak = rt.state.orgNamed("Oakvale").orElseThrow().id;
+
+        rt.engine.run(new Actor.Admin("Moss"), new AddMember(oak, bob));
+        check("runtime: the Lord hears which op added a member", messenger.sent.contains("Moss (admin) added Bob to Oakvale."));
+        check("runtime: the Lord gets one line for it, not two", messenger.sent.stream().noneMatch(s -> s.contains("Bob joined")));
+
+        messenger.sent.clear();
+        rt.engine.run(new Actor.Admin("Moss"), new AddMember(oak, carol));
+        check("runtime: a plain member gets the plain line", messenger.sent.contains("Carol joined Oakvale."));
+        check("runtime: and the Lord still gets the op's name", messenger.sent.contains("Moss (admin) added Carol to Oakvale."));
+
+        messenger.online.remove(lord);
+        rt.engine.run(new Actor.Admin("Moss"), new AddMember(oak, dan));
+        check("runtime: a Lord who is away finds it in their mail",
+                rt.mail.peek(lord).stream().anyMatch(m -> m.text().equals("Moss (admin) added Dan to Oakvale.")));
+
+        PlayerId erin = FullState.player(5), finn = FullState.player(6), gwen = FullState.player(7);
+        rt.state.touch(erin, "Erin", clock.now());
+        rt.state.touch(finn, "Finn", clock.now());
+        rt.state.touch(gwen, "Gwen", clock.now());
+        rt.engine.run(new Actor.Player(lord), new InviteMember(oak, erin));
+        rt.engine.run(new Actor.Player(erin), new charter.org.actions.AcceptInvite(erin, oak));
+        rt.engine.run(new Actor.Player(finn), new charter.org.actions.Apply(finn, oak));
+        rt.engine.run(new Actor.Player(lord), new charter.org.actions.Admit(oak, finn));
+        rt.state.history.record(new charter.org.OrgEvents.Joined(clock.now(), oak, gwen, null), "system", false);
+
+        java.util.function.Function<PlayerId, String> how = p -> {
+            var found = JoinLog.recent(rt.state.history, rt.describe, null, p, Integer.MAX_VALUE);
+            return found.isEmpty() ? "none" : found.get(0).how();
+        };
+        check("join log: an op's add names the op", how.apply(bob).equals("added by op Moss"));
+        check("join log: an invite names who sent it", how.apply(erin).equals("invited by Lord"));
+        check("join log: asking names who let them in", how.apply(finn).equals("asked, let in by Lord"));
+        check("join log: founding it counts", how.apply(lord).equals("founded it"));
+        check("join log: a join with nothing behind it says so", how.apply(gwen).equals("no record of how"));
+        check("join log: a player with no join has none", how.apply(FullState.player(8)).equals("none"));
+        check("join log: the list stops at the limit", JoinLog.recent(rt.state.history, rt.describe, oak, null, 2).size() == 2);
+        check("join log: newest first", JoinLog.recent(rt.state.history, rt.describe, oak, null, 1).get(0).player().equals(gwen));
+        check("join log: another kingdom's list is empty",
+                JoinLog.recent(rt.state.history, rt.describe, new OrgId(java.util.UUID.randomUUID()), null, 10).isEmpty());
+        check("join log: each join reaches the server log as it happens",
+                logged.stream().anyMatch(l -> l.startsWith("[Join] ") && l.endsWith("Bob joined Oakvale: added by op Moss")));
     }
 
     static void claimIndexFollowsTheLand() {

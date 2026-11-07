@@ -239,6 +239,9 @@ A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with
 - Players see a race's own name, not its kingdom's: `Organization.raceName` (blank falls back to the kingdom name), set
   with `/charter admin faction racename <kingdom> <name>` (Azrak Dwarf, Aurelia Human, Azurius Merfolk, Faeloria Fae,
   Everdelle Fairy).
+- How someone got into a kingdom: `/charter admin faction howjoined <player>` for one player, `/charter admin faction joins [kingdom]`
+  for the latest 10 (`JoinLog`, read from the history, so old joins show too). Each join also writes a `[Join]` line to the server log.
+  A kingdom's leaders get `<op> (admin) added <player> to <kingdom>.` when an op adds someone; other members get the plain line.
 - Operators set a race with `/charter admin faction race <player> <race>` (any kingdom's race, members too, nothing else about
   the player changes) and remove it with `/charter admin faction race <player> none` (`SetRace`). A player with no race takes
   the race of the next kingdom they join, or chooses as a mercenary. Someone who has a race and no organization can be a

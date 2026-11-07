@@ -119,6 +119,10 @@ public final class AdminBookGameTest {
 
             as(op, "charter admin faction add \"" + org + "\" " + gil.getUUID());
             helper.assertTrue(kit.rt.state.isMember(id(gil), org), "faction add by org id and UUID did nothing");
+            helper.assertTrue(charter.mc.JoinLog.recent(kit.rt.state.history, kit.rt.describe, null, id(gil), 1).get(0).how().startsWith("added by op"),
+                    "the join log did not name the op");
+            as(op, "charter admin faction howjoined " + gil.getUUID());
+            as(op, "charter admin faction joins \"" + org + "\"");
             as(op, "charter admin faction remove \"" + org + "\" " + gil.getUUID());
             helper.assertTrue(!kit.rt.state.isMember(id(gil), org), "faction remove did not take the member out");
 

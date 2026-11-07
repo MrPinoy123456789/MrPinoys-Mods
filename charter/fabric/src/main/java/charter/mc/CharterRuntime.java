@@ -74,6 +74,8 @@ public final class CharterRuntime implements AutoCloseable {
         this.areas = new charter.mc.land.AreaPublisher(state, dir, warn);
         state.history.listen(areas::onEntry);
         state.history.listen(notices::onEntry);
+        state.history.listen(entry -> JoinLog.at(state.history.entries(), state.history.size() - 1, describe)
+                .ifPresent(join -> info.accept("[Join] " + JoinLog.line(join, describe))));
 
         // Repairs found while loading go to the history file now that it is listening.
         loaded.repairs().recordTo(state);
