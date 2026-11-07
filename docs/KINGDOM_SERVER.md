@@ -223,6 +223,38 @@ Knobs (`charter.json`, Marks at 64 to the Sovereign):
 | `guildHonourPerContract` | `1` | Honour for each share paid in full |
 | `guildCancelFeePercent` | `0` | A fee could only destroy coin, since only results pay mercenaries; the owner decides |
 
+## Mercenary raids (2026-11-07, off by default)
+
+Built on `feature/mercenary-raids` from `docs/2026-11-07-mercenary-raids-study.md` and the owner's decisions there. Off
+until `raidEnabled` is true in `charter.json` and the server restarts. Charter and Charter Currency deploy together: the
+Writ comes out of the raider's bank.
+
+- **Start.** A mercenary (a race, no kingdom) stands on a kingdom's land and blows any goat horn. The first blow says what
+  it costs; a second within 10 seconds starts the raid. Defenders need not be online. No notice by default
+  (`raidNoticeMinutes` 0): the kingdom gets a boss bar and a chat alert at once (offline members find it in their mail),
+  and every member with a linked Discord account gets a DM (`notifyRaids` in `discord.json`, on by default).
+- **The window.** `raidWindowMinutes` (15). The raider may open any container on the kingdom's land, the core chunk
+  included, except granary chests and camp stores. They may break any block except containers, lecterns, banners and the
+  Nexus. Nothing else is lifted: no placing, no fire, no TNT, no fluids, no animals or frames. Excessive griefing is a
+  server rule that staff enforce by hand.
+- **The caps,** counted as items leave a container: `raidMaxSlots` 9 stacks, `raidMaxCoinMarks` 1920 (30 Sovereigns:
+  coin at face value, a gold ingot 10, a gold block 90), `raidMaxPowerItems` 4 (diamonds, netherite, enchanted books,
+  totems, maces, heavy cores, elytra; a block of nine weighs nine). Shulker boxes and bundles never leave a chest. A
+  click that breaks a cap is put back.
+- **The Writ.** `raidWritMarks` 640 (10 Sovereigns), taken at the horn. Back on a clean escape, to the kingdom's treasury
+  on any other end.
+- **Locks while raiding.** Only `/charter` runs and it moves nobody. No ender pearls, chorus fruit, ender chests, elytra,
+  wing flight or invisibility. Stolen goods cannot be used or banked until the raider is clear.
+- **How it ends.** Off the kingdom's land: a clean escape, loot and Writ kept. Killed, arrested, the window running out
+  on the land, logging out, or vanishing (another dimension or a jump of more than 32 blocks): what the raid took is
+  taken back off the raider and dropped where they were, and the Writ goes to the kingdom. A server stop ends every raid
+  as kept.
+- **Shields and cooldowns.** A kingdom is safe `raidShieldHours` (72) after a raid that took something,
+  `raidEmptyShieldHours` (24) after one that took nothing. A raider waits `raidPerRaiderHours` (24) between raids and
+  `raidSameTargetDays` (7) before hitting the same kingdom. New keeps are safe `raidNewKeepGraceDays` (14) from their
+  Nexus; mercenaries wait `raidMinMercHours` (72); a player who left a kingdom waits `raidFormerMemberDays` (14).
+- **Honour.** `raidHonourOnCapture` is 0: the owner has not decided whether a caught raider loses Honour.
+
 ## Races and mercenaries
 
 A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with `CharterState.raceOf`. The weapons ask

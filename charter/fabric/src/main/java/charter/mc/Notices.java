@@ -182,6 +182,15 @@ public final class Notices {
             case charter.contract.ContractEvents.PrisonersFreed e -> {
                 for (PlayerId freed : e.prisoners()) tell(e.at(), Set.of(freed), Text.get("notice.freed", "site", describe.core(e.keep())));
             }
+            // ---- raids: the kingdom hears at once, wherever its members are (offline members find it in their mail) ----
+            case charter.raid.RaidEvents.RaidStarted e -> alert(e.at(), faction(e.kingdom()), Text.get("notice.raid_on_you",
+                    "raider", describe.player(e.raider()), "kingdom", describe.org(e.kingdom())));
+            case charter.raid.RaidEvents.RaidEnded e -> {
+                tell(e.at(), faction(e.kingdom()), Text.get(e.escaped() ? "notice.raid_got_away" : "notice.raid_stopped",
+                        "raider", describe.player(e.raider()), "how", e.how(), "slots", e.slots(), "coin", charter.api.Coin.words(e.coin())));
+                tell(e.at(), Set.of(e.raider()), Text.get(e.escaped() ? "notice.raid_you_got_away" : "notice.raid_you_lost",
+                        "kingdom", describe.org(e.kingdom()), "how", e.how(), "writ", charter.api.Coin.words(e.writ())));
+            }
             // ---- the Mercenary Guild: to the mercenary, who may be anywhere ----
             case charter.guild.GuildEvents.ContractPaid e -> tell(e.at(), Set.of(e.mercenary()), Text.get("notice.guild_paid",
                     "amount", charter.api.Coin.words(e.marks()), "org", describe.org(e.kingdom()), "result", e.result()));

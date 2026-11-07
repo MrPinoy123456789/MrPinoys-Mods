@@ -78,6 +78,8 @@ public final class KeepGate {
         if (charter.mc.CharterPerms.bypass(player)) return true;
         OrgId top = rt.state.root(owner);
         if (rt.state.org(top).map(o -> o.adminKingdom).orElse(false)) return true;
+        // A raider on a raid of this kingdom may walk in: that is the raid.
+        if (rt.state.raids.of(new PlayerId(player.getUUID())).map(r -> r.kingdom.equals(top)).orElse(false)) return true;
         var membership = rt.state.membership(new PlayerId(player.getUUID()));
         if (membership.isEmpty()) return false;
         OrgId theirs = rt.state.root(membership.get().org());

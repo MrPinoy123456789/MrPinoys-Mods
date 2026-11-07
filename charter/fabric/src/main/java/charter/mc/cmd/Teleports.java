@@ -254,6 +254,7 @@ public final class Teleports {
         CharterRuntime rt = CharterServer.runtime();
         // The book and the pads come here without the command gate. A leash holds only within a dimension, so this is the gate.
         if (Jail.held(new charter.id.PlayerId(player.getUUID()))) return no("teleport.held");
+        if (charter.mc.raid.RaidWorld.raiding(player)) return no("teleport.raiding");
         switch (kind) {
             case HOME -> {
                 var respawn = player.getRespawnConfig();

@@ -30,7 +30,8 @@
     "BoundSlotMixin",
     "BoundBundleMixin",
     "BoundDropMixin",
-    "ChatRankMixin"
+    "ChatRankMixin",
+    "RaidMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1

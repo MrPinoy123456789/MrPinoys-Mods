@@ -46,6 +46,7 @@ public final class Guard {
             if (!(player instanceof ServerPlayer) || !CharterServer.running()) return InteractionResult.PASS;
             // The nexus and a finished banner have their own refusal in the break event.
             if (Protection.fixtureAt(level, pos) != null) return InteractionResult.PASS;
+            if (charter.mc.raid.RaidWorld.mayBreak(player, level, pos)) return InteractionResult.PASS;
             if (Protection.mayAct(player, level, pos)) return InteractionResult.PASS;
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
@@ -60,6 +61,9 @@ public final class Guard {
             if (terminal != null) return terminal;
             InteractionResult bound = charter.mc.book.BoundItems.useBlock((ServerPlayer) player, level, hand, hit);
             if (bound != null) return bound;
+            // A raider opens the raided kingdom's chests in the window, and no ender chest anywhere while on a raid.
+            InteractionResult raid = charter.mc.raid.RaidWorld.useBlock((ServerPlayer) player, level, hand, hit);
+            if (raid != null) return raid;
             BlockPos pos = hit.getBlockPos();
             if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) Placement.inspectBanner((ServerPlayer) player, level, pos);
             // In the spawn, doors, buttons and the other allowlisted blocks work for everyone; nothing else does.
@@ -128,6 +132,8 @@ public final class Guard {
             LecternLift.tryLift(sp, level, pos, lecternKeep);
             return false;
         }
+        // In a raid's window the raider may break blocks on the raided land, never a container (RaidWorld.mayBreak).
+        if (charter.mc.raid.RaidWorld.mayBreak(player, level, pos)) return true;
         if (Protection.mayAct(player, level, pos)) return true;
         Protection.deny(player, level, pos);
         return false;

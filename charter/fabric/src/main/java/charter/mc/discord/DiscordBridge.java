@@ -107,6 +107,7 @@ public final class DiscordBridge {
                 System::currentTimeMillis, DiscordBridge::saveLinks);
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
+            if (entry.event() instanceof charter.raid.RaidEvents.RaidStarted raid) toldOfRaid(raid);
         });
         gateway = new DiscordGateway(token, new DiscordGateway.Listener() {
             @Override
@@ -199,6 +200,27 @@ public final class DiscordBridge {
             if (gate.forMember(member, now) != NoticeGate.Verdict.SEND) continue;
             links.discordOf(member).ifPresent(user -> rest.directMessage(user, DiscordMessages.requests(d.answerable(member), notice)));
         }
+    }
+
+    /** On the server thread: a mercenary blew a raid horn; message every linked member of the kingdom who has not muted Charter. */
+    private static void toldOfRaid(charter.raid.RaidEvents.RaidStarted raid) {
+        if (!config.notifyRaids || links == null || rest == null || !CharterServer.running()) return;
+        var rt = CharterServer.runtime();
+        String notice = Text.get("discord.raid", "raider", rt.describe.player(raid.raider()), "kingdom", rt.describe.org(raid.kingdom()),
+                "minutes", rt.knobs.raidWindowMinutes);
+        for (String user : raidRecipients(links, gate, charter.mc.raid.RaidWorld.members(rt, raid.kingdom()))) {
+            rest.directMessage(user, DiscordMessages.text(notice));
+        }
+    }
+
+    /** The Discord users to tell of a raid: each member with a linked account, unless they muted Charter's messages. */
+    public static java.util.List<String> raidRecipients(LinkBook links, NoticeGate gate, java.util.Collection<PlayerId> members) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (PlayerId member : members) {
+            if (gate != null && gate.isMuted(member)) continue;
+            links.discordOf(member).ifPresent(out::add);
+        }
+        return out;
     }
 
     /** On the server thread, every ten seconds: one message to each member whose held requests are due. */

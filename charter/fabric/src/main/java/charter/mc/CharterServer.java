@@ -99,6 +99,10 @@ public final class CharterServer {
     private static void tick(MinecraftServer s) {
         if (runtime == null) return;
         // Escrow is coin, so it is not left waiting for the world save (audit CF-2): at most one save a tick.
+        if (runtime.state.raids.takeDirty()) {
+            runtime.state.payment.flush();
+            runtime.save();
+        }
         if (runtime.state.guild.takeDirty()) {
             runtime.state.payment.flush();
             runtime.save();
@@ -140,6 +144,8 @@ public final class CharterServer {
 
     private static void stop() {
         if (runtime == null) return;
+        // A raid cannot outlive the server: it ends with its loot and Writ kept, before the save.
+        charter.mc.raid.RaidWorld.stopAll(server);
         charter.mc.map.MapSync.stop();
         runtime.save();
         runtime.close();

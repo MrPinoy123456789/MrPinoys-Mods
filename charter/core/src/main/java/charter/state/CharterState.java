@@ -66,6 +66,9 @@ public final class CharterState {
     /** The Mercenary Guild: hire contracts and the escrow ledger. */
     public final charter.guild.GuildBook guild = new charter.guild.GuildBook();
 
+    /** Mercenary raids: raids running now, shields, cooldowns and Writs owed back. */
+    public final charter.raid.RaidBook raids = new charter.raid.RaidBook();
+
     /**
      * Where every Mark moves. Never saved: the host installs a provider's port at server start, and with none the cost of
      * everything is waived ({@link charter.api.NoPayment}).

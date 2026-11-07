@@ -484,6 +484,38 @@ public final class Knobs {
      */
     public int guildCancelFeePercent = 0;
 
+    // ---- mercenary raids (docs/2026-11-07-mercenary-raids-study.md, the Raid Horn); amounts in Marks ----
+    /** Off until an operator opens raiding. Off stops new raids; a raid already running plays out. */
+    public boolean raidEnabled = false;
+    /** Minutes between the horn and the first chest. 0: the raid starts with the horn and the alert goes out at once. */
+    public int raidNoticeMinutes = 0;
+    /** Minutes the raider may take and break once the raid has started. Still on the land when it runs out, the loot is dropped. */
+    public int raidWindowMinutes = 15;
+    /** Most item stacks one raid may take, counted as they leave the chest by kind and stack size (one chest row). */
+    public int raidMaxSlots = 9;
+    /** Most coin and gold one raid may take, in Marks: 30 Sovereigns, three ingots. Gold counts as a Mint would strike it. */
+    public long raidMaxCoinMarks = 1920;
+    /** Most power items one raid may take: diamonds, netherite, enchanted books, totems, maces, heavy cores. */
+    public int raidMaxPowerItems = 4;
+    /** The Writ: what a raider stakes at the horn, 10 Sovereigns. Back on a clean escape, to the kingdom otherwise. */
+    public long raidWritMarks = 640;
+    /** Hours a kingdom cannot be raided after a raid that took something. */
+    public int raidShieldHours = 72;
+    /** Hours after a raid that took nothing, so a friendly horn cannot buy a long shield. */
+    public int raidEmptyShieldHours = 24;
+    /** Days before the same raider may raid the same kingdom again. */
+    public int raidSameTargetDays = 7;
+    /** Hours between any two raids by the same raider. */
+    public int raidPerRaiderHours = 24;
+    /** Days a new keep is safe from raids, counted from when its Nexus went down. */
+    public int raidNewKeepGraceDays = 14;
+    /** Hours a player must be known and a mercenary before they may raid (the Guild's rule, {@link #guildMinMercHours}). */
+    public int raidMinMercHours = 72;
+    /** Days after leaving a kingdom before a player may raid it. */
+    public int raidFormerMemberDays = 14;
+    /** Honour a raider gains (or loses, below 0) when a raid ends any way but a clean escape. Undecided, so 0. */
+    public int raidHonourOnCapture = 0;
+
     /** Dimensions of this namespace are never a teleport's start or end, even when listed: Pocket Dungeons runs must be left its own way. */
     public static final String NO_TELEPORT_NAMESPACE = "pocketdungeons:";
 
@@ -519,6 +551,12 @@ public final class Knobs {
         if (guildKillSharePercent < 1) out.add("guildKillSharePercent must be at least 1.");
         if (guildCapturePresencePercent < 1 || guildCapturePresencePercent > 100) out.add("guildCapturePresencePercent must be 1 to 100.");
         if (guildActiveContractsPerMerc < 1) out.add("guildActiveContractsPerMerc must be at least 1.");
+        if (raidNoticeMinutes < 0) out.add("raidNoticeMinutes cannot be negative.");
+        if (raidWindowMinutes < 1) out.add("raidWindowMinutes must be at least 1.");
+        if (raidMaxSlots < 0 || raidMaxCoinMarks < 0 || raidMaxPowerItems < 0) out.add("raid caps cannot be negative.");
+        if (raidWritMarks < 0) out.add("raidWritMarks cannot be negative.");
+        if (raidShieldHours < 0 || raidEmptyShieldHours < 0 || raidSameTargetDays < 0 || raidPerRaiderHours < 0
+                || raidNewKeepGraceDays < 0 || raidMinMercHours < 0 || raidFormerMemberDays < 0) out.add("raid cooldowns cannot be negative.");
         return out;
     }
 }

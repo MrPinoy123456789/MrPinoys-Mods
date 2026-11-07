@@ -207,6 +207,12 @@ public final class DefaultTemplates {
         // A player's own deposit is their business. An empty template keeps an event out of the books.
         t.put("ContractEvents.VaultDeposited", "", "", QUIET);
 
+        // ---- mercenary raids (RaidEvents) ----
+        t.put("RaidEvents.RaidStarted", "On {when}, {raider} blew a raid horn on the land of {kingdom}. Lock up your chests.",
+                "{raider} is raiding {kingdom}.", REALM);
+        t.put("RaidEvents.RaidEnded", "On {when}, {raider} raided {kingdom} and {how}. In the bag: {slots} stacks and {coin#coin} of gold.",
+                "{raider} raided {kingdom} and {how}.", REALM);
+
         // ---- the Mercenary Guild (GuildEvents): every coin that moves is told, in Sovereigns ----
         t.put("GuildEvents.ContractPosted", "On {when}, {kingdom} posted a contract at the Mercenary Guild: {marks#coin} for {slots#sellsword} against {target}. Coin up front, loyalty extra.",
                 "{kingdom} is hiring against {target}: {marks#coin} on the board at the Mercenary Guild.", REALM);
