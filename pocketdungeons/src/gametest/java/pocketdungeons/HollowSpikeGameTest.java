@@ -33,7 +33,7 @@ public final class HollowSpikeGameTest {
     private static final long SEED = 42L;
 
     private static int slotOf(int test) {
-        return 9960 + test;
+        return 9520 + test;
     }
 
     private static BlockPos originOf(int test) {

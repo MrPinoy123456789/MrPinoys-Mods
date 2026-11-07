@@ -22,7 +22,7 @@ public final class HollowOfferingGameTest {
     private static final String OFFERING = "pocketdungeons:the_hollow";
 
     private static int slotOf(int test) {
-        return 9930 + test;
+        return 9500 + test;
     }
 
     private static BlockPos originOf(int test) {
