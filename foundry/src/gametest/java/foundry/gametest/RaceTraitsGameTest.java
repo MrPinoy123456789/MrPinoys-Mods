@@ -70,6 +70,19 @@ public class RaceTraitsGameTest {
         });
     }
 
+    /** Folding ends a glide and keeps the speed, and folded on the way up a leap will not open into one. */
+    @GameTest(maxTicks = 40)
+    public void aFairyFoldsTheirWingsToDrop(GameTestHelper helper) {
+        ServerPlayer fairy = player(helper, 2.5, 6, 2.5);
+        fairy.startFallFlying();
+        helper.assertTrue(fairy.isFallFlying(), "The Fairy never started gliding, so this proves nothing");
+        fairy.setDeltaMovement(0.8, -0.2, 0);
+        foundry.mc.FairyFlight.fold(fairy);
+        helper.assertFalse(fairy.isFallFlying(), "Folding did not end the glide");
+        helper.assertTrue(fairy.getDeltaMovement().x == 0.8, "Folding took their speed: " + fairy.getDeltaMovement());
+        helper.succeed();
+    }
+
     /**
      * A Fairy's takeoff leap throws them upward, and a wingbeat while gliding lifts them out of a fall and pushes them
      * on, with no rocket and nothing in the chest slot.

@@ -374,6 +374,13 @@ public final class CoreSuite {
         for (int t = 0; t < 12; t++) w.tick(false, false, true, false, 1000 + t, f);
         check(w.charges() == 3, "landing for a moment brings them all back");
         check(w.tick(true, false, false, false, 2000, f) == NONE, "no wingbeat unless gliding");
+        var FOLD = foundry.core.WingFlight.Act.FOLD;
+        var folds = new foundry.core.WingFlight();
+        check(folds.tick(false, true, false, true, 0, f) == FOLD, "sneak in the air folds the wings");
+        check(folds.tick(false, true, false, true, 1, f) == NONE, "only a fresh press folds, so holding sneak does not keep folding");
+        check(folds.tick(false, false, false, true, 2, f) == NONE && folds.tick(false, true, false, false, 3, f) == FOLD, "a new press folds again");
+        check(folds.tick(false, false, true, false, 4, f) == NONE && folds.tick(false, true, true, false, 5, f) == NONE, "sneak on the ground does not");
+        check(folds.tick(true, true, true, false, 6, f) == foundry.core.WingFlight.Act.LEAP, "and the takeoff leap is still sneak and jump");
         double[] up = foundry.core.WingFlight.beat(0.5, -0.8, 0, 1, 0, f, f.maxSpeed());
         check(up[1] == f.beatLift() && Math.abs(up[0] - 0.8) < 1e-9, "a beat cancels the fall, lifts, and pushes the way they look");
         double[] fast = foundry.core.WingFlight.beat(1.15, 0, 0, 1, 0, f, f.maxSpeed());
