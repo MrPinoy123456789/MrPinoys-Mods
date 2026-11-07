@@ -1,0 +1,17 @@
+package charter.gametest;
+
+import charter.mc.CharterServer;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+
+/**
+ * Gametests run with the newcomer shield off: every mock player is a brand new player, and a ribbon in each one's
+ * inventory would change what other tests see. {@link NewcomerShieldGameTest} switches it on for its own cases.
+ */
+public final class ShieldOffForGametests implements ModInitializer {
+
+    @Override
+    public void onInitialize() {
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> CharterServer.runtime().knobs.newcomerShieldHours = 0);
+    }
+}

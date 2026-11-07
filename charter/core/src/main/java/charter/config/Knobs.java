@@ -180,6 +180,14 @@ public final class Knobs {
     public int goblinCorneredMaxAttackers = 3;
     /** Cornered remembers a hit this many ticks. 200 is 10 s: long enough to last a scrap, too short to carry into the next one. */
     public int goblinCorneredWindowTicks = 200;
+    // ---- newcomer shield ----
+    /**
+     * Newcomer shield: for this many hours of play (the vanilla play time statistic) a player on a Hard world meets
+     * the personal parts of Hard at Normal: mob damage, starvation, poison and wither times, zombie reinforcements and
+     * phantom group size. They carry a Greenhorn's Ribbon; losing it ends the shield early, for good. Everything else
+     * stays Hard. 0 turns the shield off. See {@link NewcomerShieldRule}.
+     */
+    public int newcomerShieldHours = 10;
     /**
      * Whether members of the same kingdom can hurt each other: by hand, with arrows, tridents and other projectiles,
      * with lit TNT and through tamed pets. Off: those hits do nothing. A player can still hurt themselves.

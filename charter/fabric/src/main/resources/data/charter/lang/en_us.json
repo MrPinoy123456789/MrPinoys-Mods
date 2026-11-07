@@ -1659,5 +1659,11 @@
   "hints.reset_one": "The {id} mark of {name} is forgotten.",
   "admin.primer_lecterns.done": "Primer lecterns placed: {placed}. Keeps with no room or no loaded Nexus: {skipped}.",
   "admin.help.hints": "hints <player> | hints reset <player> [id]: a player's hint marks, or forget them",
-  "admin.help.primer_lecterns": "primer-lecterns: a Primer lectern beside every keep's Nexus that has none"
+  "admin.help.primer_lecterns": "primer-lecterns: a Primer lectern beside every keep's Nexus that has none",
+  "shield.ribbon.name": "Greenhorn's Ribbon",
+  "shield.ribbon.lore": "Mobs go easy on you while you carry it.",
+  "shield.ribbon.lore_two": "Lose it and Hard starts for good.",
+  "shield.given": "Keep this ribbon. Mobs go easy on you for your first {hours} hours.",
+  "shield.expired": "Your ribbon frays. The world plays fair now: Hard.",
+  "shield.lost": "Your ribbon is gone. The world plays fair now: Hard."
 }

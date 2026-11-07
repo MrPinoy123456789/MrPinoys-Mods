@@ -15,6 +15,7 @@ public final class CoreSuite {
         charter.org.RaceNamesTest.run();
         charter.config.RaceCombatTest.run();
         charter.config.SpawnPolicyTest.run();
+        charter.config.NewcomerShieldRuleTest.run();
         charter.gov.GovernanceTest.run();
         charter.gov.SeatsTest.run();
         charter.gov.TwoLordsTest.run();

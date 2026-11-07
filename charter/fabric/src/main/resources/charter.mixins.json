@@ -30,7 +30,14 @@
     "BoundSlotMixin",
     "BoundBundleMixin",
     "BoundDropMixin",
-    "ChatRankMixin"
+    "ChatRankMixin",
+    "ShieldPlayerMixin",
+    "ShieldFoodDataMixin",
+    "ShieldCaveSpiderMixin",
+    "ShieldBeeMixin",
+    "ShieldWitherSkullMixin",
+    "ShieldZombieMixin",
+    "ShieldPhantomSpawnerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

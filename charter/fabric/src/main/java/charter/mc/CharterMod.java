@@ -68,6 +68,8 @@ public final class CharterMod implements ModInitializer {
         charter.mc.map.MapSync.register();
         // World hints (one action bar line the first time a mechanic applies), the Primer page and the keep lecterns.
         charter.mc.hints.HintsMod.register();
+        // The newcomer shield: on a Hard world, the first hours of play meet mobs at Normal while the Greenhorn's Ribbon is kept.
+        NewcomerShield.register();
 
         LOG.info("Charter initialised (server-side only), time scale {}", knobs.timeScale);
     }
