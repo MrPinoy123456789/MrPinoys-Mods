@@ -1630,7 +1630,7 @@ offering builds one, and nothing outside the gametests sets `InstanceRecord.holl
 | Does a Braid fit? | Yes | 300 of 300 seeds gave a proved cave, in 2.6 tries on average and 14 at worst |
 | Can every seed be walked and answered? | Yes | Empty handed stops at the first gate; each way opens to its own answer with the other way shut; every chamber and pit walks to an Exit |
 | Is it the same from its seed? | Yes | Same bytes twice, which is what restart survival rests on |
-| Stamp cost? | About 22,000 writes in 17 to 21 ms, warm | The same run's room dungeons took 53 to 122 ms warm for a whole start; a whole Hollow start took 21 to 66 ms |
+| Stamp cost? | About 22,000 writes in 17 to 21 ms, warm | A whole room dungeon start took 42 to 325 ms warm across four runs; a whole Hollow start took 21 to 66 ms |
 | Generation? | 23 to 79 ms on the server thread | Short enough to ship without a thread of its own; a thread is still kinder |
 | Do mobs walk it? | Yes | A vanilla zombie walked from an arrival to the Gallery, and from the Hall to a pocket, in about 230 ticks |
 | Do blocks and buckets work inside? | Yes | 889 of 889 placements passed the real callback, across cell lines; the rock skin refuses; a bucket pours |
