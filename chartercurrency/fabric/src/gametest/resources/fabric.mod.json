@@ -9,6 +9,7 @@
   "entrypoints": {
     "fabric-gametest": [
       "chartercurrency.CoinGameTest",
+      "chartercurrency.AdminCoinGameTest",
       "chartercurrency.CoinIconGameTest",
       "chartercurrency.MintAndShopGameTest",
       "chartercurrency.EarnAndChargeGameTest",

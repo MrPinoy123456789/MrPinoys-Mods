@@ -1,6 +1,7 @@
 package chartercurrency;
 
 import chartercurrency.core.Analytics;
+import chartercurrency.core.CoinInput;
 import chartercurrency.core.Currency;
 import chartercurrency.core.CurrencyRegistry;
 import chartercurrency.core.Denomination;
@@ -64,6 +65,11 @@ final class KingdomAdminCommands {
                                         .suggests(kingdoms())
                                         .executes(this::kingdomRemove))))
                 .then(Commands.literal("money").then(player().executes(this::money)))
+                .then(Commands.literal("fine")
+                        .then(player().then(Commands.argument("sovereigns", LongArgumentType.longArg(1))
+                                .executes(ctx -> fine(ctx, false))
+                                .then(Commands.argument("kingdom", StringArgumentType.string()).suggests(kingdoms())
+                                        .executes(ctx -> fine(ctx, true))))))
                 .then(Commands.literal("mint")
                         .then(Commands.literal("bind").executes(ctx -> mintSite(ctx, true)))
                         .then(Commands.literal("unbind").executes(ctx -> mintSite(ctx, false)))
@@ -80,11 +86,13 @@ final class KingdomAdminCommands {
                         .then(Commands.literal("add")
                                 .then(Commands.argument("kingdom", StringArgumentType.string()).suggests(kingdoms())
                                         .then(Commands.argument("amount", LongArgumentType.longArg(1))
-                                                .executes(ctx -> treasuryAdjust(ctx, true)))))
+                                                .executes(ctx -> treasuryAdjust(ctx, true, null))
+                                                .then(denominationArg().executes(ctx -> treasuryAdjust(ctx, true, "denomination"))))))
                         .then(Commands.literal("remove")
                                 .then(Commands.argument("kingdom", StringArgumentType.string()).suggests(kingdoms())
                                         .then(Commands.argument("amount", LongArgumentType.longArg(1))
-                                                .executes(ctx -> treasuryAdjust(ctx, false)))))
+                                                .executes(ctx -> treasuryAdjust(ctx, false, null))
+                                                .then(denominationArg().executes(ctx -> treasuryAdjust(ctx, false, "denomination"))))))
                         .then(treasuryMove("pay", false))
                         .then(treasuryMove("give", true))));
     }
@@ -99,6 +107,31 @@ final class KingdomAdminCommands {
                                         .suggests((ctx, b) -> SharedSuggestionProvider
                                                 .suggest(s.currencies.denominationWords(), b))
                                         .executes(ctx -> treasuryMove(ctx, physical, "denomination"))))));
+    }
+
+    private com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> denominationArg() {
+        return Commands.argument("denomination", StringArgumentType.word())
+                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(s.currencies.denominationWords(), b));
+    }
+
+    /**
+     * Typed coin, read as players type it (owner, 2026-11-07): a bare count is whole Sovereigns, a coin word names its
+     * own coin ({@code 3200 marks}). Returns Marks, or -1 after telling the operator why not.
+     */
+    private long typedMarks(CommandContext<CommandSourceStack> ctx, long count, String wordArg) {
+        Currency coin = s.coin();
+        Denomination named = null;
+        if (wordArg != null) {
+            Optional<CurrencyRegistry.Word> word = s.currencies.resolveWord(StringArgumentType.getString(ctx, wordArg));
+            if (word.isEmpty() || word.get().currency() != coin) {
+                ctx.getSource().sendFailure(Messages.bad("Only coin goes in a treasury."));
+                return -1;
+            }
+            named = word.get().denomination();
+        }
+        long marks = CoinInput.marks(count, coin, named);
+        if (marks < 0) ctx.getSource().sendFailure(Messages.bad("That amount is too large."));
+        return marks;
     }
 
     private com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> player() {
@@ -329,11 +362,12 @@ final class KingdomAdminCommands {
         return id;
     }
 
-    private int treasuryAdjust(CommandContext<CommandSourceStack> ctx, boolean add) {
+    private int treasuryAdjust(CommandContext<CommandSourceStack> ctx, boolean add, String wordArg) {
         CommandSourceStack source = ctx.getSource();
         Optional<String> org = orgArg(ctx);
         if (org.isEmpty()) return 0;
-        long amount = LongArgumentType.getLong(ctx, "amount");
+        long amount = typedMarks(ctx, LongArgumentType.getLong(ctx, "amount"), wordArg);
+        if (amount < 0) return 0;
         boolean ok = add
                 ? s.treasury.credit(org.get(), amount, "admin_add", op(ctx), "")
                 : s.treasury.charge(org.get(), amount, "admin_remove", op(ctx), "");
@@ -362,21 +396,8 @@ final class KingdomAdminCommands {
         Optional<UUID> target = uuidOf(ctx, "player");
         if (target.isEmpty()) return 0;
 
-        long count = LongArgumentType.getLong(ctx, "amount");
-        Denomination named = null;
-        if (wordArg != null) {
-            Optional<CurrencyRegistry.Word> word = s.currencies.resolveWord(StringArgumentType.getString(ctx, wordArg));
-            if (word.isEmpty() || word.get().currency() != coin) {
-                source.sendFailure(Messages.bad("Only coin can leave a treasury."));
-                return 0;
-            }
-            named = word.get().denomination();
-        }
-        long marks = named == null ? count : count * named.value();
-        if (named != null && count > Integer.MAX_VALUE) {
-            source.sendFailure(Messages.bad("That is too many coins."));
-            return 0;
-        }
+        long marks = typedMarks(ctx, LongArgumentType.getLong(ctx, "amount"), wordArg);
+        if (marks < 0) return 0;
         String who = s.names.nameOf(target.get());
 
         if (!physical) {
@@ -412,13 +433,8 @@ final class KingdomAdminCommands {
             return 0;
         }
         int[] faces = coin.faceValues();
-        int[] needed;
-        if (named != null) {
-            needed = new int[faces.length];
-            needed[coin.denominations().indexOf(named)] = (int) count;
-        } else {
-            needed = Wallet.makeChange(marks, faces);
-        }
+        // The value is handed over in the fewest coins, whichever coin the amount was typed in.
+        int[] needed = Wallet.makeChange(marks, faces);
         if (s.treasury.balance(org.get()) < marks) {
             source.sendFailure(Messages.bad("The treasury holds only "
                     + coin.describe(s.treasury.balance(org.get())) + "."));
@@ -440,6 +456,53 @@ final class KingdomAdminCommands {
                 Analytics.Event.of(Analytics.TREASURY_GIVE).player(target.get(), who).kingdom(org.get())
                         .currency(Analytics.COIN).amount(marks).balanceAfter(s.treasury.balance(org.get()))
                         .put("to", "inventory").put("by", op(ctx)));
+        return 1;
+    }
+
+    /**
+     * {@code /chartercurrency fine <player> <Sovereigns> [kingdom]}: takes whole Sovereigns from the player's bank, all or
+     * nothing, and pays them into the named kingdom's treasury, or destroys them when no kingdom is named. The player is
+     * told if online, and the operator's name goes in the log.
+     */
+    private int fine(CommandContext<CommandSourceStack> ctx, boolean toKingdom) {
+        CommandSourceStack source = ctx.getSource();
+        Currency coin = s.coin();
+        Optional<UUID> target = uuidOf(ctx, "player");
+        if (target.isEmpty()) return 0;
+        Optional<String> org = toKingdom ? orgArg(ctx) : Optional.empty();
+        if (toKingdom && org.isEmpty()) return 0;
+        long marks = CoinInput.marks(LongArgumentType.getLong(ctx, "sovereigns"), coin, null);
+        if (marks < 0) {
+            source.sendFailure(Messages.bad("That amount is too large."));
+            return 0;
+        }
+        String who = s.names.nameOf(target.get());
+        long has = s.economy.getBalance(target.get(), coin);
+        if (has < marks) {
+            source.sendFailure(Messages.bad(who + " has only " + coin.describe(has) + " in the bank. Nothing was taken."));
+            return 0;
+        }
+        if (!s.economy.withdraw(target.get(), coin, marks).ok()) {
+            source.sendFailure(Messages.bad("Could not take the fine from " + who + ". Nothing was changed."));
+            return 0;
+        }
+        if (org.isPresent() && !s.treasury.credit(org.get(), marks, "fine", op(ctx), "from " + who)) {
+            s.economy.deposit(target.get(), coin, marks);
+            source.sendFailure(Messages.bad("The " + org.get() + " treasury could not take it. " + who + " was refunded."));
+            return 0;
+        }
+        String where = org.map(o -> " to " + s.kingdoms.source().displayName(o)).orElse("");
+        source.sendSuccess(() -> Messages.good("Fined " + who + " " + coin.describe(marks) + where + ". "
+                + who + " has " + coin.describe(s.economy.getBalance(target.get(), coin)) + " left."), true);
+        ServerPlayer online = source.getServer().getPlayerList().getPlayer(target.get());
+        if (online != null) {
+            online.sendSystemMessage(Messages.bad("You were fined ").append(Messages.priced(coin, marks))
+                    .append(Messages.bad(org.isPresent() ? ", paid to " + s.kingdoms.source().displayName(org.get()) + "." : ".")));
+        }
+        s.log.admin(op(ctx) + " fined " + who + " " + marks + " Marks" + org.map(o -> " to the " + o + " treasury").orElse(""),
+                Analytics.Event.of(Analytics.ADMIN_BALANCE).player(target.get(), who).currency(Analytics.COIN)
+                        .amount(marks).balanceAfter(s.economy.getBalance(target.get(), coin))
+                        .put("op", "fine").put("delta", -marks).put("to", org.orElse("destroyed")).put("by", op(ctx)));
         return 1;
     }
 }

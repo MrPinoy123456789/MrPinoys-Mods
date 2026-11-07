@@ -8,7 +8,9 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import chartercurrency.core.CoinInput;
 import chartercurrency.core.Currency;
+import chartercurrency.core.Denomination;
 import chartercurrency.core.CurrencyRegistry;
 import chartercurrency.core.EconomyService;
 import chartercurrency.core.ShopCatalog;
@@ -76,13 +78,14 @@ public final class AdminCommands {
                     source.sendSuccess(() -> Messages.title("CHARTER CURRENCY ADMIN"), false);
                     source.sendSuccess(Messages::blank, false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency balance <player>", "Check a player's balances"), false);
-                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency set <player> <amount> <currency>", "Set a balance"), false);
-                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency add <player> <amount> <currency>", "Add to a balance"), false);
-                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency remove <player> <amount> <currency>", "Remove from a balance"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency set <player> <amount> <coin|valor|marks>", "Set a balance (coin is whole Sovereigns)"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency add <player> <amount> <coin|valor|marks>", "Add to a balance"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency remove <player> <amount> <coin|valor|marks>", "Remove from a balance"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency fine <player> <Sovereigns> [kingdom]", "Fine a player; the kingdom gets it"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency earn <player> <source> [level] [run]", "Award Valor and Renown"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency renown add|remove <kingdom|commons> <amount>", "Adjust Renown"), false);
-                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury add|remove <kingdom> <amount>", "Adjust a treasury"), false);
-                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury pay|give <kingdom> <player> <amount> [coin]", "Spend a treasury"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury add|remove <kingdom> <Sovereigns> [marks]", "Adjust a treasury"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury pay|give <kingdom> <player> <Sovereigns> [marks]", "Spend a treasury"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency kingdom list|create|remove|set|lord", "Manual kingdoms (without Charter)"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency mint bind|unbind|list", "Mint blocks"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency stats", "Supply and activity"), false);
@@ -219,6 +222,15 @@ public final class AdminCommands {
             if (parsed.isEmpty()) return 0;
             amount = parsed.getAsLong();
         }
+        // Coin is typed as players type it (owner, 2026-11-07): a bare number, or the word coin, is whole
+        // Sovereigns, and a coin word names its own coin, so a script that means Marks says "marks". Valor is 1 a unit.
+        Denomination named = currencies.resolveWord(StringArgumentType.getString(ctx, "currency"))
+                .map(CurrencyRegistry.Word::denomination).orElse(null);
+        amount = CoinInput.marks(amount, currency, named);
+        if (amount < 0) {
+            source.sendFailure(Messages.bad("That would exceed the maximum balance."));
+            return 0;
+        }
 
         long before = economy.getBalance(id, currency);
         TxResult result = switch (op) {
@@ -237,10 +249,11 @@ public final class AdminCommands {
             return 0;
         }
 
+        long typed = amount;
         String verb = switch (op) {
-            case SET -> "set " + display + "'s " + currency.id() + " balance to " + amount;
-            case ADD -> "added " + amount + " " + currency.id() + " to " + display;
-            case REMOVE -> "removed " + amount + " " + currency.id() + " from " + display;
+            case SET -> "set " + display + "'s " + currency.id() + " balance to " + currency.describe(typed);
+            case ADD -> "added " + currency.describe(typed) + " to " + display;
+            case REMOVE -> "removed " + currency.describe(typed) + " from " + display;
         };
 
         long finalBalance = result.actorBalance();

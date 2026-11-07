@@ -36,7 +36,7 @@ public final class Treasury {
     public static boolean payOut(MinecraftServer server, OrgId org, PlayerId to, String playerName, long marks, boolean online) {
         if (server == null || playerName == null || playerName.isBlank()) return false;
         String prefix = "chartercurrency treasury ";
-        String tail = " \"" + org + "\" " + playerName + " " + marks;
+        String tail = " \"" + org + "\" " + playerName + " " + marks + " marks";
         if (online && run(server, prefix + "give" + tail)) return true;
         return run(server, prefix + "pay" + tail);
     }

@@ -2068,10 +2068,15 @@ public final class EconomyTest {
                     economy.split("Commands.argument\\(\"sovereigns\"", -1).length - 1 == 3
                             && treasury.split("Commands.argument\\(\"sovereigns\"", -1).length - 1 == 2
                             && !economy.contains("Commands.argument(\"amount\"") && !treasury.contains("Commands.argument(\"amount\""));
-            check("the operator commands other mods script stay in Marks",
-                    !admin.contains("CoinInput") && !kingdomAdmin.contains("CoinInput")
-                            && kingdomAdmin.contains("Commands.argument(\"amount\", LongArgumentType.longArg(1))")
-                            && method(kingdomAdmin, "private int treasuryAdjust(").contains("LongArgumentType.getLong(ctx, \"amount\")"));
+            // Owner, 2026-11-07: the operator commands read coin as players type it too; a script that means Marks names them.
+            check("the operator balance commands read a bare number as Sovereigns",
+                    method(admin, "private int apply(").contains("CoinInput.marks(amount, currency, named)"));
+            check("the operator treasury commands read a bare number as Sovereigns",
+                    method(kingdomAdmin, "private long typedMarks(").contains("CoinInput.marks(count, coin, named)")
+                            && method(kingdomAdmin, "private int treasuryAdjust(").contains("typedMarks(")
+                            && method(kingdomAdmin, "private int treasuryMove(").contains("typedMarks("));
+            check("the fine takes whole Sovereigns",
+                    method(kingdomAdmin, "private int fine(").contains("CoinInput.marks(LongArgumentType.getLong(ctx, \"sovereigns\"), coin, null)"));
         } catch (java.io.IOException e) {
             check("the command sources are readable: " + e, false);
         }
