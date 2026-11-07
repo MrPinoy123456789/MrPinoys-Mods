@@ -79,7 +79,8 @@ Charter Currency's example listing `fortune_ticket` sells one for 20 Valor. It s
 | `/spin`, `/daily` | Everyone | Open the machine |
 | `/fortune odds` | Everyone | The paytable in chat |
 | `/fortune admin machine here` | admin | Place a gold block at your feet and make it a Fortune Machine |
-| `/fortune admin machine add` / `remove` / `list` | admin | Register the block you look at, unregister it, list them |
+| `/fortune admin machine add` | admin | Get a Fortune Machine item (a glinting gold block); place it and it is a machine |
+| `/fortune admin machine remove` / `list` | admin | Unregister the machine you look at or stand on (the block stays), list them |
 | `/fortune admin reset <player>` | admin | Give a player today's spin back (the reward stays theirs) |
 | `/fortune admin ticket give <player> [n]` | admin | Give Fortune Tickets; answers 0 on any refusal, so a shop listing refunds |
 | `/fortune admin stats` | admin | Daily spinners, D1 and D7 return, streaks, Welcome Backs, Coin drained by stakes |
@@ -87,6 +88,15 @@ Charter Currency's example listing `fortune_ticket` sells one for 20 Valor. It s
 
 "admin" is the permission node `fortune:admin` through the Fabric permission API (LuckPerms), falling back to
 operator level 2.
+
+## Fortune Machines
+
+A machine is a block that opens the machine when right-clicked, for everyone, ahead of Charter's spawn and no kingdom
+rules. Get one with `/fortune admin machine add` and place it: like Charter's nexus item it is a vanilla gold block
+with a tag, a name and glint, so no client needs a pack. It sparkles in cycling colours (gold, red, orange, lime,
+aqua, blue, magenta dust walking round the block, plus end rod sparks) whenever a player is within 24 blocks. An
+operator who breaks a machine gets the item back and the machine is unregistered; anyone else is refused. No floating
+label: display entities break Geyser.
 
 ## Files
 
