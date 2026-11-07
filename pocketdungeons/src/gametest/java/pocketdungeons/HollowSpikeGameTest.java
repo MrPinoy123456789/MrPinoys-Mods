@@ -95,7 +95,7 @@ public final class HollowSpikeGameTest {
         HollowPlace place = HollowStamper.place(shape(), origin);
         for (int i = 0; i < 3; i++) {
             long start = System.nanoTime();
-            writes = HollowStamper.stamp(level, place);
+            writes = HollowStamper.stamp(level, place, 2);
             long took = System.nanoTime() - start;
             best = Math.min(best, took);
             start = System.nanoTime();
@@ -105,7 +105,7 @@ public final class HollowSpikeGameTest {
             PocketDungeonsMod.LOG.info("Hollow spike: pass {} stamp {} ms clear {} ms", i, took / 1_000_000L,
                     cleared / 1_000_000L);
         }
-        HollowStamper.stamp(level, place);
+        HollowStamper.stamp(level, place, 2);
         PocketDungeonsMod.LOG.info("Hollow spike: stamp {} blocks in {} ms, clear in {} ms", writes, best / 1_000_000L,
                 clearBest / 1_000_000L);
         int expected = shapeLava(place.shape());
@@ -191,7 +191,7 @@ public final class HollowSpikeGameTest {
         BlockPos origin = originOf(1);
         load(level, origin);
         HollowPlace place = HollowStamper.place(shape(), origin);
-        HollowStamper.stamp(level, place);
+        HollowStamper.stamp(level, place, 2);
         HollowShape shape = place.shape();
         HollowShape.Chamber arrival = shape.chambers.get(0);
         HollowShape.Chamber gallery = shape.chamber("gallery");
@@ -254,10 +254,10 @@ public final class HollowSpikeGameTest {
         WildMode.setActiveForTesting(true);
         InstanceRecord record = null;
         try {
-            WildRun.PlannedFloor planned = WildRun.planFor(level, lode, WildDungeons.byId(lode.dungeon));
+            WildRun.PlannedFloor planned = WildRun.offerFor(level, lode, WildDungeons.byId(lode.dungeon));
             InstanceRegistry.usedSlots.add(slotOf(2));
             HollowShape shape = shape();
-            record = HollowStamper.start(server, level, lode, planned, shape, slotOf(2), origin);
+            record = HollowStamper.start(server, level, lode, planned, shape, slotOf(2), origin, true);
             HollowPlace place = record.hollow;
             ServerPlayer player = helper.makeMockServerPlayerInLevel();
             player.setGameMode(GameType.SURVIVAL);
@@ -304,7 +304,7 @@ public final class HollowSpikeGameTest {
             helper.assertTrue(!mayBreak(level, player, place, rock), "rock refuses the best pick in the game");
             BlockPos seal = findSeal(place);
             helper.assertTrue(seal != null, "the shape has a Seal");
-            helper.assertTrue(level.getBlockState(seal).is(Blocks.OBSIDIAN), "the Seal is obsidian");
+            helper.assertTrue(level.getBlockState(seal).is(Blocks.CRACKED_DEEPSLATE_BRICKS), "a low compass Seal is cracked brick");
             helper.assertTrue(mayBreak(level, player, place, seal), "a good pick opens a Seal");
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SHOVEL));
             helper.assertTrue(!mayBreak(level, player, place, seal), "a shovel does not");
@@ -404,13 +404,13 @@ public final class HollowSpikeGameTest {
         WildReset.setDungeonForTesting(lode.id, level);
         InstanceRecord record = null;
         try {
-            WildRun.PlannedFloor planned = WildRun.planFor(level, lode, WildDungeons.byId(lode.dungeon));
+            WildRun.PlannedFloor planned = WildRun.offerFor(level, lode, WildDungeons.byId(lode.dungeon));
             InstanceRegistry.usedSlots.add(slotOf(3));
             load(level, origin);
             long generating = System.nanoTime();
             HollowShape carved = shape();
             long starting = System.nanoTime();
-            record = HollowStamper.start(server, level, lode, planned, carved, slotOf(3), origin);
+            record = HollowStamper.start(server, level, lode, planned, carved, slotOf(3), origin, true);
             PocketDungeonsMod.LOG.info("Hollow spike: generate {} ms, full start {} ms, {} writes",
                     (starting - generating) / 1_000_000L, (System.nanoTime() - starting) / 1_000_000L, carved.writes());
             lode.markInProgress();

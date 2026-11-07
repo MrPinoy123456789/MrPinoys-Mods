@@ -151,7 +151,7 @@ final class InstanceTeardown {
                     (server.overworld().getGameTime() - record.createdAtTick) / 20L);
         }
         InstanceRegistry.bySlot.remove(record.slot);
-        teardown(server, record.slot, record.origin, record.layout, reason, excludeFromStraySweep, cells);
+        teardown(server, record.slot, record.origin, record.layout, reason, excludeFromStraySweep, cells, record.hollow);
     }
 
     /**
@@ -206,6 +206,13 @@ final class InstanceTeardown {
     static void teardown(MinecraftServer server, int slot, BlockPos origin,
                          InstanceLayout layout, String reason, UUID excludeFromStraySweep,
                          Collection<BlockPos> extraCells) {
+        teardown(server, slot, origin, layout, reason, excludeFromStraySweep, extraCells, null);
+    }
+
+    /** As above, for a Hollow, whose blocks are walked from its shape: see {@link PendingClear#hollow}. */
+    static void teardown(MinecraftServer server, int slot, BlockPos origin,
+                         InstanceLayout layout, String reason, UUID excludeFromStraySweep,
+                         Collection<BlockPos> extraCells, HollowPlace hollow) {
         // Every cell to clear: the layout's (or, with no layout, the widest
         // footprint a slot may hold) plus the cells standing outside it, each
         // once. A purge passes everything the instance has standing.
@@ -271,7 +278,7 @@ final class InstanceTeardown {
             Instances.sendToWorldSpawn(server, stray);
         }
 
-        pendingClears.add(new PendingClear(slot, bounds, cellOrigins, reason));
+        pendingClears.add(new PendingClear(slot, bounds, cellOrigins, reason, hollow));
     }
 
     /**
@@ -285,7 +292,7 @@ final class InstanceTeardown {
      * slot-release path under test is the production one.
      */
     static void enqueueClearForTesting(int slot, AABB bounds, List<BlockPos> cellOrigins, String reason) {
-        pendingClears.add(new PendingClear(slot, bounds, cellOrigins, reason));
+        pendingClears.add(new PendingClear(slot, bounds, cellOrigins, reason, null));
     }
 
     /** (M63) How many clears are still queued. See {@link #enqueueClearForTesting}. */
@@ -392,23 +399,29 @@ final class InstanceTeardown {
         final AABB bounds;
         final List<BlockPos> cellOrigins;
         final String reason;
+        /** A Hollow reaches far below a cell, so it is walked from its own shape, not cell by cell. */
+        final HollowPlace hollow;
 
         private int cell;
         private int index;
 
-        PendingClear(int slot, AABB bounds, List<BlockPos> cellOrigins, String reason) {
+        PendingClear(int slot, AABB bounds, List<BlockPos> cellOrigins, String reason, HollowPlace hollow) {
             this.slot = slot;
             this.bounds = bounds;
             this.cellOrigins = cellOrigins;
             this.reason = reason;
+            this.hollow = hollow;
         }
 
         boolean done() {
-            return cell >= cellOrigins.size();
+            return hollow != null ? index >= hollow.shape().kinds.length : cell >= cellOrigins.size();
         }
 
         /** Writes at most {@code budget} blocks; returns how many it actually wrote. */
         int advance(ServerLevel level, int budget) {
+            if (hollow != null) {
+                return advanceHollow(level, budget);
+            }
             // Clear the cell plus the one-block bedrock envelope (T2.3) around it:
             // sub-floor, over-ceiling, and the outer wall ring. Shared faces between
             // adjacent cells are cleared twice, which is harmless and cheaper than
@@ -436,6 +449,27 @@ final class InstanceTeardown {
                 }
             }
             return written;
+        }
+
+        /** Clears the shape's cells. Each cell looked at spends a little budget, so a scan cannot hog a tick. */
+        private int advanceHollow(ServerLevel level, int budget) {
+            byte[] kinds = hollow.shape().kinds;
+            int spent = 0;
+            int sideX = HollowShape.SIZE_X;
+            int sideZ = HollowShape.SIZE_Z;
+            while (spent < budget && index < kinds.length) {
+                if (kinds[index] != HollowShape.VOID) {
+                    int rest = index / sideX;
+                    BlockPos pos = hollow.world(index % sideX, rest / sideZ, rest % sideZ);
+                    if (!level.getBlockState(pos).isAir()) {
+                        RoomBuilder.set(level, pos, AIR);
+                        spent += 8;
+                    }
+                    spent++;
+                }
+                index++;
+            }
+            return Math.max(1, spent / 8);
         }
     }
 

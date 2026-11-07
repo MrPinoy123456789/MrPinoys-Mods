@@ -96,6 +96,11 @@ public class WildStateTest {
         b.lostAndFound.add(new int[] {4, 5, 6});
         UUID player = UUID.fromString("00000000-0000-0000-0000-000000000042");
         state.rememberPlayer(player, a.id);
+        a.hold("Azrak", 100L);
+        a.hollowSlot = 7;
+        a.hollowSeed = -123456789012345L;
+        a.hollowVersion = 3;
+        a.markInProgress();
 
         Path file = dir.resolve("sub").resolve("lodestones.json");
         state.save(file);
@@ -105,7 +110,15 @@ public class WildStateTest {
         check(b2.phase == WildState.Phase.CLEARED && b2.resetAt == 8600L && b2.clearedAt == 5000L, "phase and clock survive");
         check(b2.lostAndFound.size() == 2 && b2.lostAndFound.get(1)[2] == 6, "lost and found chests survive");
         check(b2.dungeon.equals("copper_works") && b2.level == 4, "dungeon and level survive");
-        check(back.get(a.id).phase == WildState.Phase.READY, "a ready lodestone stays ready");
+        WildState.Lodestone a2 = back.get(a.id);
+        check(a2.phase == WildState.Phase.IN_PROGRESS, "a phase in progress comes back");
+        check("Azrak".equals(a2.heldBy) && a2.heldRemaining == a.heldRemaining, "a hold survives");
+        check(a2.hollowSlot == 7 && a2.hollowSeed == -123456789012345L && a2.hollowVersion == 3, "a saved Hollow survives");
+        check(b2.hollowSlot == -1, "a lodestone with no Hollow names no slot");
+        a2.markReady();
+        check(a2.hollowSlot == -1, "a reopened lodestone forgets its Hollow");
+        a2.hollowSlot = 7;
+        a2.markInProgress();
         check(a.id.equals(back.lastLodestoneOf(player)), "the player's last lodestone survives");
         check(back.toJson().equals(state.toJson()), "writing it again gives the same text");
         check(!back.nextId().equals(a.id) && !back.nextId().equals(b.id), "the id counter survives");

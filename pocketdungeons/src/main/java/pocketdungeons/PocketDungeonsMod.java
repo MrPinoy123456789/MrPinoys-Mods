@@ -54,6 +54,7 @@ public final class PocketDungeonsMod implements ModInitializer {
         Instances.register();
         // Wild mode: the offerings load after Instances' content load, and the lodestone click answers before the ritual chain.
         WildDungeons.register();
+        HollowRun.register();
         WildLodestones.register();
         WildRules.register();
         WildReset.register();

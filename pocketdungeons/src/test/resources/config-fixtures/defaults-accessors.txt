@@ -205,6 +205,7 @@ wildClaimsSource =
 wildClearCommand = chartercurrency earn %player% dungeon %level% %run%
 wildCollapseWarnHours = 24
 wildGridSize = 800
+wildHollows = false
 wildLifespanDays = 7
 wildLostAndFoundMaxChests = 64
 wildMaxActive = 24

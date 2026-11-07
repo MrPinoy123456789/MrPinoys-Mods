@@ -93,6 +93,9 @@ final class WildRun {
             PocketDungeonsMod.LOG.error("Wild lodestone {} names the unknown offering {}", lodestone.id, lodestone.dungeon);
             return null;
         }
+        if (WildDungeons.HOLLOW.equals(offering.type())) {
+            return HollowRun.build(server, level, lodestone, offering);
+        }
         // Plan first: a plan that fails must not hold a slot.
         PlannedFloor planned = planFor(level, lodestone, offering);
         if (planned == null) {
@@ -112,6 +115,16 @@ final class WildRun {
      * {@code null} plan is a refusal: there is no static fallback, because a fallback has no spawners and could not clear.
      */
     static PlannedFloor planFor(ServerLevel level, WildState.Lodestone lodestone, WildDungeons.Offering offering) {
+        return planFor(level, lodestone, offering, true);
+    }
+
+    /** The offer, theme and level of a floor with no rooms: a Hollow needs these, and no room planner that may refuse. */
+    static PlannedFloor offerFor(ServerLevel level, WildState.Lodestone lodestone, WildDungeons.Offering offering) {
+        return planFor(level, lodestone, offering, false);
+    }
+
+    private static PlannedFloor planFor(ServerLevel level, WildState.Lodestone lodestone, WildDungeons.Offering offering,
+                                        boolean rooms) {
         DungeonDefs defs = DungeonDefs.current();
         DungeonDef def = defs == null ? null : defs.byId(offering.dungeon());
         DungeonDef.Node node = def == null ? null : def.node(offering.node());
@@ -128,6 +141,10 @@ final class WildRun {
                 Keystone.Tier.FREE, door);
         ThemeManifest.Entry theme = ThemeManifest.current().byId(offer.theme());
         String themeId = offer.theme();
+        if (!rooms) {
+            lastRefusal = null;
+            return new PlannedFloor(offer, null, theme, Set.of(), themeId, null);
+        }
 
         InstanceRecord record = InstanceRecord.forWild(-1, BlockPos.ZERO, level.getGameTime(), null, Set.of(),
                 lodestone.id);
@@ -373,16 +390,21 @@ final class WildRun {
         sweepMembers(server, record);
         boolean running = lodestone == null || lodestone.phase == WildState.Phase.IN_PROGRESS;
         if (running && !record.members.isEmpty() && record.floor.completed.isEmpty()) {
-            ServerLevel dungeon = server.getLevel(PocketDungeonsMod.DUNGEON_LEVEL);
+            ServerLevel dungeon = WildReset.dungeonLevel(server, record.wildId);
             if (dungeon != null) {
                 sweepStrays(dungeon, record);
             }
-            Instances.watchSpawnerClears(server, record);
-            CapstoneFights.tick(server, record);
-            PotionDrip.tick(server, record);
-            Haunts.tick(server, record);
-            FloorObjectives.tick(server, record);
-            ProvingWaves.tick(server, record);
+            // The room dungeon's content works in cells, which in a cave would land in rock.
+            if (record.hollow == null) {
+                Instances.watchSpawnerClears(server, record);
+                CapstoneFights.tick(server, record);
+                PotionDrip.tick(server, record);
+                Haunts.tick(server, record);
+                FloorObjectives.tick(server, record);
+                ProvingWaves.tick(server, record);
+            } else if (dungeon != null) {
+                TrialContent.releaseTamed(dungeon, TrialContent.activeSpawners(record.layout, dungeon));
+            }
         }
         WildClear.tick(server, record, lodestone, server.overworld().getGameTime());
         WildRules.tick(server, now);

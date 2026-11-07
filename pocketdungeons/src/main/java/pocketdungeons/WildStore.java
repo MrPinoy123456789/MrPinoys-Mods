@@ -63,9 +63,10 @@ final class WildStore {
             quarantine(file);
             state = new WildState();
         }
-        // The live dungeons were memory only, so after a start every lodestone is ready again.
+        // The live dungeons were memory only, so after a start every lodestone is ready again. A Hollow is the exception:
+        // its blocks stayed in the world and HollowRun adopts it.
         for (WildState.Lodestone lodestone : state.all()) {
-            if (lodestone.phase != WildState.Phase.READY) {
+            if (lodestone.phase != WildState.Phase.READY && lodestone.hollowSlot < 0) {
                 lodestone.markReady();
             }
         }

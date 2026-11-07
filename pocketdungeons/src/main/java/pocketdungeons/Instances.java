@@ -334,6 +334,9 @@ final class Instances {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             for (int slot : new ArrayList<>(InstanceRegistry.usedSlots)) {
                 InstanceRecord record = InstanceRegistry.bySlot.get(slot);
+                if (record != null && record.hollow != null && !record.tearingDown) {
+                    continue; // a Hollow outlives a restart: HollowRun adopts it on the way back up
+                }
                 if (record != null) {
                     InstanceTeardown.purge(server, record, "server stopping");
                 } else {
@@ -418,6 +421,9 @@ final class Instances {
         }
         for (Map.Entry<Integer, List<BlockPos>> orphan : orphanedCells.entrySet()) {
             int slot = orphan.getKey();
+            if (HollowRun.isSaved(slot)) {
+                continue; // not an orphan: HollowRun adopts it once the offerings have loaded
+            }
             PocketDungeonsMod.LOG.warn(
                     "Slot {} was still force-loaded at startup; the previous shutdown "
                             + "was not clean, clearing it now",
@@ -581,6 +587,9 @@ final class Instances {
         if (admitsToStaging(record)) {
             return Vec3.atBottomCenterOf(record.stagingCellOrigin.offset(
                     RoomGeometry.CELL / 2, 1, RoomGeometry.CELL / 2));
+        }
+        if (record.hollow != null) {
+            return Vec3.atBottomCenterOf(record.hollow.arrival(java.util.concurrent.ThreadLocalRandom.current().nextInt()));
         }
         return Vec3.atBottomCenterOf(record.layout.entrance());
     }

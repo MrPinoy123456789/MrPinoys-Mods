@@ -1,0 +1,12 @@
+{
+  "type": "hollow",
+  "variety": "hollow",
+  "name": "The Hollow",
+  "dungeon": "pocketdungeons:deepslate",
+  "node": "deep_quarry",
+  "promise": "Deep. Bring gear.",
+  "cooldownMinutes": 480,
+  "weight": 2,
+  "minDistance": 1000,
+  "maxLevel": 10
+}

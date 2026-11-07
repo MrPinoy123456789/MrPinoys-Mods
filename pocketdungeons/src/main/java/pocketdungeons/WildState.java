@@ -58,6 +58,10 @@ final class WildState {
         String heldBy;
         /** Seconds of life left, frozen for as long as the lodestone is held. */
         long heldRemaining;
+        /** The slot of a standing Hollow, or -1. Saved so the cave outlives a restart: see {@link HollowRun}. */
+        int hollowSlot = -1;
+        long hollowSeed;
+        int hollowVersion;
         /** Chests placed at collapse for items left on the floor, as {x, y, z} triples. */
         final List<int[]> lostAndFound = new ArrayList<>();
 
@@ -132,6 +136,7 @@ final class WildState {
             phase = Phase.READY;
             clearedAt = 0L;
             resetAt = 0L;
+            hollowSlot = -1;
         }
     }
 
@@ -228,6 +233,11 @@ final class WildState {
                 o.addProperty("heldBy", l.heldBy);
                 o.addProperty("heldRemaining", l.heldRemaining);
             }
+            if (l.hollowSlot >= 0) {
+                o.addProperty("hollowSlot", l.hollowSlot);
+                o.addProperty("hollowSeed", l.hollowSeed);
+                o.addProperty("hollowVersion", l.hollowVersion);
+            }
             JsonArray chests = new JsonArray();
             for (int[] c : l.lostAndFound) {
                 JsonArray triple = new JsonArray();
@@ -290,6 +300,11 @@ final class WildState {
                 if (o.has("heldBy")) {
                     l.heldBy = o.get("heldBy").getAsString();
                     l.heldRemaining = o.get("heldRemaining").getAsLong();
+                }
+                if (o.has("hollowSlot")) {
+                    l.hollowSlot = o.get("hollowSlot").getAsInt();
+                    l.hollowSeed = o.get("hollowSeed").getAsLong();
+                    l.hollowVersion = o.get("hollowVersion").getAsInt();
                 }
                 for (JsonElement chest : o.getAsJsonArray("lostAndFound")) {
                     JsonArray t = chest.getAsJsonArray();

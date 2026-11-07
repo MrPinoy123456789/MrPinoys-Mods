@@ -14,16 +14,19 @@ import java.util.Random;
  * each gate one way is a {@link HollowShape.GateType#SEAL} and the other answers to blocks, so a pair never shares an
  * answer.
  *
- * <p>Pure: no Minecraft imports. SPIKE: not wired into wild mode.
+ * <p>Pure: no Minecraft imports.
  */
 final class HollowGenerator {
 
     static final int MAX_TRIES = 24;
+    /** Bump when any change here would carve a seed differently: a saved Hollow of another version is not adopted. */
+    static final int VERSION = 1;
+    static final int ARRIVALS = 3;
 
     private static final int MARGIN = 5;
     private static final int ROOF = HollowShape.SIZE_Y - 4;
     private static final int TUNNEL_HEIGHT = 4;
-    private static final double GRADE = 1.5;
+    private static final double GRADE = 1.25;
     private static final int SPAN = 14;
     private static final int CLIFF_HEIGHT = 6;
     private static final int PIT_DEPTH = 7;
@@ -32,6 +35,10 @@ final class HollowGenerator {
     private static final int CLEAR = 4;
     /** Blocks of rock kept between two tunnels that do not meet. */
     private static final int APART = 6;
+    private static final int VEIN_SIZE = 7;
+    private static final int LEDGE_SEARCH = 10;
+    /** Points between the glowing tiles that lead onward. */
+    private static final int LIGHT_EVERY = 6;
 
     private static final int GALLERY = 3;
     private static final int POCKET_A = 4;
@@ -79,12 +86,20 @@ final class HollowGenerator {
                 {POCKET_A, HALL, sealFirst ? one : HollowShape.GateType.SEAL},
                 {POCKET_B, HEART, sealSecond ? HollowShape.GateType.SEAL : two},
                 {POCKET_C, HEART, sealSecond ? two : HollowShape.GateType.SEAL},
-                {0, GALLERY, null}, {1, GALLERY, null}, {2, GALLERY, null}, {1, POCKET_A, null},
+                {0, GALLERY, null}, {1, GALLERY, null}, {2, POCKET_A, null}, {1, POCKET_A, null},
                 {HALL, POCKET_B, null}, {HALL, POCKET_C, null}};
         List<Ribbon> ribbons = new ArrayList<>();
         for (Object[] link : links) {
-            Ribbon ribbon = Ribbon.plan(shape, (int) link[0], (int) link[1], (HollowShape.GateType) link[2], ribbons,
-                    random);
+            HollowShape.GateType type = (HollowShape.GateType) link[2];
+            Ribbon ribbon = Ribbon.plan(shape, (int) link[0], (int) link[1], type, ribbons, random);
+            // A cliff or a pit needs height a link may not have; they all answer to blocks, so the next one down will do.
+            while (ribbon == null && (type == HollowShape.GateType.CLIFF || type == HollowShape.GateType.CHASM)) {
+                type = type == HollowShape.GateType.CLIFF ? HollowShape.GateType.CHASM : HollowShape.GateType.LAVA;
+                ribbon = Ribbon.plan(shape, (int) link[0], (int) link[1], type, ribbons, random);
+            }
+            if (ribbon == null && (int) link[0] == 2) {
+                ribbon = Ribbon.plan(shape, 2, GALLERY, null, ribbons, random);
+            }
             if (ribbon == null) {
                 return null;
             }
@@ -96,22 +111,138 @@ final class HollowGenerator {
         for (Ribbon ribbon : ribbons) {
             ribbon.layTread(shape);
         }
+        for (HollowShape.Chamber chamber : shape.chambers) {
+            flattenPad(shape, chamber);
+        }
         for (Ribbon ribbon : ribbons) {
             if (ribbon.type != null && !ribbon.closeGate(shape)) {
                 return null;
             }
         }
         growSkin(shape);
-        for (int i = 0; i < 3; i++) {
-            shape.exits.add(pad(shape.chambers.get(i)));
+        placeFixtures(shape);
+        for (Ribbon ribbon : ribbons) {
+            if (ribbon.type != null && !ribbon.placeLedge(shape)) {
+                return null;
+            }
         }
-        shape.exits.add(pad(shape.chambers.get(HALL)));
-        shape.exits.add(pad(shape.chambers.get(HEART)));
+        for (Ribbon ribbon : ribbons) {
+            ribbon.layLights(shape);
+        }
+        addRoofLights(shape);
+        addVeins(shape, random);
         return shape;
     }
 
-    private static int[] pad(HollowShape.Chamber chamber) {
-        return new int[] {chamber.x(), chamber.y(), chamber.z()};
+    /** How far from a chamber's middle its floor is flat. */
+    private static int padRadius(HollowShape.Chamber chamber) {
+        return "heart".equals(chamber.role()) ? 7 : 5;
+    }
+
+    private static void flattenPad(HollowShape shape, HollowShape.Chamber c) {
+        int r = padRadius(c);
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                if (dx * dx + dz * dz <= r * r) {
+                    shape.set(c.x() + dx, c.y() - 1, c.z() + dz, HollowShape.ROCK);
+                    for (int y = c.y(); y < c.y() + TUNNEL_HEIGHT; y++) {
+                        shape.set(c.x() + dx, y, c.z() + dz, HollowShape.AIR);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Spawners and Exits on the flat pads. The row at -4 on the Heart stays clear for the barrel, chest and clear Exit. */
+    private static void placeFixtures(HollowShape shape) {
+        for (int i = 0; i < ARRIVALS; i++) {
+            exit(shape, shape.chambers.get(i), 2, 2);
+        }
+        exit(shape, shape.chambers.get(HALL), 2, 2);
+        exit(shape, shape.chambers.get(HEART), 0, 3);
+        for (HollowShape.Way way : shape.ways) {
+            if (way.pit() != null) {
+                shape.exits.add(fixture(shape, way.pit()[0] + 1, way.pit()[1], way.pit()[2]));
+            }
+        }
+        HollowShape.Chamber heart = shape.chambers.get(HEART);
+        for (int[] at : new int[][] {{-6, 3}, {6, 3}, {0, 6}}) {
+            shape.heartSpawners.add(fixture(shape, heart.x() + at[0], heart.y(), heart.z() + at[1]));
+        }
+        HollowShape.Chamber hall = shape.chambers.get(HALL);
+        shape.sideSpawners.add(fixture(shape, hall.x() - 4, hall.y(), hall.z()));
+        shape.sideSpawners.add(fixture(shape, hall.x() + 4, hall.y(), hall.z()));
+        for (int index : new int[] {GALLERY, POCKET_A, POCKET_B, POCKET_C}) {
+            HollowShape.Chamber c = shape.chambers.get(index);
+            shape.sideSpawners.add(fixture(shape, c.x() + 3, c.y(), c.z() + 3));
+        }
+    }
+
+    private static void exit(HollowShape shape, HollowShape.Chamber c, int dx, int dz) {
+        shape.exits.add(fixture(shape, c.x() + dx, c.y(), c.z() + dz));
+    }
+
+    private static int[] fixture(HollowShape shape, int x, int y, int z) {
+        shape.set(x, y, z, HollowShape.FIXTURE);
+        return new int[] {x, y, z};
+    }
+
+    /** A few lamps in each chamber's roof, so a chamber can be read from its doorway. */
+    private static void addRoofLights(HollowShape shape) {
+        for (HollowShape.Chamber c : shape.chambers) {
+            int r = c.radius() / 2;
+            for (int[] at : new int[][] {{0, 0}, {r, 0}, {-r, 0}, {0, r}, {0, -r}}) {
+                int y = c.y() + TUNNEL_HEIGHT;
+                while (y < HollowShape.SIZE_Y - 1 && shape.kind(c.x() + at[0], y, c.z() + at[1]) == HollowShape.AIR) {
+                    y++;
+                }
+                if (shape.kind(c.x() + at[0], y, c.z() + at[1]) == HollowShape.ROCK) {
+                    shape.set(c.x() + at[0], y, c.z() + at[1], HollowShape.LIGHT);
+                }
+            }
+        }
+    }
+
+    /**
+     * A handful of ore in each chamber's wall: a pick matters, and cannot cut to the loot. A vein is only ever the skin's
+     * first layer, so the second layer stands behind it and a pick can never open the void.
+     */
+    private static void addVeins(HollowShape shape, Random random) {
+        byte[] ores = {HollowShape.VEIN_COAL, HollowShape.VEIN_COPPER, HollowShape.VEIN_IRON};
+        for (HollowShape.Chamber c : shape.chambers) {
+            byte ore = ores[random.nextInt(ores.length)];
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            int x = c.x();
+            int y = c.y() + 1;
+            int z = c.z();
+            for (int step = 0; step < c.radius() + 8 && shape.kind(x, y, z) == HollowShape.AIR; step++) {
+                x = (int) Math.round(c.x() + step * Math.cos(angle));
+                z = (int) Math.round(c.z() + step * Math.sin(angle));
+            }
+            for (int grown = 0, tries = 0; grown < VEIN_SIZE && tries < VEIN_SIZE * 6; tries++) {
+                if (shape.kind(x, y, z) == HollowShape.ROCK && facesOpen(shape, x, y, z)) {
+                    shape.set(x, y, z, ore);
+                    grown++;
+                }
+                int axis = random.nextInt(3);
+                int step = random.nextBoolean() ? 1 : -1;
+                int nx = x + (axis == 0 ? step : 0);
+                int ny = y + (axis == 1 ? step : 0);
+                int nz = z + (axis == 2 ? step : 0);
+                byte kind = shape.kind(nx, ny, nz);
+                if ((kind == HollowShape.ROCK && facesOpen(shape, nx, ny, nz)) || kind == ore) {
+                    x = nx;
+                    y = ny;
+                    z = nz;
+                }
+            }
+        }
+    }
+
+    private static boolean facesOpen(HollowShape shape, int x, int y, int z) {
+        return shape.kind(x + 1, y, z) == HollowShape.AIR || shape.kind(x - 1, y, z) == HollowShape.AIR
+                || shape.kind(x, y + 1, z) == HollowShape.AIR || shape.kind(x, y - 1, z) == HollowShape.AIR
+                || shape.kind(x, y, z + 1) == HollowShape.AIR || shape.kind(x, y, z - 1) == HollowShape.AIR;
     }
 
     /** The nine chambers of the Braid, turned by a random angle, each floor a step down the descent. */
@@ -124,7 +255,7 @@ final class HollowGenerator {
         add(shape, random, "pocket", turn, 3.15, 29, 28, 7);
         add(shape, random, "hall", turn, 5.2, 26, 22, 10);
         add(shape, random, "pocket", turn, 6.2, 30, 19, 7);
-        add(shape, random, "pocket", turn, 4.3, 30, 13, 7);
+        add(shape, random, "pocket", turn, 4.3, 30, 11, 7);
         add(shape, random, "heart", turn, 2.2, 14, 6, 10);
     }
 
@@ -270,12 +401,24 @@ final class HollowGenerator {
         private static Ribbon shaped(HollowShape shape, HollowShape.Chamber a, HollowShape.Chamber b, int from, int to,
                                      HollowShape.GateType type, List<int[]> line) {
             int n = line.size();
+            int padA = 0;
+            while (padA < n && distance(line.get(padA), a) <= padRadius(a)) {
+                padA++;
+            }
+            int padB = n - 1;
+            while (padB >= 0 && distance(line.get(padB), b) <= padRadius(b)) {
+                padB--;
+            }
+            if (padB <= padA) {
+                return null;
+            }
             if (type == null) {
-                if (Math.abs(a.y() - b.y()) * GRADE > n) {
+                int run = padB - padA;
+                if (Math.abs(a.y() - b.y()) * GRADE > run) {
                     return null;
                 }
                 for (int i = 0; i < n; i++) {
-                    line.get(i)[1] = lerp(a.y(), b.y(), i, n - 1);
+                    line.get(i)[1] = i <= padA ? a.y() : i >= padB ? b.y() : lerp(a.y(), b.y(), i - padA, run);
                 }
                 return new Ribbon(from, to, null, line, n, n, 0);
             }
@@ -292,20 +435,26 @@ final class HollowGenerator {
             }
             int start = (clearA + clearB - SPAN) / 2;
             int end = start + SPAN;
-            int rest = n - 1 - end;
+            int before = start - padA;
+            int rest = padB - end;
             int flat = type == HollowShape.GateType.CLIFF ? b.y() - CLIFF_HEIGHT
-                    : lerp(a.y(), b.y(), start, start + rest);
-            if (Math.abs(a.y() - flat) * GRADE > start
+                    : lerp(a.y(), b.y(), before, before + rest);
+            if (type == HollowShape.GateType.CHASM && flat - PIT_DEPTH - SKIN - 1 < 0) {
+                return null;
+            }
+            if (before <= 0 || rest <= 0 || Math.abs(a.y() - flat) * GRADE > before
                     || (type != HollowShape.GateType.CLIFF && Math.abs(flat - b.y()) * GRADE > rest)) {
                 return null;
             }
             for (int i = 0; i < n; i++) {
                 int[] p = line.get(i);
-                if (i < start) {
-                    p[1] = lerp(a.y(), flat, i, start);
+                if (i <= padA) {
+                    p[1] = a.y();
+                } else if (i < start) {
+                    p[1] = lerp(a.y(), flat, i - padA, before);
                 } else if (i <= end) {
                     p[1] = flat;
-                } else if (type == HollowShape.GateType.CLIFF) {
+                } else if (type == HollowShape.GateType.CLIFF || i >= padB) {
                     p[1] = b.y();
                 } else {
                     p[1] = lerp(flat, b.y(), i - end, rest);
@@ -407,6 +556,45 @@ final class HollowGenerator {
             }
         }
 
+        /**
+         * Puts a skeleton spawner where it covers the gate: past the far side of a crossing, so bridging is exposed, and
+         * before a Seal, so mining is under fire. {@code false} when no standing spot is free.
+         */
+        boolean placeLedge(HollowShape shape) {
+            boolean seal = type == HollowShape.GateType.SEAL;
+            for (int step = 0; step < LEDGE_SEARCH; step++) {
+                int index = seal ? spanStart + 1 - step : spanEnd + 1 + step;
+                if (index < 0 || index >= points.size()) {
+                    continue;
+                }
+                int[] anchor = points.get(index);
+                for (int[] at : new int[][] {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}}) {
+                    int x = anchor[0] + at[0];
+                    int z = anchor[2] + at[1];
+                    if (shape.kind(x, anchor[1], z) == HollowShape.AIR
+                            && shape.kind(x, anchor[1] + 1, z) == HollowShape.AIR
+                            && shape.kind(x, anchor[1] - 1, z) == HollowShape.ROCK) {
+                        shape.ledgeSpawners.add(fixture(shape, x, anchor[1], z));
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** Glowing tiles down the middle of a tunnel: the way on shows in blocks, and needs no reading. */
+        void layLights(HollowShape shape) {
+            for (int i = LIGHT_EVERY; i < points.size(); i += LIGHT_EVERY) {
+                if (i >= spanStart - 1 && i <= spanEnd + 1) {
+                    continue;
+                }
+                int[] p = points.get(i);
+                if (shape.kind(p[0], p[1] - 1, p[2]) == HollowShape.ROCK && shape.kind(p[0], p[1], p[2]) == HollowShape.AIR) {
+                    shape.set(p[0], p[1] - 1, p[2], HollowShape.LIGHT);
+                }
+            }
+        }
+
         /** Closes this way. {@code false} when the gate does not fit. */
         boolean closeGate(HollowShape shape) {
             List<Integer> cells = new ArrayList<>();
@@ -436,7 +624,6 @@ final class HollowGenerator {
                     }
                     int[] mid = points.get((spanStart + spanEnd) / 2);
                     pit = new int[] {mid[0], flat - PIT_DEPTH, mid[2]};
-                    shape.exits.add(pit);
                 }
                 case LAVA -> {
                     // Short of the span's ends: a slope past them would let the lava run downhill.

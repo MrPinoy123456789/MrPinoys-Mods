@@ -53,6 +53,7 @@ public class HollowGeneratorTest {
                 types.merge(way.type(), 1, Integer::sum);
             }
             check(result.shape().ways.size() == 4, "a Braid has two gates of two ways");
+            fixturesAndVeins(result.shape());
         }
         long ms = (System.nanoTime() - start) / 1_000_000L;
         for (long seed = 1; seed <= SEEDS; seed++) {
@@ -72,6 +73,42 @@ public class HollowGeneratorTest {
         System.out.println("Hollow ways " + types);
         System.out.println("Hollow first tries " + reasons);
         check(failed == 0, failed + " seeds never produced a proved cave");
+    }
+
+    /** What the game relies on in every proved cave. */
+    private static void fixturesAndVeins(HollowShape shape) {
+        check(shape.heartSpawners.size() == 3, "the Heart has its spawners");
+        check(shape.ledgeSpawners.size() == 4, "every way through a gate is covered");
+        check(shape.exits.size() >= 5, "an Exit at each arrival, the Hall and the Heart");
+        List<int[]> all = new ArrayList<>(shape.heartSpawners);
+        all.addAll(shape.sideSpawners);
+        all.addAll(shape.ledgeSpawners);
+        all.addAll(shape.exits);
+        for (int[] spot : all) {
+            check(shape.kind(spot[0], spot[1], spot[2]) == HollowShape.FIXTURE, "a fixture is marked, so nobody can mine it");
+            check(shape.kind(spot[0], spot[1] - 1, spot[2]) != HollowShape.AIR, "a fixture stands on something");
+        }
+        int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        int veins = 0;
+        for (int y = 0; y < HollowShape.SIZE_Y; y++) {
+            for (int z = 0; z < HollowShape.SIZE_Z; z++) {
+                for (int x = 0; x < HollowShape.SIZE_X; x++) {
+                    byte kind = shape.kind(x, y, z);
+                    if (kind == HollowShape.AIR || kind == HollowShape.LAVA) {
+                        check(x > 0 && y > 0 && z > 0 && x < HollowShape.SIZE_X - 1 && y < HollowShape.SIZE_Y - 1
+                                && z < HollowShape.SIZE_Z - 1, "the skin stays inside the box");
+                    }
+                    if (HollowShape.isVein(kind) || kind == HollowShape.SEAL) {
+                        veins += HollowShape.isVein(kind) ? 1 : 0;
+                        for (int[] side : sides) {
+                            check(shape.kind(x + side[0], y + side[1], z + side[2]) != HollowShape.VOID,
+                                    "a pick can never open the void");
+                        }
+                    }
+                }
+            }
+        }
+        check(veins >= 15, "a pick has something to do: " + veins);
     }
 
     private static void check(boolean ok, String what) {

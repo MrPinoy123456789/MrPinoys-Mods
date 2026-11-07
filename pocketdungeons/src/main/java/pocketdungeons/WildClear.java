@@ -69,7 +69,9 @@ final class WildClear {
         WildDungeons.Offering offering = WildDungeons.byId(lodestone.dungeon);
         DungeonDef def = TripView.def(record);
         BlockPos terminal = record.layout.terminal();
-        DoorMask.Direction entranceDir = CellGeometry.terminalEntranceDirection(record.layout.geometry(), terminal);
+        // A Hollow's terminal is a pretend cell around the Heart, with every side open: south puts the row on its pad.
+        DoorMask.Direction entranceDir = record.hollow != null ? DoorMask.Direction.SOUTH
+                : CellGeometry.terminalEntranceDirection(record.layout.geometry(), terminal);
         List<ItemStack> bonus = WildRewards.rollBonus(offering, level.getRandom());
         RunLifecycle.placeFloorRewards(server, level, record, def, false, terminal, entranceDir, 1, bonus);
         BlockPos exit = TrialContent.exitSpot(terminal, entranceDir);

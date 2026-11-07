@@ -57,7 +57,9 @@ final class WildDungeons {
     static final String MINE = "mine";
     static final String DUNGEON = "dungeon";
     static final String LONG_DUNGEON = "long_dungeon";
-    static final List<String> TYPES = List.of(MINE, DUNGEON, LONG_DUNGEON);
+    /** A carved cave instead of rooms (decision 2026-11-06). Only rolled while {@code wildHollows} is on. */
+    static final String HOLLOW = "hollow";
+    static final List<String> TYPES = List.of(MINE, DUNGEON, LONG_DUNGEON, HOLLOW);
 
     /** Cells added to the planner's min and max path for a long dungeon. */
     static final int LONG_PATH_BONUS = 6;
@@ -75,7 +77,8 @@ final class WildDungeons {
     }
 
     static List<Offering> all() {
-        return List.copyOf(current.values());
+        boolean hollows = PocketDungeonsConfig.wildHollows();
+        return current.values().stream().filter(o -> hollows || !HOLLOW.equals(o.type())).toList();
     }
 
     /** Replaces the loaded set. Tests use this to seed offerings without a resource manager. */

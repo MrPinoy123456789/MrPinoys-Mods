@@ -13,7 +13,7 @@ import java.util.Set;
  * brings: blocks go anywhere the air goes (and stand in for ladders and wings), a pickaxe opens a Seal, and a water
  * bucket turns lava to stone.
  *
- * <p>Pure. SPIKE: not wired into wild mode.
+ * <p>Pure.
  */
 final class HollowWalk {
 
@@ -22,6 +22,9 @@ final class HollowWalk {
 
     private static final int[][] DIRECTIONS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     private static final int JUMP = 4;
+    /** A diagonal step is 1.4 blocks, so three of them is as far as a sprint jump carries. */
+    private static final int DIAGONAL_JUMP = 3;
+    private static final int[][] DIAGONALS = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
     private HollowWalk() {}
 
@@ -60,6 +63,10 @@ final class HollowWalk {
                 return "the " + way.type() + " at gate " + way.gate() + " does not open to its answer";
             }
         }
+        String pad = heartPad(shape);
+        if (pad != null) {
+            return pad;
+        }
         // Whatever you stand on, an Exit can be reached on foot: every chamber, and the bottom of every pit.
         for (HollowShape.Chamber chamber : shape.chambers) {
             if (!reachesExit(shape, reach(shape, chamber, EnumSet.noneOf(Answer.class), null))) {
@@ -72,6 +79,23 @@ final class HollowWalk {
                 if (!reachesExit(shape, reach(shape, pit, EnumSet.noneOf(Answer.class), null))) {
                     return "no way out of a pit";
                 }
+            }
+        }
+        return null;
+    }
+
+    /** The barrel, the chest and the clear Exit need open air on rock, and a spawner needs rock under it. */
+    private static String heartPad(HollowShape shape) {
+        HollowShape.Chamber heart = shape.chamber("heart");
+        for (int dx = -4; dx <= 4; dx += 4) {
+            if (shape.kind(heart.x() + dx, heart.y(), heart.z() - 4) != HollowShape.AIR
+                    || shape.kind(heart.x() + dx, heart.y() - 1, heart.z() - 4) == HollowShape.AIR) {
+                return "the Heart has no room for its rewards";
+            }
+        }
+        for (int[] spawner : shape.heartSpawners) {
+            if (shape.kind(spawner[0], spawner[1] - 1, spawner[2]) != HollowShape.ROCK) {
+                return "a Heart spawner is not on rock";
             }
         }
         return null;
@@ -122,6 +146,9 @@ final class HollowWalk {
             int y = rest / HollowShape.SIZE_Z;
             for (int[] d : DIRECTIONS) {
                 grid.walk(x, y, z, d[0], d[1], seen, queue);
+            }
+            for (int[] d : DIAGONALS) {
+                grid.jump(x, y, z, d[0], d[1], DIAGONAL_JUMP, seen, queue);
             }
             if (answers.contains(Answer.BLOCKS)) {
                 // Blocks reach anywhere a body fits: up a pillar, or out along a bridge.
@@ -204,8 +231,10 @@ final class HollowWalk {
 
         boolean solid(int x, int y, int z) {
             byte kind = shape.kind(x, y, z);
-            return kind == HollowShape.ROCK || kind == HollowShape.VOID || kind == HollowShape.SEAL
-                    || (kind == HollowShape.LAVA && answers.contains(Answer.BUCKET));
+            if (kind == HollowShape.LAVA) {
+                return answers.contains(Answer.BUCKET);
+            }
+            return kind != HollowShape.AIR;
         }
 
         boolean body(int x, int y, int z) {
@@ -225,8 +254,12 @@ final class HollowWalk {
             if (body(nx, y, nz)) {
                 land(nx, y, nz, seen, queue);
             }
-            // A running jump: the air along the way must be clear at head height.
-            for (int k = 2; k <= JUMP; k++) {
+            jump(x, y, z, dx, dz, JUMP, seen, queue);
+        }
+
+        /** A running jump: the air along the way must be clear at head height. */
+        void jump(int x, int y, int z, int dx, int dz, int reach, BitSet seen, ArrayDeque<Integer> queue) {
+            for (int k = 2; k <= reach; k++) {
                 int ax = x + dx * (k - 1);
                 int az = z + dz * (k - 1);
                 if (!open(ax, y, az) || !open(ax, y + 1, az) || !open(ax, y + 2, az)) {

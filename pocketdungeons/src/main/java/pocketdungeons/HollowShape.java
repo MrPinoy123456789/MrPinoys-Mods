@@ -11,7 +11,7 @@ import java.util.List;
  * the gates are stamped. {@code AIR} is the open cave, where a mob belongs and a player may build. {@code VOID} is the
  * unreachable space behind the skin.
  *
- * <p>SPIKE: not wired into wild mode; {@code docs/plans} has the go or no-go report.
+ * <p>A live Hollow is saved as its seed and {@link HollowGenerator#VERSION}, so changing the generator must bump that.
  */
 final class HollowShape {
 
@@ -24,6 +24,13 @@ final class HollowShape {
     static final byte ROCK = 2;
     static final byte SEAL = 3;
     static final byte LAVA = 4;
+    static final byte VEIN_COAL = 5;
+    static final byte VEIN_COPPER = 6;
+    static final byte VEIN_IRON = 7;
+    /** Rock that glows: the seam that leads onward, and the lamps in a chamber's roof. Protected like rock. */
+    static final byte LIGHT = 8;
+    /** A spawner or an Exit: stands in the open cave, and nobody can move it. */
+    static final byte FIXTURE = 9;
 
     /** How a way through a gate is closed. */
     enum GateType { CHASM, CLIFF, LAVA, SEAL }
@@ -41,8 +48,14 @@ final class HollowShape {
     final byte[] kinds = new byte[SIZE_X * SIZE_Y * SIZE_Z];
     final List<Chamber> chambers = new ArrayList<>();
     final List<Way> ways = new ArrayList<>();
-    /** Standing spots of Exit blocks: one per arrival, the Hall, the Heart and each pit. */
+    /** Exit blocks: one per arrival, the Hall, the Heart and each pit. */
     final List<int[]> exits = new ArrayList<>();
+    /** The spawners that decide the clear. */
+    final List<int[]> heartSpawners = new ArrayList<>();
+    /** Optional spawners in the other chambers. */
+    final List<int[]> sideSpawners = new ArrayList<>();
+    /** Skeletons covering each gate. */
+    final List<int[]> ledgeSpawners = new ArrayList<>();
 
     HollowShape(long seed) {
         this.seed = seed;
@@ -73,6 +86,17 @@ final class HollowShape {
             }
         }
         return null;
+    }
+
+    static boolean isVein(byte kind) {
+        return kind == VEIN_COAL || kind == VEIN_COPPER || kind == VEIN_IRON;
+    }
+
+    /** A shape that claims every cell, for clearing a Hollow whose real shape can no longer be rebuilt. */
+    static HollowShape wholeBox(long seed) {
+        HollowShape shape = new HollowShape(seed);
+        java.util.Arrays.fill(shape.kinds, ROCK);
+        return shape;
     }
 
     /** How many blocks a stamp writes: everything but {@link #VOID} and {@link #AIR}. */

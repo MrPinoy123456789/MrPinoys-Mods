@@ -1270,7 +1270,12 @@ final class RunLifecycle {
         // A floor objective replaces the spawner gate with its own refusal;
         // a fallback objective (its placement could not be made) runs the
         // ordinary spawner gate below.
-        if (FloorObjectives.gatesPad(record)) {
+        if (record.hollow != null) {
+            // A Hollow clears at its Heart, all of it, because the Heart is behind the last gate and the others rearm.
+            Set<BlockPos> heart = record.hollow.heartSpawners();
+            int more = heart.size() - TrialContent.countCleared(level, heart);
+            return more > 0 ? "Not yet: the Heart still holds." : null;
+        } else if (FloorObjectives.gatesPad(record)) {
             String objectiveRefusal = FloorObjectives.padRefusal(record);
             if (objectiveRefusal != null) {
                 return objectiveRefusal;

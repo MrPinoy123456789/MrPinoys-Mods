@@ -150,6 +150,7 @@ public final class PocketDungeonsConfig {
      * Wild mode: run once per player inside at a clear, from the console. {@code %player%}, {@code %level%} and
      * {@code %run%} are filled in. Skipped when its first word is not a registered command; empty turns it off.
      */
+    private static final Knob<Boolean> WILD_HOLLOWS = flag("wildHollows", false);
     private static final Knob<String> WILD_CLEAR_COMMAND = text("wildClearCommand",
             "chartercurrency earn %player% dungeon %level% %run%", true);
     private static final Knob<String> WILD_BLOCKED_COMMANDS = text("wildBlockedCommands", "", true);
@@ -1233,6 +1234,11 @@ public final class PocketDungeonsConfig {
 
     public static String wildClaimsSource() {
         return WILD_CLAIMS_SOURCE.get();
+    }
+
+    /** Whether the top up may roll Hollow offerings. A lodestone that already holds one keeps it. */
+    public static boolean wildHollows() {
+        return WILD_HOLLOWS.get();
     }
 
     public static String wildClearCommand() {

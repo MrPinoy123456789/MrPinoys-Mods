@@ -527,6 +527,18 @@ final class TrialContent {
         return GENERIC_FAMILIES[pick];
     }
 
+    /**
+     * Stands a configured trial spawner at {@code pos}. {@code family} names its mobs; {@code null} takes the theme's.
+     * Nothing about it is cell based, so a cave can use it.
+     */
+    static void placeSpawner(ServerLevel level, BlockPos pos, int tier, String theme, String family) {
+        level.setBlock(pos, Blocks.TRIAL_SPAWNER.defaultBlockState(), FLAGS);
+        ThemeManifest.Entry entry = ThemeManifest.current().byId(theme);
+        String prefix = family != null ? family : entry == null ? GENERIC_FAMILIES[0] : entry.meta().spawnerPrefix;
+        reconfigureTrialSpawner(level, pos, prefix, tier, false, false, false, false,
+                PocketDungeonsConfig.trialSpawnerCooldownTicks());
+    }
+
     static String configId(String prefix, int tier, boolean ominous) {
         String clampedTier = "tier_" + Math.max(1, Math.min(3, tier));
         String base = prefix == null || prefix.isBlank() ? clampedTier : prefix + "_" + clampedTier;

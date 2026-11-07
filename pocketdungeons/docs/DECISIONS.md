@@ -1649,14 +1649,37 @@ sprint jump clears a diagonal lava span, since the proof jumps four blocks along
 with no lighting blocks, spawner content or ore, and the break rule was called directly because the mock player counts as
 creative. The Braid is one layout turned and jittered, so whether seeds feel different is a question for play.
 
+### Phase 2 built (2026-11-06), behind `wildHollows`
+
+On `feature/hollow-offering`. The offering `the_hollow` loads, but the top up only rolls it while the `wildHollows` knob is on,
+and that defaults off, so merging it changes nothing until an operator says so. Nobody has played one.
+
+- **Built:** building from a lodestone, a random arrival of the three, Exits at each arrival, the Hall, the Heart and each pit,
+  configured spawners in every chamber, skeleton ledges at every way through a gate, veins, glowing tiles and roof lamps, the
+  Heart clear, rewards on the Heart's pad, a shape clear on purge, and restart survival. Room content (haunts, potions,
+  objectives, waves, affixes) does not run in a cave, because it works in cells.
+- **A saved Hollow** is its slot, seed and `HollowGenerator.VERSION` on the lodestone. A clean stop skips it, the boot reconcile
+  skips its slot, and `HollowRun` adopts it after the offerings load. One already cleared closes at boot. One from another
+  version cannot be rebuilt from its seed, so its whole box is cleared and the lodestone reopens. **Bump `VERSION` whenever a
+  change would carve a seed differently.**
+- **Fixtures** (spawners and Exits) cannot be mined, and a Seal is cracked brick below compass 5 and obsidian from there.
+- **Generator changes:** chambers have flat pads, and a cliff or a chasm that does not fit steps down to lava. That makes
+  cliffs rare, 8 of 600 ways, so a cliff is close to a curiosity for now.
+
+Not built, moved to phase 3: the barred window (rule 15), so a scout may need two trips home, and the hazards (rule 19).
+
+Proved by gametest: everything above except what a real client does. `WildRun.enter` needs the dungeon dimension, which the
+gametest server lacks, and a mock player never triggers a trial spawner. So entry, a real fight, the barrel's contents and a
+true restart are owed to the live check (L122).
+
 ### Build order
 
 | Phase | Scope | Owed before the next |
 |---|---|---|
 | 0 | Audit tasks 13 and 14 (no stutter, no erased builds, no lost gear, a dungeon players can see) and a clear count. Check first that the master session has not assigned them elsewhere. Held Ground and Valor for clears are built | wild can be found and measured; an outpost planted over a lodestone works |
 | 1 | Spike: the Java generator, the walk proof with each gate's answers, stamp time, mob pathing, race powers in the dungeon dimension, whether placing blocks and buckets works everywhere inside | Done: go |
-| 2 | One Hollow offering with its protection, Exit blocks, gates, the Heart clear and restart survival | one live clear, including a trip home |
-| 3 | Themes, set pieces, the map; the Well as a second recipe if wanted | |
+| 2 | One Hollow offering with its protection, Exit blocks, gates, the Heart clear and restart survival. Built, off by default | one live clear, including a trip home |
+| 3 | The barred window, hazards, themes, set pieces, the map; the Well as a second recipe if wanted | |
 | Any time | Stamping spread over ticks, for today's dungeons. It no longer blocks the Hollow | a first entry with no freeze |
 
 ### Migration
@@ -1675,7 +1698,8 @@ ways on and one-way drops carry into rules 5 and 7.
 
 All planned, none built: footprint in chunks and height, the Hollow offering's spawn weight, chamber count, gates per
 Hollow, the share of rock that can be mined, the number of arrival points, Seal depth and block by compass, rock skin
-thickness, and skeleton ledges per gate.
+thickness, and skeleton ledges per gate. Built: `wildHollows` (default false), and in `the_hollow.json` its weight, cooldown,
+minimum distance and top level.
 
 ### Open until played
 
