@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:fairy_wings_monarch",
+  "display_name": "Monarch Wings",
+  "lore": [
+    "Wings marked like the great migrating butterflies.",
+    "A skin: it changes the look and nothing else."
+  ],
+  "base_item": "minecraft:elytra",
+  "texture": "kingdoms:item/fairy_wings_monarch",
+  "worn_model": "kingdoms:item/worn/fairy_wings_monarch",
+  "stack_size": 1,
+  "rarity": "rare",
+  "keep_on_death": true
+}

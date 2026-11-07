@@ -372,7 +372,7 @@ public final class WornGameTest {
                     def.id() + " worn model file is missing");
             checked++;
         }
-        helper.assertTrue(checked == 15, "Expected fifteen items with a worn model but checked " + checked);
+        helper.assertTrue(checked == 22, "Expected twenty two items with a worn model but checked " + checked);
         helper.succeed();
     }
 
@@ -380,7 +380,7 @@ public final class WornGameTest {
     @GameTest(maxTicks = 20)
     public void theClientIsSentTheItemModelThePackSelectsOn(GameTestHelper helper) {
         ServerPlayer viewer = player(helper, null);
-        for (String id : new String[] {"forgeman_pauldron", "kingdom_cape", "antler_circlet", "tidal_gills", "fairy_wings", "dwarf_beard", "aurelia_banner", "fae_wings", "merfolk_fins", "merfolk_fins_dusk", "dorsal_fin", "dorsal_fin_dusk", "bombadil_cap", "goblin_ears", "goblin_sack"}) {
+        for (String id : new String[] {"forgeman_pauldron", "kingdom_cape", "antler_circlet", "tidal_gills", "fairy_wings", "dwarf_beard", "aurelia_banner", "fae_wings", "merfolk_fins", "merfolk_fins_dusk", "dorsal_fin", "dorsal_fin_dusk", "dwarf_beard_frost", "aurelia_banner_gilded", "antler_circlet_autumn", "fae_wings_autumn", "fairy_wings_monarch", "goblin_ears_redcap", "goblin_sack_redcap", "bombadil_cap", "goblin_ears", "goblin_sack"}) {
             String seen = foundry.mc.WornDisplays.clientView(viewer, new ItemStack(item("kingdoms:" + id)));
             foundry.mc.FoundryMod.LOG.info("client stack for kingdoms:{}: {}", id, seen);
             helper.assertTrue(seen.contains("item_model=kingdoms:" + id), "The client does not get item_model kingdoms:" + id + ": " + seen);
@@ -570,6 +570,35 @@ public final class WornGameTest {
         });
     }
 
+    /** Every skin, against the race it dresses: its whole set or the race's whole set, never a mix, and only with the node. */
+    @GameTest(maxTicks = 60)
+    public void everySkinReplacesItsRaceSetAndTheTwoNeverDrawTogether(GameTestHelper helper) {
+        var worn = foundry.core.WornPlacement.defaults();
+        var checks = new java.util.ArrayList<Runnable>();
+        for (var skin : worn.skins().entrySet()) {
+            var race = worn.races().entrySet().stream()
+                    .filter(r -> skin.getValue().containsKey(r.getValue().get(0).item())).findFirst().orElseThrow().getKey();
+            var own = new java.util.HashSet<>(skin.getValue().keySet());
+            var skinned = new java.util.HashSet<>(skin.getValue().values());
+            ServerPlayer with = player(helper, race);
+            ServerPlayer without = player(helper, race);
+            TestPerms.grant(with, skin.getKey());
+            helper.onEachTick(() -> {
+                var now = foundry.mc.WornDisplays.itemsShownFor(with.getUUID());
+                helper.assertTrue(now.stream().noneMatch(own::contains) || now.stream().noneMatch(skinned::contains),
+                        skin.getKey() + " drew both sets: " + now);
+            });
+            checks.add(() -> {
+                helper.assertValueEqual(new java.util.HashSet<>(foundry.mc.WornDisplays.itemsShownFor(with.getUUID())), skinned, skin.getKey());
+                helper.assertValueEqual(new java.util.HashSet<>(foundry.mc.WornDisplays.itemsShownFor(without.getUUID())), own, race + " without the node");
+            });
+        }
+        helper.runAfterDelay(25, () -> {
+            checks.forEach(Runnable::run);
+            helper.succeed();
+        });
+    }
+
     @GameTest(maxTicks = 60)
     public void theMerfolkWearFinsAndDashThroughTheWater(GameTestHelper helper) {
         ServerPlayer mer = player(helper, "race:azurius");
@@ -629,7 +658,7 @@ public final class WornGameTest {
     public void bedrockSkinsKnowEachPlayersLook(GameTestHelper helper) {
         ServerPlayer dwarf = player(helper, "race:azrak");
         ServerPlayer mer = player(helper, "race:azurius");
-        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 6, "The jar's Bedrock looks did not load: "
+        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 9, "The jar's Bedrock looks did not load: "
                 + foundry.mc.BedrockLooks.pieces().keySet());
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(foundry.mc.BedrockLooks.worn(dwarf.getUUID()).equals(java.util.List.of("kingdoms:dwarf_beard")),

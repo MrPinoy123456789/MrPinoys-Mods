@@ -126,7 +126,14 @@ public record WornPlacement(float up, float back, float side, float scale, boole
      */
     public static Map<String, Map<String, String>> defaultSkins() {
         return Map.of("skin:merfolk_dusk", Map.of("kingdoms:merfolk_fins", "kingdoms:merfolk_fins_dusk",
-                "kingdoms:dorsal_fin", "kingdoms:dorsal_fin_dusk"));
+                        "kingdoms:dorsal_fin", "kingdoms:dorsal_fin_dusk"),
+                "skin:dwarf_frost", Map.of("kingdoms:dwarf_beard", "kingdoms:dwarf_beard_frost"),
+                "skin:aurelia_gilded", Map.of("kingdoms:aurelia_banner", "kingdoms:aurelia_banner_gilded"),
+                "skin:fae_autumn", Map.of("kingdoms:antler_circlet", "kingdoms:antler_circlet_autumn",
+                        "kingdoms:fae_wings", "kingdoms:fae_wings_autumn"),
+                "skin:fairy_monarch", Map.of("kingdoms:fairy_wings", "kingdoms:fairy_wings_monarch"),
+                "skin:goblin_redcap", Map.of("kingdoms:goblin_ears", "kingdoms:goblin_ears_redcap",
+                        "kingdoms:goblin_sack", "kingdoms:goblin_sack_redcap"));
     }
 
     /** The same placement as {@link Table#find} against the built in defaults. */

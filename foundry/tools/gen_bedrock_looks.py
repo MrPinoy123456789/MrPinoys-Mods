@@ -30,11 +30,14 @@ OUT = os.path.join(HERE, "..", "src", "main", "resources", "foundry", "bedrock")
 # The head looks: item, the bone they hang from. (Back looks follow once the head ones are confirmed on a device.)
 LOOKS = {
     "dwarf_beard": "head",
+    "dwarf_beard_frost": "head",
     "antler_circlet": "head",
+    "antler_circlet_autumn": "head",
     "merfolk_fins": "head",
     "merfolk_fins_dusk": "head",
     "bombadil_cap": "head",
     "goblin_ears": "head",
+    "goblin_ears_redcap": "head",
 }
 UNIT = 1.6              # head item model units per skin pixel
 HEAD_BASE = (8.0, 1.6, 8.0)   # the model point that is the bottom centre of the head (Bedrock 0, 24, 0)

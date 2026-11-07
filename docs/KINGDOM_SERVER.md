@@ -443,8 +443,21 @@ their race at a glance, and the race traits come with the race:
   player keeps their race node, weapons and traits; the skin sits where the look sits. A player of another race with the
   node sees no change. LuckPerms names the node with a dot, so give it with `lp user Name permission set skin.merfolk_dusk`
   and take it with `lp user Name permission unset skin.merfolk_dusk`. No restart: the look changes within moments.
-  Bedrock players get the ears in their skin but no dorsal fin, dusk or blue. Race skins sold for Valor can grant the
+  Bedrock players get the ears in their skin but no dorsal fin, dusk or blue. Race skins sold for Valor grant the
   same kind of node.
+- The race skins (2026-11-06): one per race, drawn by `foundry/tools/gen_race_skins.py` as recolours of the race's own
+  finished textures, so every shape is the same to the texel. They change no trait, weapon or stat.
+
+  | Skin | Race | LuckPerms node | Colours | Parts | Bedrock shows |
+  |---|---|---|---|---|---|
+  | Dusk | Azurius | `skin.merfolk_dusk` | `#615880`, `#8F1D2B` | fin ears, dorsal fin | ears; no back fin |
+  | Frostbeard | Azrak | `skin.dwarf_frost` | `#B8CFDD`, `#3D5A80` | beard | the whole skin |
+  | Gilded Oath | Aurelia | `skin.aurelia_gilded` | `#7A1420`, `#D4A93A` | back banner | nothing |
+  | Autumn Court | Faeloria | `skin.fae_autumn` | `#A8481E`, `#E8B13A` | circlet, wings | circlet; no wings |
+  | Monarch | Everdelle | `skin.fairy_monarch` | `#F2600A`, `#1C1410` | wings | nothing |
+  | Redcap | Goblins | `skin.goblin_redcap` | `#9C2F25`, `#D9CBA6` | ears, sack | ears; no sack |
+
+  Back looks are item displays, which Geyser cannot draw, and the Bedrock skin only carries head looks.
 - The looks are drawn by Foundry from the race node (`races` in `config/foundry/worn_displays.json`: node, then one look
   or an array of looks, each with item, slot, glide, flap, and `double_jump` and `swim_dash` as cooldowns in ticks). Always on, no toggle; `/trinketview` only decides whether you see your own (the antlers are always on your own
   head, as a helmet item).

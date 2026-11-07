@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:fae_wings_autumn",
+  "display_name": "Autumn Wings",
+  "lore": [
+    "Leaf wings the colour of the turning year.",
+    "A skin: it changes the look and nothing else."
+  ],
+  "base_item": "minecraft:green_dye",
+  "texture": "kingdoms:item/fae_wings_autumn",
+  "worn_model": "kingdoms:item/worn/fae_wings_autumn",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

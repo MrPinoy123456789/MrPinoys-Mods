@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:aurelia_banner_gilded",
+  "display_name": "Gilded Oath Banner",
+  "lore": [
+    "The crowned skull of Aurelia, in crimson and gold.",
+    "A skin: it changes the look and nothing else."
+  ],
+  "base_item": "minecraft:red_banner",
+  "texture": "kingdoms:item/aurelia_banner_gilded",
+  "worn_model": "kingdoms:item/worn/aurelia_banner_gilded",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}
