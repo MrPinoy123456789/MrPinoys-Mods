@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
@@ -17,17 +18,25 @@ import net.minecraft.resources.Identifier;
 /** The Charter book and the founding Nexus: one register call from {@code CharterMod}. */
 public final class BookMod {
 
+    private static final int FIRST_JOIN_TICKS = 20;
+
     private BookMod() {
     }
 
     /**
-     * A joining player keeps one Charter book at most; nobody is handed one. A player with no book gets one from a
-     * terminal (a lectern) or the menu's "Get a new Charter book" button ({@link #giveNew}).
+     * A joining player keeps one Charter book at most. A brand new player is handed one; after that a player with no
+     * book gets one from a terminal (a lectern) or the menu's "Get a new Charter book" button ({@link #giveNew}).
      */
     public static void onJoin(ServerPlayer player) {
         if (!CharterServer.running()) return;
         removeExtras(player);
+        if (isFirstJoin(player) && !carriesBook(player)) giveBook(player, CharterBook.create(player.getUUID()));
         AdminBook.ensure(player);
+    }
+
+    /** New means under a second played: vanilla's own stat, so nothing extra is stored and old players never qualify. */
+    private static boolean isFirstJoin(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) < FIRST_JOIN_TICKS;
     }
 
     /** True when the player carries a Charter book anywhere on them. */
