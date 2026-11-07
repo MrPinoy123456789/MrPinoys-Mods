@@ -210,6 +210,40 @@ public final class HollowOfferingGameTest {
         helper.succeed();
     }
 
+    /** The command's whole body: a real slot, a real build, and a close that gives the slot back. */
+    @GameTest(maxTicks = 100)
+    public void anOperatorOpensAndClosesOne(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        WildDungeons.loadFrom(server);
+        WildState state = new WildState();
+        String id = "w1";
+        WildStore.setForTesting(state);
+        WildMode.setActiveForTesting(true);
+        WildReset.setDungeonForTesting(id, level);
+        InstanceTeardown.levelForTesting = level;
+        try {
+            WildState.Lodestone opened = HollowRun.openForAdmin(server, level, state, WildDungeons.hollow(),
+                    WildLodestones.dimensionKey(level), new BlockPos(5, 70, 5), 6);
+            helper.assertTrue(opened != null && id.equals(opened.id), "it opens");
+            helper.assertTrue(opened.adminOnly && opened.phase == WildState.Phase.IN_PROGRESS, "admin only, and in progress");
+            int slot = opened.hollowSlot;
+            InstanceRecord record = WildRun.liveRecord(id);
+            helper.assertTrue(slot >= 0 && HollowRun.isSaved(slot) && record != null && record.hollow != null, "a real Hollow");
+            helper.assertTrue(state.inTheWorld().isEmpty(), "and nothing in the world's stock");
+            WildCollapse.collapse(server, opened);
+            InstanceTeardown.drainClears(server);
+            helper.assertTrue(state.get(id) == null && WildRun.liveRecord(id) == null, "closed");
+            helper.assertTrue(!InstanceRegistry.usedSlots.contains(slot), "and its slot is free");
+        } finally {
+            InstanceTeardown.levelForTesting = null;
+            WildReset.setDungeonForTesting(id, null);
+            WildStore.setForTesting(null);
+            WildMode.setActiveForTesting(null);
+        }
+        helper.succeed();
+    }
+
     /** Closing one takes the cave and writes nothing at the spot: no ruin, no rubble, no block. */
     @GameTest(maxTicks = 100)
     public void closingAnAdminHollowLeavesNothing(GameTestHelper helper) {
