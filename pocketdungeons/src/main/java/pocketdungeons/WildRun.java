@@ -396,7 +396,8 @@ final class WildRun {
      */
     static void sweepStrays(ServerLevel level, InstanceRecord record) {
         List<BlockPos> cells = record.layout.geometry().cellOrigins();
-        java.util.function.Predicate<Vec3> inside = pos -> inCell(cells, pos);
+        java.util.function.Predicate<Vec3> inside = record.hollow != null ? record.hollow::inCave
+                : pos -> inCell(cells, pos);
         TrialContent.releaseStrays(level, record.layout.trialSpawners(), inside);
         net.minecraft.world.phys.AABB over = record.layout.bounds().expandTowards(0.0, 96.0, 0.0);
         for (net.minecraft.world.entity.Mob mob : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, over,

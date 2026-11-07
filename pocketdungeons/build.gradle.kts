@@ -534,7 +534,8 @@ for ((taskName, testClass) in mapOf(
     // Wild loot: war supplies only, a wild twin for every table a wild floor resolves (owner, 2026-11-02).
     "wildLootTest" to "WildLootTest",
     "wildHeldTest" to "WildHeldTest",
-    "wildHoardTest" to "WildHoardTest"
+    "wildHoardTest" to "WildHoardTest",
+    "hollowGeneratorTest" to "HollowGeneratorTest"
 )) {
     tasks.register<JavaExec>(taskName) {
         group = "verification"
@@ -548,6 +549,7 @@ tasks.test {
     dependsOn("wildLootTest")
     dependsOn("wildHeldTest")
     dependsOn("wildHoardTest")
+    dependsOn("hollowGeneratorTest")
     dependsOn("dungeonThemeMetaTest")
     dependsOn("keystoneOfferTest")
     dependsOn("adventureGraphTest")

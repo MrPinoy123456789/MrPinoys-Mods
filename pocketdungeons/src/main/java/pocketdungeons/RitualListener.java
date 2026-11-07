@@ -382,6 +382,11 @@ final class RitualListener {
     private static InteractionResult dungeonShellPlacementMask(ServerPlayer serverPlayer,
                                                                InteractionHand hand, BlockPos placementPos) {
         BlockPos dungeonPlacementOrigin = Instances.dungeonCellOriginAt(placementPos);
+        InstanceRecord hollowRecord = dungeonPlacementOrigin == null ? null : Instances.dungeonRecordAt(placementPos);
+        if (hollowRecord != null && hollowRecord.hollow != null) {
+            return isPlacementSource(serverPlayer.getItemInHand(hand)) && !hollowRecord.hollow.mayPlace(placementPos)
+                    ? InteractionResult.FAIL : null;
+        }
         if (dungeonPlacementOrigin != null
                 && isPlacementSource(serverPlayer.getItemInHand(hand))
                 && RoomProtection.isShell(placementPos, dungeonPlacementOrigin)) {

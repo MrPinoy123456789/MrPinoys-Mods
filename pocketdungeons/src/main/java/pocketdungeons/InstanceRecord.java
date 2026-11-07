@@ -242,6 +242,9 @@ final class InstanceRecord {
      * here outlives the instance, so anything that stamps a cell must leave it
      * reachable from one of these fields.
      */
+    /** The carved cave this record stands in, or {@code null} for rooms. SPIKE: only gametests set it. */
+    HollowPlace hollow;
+
     Set<BlockPos> liveCells() {
         Set<BlockPos> cells = new LinkedHashSet<>();
         addIfPresent(cells, roomCellOrigin);

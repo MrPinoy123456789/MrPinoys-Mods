@@ -77,6 +77,7 @@
       "pocketdungeons.WildLodestoneGameTest",
       "pocketdungeons.WildRunGameTest",
       "pocketdungeons.WildClearGameTest",
+      "pocketdungeons.HollowSpikeGameTest",
       "pocketdungeons.SeamGameTest",
       "pocketdungeons.DeepslatePhasesGameTest",
       "pocketdungeons.HauntFloorGameTest",

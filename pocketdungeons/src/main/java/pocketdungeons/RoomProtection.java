@@ -206,6 +206,18 @@ final class RoomProtection {
         return "Iron door. No tool opens it: use its lever, or any redstone (a button, plate or torch).";
     }
 
+    /** The break rule inside a Hollow: rock refuses, and a Seal or a placed block needs the right tool. */
+    static boolean hollowMayBreak(HollowPlace hollow, Player player, BlockPos pos, BlockState state) {
+        if (!hollow.mayTry(pos)) {
+            return false;
+        }
+        BreakRule.Verdict verdict = verdict(player, pos, state);
+        if (verdict.allowed()) {
+            DungeonTools.forgetPlayerPlacement(pos);
+        }
+        return verdict.allowed();
+    }
+
     private static boolean beforeBlockBreak(Level level, Player player, BlockPos pos,
                                              BlockState state, BlockEntity blockEntity) {
         // M43.4: one roomRecordAt scan instead of the three separate
@@ -223,6 +235,11 @@ final class RoomProtection {
             BlockPos dungeonCellOrigin = Instances.dungeonCellOriginAt(pos);
             if (dungeonCellOrigin == null) {
                 return true;
+            }
+            // A Hollow has no cell shell: rock refuses everyone, and only a Seal or a placed block goes to the tool rule.
+            InstanceRecord hollowRecord = Instances.dungeonRecordAt(pos);
+            if (hollowRecord != null && hollowRecord.hollow != null && !player.isCreative()) {
+                return hollowMayBreak(hollowRecord.hollow, player, pos, state);
             }
             if (!isShell(pos, dungeonCellOrigin)) {
                 // M48: "right tool for the job." A block inside a dungeon cell

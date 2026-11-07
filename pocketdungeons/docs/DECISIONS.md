@@ -1605,9 +1605,10 @@ sizing prototype and a read of the wild code. The prototype had no gates, ore or
 18. **A pickaxe never opens the void.** Seals and veins sit between chambers, never on the outer skin.
 19. **Hazards fill the tunnels.** Flooded dips sit level, so the water never flows, and dark galleries need no answer to pass.
 
-**How it joins the code.** The Hollow poses as stacked chunk cells: `PlanGeometry` gets its 5 by 5 chunks on 6 stories, so
-bounds, force loading and most lookups work unchanged, instead of a new layout type that would touch all 26 files reading
-`layout.geometry()`. A new `HollowShape`, rebuilt from the seed, answers where a cell's rules are wrong:
+**How it joins the code.** The Hollow poses as chunk cells: `PlanGeometry` gets one cell per chunk column on a single story,
+with `storyFloorOffset` reaching down the 48 blocks. A column of one cell ignores height, so bounds, force loading and most
+lookups work unchanged, instead of a new layout type that would touch all 26 files reading `layout.geometry()`. A new
+`HollowShape`, rebuilt from the seed, answers where a cell's rules are wrong:
 
 | Place | Today | For a Hollow |
 |---|---|---|
@@ -1616,17 +1617,44 @@ bounds, force loading and most lookups work unchanged, instead of a new layout t
 | `WildClear.clear` | Pays at `terminal()` | Pays at the Heart |
 | `placeArrivalExit` | Finds a wall in the entrance cell | Set by the generator |
 | `RunLifecycle.padRefusal` | 75% of spawners | The Heart's spawners |
-| `InstanceTeardown.clearCells` | Cell by cell | Unchanged, then a check that nothing is left |
+| `InstanceTeardown.clearCells` | Cell by cell, to a fixed depth | Clears from the shape, because cells do not reach the bottom |
+| `RitualListener` placement | Refuses a cell's shell lines | Open cave only |
 
-Open until the spike: how much of the `DungeonPlan` that `Instances.startWildFloor` expects a Hollow can skip, and whether
-generation needs its own thread, since the prototype visits 300,000 cells per seed.
+### Spike result (2026-11-06): go
+
+On `feature/hollow-spike`. `HollowGenerator` carves a Braid, `HollowWalk` proves it, and `HollowStamper` stands it up. No
+offering builds one, and nothing outside the gametests sets `InstanceRecord.hollow`.
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Does a Braid fit? | Yes | 300 of 300 seeds gave a proved cave, in 2.6 tries on average and 14 at worst |
+| Can every seed be walked and answered? | Yes | Empty handed stops at the first gate; each way opens to its own answer with the other way shut; every chamber and pit walks to an Exit |
+| Is it the same from its seed? | Yes | Same bytes twice, which is what restart survival rests on |
+| Stamp cost? | About 22,000 writes in 17 to 21 ms, warm | The same run's room dungeons took 53 to 122 ms warm for a whole start; a whole Hollow start took 21 to 66 ms |
+| Generation? | 23 to 79 ms on the server thread | Short enough to ship without a thread of its own; a thread is still kinder |
+| Do mobs walk it? | Yes | A vanilla zombie walked from an arrival to the Gallery, and from the Hall to a pocket, in about 230 ticks |
+| Do blocks and buckets work inside? | Yes | 889 of 889 placements passed the real callback, across cell lines; the rock skin refuses; a bucket pours |
+| Does the break rule hold? | Yes | Rock refuses a netherite pick, obsidian takes it, a shovel does not |
+| Does it start through the real wild path? | Yes | `startWildFloor` took a plan with no rooms; a player deep in the cave was adopted; the watch tick ran; a low mob survived the stray sweep; the clear gate saw the Heart's spawners |
+| Do race powers work in the dungeon dimension? | No limit in the code | Charter's passives and Foundry's flight never test a dimension. Not played; gametests do not load those mods |
+
+What the spike changed: a gate must sit in the rock between chambers, not in the middle of a link; tunnels are planned apart;
+lava stops short of a slope, which it ran down in the first run; and teardown clears from the shape, which corrects the
+table this spike replaced. Cliffs fit only 6% of ways, because they need a long drop first.
+
+Not proved, and owed in phase 2: the Heart clear and its rewards (`WildClear.clear` still reads `terminal()` and a cell
+direction); entry through `WildRun.enter`; teardown through `InstanceTeardown.purge`; restart adoption itself; skeleton
+ledges, hazards, the barred window and veins, none of which exist yet; Exit blocks standing clear of ramps; and whether a
+sprint jump clears a diagonal lava span, since the proof jumps four blocks along an axis. The timings are from a test world
+with no lighting blocks, spawner content or ore, and the break rule was called directly because the mock player counts as
+creative. The Braid is one layout turned and jittered, so whether seeds feel different is a question for play.
 
 ### Build order
 
 | Phase | Scope | Owed before the next |
 |---|---|---|
 | 0 | Audit tasks 13 and 14 (no stutter, no erased builds, no lost gear, a dungeon players can see) and a clear count. Check first that the master session has not assigned them elsewhere. Held Ground and Valor for clears are built | wild can be found and measured; an outpost planted over a lodestone works |
-| 1 | Spike: the Java generator, the walk proof with each gate's answers, stamp time, mob pathing, race powers in the dungeon dimension, whether placing blocks and buckets works everywhere inside | go or no-go |
+| 1 | Spike: the Java generator, the walk proof with each gate's answers, stamp time, mob pathing, race powers in the dungeon dimension, whether placing blocks and buckets works everywhere inside | Done: go |
 | 2 | One Hollow offering with its protection, Exit blocks, gates, the Heart clear and restart survival | one live clear, including a trip home |
 | 3 | Themes, set pieces, the map; the Well as a second recipe if wanted | |
 | Any time | Stamping spread over ticks, for today's dungeons. It no longer blocks the Hollow | a first entry with no freeze |
