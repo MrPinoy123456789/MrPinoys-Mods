@@ -1,7 +1,7 @@
 package charter.mc.mixin;
 
 import charter.mc.land.Protection;
-import charter.mc.land.SpawnRules;
+import charter.mc.land.Hazards;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -20,7 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Mixin 5: lava. Its random tick lights fires nearby and has no event. Lava cannot
- * set a fire inside protected land of another owner. The water-meets-lava stone
+ * set a fire inside protected land of another owner, nor on any claim while
+ * {@code fireInKingdoms} is off. The water-meets-lava stone
  * made in {@code spreadTo} is held to the same border.
  */
 @Mixin(LavaFluid.class)
@@ -30,7 +31,7 @@ public abstract class LavaFluidMixin {
             target = "Lnet/minecraft/server/level/ServerLevel;setBlockAndUpdate(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z"))
     private boolean charter$guardIgnition(ServerLevel level, BlockPos target, BlockState state,
                                           Operation<Boolean> original, @Local(argsOnly = true) BlockPos lava) {
-        if (Protection.crossesIntoGuarded(level, lava, target) || SpawnRules.refusesFire(level, target)) return false;
+        if (!Hazards.fireMayReach(level, lava, target)) return false;
         return original.call(level, target, state);
     }
 

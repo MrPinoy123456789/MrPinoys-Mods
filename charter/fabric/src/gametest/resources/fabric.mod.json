@@ -22,6 +22,7 @@
       "charter.gametest.AffiliationGameTest",
       "charter.gametest.LandProtectionGameTest",
       "charter.gametest.LandHazardsGameTest",
+      "charter.gametest.FireGuardGameTest",
       "charter.gametest.GranaryGameTest",
       "charter.gametest.JusticeGameTest",
       "charter.gametest.ChronicleGameTest",

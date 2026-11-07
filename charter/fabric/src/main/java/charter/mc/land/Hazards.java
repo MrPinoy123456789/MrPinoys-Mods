@@ -51,6 +51,79 @@ public final class Hazards {
         return kept;
     }
 
+    /** Whether {@code fireInKingdoms} is off, so no fire spreads to or burns a block on any claim. */
+    private static boolean claimsFireproof() {
+        return charter.mc.CharterServer.running() && !charter.mc.CharterServer.runtime().knobs.fireInKingdoms;
+    }
+
+    /**
+     * Whether a fire at {@code fire} (or lava there) may set alight or burn the block at {@code target}. Never into the
+     * spawn, never across a border into another owner's protected land, and never onto any claim while {@code
+     * fireInKingdoms} is off, whoever lit the fire. A fire's own block is never refused by the claim rule: it ages in
+     * place and must reach the age at which it goes out. A null {@code fire} (a burn-out with no known fire) is judged by
+     * the spawn and the knob only.
+     */
+    public static boolean fireMayReach(Level level, BlockPos fire, BlockPos target) {
+        if (SpawnRules.refusesFire(level, target)) return false;
+        if (fire != null && Protection.crossesIntoGuarded(level, fire, target)) return false;
+        if (fire != null && fire.equals(target)) return true;
+        return !(claimsFireproof() && Protection.claimed(level, target));
+    }
+
+    /**
+     * The player behind something that sets a fire or touches a block from afar: the player themself, a projectile's
+     * owner (an arrow, a trident, a fireball), or the player whose Channeling trident called a lightning bolt. Null when
+     * no player is behind it: a dispenser's fire charge, a blaze's fireball, natural lightning, a modded bow's summoned
+     * fireball.
+     */
+    public static Player playerBehind(Entity igniter) {
+        if (igniter instanceof Player player) return player;
+        if (igniter instanceof net.minecraft.world.entity.LightningBolt bolt) return bolt.getCause();
+        if (igniter instanceof TraceableEntity traced && traced.getOwner() instanceof Player player) return player;
+        return null;
+    }
+
+    /**
+     * Whether this igniter may set a new fire at {@code target}: flint and steel, a fire charge, a small fireball landing,
+     * a lightning bolt. A player (or the player behind it) must be allowed to act there, so a member lights their own
+     * land and an attacker the outpost their war names. With no player behind it, nothing is lit on protected land or in
+     * the spawn. Refusals on protected land are logged.
+     */
+    public static boolean mayIgnite(Level level, BlockPos target, Entity igniter) {
+        if (!charter.mc.CharterServer.running()) return true;
+        Player player = playerBehind(igniter);
+        if (player != null) {
+            if (Protection.mayAct(player, level, target)) return true;
+            if (Protection.guarded(level, target)) logIgnition(player.getName().getString() + " (" + player.getUUID() + ")", igniter, level, target);
+            return false;
+        }
+        if (SpawnRules.refusesFire(level, target)) return false;
+        if (!Protection.guarded(level, target)) return true;
+        logIgnition("no player", igniter, level, target);
+        return false;
+    }
+
+    /**
+     * Whether a projectile may change a block on protected land from afar: a flaming arrow lighting TNT, a campfire or a
+     * candle, an arrow breaking a pot or a chorus flower. Only when the player behind it may act there; an ownerless or
+     * mob's projectile may not. Elsewhere the game's own rule stands.
+     */
+    public static boolean projectileMayTouch(Level level, BlockPos pos, Entity projectile) {
+        if (!charter.mc.CharterServer.running() || !Protection.guarded(level, pos)) return true;
+        Player player = playerBehind(projectile);
+        return player != null && Protection.mayAct(player, level, pos);
+    }
+
+    private static void logIgnition(String who, Entity igniter, Level level, BlockPos pos) {
+        String how = igniter == null || igniter instanceof Player ? "" : " with " + igniter.getType().getDescriptionId();
+        String key = "fire|" + who + "|" + Protection.dimension(level) + "|" + (pos.getX() >> 4) + "," + (pos.getZ() >> 4);
+        int heldBack = REFUSALS.admit(key, System.currentTimeMillis());
+        if (heldBack < 0) return;
+        charter.mc.CharterMod.LOG.warn("Land protection refused fire from " + who + how + " at " + pos.getX() + "," + pos.getY()
+                + "," + pos.getZ() + " in " + Protection.dimension(level)
+                + (heldBack > 0 ? " (" + heldBack + " more held back here in the last minute)" : ""));
+    }
+
     /** Whether a piston may move: nothing it pushes, destroys or pushes into may sit in another owner's protected land. */
     public static boolean pistonMayMove(Level level, BlockPos piston, Direction facing, boolean extending) {
         PistonStructureResolver resolver = new PistonStructureResolver(level, piston, facing, extending);

@@ -280,6 +280,15 @@ public final class Knobs {
      * unchanged, and so is the damage an explosion does to entities.
      */
     public boolean explosionsInKingdoms = false;
+    /**
+     * Whether fire may spread and burn blocks on claimed land: keeps, outposts and every other claim, whether or not the
+     * claim is protected at the time and whoever lit the fire. Off: a fire on a claim burns where it stands and goes out;
+     * it lights no block beside it and eats none, the owner's own fire included. Campfires, a fireplace on netherrack and a
+     * member's flint and steel still work. On: fire spreads inside one owner's land as it does in the wild, never across a
+     * border into another owner's. Either way only a member (or an attacker at the outpost a war names) can set fire on
+     * protected land; fireballs, lightning and flaming arrows with no permitted player behind them light nothing there.
+     */
+    public boolean fireInKingdoms = false;
 
     // ---- the spawn: an admin kingdom's land ----
     /** Master switch for {@link #spawnRules}. Off: an admin kingdom's land is protected like any other kingdom's. */
