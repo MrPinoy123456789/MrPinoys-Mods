@@ -23,6 +23,7 @@ public final class CoreSuite {
         charter.org.JoinRequestTest.run();
         charter.org.MercenaryTest.run();
         charter.org.AddMemberTest.run();
+        charter.contract.AdminExecuteTest.run();
         charter.org.RankTest.run();
         charter.org.SeatTitleTest.run();
         charter.land.MoveKeepTest.run();

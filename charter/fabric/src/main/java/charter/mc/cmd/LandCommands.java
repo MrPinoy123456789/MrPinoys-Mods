@@ -113,6 +113,25 @@ public final class LandCommands {
                                         .then(Commands.argument("player", StringArgumentType.string())
                                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
                                                 .executes(LandCommands::addMember))))
+                        .then(Commands.literal("joins")
+                                .executes(ctx -> listJoins(ctx, null, null, charter.mc.JoinLog.SHOWN))
+                                .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
+                                        .executes(ctx -> {
+                                            String name = StringArgumentType.getString(ctx, "faction");
+                                            var found = Resolve.faction(rt(), name);
+                                            if (found.isEmpty()) return fail(ctx, Text.get("land.admin.no_faction", "name", name));
+                                            return listJoins(ctx, found.get().id, null, charter.mc.JoinLog.SHOWN);
+                                        })))
+                        .then(Commands.literal("howjoined")
+                                .then(Commands.argument("player", StringArgumentType.string())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                        .executes(ctx -> {
+                                            var target = Resolve.player(ctx, rt());
+                                            if (target.isEmpty()) {
+                                                return fail(ctx, Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player")));
+                                            }
+                                            return listJoins(ctx, null, target.get().id(), Integer.MAX_VALUE);
+                                        })))
                         .then(Commands.literal("leader")
                                 .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
                                         .then(Commands.argument("player", StringArgumentType.string())
@@ -468,6 +487,19 @@ public final class LandCommands {
                 rt.state.coresOf(found.get().id).stream().filter(charter.land.Core::isKeep).findFirst().orElseThrow().id,
                 charter.mc.land.Fixtures.Kind.NEXUS);
         return ok(ctx, Text.get("nexus_move.admin_done", "name", found.get().name(), "x", nexus.x(), "y", nexus.y(), "z", nexus.z()));
+    }
+
+    /** {@code faction joins} and {@code faction howjoined}: how players got in, newest first. */
+    private static int listJoins(CommandContext<CommandSourceStack> ctx, charter.id.OrgId org, PlayerId player, int limit) {
+        CharterRuntime rt = rt();
+        var joins = charter.mc.JoinLog.recent(rt.state.history, rt.describe, org, player, limit);
+        if (joins.isEmpty()) {
+            ctx.getSource().sendSystemMessage(Chat.line(Text.get("join_log.none")));
+            return 1;
+        }
+        ctx.getSource().sendSystemMessage(Chat.header(Text.get("join_log.header")));
+        for (var join : joins) ctx.getSource().sendSystemMessage(Chat.line(charter.mc.JoinLog.line(join, rt.describe)));
+        return 1;
     }
 
     /** {@code faction add "<faction>" <player>}: the player joins the kingdom as an ordinary member. */

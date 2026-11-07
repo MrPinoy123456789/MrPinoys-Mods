@@ -23,6 +23,10 @@ public final class PlayerRecord {
     public boolean noRace;
     /** Wall time until which a Lord's mute holds; 0 or in the past means not muted. */
     public long mutedUntil;
+    /** When an operator's execution stops holding this player frozen; 0 when it is not. */
+    public long executedUntil;
+    /** When an operator's timed builder ends; 0 when they have none. */
+    public long builderUntil;
     /** Wall time until which a Lord's suspension holds; 0 or in the past means not suspended. */
     public long suspendedUntil;
     /** The kingdom whose land a suspended player is kept out of; null when not suspended. */

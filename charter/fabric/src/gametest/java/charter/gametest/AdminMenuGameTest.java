@@ -69,7 +69,7 @@ public final class AdminMenuGameTest {
             BookDialogs.LAST.remove(op.getUUID());
             kit.server.getCommands().performPrefixedCommand(op.createCommandSourceStack(), "charter admin");
             helper.assertTrue(title(helper, op).equals(Text.get("admin.menu.title")), "/charter admin did not open the admin menu");
-            for (String key : List.of("admin.menu.button.kingdoms", "admin.menu.button.create", "admin.menu.button.sites",
+            for (String key : List.of("admin.menu.button.kingdoms", "admin.menu.button.world", "admin.menu.button.players",
                     "admin.menu.button.tools")) {
                 helper.assertTrue(hasButton(op, Text.get(key)), "The home page has no [" + Text.get(key) + "] button");
             }
@@ -119,6 +119,7 @@ public final class AdminMenuGameTest {
             helper.assertTrue(title(helper, op).equals(name), "The kingdom page did not open");
 
             // The claim bonus form: a good value is applied through the real command.
+            press(helper, op, Text.get("admin.kingdom.button.settings"));
             press(helper, op, Text.get("admin.kingdom.button.bonus"));
             helper.assertTrue(shown(helper, op, "the bonus form").inputs().size() == 1, "The bonus form should have one input");
             submit(helper, op, Text.get("admin.bonus.button"), "=7");
@@ -127,16 +128,22 @@ public final class AdminMenuGameTest {
             helper.assertTrue(body(op).contains("7"), "The page does not show what the command said: " + body(op));
 
             // Nonsense and the wrong number of values are refused without a change.
+            press(helper, op, Text.get("admin.kingdom.button.settings"));
             press(helper, op, Text.get("admin.kingdom.button.bonus"));
             submit(helper, op, Text.get("admin.bonus.button"), "=abc");
             helper.assertTrue(org.claimBonus == 7, "A word set the bonus");
             helper.assertTrue(body(op).contains(Text.get("admin.bonus.bad")), "A bad bonus was not explained: " + body(op));
+            press(helper, op, Text.get("admin.kingdom.button.settings"));
             press(helper, op, Text.get("admin.kingdom.button.bonus"));
             submit(helper, op, Text.get("admin.bonus.button"), "=1 | 2");
             helper.assertTrue(org.claimBonus == 7, "A form with the wrong number of values changed the bonus");
 
             // The admin flag flips, and the button says so.
             helper.assertTrue(!org.adminKingdom, "The setup kingdom is already an admin kingdom");
+            AdminPages.open(op);
+            press(helper, op, Text.get("admin.menu.button.kingdoms"));
+            press(helper, op, name);
+            press(helper, op, Text.get("admin.kingdom.button.settings"));
             press(helper, op, Text.get("admin.kingdom.button.make_admin"));
             helper.assertTrue(org.adminKingdom, "The button did not make the kingdom an admin kingdom");
             helper.assertTrue(hasButton(op, Text.get("admin.kingdom.button.make_ordinary")), "The page did not offer to undo it");
@@ -178,12 +185,14 @@ public final class AdminMenuGameTest {
 
             // The sites page opens and offers its buttons.
             AdminPages.open(op);
+            press(helper, op, Text.get("admin.menu.button.world"));
             press(helper, op, Text.get("admin.menu.button.sites"));
             helper.assertTrue(title(helper, op).equals(Text.get("admin.sites.title")), "The sites page did not open");
             helper.assertTrue(hasButton(op, Text.get("admin.sites.button.respawn")), "The sites page has no respawn button");
 
             // The new kingdom form starts at the operator's position and refuses a blank name.
             AdminPages.open(op);
+            press(helper, op, Text.get("admin.menu.button.kingdoms"));
             press(helper, op, Text.get("admin.menu.button.create"));
             helper.assertTrue(shown(helper, op, "the create form").inputs().size() == 4, "The create form should have four inputs");
             int before = kit.rt.state.orgs().size();

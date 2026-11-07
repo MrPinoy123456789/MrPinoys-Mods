@@ -189,7 +189,7 @@ public final class LordModerationGameTest {
             kit.server.getPlayerList().op(op.nameAndId(), java.util.Optional.of(
                     net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER), java.util.Optional.empty());
             try {
-                AdminPages.playerPage(op, ann.getUUID());
+                AdminPages.playerJustice(op, ann.getUUID(), null);
                 List<String> labels = BookDialogs.LAST.get(op.getUUID()).buttons().stream().map(BookButton::label).toList();
                 helper.assertTrue(labels.contains(Text.get("admin.player.button.ledger_revoke")), "No take back button: " + labels);
             } finally {

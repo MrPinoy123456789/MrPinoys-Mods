@@ -64,7 +64,7 @@ public final class Chat {
     }
 
     /** The player's sentence for a refusal: the server's text for its key, else core's own. */
-    static String reason(Reason reason) {
+    public static String reason(Reason reason) {
         String key = "reason." + reason.key();
         return Text.has(key) ? Text.get(key) : reason.text();
     }
