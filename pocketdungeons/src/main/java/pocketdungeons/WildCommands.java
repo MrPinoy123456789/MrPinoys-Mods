@@ -73,6 +73,10 @@ final class WildCommands {
         if (offering == null) {
             return fail(source, "No wild dungeon offering fits. Loaded: " + WildDungeons.all().size() + ".");
         }
+        String refused = refusePlacing(offering);
+        if (refused != null) {
+            return fail(source, refused);
+        }
         int lodestoneLevel = levelOverride > 0 ? levelOverride
                 : WildLevel.of(distance, offering.maxLevel());
         long now = WildClock.now();
@@ -86,6 +90,12 @@ final class WildCommands {
         source.sendSuccess(() -> Component.literal("Placed " + lodestone.id + " (" + offering.name() + ", level "
                 + lodestoneLevel + ") at " + pos.toShortString()), true);
         return 1;
+    }
+
+    /** A placed lodestone stands open to every player, so a Hollow may only be one while {@code wildHollows} is on. */
+    static String refusePlacing(WildDungeons.Offering offering) {
+        return WildDungeons.HOLLOW.equals(offering.type()) && !PocketDungeonsConfig.wildHollows()
+                ? "Hollows stay off lodestones. Use /dungeon admin hollow open." : null;
     }
 
     private static int list(CommandSourceStack source) {
@@ -111,6 +121,9 @@ final class WildCommands {
                     .append(l.phase);
             if (l.phase == WildState.Phase.CLEARED) {
                 line.append(" resets in ").append(WildText.duration(l.resetAt - now));
+            }
+            if (l.adminOnly) {
+                line.append(" admin only");
             }
             if (l.heldBy != null) {
                 line.append(" held by ").append(l.heldBy);
@@ -152,6 +165,9 @@ final class WildCommands {
         WildState.Lodestone l = state == null ? null : state.get(id);
         if (l == null) {
             return fail(source, "No wild lodestone " + id + ".");
+        }
+        if (l.adminOnly) {
+            return fail(source, "Use /dungeon admin hollow close " + id + ".");
         }
         if (WildRun.insideCount(id) > 0) {
             return fail(source, id + " has players inside.");

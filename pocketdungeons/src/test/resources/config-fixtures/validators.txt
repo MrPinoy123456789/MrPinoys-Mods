@@ -286,7 +286,7 @@ wildHollows [boolean, default false]
   odd empty array -> false | ERROR pocketdungeons.json field 'wildHollows' is not a valid boolean; using default false
   odd null -> false | ERROR pocketdungeons.json field 'wildHollows' is not a valid boolean; using default false
   odd empty object -> false | ERROR pocketdungeons.json field 'wildHollows' is not a valid boolean; using default false
-wildClearCommand [String, default chartercurrency earn %player% dungeon %level% %run%]
+wildClearCommand [String, default (empty)]
   probes YYYY
   values , ,minecraft:stone,say hi
   rejected (none)
@@ -295,9 +295,21 @@ wildClearCommand [String, default chartercurrency earn %player% dungeon %level% 
   odd string 7 -> 7 | (no warning)
   odd boolean true -> true | (no warning)
   odd number 1.5 -> 1.5 | (no warning)
-  odd empty array -> chartercurrency earn %player% dungeon %level% %run% | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default 'chartercurrency earn %player% dungeon %level% %run%'
-  odd null -> chartercurrency earn %player% dungeon %level% %run% | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default 'chartercurrency earn %player% dungeon %level% %run%'
-  odd empty object -> chartercurrency earn %player% dungeon %level% %run% | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default 'chartercurrency earn %player% dungeon %level% %run%'
+  odd empty array ->  | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default ''
+  odd null ->  | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default ''
+  odd empty object ->  | ERROR pocketdungeons.json field 'wildClearCommand' is not a valid string; using default ''
+wildHeldGround [boolean, default false]
+  probes YY
+  values true,false
+  rejected (none)
+  disturbs (nothing else)
+  odd string abc -> false | (no warning)
+  odd string 7 -> false | (no warning)
+  odd boolean true -> true | (no warning)
+  odd number 1.5 -> false | (no warning)
+  odd empty array -> false | ERROR pocketdungeons.json field 'wildHeldGround' is not a valid boolean; using default false
+  odd null -> false | ERROR pocketdungeons.json field 'wildHeldGround' is not a valid boolean; using default false
+  odd empty object -> false | ERROR pocketdungeons.json field 'wildHeldGround' is not a valid boolean; using default false
 wildBlockedCommands [String, default (empty)]
   probes YYYY
   values , ,minecraft:stone,say hi

@@ -80,7 +80,7 @@ final class WildLodestones {
             return;
         }
         String dimension = dimensionKey(level);
-        for (WildState.Lodestone l : state.all()) {
+        for (WildState.Lodestone l : state.inTheWorld()) {
             if (l.dimension.equals(dimension) && (l.x >> 4) == chunk.getPos().x() && (l.z >> 4) == chunk.getPos().z()) {
                 // Not now: the chunk is still being finished, and asking the level for a block here waits on this very chunk
                 // and hangs the server thread until the watchdog stops the server. The next tick is safe.
@@ -95,7 +95,7 @@ final class WildLodestones {
         if (state == null) {
             return;
         }
-        for (WildState.Lodestone l : state.all()) {
+        for (WildState.Lodestone l : state.inTheWorld()) {
             for (ServerLevel level : server.getAllLevels()) {
                 BlockPos pos = new BlockPos(l.x, l.y, l.z);
                 if (dimensionKey(level).equals(l.dimension) && level.hasChunkAt(pos)) {

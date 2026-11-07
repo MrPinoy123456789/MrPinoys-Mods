@@ -100,6 +100,7 @@ public class WildStateTest {
         a.hollowSlot = 7;
         a.hollowSeed = -123456789012345L;
         a.hollowVersion = 3;
+        a.adminOnly = true;
         a.markInProgress();
 
         Path file = dir.resolve("sub").resolve("lodestones.json");
@@ -115,6 +116,10 @@ public class WildStateTest {
         check("Azrak".equals(a2.heldBy) && a2.heldRemaining == a.heldRemaining, "a hold survives");
         check(a2.hollowSlot == 7 && a2.hollowSeed == -123456789012345L && a2.hollowVersion == 3, "a saved Hollow survives");
         check(b2.hollowSlot == -1, "a lodestone with no Hollow names no slot");
+        check(a2.adminOnly && !b2.adminOnly, "an admin Hollow stays admin only");
+        check(state.toJson().split("adminOnly", -1).length == 2, "a plain lodestone writes no admin field");
+        check(back.inTheWorld().size() == 1 && back.inTheWorld().get(0).id.equals(b.id), "an admin Hollow is not in the world");
+        check(back.atEntrance(a2.dimension, a2.x, a2.y, a2.z) == null, "and has no entrance to click");
         a2.markReady();
         check(a2.hollowSlot == -1, "a reopened lodestone forgets its Hollow");
         a2.hollowSlot = 7;

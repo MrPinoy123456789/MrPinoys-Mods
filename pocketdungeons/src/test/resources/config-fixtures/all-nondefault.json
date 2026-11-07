@@ -24,6 +24,7 @@
   "wildClaimsSource": "minecraft:stone",
   "wildHollows": true,
   "wildClearCommand": "minecraft:stone",
+  "wildHeldGround": true,
   "wildBlockedCommands": "minecraft:stone",
   "playtestJournal": false,
   "omenDangerScalePerOmen": 0.0,

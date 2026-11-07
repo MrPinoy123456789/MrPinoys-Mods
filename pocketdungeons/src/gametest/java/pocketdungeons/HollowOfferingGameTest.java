@@ -1,6 +1,9 @@
 package pocketdungeons;
 
+import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
@@ -10,6 +13,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Set;
 
@@ -134,9 +138,101 @@ public final class HollowOfferingGameTest {
     public void hollowsAreOffUntilSwitchedOn(GameTestHelper helper) {
         WildDungeons.loadFrom(helper.getLevel().getServer());
         helper.assertTrue(!PocketDungeonsConfig.wildHollows(), "the knob defaults off");
+        helper.assertTrue(!PocketDungeonsConfig.wildHeldGround() && PocketDungeonsConfig.wildClearCommand().isEmpty(),
+                "and so do Held Ground and Valor for clears, which ship on their own");
         helper.assertTrue(WildDungeons.byId(OFFERING) != null, "it is loaded, so a saved one still resolves");
         helper.assertTrue(WildDungeons.all().stream().noneMatch(o -> WildDungeons.HOLLOW.equals(o.type())),
                 "and the top up cannot roll it");
+        helper.succeed();
+    }
+
+    /** A lodestone cannot hold a Hollow with the knob off: not by the top up, and not by an operator's place either. */
+    @GameTest
+    public void noLodestoneHoldsAHollow(GameTestHelper helper) {
+        WildDungeons.loadFrom(helper.getLevel().getServer());
+        java.util.Random random = new java.util.Random(7L);
+        for (int roll = 0; roll < 500; roll++) {
+            WildDungeons.Offering rolled = WildDungeons.pick(WildDungeons.all(), 5000.0, random);
+            helper.assertTrue(rolled != null && !WildDungeons.HOLLOW.equals(rolled.type()), "the top up rolled a Hollow");
+        }
+        WildDungeons.Offering hollow = WildDungeons.hollow();
+        helper.assertTrue(hollow != null && OFFERING.equals(hollow.id()), "the admin command still finds the offering");
+        helper.assertTrue(WildCommands.refusePlacing(hollow) != null, "wild place refuses a Hollow");
+        WildDungeons.Offering plain = WildDungeons.all().get(0);
+        helper.assertTrue(WildCommands.refusePlacing(plain) == null, "and nothing else");
+        helper.succeed();
+    }
+
+    /** Only an operator reaches the command: the real tree, parsed as a real non-operator and as the console. */
+    @GameTest
+    public void onlyAnOperatorCanOpenAHollow(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        WildMode.setActiveForTesting(true);
+        try {
+            CommandDispatcher<CommandSourceStack> tree = new CommandDispatcher<>();
+            tree.register(DungeonCommands.wildRoot(CommandBuildContext.simple(level.registryAccess(), level.enabledFeatures())));
+            ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+            String[] commands = {"dungeon admin hollow open", "dungeon admin hollow open 5", "dungeon admin hollow open 5 1 70 1",
+                    "dungeon admin hollow enter w1", "dungeon admin hollow close w1"};
+            for (String command : commands) {
+                helper.assertTrue(unparsed(tree, command, stranger.createCommandSourceStack()),
+                        "a player reached " + command);
+                helper.assertTrue(!unparsed(tree, command, level.getServer().createCommandSourceStack()),
+                        "the console could not reach " + command);
+            }
+        } finally {
+            WildMode.setActiveForTesting(null);
+        }
+        helper.succeed();
+    }
+
+    private static boolean unparsed(CommandDispatcher<CommandSourceStack> tree, String command, CommandSourceStack source) {
+        return tree.parse(command, source).getReader().canRead();
+    }
+
+    /** An admin Hollow has no door: a player beside it cannot enter, a click finds nothing, and no count sees it. */
+    @GameTest(maxTicks = 100)
+    public void anAdminHollowHasNoWayIn(GameTestHelper helper) {
+        try (Rig rig = new Rig(helper, 8, 41L)) {
+            ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+            WildState.Lodestone beside = new WildState.Lodestone("w-open-8", rig.lode.dimension, stranger.blockPosition().getX(),
+                    stranger.blockPosition().getY(), stranger.blockPosition().getZ(), rig.lode.dungeon, 6, 1000L, 90000L);
+            WildState.Lodestone hidden = new WildState.Lodestone("w-hidden-8", rig.lode.dimension, beside.x, beside.y, beside.z,
+                    rig.lode.dungeon, 6, 1000L, 90000L);
+            hidden.adminOnly = true;
+            helper.assertTrue(WildRun.refuseEntry(stranger, beside) == null, "the same spot lets a plain lodestone in");
+            helper.assertTrue(WildRun.refuseEntry(stranger, hidden) != null, "a forged enter is refused");
+            rig.state.add(hidden);
+            helper.assertTrue(rig.state.atEntrance(hidden.dimension, hidden.x, hidden.y, hidden.z) == null, "a click finds nothing");
+            helper.assertTrue(rig.state.inTheWorld().stream().noneMatch(l -> l.adminOnly), "and no stock count sees it");
+            rig.state.remove(hidden.id);
+        }
+        helper.succeed();
+    }
+
+    /** Closing one takes the cave and writes nothing at the spot: no ruin, no rubble, no block. */
+    @GameTest(maxTicks = 100)
+    public void closingAnAdminHollowLeavesNothing(GameTestHelper helper) {
+        try (Rig rig = new Rig(helper, 9, 43L)) {
+            rig.lode.adminOnly = true;
+            WildState.Lodestone lode = rig.lode;
+            BlockPos spot = new BlockPos(lode.x, lode.y, lode.z);
+            BlockState at = rig.level.getBlockState(spot);
+            BlockState under = rig.level.getBlockState(spot.below());
+            InstanceTeardown.levelForTesting = rig.level;
+            try {
+                WildCollapse.collapse(rig.server, lode);
+                InstanceTeardown.drainClears(rig.server);
+            } finally {
+                InstanceTeardown.levelForTesting = null;
+            }
+            helper.assertTrue(rig.state.get(lode.id) == null, "it is gone from the state");
+            helper.assertTrue(WildRun.liveRecord(lode.id) == null, "and from the registry");
+            helper.assertTrue(rig.blocksLeft() == 0, "the whole box is air");
+            helper.assertTrue(!HollowRun.isSaved(rig.slot), "and its slot is free for the next boot");
+            helper.assertTrue(rig.level.getBlockState(spot).equals(at) && rig.level.getBlockState(spot.below()).equals(under),
+                    "no rubble at " + spot.toShortString());
+        }
         helper.succeed();
     }
 

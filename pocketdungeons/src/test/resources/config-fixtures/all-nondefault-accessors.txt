@@ -205,6 +205,7 @@ wildClaimsSource = minecraft:stone
 wildClearCommand = minecraft:stone
 wildCollapseWarnHours = 0
 wildGridSize = 600
+wildHeldGround = true
 wildHollows = true
 wildLifespanDays = 1
 wildLostAndFoundMaxChests = 1

@@ -142,17 +142,20 @@ public final class PocketDungeonsConfig {
      * absolute. Lodestones are not placed inside claimed land. Empty skips the check.
      */
     private static final Knob<String> WILD_CLAIMS_SOURCE = text("wildClaimsSource", "", true);
+    /** Wild mode: lodestones may roll a Hollow. An operator can open one without this: see {@link HollowCommands}. */
+    private static final Knob<Boolean> WILD_HOLLOWS = flag("wildHollows", false);
+    /**
+     * Wild mode: run once per player inside at a clear, from the console. {@code %player%}, {@code %level%} and
+     * {@code %run%} are filled in. Skipped when its first word is not a registered command. Empty, the default, is off;
+     * Valor for clears is {@code chartercurrency earn %player% dungeon %level% %run%}.
+     */
+    private static final Knob<String> WILD_CLEAR_COMMAND = text("wildClearCommand", "", true);
+    /** Wild mode: a lodestone inside an outpost stops ageing while it is held ({@link WildHeld}). */
+    private static final Knob<Boolean> WILD_HELD_GROUND = flag("wildHeldGround", false);
     /**
      * Wild mode: comma separated commands refused inside a wild dungeon. Empty by default, so teleport
      * commands work. Operators are exempt.
      */
-    /**
-     * Wild mode: run once per player inside at a clear, from the console. {@code %player%}, {@code %level%} and
-     * {@code %run%} are filled in. Skipped when its first word is not a registered command; empty turns it off.
-     */
-    private static final Knob<Boolean> WILD_HOLLOWS = flag("wildHollows", false);
-    private static final Knob<String> WILD_CLEAR_COMMAND = text("wildClearCommand",
-            "chartercurrency earn %player% dungeon %level% %run%", true);
     private static final Knob<String> WILD_BLOCKED_COMMANDS = text("wildBlockedCommands", "", true);
     /** Record the playtest journal ({@code docs/PLAYTEST_EVENTS.md}). */
     private static final Knob<Boolean> PLAYTEST_JOURNAL = flag("playtestJournal", true);
@@ -1243,6 +1246,10 @@ public final class PocketDungeonsConfig {
 
     public static String wildClearCommand() {
         return WILD_CLEAR_COMMAND.get();
+    }
+
+    public static boolean wildHeldGround() {
+        return WILD_HELD_GROUND.get();
     }
 
     public static String wildBlockedCommands() {

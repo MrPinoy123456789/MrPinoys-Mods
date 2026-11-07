@@ -22,6 +22,27 @@ final class HollowRun {
         ServerLifecycleEvents.SERVER_STARTED.register(HollowRun::adoptAll);
     }
 
+    /**
+     * Opens a Hollow for an operator: a lodestone that stands nowhere, built now so a failure shows now. Returns it, or
+     * {@code null} with nothing saved when the build failed.
+     */
+    static WildState.Lodestone openForAdmin(MinecraftServer server, ServerLevel dungeon, WildState state,
+                                            WildDungeons.Offering offering, String dimension, BlockPos spot, int level) {
+        long now = WildClock.now();
+        String id = state.nextId();
+        WildState.Lodestone lodestone = new WildState.Lodestone(id, dimension, spot.getX(), spot.getY(), spot.getZ(),
+                offering.id(), level, now, WildLifespan.expiresAt(now, PocketDungeonsConfig.wildLifespanDays(), id));
+        lodestone.adminOnly = true;
+        state.add(lodestone);
+        if (WildRun.build(server, dungeon, lodestone) == null) {
+            state.remove(id);
+            return null;
+        }
+        lodestone.markInProgress();
+        WildStore.save();
+        return lodestone;
+    }
+
     /** Carves and stands up the lodestone's Hollow in the next free slot, or {@code null} when nothing was built. */
     static InstanceRecord build(MinecraftServer server, ServerLevel level, WildState.Lodestone lodestone,
                                 WildDungeons.Offering offering) {

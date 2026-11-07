@@ -81,6 +81,12 @@ final class WildDungeons {
         return current.values().stream().filter(o -> hollows || !HOLLOW.equals(o.type())).toList();
     }
 
+    /** The Hollow offering, whatever {@code wildHollows} says: an operator may open one with lodestones kept clear of it. */
+    static Offering hollow() {
+        return current.values().stream().filter(o -> HOLLOW.equals(o.type()))
+                .min(java.util.Comparator.comparing(Offering::id)).orElse(null);
+    }
+
     /** Replaces the loaded set. Tests use this to seed offerings without a resource manager. */
     static void setForTesting(Map<String, Offering> offerings) {
         current = Map.copyOf(offerings);

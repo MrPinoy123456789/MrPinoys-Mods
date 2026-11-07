@@ -84,7 +84,7 @@ final class WildCollapse {
             WildReset.reset(server, lodestone, record);
         }
         ServerLevel level = WildReset.levelOf(server, lodestone);
-        if (level != null) {
+        if (level != null && !lodestone.adminOnly) {
             BlockPos pos = new BlockPos(lodestone.x, lodestone.y, lodestone.z);
             level.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
             WildLodestones.rubble(level, pos);

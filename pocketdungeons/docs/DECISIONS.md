@@ -1649,6 +1649,19 @@ sprint jump clears a diagonal lava span, since the proof jumps four blocks along
 with no lighting blocks, spawner content or ore, and the break rule was called directly because the mock player counts as
 creative. The Braid is one layout turned and jittered, so whether seeds feel different is a question for play.
 
+### Hollow admin gate (2026-11-06)
+
+The owner, on the live server: "don't spawn it into the world, should only be accessible deliberately by an admin".
+
+1. With `wildHollows` off (the default) no lodestone can hold a Hollow. The top up never rolls one, and `/dungeon admin wild place` refuses one.
+2. `/dungeon admin hollow open [level] [pos]` builds a Hollow in the dungeon dimension. It stands no block in the world, so there is nothing to find, click or walk into. The spot, which is `pos` or else where the command runs, only says where its lost and found chests go.
+3. `/dungeon admin hollow enter <id> [player]` takes a player in. It is the only way in: `adminOnly` has no entrance, and a forged Enter dialog is refused. The Exits inside work as usual, and getting back in takes the operator again.
+4. `/dungeon admin hollow close <id>` sends everyone home, sweeps loose items to chests at the spot, clears the cave and forgets it. Nothing else is written to the world: no ruin and no rubble. `/dungeon admin wild list` shows open ones and any chests.
+5. One nobody closes collapses at the end of `wildLifespanDays`, so a forgotten cave does not hold its forced chunks for ever. It survives a restart like any Hollow. A clear pays as usual, and when its cooldown ends the cave closes and the id stays open, so `enter` builds a new seed.
+6. An admin Hollow counts towards `wildMaxActive`, but not towards `wildTargetActive`, placement distance or Held Ground.
+
+So that a jar carrying the Hollow changes nothing else, Held Ground and Valor for clears are off by default from here: `wildHeldGround` is false and `wildClearCommand` is empty. To ship them, set `wildHeldGround` to true and `wildClearCommand` to `chartercurrency earn %player% dungeon %level% %run%`. This amends "Land links", which had them on.
+
 ### Phase 2 built (2026-11-06), behind `wildHollows`
 
 On `feature/hollow-offering`. The offering `the_hollow` loads, but the top up only rolls it while the `wildHollows` knob is on,

@@ -13,7 +13,7 @@ import java.nio.file.Path;
  * It adds no loot: a held lodestone pays what it paid, and anyone may still walk in.
  *
  * <p>A map that cannot be read changes nothing, so a bad file never releases a lodestone. A server with no Charter has
- * no map, and nothing is ever held.
+ * no map, and nothing is ever held. Off until {@code wildHeldGround} is set, which also lets go of anything held.
  */
 final class WildHeld {
 
@@ -35,6 +35,12 @@ final class WildHeld {
             return;
         }
         checkedAt = now;
+        if (!PocketDungeonsConfig.wildHeldGround()) {
+            if (apply(state, new ClaimSource.Snapshot(java.util.Set.of()), now)) {
+                WildStore.save();
+            }
+            return;
+        }
         String source = PocketDungeonsConfig.wildClaimsSource();
         Path file = server.getWorldPath(LevelResource.ROOT)
                 .resolve(source == null || source.isBlank() ? DEFAULT_SOURCE : source.trim());
@@ -59,7 +65,7 @@ final class WildHeld {
     /** Sets every lodestone's holder from the map. Pure; returns whether any lodestone changed. */
     static boolean apply(WildState state, ClaimSource.Snapshot map, long now) {
         boolean changed = false;
-        for (WildState.Lodestone lodestone : state.all()) {
+        for (WildState.Lodestone lodestone : state.inTheWorld()) {
             String kingdom = ClaimSource.OVERWORLD.equals(lodestone.dimension)
                     ? map.outpostAt(lodestone.x, lodestone.z) : null;
             changed |= lodestone.hold(kingdom, now);

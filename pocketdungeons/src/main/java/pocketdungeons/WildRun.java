@@ -261,7 +261,7 @@ final class WildRun {
         if (!WildMode.active()) {
             return "Nothing happens.";
         }
-        if (lodestone == null) {
+        if (lodestone == null || lodestone.adminOnly) {
             return "That place is gone.";
         }
         if (!player.isAlive()) {
@@ -294,27 +294,49 @@ final class WildRun {
             say(player, refusal, ChatFormatting.GRAY);
             return;
         }
+        Component stopped = walkIn(server, state, player, lodestone);
+        if (stopped != null) {
+            player.sendSystemMessage(stopped);
+        }
+    }
+
+    /**
+     * An operator's way into an admin Hollow, which has no entrance block and so no reach to check. Returns what stopped
+     * it, or {@code null} when the player went in.
+     */
+    static Component bringIn(ServerPlayer player, WildState.Lodestone lodestone) {
+        MinecraftServer server = player.level().getServer();
+        WildState state = WildStore.state();
+        if (server == null || state == null) {
+            return Component.literal("Wild mode is off.").withStyle(ChatFormatting.RED);
+        }
+        if (!player.isAlive() || DungeonWorldRules.inDungeon(player.level()) || InstanceRegistry.hasInstance(player)) {
+            return Component.literal(player.getName().getString() + " is dead or already in a dungeon.")
+                    .withStyle(ChatFormatting.RED);
+        }
+        return walkIn(server, state, player, lodestone);
+    }
+
+    /** Builds the dungeon if it needs it and admits the player. What stopped it, or {@code null} when they went in. */
+    private static Component walkIn(MinecraftServer server, WildState state, ServerPlayer player,
+                                    WildState.Lodestone lodestone) {
         ServerLevel dungeon = server.getLevel(PocketDungeonsMod.DUNGEON_LEVEL);
         if (dungeon == null) {
-            say(player, "The dungeon dimension is not loaded.", ChatFormatting.RED);
             PocketDungeonsMod.LOG.error("Dimension {} is missing", PocketDungeonsMod.DUNGEON_LEVEL.identifier());
-            return;
+            return Component.literal("The dungeon dimension is not loaded.").withStyle(ChatFormatting.RED);
         }
-        InstanceRecord record = liveRecord(lodestoneId);
+        InstanceRecord record = liveRecord(lodestone.id);
         if (record == null && lodestone.phase == WildState.Phase.CLEARED) {
-            say(player, "The place is still settling. Try again later.", ChatFormatting.GRAY);
-            return;
+            return Component.literal("The place is still settling. Try again later.").withStyle(ChatFormatting.GRAY);
         }
         if (record == null) {
             String full = refuseNewRecord();
             if (full != null) {
-                say(player, full, ChatFormatting.RED);
-                return;
+                return Component.literal(full).withStyle(ChatFormatting.RED);
             }
             record = build(server, dungeon, lodestone);
             if (record == null) {
-                say(player, "The place is not ready. Try again shortly.", ChatFormatting.RED);
-                return;
+                return Component.literal("The place is not ready. Try again shortly.").withStyle(ChatFormatting.RED);
             }
             lodestone.markInProgress();
             WildStore.save();
@@ -325,6 +347,7 @@ final class WildRun {
         WildStore.save();
         PocketDungeonsMod.LOG.info("{} entered wild lodestone {} (slot {})", player.getName().getString(), lodestone.id,
                 record.slot);
+        return null;
     }
 
     /** Whether a new record may not be built now (the instance cap or {@code wildMaxActive}); the message, or null. */

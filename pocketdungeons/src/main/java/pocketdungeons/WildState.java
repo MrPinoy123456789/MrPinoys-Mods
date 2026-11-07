@@ -62,6 +62,12 @@ final class WildState {
         int hollowSlot = -1;
         long hollowSeed;
         int hollowVersion;
+        /**
+         * Opened by an operator ({@link HollowCommands}): no block stands in the world, only an operator can bring anyone
+         * in, and it is no part of the world's stock of lodestones. Its x, y and z are only where a closing dungeon leaves
+         * what it swept.
+         */
+        boolean adminOnly;
         /** Chests placed at collapse for items left on the floor, as {x, y, z} triples. */
         final List<int[]> lostAndFound = new ArrayList<>();
 
@@ -177,9 +183,9 @@ final class WildState {
         return lodestones.get(id);
     }
 
-    /** The lodestone whose entrance block is exactly here, or {@code null}. */
+    /** The lodestone whose entrance block is exactly here, or {@code null}. An admin Hollow has no entrance. */
     Lodestone atEntrance(String dimension, int x, int y, int z) {
-        for (Lodestone lodestone : lodestones.values()) {
+        for (Lodestone lodestone : inTheWorld()) {
             if (lodestone.at(dimension, x, y, z)) {
                 return lodestone;
             }
@@ -193,6 +199,17 @@ final class WildState {
 
     int size() {
         return lodestones.size();
+    }
+
+    /** The lodestones that stand in the world, which is all of them but the admin Hollows. */
+    List<Lodestone> inTheWorld() {
+        List<Lodestone> out = new ArrayList<>();
+        for (Lodestone lodestone : lodestones.values()) {
+            if (!lodestone.adminOnly) {
+                out.add(lodestone);
+            }
+        }
+        return out;
     }
 
     /** Remembers where a player last went in, so a login inside a gone dungeon can send them home. */
@@ -237,6 +254,9 @@ final class WildState {
                 o.addProperty("hollowSlot", l.hollowSlot);
                 o.addProperty("hollowSeed", l.hollowSeed);
                 o.addProperty("hollowVersion", l.hollowVersion);
+            }
+            if (l.adminOnly) {
+                o.addProperty("adminOnly", true);
             }
             JsonArray chests = new JsonArray();
             for (int[] c : l.lostAndFound) {
@@ -306,6 +326,7 @@ final class WildState {
                     l.hollowSeed = o.get("hollowSeed").getAsLong();
                     l.hollowVersion = o.get("hollowVersion").getAsInt();
                 }
+                l.adminOnly = o.has("adminOnly") && o.get("adminOnly").getAsBoolean();
                 for (JsonElement chest : o.getAsJsonArray("lostAndFound")) {
                     JsonArray t = chest.getAsJsonArray();
                     l.lostAndFound.add(new int[] {t.get(0).getAsInt(), t.get(1).getAsInt(), t.get(2).getAsInt()});

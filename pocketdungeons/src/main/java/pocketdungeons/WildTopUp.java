@@ -64,10 +64,10 @@ final class WildTopUp {
             return;
         }
         WildState state = WildStore.state();
-        if (state == null || state.size() >= PocketDungeonsConfig.wildTargetActive()) {
+        if (state == null || state.inTheWorld().size() >= PocketDungeonsConfig.wildTargetActive()) {
             return;
         }
-        for (int i = 0; i < ATTEMPTS_PER_PASS && state.size() < PocketDungeonsConfig.wildTargetActive(); i++) {
+        for (int i = 0; i < ATTEMPTS_PER_PASS && state.inTheWorld().size() < PocketDungeonsConfig.wildTargetActive(); i++) {
             attempt(server, server.overworld(), state);
         }
     }
@@ -89,7 +89,7 @@ final class WildTopUp {
         int cellX = WildPlacement.cellOf(loX + RANDOM.nextInt(hiX - loX + 1), grid);
         int cellZ = WildPlacement.cellOf(loZ + RANDOM.nextInt(hiZ - loZ + 1), grid);
         long key = ClaimSource.pack(cellX, cellZ);
-        for (WildState.Lodestone existing : state.all()) {
+        for (WildState.Lodestone existing : state.inTheWorld()) {
             if (WildPlacement.cellOf(existing.x, grid) == cellX && WildPlacement.cellOf(existing.z, grid) == cellZ) {
                 return null;
             }
@@ -114,7 +114,7 @@ final class WildTopUp {
             return "outside the world border";
         }
         List<int[]> others = new ArrayList<>();
-        for (WildState.Lodestone l : state.all()) {
+        for (WildState.Lodestone l : state.inTheWorld()) {
             others.add(new int[] {l.x, l.z});
         }
         if (!WildPlacement.separated(x, z, others, PocketDungeonsConfig.wildMinSeparation())) {

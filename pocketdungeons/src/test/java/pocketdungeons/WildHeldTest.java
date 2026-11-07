@@ -61,6 +61,12 @@ public class WildHeldTest {
         check("Azrak".equals(held.heldBy), "the lodestone in the outpost is held");
         check(free.heldBy == null, "the other is not");
         check(!WildHeld.apply(state, map, 200L), "the same map changes nothing");
+        WildState.Lodestone hidden = new WildState.Lodestone("w-admin", ClaimSource.OVERWORLD, held.x, 70, held.z,
+                "x", 1, 0L, 5000L);
+        hidden.adminOnly = true;
+        state.add(hidden);
+        check(!WildHeld.apply(state, map, 250L) && hidden.heldBy == null, "an outpost never holds an admin Hollow");
+        state.remove(hidden.id);
         check(WildHeld.apply(state, ClaimSource.parse("{\"areas\":[]}"), 300L), "the outpost falling is a change");
         check(held.heldBy == null, "the hold ends");
     }

@@ -976,14 +976,15 @@ Play a Lush Caves run (or two, the pool is random) and check floors 1 and 2:
 ## L121: Held Ground and Valor for wild clears (2026-11-06)
 - **Status:** owed (on `feature/wild-held-ground`, not merged, not deployed)
 - **Changed:** decision 2026-11-06, "Land links". A lodestone inside an outpost stops ageing; a wild clear runs `wildClearCommand` once per player.
+- **Set first:** both are off by default (decision 2026-11-06, "Hollow admin gate"). Set `wildHeldGround` to true and `wildClearCommand` to `chartercurrency earn %player% dungeon %level% %run%`.
 - **Do:** Plant an outpost over a wild lodestone, wait a minute and open its menu. Remove the outpost, wait a minute and open it again. Clear a wild dungeon with two players of one kingdom and read `/renown ledger`.
 - **Pass:** The menu says "Held by <kingdom>. It will not collapse." while held, and the old collapse time returns after. Each player earns Valor, the kingdom is credited once.
 - **Fail signs:** an outpost refused over a lodestone, a menu that never changes (check `charter/areas.json` exists under the world), `Unknown` or an error from `chartercurrency earn` in the log (check `earn.json` has a `dungeon` source), Valor paid twice for one clear.
 
 ## L122: The Hollow, one real clear (2026-11-06)
-- **Status:** owed (on `feature/hollow-offering`, not merged, not deployed)
-- **Changed:** decision 2026-11-06, "Phase 2 built". A carved cave offering behind `wildHollows`, which is off by default.
-- **Do:** Set `wildHollows` to true and place one with `the_hollow`. Enter three times and note the landing spots. Look at both ways through the first gate, leave, come back with what you need, and cross under fire. Reach the Heart and beat it. Before clearing, restart the server once and walk back in. Then wait out the cooldown.
+- **Status:** owed (on `feature/hollow-admin-gate`, not merged, not deployed)
+- **Changed:** decision 2026-11-06, "Phase 2 built" and "Hollow admin gate". A carved cave that no lodestone offers while `wildHollows` is off; an operator opens one by command.
+- **Do:** Leave `wildHollows` off. Run `/dungeon admin hollow open 5`, then `/dungeon admin hollow enter <id> [player]`. Enter three times and note the landing spots. Check no block stands where you opened it, and that a player without op cannot run it. Look at both ways through the first gate, leave, come back with what you need, and cross under fire. Reach the Heart and beat it. Before clearing, restart the server once and enter again. Then wait out the cooldown, and end with `/dungeon admin hollow close <id>`.
 - **Pass:** The first entry has no freeze. Mobs come off the ledges. Rock refuses a pick; a Seal and a vein do not. Bridges and beaten spawners survive the restart. Only the Heart clears it, and the barrel, chest and clear Exit stand on its floor. The reset leaves no block behind.
 - **Fail signs:** a chamber too dark to read, a player stuck with no way to an Exit, a bridge refused in open air, mobs that never reach you, a player sent to spawn on rejoin after the restart, or the cave gone after it.
 - **Also watch:** did anyone actually go home for gear, are the ledges fair on a phone, and does a clear with one trip home take under 30 minutes?

@@ -69,7 +69,7 @@ final class DungeonCommands {
      * lodestones, {@code exit} is blocked inside a dungeon, and the operator subtree stays. The mode is read once at
      * registration, so switching it takes a restart.
      */
-    private static LiteralArgumentBuilder<CommandSourceStack> wildRoot(net.minecraft.commands.CommandBuildContext registry) {
+    static LiteralArgumentBuilder<CommandSourceStack> wildRoot(net.minecraft.commands.CommandBuildContext registry) {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("dungeon")
                 .executes(ctx -> {
                     ctx.getSource().getPlayerOrException().sendSystemMessage(
@@ -104,6 +104,7 @@ final class DungeonCommands {
         registerAdminManifestAndExperiment(admin);
         if (WildMode.active()) {
             WildCommands.register(admin);
+            HollowCommands.register(admin);
         }
         root.then(admin);
     }
