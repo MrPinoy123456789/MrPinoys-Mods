@@ -112,7 +112,7 @@ Tests run in list order, 50 to a batch, side by side, in one world, and the serv
 can pass in the time a chunk takes to load. Before this section the suite stalled or flaked on some runs. The rules below
 live in `src/gametest/java/pocketdungeons/gametest` and apply to every test without being asked for:
 
-- `ChunkForceGuard` refuses a force-load release inside any unfinished test's footprint (its structure plus 32 blocks), so
+- `ChunkForceGuard` refuses a force-load release inside any unfinished test's footprint (its structure plus 24 blocks), so
   `setChunkForced(x, z, false)` can return false during a run. A force ticket is a flag, not a count: before this, a test
   releasing its own fixture also released the ticket the runner held for its neighbours, and a neighbour that had not
   started then waited for ever while the heap filled. A test that never starts now fails after 60 seconds, naming chunks.
@@ -120,7 +120,8 @@ live in `src/gametest/java/pocketdungeons/gametest` and apply to every test with
   test holds the chunk.
 - A force during a run returns only once the chunk's entities are loaded and ticking, so a tick count in a test means game
   time. A chunk you did not force gets no such promise: force it.
-- The grid leaves 32 blocks between tests, so a 16 block cell at a test's own origin cannot reach the next test.
+- The grid leaves 48 blocks between tests, so a 16 block cell at a test's own origin, or a search two cells wide around
+  it, cannot reach the next test.
 - `TestSlots`: a slot from 9000 up belongs to the first class that uses it, and a second class fails on every run. Pick
   a free number; a full run with `PD_CHUNK_GUARD=log` prints every claim as `[TESTSLOT]`.
 - `runGameTest` deletes the test world first, so nothing carries over from an earlier run.
