@@ -69,15 +69,21 @@ public final class Notices {
         HistoryEvent event = entry.event();
         switch (event) {
             case OrgEvents.Invited e -> tell(e.at(), Set.of(e.player()), Text.get("notice.invited", "org", describe.org(e.org())));
-            case OrgEvents.Joined e -> tell(e.at(), membersExcept(e.org(), e.player()),
-                    Text.get("notice.joined", "player", describe.player(e.player()), "org", describe.org(e.org())));
+            case OrgEvents.Joined e -> {
+                Set<PlayerId> everyone = membersExcept(e.org(), e.player());
+                String player = describe.player(e.player()), org = describe.org(e.org());
+                if (entry.admin()) {
+                    // An operator let them in, so the people who decide who joins hear who did it.
+                    Set<PlayerId> deciders = admitters(e.org(), e.at());
+                    deciders.remove(e.player());
+                    everyone.removeAll(deciders);
+                    tell(e.at(), deciders, Text.get("notice.joined_by_op", "op", operator(entry), "player", player, "org", org));
+                }
+                tell(e.at(), everyone, Text.get("notice.joined", "player", player, "org", org));
+            }
             case OrgEvents.Asked e -> {
                 String text = Text.get("notice.asked", "player", describe.player(e.player()), "org", describe.org(e.org()));
-                var resolver = new charter.grant.AuthorityResolver(state, e.at());
-                for (PlayerId member : members(e.org())) {
-                    boolean admits = resolver.resolve(new charter.grant.Who.AsPlayer(member), e.org(),
-                            charter.grant.Power.MANAGE_MEMBERS, charter.grant.ScopeNeed.NONE, false).ok();
-                    if (!admits) continue;
+                for (PlayerId member : admitters(e.org(), e.at())) {
                     if (messenger.online(member)) messenger.askedToJoin(member, text);
                     else mail.post(member, e.at(), text);
                 }
@@ -221,6 +227,20 @@ public final class Notices {
             if (messenger.online(player)) messenger.alert(player, text);
             else mail.post(player, at, text);
         }
+    }
+
+    /** The members who may take players in. */
+    private Set<PlayerId> admitters(OrgId org, long at) {
+        var resolver = new charter.grant.AuthorityResolver(state, at);
+        Set<PlayerId> out = members(org);
+        out.removeIf(member -> !resolver.resolve(new charter.grant.Who.AsPlayer(member), org,
+                charter.grant.Power.MANAGE_MEMBERS, charter.grant.ScopeNeed.NONE, false).ok());
+        return out;
+    }
+
+    /** The operator's name from an admin entry's actor. */
+    private static String operator(History.Entry entry) {
+        return entry.actor().substring(entry.actor().indexOf(':') + 1);
     }
 
     private Set<PlayerId> membersExcept(OrgId org, PlayerId except) {

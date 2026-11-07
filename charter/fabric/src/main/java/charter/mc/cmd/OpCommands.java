@@ -122,7 +122,7 @@ public final class OpCommands {
 
     /** One line per operator command, from the lang file so a server can reword it. */
     static final List<String> HELP = List.of("menu", "help", "kingdoms", "keeps", "goto", "player", "votes", "vote_close",
-            "faction_create", "execute", "pardon", "faction_add", "faction_remove", "faction_reject", "faction_leader", "faction_coleader", "faction_unlord",
+            "faction_create", "execute", "pardon", "faction_add", "faction_joins", "faction_howjoined", "faction_remove", "faction_reject", "faction_leader", "faction_coleader", "faction_unlord",
             "faction_rename", "faction_ranks", "faction_move", "faction_race", "faction_racename", "faction_mixed", "faction_admin",
             "faction_claims", "dissolve", "moderation", "ledger", "give", "areas", "time", "save", "repair", "npc", "granary", "supply", "chronicle");
 

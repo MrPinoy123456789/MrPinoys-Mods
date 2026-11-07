@@ -243,6 +243,9 @@ A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with
   Methods: hanging 1 hour, fire 4 hours, beheading 1 day, served (no wait). A confirm shows it all first (the console skips it). They die once
   and keep their items, the race changes, the wait freezes them (`Executions`), and everyone sees `<player> has been executed for <crime>.`
   `/charter admin pardon <player>` ends a wait early. The player must be online. No prison time is checked: that is the operator's call.
+- How someone got into a kingdom: `/charter admin faction howjoined <player>` for one player, `/charter admin faction joins [kingdom]`
+  for the latest 10 (`JoinLog`, read from the history, so old joins show too). Each join also writes a `[Join]` line to the server log.
+  A kingdom's leaders get `<op> (admin) added <player> to <kingdom>.` when an op adds someone; other members get the plain line.
 - Operators set a race with `/charter admin faction race <player> <race>` (any kingdom's race, members too, nothing else about
   the player changes) and remove it with `/charter admin faction race <player> none` (`SetRace`). A player with no race takes
   the race of the next kingdom they join, or chooses as a mercenary. Someone who has a race and no organization can be a
