@@ -9,16 +9,19 @@ package foundry.core;
  *   <li>Wingbeats: while gliding, a fresh press of jump beats the wings: a lift and a little push forward. There are only
  *   a few; all come back after a moment on the ground, and one at a time, slowly, in the air. So a Fairy can climb out
  *   of a dive or over a hill, but cannot stay up for ever or keep pace with rockets.</li>
+ *   <li>Folding: in the air, a fresh press of sneak folds the wings, so a Fairy can drop out of a glide. Featherlight
+ *   spares them the landing.</li>
  * </ul>
  */
 public final class WingFlight {
     /** What to do this tick. */
-    public enum Act { NONE, LEAP, BEAT }
+    public enum Act { NONE, LEAP, BEAT, FOLD }
 
     /** Ticks on the ground before the wingbeats all come back. */
     static final int LANDED = 10;
 
     private boolean held;
+    private boolean sneaking;
     private int charges = -1;
     private int grounded;
     private long leapReady = Long.MIN_VALUE;
@@ -32,6 +35,8 @@ public final class WingFlight {
         if (charges < 0) charges = f.beats();
         boolean pressed = jumpHeld && !held;
         held = jumpHeld;
+        boolean folds = sneakHeld && !sneaking && !onGround;
+        sneaking = sneakHeld;
         if (onGround) {
             if (++grounded >= LANDED) charges = f.beats();
             refillAt = Long.MIN_VALUE;
@@ -46,6 +51,7 @@ public final class WingFlight {
                 }
             }
         }
+        if (folds) return Act.FOLD;
         if (!pressed) return Act.NONE;
         if (onGround && sneakHeld && f.leap() > 0 && now >= leapReady) {
             leapReady = now + f.leapCooldown();
