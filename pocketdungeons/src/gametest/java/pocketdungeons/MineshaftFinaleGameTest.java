@@ -73,7 +73,10 @@ public final class MineshaftFinaleGameTest {
                 helper.assertValueEqual(run.state().mobs.size(), 4, "still no spiders before phase three");
                 run.burst(boss);
                 run.step(false);
-                helper.assertTrue(run.fight().phase() == 2 && boss.isInvulnerable(), "phase three staggers");
+                helper.assertTrue(run.fight().phase() == 2 && boss.isInvulnerable(), "phase three staggers: phase "
+                        + run.fight().phase() + " invulnerable " + boss.isInvulnerable() + " alive " + boss.isAlive()
+                        + " removal " + boss.getRemovalReason() + " health " + boss.getHealth() + " at "
+                        + boss.blockPosition().toShortString() + " test origin " + run.origin.toShortString());
                 run.fight().staggerEnd = 0;
                 run.step(false);
                 int expected = FinaleRules.darkSpiders(PocketDungeonsConfig.mineshaftDarkSpiders(), 1,

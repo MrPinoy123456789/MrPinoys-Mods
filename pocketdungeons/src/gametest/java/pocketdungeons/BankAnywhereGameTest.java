@@ -52,7 +52,7 @@ public final class BankAnywhereGameTest {
         MinecraftServer server = owner.level().getServer();
         DungeonLog log = DungeonLog.forServer(server);
 
-        InstanceRecord greater = clearedRecord(helper, server, 9991, owner, List.of(3), List.of(0));
+        InstanceRecord greater = clearedRecord(helper, server, 11201, owner, List.of(3), List.of(0));
         log.setKeystone(owner.getUUID(), 5, Set.of());
         RunLifecycle.settleSafeVisit(server, greater);
         if (log.get(owner.getUUID()).keystoneLevel() != 5) {
@@ -71,7 +71,7 @@ public final class BankAnywhereGameTest {
         DungeonLog log = DungeonLog.forServer(server);
         List<Integer> steps = List.of(3, 3, 3, 3);
         List<Integer> omens = List.of(0, 0, 0, 1);
-        InstanceRecord record = clearedRecord(helper, server, 9993, owner, steps, omens);
+        InstanceRecord record = clearedRecord(helper, server, 11203, owner, steps, omens);
         log.setKeystone(owner.getUUID(), 20, Set.of());
 
         RunLifecycle.settleSafeVisit(server, record);
@@ -96,7 +96,7 @@ public final class BankAnywhereGameTest {
         ServerPlayer rider = standInALoadedChunk(helper);
         MinecraftServer server = owner.level().getServer();
         DungeonLog log = DungeonLog.forServer(server);
-        int slot = 9994;
+        int slot = 11204;
         List<Integer> steps = List.of(3, 3, 3);
         InstanceRecord record = clearedRecord(helper, server, slot, owner, steps, List.of(1, 1, 1));
         record.interval.floorLevels.addAll(List.of(10, 10, 10));
@@ -135,7 +135,7 @@ public final class BankAnywhereGameTest {
         }
 
         // A high-omen interval left early ends the run all the same.
-        int direSlot = 9995;
+        int direSlot = 11205;
         InstanceRecord dire = clearedRecord(helper, server, direSlot, owner, List.of(3, 3, 3), List.of(3, 3, 3));
         log.setKeystone(owner.getUUID(), 10, Set.of());
         register(dire, direSlot, owner);
@@ -157,7 +157,7 @@ public final class BankAnywhereGameTest {
         ServerPlayer owner = standInALoadedChunk(helper);
         ServerPlayer rider = standInALoadedChunk(helper);
         MinecraftServer server = owner.level().getServer();
-        int slot = 9996;
+        int slot = 11206;
         ReturnPoint outside = new ReturnPoint(Level.OVERWORLD, new Vec3(4.5, 70.0, 4.5), 0.0f, 0.0f);
         InstanceRecord record = clearedRecord(helper, server, slot, owner, List.of(2), List.of(0));
         record.members.put(owner.getUUID(), outside);
@@ -213,7 +213,7 @@ public final class BankAnywhereGameTest {
         MinecraftServer server = owner.level().getServer();
         DungeonLog log = DungeonLog.forServer(server);
 
-        int slot = 9997;
+        int slot = 11207;
         InstanceRecord checkpoint = clearedRecord(helper, server, slot, owner, List.of(3, 3, 3), List.of(0, 0, 0));
         checkpoint.members.put(rider.getUUID(), new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f));
         log.setKeystone(rider.getUUID(), 7, Set.of());
@@ -237,7 +237,7 @@ public final class BankAnywhereGameTest {
             unregister(slot, owner, rider);
         }
 
-        int floorSlot = 9998;
+        int floorSlot = 11208;
         InstanceRecord midFloor = clearedRecord(helper, server, floorSlot, owner, List.of(), List.of());
         midFloor.phase = RunSession.Phase.ACTIVE;
         midFloor.floor.completed.clear();
@@ -264,7 +264,7 @@ public final class BankAnywhereGameTest {
         }
 
         // A voluntary exit mid-floor with the party inside still ends the run at once.
-        int exitSlot = 9999;
+        int exitSlot = 11209;
         InstanceRecord leaving = clearedRecord(helper, server, exitSlot, owner, List.of(), List.of());
         leaving.phase = RunSession.Phase.ACTIVE;
         leaving.floor.completed.clear();
@@ -289,7 +289,7 @@ public final class BankAnywhereGameTest {
         ServerPlayer owner = standInALoadedChunk(helper);
         ServerPlayer rider = standInALoadedChunk(helper);
         MinecraftServer server = owner.level().getServer();
-        int slot = 9990;
+        int slot = 11200;
         InstanceRecord record = clearedRecord(helper, server, slot, owner, List.of(1), List.of(0));
         record.members.put(rider.getUUID(), new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f));
         register(record, slot, owner, rider);

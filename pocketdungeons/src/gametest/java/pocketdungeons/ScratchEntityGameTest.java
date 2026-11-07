@@ -32,9 +32,13 @@ public final class ScratchEntityGameTest {
         helper.assertTrue(spec != null, "rotation_lock has a spec");
         AABB cell = new AABB(o.getX(), o.getY() - 2, o.getZ(), o.getX() + CELL, o.getY() + CELL, o.getZ() + CELL);
         RoomTemplateGenerator.clear(level, o.below(2), RoomTemplateGenerator.templateSize(1).offset(0, 2, 0));
+        // The wide search is the point: a frame hung outside the cell must be seen. But it also reaches neighbouring
+        // tests, which build this room too, so only what this build added counts. The build is one tick.
+        List<Entity> before = attached(level, cell.inflate(64, 64, 64));
         try {
             RoomTemplateGenerator.buildForCheck(level, o, spec);
             List<Entity> found = attached(level, cell.inflate(64, 64, 64));
+            found.removeAll(before);
             helper.assertTrue(!found.isEmpty(), "the Rotation Lock builds its item frame");
             for (Entity e : found) {
                 helper.assertTrue(cell.contains(e.position()),

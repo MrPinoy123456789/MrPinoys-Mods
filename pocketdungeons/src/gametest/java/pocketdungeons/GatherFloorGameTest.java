@@ -22,7 +22,7 @@ import java.util.UUID;
  */
 public final class GatherFloorGameTest {
 
-    private static final int SLOT = 9985;
+    private static final int SLOT = 12313;
     private static final PlanCell ENTRANCE = new PlanCell(0, 0);
     private static final PlanCell MID = new PlanCell(1, 0);
     private static final PlanCell BRANCH = new PlanCell(1, 1);

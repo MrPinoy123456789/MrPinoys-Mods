@@ -117,7 +117,7 @@ public final class HallRoomGameTest {
         DoorMask.Direction wall = DoorMask.Direction.SOUTH;
         BlockPos staging = helper.absolutePos(new BlockPos(0, 1, 0));
         BlockPos entrance = CellGeometry.offsetInDirection(staging, wall, RoomGeometry.CELL);
-        InstanceRecord record = new InstanceRecord(9971, staging, server.getTickCount(), null, Set.of(), owner, false);
+        InstanceRecord record = new InstanceRecord(12140, staging, server.getTickCount(), null, Set.of(), owner, false);
         record.stagingCellOrigin = staging;
         record.roomDungeonDoor = wall;
         net.minecraft.world.level.block.state.BlockState brick = net.minecraft.world.level.block.Blocks.STONE_BRICKS
@@ -130,8 +130,8 @@ public final class HallRoomGameTest {
                 RoomBuilder.set(level, entrance.offset(along, y, 0), brick);
             }
         }
-        InstanceRegistry.bySlot.put(9971, record);
-        InstanceRegistry.usedSlots.add(9971);
+        InstanceRegistry.bySlot.put(12140, record);
+        InstanceRegistry.usedSlots.add(12140);
         InstanceRegistry.byMember.put(owner, record);
         try {
             helper.assertTrue(HallRoom.isHallStaging(record), "a fresh record is a first staging room");
@@ -173,8 +173,8 @@ public final class HallRoomGameTest {
             }
         } finally {
             HallRoom.dismantle(level, staging, wall);
-            InstanceRegistry.bySlot.remove(9971);
-            InstanceRegistry.usedSlots.remove(9971);
+            InstanceRegistry.bySlot.remove(12140);
+            InstanceRegistry.usedSlots.remove(12140);
             InstanceRegistry.byMember.remove(owner);
         }
         helper.succeed();
@@ -188,11 +188,11 @@ public final class HallRoomGameTest {
             MinecraftServer server = level.getServer();
             UUID owner = UUID.randomUUID();
             BlockPos staging = helper.absolutePos(new BlockPos(0, 1, 0));
-            InstanceRecord record = new InstanceRecord(9972, staging, server.getTickCount(), null, Set.of(), owner, false);
+            InstanceRecord record = new InstanceRecord(12141, staging, server.getTickCount(), null, Set.of(), owner, false);
             record.stagingCellOrigin = staging;
             record.roomDungeonDoor = wall;
-            InstanceRegistry.bySlot.put(9972, record);
-            InstanceRegistry.usedSlots.add(9972);
+            InstanceRegistry.bySlot.put(12141, record);
+            InstanceRegistry.usedSlots.add(12141);
             InstanceRegistry.byMember.put(owner, record);
             try {
                 HallRoom.arm(server, level, staging, wall, owner, record);
@@ -231,8 +231,8 @@ public final class HallRoomGameTest {
                 }
             } finally {
                 HallRoom.dismantle(level, staging, wall);
-                InstanceRegistry.bySlot.remove(9972);
-                InstanceRegistry.usedSlots.remove(9972);
+                InstanceRegistry.bySlot.remove(12141);
+                InstanceRegistry.usedSlots.remove(12141);
                 InstanceRegistry.byMember.remove(owner);
             }
         }
@@ -253,7 +253,7 @@ public final class HallRoomGameTest {
         // Two open acts so a turn actually moves the astrolabe.
         log.unlockAct(owner.getUUID(), 1);
         log.unlockAct(owner.getUUID(), 2);
-        InstanceRecord record = new InstanceRecord(9973, staging, server.getTickCount(), null,
+        InstanceRecord record = new InstanceRecord(12142, staging, server.getTickCount(), null,
                 Set.of(), owner.getUUID(), false);
         record.stagingCellOrigin = staging;
         record.roomDungeonDoor = wall;
@@ -261,8 +261,8 @@ public final class HallRoomGameTest {
         net.minecraft.world.phys.Vec3 ret = new net.minecraft.world.phys.Vec3(0.5, 70.0, 0.5);
         record.members.put(owner.getUUID(), new ReturnPoint(net.minecraft.world.level.Level.OVERWORLD, ret, 0.0f, 0.0f));
         record.members.put(guest.getUUID(), new ReturnPoint(net.minecraft.world.level.Level.OVERWORLD, ret, 0.0f, 0.0f));
-        InstanceRegistry.bySlot.put(9973, record);
-        InstanceRegistry.usedSlots.add(9973);
+        InstanceRegistry.bySlot.put(12142, record);
+        InstanceRegistry.usedSlots.add(12142);
         InstanceRegistry.byMember.put(owner.getUUID(), record);
         InstanceRegistry.byMember.put(guest.getUUID(), record);
         try {
@@ -274,8 +274,8 @@ public final class HallRoomGameTest {
                     "a guest's turn moves the astrolabe, was act " + before);
         } finally {
             HallRoom.dismantle(level, staging, wall);
-            InstanceRegistry.bySlot.remove(9973);
-            InstanceRegistry.usedSlots.remove(9973);
+            InstanceRegistry.bySlot.remove(12142);
+            InstanceRegistry.usedSlots.remove(12142);
             InstanceRegistry.byMember.remove(owner.getUUID());
             InstanceRegistry.byMember.remove(guest.getUUID());
         }
@@ -290,7 +290,7 @@ public final class HallRoomGameTest {
     }
 
     private static InstanceRecord recordFor(UUID owner, BlockPos o, DoorMask.Direction wall, ServerLevel level) {
-        InstanceRecord record = new InstanceRecord(9970, o, level.getServer().getTickCount(), null, Set.of(), owner, false);
+        InstanceRecord record = new InstanceRecord(12139, o, level.getServer().getTickCount(), null, Set.of(), owner, false);
         record.stagingCellOrigin = o;
         record.roomDungeonDoor = wall;
         return record;

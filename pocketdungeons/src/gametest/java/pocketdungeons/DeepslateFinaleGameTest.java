@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -240,9 +241,21 @@ public final class DeepslateFinaleGameTest {
             return PressureSources.heardOf(room());
         }
 
-        /** Wardens near the room; each must carry the whelp tag. */
+        /**
+         * Wardens near the room that are not on another test's trail. The box reaches past this test's neighbours, so
+         * a whelp already pointed at someone else is theirs; a Warden with no target still counts, so a full Warden
+         * that came by mistake is seen.
+         */
+        List<Warden> nearbyWardens() {
+            return level.getEntitiesOfClass(Warden.class, new AABB(origin).inflate(64), warden -> {
+                var target = warden.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null);
+                return target == null || target == member;
+            });
+        }
+
+        /** This run's Wardens; each must carry the whelp tag. */
         int wardens() {
-            List<Warden> found = level.getEntitiesOfClass(Warden.class, new AABB(origin).inflate(64));
+            List<Warden> found = nearbyWardens();
             for (Warden warden : found) {
                 helper.assertTrue(warden.entityTags().contains(Whelp.TAG), "every Warden here is a whelp");
             }
@@ -254,7 +267,7 @@ public final class DeepslateFinaleGameTest {
             FinaleScripts.unregister(dungeonId);
             Whelp.clear(level, record.slot);
             PressureSources.clear(origin);
-            for (Warden warden : level.getEntitiesOfClass(Warden.class, new AABB(origin).inflate(64))) {
+            for (Warden warden : nearbyWardens()) {
                 warden.discard();
             }
         }

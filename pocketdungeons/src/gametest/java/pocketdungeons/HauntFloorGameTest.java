@@ -42,9 +42,9 @@ import java.util.UUID;
  */
 public final class HauntFloorGameTest {
 
-    private static final int SLOT = 9985;
-    private static final int BANISH_SLOT = 9986;
-    private static final int FALLBACK_SLOT = 9987;
+    private static final int SLOT = 11453;
+    private static final int BANISH_SLOT = 11454;
+    private static final int FALLBACK_SLOT = 11455;
     private static final String TEST_DUNGEON = "pocketdungeons:test_haunt";
 
     /** Entrance, mid (critical path), terminal, and one branch cell off the path. */
@@ -110,7 +110,10 @@ public final class HauntFloorGameTest {
             FloorObjectives.registerForTesting(record, FloorObjective.HAUNT);
         }
 
-        /** A stone floor under every cell and air above, so the keeper and the beacons can stand. */
+        /**
+         * A stone floor under every cell, air above, so the keeper and the beacons can stand, and a roof as a real
+         * room has: under open sky the drowned body burns in daylight, and any damage staggers a keeper.
+         */
         private void prepareCells() {
             for (BlockPos cellOrigin : geometry.cellOrigins()) {
                 for (int x = 0; x < RoomGeometry.CELL; x++) {
@@ -119,6 +122,7 @@ public final class HauntFloorGameTest {
                         for (int y = 1; y <= 6; y++) {
                             level.setBlock(cellOrigin.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
                         }
+                        level.setBlock(cellOrigin.offset(x, 7, z), Blocks.STONE.defaultBlockState(), 3);
                     }
                 }
             }
@@ -168,8 +172,8 @@ public final class HauntFloorGameTest {
 
     @GameTest(maxTicks = 40)
     public void finishingOneRigPreservesAnotherRigsPinnedHaunt(GameTestHelper helper) {
-        Rig first = new Rig(helper, 10610, 10000, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
-        Rig second = new Rig(helper, 10611, 10300, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
+        Rig first = new Rig(helper, 12078, 10000, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
+        Rig second = new Rig(helper, 12079, 10300, List.of(ENTRANCE, MID, BRANCH, TERMINAL), ENTRANCE, TERMINAL);
         try {
             helper.assertTrue(Haunts.hauntOf(second.record) == KEEPER, "the second rig uses its pinned haunt");
             first.finish();
@@ -258,11 +262,22 @@ public final class HauntFloorGameTest {
                     helper.assertTrue(Haunts.seenByAny(List.of(rig.player), body),
                             "the member looks straight at the keeper");
                     double seen = body.position().distanceTo(rig.player.position());
+                    int ticksAtSeen = body.tickCount;
                     helper.runAfterDelay(20, () -> {
                         try {
                             helper.assertTrue(body.position().distanceTo(rig.player.position()) < seen - 0.4,
                                     "the keeper advances while seen: " + seen + " to "
-                                            + body.position().distanceTo(rig.player.position()));
+                                            + body.position().distanceTo(rig.player.position()) + "; noAi "
+                                            + body.isNoAi() + " ticks " + (body.tickCount - ticksAtSeen) + " removal "
+                                            + body.getRemovalReason() + " pathing "
+                                            + body.getNavigation().isInProgress() + " on ground " + body.onGround()
+                                            + " body at " + body.blockPosition().toShortString() + " chunk ticking "
+                                            + rig.level.isPositionEntityTicking(body.blockPosition()) + " member "
+                                            + (rig.level.getServer().getPlayerList().getPlayer(
+                                                    rig.player.getUUID()) != null)
+                                            + " alive " + rig.player.isAlive() + " has body "
+                                            + Haunts.hasBody(rig.slot) + " same body "
+                                            + (rig.body() == body));
                             // 5. A hit never lands: it staggers, then the immunity window forbids a re-stagger.
                             // Park it east in the pad cell first, out of the member's reach: a keeper frozen
                             // at the entrance line would keep its noAi after the stagger and read the same.

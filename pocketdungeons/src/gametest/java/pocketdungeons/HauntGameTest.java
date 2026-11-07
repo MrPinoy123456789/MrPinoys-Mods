@@ -95,6 +95,8 @@ public final class HauntGameTest {
                         level.setBlock(origin.offset(x, y, z), wall ? Blocks.STONE.defaultBlockState()
                                 : Blocks.AIR.defaultBlockState(), 3);
                     }
+                    // A roof as a real room has: under open sky the body burns in daylight.
+                    level.setBlock(origin.offset(x, 7, z), Blocks.STONE.defaultBlockState(), 3);
                 }
             }
         }
@@ -158,7 +160,8 @@ public final class HauntGameTest {
                             // Look away: it comes.
                             rig.face(18.5, 8.5, 90.0f);
                             Vec3 before = body.position();
-                            helper.runAfterDelay(16, () -> {
+                            // Long enough that the wait for its next path tick cannot decide the distance.
+                            helper.runAfterDelay(30, () -> {
                                 try {
                                     helper.assertTrue(!Haunts.seenByAny(List.of(rig.player), body),
                                             "the member looks away");

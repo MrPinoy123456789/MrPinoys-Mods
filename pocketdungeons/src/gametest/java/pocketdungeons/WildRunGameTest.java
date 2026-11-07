@@ -37,7 +37,7 @@ public final class WildRunGameTest {
      * let one test unload another's dungeon mid run.
      */
     private static int slotOf(int test) {
-        return 9981 + test;
+        return 12186 + test;
     }
 
     private static BlockPos originOf(int test) {

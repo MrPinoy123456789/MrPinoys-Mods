@@ -35,7 +35,7 @@ import java.util.UUID;
  */
 public final class HeistFloorGameTest {
 
-    private static final int SLOT = 9982;
+    private static final int SLOT = 12333;
 
     /** Entrance, mid (critical path), terminal, and one branch cell off the path. */
     private static final PlanCell ENTRANCE = new PlanCell(0, 0);

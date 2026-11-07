@@ -6,9 +6,11 @@
   "description": "Development-only gametests for Pocket Dungeons. This lives in the gametest source set, never in the shipped mod jar.",
   "license": "MIT",
   "environment": "server",
+  "mixins": ["pocketdungeons-gametest.mixins.json"],
   "entrypoints": {
     "fabric-gametest": [
       "pocketdungeons.gametest.HarnessGameTest",
+      "pocketdungeons.gametest.TestIsolationGameTest",
       "pocketdungeons.InfestationFinaleGameTest",
       "pocketdungeons.gametest.InventorySwapGameTest",
       "pocketdungeons.CustodyGameTest",

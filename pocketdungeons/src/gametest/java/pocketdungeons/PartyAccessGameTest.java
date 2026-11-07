@@ -41,11 +41,11 @@ public final class PartyAccessGameTest {
         ServerPlayer companion = stand(helper);
         ServerPlayer guest = stand(helper);
         BlockPos origin = helper.absolutePos(new BlockPos(-6, 0, -6));
-        InstanceRecord record = home(helper, owner.level().getServer(), 9971, owner, origin);
+        InstanceRecord record = home(helper, owner.level().getServer(), 12162, owner, origin);
         record.members.put(companion.getUUID(), new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f));
         record.members.put(guest.getUUID(), new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f));
         record.guests.add(guest.getUUID());
-        register(record, 9971, owner, companion, guest);
+        register(record, 12162, owner, companion, guest);
         try {
             BlockPos table = origin.offset(7, 1, 7);
             helper.getLevel().setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
@@ -68,7 +68,7 @@ public final class PartyAccessGameTest {
             helper.assertTrue(use(helper, guest, floor, Direction.UP) == InteractionResult.FAIL,
                     "a guest may not place a block in the owner's room");
         } finally {
-            unregister(9971, owner, companion, guest);
+            unregister(12162, owner, companion, guest);
         }
         helper.succeed();
     }
@@ -84,9 +84,9 @@ public final class PartyAccessGameTest {
         ServerPlayer companion = stand(helper);
         MinecraftServer server = owner.level().getServer();
         BlockPos origin = helper.absolutePos(new BlockPos(-6, 0, -6));
-        InstanceRecord record = home(helper, server, 9972, owner, origin);
+        InstanceRecord record = home(helper, server, 12163, owner, origin);
         record.members.put(companion.getUUID(), new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f));
-        register(record, 9972, owner, companion);
+        register(record, 12163, owner, companion);
         DungeonLog log = DungeonLog.forServer(server);
         try {
             log.setBag(companion.getUUID(), "");
@@ -105,7 +105,7 @@ public final class PartyAccessGameTest {
             log.setBag(owner.getUUID(), "");
             log.setBag(companion.getUUID(), "");
             helper.getLevel().setBlockAndUpdate(Instances.bagChestPos(origin), Blocks.AIR.defaultBlockState());
-            unregister(9972, owner, companion);
+            unregister(12163, owner, companion);
         }
         helper.succeed();
     }
@@ -121,9 +121,9 @@ public final class PartyAccessGameTest {
         ServerPlayer companion = stand(helper);
         MinecraftServer server = owner.level().getServer();
         BlockPos origin = helper.absolutePos(new BlockPos(-6, 0, -6));
-        InstanceRecord record = home(helper, server, 9973, owner, origin);
+        InstanceRecord record = home(helper, server, 12164, owner, origin);
         record.members.put(companion.getUUID(), new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f));
-        register(record, 9973, owner, companion);
+        register(record, 12164, owner, companion);
         BlockPos vault = helper.absolutePos(new BlockPos(2, 1, 2));
         try {
             helper.getLevel().setBlockAndUpdate(vault, Blocks.VAULT.defaultBlockState());
@@ -138,7 +138,7 @@ public final class PartyAccessGameTest {
                             + data.pocketdungeons$getItemsToEject().size() + " items");
         } finally {
             helper.getLevel().setBlockAndUpdate(vault, Blocks.AIR.defaultBlockState());
-            unregister(9973, owner, companion);
+            unregister(12164, owner, companion);
         }
         helper.succeed();
     }
@@ -206,8 +206,8 @@ public final class PartyAccessGameTest {
         ServerPlayer owner = stand(helper);
         MinecraftServer server = owner.level().getServer();
         BlockPos origin = helper.absolutePos(new BlockPos(-6, 0, -6));
-        InstanceRecord record = home(helper, server, 9975, owner, origin);
-        register(record, 9975, owner);
+        InstanceRecord record = home(helper, server, 12166, owner, origin);
+        register(record, 12166, owner);
         BlockPos moved = origin.offset(3, 1, 3);
         try {
             helper.getLevel().setBlockAndUpdate(moved, Instances.bagChestBlock().defaultBlockState());
@@ -230,7 +230,7 @@ public final class PartyAccessGameTest {
         } finally {
             helper.getLevel().setBlockAndUpdate(moved, Blocks.AIR.defaultBlockState());
             helper.getLevel().setBlockAndUpdate(Instances.bagChestPos(origin), Blocks.AIR.defaultBlockState());
-            unregister(9975, owner);
+            unregister(12166, owner);
         }
         helper.succeed();
     }

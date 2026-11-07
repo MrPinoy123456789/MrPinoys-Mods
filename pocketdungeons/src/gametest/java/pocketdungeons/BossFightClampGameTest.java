@@ -58,7 +58,7 @@ public final class BossFightClampGameTest {
         InstanceLayout layout = new InstanceLayout(origin, geometry, origin.offset(3, 1, 3), 0.0f,
                 origin.offset(8, 1, 8), geometry.bounds(), 1L, 4, 4, 1, true, Set.of(), 3, origin,
                 0, 0, Set.of(), null, Set.of());
-        int slot = 10000;
+        int slot = 12273;
         InstanceRecord record = new InstanceRecord(slot, origin, server.getTickCount(), layout, Set.of(),
                 member.getUUID(), false);
         record.members.put(member.getUUID(), new ReturnPoint(Level.OVERWORLD, Vec3.ZERO, 0.0f, 0.0f));

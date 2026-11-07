@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "pocketdungeons.gametest.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "GameTestInfoMixin",
+    "GameTestTickerMixin",
+    "InstanceRecordMixin",
+    "ServerLevelChunkForceMixin",
+    "StructureGridSpawnerMixin",
+    "TestInstanceBlockEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

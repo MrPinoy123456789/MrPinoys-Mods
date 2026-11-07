@@ -29,7 +29,7 @@ public final class ActRewardGameTest {
         MinecraftServer server = owner.level().getServer();
         DungeonLog log = DungeonLog.forServer(server);
         helper.assertTrue(ActRewardManifest.byAct(1) != null, "the act_reward data is loaded");
-        int slot = 9951;
+        int slot = 12253;
         InstanceRecord record = new InstanceRecord(slot, helper.absolutePos(BlockPos.ZERO),
                 server.getTickCount(), null, Set.of(), owner.getUUID(), false);
         Vec3 ret = new Vec3(0.5, 70.0, 0.5);

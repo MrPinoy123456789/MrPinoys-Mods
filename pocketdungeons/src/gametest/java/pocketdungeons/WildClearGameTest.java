@@ -25,7 +25,7 @@ import java.util.Set;
 public final class WildClearGameTest {
 
     private static int slotOf(int test) {
-        return 9981 + test;
+        return 12079 + test;
     }
 
     private static BlockPos originOf(int test) {
@@ -197,6 +197,29 @@ public final class WildClearGameTest {
         helper.succeed();
     }
 
+    /** An anomaly room or a spur payoff keeps its own table when stamped; a wild floor turns it into war supplies. */
+    @GameTest
+    public void aChestWithItsOwnTableStillPaysWildSupplies(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos[] chests = {helper.absolutePos(new BlockPos(1, 1, 1)), helper.absolutePos(new BlockPos(3, 1, 1))};
+        String[] tables = {"chests/anomaly", "vaults/spur_payoff"};
+        for (int i = 0; i < chests.length; i++) {
+            level.setBlock(chests[i], Blocks.CHEST.defaultBlockState(), 3);
+            ((net.minecraft.world.RandomizableContainer) level.getBlockEntity(chests[i])).setLootTable(
+                    net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
+                            net.minecraft.resources.Identifier.fromNamespaceAndPath(PocketDungeonsMod.MOD_ID, tables[i])));
+        }
+        RoomContent.applyWildChests(level, chests[0], 2, 1L);
+        for (BlockPos chest : chests) {
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.RandomizableContainer box
+                    && (chest.getX() >> 4) == (chests[0].getX() >> 4) && (chest.getZ() >> 4) == (chests[0].getZ() >> 4)) {
+                helper.assertValueEqual("chests/tier_2_wild", box.getLootTable().identifier().getPath(),
+                        "the chest at " + chest.toShortString());
+            }
+        }
+        helper.succeed();
+    }
+
     /** The watcher does not clear a floor whose spawners still stand. */
     @SuppressWarnings("removal")
     @GameTest(maxTicks = 600)
@@ -230,9 +253,15 @@ public final class WildClearGameTest {
         helper.succeed();
     }
 
-    /** A reset sweeps ground items into chests beside the lodestone, tears down and reopens the lodestone. */
+    /**
+     * A reset sweeps ground items into chests beside the lodestone, tears down and reopens the lodestone.
+     *
+     * <p>This one holds wild mode, the wild store and the wild clock across ticks, and every wild service and
+     * RitualListener read them server-wide, so it runs in a batch of its own. Every other wild test sets them and
+     * clears them inside one tick.
+     */
     @SuppressWarnings("removal")
-    @GameTest(maxTicks = 600)
+    @GameTest(maxTicks = 600, environment = "pocketdungeons-gametest:alone")
     public void aResetSweepsItemsAndReopensTheLodestone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();

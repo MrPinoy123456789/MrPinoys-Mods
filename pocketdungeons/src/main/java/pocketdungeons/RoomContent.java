@@ -651,6 +651,23 @@ final class RoomContent {
     }
 
     /**
+     * A wild floor pays war supplies from every chest ({@link WildLoot}), but a template can carry its own table and an
+     * anomaly room or a spur payoff sets one the suffix never reaches. This turns whatever is left in the cell's column
+     * into the floor's wild chest table.
+     */
+    static void applyWildChests(ServerLevel level, BlockPos cellOrigin, int lootTier, long seed) {
+        ResourceKey<LootTable> table = TrialContent.resolveLootTable(level, LootTables.tierTable(lootTier, false),
+                WildLoot.SUFFIX);
+        for (Map.Entry<BlockPos, BlockEntity> entry : level.getChunkAt(cellOrigin).getBlockEntities().entrySet()) {
+            if (entry.getValue() instanceof RandomizableContainer container && container.getLootTable() != null
+                    && !container.getLootTable().identifier().getPath().endsWith(WildLoot.SUFFIX)) {
+                container.setLootTable(table);
+                container.setLootTableSeed(seed ^ entry.getKey().asLong());
+            }
+        }
+    }
+
+    /**
      * Retargets every chest in the cell to {@link LootTables#ANOMALY}, loose --
      * never a vault. An anomaly room's chest never draws from a themed or
      * tiered table, so it never hands out gear that would tie it back to the

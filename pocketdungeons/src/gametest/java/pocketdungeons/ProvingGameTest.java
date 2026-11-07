@@ -31,7 +31,7 @@ public final class ProvingGameTest {
         InstanceLayout layout = new InstanceLayout(origin, geometry, origin.offset(3, 1, 3), 0.0f,
                 origin.offset(8, 1, 8), geometry.bounds(), 1L, 4, 4, 1, true, Set.of(), 3, origin,
                 0, 0, Set.of(), null, Set.of());
-        InstanceRecord record = new InstanceRecord(9980, origin, helper.getLevel().getServer().getTickCount(),
+        InstanceRecord record = new InstanceRecord(12210, origin, helper.getLevel().getServer().getTickCount(),
                 layout, Set.of(), UUID.randomUUID(), false);
         record.interval.endlessMine = true;
         record.interval.mineDungeonId = PROVING;
@@ -95,7 +95,7 @@ public final class ProvingGameTest {
 
     /** A record in the endgame dive, about to play floor {@code floor} (the floors cleared so far is one less). */
     private static InstanceRecord diveRecord(GameTestHelper helper, InstanceLayout layout, int floor) {
-        InstanceRecord record = new InstanceRecord(9982, layout.origin(), helper.getLevel().getServer().getTickCount(),
+        InstanceRecord record = new InstanceRecord(12212, layout.origin(), helper.getLevel().getServer().getTickCount(),
                 layout, Set.of(), UUID.randomUUID(), false);
         record.interval.endlessMine = true;
         record.interval.mineDungeonId = DIVE;
@@ -328,7 +328,7 @@ public final class ProvingGameTest {
         InstanceLayout layout = new InstanceLayout(origin, geometry, origin.offset(3, 1, 3), 0.0f,
                 terminal.offset(8, 1, 8), geometry.bounds(), 1L, 4, 4, 1, true, Set.of(), 3,
                 terminal, 0, 0, Set.of(), null, Set.of());
-        InstanceRecord record = new InstanceRecord(9981, origin, level.getServer().getTickCount(),
+        InstanceRecord record = new InstanceRecord(12211, origin, level.getServer().getTickCount(),
                 layout, Set.of(), UUID.randomUUID(), false);
         record.interval.endlessMine = true;
         record.interval.mineDungeonId = PROVING;

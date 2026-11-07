@@ -339,53 +339,59 @@ public final class CustodyGameTest {
         DungeonLog log = DungeonLog.forServer(server);
 
         helper.runAfterDelay(4L, () -> {
+            // The tick sweep reads this field for every player on the server: left on the overworld it would
+            // "enter" a sibling's player and stash whatever they hold.
             InventorySwap.Probe.useDimensionForTesting(Level.OVERWORLD);
-            fillEverySlot(player);
-            List<ItemStack> snapshot = new ArrayList<>();
-            Map<Item, Integer> survival = new HashMap<>();
-            for (int slot = 0; slot < InventorySwap.LIVE_SLOTS; slot++) {
-                ItemStack stack = player.getInventory().getItem(slot).copy();
-                snapshot.add(stack);
-                add(survival, stack);
+            try {
+                fillEverySlot(player);
+                List<ItemStack> snapshot = new ArrayList<>();
+                Map<Item, Integer> survival = new HashMap<>();
+                for (int slot = 0; slot < InventorySwap.LIVE_SLOTS; slot++) {
+                    ItemStack stack = player.getInventory().getItem(slot).copy();
+                    snapshot.add(stack);
+                    add(survival, stack);
+                }
+
+                // The crash window itself, staged rather than simulated after the
+                // fact: the journal record is written, the live inventory is
+                // cleared, and then the process dies before SavedDataStorage's
+                // non-atomic write of the stash record reaches disk. Driving a full
+                // entry and then deleting the record would prove nothing, because a
+                // completed entry retires its own journal record on the way out.
+                long op = InventoryJournal.prepare(server, player, snapshot);
+                helper.assertFalse(op == 0L, "the hand-off was journalled");
+                emptyInventory(player);
+                log.setStash(player.getUUID(), InventorySwap.StashRecord.NONE);
+
+                // The player logs back in and the reconciliation pass runs.
+                InventoryJournal.forgetCheckedForTesting();
+                InventorySwap.Probe.reconcileNow(player);
+
+                helper.assertTrue(InventorySwap.Probe.isStashed(player),
+                        "the repaired player is stashed again rather than being re-stashed empty");
+                Map<Item, Integer> recovered = new HashMap<>();
+                for (ItemStack stack : InventorySwap.Probe.backupOf(player)) {
+                    add(recovered, stack);
+                }
+                assertConserved(helper, survival, recovered,
+                        "the repaired stash holds exactly the survival inventory that was taken");
+
+                // Idempotence: replaying the repair must not double anything, and
+                // must not re-stash the player's now-empty live inventory over the
+                // record it just restored.
+                InventoryJournal.forgetCheckedForTesting();
+                InventorySwap.Probe.reconcileNow(player);
+                Map<Item, Integer> again = new HashMap<>();
+                for (ItemStack stack : InventorySwap.Probe.backupOf(player)) {
+                    add(again, stack);
+                }
+                assertConserved(helper, survival, again, "a replayed repair duplicated nothing");
+
+                cleanUp(server, player);
+                helper.succeed();
+            } finally {
+                InventorySwap.Probe.useDimensionForTesting(Level.NETHER);
             }
-
-            // The crash window itself, staged rather than simulated after the
-            // fact: the journal record is written, the live inventory is
-            // cleared, and then the process dies before SavedDataStorage's
-            // non-atomic write of the stash record reaches disk. Driving a full
-            // entry and then deleting the record would prove nothing, because a
-            // completed entry retires its own journal record on the way out.
-            long op = InventoryJournal.prepare(server, player, snapshot);
-            helper.assertFalse(op == 0L, "the hand-off was journalled");
-            emptyInventory(player);
-            log.setStash(player.getUUID(), InventorySwap.StashRecord.NONE);
-
-            // The player logs back in and the reconciliation pass runs.
-            InventoryJournal.forgetCheckedForTesting();
-            InventorySwap.Probe.reconcileNow(player);
-
-            helper.assertTrue(InventorySwap.Probe.isStashed(player),
-                    "the repaired player is stashed again rather than being re-stashed empty");
-            Map<Item, Integer> recovered = new HashMap<>();
-            for (ItemStack stack : InventorySwap.Probe.backupOf(player)) {
-                add(recovered, stack);
-            }
-            assertConserved(helper, survival, recovered,
-                    "the repaired stash holds exactly the survival inventory that was taken");
-
-            // Idempotence: replaying the repair must not double anything, and
-            // must not re-stash the player's now-empty live inventory over the
-            // record it just restored.
-            InventoryJournal.forgetCheckedForTesting();
-            InventorySwap.Probe.reconcileNow(player);
-            Map<Item, Integer> again = new HashMap<>();
-            for (ItemStack stack : InventorySwap.Probe.backupOf(player)) {
-                add(again, stack);
-            }
-            assertConserved(helper, survival, again, "a replayed repair duplicated nothing");
-
-            cleanUp(server, player);
-            helper.succeed();
         });
     }
 
