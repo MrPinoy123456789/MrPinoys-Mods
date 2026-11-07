@@ -53,6 +53,14 @@ public final class Effects {
     }
 
     /**
+     * How hard a yank pulls: {@code speed}, or with a {@code reel} a tenth of the distance a tick up to that, which is what a
+     * fishing rod does and about what air drag lets carry a target the whole way in.
+     */
+    public static double reeled(ServerPlayer from, LivingEntity target, double speed, double reel) {
+        return reel <= 0 ? speed : Math.max(speed, Math.min(reel, from.distanceTo(target) * 0.1));
+    }
+
+    /**
      * The caster is pulled to a spot at up to {@code speed} blocks a tick: enough to carry them there through air drag, with a
      * little lift so they clear the ground. The fall is forgotten.
      */

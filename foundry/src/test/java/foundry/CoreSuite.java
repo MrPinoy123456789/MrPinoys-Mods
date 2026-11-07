@@ -290,6 +290,21 @@ public final class CoreSuite {
                 && foundry.core.RaceTraits.defaults().of("race:azrak").scale() == 1, "Goblins and Fairies are half size, nobody else");
         check(foundry.core.RaceTraits.parse("{\"race:a\":{\"scale\":0.75}}").traits().of("race:a").scale() == 0.75, "scale is read from the file");
         check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"scale\":9}}").problems().isEmpty(), "a wild scale is reported");
+        // the Snaghook is a fishing rod with a grapple: 80 blocks, a short recharge, and the pull carries the whole way
+        for (int tier = 1; tier <= 3; tier++) {
+            try {
+                var hook = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of(
+                        "examples/content/kingdoms/items/goblin_snaghook_" + tier + ".json"))).getAsJsonObject();
+                var snag = hook.getAsJsonArray("mechanics").asList().stream().map(m -> m.getAsJsonObject())
+                        .filter(m -> m.has("name") && m.get("name").getAsString().equals("Snag")).findFirst().orElseThrow();
+                check(snag.get("cooldown_ticks").getAsInt() <= 40, "Snag " + tier + " recharges in 2 s or less");
+                var bolt = snag.getAsJsonArray("actions").asList().stream().map(a -> a.getAsJsonObject())
+                        .filter(a -> a.get("type").getAsString().equals("launch_bolt")).findFirst().orElseThrow();
+                check(bolt.get("range").getAsInt() == 80 && bolt.get("grapple").getAsDouble() * 10 >= 80, "Snag " + tier + " reaches and pulls 80 blocks");
+            } catch (java.io.IOException e) {
+                check(false, "Snag " + tier + " could not be read: " + e);
+            }
+        }
         var cling = new foundry.core.WallKick();
         var two = new foundry.core.RaceTraits.Scrabble(1, 0.62, 0, 20);
         check(!cling.tick(false, true, false, 100, two) && !cling.tick(false, false, true, 101, two) && !cling.tick(false, false, true, 102, two)

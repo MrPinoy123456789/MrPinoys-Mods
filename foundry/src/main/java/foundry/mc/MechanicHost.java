@@ -324,7 +324,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                         : target == player ? List.of() : List.of(target);
                 boolean yank = Boolean.parseBoolean(action.param("yank", "false"));
                 for (LivingEntity e : who) {
-                    if (yank) Effects.yank(player, e, Math.abs(strength), lift);
+                    if (yank) Effects.yank(player, e, Effects.reeled(player, e, Math.abs(strength), action.decimalParam("reel", 0)), lift);
                     else Effects.knock(player, e, strength, lift);
                 }
             }

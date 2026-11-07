@@ -3,7 +3,7 @@
   "id": "kingdoms:goblin_snaghook_1",
   "display_name": "Snaghook",
   "lore": [
-    "Right click: Snag, a hook on a line that flies 40 blocks. 12s recharge.",
+    "Right click: Snag, a hook on a line that flies 80 blocks. 2s recharge.",
     "  On a body: 3 damage and a yank toward you, right out of the air. On a block: it pulls you there.",
     "Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for 1.5s. 30s recharge.",
     "Craft: 2 iron ingots, a string and a bone. Fits the 2 by 2 grid.",
@@ -43,7 +43,7 @@
     {
       "name": "Snag",
       "trigger": "on_use",
-      "cooldown_ticks": 240,
+      "cooldown_ticks": 40,
       "conditions": [
         {
           "type": "is_sneaking",
@@ -66,11 +66,11 @@
         {
           "type": "launch_bolt",
           "tag": "snag",
-          "range": 40,
-          "speed": 1.8,
+          "range": 80,
+          "speed": 3.6,
           "particle": "minecraft:white_ash",
           "radius": 0.7,
-          "grapple": 3.6,
+          "grapple": 8,
           "line": true,
           "exclude_permission": "race:goblin"
         }
@@ -91,7 +91,8 @@
           "strength": 1.5,
           "lift": 0.2,
           "target": "hit",
-          "yank": true
+          "yank": true,
+          "reel": 8
         },
         {
           "type": "play_sound",

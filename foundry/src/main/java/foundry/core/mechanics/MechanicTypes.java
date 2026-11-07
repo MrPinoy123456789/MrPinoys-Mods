@@ -86,6 +86,8 @@ public final class MechanicTypes {
                 Param.exclude());
         // yank: straight at the caster through the air, so a flyer comes down, and a glide ends; struck targets only
         action("knockback", Param.decimal("strength", true, -3, 3), Param.decimal("lift", false, 0, 2), Param.target(), Param.bool("yank"),
+                // with yank, the pull grows with the distance the way a fishing rod's does, up to this many blocks a tick
+                Param.decimal("reel", false, 0, 8),
                 Param.decimal("radius", false, 0.5, 8), Param.optId("require_permission"), Param.optId("exclude_permission"),
                 Param.exclude());
         action("particle_shape", Param.name("shape"), Param.optId("particle"), Param.colour("colour"),
@@ -94,13 +96,13 @@ public final class MechanicTypes {
         action("spawn_particles", Param.id("particle"), Param.integer("count", false, 1, 100),
                 Param.decimal("spread", false, 0, 5), Param.decimal("speed", false, 0, 2), Param.target());
         action("send_message", Param.text("message"), Param.target());
-        action("launch_bolt", Param.name("tag"), Param.decimal("range", false, 1, 64), Param.decimal("speed", false, 0.2, 3),
+        action("launch_bolt", Param.name("tag"), Param.decimal("range", false, 1, 96), Param.decimal("speed", false, 0.2, 4),
                 Param.decimal("radius", false, 0.1, 2), Param.optId("particle"), Param.optId("require_permission"),
                 Param.optId("exclude_permission"), Param.bool("returns"), Param.optName("return_tag"), Param.optId("model"),
                 Param.colour("colour"), Param.bool("spin"), Param.decimal("model_scale", false, 0.1, 3), Param.bool("bursts"),
                 // a bolt that meets a block pulls its caster to it, at up to this many blocks a tick (the Snaghook);
                 // line draws it as a fishing line and bobber from the caster's hand instead of a model
-                Param.decimal("grapple", false, 0.2, 4), Param.bool("line"));
+                Param.decimal("grapple", false, 0.2, 8), Param.bool("line"));
         // Quickdraw: push the player along the ground the way they face (speed blocks a tick), through mobs and stopped by
         // walls, and cut every living thing passed once.
         // range and amount are at full charge; a part charge (see min_charge_ticks) scales down to min_range and
