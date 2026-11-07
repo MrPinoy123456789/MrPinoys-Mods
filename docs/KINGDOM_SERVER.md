@@ -235,8 +235,9 @@ Writ comes out of the raider's bank.
   and every member with a linked Discord account gets a DM (`notifyRaids` in `discord.json`, on by default).
 - **The window.** `raidWindowMinutes` (15). The raider may open any container on the kingdom's land, the core chunk
   included, except granary chests and camp stores. They may break any block except containers, lecterns, banners and the
-  Nexus. Nothing else is lifted: no placing, no fire, no TNT, no fluids, no animals or frames. Excessive griefing is a
-  server rule that staff enforce by hand.
+  Nexus; a broken block drops nothing, so blocks of gold cannot walk out past the caps. Nothing else is lifted: no
+  placing, no fire, no TNT, no fluids, no animals or frames. Excessive griefing is a server rule that staff enforce by
+  hand.
 - **The caps,** counted as items leave a container: `raidMaxSlots` 9 stacks, `raidMaxCoinMarks` 1920 (30 Sovereigns:
   coin at face value, a gold ingot 10, a gold block 90), `raidMaxPowerItems` 4 (diamonds, netherite, enchanted books,
   totems, maces, heavy cores, elytra; a block of nine weighs nine). Shulker boxes and bundles never leave a chest. A

@@ -53,6 +53,7 @@ final class StoreTest {
         aSaveFromBeforeProtectedKeepsLoads();
         theOldItemTreasuryStaysStoredButUnread();
         theGuildRoundTripsAndOldSavesRead();
+        theRaidsRoundTripAndOldSavesRead();
     }
 
     static CharterStore store(Path dir) {
@@ -523,6 +524,45 @@ final class StoreTest {
         });
         check("guild: an old save has an empty book", old.state().guild.contracts.isEmpty() && old.state().guild.nextId == 1);
         check("guild: and everyone at no Honour", old.state().player(f.bob).honour == 0 && old.state().player(f.bob).mercSince == 0);
+    }
+
+    /** A raid running at the save, its ledger, the shields, the cooldowns and a Writ owed all read back; an old save has none. */
+    static void theRaidsRoundTripAndOldSavesRead() throws Exception {
+        FullState f = FullState.build();
+        var book = f.state.raids;
+        var raid = new charter.raid.Raid();
+        raid.id = book.nextId++;
+        raid.raider = f.bob;
+        raid.kingdom = f.ironhold;
+        raid.dimension = "minecraft:overworld";
+        raid.startedAt = 100;
+        raid.opensAt = 100;
+        raid.endsAt = 900_100;
+        raid.writ = 640;
+        raid.taken.put("minecraft:cobblestone", 128L);
+        raid.taken.put("minecraft:gold_nugget#gold", 5L);
+        raid.stacks.put("minecraft:cobblestone", 64);
+        raid.stacks.put("minecraft:gold_nugget#gold", 64);
+        raid.coinMarks = 320;
+        raid.power = 1;
+        book.raids.add(raid);
+        book.shield(f.oakvale, 5_000);
+        book.strike(f.bob, f.oakvale, 50);
+        book.owed.add(new charter.raid.RaidBook.Owed(f.cara, 640));
+
+        Path dir = Files.createTempDirectory("charter-raids");
+        store(dir).save(f.state, f.clock.now());
+        CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
+        check("raids: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        var again = back.raids.of(f.bob).orElseThrow();
+        check("raids: the ledger reads back", again.taken.get("minecraft:gold_nugget#gold") == 5L && again.slots() == 3 && again.writ == 640);
+        check("raids: shields and cooldowns read back", back.raids.shieldUntil(f.oakvale) == 5_000 && back.raids.lastStruck(f.bob, f.oakvale) == 50
+                && back.raids.lastRaid.get(f.bob) == 50L);
+        check("raids: a Writ owed reads back", back.raids.held() == 1_280);
+
+        CharterStore.Loaded old = edited(f, root -> root.remove("raids"));
+        check("raids: an old save has an empty book", old.state().raids.raids.isEmpty() && old.state().raids.nextId == 1
+                && old.state().raids.shields.isEmpty());
     }
 
     static void write(Path dir, JsonObject root) throws Exception {

@@ -72,8 +72,8 @@ import java.util.UUID;
  *   <li><b>The horn.</b> A mercenary blows any goat horn while standing on a kingdom's land. The first blow only says what
  *   it costs; a second within {@link #ARM_MILLIS} starts the raid.</li>
  *   <li><b>The pass.</b> While the window is open the raider may open any container on the kingdom's land except a
- *   granary or camp store, and break any block except a container, a lectern, the Nexus or a banner. Nothing else: no
- *   placing, no fire, no TNT, no fluids, no entities.</li>
+ *   granary or camp store, and break any block except a container, a lectern, the Nexus or a banner. A broken block drops
+ *   nothing. Nothing else: no placing, no fire, no TNT, no fluids, no entities.</li>
  *   <li><b>The count.</b> Each click in a container menu is compared before and after; what left a container counts
  *   against the caps by kind, and a click that would break one is undone.</li>
  *   <li><b>The end.</b> Off the land is a clean escape. Death, arrest, the window running out, logging out or vanishing
@@ -168,6 +168,14 @@ public final class RaidWorld {
         // A container breaks open and spills everything: the raider must open it and take what the caps allow.
         BlockEntity be = level.getBlockEntity(pos);
         return !(be instanceof Container);
+    }
+
+    /**
+     * A raider's break: the block goes, nothing drops. Griefing is allowed in the window; carrying the blocks off is not,
+     * since a block of gold or diamond would otherwise leave the land past every cap.
+     */
+    public static void breakWithoutDrop(ServerPlayer player, Level level, BlockPos pos) {
+        level.destroyBlock(pos, false, player);
     }
 
     /**

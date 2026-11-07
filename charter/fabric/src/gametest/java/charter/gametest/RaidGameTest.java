@@ -304,8 +304,16 @@ public final class RaidGameTest {
             ChestBlockEntity chest = s.chest(3, new ItemStack(Items.COBBLESTONE, 64));
             helper.assertTrue(!s.merc.gameMode.destroyBlock(stone), "A mercenary broke a block before any raid");
             Raid raid = s.start(helper);
-            helper.assertTrue(s.merc.gameMode.destroyBlock(stone), "The raider could not break stone in the window");
-            helper.assertTrue(s.kit.level.getBlockState(stone).isAir(), "The stone is still there");
+            s.merc.gameMode.destroyBlock(stone);
+            helper.assertTrue(s.kit.level.getBlockState(stone).isAir(), "The raider could not break stone in the window");
+            // A broken block drops nothing, so a block of gold cannot walk out past the coin cap.
+            BlockPos gold = s.kit.pos(6, 4);
+            s.kit.level.setBlockAndUpdate(gold, Blocks.GOLD_BLOCK.defaultBlockState());
+            s.merc.gameMode.destroyBlock(gold);
+            helper.assertTrue(s.kit.level.getBlockState(gold).isAir(), "The raider could not break the gold block");
+            helper.assertTrue(s.count(s.merc, Items.GOLD_BLOCK) == 0, "The gold block went into the raider's bag");
+            helper.assertTrue(s.kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(gold).inflate(2)).isEmpty(), "The gold block dropped");
+            helper.assertTrue(raid.coinMarks == 0 && raid.taken.isEmpty(), "A broken block went on the ledger");
             helper.assertTrue(!s.merc.gameMode.destroyBlock(chest.getBlockPos()), "The raider broke a chest open");
             helper.assertTrue(!s.merc.gameMode.destroyBlock(lectern), "The raider broke a lectern");
             helper.assertTrue(!s.merc.gameMode.destroyBlock(s.kit.nexusPos()), "The raider broke the Nexus");

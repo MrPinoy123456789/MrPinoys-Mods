@@ -132,8 +132,12 @@ public final class Guard {
             LecternLift.tryLift(sp, level, pos, lecternKeep);
             return false;
         }
-        // In a raid's window the raider may break blocks on the raided land, never a container (RaidWorld.mayBreak).
-        if (charter.mc.raid.RaidWorld.mayBreak(player, level, pos)) return true;
+        // In a raid's window the raider may break blocks on the raided land, never a container (RaidWorld.mayBreak). The block
+        // goes without a drop, so a gold block cannot walk out past the caps; the vanilla break is cancelled.
+        if (charter.mc.raid.RaidWorld.mayBreak(player, level, pos)) {
+            charter.mc.raid.RaidWorld.breakWithoutDrop(sp, level, pos);
+            return false;
+        }
         if (Protection.mayAct(player, level, pos)) return true;
         Protection.deny(player, level, pos);
         return false;
