@@ -1641,7 +1641,7 @@
   "primer.section.wild": "The wild",
   "primer.section.war": "War",
   "primer.section.chronicle": "The Chronicle",
-  "primer.keep": "Ranks: {ranks}. The treasury holds the kingdom's Marks and pays its keep. Lord today: {lord}.",
+  "primer.keep": "Ranks: {ranks}. The treasury holds the kingdom's Sovereigns and pays its keep. Lord today: {lord}.",
   "primer.keep.none": "You belong to no kingdom now. Join one and this page is written again.",
   "primer.wild": "Outposts: a war banner raised from the Charter, on free land.\nCamps: the raiders' holds. Break one for the plunder.\nRaiders: waves of them guard a camp.\nDecay: land with no core lapses to the wild.",
   "primer.war": "Outposts and their deposit can be taken in a war. Keeps never fall. A war that ends with nothing taken brings a truce: neither side may declare on the other for {days} days.",
