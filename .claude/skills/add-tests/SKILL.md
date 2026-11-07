@@ -134,6 +134,11 @@ What you still have to do yourself:
 - A wide box finds other tests' entities. `DeepslateFinaleGameTest` counted and discarded a neighbour's whelp through a 64
   block box. Filter by tag, target or id.
 - A fixture bigger than a cell, or a mob that walks far, belongs off the grid: `helper.absolutePos(BlockPos.ZERO).offset(7000, 30, 0)`.
+- A rig with undead in it needs a roof. Under open sky they burn in daylight on a random roll, a keeper staggers on any
+  damage, and the test fails on some runs only. Real rooms have ceilings, so nothing else shows this.
+- `level.getRandom()` and the test's world position differ every run. Pin down the state of a mob before you explain a
+  failure: `noAi`, `tickCount`, removal reason and chunk state in the message beat a theory. Two guesses at the keeper
+  failure sounded right and were wrong; the damage source named it in one run.
 
 To prove a change does not depend on class order: `python tools/shuffle_gametests.py <seed>` (or `--first StairRoom`), run
 `tools/ship.sh --only 'pocketdungeons-gametest:*'`, then `python tools/shuffle_gametests.py --restore`. Judge a run by the

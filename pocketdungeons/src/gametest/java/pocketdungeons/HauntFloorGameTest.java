@@ -110,7 +110,10 @@ public final class HauntFloorGameTest {
             FloorObjectives.registerForTesting(record, FloorObjective.HAUNT);
         }
 
-        /** A stone floor under every cell and air above, so the keeper and the beacons can stand. */
+        /**
+         * A stone floor under every cell, air above, so the keeper and the beacons can stand, and a roof as a real
+         * room has: under open sky the drowned body burns in daylight, and any damage staggers a keeper.
+         */
         private void prepareCells() {
             for (BlockPos cellOrigin : geometry.cellOrigins()) {
                 for (int x = 0; x < RoomGeometry.CELL; x++) {
@@ -119,6 +122,7 @@ public final class HauntFloorGameTest {
                         for (int y = 1; y <= 6; y++) {
                             level.setBlock(cellOrigin.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
                         }
+                        level.setBlock(cellOrigin.offset(x, 7, z), Blocks.STONE.defaultBlockState(), 3);
                     }
                 }
             }

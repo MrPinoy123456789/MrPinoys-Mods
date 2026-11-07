@@ -95,6 +95,8 @@ public final class HauntGameTest {
                         level.setBlock(origin.offset(x, y, z), wall ? Blocks.STONE.defaultBlockState()
                                 : Blocks.AIR.defaultBlockState(), 3);
                     }
+                    // A roof as a real room has: under open sky the body burns in daylight.
+                    level.setBlock(origin.offset(x, 7, z), Blocks.STONE.defaultBlockState(), 3);
                 }
             }
         }
