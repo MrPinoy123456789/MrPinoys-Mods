@@ -34,6 +34,8 @@ public final class Mail {
 
     private final Map<PlayerId, Deque<Message>> messages = new LinkedHashMap<>();
     private final Map<PlayerId, Map<String, Integer>> owed = new LinkedHashMap<>();
+    /** Players whose kingdom had a Chronicle entry while they were away, for the world hint on their next join. */
+    private final java.util.Set<PlayerId> chronicle = new java.util.LinkedHashSet<>();
     private int kept;
 
     public Mail(int kept) {
@@ -60,6 +62,16 @@ public final class Mail {
     public List<Message> peek(PlayerId player) {
         Deque<Message> box = messages.get(player);
         return box == null ? List.of() : List.copyOf(box);
+    }
+
+    /** Remembers that a tale about this player's kingdom was written while they were away. */
+    public void noteChronicle(PlayerId player) {
+        if (player != null) chronicle.add(player);
+    }
+
+    /** Whether a tale waited for this player, forgetting it. */
+    public boolean takeChronicle(PlayerId player) {
+        return chronicle.remove(player);
     }
 
     public void owe(PlayerId player, String itemId, int count) {
@@ -96,11 +108,16 @@ public final class Mail {
             JsonObject root = new JsonObject();
             root.add("messages", boxes);
             root.add("owed", debts);
+            root.add("chronicle", gson.toJsonTree(new ArrayList<>(chronicle)));
             return root;
         }, (root, state, gson, repairs) -> {
             // A load can be retried from the .bak, so start clean each time.
             messages.clear();
             owed.clear();
+            chronicle.clear();
+            if (root.has("chronicle") && root.get("chronicle").isJsonArray()) {
+                for (JsonElement e : root.getAsJsonArray("chronicle")) chronicle.add(gson.fromJson(e, PlayerId.class));
+            }
             for (JsonElement e : root.getAsJsonArray("messages")) {
                 JsonObject o = e.getAsJsonObject();
                 PlayerId player = gson.fromJson(o.get("player"), PlayerId.class);

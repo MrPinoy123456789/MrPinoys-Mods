@@ -46,3 +46,4 @@ pocketdungeons/tools/__pycache__/
 foundry/examples/worn_self_view.json
 foundry/examples/double_jump_learned.json
 foundry/examples/wing_dash_learned.json
+foundry/examples/hints.json

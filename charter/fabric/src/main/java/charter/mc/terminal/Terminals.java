@@ -152,6 +152,8 @@ public final class Terminals {
         BlockPos pos = hit.getBlockPos();
         boolean terminal = isTerminal(level, pos);
         if (!terminal && !isOwnNexus(player, level, pos, player.getMainHandItem())) return null;
+        // Using one's own Nexus is how the Nexus hint is learned.
+        if (!terminal && hand == InteractionHand.MAIN_HAND) charter.mc.hints.Hints.usedNexus(player);
         // The off hand's half of the same click is answered quietly, so no rule after this one speaks up once the menu is open.
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS_SERVER;
         long now = player.level().getServer().getTickCount();

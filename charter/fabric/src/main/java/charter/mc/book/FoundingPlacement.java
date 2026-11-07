@@ -51,7 +51,7 @@ public final class FoundingPlacement {
             stack.shrink(take);
             left -= take;
         }
-        Placement.recordNexus(rt, level, pos, chunk);
+        Placement.recordNexus(rt, level, pos, chunk, id);
         player.sendSystemMessage(Component.literal(Text.get("book.found.done", "name", name)).withStyle(ChatFormatting.GREEN));
         return null;
     }

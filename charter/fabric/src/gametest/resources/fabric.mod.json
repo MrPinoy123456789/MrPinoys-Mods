@@ -55,7 +55,8 @@
       "charter.gametest.LordModerationGameTest",
       "charter.gametest.DisciplineGameTest",
       "charter.gametest.NewcomerFirstMinutesGameTest",
-      "charter.gametest.LivingThingsProtectionGameTest"
+      "charter.gametest.LivingThingsProtectionGameTest",
+      "charter.gametest.HintsGameTest"
     ]
   },
   "mixins": [

@@ -25,7 +25,8 @@ import java.util.WeakHashMap;
  */
 public final class Fixtures {
 
-    public enum Kind { NEXUS, BANNER, CAMPFIRE }
+    /** The Primer lectern stands in a keep hall beside the Nexus (charter.mc.hints.PrimerLecterns). */
+    public enum Kind { NEXUS, BANNER, CAMPFIRE, PRIMER_LECTERN }
 
     public record Fixture(Kind kind, String dimension, int x, int y, int z, CoreId core) {
         String key() {
@@ -62,6 +63,11 @@ public final class Fixtures {
             if (f.core().equals(core)) out.add(f);
         }
         return out;
+    }
+
+    /** Every fixture, for a pass over one kind. */
+    public List<Fixture> all() {
+        return List.copyOf(byPosition.values());
     }
 
     public Fixture first(CoreId core, Kind kind) {

@@ -58,6 +58,7 @@ public final class FairyFlight {
 
     /** Springs a Fairy up from the ground; they start gliding at the top. Public so a test can drive it. */
     public static void leap(ServerPlayer player, RaceTraits.Flight f) {
+        Hints.learn(player, foundry.core.HintBook.LEAP);
         Vec3 v = player.getDeltaMovement();
         player.setDeltaMovement(v.x, f.leap(), v.z);
         player.syncVelocity = true;

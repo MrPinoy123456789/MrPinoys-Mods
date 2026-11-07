@@ -23,7 +23,7 @@ public final class Crossings {
 
     public static final int EVERY_TICKS = 10;
 
-    private static final Map<UUID, String> LAST = new HashMap<>();
+    private static final Map<UUID, Place> LAST = new HashMap<>();
     private static long ticks;
 
     private Crossings() {
@@ -38,24 +38,27 @@ public final class Crossings {
         if (!CharterServer.running()) return;
         if (++ticks % EVERY_TICKS != 0) return;
         CharterRuntime rt = CharterServer.runtime();
-        if (!rt.knobs.entryMessages) return;
+        long now = server.getTickCount();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Place place = placeOf(rt, player);
-            if (place.key().equals(LAST.put(player.getUUID(), place.key()))) continue;
+            Place before = LAST.put(player.getUUID(), place);
+            // The world hints share this poll: where the player stands now and where they stood last.
+            charter.mc.hints.Hints.poll(rt, player, before, place, now);
+            if (!rt.knobs.entryMessages || before != null && place.key().equals(before.key())) continue;
             player.sendSystemMessage(message(place), true);
         }
     }
 
     /** What a player is standing on: a kind of holding and the kingdom that owns it, or the wild. */
-    record Place(Kind kind, String kingdom) {
-        enum Kind { WILD, KEEP, OUTPOST, CLAIM, SPAWN }
+    public record Place(Kind kind, String kingdom) {
+        public enum Kind { WILD, KEEP, OUTPOST, CLAIM, SPAWN }
 
-        String key() {
+        public String key() {
             return kind + ":" + kingdom;
         }
     }
 
-    static Place placeOf(CharterRuntime rt, ServerPlayer player) {
+    public static Place placeOf(CharterRuntime rt, ServerPlayer player) {
         var ref = rt.claims.at(Protection.dimension(player.level()), player.chunkPosition().x(), player.chunkPosition().z());
         if (ref == null) return new Place(Place.Kind.WILD, "");
         // An admin kingdom's land is the spawn: one line says so and what is off there, for members and visitors alike.

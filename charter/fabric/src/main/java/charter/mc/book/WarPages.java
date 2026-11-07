@@ -45,6 +45,8 @@ public final class WarPages {
             NewcomerPages.home(player, null);
             return;
         }
+        // Opening the War page is how the war hint is learned, and it writes the Primer's war section.
+        charter.mc.hints.Hints.learn(player, charter.gov.HintBook.WAR);
         long now = rt.state.siegeClock.now();
         List<String> status = new ArrayList<>();
         for (WarBook.Goal goal : rt.state.wars.goals) {

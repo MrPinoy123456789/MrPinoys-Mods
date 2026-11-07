@@ -54,6 +54,8 @@ public final class RaceTraitsRuntime {
     private static long fileStamp = Long.MIN_VALUE;
     /** Each online player's traits (refreshed every {@value WornDisplays#SCAN_EVERY} ticks). */
     private static final Map<UUID, RaceTraits.Trait> OF = new HashMap<>();
+    /** Each online player's race node ({@code race:azrak}), refreshed with the traits; absent for a player of no race. */
+    private static final Map<UUID, String> NODE = new HashMap<>();
     /** The mount each rider boosted, so the boost comes off when they get down. */
     private static final Map<UUID, LivingEntity> MOUNTED = new HashMap<>();
     /** The last block each player's sense pointed at, so the action bar only speaks when it changes or now and then. */
@@ -75,6 +77,16 @@ public final class RaceTraitsRuntime {
     public static List<net.minecraft.world.effect.MobEffectInstance> harmless(List<net.minecraft.world.effect.MobEffectInstance> effects) {
         return effects.stream().filter(e -> e.getEffect().value().getCategory()
                 != net.minecraft.world.effect.MobEffectCategory.HARMFUL).toList();
+    }
+
+    /** This player's race node ({@code race:azrak}), or null for a player of no race with traits. */
+    public static String nodeOf(UUID player) {
+        return NODE.get(player);
+    }
+
+    /** The block this player's sense last pointed at, or null. */
+    public static BlockPos pointed(UUID player) {
+        return POINTED.get(player);
     }
 
     /** The share of fall damage this player is spared (the Fae), 0 for most. */
@@ -125,11 +137,20 @@ public final class RaceTraitsRuntime {
         if (now % WornDisplays.SCAN_EVERY == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 RaceTraits.Trait trait = null;
+                String node = null;
                 for (var race : traits.races().entrySet()) {
-                    if (Gate.hasNode(player, race.getKey())) trait = race.getValue();
+                    if (Gate.hasNode(player, race.getKey())) {
+                        trait = race.getValue();
+                        node = race.getKey();
+                    }
                 }
-                if (trait == null) OF.remove(player.getUUID());
-                else OF.put(player.getUUID(), trait);
+                if (trait == null) {
+                    OF.remove(player.getUUID());
+                    NODE.remove(player.getUUID());
+                } else {
+                    OF.put(player.getUUID(), trait);
+                    NODE.put(player.getUUID(), node);
+                }
             }
         }
         if (now % 5 == 0) {
@@ -258,7 +279,10 @@ public final class RaceTraitsRuntime {
             }
         }
         BlockPos last = POINTED.put(id, found);
-        if (!found.equals(last) || player.level().getServer().getTickCount() % 200 < sense.every()) {
+        long now = player.level().getServer().getTickCount();
+        Hints.sensed(player, sense);
+        if (Hints.holding(id, now)) return found;
+        if (!found.equals(last) || now % 200 < sense.every()) {
             int dist = (int) Math.round(Math.sqrt(found.distToCenterSqr(player.position())));
             Block block = player.level().getBlockState(found).getBlock();
             player.sendSystemMessage(Component.literal(sense.name() + ": ").append(Component.translatable(block.getDescriptionId()))
@@ -373,10 +397,12 @@ public final class RaceTraitsRuntime {
         traits = t;
         MATCHERS.clear();
         OF.clear();
+        NODE.clear();
     }
 
     static void forget(UUID player) {
         OF.remove(player);
+        NODE.remove(player);
         POINTED.remove(player);
         LivingEntity mount = MOUNTED.remove(player);
         if (mount != null) unboost(mount);
@@ -386,6 +412,7 @@ public final class RaceTraitsRuntime {
         MOUNTED.values().forEach(RaceTraitsRuntime::unboost);
         MOUNTED.clear();
         OF.clear();
+        NODE.clear();
         POINTED.clear();
         fileStamp = Long.MIN_VALUE;
     }
@@ -394,5 +421,13 @@ public final class RaceTraitsRuntime {
     public static void assign(ServerPlayer player, RaceTraits.Trait trait) {
         if (trait == null) OF.remove(player.getUUID());
         else OF.put(player.getUUID(), trait);
+    }
+
+    /** For a test: sets this player's race node and traits now, without waiting for the scan. */
+    public static void assignNode(ServerPlayer player, String node) {
+        RaceTraits.Trait trait = node == null ? null : traits.of(node);
+        assign(player, trait);
+        if (node == null) NODE.remove(player.getUUID());
+        else NODE.put(player.getUUID(), node);
     }
 }

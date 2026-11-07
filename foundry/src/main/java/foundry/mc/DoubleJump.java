@@ -298,6 +298,7 @@ public final class DoubleJump {
 
     /** Remembers that this player knows the double jump; public so a test can drive it. */
     public static void learn(UUID player) {
+        Hints.learn(player, foundry.core.HintBook.STRIDE);
         if (learned(player)) return;
         LEARNED.add(player);
         var players = new com.google.gson.JsonArray();

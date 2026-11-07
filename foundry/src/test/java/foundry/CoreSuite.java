@@ -45,6 +45,8 @@ public final class CoreSuite {
         enchanting();
         iaijutsu();
         impact();
+        hints();
+        primer();
         System.out.println("CoreSuite OK, " + checks + " checks");
     }
 
@@ -1647,5 +1649,93 @@ public final class CoreSuite {
         var r = foundry.core.RecipeParser.parse("e.json", json);
         return r.def() == null && r.problems().stream().anyMatch(p -> p.blocking() && p.message().contains(fragment)
                 && !p.fix().isBlank());
+    }
+
+    private static void hints() {
+        var book = new foundry.core.HintBook();
+        check(!book.show("glide", 100, true), "a busy player gets no hint");
+        check(book.show("glide", 100, false), "the first calm moment shows the hint");
+        check(book.holding(150) && !book.holding(100 + foundry.core.HintBook.HOLD), "a shown hint holds the action bar for a moment");
+        check(!book.show("glide", 200, false), "the same hint waits thirty seconds");
+        check(!book.show("leap", 200, false), "any other hint waits a minute");
+        check(book.show("glide", 100 + foundry.core.HintBook.EVERY, false), "after a minute it shows again");
+        check(book.show("glide", 100 + 2 * foundry.core.HintBook.EVERY, false), "a third time");
+        check(!book.show("glide", 100 + 3 * foundry.core.HintBook.EVERY, false) && book.mark("glide").shown() == 3,
+                "then it gives up for good");
+        check(book.learn("leap") && !book.learn("leap"), "learning is recorded once");
+        check(!book.show("leap", 100 + 9 * foundry.core.HintBook.EVERY, false), "a learned hint never shows");
+        var fresh = new foundry.core.HintBook();
+        check(fresh.learn("slide") && !fresh.show("slide", 5, false), "learned beats shown: a hint never seen is still done");
+        for (var e : foundry.core.HintBook.LINES.entrySet()) {
+            check(e.getValue().length() <= foundry.core.HintBook.LINE_MAX, e.getKey() + " line fits a phone action bar");
+            check(!e.getValue().contains("\u2014") && !e.getValue().contains("--"), e.getKey() + " line has no dash");
+        }
+        String senseLine = foundry.core.HintBook.senseLine("Kindred sense", "Muddlefolk");
+        check(senseLine.equals("Kindred sense: follow the dust. Only Muddlefolk have it.") && senseLine.length() <= foundry.core.HintBook.LINE_MAX,
+                "the sense line reads right and fits: " + senseLine);
+        java.util.UUID a = java.util.UUID.fromString("00000000-0000-0000-0000-00000000000a");
+        var saved = foundry.core.HintBook.json(new java.util.LinkedHashMap<>(java.util.Map.of(a, book)));
+        var back = foundry.core.HintBook.parse(saved);
+        check(back.containsKey(a) && back.get(a).learned("leap") && back.get(a).mark("glide").shown() == 3
+                && !back.get(a).learned("glide"), "marks survive the file: " + saved);
+        check(!back.get(a).show("glide", 5, false), "a hint that gave up stays given up after a restart");
+        check(foundry.core.HintBook.parse("not json").isEmpty() && foundry.core.HintBook.parse("").isEmpty(), "a bad file is an empty book");
+        back.get(a).raceChanged();
+        check(!back.get(a).learned("leap") && back.get(a).mark("glide").shown() == 0, "a race change forgets the race hints");
+        var shared = new foundry.core.HintBook();
+        shared.learn("first_blade");
+        shared.raceChanged();
+        check(shared.learned("first_blade"), "and keeps the shared ones");
+        book.reset(null);
+        check(book.isEmpty(), "reset forgets everything");
+    }
+
+    private static void primer() {
+        var races = foundry.core.Primer.defaults();
+        check(races.size() == 6, "six kingdoms have a Primer");
+        var dwarf = races.get("race:azrak");
+        String one = foundry.core.Primer.pageOne(dwarf, "Ore sense");
+        check(one.equals("You are a Dwarf of Azrak. Your sense: ore glows in the rock. The Nexus takes you home. Everything else, you find out."),
+                "page one reads right: " + one);
+        String north = foundry.core.Primer.pageOne(dwarf.withDirection("north"), "Ore sense");
+        check(north.contains("Your keep is north; the Nexus takes you home."), "a known direction is named: " + north);
+        check(foundry.core.Primer.oneOf("Fairies").equals("a Fairy") && foundry.core.Primer.oneOf("Fae").equals("one of the Fae")
+                && foundry.core.Primer.oneOf("Humans").equals("a Human") && foundry.core.Primer.oneOf("Merfolk").equals("one of the Merfolk")
+                && foundry.core.Primer.oneOf("Elves").equals("an Elf"), "the singular of each people reads right");
+        check(foundry.core.Primer.title(dwarf).equals("Primer of the Dwarves")
+                && foundry.core.Primer.title(races.get("race:mossbeard_s_muddle")).length() <= foundry.core.Primer.TITLE_MAX,
+                "titles fit a written book");
+        String blade = foundry.core.Primer.bladePage("Runed War Pick",
+                java.util.List.of("minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:copper_ingot", "minecraft:cobbled_deepslate"), false);
+        check(blade.equals("Runed War Pick: 2 iron ingots, a copper ingot and a cobbled deepslate. Rank 2 is made from this one."),
+                "the blade page lists the recipe: " + blade);
+        String sense = foundry.core.Primer.sensePage(dwarf, "Ore sense", 8);
+        check(sense.startsWith("Ore sense: ore glows in the rock within 8 blocks") && sense.endsWith(dwarf.never()), "the sense page: " + sense);
+        var blank = foundry.core.Primer.pages(dwarf, "Ore sense", false, false, false, sense, blade);
+        check(blank.size() == 5 && blank.get(1).endsWith(dwarf.stride()) && blank.get(2).endsWith(foundry.core.Primer.UNWRITTEN)
+                && blank.get(3).endsWith(foundry.core.Primer.UNWRITTEN) && blank.get(4).equals(foundry.core.Primer.REST),
+                "a Dwarf stride is written from the start, the rest is not: " + blank);
+        var human = races.get("race:aurelia");
+        var blankHuman = foundry.core.Primer.pages(human, "Treasure sense", false, false, false, sense, blade);
+        check(blankHuman.get(1).endsWith(foundry.core.Primer.UNWRITTEN), "a Human stride waits for the slide");
+        var full = foundry.core.Primer.pages(human, "Treasure sense", true, true, true, sense, blade);
+        check(full.get(1).endsWith(human.stride()) && full.get(2).endsWith(dwarf.never()) && full.get(3).contains("Rank 2"),
+                "earned pages are written");
+        var noSense = foundry.core.Primer.pages(human, "", false, false, false, null, null);
+        check(noSense.size() == 3, "a race with no sense and no blade has fewer pages");
+        for (var r : races.values()) {
+            var pages = foundry.core.Primer.pages(r, "Some sense", true, true, true,
+                    foundry.core.Primer.sensePage(r, "Glimmer sense", 12), blade);
+            check(foundry.core.Primer.tooLong(pages).isEmpty(), r.node() + " pages fit a Bedrock page: " + foundry.core.Primer.tooLong(pages));
+            for (String p : pages) check(!p.contains("\u2014") && !p.contains("--"), r.node() + " page has no dash");
+        }
+        var parsed = foundry.core.Primer.parse("{\"race:azrak\": {\"direction\": \"north\", \"people\": \"Deep Dwarves\"}, \"_note\": 1}");
+        check(parsed.problems().isEmpty() && parsed.races().get("race:azrak").direction().equals("north")
+                && parsed.races().get("race:azrak").people().equals("Deep Dwarves")
+                && parsed.races().get("race:azrak").kingdom().equals("Azrak"), "the file overrides one field at a time: " + parsed);
+        var bad = foundry.core.Primer.parse("[1]");
+        check(bad.problems().size() == 1 && bad.races().size() == 6, "a bad file keeps the defaults and says so");
+        var extra = foundry.core.Primer.parse("{\"race:orcs\": {\"people\": \"Orcs\"}}");
+        check(extra.races().containsKey("race:orcs") && extra.races().get("race:orcs").people().equals("Orcs"), "a new race can be added");
     }
 }
