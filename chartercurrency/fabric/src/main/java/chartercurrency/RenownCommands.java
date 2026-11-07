@@ -153,16 +153,19 @@ final class RenownCommands {
     }
 
     /** The one line the player sees (SPEC 6.5). */
-    private String line(EarnService.Result r, String kingdom) {
+    static String line(EarnService.Result r, String kingdom) {
+        boolean commons = r.outcome() == EarnService.RenownOutcome.CREDITED && kingdom == null;
         StringBuilder out = new StringBuilder("+" + Wallet.format(r.valor()) + " Valor");
+        // Said out loud for the Commons: the same number on both halves read as the Valor going away.
+        if (commons) out.append(", all yours");
         if (r.halved()) out.append(" (daily limit reached, half rate)");
         else if (r.hardCapped() && r.valor() == 0) out.append(" (daily limit reached)");
         out.append('.');
         switch (r.outcome()) {
             case CREDITED -> {
                 if (kingdom == null) {
-                    out.append(" You are not in a kingdom, so ").append(Wallet.format(r.renown()))
-                            .append(" Renown went to the Commons.");
+                    out.append(" ").append(Wallet.format(r.renown()))
+                            .append(" Renown to the Commons (no kingdom).");
                 } else {
                     out.append(" Your kingdom gained ").append(Wallet.format(r.renown())).append(" Renown.");
                 }
@@ -219,8 +222,8 @@ final class RenownCommands {
         source.sendSuccess(Messages::rule, false);
         if (org == null) {
             source.sendSuccess(() -> Messages.title("RENOWN"), false);
-            source.sendSuccess(() -> Messages.body("You are not in a kingdom. Renown you earn goes to the Commons ("
-                    + Wallet.format(s.treasury.renown(Treasury.COMMONS)) + " so far)."), false);
+            source.sendSuccess(() -> Messages.body("No kingdom, so Renown goes to the Commons ("
+                    + Wallet.format(s.treasury.renown(Treasury.COMMONS)) + " so far). Valor stays yours."), false);
         } else {
             String id = org;
             source.sendSuccess(() -> Messages.title(src().displayName(id).toUpperCase(Locale.ROOT) + " RENOWN"), false);

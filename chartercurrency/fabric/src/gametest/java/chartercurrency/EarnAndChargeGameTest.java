@@ -42,6 +42,20 @@ public final class EarnAndChargeGameTest {
         helper.succeed();
     }
 
+    @GameTest
+    public void aPlayerWithNoKingdomIsToldTheValorIsTheirs(GameTestHelper helper) {
+        EarnService.Result commons = new EarnService.Result(EarnService.Status.OK, 8, 8, false, false, 8,
+                "commons", EarnService.RenownOutcome.CREDITED, 0);
+        String line = RenownCommands.line(commons, null);
+        helper.assertTrue(line.equals("+8 Valor, all yours. 8 Renown to the Commons (no kingdom)."),
+                "The Commons line changed: " + line);
+        EarnService.Result kingdom = new EarnService.Result(EarnService.Status.OK, 8, 8, false, false, 8,
+                "k", EarnService.RenownOutcome.CREDITED, 0);
+        line = RenownCommands.line(kingdom, "k");
+        helper.assertTrue(line.equals("+8 Valor. Your kingdom gained 8 Renown."), "The kingdom line changed: " + line);
+        helper.succeed();
+    }
+
     @GameTest(maxTicks = 200)
     public void anExternalChargeWritesTheTransactionLogLine(GameTestHelper helper) {
         Services s = Services.current;
