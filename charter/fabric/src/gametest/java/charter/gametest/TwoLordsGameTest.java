@@ -135,6 +135,7 @@ public final class TwoLordsGameTest {
             AdminPages.open(op);
             press(helper, op, Text.get("admin.menu.button.kingdoms"));
             press(helper, op, name);
+            press(helper, op, Text.get("admin.kingdom.button.lords"));
             BookScreen page = BookDialogs.LAST.get(op.getUUID());
             helper.assertTrue(page.buttons().stream().map(BookButton::label).toList().contains(Text.get("admin.kingdom.button.coleader")),
                     "The kingdom page has no second Lord button");

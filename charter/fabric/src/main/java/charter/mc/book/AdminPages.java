@@ -36,6 +36,7 @@ public final class AdminPages {
     private static final int SITES_SHOWN = 12;
     private static final int NAME_MAX = 64;
     private static final int CRIME_MAX = 100;
+    private static final int ANNOUNCE_MAX = 200;
     private static final int NUMBER_MAX = 12;
     /** Rows per page of a long operator list (players, members): more than a player screen, since operators play on Java. */
     static final int OP_PAGE = 10;
@@ -141,20 +142,32 @@ public final class AdminPages {
             return;
         }
         long votes = rt().state.votes().stream().filter(charter.gov.Vote::open).count();
+        long now = rt().clock.now();
+        long frozen = rt().state.allPlayers().stream().filter(r -> r.executedUntil > now).count();
         List<net.minecraft.network.chat.Component> body = new ArrayList<>();
         body.add(BookDialogs.text(Text.get("admin.menu.intro")));
         body.add(BookDialogs.text(Text.get("admin.menu.status", "kingdoms", kingdoms().size(),
                 "online", player.level().getServer().getPlayerList().getPlayerCount(), "votes", votes, "sites", rt().state.npc.sites.size())));
+        body.add(BookDialogs.text(Text.get("admin.menu.alerts", "requests", rt().state.joinRequests().size(), "frozen", frozen)));
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(go(player, Text.get("admin.menu.button.players"), null, p -> players(p, 0, null)));
         buttons.add(go(player, Text.get("admin.menu.button.kingdoms"), null, p -> kingdomList(p, null)));
-        buttons.add(go(player, Text.get("admin.menu.button.keeps"), null, p -> keeps(p, null)));
-        buttons.add(go(player, Text.get("admin.menu.button.votes", "n", votes), null, p -> votes(p, null)));
-        buttons.add(go(player, Text.get("admin.menu.button.sites"), null, p -> sites(p, null)));
-        buttons.add(go(player, Text.get("admin.menu.button.create"), null, p -> createForm(p, null)));
+        buttons.add(go(player, Text.get("admin.menu.button.world"), null, p -> world(p, null)));
         buttons.add(go(player, Text.get("admin.menu.button.tools"), null, p -> tools(p, null)));
-        buttons.add(go(player, Text.get("admin.menu.button.help"), null, p -> ran(p, "charter admin help", AdminPages::home)));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.menu.title"), with(notice, body), buttons, BookDialogs.close()));
+    }
+
+    /** The land: keeps, raider sites, and the maps of who holds what. */
+    static void world(ServerPlayer player, Result notice) {
+        Page again = AdminPages::world;
+        List<BookButton> buttons = new ArrayList<>();
+        buttons.add(go(player, Text.get("admin.menu.button.keeps"), null, p -> keeps(p, null)));
+        buttons.add(go(player, Text.get("admin.menu.button.sites"), null, p -> sites(p, null)));
+        buttons.add(go(player, Text.get("admin.tools.button.areas"), null, p -> ran(p, "charter admin areas", again)));
+        buttons.add(go(player, Text.get("admin.keeps.button.supply"), null, p -> ran(p, "charter admin supply show", again)));
+        buttons.add(go(player, Text.get("admin.keeps.button.granaries"), null, p -> ran(p, "charter admin granary list", again)));
+        BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.world.title"), with(notice, List.of()), buttons,
+                BookDialogs.back(player, p -> home(p, null))));
     }
 
     // ---- Kingdoms ----
@@ -170,6 +183,7 @@ public final class AdminPages {
                     : org.raceOnly ? Text.get("admin.kingdoms.race_tag") : "");
             buttons.add(go(player, label, null, p -> kingdom(p, id, null)));
         }
+        buttons.add(go(player, Text.get("admin.menu.button.create"), null, p -> createForm(p, null)));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.kingdoms.title"), with(notice, body), buttons,
                 BookDialogs.back(player, p -> home(p, null))));
     }
@@ -193,14 +207,44 @@ public final class AdminPages {
                 "mixed", Text.get(org.mixedRace ? "admin.kingdom.mixed_on" : "admin.kingdom.mixed_off"))));
         body.add(BookDialogs.text(Text.get(org.adminKingdom ? "admin.kingdom.is_admin" : "admin.kingdom.is_ordinary")));
         List<BookButton> buttons = new ArrayList<>();
+        long requests = rt().state.joinRequests().stream().filter(r -> r.org().equals(id)).count();
         buttons.add(go(player, Text.get("admin.kingdom.button.goto"), null, p -> ran(p, "charter admin goto " + ref, again)));
         buttons.add(go(player, Text.get("admin.kingdom.button.members", "n", rt().state.members(id).size()), null, p -> members(p, id, 0)));
+        buttons.add(go(player, Text.get("admin.kingdom.button.requests", "n", requests), null, p -> requests(p, id, null)));
+        buttons.add(go(player, Text.get("admin.kingdom.button.add"), null, p -> addMemberForm(p, id)));
+        buttons.add(go(player, Text.get("admin.kingdom.button.joins"), null, p -> ran(p, "charter admin faction joins " + ref, again)));
         buttons.add(go(player, Text.get("admin.kingdom.button.ranks", "n", rt().state.ranks.ladder(rt().state.root(id)).size()), null,
                 p -> ranks(p, id)));
-        buttons.add(go(player, Text.get("admin.kingdom.button.add"), null, p -> addMemberForm(p, id)));
+        buttons.add(go(player, Text.get("admin.kingdom.button.lords"), null, p -> kingdomLords(p, id)));
+        buttons.add(go(player, Text.get("admin.kingdom.button.settings"), null, p -> kingdomSettings(p, id, null)));
+        BookDialogs.show(player, BookDialogs.operatorList(name, with(notice, body), buttons,
+                BookDialogs.back(player, p -> kingdomList(p, null))));
+    }
+
+    /** Who rules: seating and unseating Lords. */
+    private static void kingdomLords(ServerPlayer player, OrgId id) {
+        List<BookButton> buttons = new ArrayList<>();
         buttons.add(go(player, Text.get("admin.kingdom.button.leader"), null, p -> leaderForm(p, id)));
         buttons.add(go(player, Text.get("admin.kingdom.button.coleader"), null, p -> coleaderForm(p, id)));
         buttons.add(go(player, Text.get("admin.kingdom.button.unlord"), null, p -> unlordForm(p, id)));
+        BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.lords.title", "kingdom", rt().describe.org(id)),
+                List.of(BookDialogs.text(Text.get("admin.kingdom.lords", "lords", charter.mc.cmd.OpCommands.lords(rt(), id),
+                        "nexus", charter.mc.cmd.OpCommands.nexusText(rt(), id)))), buttons,
+                BookDialogs.back(player, p -> kingdom(p, id, null))));
+    }
+
+    /** What a kingdom is: its names, its land and whether it goes on at all. */
+    private static void kingdomSettings(ServerPlayer player, OrgId id, Result notice) {
+        var found = rt().state.org(id);
+        if (found.isEmpty() || !found.get().exists()) {
+            kingdom(player, id, null);
+            return;
+        }
+        Organization org = found.get();
+        String name = org.name();
+        String ref = FormValues.quote(id.toString());
+        Page again = (p, n) -> kingdomSettings(p, id, n);
+        List<BookButton> buttons = new ArrayList<>();
         buttons.add(go(player, Text.get("admin.kingdom.button.rename"), null, p -> textForm(p, id, "rename", name)));
         buttons.add(go(player, Text.get("admin.kingdom.button.racename"), null, p -> textForm(p, id, "racename", org.raceLabel())));
         buttons.add(go(player, Text.get(org.mixedRace ? "admin.kingdom.button.mixed_off" : "admin.kingdom.button.mixed_on"), null,
@@ -211,8 +255,25 @@ public final class AdminPages {
         if (org.isTopLevel()) buttons.add(go(player, Text.get("admin.kingdom.button.move"), null, p -> moveAsk(p, id)));
         if (org.isTopLevel() && !org.npc) buttons.add(go(player, Text.get("admin.kingdom.button.nexus"), null, p -> nexusAsk(p, id)));
         buttons.add(go(player, Text.get("admin.kingdom.button.dissolve"), null, p -> dissolveAsk(p, id)));
-        BookDialogs.show(player, BookDialogs.operatorList(name, with(notice, body), buttons,
-                BookDialogs.back(player, p -> kingdomList(p, null))));
+        BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.settings.title", "kingdom", name), with(notice, List.of()), buttons,
+                BookDialogs.back(player, p -> kingdom(p, id, null))));
+    }
+
+    /** Who is asking to join this kingdom. Each opens to take them in or turn them away. */
+    public static void requests(ServerPlayer player, OrgId id, Result notice) {
+        Page again = (p, n) -> requests(p, id, n);
+        List<BookButton> buttons = new ArrayList<>();
+        for (charter.org.JoinRequest r : rt().state.joinRequests()) {
+            if (!r.org().equals(id)) continue;
+            String who = rt().describe.player(r.player());
+            String ref = r.player().value().toString();
+            String org = FormValues.quote(id.toString());
+            buttons.add(go(player, Text.get("admin.requests.accept", "player", who), null, p -> ran(p, "charter admin faction add " + org + " " + ref, again)));
+            buttons.add(go(player, Text.get("admin.requests.reject", "player", who), null, p -> ran(p, "charter admin faction reject " + org + " " + ref, again)));
+        }
+        List<net.minecraft.network.chat.Component> body = List.of(BookDialogs.text(Text.get(buttons.isEmpty() ? "admin.requests.none" : "admin.requests.intro")));
+        BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.requests.title", "kingdom", rt().describe.org(id)), with(notice, body), buttons,
+                BookDialogs.back(player, p -> kingdom(p, id, null))));
     }
 
     /** Online players as a dropdown: the value is the UUID, so two players with one name are never confused. */
@@ -415,10 +476,34 @@ public final class AdminPages {
         for (String line : charter.mc.cmd.OpCommands.playerLines(rt(), who.get())) body.add(BookDialogs.text(line));
         List<BookButton> buttons = new ArrayList<>();
         ServerPlayer online = who.get().online();
+        String name = who.get().name();
         if (online != null && online != player) {
             buttons.add(go(player, Text.get("admin.player.button.goto"), null, p -> ran(p, "tp " + ref, again)));
             buttons.add(go(player, Text.get("admin.player.button.bring"), null, p -> ran(p, "tp " + ref + " " + p.getUUID(), again)));
         }
+        buttons.add(go(player, Text.get("admin.player.button.section_kingdom"), null, p -> playerKingdom(p, uuid)));
+        buttons.add(go(player, Text.get("admin.player.button.section_justice"), null, p -> playerJustice(p, uuid, null)));
+        buttons.add(go(player, Text.get("admin.player.button.howjoined"), null, p -> ran(p, "charter admin faction howjoined " + ref, again)));
+        buttons.add(go(player, Text.get("admin.player.button.money"), null, p -> ran(p, "chartercurrency money " + name, again)));
+        boolean building = rt().state.knownPlayer(id).map(r -> r.builderUntil > rt().clock.now()).orElse(false);
+        buttons.add(building ? go(player, Text.get("admin.player.button.builder_end"), null, p -> ran(p, "charter admin builder " + ref + " 0", again))
+                : go(player, Text.get("admin.player.button.builder"), null, p -> builderForm(p, uuid)));
+        if (online != null) {
+            buttons.add(go(player, Text.get("admin.player.button.book"), null, p -> ran(p, "charter admin give book " + ref, again)));
+            if (AdminBook.allowed(online)) {
+                buttons.add(go(player, Text.get("admin.player.button.adminbook"), null, p -> ran(p, "charter admin give adminbook " + ref, again)));
+            }
+        }
+        BookDialogs.show(player, BookDialogs.operatorList(name, with(notice, body), buttons,
+                BookDialogs.back(player, p -> players(p, 0, null))));
+    }
+
+    /** Their place in a kingdom: joining, leaving, Lordship and race. */
+    private static void playerKingdom(ServerPlayer player, java.util.UUID uuid) {
+        charter.id.PlayerId id = new charter.id.PlayerId(uuid);
+        String ref = uuid.toString();
+        Page again = (p, n) -> playerPage(p, uuid, n);
+        List<BookButton> buttons = new ArrayList<>();
         var member = rt().state.membership(id);
         if (member.isEmpty()) {
             buttons.add(go(player, Text.get("admin.player.button.add"), null, p -> kingdomPick(p, uuid, "join")));
@@ -436,27 +521,44 @@ public final class AdminPages {
             buttons.add(go(player, Text.get("admin.player.button.remove"), null, p -> removeAsk(p, uuid, org)));
         }
         buttons.add(go(player, Text.get("admin.player.button.race"), null, p -> kingdomPick(p, uuid, "race")));
+        BookDialogs.show(player, BookDialogs.operatorList(rt().describe.player(id), List.of(), buttons,
+                BookDialogs.back(player, p -> playerPage(p, uuid, null))));
+    }
+
+    /** Executions and the Ledger. Public so a test can open it directly. */
+    public static void playerJustice(ServerPlayer player, java.util.UUID uuid, Result notice) {
+        charter.id.PlayerId id = new charter.id.PlayerId(uuid);
+        String ref = uuid.toString();
+        Page again = (p, n) -> playerJustice(p, uuid, n);
+        List<BookButton> buttons = new ArrayList<>();
         buttons.add(go(player, Text.get("admin.player.button.execute"), null, p -> executeForm(p, uuid)));
+        boolean waiting = rt().state.knownPlayer(id).map(r -> r.executedUntil > rt().clock.now()).orElse(false);
+        if (waiting) buttons.add(go(player, Text.get("admin.player.button.pardon"), null, p -> ran(p, "charter admin pardon " + ref, again)));
         // Read only Ledger for an hour, offered only for a current Lord; the command checks it all again.
         if (charter.mc.moderation.LedgerGrants.active(rt(), id)) {
             buttons.add(go(player, Text.get("admin.player.button.ledger_revoke"), null, p -> ran(p, "charter admin ledger revoke " + ref, again)));
         } else if (charter.moderation.LordRules.isLord(rt().state, id)) {
             buttons.add(go(player, Text.get("admin.player.button.ledger"), null, p -> ran(p, "charter admin ledger grant " + ref, again)));
         }
-        // Read only Ledger for an hour, offered only for a current Lord; the command checks it all again.
-        if (charter.mc.moderation.LedgerGrants.active(rt(), id)) {
-            buttons.add(go(player, Text.get("admin.player.button.ledger_revoke"), null, p -> ran(p, "charter admin ledger revoke " + ref, again)));
-        } else if (charter.moderation.LordRules.isLord(rt().state, id)) {
-            buttons.add(go(player, Text.get("admin.player.button.ledger"), null, p -> ran(p, "charter admin ledger grant " + ref, again)));
-        }
-        if (online != null) {
-            buttons.add(go(player, Text.get("admin.player.button.book"), null, p -> ran(p, "charter admin give book " + ref, again)));
-            if (AdminBook.allowed(online)) {
-                buttons.add(go(player, Text.get("admin.player.button.adminbook"), null, p -> ran(p, "charter admin give adminbook " + ref, again)));
-            }
-        }
-        BookDialogs.show(player, BookDialogs.operatorList(who.get().name(), with(notice, body), buttons,
-                BookDialogs.back(player, p -> players(p, 0, null))));
+        BookDialogs.show(player, BookDialogs.operatorList(rt().describe.player(id), with(notice, List.of()), buttons,
+                BookDialogs.back(player, p -> playerPage(p, uuid, null))));
+    }
+
+    /** How long to give builder for. The timer puts them back in survival. */
+    private static void builderForm(ServerPlayer player, java.util.UUID uuid) {
+        List<String> minutes = List.of("15", "30", "60", "120");
+        List<BookInput> inputs = List.of(BookDialogs.choice("minutes", Text.get("admin.builder.label"), minutes, minutes));
+        String name = rt().describe.player(new charter.id.PlayerId(uuid));
+        BookDialogs.show(player, BookDialogs.form(Text.get("admin.builder.title", "player", name),
+                List.of(BookDialogs.text(Text.get("admin.builder.intro"))), inputs,
+                submit(player, Text.get("admin.builder.button"), inputs, (p, values) -> {
+                    if (!minutes.contains(values.get(0))) {
+                        playerPage(p, uuid, failed(Text.get("admin.menu.form_bad")));
+                        return;
+                    }
+                    ran(p, "charter admin builder " + uuid + " " + values.get(0), (pp, n) -> playerPage(pp, uuid, n));
+                }),
+                BookDialogs.back(player, p -> playerPage(p, uuid, null))));
     }
 
     /** Taking a member out is not undone by a press: it asks, with the verb and the name on the button. */
@@ -503,7 +605,7 @@ public final class AdminPages {
                             : charter.mc.cmd.Resolve.faction(rt(), values.get(1)).map(o -> o.id).orElse(null);
                     executeAsk(p, uuid, method.get(), race, values.get(2));
                 }),
-                BookDialogs.back(player, p -> playerPage(p, uuid, null))));
+                BookDialogs.back(player, p -> playerJustice(p, uuid, null))));
     }
 
     /** The last step before an execution: everything it will do, in one place. */
@@ -575,11 +677,8 @@ public final class AdminPages {
             }
         }
         if (body.isEmpty()) body.add(BookDialogs.text(Text.get("admin.keeps.none")));
-        buttons.add(go(player, Text.get("admin.tools.button.areas"), null, p -> ran(p, "charter admin areas", again)));
-        buttons.add(go(player, Text.get("admin.keeps.button.supply"), null, p -> ran(p, "charter admin supply show", again)));
-        buttons.add(go(player, Text.get("admin.keeps.button.granaries"), null, p -> ran(p, "charter admin granary list", again)));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.keeps.title"), with(notice, body), buttons,
-                BookDialogs.back(player, p -> home(p, null))));
+                BookDialogs.back(player, p -> world(p, null))));
     }
 
     static void votes(ServerPlayer player, Result notice) {
@@ -593,7 +692,7 @@ public final class AdminPages {
         }
         List<net.minecraft.network.chat.Component> body = List.of(BookDialogs.text(Text.get(open.isEmpty() ? "admin.votes.none" : "admin.votes.intro")));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.votes.title"), with(notice, body), buttons,
-                BookDialogs.back(player, p -> home(p, null))));
+                BookDialogs.back(player, p -> tools(p, null))));
     }
 
     /** Closing a vote counts it now; that cannot be taken back, so it asks. */
@@ -726,7 +825,7 @@ public final class AdminPages {
                                 else createForm(pp, n);
                             });
                 }),
-                BookDialogs.back(player, p -> home(p, null))));
+                BookDialogs.back(player, p -> kingdomList(p, null))));
     }
 
     // ---- Raider sites ----
@@ -746,7 +845,7 @@ public final class AdminPages {
         buttons.add(go(player, Text.get("admin.sites.button.ruins"), null,
                 p -> ran(p, "charter admin npc clearruins " + p.blockPosition().getX() + " " + p.blockPosition().getZ(), again)));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.sites.title"), with(notice, body), buttons,
-                BookDialogs.back(player, p -> home(p, null))));
+                BookDialogs.back(player, p -> world(p, null))));
     }
 
     private static String siteLine(NpcBook.Site site) {
@@ -781,18 +880,40 @@ public final class AdminPages {
     static void tools(ServerPlayer player, Result notice) {
         Page again = AdminPages::tools;
         List<BookButton> buttons = new ArrayList<>();
-        buttons.add(go(player, Text.get("admin.tools.button.save"), null, p -> ran(p, "charter admin save", again)));
-        buttons.add(go(player, Text.get("admin.tools.button.repair"), null, p -> ran(p, "charter admin repair", again)));
+        long votes = rt().state.votes().stream().filter(charter.gov.Vote::open).count();
+        buttons.add(go(player, Text.get("admin.menu.button.votes", "n", votes), null, p -> votes(p, null)));
         buttons.add(go(player, Text.get("admin.tools.button.moderation"), null, p -> ran(p, "charter admin moderation", again)));
-        buttons.add(go(player, Text.get("admin.tools.button.areas"), null, p -> ran(p, "charter admin areas", again)));
-        buttons.add(go(player, Text.get("admin.tools.button.clock"), null, p -> ran(p, "charter admin time", again)));
-        buttons.add(go(player, Text.get("admin.tools.button.vote"), null, AdminPages::voteForm));
+        buttons.add(go(player, Text.get("admin.tools.button.announce"), null, AdminPages::announceForm));
         buttons.add(go(player, Text.get("admin.tools.button.give"), null, AdminPages::giveForm));
         buttons.add(go(player, Text.get("admin.tools.button.chronicle_here"), null, p -> ran(p, "charter admin realm-chronicle here", again)));
         buttons.add(go(player, Text.get("admin.tools.button.chronicle_remove"), null, p -> ran(p, "charter admin realm-chronicle remove", again)));
         buttons.add(go(player, Text.get("admin.tools.button.chronicle_list"), null, p -> ran(p, "charter admin realm-chronicle list", again)));
+        buttons.add(go(player, Text.get("admin.tools.button.clock"), null, p -> ran(p, "charter admin time", again)));
+        buttons.add(go(player, Text.get("admin.tools.button.vote"), null, AdminPages::voteForm));
+        buttons.add(go(player, Text.get("admin.tools.button.save"), null, p -> ran(p, "charter admin save", again)));
+        buttons.add(go(player, Text.get("admin.tools.button.repair"), null, p -> ran(p, "charter admin repair", again)));
+        buttons.add(go(player, Text.get("admin.menu.button.help"), null, p -> ran(p, "charter admin help", again)));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.tools.title"), with(notice, List.of()), buttons,
                 BookDialogs.back(player, p -> home(p, null))));
+    }
+
+    /** A line to everyone: typed here, read back on a confirm, because it cannot be taken back. */
+    private static void announceForm(ServerPlayer player) {
+        List<BookInput> inputs = List.of(BookDialogs.textInput("message", Text.get("admin.announce.label"), "", ANNOUNCE_MAX));
+        BookDialogs.show(player, BookDialogs.form(Text.get("admin.announce.title"),
+                List.of(BookDialogs.text(Text.get("admin.announce.intro"))), inputs,
+                submit(player, Text.get("admin.announce.next"), inputs, (p, values) -> {
+                    String message = values.get(0).strip();
+                    if (message.isEmpty()) {
+                        tools(p, failed(Text.get("admin.announce.empty")));
+                        return;
+                    }
+                    BookDialogs.show(p, BookDialogs.confirm(Text.get("admin.announce.title"),
+                            List.of(BookDialogs.text(Text.get("admin.announce.line", "message", message))),
+                            go(p, Text.get("admin.announce.yes"), null, q -> ran(q, "charter admin announce " + message, AdminPages::tools)),
+                            BookDialogs.back(p, q -> tools(q, null))));
+                }),
+                BookDialogs.back(player, p -> tools(p, null))));
     }
 
     private static void voteForm(ServerPlayer player) {

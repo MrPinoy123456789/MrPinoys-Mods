@@ -98,6 +98,32 @@ final class AdminCommands {
         return 1;
     }
 
+    /** {@code builder <player> <minutes>}: timed builder, back to survival at the end; zero ends it now. */
+    private static int builder(CommandContext<CommandSourceStack> ctx) {
+        var rt = charter.mc.CharterServer.runtime();
+        var target = Resolve.player(ctx, rt);
+        if (target.isEmpty()) {
+            ctx.getSource().sendFailure(Chat.bad(Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player"))));
+            return 0;
+        }
+        int minutes = IntegerArgumentType.getInteger(ctx, "minutes");
+        charter.mc.justice.BuilderTime.set(ctx.getSource().getTextName(), target.get().id(), minutes);
+        String name = target.get().name();
+        ctx.getSource().sendSuccess(() -> Chat.good(minutes == 0 ? Text.get("admin.builder.ended", "player", name)
+                : Text.get("admin.builder.done", "player", name, "minutes", minutes)), true);
+        return 1;
+    }
+
+    /** {@code announce <message>}: a line everyone on the server sees. */
+    private static int announce(CommandContext<CommandSourceStack> ctx) {
+        String message = StringArgumentType.getString(ctx, "message").strip();
+        ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(
+                net.minecraft.network.chat.Component.literal(Text.get("admin.announce.line", "message", message))
+                        .withStyle(net.minecraft.ChatFormatting.GOLD), false);
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("admin.announce.done")), false);
+        return 1;
+    }
+
     /** {@code pardon <player>}: ends an operator's execution wait early. */
     private static int pardon(CommandContext<CommandSourceStack> ctx) {
         var rt = charter.mc.CharterServer.runtime();
@@ -129,6 +155,13 @@ final class AdminCommands {
                                                 .executes(ctx -> execute(ctx, ""))
                                                 .then(Commands.argument("crime", StringArgumentType.greedyString())
                                                         .executes(ctx -> execute(ctx, StringArgumentType.getString(ctx, "crime"))))))))
+                .then(Commands.literal("builder")
+                        .then(Commands.argument("player", StringArgumentType.string()).suggests(AdminCommands::onlineNames)
+                                .then(Commands.argument("minutes", IntegerArgumentType.integer(0, 240))
+                                        .executes(AdminCommands::builder))))
+                .then(Commands.literal("announce")
+                        .then(Commands.argument("message", StringArgumentType.greedyString())
+                                .executes(AdminCommands::announce)))
                 .then(Commands.literal("pardon")
                         .then(Commands.argument("player", StringArgumentType.string()).suggests(AdminCommands::onlineNames)
                                 .executes(AdminCommands::pardon)))

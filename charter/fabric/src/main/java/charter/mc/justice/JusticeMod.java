@@ -91,6 +91,7 @@ public final class JusticeMod {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             Jail.enforce(player);
             Executions.enforce(player);
+            BuilderTime.enforce(player);
             Banishments.enforce(player, tick);
         }
     }

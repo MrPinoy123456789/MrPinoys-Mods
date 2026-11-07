@@ -141,6 +141,7 @@ public final class ChronicleStoryTest {
         golden(new ContractEvents.Bailed(AT, CONTRACT, GIL, EASTERN, ASHFALL, 32), IN + "the Eastern Guard paid 0.5 Sovereigns to Ashfall to bail Gil out.");
         golden(new ContractEvents.AdminExecuted(AT, GIL, Durations.hours(1), "treason"), IN + "Gil was executed.");
         golden(new ContractEvents.AdminPardoned(AT, GIL), IN + "Gil was pardoned.");
+        golden(new ContractEvents.AdminBuilderSet(AT, GIL, 15), IN + "Gil was made a builder.");
         golden(new ContractEvents.Executed(AT, CONTRACT, ASHFALL, GIL, Durations.minutes(30), Durations.days(1)),
                 IN + "Ashfall put Gil to death. They would wait 30 minutes to rise again, and were banished for 1 day.");
         golden(new ContractEvents.Escaped(AT, CONTRACT, GIL, ASHFALL), IN + "Gil escaped from the cells of Ashfall.");

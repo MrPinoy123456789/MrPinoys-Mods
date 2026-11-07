@@ -63,6 +63,7 @@ final class KingdomAdminCommands {
                                 .then(Commands.argument("id", StringArgumentType.word())
                                         .suggests(kingdoms())
                                         .executes(this::kingdomRemove))))
+                .then(Commands.literal("money").then(player().executes(this::money)))
                 .then(Commands.literal("mint")
                         .then(Commands.literal("bind").executes(ctx -> mintSite(ctx, true)))
                         .then(Commands.literal("unbind").executes(ctx -> mintSite(ctx, false)))
@@ -260,6 +261,20 @@ final class KingdomAdminCommands {
     }
 
     // ---- banks ----------------------------------------------------------------
+
+    /** {@code money <player>}: what they hold and what they have struck today, for an operator checking on them. */
+    private int money(CommandContext<CommandSourceStack> ctx) {
+        Optional<UUID> id = uuidOf(ctx, "player");
+        if (id.isEmpty()) return 0;
+        for (chartercurrency.core.Currency currency : s.currencies.all()) {
+            long balance = s.economy.getBalance(id.get(), currency);
+            ctx.getSource().sendSuccess(() -> Messages.balanceLine(currency, balance), false);
+        }
+        long ingots = s.mint.state(id.get(), s.settings.today()).ingotsToday;
+        long cap = s.settings.mint.softCapIngots();
+        ctx.getSource().sendSuccess(() -> Messages.body("Struck today: " + ingots + " ingots (" + cap + " at full rate)."), false);
+        return 1;
+    }
 
     private int bankGive(CommandContext<CommandSourceStack> ctx, String arg) throws CommandSyntaxException {
         ServerPlayer target;

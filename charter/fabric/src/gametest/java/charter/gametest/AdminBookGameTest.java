@@ -108,6 +108,40 @@ public final class AdminBookGameTest {
     }
 
     @GameTest(maxTicks = 200)
+    public void timedBuilderEndsInSurvival(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer gil = kit.outsider();
+            kit.rt.state.touch(id(gil), gil.getPlainTextName(), kit.rt.clock.now());
+            gil.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            kit.rt.engine.run(new charter.engine.Actor.Admin("test"), new charter.contract.actions.AdminBuilder(id(gil), 15));
+            charter.mc.justice.BuilderTime.enforce(gil);
+            // A mock player always answers gameMode() with creative, so these read the field the real one reads.
+            helper.assertTrue(gil.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.CREATIVE, "Builder ended early");
+            kit.rt.state.player(id(gil)).builderUntil = kit.rt.clock.now() - 1;
+            charter.mc.justice.BuilderTime.enforce(gil);
+            helper.assertTrue(gil.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.SURVIVAL, "The end of builder left them in creative");
+            helper.assertTrue(kit.rt.state.player(id(gil)).builderUntil == 0, "The timer did not clear");
+            helper.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = 200)
+    public void aJoinRequestCanBeAnsweredFromTheBook(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Askers");
+            OrgId org = kit.orgOf(lord);
+            ServerPlayer op = operator(kit);
+            ServerPlayer gil = kit.outsider();
+            kit.rt.state.touch(id(gil), gil.getPlainTextName(), kit.rt.clock.now());
+            kit.rt.engine.run(new charter.engine.Actor.Player(id(gil)), new charter.org.actions.Apply(id(gil), org));
+            AdminPages.requests(op, org, null);
+            press(helper, op, Text.get("admin.requests.accept", "player", kit.rt.describe.player(id(gil))));
+            helper.assertTrue(kit.rt.state.isMember(id(gil), org), "Taking them in from the book did nothing");
+            helper.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = 200)
     public void anAdminExecutionAsksFirstThenFreezesAndCanBePardoned(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("Gallows");
@@ -192,6 +226,7 @@ public final class AdminBookGameTest {
             BookScreen page = BookDialogs.LAST.get(op.getUUID());
             helper.assertTrue(page.buttons().stream().map(BookButton::label).toList().contains(Text.get("admin.kingdom.button.goto")),
                     "The kingdom page has no Go to the Nexus");
+            press(helper, op, Text.get("admin.kingdom.button.settings"));
             press(helper, op, Text.get("admin.kingdom.button.rename"));
             String fresh = "Men" + Long.toString(System.nanoTime() & 0xFFFFFL, 36);
             submit(helper, op, Text.get("admin.rename.button"), "=" + fresh);
@@ -200,6 +235,7 @@ public final class AdminBookGameTest {
             ServerPlayer gil = kit.outsider();
             kit.rt.engine.run(new charter.engine.Actor.Admin("gametest"), new charter.org.actions.AddMember(org, id(gil)));
             AdminPages.playerPage(op, gil.getUUID());
+            press(helper, op, Text.get("admin.player.button.section_kingdom"));
             press(helper, op, Text.get("admin.player.button.remove"));
             helper.assertTrue(BookDialogs.LAST.get(op.getUUID()).kind() == BookScreen.Kind.CONFIRM, "Taking a member out did not ask first");
             helper.assertTrue(kit.rt.state.isMember(id(gil), org), "Asking took the member out already");
@@ -207,6 +243,7 @@ public final class AdminBookGameTest {
             helper.assertTrue(!kit.rt.state.isMember(id(gil), org), "Confirming did not take the member out");
 
             AdminPages.playerPage(op, gil.getUUID());
+            press(helper, op, Text.get("admin.player.button.section_kingdom"));
             press(helper, op, Text.get("admin.player.button.race"));
             submit(helper, op, Text.get("admin.race.button"), "=" + org);
             helper.assertTrue(kit.rt.state.raceOf(id(gil)).filter(org::equals).isPresent(), "Set race from the menu did nothing");

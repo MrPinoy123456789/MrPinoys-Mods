@@ -52,6 +52,10 @@ public final class ContractEvents {
     public record AdminExecuted(long at, PlayerId player, long waitMillis, String crime) implements HistoryEvent {
     }
 
+    /** An operator gave a player builder for some minutes, or ended it with zero. */
+    public record AdminBuilderSet(long at, PlayerId player, int minutes) implements HistoryEvent {
+    }
+
     /** An operator ended the wait of an execution early. */
     public record AdminPardoned(long at, PlayerId player) implements HistoryEvent {
     }

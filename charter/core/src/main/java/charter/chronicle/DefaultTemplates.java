@@ -184,6 +184,7 @@ public final class DefaultTemplates {
                 "{payer} bailed {prisoner} out for {marks#coin}.", KINGDOM);
         // An operator's entries stay out of the Chronicle; the templates keep the coverage rule whole.
         t.put("ContractEvents.AdminExecuted", "On {when}, {player} was executed.", "{player} was executed.", QUIET);
+        t.put("ContractEvents.AdminBuilderSet", "On {when}, {player} was made a builder.", "{player} was made a builder.", QUIET);
         t.put("ContractEvents.AdminPardoned", "On {when}, {player} was pardoned.", "{player} was pardoned.", QUIET);
         t.put("ContractEvents.Executed", "On {when}, {faction} put {prisoner} to death. They would wait {respawnDelayMillis} to rise again, and were banished for {banishmentMillis}.",
                 "{faction} put {prisoner} to death. Banished for {banishmentMillis}.", REALM);
