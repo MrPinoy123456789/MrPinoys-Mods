@@ -123,7 +123,8 @@ live in `src/gametest/java/pocketdungeons/gametest` and apply to every test with
 - The grid leaves 48 blocks between tests, so a 16 block cell at a test's own origin, or a search two cells wide around
   it, cannot reach the next test.
 - `TestSlots`: a slot from 9000 up belongs to the first class that uses it, and a second class fails on every run. Pick
-  a free number; a full run with `PD_CHUNK_GUARD=log` prints every claim as `[TESTSLOT]`.
+  a free number; a full run with `PD_CHUNK_GUARD=log` prints every claim as `[TESTSLOT]`. Log mode prints instead of
+  refusing, so `aSlotBelongsToOneClass` fails in it. That one failure is expected there.
 - `runGameTest` deletes the test world first, so nothing carries over from an earlier run.
 
 What you still have to do yourself:
