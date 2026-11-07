@@ -14,7 +14,7 @@ event-driven mechanics, inspired by the ideas and never copying Incendium's name
 Sources:
 
 - the jar `Incendium_26.3_v5.5.4+26.3.jar` (the copy at `A:\winTemp\build-tmp\incendium-check\incendium.jar`):
-  2,497 function files, of which 1,753 are the boss music (`border_of_life`, a note block song);
+  2,333 function files, of which 1,753 are one note block song (`border_of_life`);
 - 52 player advancement, stats and player data files under `/world/players/` on d212ecae;
 - server logs from 2026-10-30 to now (`/logs`);
 - the KoF Discord since 2026-10-30.
@@ -66,7 +66,7 @@ From reading the functions, not from testing in game. "Base" is the vanilla item
 | Prismatic Shield | shield | blocking: a firework ray back at the attacker; 6 s cooldown | as above | boss drop |
 | Hefty Pickaxe | netherite pickaxe | mining speed grows the deeper you are in the Nether (6 at y 96 up to 55 at y 0) | held check every tick (clock) | castle loot |
 | Scout's Battle Helm | netherite helmet | speed that rises as health falls (up to +25%), a ring of particles | worn check every tick (clock) | patron loot |
-| Scroll of Returning | map | one use in the Nether: teleports to overworld spawn, crumbles | map use stat read in the clock | Sanctum Illusioner drop |
+| Scroll of Returning | map | one use in the Nether: teleports to overworld spawn, crumbles | `consume_item` advancement (the hand tags came from the clock) | Sanctum Illusioner drop |
 | Restless Nature | snowball | thrown in the Nether: grows a bent nether tree where it lands | snowball tracked every tick (clock) | withered forest loot |
 | Unstable Powder | glowstone dust | dropped: a flash, every mob within **80 blocks** glows for 20 s (players count as mobs) | item tracked every tick (clock) | castle loot |
 | Torch of Lunacy | soul torch | held: desert blazes within 25 blocks lose their follow range | 1 s clock | dunes loot |
@@ -105,7 +105,7 @@ Shield, Necrotic Shield. On summon it clears a 7 by 7 by 7 box above the altar w
 ### Biome and player effects
 
 Toxic Heap poison (slimes, piglins), the withered forest spirits, the chainmail dispel, the hazmat exemption, the
-Sanctum Mining Fatigue, advancement grants (castle conquest), and the boss music. Worldgen, structures, chest loot and
+Sanctum Mining Fatigue, advancement grants (castle conquest), and the note block song. Worldgen, structures, chest loot and
 the 75 advancements with vanilla triggers are datapack data and still work.
 
 ## 3. What still runs today with the clocks off
@@ -118,12 +118,19 @@ From reading the functions, not tested in game.
 - **Greatsword of Sacrifice**, **Blazing Hatchet**, **Scarlet Dagger** heal: they run in the player's own context.
 - **Daybreaker** gold on kill.
 - **Multiplex**: the extra arrows spawn; they no longer age or vanish early (that was the clock).
+- **Scroll of Returning** probably still teleports: its use is a `consume_item` advancement, and the teleport
+  needs only a spawn marker made at load. Whether the scroll is used up is less certain (that used tags the clock set).
+- **Firestorm and Sentry's Wrath shatter** when repaired in an anvil (an inventory advancement).
+
+Checked for other ways in: Incendium has no `#minecraft:tick` function tag (only `load`), its one enchantment
+(poison protection) runs no function, and the remaining technical advancements only set flags or feed the Ghastling
+and castle alert functions, whose mobs no longer get set up.
 
 **Dead:**
 
 - every shield (the 6 s cooldown never counts down, and new players start at 6 s);
 - Chilling Blade, Withersbane, Witherblade and Cake Batter (they find the struck mob through an id the clock assigns);
-- Trailblazer, Ragnarok, Voltaic Trident, Holy Wrath bursts, Sentry's Wrath orb, Scroll of Returning, Hefty Pickaxe,
+- Trailblazer, Ragnarok, Voltaic Trident, Holy Wrath bursts, Sentry's Wrath orb (its 3 s cooldown also never ends), Hefty Pickaxe,
   Scout's Helm, Restless Nature, Unstable Powder, Torch of Lunacy, the wing upgrade;
 - every custom mob above (they are now plain vanilla mobs), Toxic Heap poison, spirits, the Sanctum fatigue.
 
@@ -325,9 +332,9 @@ Foundry has no mob layer. The cheap pattern: **change a mob once when it loads**
 | Ours | From | Trigger | Value |
 |---|---|---|---|
 | Toxic slimes, "Sludgers" | toxic slimes (13 players poisoned) | on load in the Toxic Heap: magma cube becomes a green slime; damage event adds Poison II 3 s | high: most met Incendium mob |
-| Ember Sentries | Pipeline Sentry (6 killed) | on load in the pipeline: big blaze, a few lives (totems), a goal that fires a particle line at a player within 24 blocks every 4 s | high: the pipeline is the most visited structure |
-| Dune blazes | Desert Blaze (4 killed) | on load in the dunes: small, fast blaze with own loot | medium, trivial cost |
-| Restless shades | spirits (3 killed) | on load in the withered forest: some magma cubes become short-lived vexes, cap by counter | low |
+| Flue Keepers | Pipeline Sentry (6 killed) | on load in the pipeline: big blaze, a few lives (totems), a goal that fires a particle line at a player within 24 blocks every 4 s | high: the pipeline is the most visited structure |
+| Sandsparks | Desert Blaze (4 killed) | on load in the dunes: small, fast blaze with own loot | medium, trivial cost |
+| Ashwraiths | spirits (3 killed) | on load in the withered forest: some magma cubes become short-lived vexes, cap by counter | low |
 | Reactor crew | reactor mobs | on load: names, gear, a shield drop chance | medium, cheap |
 | Sanctum and castle names and gear | sanctum, castle, village, kitchen | on load: names, gear, loot table only; no castle AI | medium: brings back the loot drops the clocks used to set |
 
@@ -360,7 +367,7 @@ L is new Java beyond Foundry types.
 | 3 | Stormlatch | held by Zanduhhhh, still live, so turning Incendium fully off loses it | M | `chain`, `ignite` |
 | 4 | Gravewarden, Rimeedge, Sunburst Arbalest | Witherblade and Sentry's Wrath held | S | nothing |
 | 5 | Bloodthorn Knife, Martyr's Cleaver, Last Stand Helm | each held once | M | `on_kill`, `heal`, `health_below` |
-| 6 | Sludgers and Ember Sentries | 13 poisoned, 6 sentry kills | L | the mob layer (on load, damage event, one goal) |
+| 6 | Sludgers and Flue Keepers | 13 poisoned, 6 sentry kills | L | the mob layer (on load, damage event, one goal) |
 | 7 | Mob loot and names on load (sanctum, castle, reactor, kitchen) | brings back drops that stopped | L, shares the mob layer | the mob layer |
 | 8 | Flare Dust, Deepdelver Pick, Homeward Ash | 2, 0 and 0 holders | M each | glow filter; depth speed; teleport branch |
 | 9 | The Cinder Warden | 3 players, once | L, the biggest | mob layer, controller, arena, loot |
@@ -384,5 +391,6 @@ effects), all bounded and event only. Everything else in that batch is JSON with
    arrows?
 7. **Nether items and race weapons.** Nether items are open to every race and mercenary. Keep them below race
    weapon damage (this study assumes yes)?
-8. **Charter's fire guard** (`feature/charter-fire-guard`) is not on master. Ship it on its own; our items do not
-   depend on it, but vanilla fire does.
+8. **Charter's fire guard** (`398c116c`, "outsiders cannot burn a kingdom") is only on `feature/charter-fire-guard`,
+   not on master. If a jar built from that branch is what runs on d212ecae, the next deploy from master would
+   silently drop the guard. Merge it into master to reconcile. Our items do not depend on it; vanilla fire does.
