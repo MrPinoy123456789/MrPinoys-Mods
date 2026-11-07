@@ -239,6 +239,10 @@ A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with
 - Players see a race's own name, not its kingdom's: `Organization.raceName` (blank falls back to the kingdom name), set
   with `/charter admin faction racename <kingdom> <name>` (Azrak Dwarf, Aurelia Human, Azurius Merfolk, Faeloria Fae,
   Everdelle Fairy).
+- Operators execute a player from their page in `/charter admin`, or with `/charter admin execute <player> [method] [race|keep] [crime]`.
+  Methods: hanging 1 hour, fire 4 hours, beheading 1 day, served (no wait). A confirm shows it all first (the console skips it). They die once
+  and keep their items, the race changes, the wait freezes them (`Executions`), and everyone sees `<player> has been executed for <crime>.`
+  `/charter admin pardon <player>` ends a wait early. The player must be online. No prison time is checked: that is the operator's call.
 - Operators set a race with `/charter admin faction race <player> <race>` (any kingdom's race, members too, nothing else about
   the player changes) and remove it with `/charter admin faction race <player> none` (`SetRace`). A player with no race takes
   the race of the next kingdom they join, or chooses as a mercenary. Someone who has a race and no organization can be a

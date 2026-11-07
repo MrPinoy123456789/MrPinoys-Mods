@@ -41,10 +41,97 @@ final class AdminCommands {
     private AdminCommands() {
     }
 
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> onlineNames(
+            CommandContext<CommandSourceStack> ctx, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        return net.minecraft.commands.SharedSuggestionProvider.suggest(ctx.getSource().getOnlinePlayerNames(), builder);
+    }
+
+    /** {@code execute <player>}: an operator in game gets the form. */
+    private static int executeForm(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var target = Resolve.player(ctx, charter.mc.CharterServer.runtime());
+        if (target.isEmpty()) {
+            ctx.getSource().sendFailure(Chat.bad(Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player"))));
+            return 0;
+        }
+        charter.mc.book.AdminPages.executeForm(ctx.getSource().getPlayerOrException(), target.get().id().value());
+        return 1;
+    }
+
+    /**
+     * {@code execute <player> <method> <race|keep> [crime]}: an operator in game is asked to confirm first, because the
+     * typed command does what the form does. The console has no dialog, so it goes straight through.
+     */
+    private static int execute(CommandContext<CommandSourceStack> ctx, String crime) {
+        var rt = charter.mc.CharterServer.runtime();
+        var target = Resolve.player(ctx, rt);
+        if (target.isEmpty()) {
+            ctx.getSource().sendFailure(Chat.bad(Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player"))));
+            return 0;
+        }
+        String methodName = StringArgumentType.getString(ctx, "method");
+        var method = charter.mc.justice.AdminExecution.Method.of(methodName);
+        if (method.isEmpty()) {
+            ctx.getSource().sendFailure(Chat.bad(Text.get("admin.execute.no_method", "name", methodName)));
+            return 0;
+        }
+        String raceName = StringArgumentType.getString(ctx, "race");
+        charter.id.OrgId race = null;
+        if (!raceName.equalsIgnoreCase("keep")) {
+            var found = rt.state.orgs().stream().filter(o -> o.isTopLevel()
+                    && (o.raceLabel().equalsIgnoreCase(raceName) || o.name().equalsIgnoreCase(raceName) || o.id.toString().equalsIgnoreCase(raceName))).findFirst();
+            if (found.isEmpty()) {
+                ctx.getSource().sendFailure(Chat.bad(Text.get("land.admin.race_unknown", "name", raceName)));
+                return 0;
+            }
+            race = found.get().id;
+        }
+        var source = ctx.getSource();
+        if (source.getPlayer() != null) {
+            charter.mc.book.AdminPages.executeAsk(source.getPlayer(), target.get().id().value(), method.get(), race, crime);
+            return 1;
+        }
+        String refused = charter.mc.justice.AdminExecution.run(source.getTextName(), target.get().id(), method.get(), race, crime);
+        if (refused != null) {
+            source.sendFailure(Chat.bad(refused));
+            return 0;
+        }
+        return 1;
+    }
+
+    /** {@code pardon <player>}: ends an operator's execution wait early. */
+    private static int pardon(CommandContext<CommandSourceStack> ctx) {
+        var rt = charter.mc.CharterServer.runtime();
+        var target = Resolve.player(ctx, rt);
+        if (target.isEmpty()) {
+            ctx.getSource().sendFailure(Chat.bad(Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player"))));
+            return 0;
+        }
+        var outcome = rt.engine.run(new charter.engine.Actor.Admin(ctx.getSource().getTextName()),
+                new charter.contract.actions.AdminPardon(target.get().id()));
+        if (!outcome.done()) {
+            ctx.getSource().sendFailure(Chat.bad(Text.get("admin.pardon.none", "player", target.get().name())));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("admin.pardon.done", "player", target.get().name())), true);
+        return 1;
+    }
+
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
         return Commands.literal("admin")
                 .requires(charter.mc.CharterPerms::admin)
                 .executes(AdminCommands::menu)
+                .then(Commands.literal("execute")
+                        .then(Commands.argument("player", StringArgumentType.string()).suggests(AdminCommands::onlineNames)
+                                .executes(AdminCommands::executeForm)
+                                .then(Commands.argument("method", StringArgumentType.word())
+                                        .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(charter.mc.justice.AdminExecution.Method.ids(), b))
+                                        .then(Commands.argument("race", StringArgumentType.string())
+                                                .executes(ctx -> execute(ctx, ""))
+                                                .then(Commands.argument("crime", StringArgumentType.greedyString())
+                                                        .executes(ctx -> execute(ctx, StringArgumentType.getString(ctx, "crime"))))))))
+                .then(Commands.literal("pardon")
+                        .then(Commands.argument("player", StringArgumentType.string()).suggests(AdminCommands::onlineNames)
+                                .executes(AdminCommands::pardon)))
                 .then(Commands.literal("time")
                         .executes(AdminCommands::showTime)
                         .then(Commands.literal("advance").requires(Gate::devTools)

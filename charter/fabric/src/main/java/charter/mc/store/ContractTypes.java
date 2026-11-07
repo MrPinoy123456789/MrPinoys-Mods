@@ -37,6 +37,8 @@ public final class ContractTypes {
                 .register("justice.confine", Confine.class)
                 .register("justice.sentence", Sentence.class)
                 .register("justice.execute", Execute.class)
+                .register("justice.admin_execute", charter.contract.actions.AdminExecute.class)
+                .register("justice.admin_pardon", charter.contract.actions.AdminPardon.class)
                 .register("justice.fine", FineCustody.class)
                 .register("justice.pardon", Pardon.class)
                 .register("justice.release", Release.class)

@@ -35,6 +35,7 @@ public final class AdminPages {
     private static final int LINES_MAX = 40;
     private static final int SITES_SHOWN = 12;
     private static final int NAME_MAX = 64;
+    private static final int CRIME_MAX = 100;
     private static final int NUMBER_MAX = 12;
     /** Rows per page of a long operator list (players, members): more than a player screen, since operators play on Java. */
     static final int OP_PAGE = 10;
@@ -435,6 +436,7 @@ public final class AdminPages {
             buttons.add(go(player, Text.get("admin.player.button.remove"), null, p -> removeAsk(p, uuid, org)));
         }
         buttons.add(go(player, Text.get("admin.player.button.race"), null, p -> kingdomPick(p, uuid, "race")));
+        buttons.add(go(player, Text.get("admin.player.button.execute"), null, p -> executeForm(p, uuid)));
         // Read only Ledger for an hour, offered only for a current Lord; the command checks it all again.
         if (charter.mc.moderation.LedgerGrants.active(rt(), id)) {
             buttons.add(go(player, Text.get("admin.player.button.ledger_revoke"), null, p -> ran(p, "charter admin ledger revoke " + ref, again)));
@@ -465,6 +467,57 @@ public final class AdminPages {
                 List.of(BookDialogs.text(Text.get("admin.remove.body", "player", name, "kingdom", kingdom))),
                 go(player, Text.get("admin.remove.yes", "player", name), null,
                         p -> ran(p, "charter admin faction remove " + FormValues.quote(org.toString()) + " " + uuid, (pp, n) -> playerPage(pp, uuid, n))),
+                BookDialogs.back(player, p -> playerPage(p, uuid, null))));
+    }
+
+    /** The form for an execution: how, the new race if any, and the crime. Confirming comes after, on its own page. */
+    public static void executeForm(ServerPlayer player, java.util.UUID uuid) {
+        var methods = charter.mc.justice.AdminExecution.Method.values();
+        List<String> methodIds = new ArrayList<>();
+        List<String> methodShown = new ArrayList<>();
+        for (var m : methods) {
+            methodIds.add(m.id());
+            methodShown.add(m.label());
+        }
+        List<String> raceIds = new ArrayList<>(List.of("keep"));
+        List<String> raceShown = new ArrayList<>(List.of(Text.get("admin.execute.keep")));
+        for (Organization org : kingdoms()) {
+            if (!org.isTopLevel()) continue;
+            raceIds.add(org.id.toString());
+            raceShown.add(org.raceLabel());
+        }
+        List<BookInput> inputs = List.of(
+                BookDialogs.choice("method", Text.get("admin.execute.method"), methodIds, methodShown),
+                BookDialogs.choice("race", Text.get("admin.execute.race"), raceIds, raceShown),
+                BookDialogs.textInput("crime", Text.get("admin.execute.crime"), "", CRIME_MAX));
+        String name = rt().describe.player(new charter.id.PlayerId(uuid));
+        BookDialogs.show(player, BookDialogs.form(Text.get("admin.execute.title", "player", name),
+                List.of(BookDialogs.text(Text.get("admin.execute.intro"))), inputs,
+                submit(player, Text.get("admin.execute.next"), inputs, (p, values) -> {
+                    var method = charter.mc.justice.AdminExecution.Method.of(values.get(0));
+                    if (method.isEmpty() || !raceIds.contains(values.get(1))) {
+                        playerPage(p, uuid, failed(Text.get("admin.menu.form_bad")));
+                        return;
+                    }
+                    OrgId race = values.get(1).equals("keep") ? null
+                            : charter.mc.cmd.Resolve.faction(rt(), values.get(1)).map(o -> o.id).orElse(null);
+                    executeAsk(p, uuid, method.get(), race, values.get(2));
+                }),
+                BookDialogs.back(player, p -> playerPage(p, uuid, null))));
+    }
+
+    /** The last step before an execution: everything it will do, in one place. */
+    public static void executeAsk(ServerPlayer player, java.util.UUID uuid, charter.mc.justice.AdminExecution.Method method,
+                                  OrgId race, String crime) {
+        String name = rt().describe.player(new charter.id.PlayerId(uuid));
+        String raceText = race == null ? Text.get("admin.execute.keep") : rt().state.raceLabel(race);
+        BookDialogs.show(player, BookDialogs.confirm(Text.get("admin.execute.title", "player", name),
+                List.of(BookDialogs.text(Text.get("admin.execute.body", "method", method.label(), "race", raceText)),
+                        BookDialogs.text(charter.mc.justice.AdminExecution.announcement(name, crime))),
+                go(player, Text.get("admin.execute.yes"), null, p -> {
+                    String refused = charter.mc.justice.AdminExecution.run(p.getPlainTextName(), new charter.id.PlayerId(uuid), method, race, crime);
+                    playerPage(p, uuid, refused == null ? null : failed(refused));
+                }),
                 BookDialogs.back(player, p -> playerPage(p, uuid, null))));
     }
 

@@ -83,7 +83,7 @@ public final class Justice {
 
     /** Milliseconds the player still waits before respawning, or 0. */
     public static long respawnDelayLeft(CharterState state, Knobs knobs, PlayerId player, long now) {
-        long left = 0;
+        long left = Math.max(0, state.knownPlayer(player).map(r -> r.executedUntil - now).orElse(0L));
         for (Contract c : state.contracts.live()) {
             if (c.siegeTimed || !c.subject.equals(Party.of(player))) continue;
             Term.RespawnDelay delay = c.term(Term.RespawnDelay.class);

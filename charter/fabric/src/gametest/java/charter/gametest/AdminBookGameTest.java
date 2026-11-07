@@ -108,6 +108,34 @@ public final class AdminBookGameTest {
     }
 
     @GameTest(maxTicks = 200)
+    public void anAdminExecutionAsksFirstThenFreezesAndCanBePardoned(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Gallows");
+            OrgId org = kit.orgOf(lord);
+            ServerPlayer op = operator(kit);
+            ServerPlayer gil = kit.outsider();
+            kit.rt.state.touch(id(gil), gil.getPlainTextName(), kit.rt.clock.now());
+            java.util.function.LongSupplier left = () -> charter.contract.Justice.respawnDelayLeft(kit.rt.state, kit.rt.knobs, id(gil), kit.rt.clock.now());
+
+            as(op, "charter admin execute " + gil.getUUID() + " hanging keep treason");
+            helper.assertTrue(left.getAsLong() <= 0, "The typed command executed without a confirm");
+
+            String refused = charter.mc.justice.AdminExecution.run("test", id(gil), charter.mc.justice.AdminExecution.Method.HANGING, org, "treason");
+            helper.assertTrue(refused == null, "The execution was refused: " + refused);
+            helper.assertTrue(left.getAsLong() > 0, "No wait after the execution");
+            helper.assertTrue(org.equals(kit.rt.state.player(id(gil)).race), "The race did not change");
+            helper.assertTrue(kit.rt.state.history.of(charter.contract.ContractEvents.AdminExecuted.class).stream()
+                    .anyMatch(e -> e.crime().equals("treason")), "The crime is not in the history");
+
+            as(op, "charter admin pardon " + gil.getUUID());
+            helper.assertTrue(left.getAsLong() <= 0, "The pardon left the wait");
+            helper.assertTrue(charter.mc.justice.AdminExecution.announcement("Gil", "").equals("Gil has been executed."), "The plain line is wrong");
+            helper.assertTrue(charter.mc.justice.AdminExecution.announcement("Gil", "treason").equals("Gil has been executed for treason."), "The crime line is wrong");
+            helper.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = 200)
     public void theNewCommandsWorkByUuidAndId(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("Cmds");
