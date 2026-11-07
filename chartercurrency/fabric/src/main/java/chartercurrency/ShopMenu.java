@@ -200,6 +200,12 @@ final class ShopMenu {
             lore.add(Component.literal(ShopDisplay.limitText(entry) + " (" + left + " left)")
                     .withStyle(left > 0 ? ChatFormatting.YELLOW : ChatFormatting.RED));
         }
+        Shop.PurchaseStatus gate = Shop.gate(entry, node -> ShopPurchase.holds(player, node));
+        if (gate == Shop.PurchaseStatus.ALREADY_OWNED) {
+            lore.add(Component.literal("You already have this").withStyle(ChatFormatting.GREEN));
+        } else if (gate != null) {
+            lore.add(Component.literal("Not open to you").withStyle(ChatFormatting.RED));
+        }
         lore.add(dim(entry.hasItem() ? "Click: buy " + entry.quantity() : "Click: buy"));
         // A command runs once per click, so a shift-click is an ordinary click here.
         if (!entry.hasCommand()) lore.add(dim("Shift-click: buy all you can afford"));

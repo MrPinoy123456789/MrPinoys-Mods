@@ -229,6 +229,8 @@ All of these keys are optional on any listing, and survive every admin edit:
 | `icon` | The item drawn for a listing with no item (default paper) |
 | `description` | Plain words for the tooltip, the confirm screen and `/buy` |
 | `limitPerDay`, `limitPerWeek` | Per player, counted in `players.json`, 0 for no limit. A week is Monday to Sunday in `timezone` |
+| `ownedNode` | A permission node meaning the player already has this, written `namespace:path` (`skin:merfolk_dusk`). Holding it refuses the sale before any charge, however they came by it, so a node an operator gave counts |
+| `requiresNode` | A node the player must hold to buy, written the same way (`race:azurius`). Refused before any charge |
 
 - A purchase charges, runs the command as the server, then hands over any item. If the
   command fails or throws, the whole price comes back, no item is given and no limit is
@@ -242,6 +244,8 @@ All of these keys are optional on any listing, and survive every admin edit:
   command listing.
 - Use `%uuid%` wherever the command takes one. `give` does not: it reads a uuid as a
   selector, refuses it, and every sale refunds. Use `%player%` there.
+- LuckPerms works on its own thread, so a node it has just set may not read as held for a moment. A listing with `ownedNode`
+  should also set `limitPerDay: 1`, which closes the gap between two quick clicks.
 - A price is charged once per click. A shift-click on a command listing buys one, and a
   command listing never buys in bulk.
 - Check that the price and the command agree. In `pledge_100` both say 100, and

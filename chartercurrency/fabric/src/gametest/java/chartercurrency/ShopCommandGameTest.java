@@ -215,6 +215,73 @@ public final class ShopCommandGameTest {
         helper.succeed();
     }
 
+    /** Node answers for the gate test, standing in for LuckPerms and Charter. */
+    private static final java.util.Set<String> HELD = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static boolean answering;
+
+    private static synchronized void answerNodes() {
+        if (answering) return;
+        answering = true;
+        net.fabricmc.fabric.api.permission.v1.PermissionEvents.ON_REQUEST.register(new net.fabricmc.fabric.api.permission.v1.PermissionEvents.OnRequest() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> T handlePermissionRequest(net.fabricmc.fabric.api.permission.v1.PermissionContext context,
+                                                 net.fabricmc.fabric.api.permission.v1.PermissionNode<T> node) {
+                return HELD.contains(context.uuid() + "|" + node.key()) ? (T) Boolean.TRUE : null;
+            }
+        });
+    }
+
+    @GameTest
+    public void aListingAsksThePermissionApiAndChargesNothingWhenItRefuses(GameTestHelper helper) {
+        Services s = services(helper);
+        answerNodes();
+        Currency valor = s.valor();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        s.economy.deposit(player.getUUID(), valor, 30);
+        ShopEntry skin = ShopEntry.command("gametest_skin", Map.of(valor, 10L), "Test", true,
+                new ShopEntry.Details("tag %uuid% add gametest_skin_ran", "For one race.", null, null, 0, 0,
+                        "gametest:owned", "gametest:race"));
+
+        helper.assertTrue(ShopPurchase.attempt(s.economy, s.log, player, skin, true).status() == Shop.PurchaseStatus.NOT_FOR_YOU,
+                "A player without the required node was sold it");
+        HELD.add(player.getUUID() + "|gametest:race");
+        HELD.add(player.getUUID() + "|gametest:owned");
+        helper.assertTrue(ShopPurchase.attempt(s.economy, s.log, player, skin, true).status() == Shop.PurchaseStatus.ALREADY_OWNED,
+                "A player who holds the node was sold it again");
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 30 && !player.entityTags().contains("gametest_skin_ran"),
+                "A refusal charged or ran something");
+        helper.assertTrue(PurchaseConfirm.plannedLots(s.economy, player, skin, 1) == 0, "A refused listing would be confirmed");
+
+        HELD.remove(player.getUUID() + "|gametest:owned");
+        helper.assertTrue(ShopPurchase.attempt(s.economy, s.log, player, skin, true).ok(), "The open case did not sell");
+        helper.assertTrue(s.economy.getBalance(player.getUUID(), valor) == 20 && player.entityTags().contains("gametest_skin_ran"),
+                "The sale did not charge and run");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aBadNodeIsRefusedAndAGoodOneSurvivesARewrite(GameTestHelper helper) throws Exception {
+        Services s = services(helper);
+        Path dir = Files.createTempDirectory("shop-nodes");
+        Files.writeString(dir.resolve("shop.json"), """
+                {"shop":{
+                  "good": {"command": "lp user %uuid% permission set skin.dusk", "price": 10, "currency": "valor",
+                           "ownedNode": "skin:dusk", "requiresNode": "race:azurius"},
+                  "dotted": {"command": "lp user %uuid% permission set skin.dusk", "price": 10, "currency": "valor",
+                             "ownedNode": "skin.dusk"}
+                }}""");
+        ShopConfig config = new ShopConfig(dir, s.currencies, s.settings);
+        ShopCatalog catalog = config.load(helper.getLevel().registryAccess());
+        helper.assertTrue(catalog.find("dotted").isEmpty(), "A node with no namespace would never match, and was loaded");
+        ShopEntry good = catalog.find("good").orElseThrow();
+        helper.assertTrue("skin:dusk".equals(good.details().ownedNode()) && "race:azurius".equals(good.details().requiresNode()), "The nodes did not load");
+        config.save(catalog);
+        ShopEntry again = new ShopConfig(dir, s.currencies, s.settings).load(helper.getLevel().registryAccess()).find("good").orElseThrow();
+        helper.assertTrue(again.details().equals(good.details()), "A rewrite lost the nodes");
+        helper.succeed();
+    }
+
     @GameTest
     public void anOlderSettingsFileGainsTheCommandRootsAndKeepsItsOwnChoices(GameTestHelper helper) throws Exception {
         Path dir = Files.createTempDirectory("settings-roots");
