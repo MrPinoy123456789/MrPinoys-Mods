@@ -63,6 +63,26 @@ public final class TeleportGameTest {
     }
 
     @GameTest(maxTicks = 100)
+    public void warpListsOnlyTheJourneysThatApplyToThePlayer(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper); Knobs k = new Knobs(0, 30)) {
+            Teleports.reset();
+            helper.assertTrue(helper.getLevel().getServer().getCommands().getDispatcher().getRoot().getChild("warp") != null,
+                    "/warp is not a command");
+            ServerPlayer lord = kit.faction("Warpers");
+            kit.keep(lord);
+            String member = String.join(" ", Teleports.list(lord).stream().map(c -> c.getString()).toList());
+            helper.assertTrue(member.contains("/home") && member.contains("/spawn") && member.contains("/keep"),
+                    "A member's list is missing a journey: " + member);
+            helper.assertTrue(!member.contains("/outpost"), "A kingdom with no outpost was offered /outpost: " + member);
+            String stranger = String.join(" ", Teleports.list(kit.outsider()).stream().map(c -> c.getString()).toList());
+            helper.assertTrue(stranger.contains("/home") && stranger.contains("/spawn"), "The list left out a journey: " + stranger);
+            helper.assertTrue(!stranger.contains("/keep") && !stranger.contains("/outpost"),
+                    "A player with no kingdom was offered a kingdom's journey: " + stranger);
+            helper.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = 100)
     public void spawnTakesAnyoneToTheWorldSpawnEvenWithoutAKingdom(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper); Knobs k = new Knobs(0, 30)) {
             ServerPlayer stranger = kit.outsider();
