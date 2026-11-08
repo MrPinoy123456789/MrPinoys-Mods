@@ -223,6 +223,49 @@ Knobs (`charter.json`, Marks at 64 to the Sovereign):
 | `guildHonourPerContract` | `1` | Honour for each share paid in full |
 | `guildCancelFeePercent` | `0` | A fee could only destroy coin, since only results pay mercenaries; the owner decides |
 
+## The outpost season (2026-11-08, off by default)
+
+Built on `feature/outpost-season` from `docs/2026-11-08-outpost-season-design.md` (the build spec at its top), after an
+adversarial review and a game loop draft in the same folder. It is Arathi Basin in Minecraft: outposts on random spots,
+a slower pace. Keeps are never attacked. Off until `seasonEnabled` is true in `charter.json` and the server restarts;
+then nothing happens until an operator starts a season. Charter and Charter Currency deploy together.
+
+- **Operators.** `/charter admin season spot add <name>` where you stand adds a spot to the pool. It is refused within
+  `seasonSpotKeepGapBlocks` (300) of a keep or `seasonSpotGapBlocks` (400) of another spot. `spot remove <id>` and
+  `spot list` manage the pool; `season status` shows what stands. `season start` turns the kingdoms' planted outposts
+  into spots (deposits back to the treasury) and stands the first day; `season end` pays the prizes early.
+- **A day.** `seasonOutposts` (5) stand at once on a 3 by 3 chunk plot owned by the NPC faction The Wilds, so nobody
+  builds there. At 21:00 UTC (`seasonCountHourUtc`) the day is counted, then every outpost goes neutral on a fresh spot
+  (never yesterday's while others are free). Garrisons wake one every `seasonWaveHours` (4); the Herald warns 30 minutes
+  ahead, naming only a region.
+- **Hidden until held.** A neutral outpost is on no map and the Chronicle names only its region. A held one shows on the
+  Charter map under its holder.
+- **Neutral outposts.** Pillagers and vindicators, at most 8, only with a player within 48 blocks; they drop nothing and
+  give no XP. Stand alone in the 3 block ring round the flag for `outpostCapSeconds` (10); a player's hit pauses it, two
+  sides stop it. The flag turns for `outpostTurnMinutes` (3) while a capturer is in the plot; another side capping takes
+  the turn over.
+- **Held outposts.** The plot turns strangers out. Blow any goat horn 2 chunks or less outside the edge: the first blow
+  says the stake (`outpostHornStakeSovereigns`, 10 Sovereigns, back on any cap), a second within 10 s sounds it. The
+  defenders get a chat alert and mail, a boss bar counting down, and a Discord DM if they opted in. After
+  `outpostAssaultNoticeMinutes` (10) the gate opens for the attacking kingdom for `outpostAssaultWindowMinutes` (10).
+  An attacker who was inside before the gate cannot cap. Holders cap the flag back during the turn to snap it back;
+  attackers may recap inside the window. One assault per defending kingdom at once; 60 minutes with no horn after one
+  closes; no horn in the last 40 minutes before the count.
+- **Pay.** Each held outpost scores hours for the day and pays `outpostHourlySovereigns` (20 Sovereigns) an hour into
+  the holder's treasury, by the minute; a turning flag earns nothing. The day's places by hours get 5, 3, 2, 1, 0 season
+  points. A cap pays `outpostCapValor` (10; half for a neutral, full for the bottom two kingdoms) to each capturer in the
+  plot, at most 30 a day, and only if the loser held it an hour and was not swapped with in 6 hours. The season
+  (`seasonDays`, 28) pays the top three Renown 1000/500/250, coin 5000/2500/1000 Sovereigns, and Valor 100/50/25 to
+  members with 3 counted caps.
+- **Valor and Renown** run as console commands: `seasonValorCommand` (`chartercurrency earn {player} outpost_cap
+  {amount}`) and `seasonRenownCommand`. Add an `outpost_cap` source to the live `earn.json` with base 0, perLevel 1 and
+  a Renown multiplier of 0 before the first season.
+- **Players.** `/charter season`: the table and your kingdom's outposts. `/charter season alerts on|off` and
+  `/charter season quiet <from> <to>|off` (UTC hours) for horn DMs, at most one each half hour.
+- **While a season runs** kingdoms cannot plant outposts or declare war on one.
+- **Not built yet:** outpost contracts for mercenaries (they cannot cap until then), the War Table at spawn, the season
+  title and banner at spawn, `/outpost` travel to held outposts, and blocking portals into a plot.
+
 ## Mercenary raids (2026-11-07, off by default)
 
 Built on `feature/mercenary-raids` from `docs/2026-11-07-mercenary-raids-study.md` and the owner's decisions there. Off
