@@ -3,14 +3,23 @@
   "package": "foundry.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "CommandCreeperCharge",
+    "CommandLightning",
     "CreativeSlotGuard",
+    "CreeperAccess",
     "FoodEffects",
     "FurnaceExp",
-    "LivingEntityGlide",
+    "IncendiumFresh",
+    "IncendiumGuards",
+    "IncendiumPlaceGuard",
+    "IncendiumTracking",
     "LivingEntityFall",
+    "LivingEntityGlide",
     "MerchantDiscount",
     "MobGoals",
-    "PlayerMaceDive"
+    "PlayerMaceDive",
+    "SafeArrows",
+    "SafeProjectiles"
   ],
   "injectors": {
     "defaultRequire": 1

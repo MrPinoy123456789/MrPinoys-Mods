@@ -1,0 +1,33 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:crossbow",
+          "modifier": [
+            {
+              "type": "minecraft:set_custom_data",
+              "tag": "{incendium:{item:'sentrys_wrath'}}"
+            },
+            {
+              "type": "minecraft:set_name",
+              "entity": "this",
+              "name": {
+                "text": "Sentry's Wrath",
+                "italic": false
+              }
+            },
+            {
+              "type": "minecraft:set_enchantments",
+              "enchantments": {
+                "minecraft:piercing": 6
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

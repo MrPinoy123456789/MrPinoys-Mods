@@ -66,15 +66,15 @@ public final class NetherMobRules {
             // the pipeline: big blazes that hold one totem for a second life and fire a ray of light
             new Rule("minecraft:blaze", "in.sentry", null, "Flue Keeper", 1.5, 40, 4, 0, 32, "",
                     List.of(new Gear("mainhand", "minecraft:totem_of_undying", 0)),
-                    List.of(new Drop("kingdoms:stormlatch", 0.03)), Kind.FLUE_KEEPER),
+                    List.of(new Drop("incendium:artifact/ragnarok_drop", 0.03)), Kind.FLUE_KEEPER),
             // the reactor
             new Rule("minecraft:ghast", "in.ghast_sentry", null, "Smogwing", 0.8, 40, 10, 0, 32, "", List.of(), List.of(), Kind.STAMP),
             tagged("minecraft:wither_skeleton", "in.director", "Core Foreman", 40, 4, "",
-                    List.of(new Gear("mainhand", "minecraft:copper_axe", 0), new Gear("offhand", "kingdoms:blight_ward", 0.1f),
+                    List.of(new Gear("mainhand", "minecraft:copper_axe", 0), new Gear("offhand", "incendium:artifact/shield/radiation_shield", 0.1f),
                             new Gear("head", "minecraft:copper_helmet", 0.05f)), List.of()),
             tagged("minecraft:bogged", "in.reactor_worker", "Core Hand", 0, 0, "",
                     List.of(new Gear("head", "minecraft:copper_helmet", 0.02f), new Gear("mainhand", "minecraft:copper_sword", 0),
-                            new Gear("offhand", "kingdoms:blight_ward", 0.03f, 0.33)), List.of()),
+                            new Gear("offhand", "incendium:artifact/shield/radiation_shield", 0.03f, 0.33)), List.of()),
             tagged("minecraft:wither_skeleton", "in.scientist", "Ashen Alchemist", 0, 2, "minecraft:strength", List.of(), List.of()),
             // the quartz kitchen
             tagged("minecraft:skeleton", "in.torte", "Chef Crumb", 0, 0, "minecraft:strength",
@@ -85,7 +85,7 @@ public final class NetherMobRules {
             tagged("minecraft:pillager", "in.sanctum_apostle", "Shrine Zealot"),
             tagged("minecraft:pillager", "in.sanctum_cultist", "Shrine Acolyte"),
             tagged("minecraft:pillager", "in.sanctum_guardian", "Vault Keeper", 0, 4, "minecraft:fire_resistance",
-                    List.of(), List.of(new Drop("kingdoms:sunburst_arbalest", 0.5))),
+                    List.of(), List.of(new Drop("incendium:artifact/patron/holy_wrath", 0.5))),
             tagged("minecraft:illusioner", "in.sanctum_illusionist", "Shrine Trickster"),
             tagged("minecraft:vindicator", "in.sanctum_inquisitor", "Shrine Judge"),
             tagged("minecraft:vindicator", "in.sanctum_protector", "Shrine Bulwark", 0, 0, "",

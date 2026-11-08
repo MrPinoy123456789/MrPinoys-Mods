@@ -27,8 +27,8 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * The nether arsenal (2026-11-07): ignite burns living things and never a block, chain jumps from the target struck,
- * the Wards block for real and answer a blocked hit, and Incendium items turn into ours with the enchantments they can
- * take.
+ * the Wards block for real and answer a blocked hit, and (since 2026-11-08) these retired items go back to the
+ * Incendium originals.
  */
 public final class NetherGameTest {
     private static Item item(String id) {
@@ -152,36 +152,47 @@ public final class NetherGameTest {
         return stack;
     }
 
-    /** Incendium items in a player's inventory become ours; enchantments the new item can take come along, others do not. */
+    /**
+     * The first batch goes back: each of our retired items becomes the Incendium original, rolled from its own loot
+     * table (here a test stand in), keeping enchantments it can take, its wear and an anvil name. Real Incendium items
+     * are left alone now.
+     */
     @GameTest
-    public void incendiumItemsBecomeOursKeepingWhatFits(GameTestHelper helper) {
+    public void ourFirstBatchGoesBackToIncendium(GameTestHelper helper) {
         var player = holder(helper, "rimeedge");
         var lookup = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         var unbreaking = lookup.getOrThrow(Enchantments.UNBREAKING);
-        var power = lookup.getOrThrow(Enchantments.POWER);
         var sharpness = lookup.getOrThrow(Enchantments.SHARPNESS);
-        ItemStack shield = incendium(Items.SHIELD, "radiation_shield");
-        shield.enchant(unbreaking, 3);
-        ItemStack bow = incendium(Items.BOW, "trailblazer");
-        bow.enchant(power, 5);
-        ItemStack blade = incendium(Items.DIAMOND_SWORD, "chilling_blade");
+        var piercing = lookup.getOrThrow(Enchantments.PIERCING);
+        ItemStack ward = new ItemStack(item("blight_ward"));
+        ward.enchant(unbreaking, 3);
+        ward.setDamageValue(ward.getMaxDamage() / 2);
+        ItemStack blade = new ItemStack(item("rimeedge"));
         blade.enchant(sharpness, 4);
-        ItemStack gold = incendium(Items.NETHERITE_SWORD, "daybreaker");
+        blade.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Frosty"));
+        ItemStack arbalest = new ItemStack(item("sunburst_arbalest"));
+        ItemStack real = incendium(Items.NETHERITE_SWORD, "daybreaker");
         var inv = player.getInventory();
-        inv.setItem(3, shield);
-        inv.setItem(4, bow);
+        inv.setItem(3, ward);
+        inv.setItem(4, new ItemStack(item("emberfall_bow")));
         inv.setItem(5, blade);
-        inv.setItem(6, gold);
+        inv.setItem(6, arbalest);
+        inv.setItem(7, real);
         int changed = IncendiumSwap.swapAll(player, inv);
-        helper.assertValueEqual(changed, 3, "three listed items swapped");
-        helper.assertTrue(inv.getItem(3).is(item("blight_ward")), "the Radiation Shield became the Blight Ward");
+        helper.assertValueEqual(changed, 5, "five first batch items went back (one is in the hand)");
+        helper.assertTrue(inv.getItem(3).is(Items.SHIELD) && "radiation_shield".equals(foundry.mc.IncendiumLoot.name(inv.getItem(3))),
+                "the Blight Ward is a Radiation Shield again");
+        helper.assertValueEqual(inv.getItem(3).getHoverName().getString(), "Radiation Shield", "with Incendium's name");
         helper.assertValueEqual(level(inv.getItem(3), unbreaking), 3, "Unbreaking III came along");
-        helper.assertFalse(inv.getItem(3).has(DataComponents.CUSTOM_NAME), "Incendium's name did not");
-        helper.assertTrue(inv.getItem(4).is(item("emberfall_bow")), "Trailblazer became the Emberfall Bow");
-        helper.assertValueEqual(level(inv.getItem(4), power), 0, "Power stays behind: the bow fires bolts, not arrows");
-        helper.assertTrue(inv.getItem(5).is(item("rimeedge")), "the Chilling Blade became Rimeedge");
+        helper.assertTrue(Math.abs(inv.getItem(3).getDamageValue() - inv.getItem(3).getMaxDamage() / 2) <= 1, "half worn, as it was");
+        helper.assertTrue("trailblazer".equals(foundry.mc.IncendiumLoot.name(inv.getItem(4))) && inv.getItem(4).is(Items.BOW),
+                "the Emberfall Bow is a Trailblazer again");
+        helper.assertTrue("chilling_blade".equals(foundry.mc.IncendiumLoot.name(inv.getItem(5))), "Rimeedge is a Chilling Blade again");
         helper.assertValueEqual(level(inv.getItem(5), sharpness), 4, "Sharpness IV came along");
-        helper.assertTrue(inv.getItem(6).is(Items.NETHERITE_SWORD), "Daybreaker is left alone");
+        helper.assertValueEqual(inv.getItem(5).getHoverName().getString(), "Frosty", "a name given at an anvil stays");
+        helper.assertTrue("sentrys_wrath".equals(foundry.mc.IncendiumLoot.name(inv.getItem(6))), "the Sunburst is Sentry's Wrath again");
+        helper.assertValueEqual(level(inv.getItem(6), piercing), 6, "with Incendium's own Piercing VI");
+        helper.assertTrue(inv.getItem(7) == real, "a real Incendium item is left alone");
         helper.assertValueEqual(IncendiumSwap.swapAll(player, inv), 0, "a second pass finds nothing");
         helper.succeed();
     }

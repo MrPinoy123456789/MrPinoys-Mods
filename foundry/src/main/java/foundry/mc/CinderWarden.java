@@ -421,9 +421,8 @@ public final class CinderWarden {
             if (how == Ending.WIN) {
                 for (ServerPlayer p : fighters) {
                     if (!hurtBy.contains(p.getUUID())) continue;
-                    var item = FoundryItems.get(foundry.core.Ident.parse(WardenPlan.roll(random)));
-                    if (item != null) {
-                        p.getInventory().placeItemBackInInventory(new ItemStack(item), net.minecraft.util.Prediction.SERVER_ONLY);
+                    for (ItemStack prize : IncendiumLoot.rollAll(level, WardenPlan.LOOT_TABLE, p)) {
+                        if (!prize.isEmpty()) p.getInventory().placeItemBackInInventory(prize, net.minecraft.util.Prediction.SERVER_ONLY);
                     }
                 }
                 say("The Cinder Warden falls to ash.");

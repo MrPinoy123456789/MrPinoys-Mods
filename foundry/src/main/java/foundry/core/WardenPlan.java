@@ -107,24 +107,12 @@ public final class WardenPlan {
         return a;
     }
 
-    /** The loot: one roll for each fighter. The Wards and the Sunburst are common; the bow, the Stormlatch and Gravewarden rare. */
-    public record Prize(String item, int weight) {}
-
-    public static final List<Prize> LOOT = List.of(
-            new Prize("kingdoms:blight_ward", 3), new Prize("kingdoms:grave_ward", 3), new Prize("kingdoms:glimmer_ward", 3),
-            new Prize("kingdoms:sunburst_arbalest", 3), new Prize("kingdoms:emberfall_bow", 1), new Prize("kingdoms:stormlatch", 1),
-            // the Witherblade's old source (a boosted Wither) is gone with Incendium's scripts: the boss is its only source now
-            new Prize("kingdoms:gravewarden", 1));
-
-    public static String roll(Random random) {
-        int total = LOOT.stream().mapToInt(Prize::weight).sum();
-        int n = random.nextInt(total);
-        for (Prize p : LOOT) {
-            n -= p.weight();
-            if (n < 0) return p.item();
-        }
-        return LOOT.get(0).item();
-    }
+    /**
+     * The loot: one roll of Incendium's own Hovering Inferno table for each fighter who hurt the Warden (two prizes
+     * from the Infernal Feather, Trailblazer, Firestorm, Prismatic Shield and Necrotic Shield, with the bows' arrows),
+     * exactly what the Inferno gave. No gold or coin, so it is never a farm.
+     */
+    public static final String LOOT_TABLE = "incendium:hovering_inferno";
 
     /** Whether a spot counts as inside the arena around {@code (cx, cy, cz)}. */
     public static boolean inArena(double cx, double cy, double cz, double x, double y, double z) {

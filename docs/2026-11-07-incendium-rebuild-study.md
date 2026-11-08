@@ -1,5 +1,12 @@
 # Incendium rebuild study (2026-11-07)
 
+**Superseded 2026-11-08.** The owner chose to keep Incendium's items identical to the originals, names and numbers
+included, with only the griefing cut. Foundry now runs Incendium's own item functions without its clocks
+(`foundry.mc.IncendiumRevival`), and our renamed versions below go back to the originals. Rule 8 (the race weapon
+yardstick for nether items) no longer applies. See `docs/KINGDOM_SERVER.md`, "Incendium items, the originals with
+their powers back". The exact behaviour specs used for it are in the session notes (`incendium-spec-melee.md`,
+`incendium-spec-ranged.md`).
+
 Study only. Nothing was built, deployed or changed on d212ecae. Every server read was a file download through the
 panel (GET only); the Discord read used `kof.mjs` (GET only, nothing posted).
 

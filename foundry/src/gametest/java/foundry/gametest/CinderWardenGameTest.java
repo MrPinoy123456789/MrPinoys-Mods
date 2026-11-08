@@ -5,7 +5,6 @@ import foundry.mc.CinderWarden;
 import foundry.mc.Furniture;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -75,10 +74,9 @@ public final class CinderWardenGameTest {
                 helper.assertFalse(CinderWarden.running(), "the fight ended on the kill");
                 boolean prize = false;
                 for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-                    var id = BuiltInRegistries.ITEM.getKey(player.getInventory().getItem(i).getItem()).toString();
-                    if (WardenPlan.LOOT.stream().anyMatch(p -> p.item().equals(id))) prize = true;
+                    if (foundry.mc.IncendiumLoot.name(player.getInventory().getItem(i)) != null) prize = true;
                 }
-                helper.assertTrue(prize, "the fighter who hurt it got a nether item");
+                helper.assertTrue(prize, "the fighter who hurt it got an Incendium prize");
                 for (int i = 0; i < 9; i++) {
                     helper.assertTrue(helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1)) == floor[i], "the floor is unchanged");
                 }

@@ -122,10 +122,10 @@ public final class NetherMobs {
         }
         for (var g : r.gear()) {
             if (g.chance() < 1 && mob.getRandom().nextDouble() >= g.chance()) continue;
-            Item item = item(g.item());
-            if (item == null) continue;
+            ItemStack stack = stack(mob, g.item());
+            if (stack == null) continue;
             EquipmentSlot slot = EquipmentSlot.valueOf(NetherMobRules.SLOTS.get(g.slot()));
-            mob.setItemSlot(slot, new ItemStack(item));
+            mob.setItemSlot(slot, stack);
             mob.setDropChance(slot, g.dropChance());
         }
         if (!r.effect().isEmpty()) {
@@ -174,9 +174,16 @@ public final class NetherMobs {
     private static void drops(ServerLevel level, Mob mob, Rule r) {
         for (var d : r.drops()) {
             if (mob.getRandom().nextDouble() >= d.chance()) continue;
-            Item item = item(d.item());
-            if (item != null) level.addFreshEntity(new ItemEntity(level, mob.getX(), mob.getY() + 0.5, mob.getZ(), new ItemStack(item)));
+            ItemStack stack = stack(mob, d.item());
+            if (stack != null) level.addFreshEntity(new ItemEntity(level, mob.getX(), mob.getY() + 0.5, mob.getZ(), stack));
         }
+    }
+
+    /** True for our Sandspark (Incendium's desert blaze), which Incendium's Torch of Lunacy blinds. */
+    static boolean isSandspark(net.minecraft.world.entity.Entity e) {
+        if (!(e instanceof Mob mob)) return false;
+        Rule r = ruleOf(mob);
+        return r != null && r.name().equals("Sandspark");
     }
 
     /** The rule a stamped mob was given, or null. */
@@ -196,6 +203,15 @@ public final class NetherMobs {
     /** Sludgers loaded now (for tests). */
     public static int sludgers() {
         return SLUDGERS.size();
+    }
+
+    /** A gear or drop stack: an {@code incendium:} id is one of Incendium's item loot tables, rolled as Incendium makes it. */
+    private static ItemStack stack(Mob mob, String id) {
+        if (id.startsWith("incendium:")) {
+            return mob.level() instanceof ServerLevel level ? IncendiumLoot.roll(level, id, mob) : null;
+        }
+        Item item = item(id);
+        return item == null ? null : new ItemStack(item);
     }
 
     private static Item item(String id) {

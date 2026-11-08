@@ -1,4 +1,7 @@
-"""Writes the nether arsenal item files (first batch 2026-11-07, second batch 2026-11-08) into foundry/examples.
+"""Writes the nether arsenal item files (first batch 2026-11-07) into foundry/examples.
+
+These items are retired: since 2026-11-08 the Incendium originals are kept and their powers
+rebuilt (foundry.mc.incendium). The files stay so stacks still in chests load and go back to the original.
 
 Usage, from the repo root: python foundry/tools/gen_nether_items.py .
 """
@@ -189,76 +192,6 @@ gravewarden = sword("gravewarden", "Gravewarden", "minecraft:netherite_sword", 7
     sound("minecraft:entity.wither.shoot", 0.6, 1.4, "hit"),
 ]}])
 
-# The second batch (2026-11-08): the Incendium items that still worked through Incendium's own code, and the helm.
-bloodthorn = sword("bloodthorn_knife", "Bloodthorn Knife", "minecraft:netherite_sword", 7, 2031, [
-    "Kill: heal 3 hearts. 3s recharge.",
-    "Hit: a 1 in 20 chance to heal 1 heart.",
-], [
-    {"trigger": "on_kill", "cooldown_ticks": 60, "actions": [
-        {"type": "heal", "amount": 6},
-        {"type": "particle_shape", "shape": "burst", "count": 16, "radius": 0.8, "colour": "#B0102A"},
-        sound("minecraft:entity.warden.heartbeat", 0.7, 1.4),
-    ]},
-    {"trigger": "on_hit_entity", "chance": 0.05, "actions": [
-        {"type": "heal", "amount": 2},
-        {"type": "spawn_particles", "particle": "minecraft:heart", "count": 3, "spread": 0.3, "speed": 0.02},
-    ]},
-])
-bloodthorn["attack_speed"] = 1.7
-
-martyr = sword("martyrs_cleaver", "Martyr's Cleaver", "minecraft:netherite_sword", 9, 2031, [
-    "Heavy and slow.",
-    "Hit while above half health: pay 1 heart for 4 extra",
-    "  damage that armour cannot stop.",
-    "Below half health it is just a heavy blade.",
-], [
-    {"trigger": "on_hit_entity", "conditions": [{"type": "health_below", "fraction": 0.5, "value": False}], "actions": [
-        {"type": "pay_health", "amount": 2},
-        {"type": "damage", "amount": 4, "target": "hit", "ignore_hit_delay": True},
-        {"type": "particle_shape", "shape": "burst", "count": 14, "radius": 0.6, "colour": "#7A0010", "target": "hit"},
-        sound("minecraft:entity.wither.hurt", 0.4, 1.6, "hit"),
-    ]},
-])
-martyr["attack_speed"] = 0.9
-
-forgeburst = sword("forgeburst_axe", "Forgeburst Axe", "minecraft:diamond_axe", 9, 1561, [
-    "Hit: a burst of forge fire. Everything within 3 blocks",
-    "  takes 2 damage, burns for 3s and is thrown back.",
-    "4s recharge. Burns creatures, never the ground.",
-], [
-    {"name": "Forgeburst", "trigger": "on_hit_entity", "cooldown_ticks": 80, "actions": [
-        sound("minecraft:entity.blaze.shoot", 0.9, 0.7, "hit"),
-        {"type": "damage", "amount": 2, "target": "area", "radius": 3, "exclude": SPARE},
-        {"type": "ignite", "seconds": 3, "target": "area", "radius": 3, "exclude": SPARE},
-        {"type": "knockback", "strength": 0.8, "lift": 0.3, "target": "area", "radius": 3, "exclude": SPARE},
-        {"type": "particle_shape", "shape": "burst", "count": 24, "radius": 1.5, "particle": "minecraft:flame", "target": "hit"},
-        {"type": "particle_shape", "shape": "ring", "count": 28, "radius": 3, "colour": "#FF7A1A", "target": "hit"},
-    ]},
-])
-forgeburst["attack_speed"] = 0.9
-forgeburst["tool"] = {"kind": "axe", "tier": "diamond"}
-forgeburst["enchantable"]["as"] = ["minecraft:enchantable/sharp_weapon", "minecraft:enchantable/mining",
-                                   "minecraft:enchantable/mining_loot", "minecraft:enchantable/durability",
-                                   "excellentenchants:swords_axes"]
-
-last_stand = {
-    "schema_version": 1, "id": "kingdoms:last_stand_helm", "display_name": "Last Stand Helm",
-    "lore": [
-        "Netherite armour for the head.",
-        "Worn: below 40% health, you run faster.",
-    ],
-    "base_item": "minecraft:netherite_helmet", "stack_size": 1, "durability": 407, "glint": True, "rarity": "rare",
-    "enchantable": {"value": 15, "as": ["minecraft:head_armor", "minecraft:trimmable_armor",
-                                        "minecraft:enchantable/head_armor", "minecraft:enchantable/equippable",
-                                        "minecraft:enchantable/durability"]},
-    "mechanics": [{
-        "trigger": "while_worn", "conditions": [{"type": "health_below", "fraction": 0.4}],
-        "actions": [
-            {"type": "apply_effect", "effect": "minecraft:speed", "duration": 40, "amplifier": 0},
-            {"type": "particle_shape", "shape": "ring", "count": 10, "radius": 0.7, "height": 0.1, "colour": "#D9D9D9"},
-        ]}],
-}
-
 out = {
     "blight_ward": ward("blight_ward", "Blight Ward", "#5EE05A", "minecraft:poison", "are poisoned", None),
     "grave_ward": ward("grave_ward", "Grave Ward", "#2B2B2B", "minecraft:wither", "wither", None),
@@ -268,10 +201,6 @@ out = {
     "sunburst_arbalest": sunburst(),
     "rimeedge": rimeedge,
     "gravewarden": gravewarden,
-    "bloodthorn_knife": bloodthorn,
-    "martyrs_cleaver": martyr,
-    "forgeburst_axe": forgeburst,
-    "last_stand_helm": last_stand,
 }
 for name, d in out.items():
     with open(os.path.join(items, name + ".json"), "w", encoding="utf-8", newline="\n") as f:

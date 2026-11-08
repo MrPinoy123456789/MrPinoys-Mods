@@ -1308,8 +1308,9 @@ public final class CoreSuite {
     }
 
     /**
-     * The nether arsenal content (2026-11-07): every item parses with the example content, stays below the race weapon
-     * yardstick, and never sets a block alight (no action in it can: ignite only burns living things).
+     * The retired first nether arsenal (2026-11-07): every item still parses, so stacks left in chests load, and each
+     * goes back to the Incendium original it came from (the owner chose the originals on 2026-11-08). The race weapon
+     * yardstick no longer applies to nether items: the originals keep Incendium's own numbers.
      */
     private static void netherItems() {
         Path assets = Path.of("examples/assets");
@@ -1320,46 +1321,22 @@ public final class CoreSuite {
                 return null;
             }
         });
-        String[] ids = {"blight_ward", "grave_ward", "glimmer_ward", "emberfall_bow", "stormlatch", "sunburst_arbalest", "rimeedge", "gravewarden",
-                "bloodthorn_knife", "martyrs_cleaver", "forgeburst_axe", "last_stand_helm"};
-        for (String id : ids) {
-            var def = set.items().get(Ident.parse("kingdoms:" + id));
-            check(def != null, "kingdoms:" + id + " loads: " + set.problems().stream().filter(p -> p.content().contains(id)).toList());
-            check(def.requirePermission() == null || def.requirePermission().isEmpty(), id + " is open to every race");
-            if (def.hasMeleeStats()) {
-                check(def.attackDamage() * def.attackSpeed() <= 12.8 + 1e-9, id + " stays at or under the netherite race yardstick");
-            }
-            for (var m : def.mechanics()) {
-                for (var a : m.actions()) {
-                    check(!a.type().equals("give_item"), id + " gives nothing");
-                    if (a.type().equals("damage")) check(a.decimalParam("amount", 0) <= 9, id + " hits for 9 at most in one step");
-                }
-            }
+        for (var e : foundry.core.NetherSwap.TABLE.entrySet()) {
+            check(set.items().containsKey(Ident.parse(e.getKey())), e.getKey() + " still loads, so a stack in a chest is not lost");
+            check(e.getValue().lootTable().startsWith("incendium:artifact/") && e.getValue().lootTable().endsWith("/" + e.getValue().name()),
+                    e.getKey() + " goes back through the original's own loot table: " + e.getValue());
         }
-            for (var e : foundry.core.NetherSwap.TABLE.entrySet()) {
-            check(foundry.core.NetherSwap.plain(e.getValue()) || set.items().containsKey(e.getValue()),
-                    "the Incendium " + e.getKey() + " swaps to an item that exists: " + e.getValue());
-            check(e.getValue().namespace().equals("kingdoms") || e.getValue().namespace().equals("minecraft"),
-                    e.getKey() + " becomes ours or the plain vanilla item");
+        check(foundry.core.NetherSwap.TABLE.size() == 8, "the eight first batch items go back: " + foundry.core.NetherSwap.TABLE.size());
+        check(foundry.core.NetherSwap.original("kingdoms:sunburst_arbalest").name().equals("sentrys_wrath"),
+                "the Sunburst goes back to Sentry's Wrath, the only one held when it shipped");
+        check(foundry.core.NetherSwap.original("kingdoms:azrak_pick_3") == null && foundry.core.NetherSwap.original(null) == null
+                && foundry.core.NetherSwap.original("") == null, "anything else is left alone");
+        for (String gone : new String[] {"bloodthorn_knife", "martyrs_cleaver", "forgeburst_axe", "last_stand_helm"}) {
+            check(!set.items().containsKey(Ident.parse("kingdoms:" + gone)), gone + " never shipped and is gone");
         }
-        for (String kept : new String[] {"daybreaker", "multiplex_crossbow", "scroll_of_returning", "infernal_wings"}) {
-            check(foundry.core.NetherSwap.target(kept) == null, kept + " still works through Incendium and is left alone");
-        }
-        check(foundry.core.NetherSwap.target("") == null && foundry.core.NetherSwap.target(null) == null, "no name, no swap");
-        check(foundry.core.NetherSwap.TABLE.size() == 22, "22 Incendium items change: " + foundry.core.NetherSwap.TABLE.size());
-        check(foundry.core.NetherSwap.target("scouts_battle_helm").toString().equals("kingdoms:last_stand_helm")
-                && foundry.core.NetherSwap.target("ragnarok").toString().equals("kingdoms:stormlatch")
-                && foundry.core.NetherSwap.plain(foundry.core.NetherSwap.target("voltaic_trident")),
-                "the second batch, Ragnarok and the Voltaic Trident are mapped");
-        // Martyr's Cleaver: its blow plus the paid bonus on every swing still stays under the yardstick
-        var martyr = set.items().get(Ident.parse("kingdoms:martyrs_cleaver"));
-        check((martyr.attackDamage() + 4) * martyr.attackSpeed() <= 12.8 + 1e-9, "the Cleaver with its bonus stays under 12.8 a second");
-        var helm = set.items().get(Ident.parse("kingdoms:last_stand_helm"));
-        check(helm.worn() && helm.wornSlots().isEmpty() && java.util.Arrays.equals(helm.armorPiece(), new String[] {"netherite", "helmet"}),
-                "the Last Stand Helm is real netherite head armour, worn without a trinket slot");
-}
+    }
 
-    /** The second batch's new pieces (2026-11-08): on_kill, heal, pay_health, health_below and armour bases. */
+    /** Foundry pieces added 2026-11-08 (on_kill, heal, pay_health, health_below, armour bases), kept for content to use. */
     private static void secondBatch() {
         String heal = "{\"type\":\"heal\",\"amount\":6}";
         var kill = ItemParser.parse("k.json", withMechanics(mech("on_kill", ",\"cooldown_ticks\":60", heal
@@ -1452,12 +1429,8 @@ public final class CoreSuite {
             check(a.telegraph >= 20, a + " always gives a second of warning");
             last = a;
         }
-        java.util.Map<String, Integer> seen = new java.util.HashMap<>();
-        for (int i = 0; i < 2000; i++) seen.merge(foundry.core.WardenPlan.roll(random), 1, Integer::sum);
-        check(seen.size() == foundry.core.WardenPlan.LOOT.size() && seen.containsKey("kingdoms:gravewarden"), "every prize can drop, Gravewarden too: " + seen);
-        check(seen.get("kingdoms:stormlatch") < seen.get("kingdoms:blight_ward"), "the Stormlatch is rarer than a Ward");
-        check(foundry.core.WardenPlan.LOOT.stream().noneMatch(p -> p.item().contains("gold") || p.item().contains("coin")),
-                "no gold or coin, so it is never a farm");
+        check(foundry.core.WardenPlan.LOOT_TABLE.equals("incendium:hovering_inferno"),
+                "the Warden gives what Incendium's Hovering Inferno gave");
         check(foundry.core.WardenPlan.inArena(0, 64, 0, 19, 64, 0) && !foundry.core.WardenPlan.inArena(0, 64, 0, 21, 64, 0)
                 && !foundry.core.WardenPlan.inArena(0, 64, 0, 0, 50, 0), "the arena is a 20 block circle");
         check(P != null, "plan class loads");
