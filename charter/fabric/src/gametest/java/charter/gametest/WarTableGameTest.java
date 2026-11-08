@@ -41,10 +41,12 @@ public final class WarTableGameTest {
             boolean enabledWas = rt.knobs.seasonEnabled;
             var spotsWas = new ArrayList<>(book.spots);
             var standingWas = new ArrayList<>(book.standing);
-            var colorsWas = new LinkedHashMap<>(rt.knobs.tagColors);
+            var colorsWas = rt.knobs.tagColors;
             SeasonBook.WarTable tableWas = book.warTable;
             book.warTable = null;
             try {
+                // Another test may leave an immutable map here: work on a copy, put the original back after.
+                rt.knobs.tagColors = new LinkedHashMap<>(colorsWas);
                 ServerPlayer red = kit.faction("Red");
                 OrgId reds = kit.orgOf(red);
                 ServerPlayer blue = kit.faction("Blue");
@@ -128,8 +130,7 @@ public final class WarTableGameTest {
                 book.standing.addAll(standingWas);
                 book.spots.clear();
                 book.spots.addAll(spotsWas);
-                rt.knobs.tagColors.clear();
-                rt.knobs.tagColors.putAll(colorsWas);
+                rt.knobs.tagColors = colorsWas;
                 rt.knobs.seasonEnabled = enabledWas;
             }
         }

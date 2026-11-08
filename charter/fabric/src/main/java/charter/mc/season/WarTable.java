@@ -286,14 +286,18 @@ public final class WarTable {
         return land(biome(overworld, worldX(t, i), worldZ(t, j)));
     }
 
-    /** The generator's biome at sea level here, read uncached from the biome source: no chunk is loaded or generated. */
+    /**
+     * The generator's surface biome here, read uncached from the biome source: no chunk is loaded or generated. Biomes
+     * are picked in 3D, so it is read high above the ground, where the surface biome holds, not under a mountain.
+     */
     private static String biome(ServerLevel level, int x, int z) {
-        Holder<Biome> b = level.getUncachedNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(level.getSeaLevel()), QuartPos.fromBlock(z));
+        Holder<Biome> b = level.getUncachedNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(level.getMaxY() - 8), QuartPos.fromBlock(z));
         return b.unwrapKey().map(k -> k.identifier().getPath()).orElse("plains");
     }
 
     /** A biome's name to the block that reads as it from above. */
     static Block land(String biome) {
+        if (biome.contains("caves") || biome.contains("deep_dark")) return Blocks.STONE;
         if (biome.contains("ocean") || biome.contains("river")) return Blocks.CONCRETE.pick(DyeColor.BLUE);
         if (biome.contains("frozen") || biome.contains("snow") || biome.contains("ice") || biome.contains("peaks")) return Blocks.SNOW_BLOCK;
         if (biome.contains("desert") || biome.contains("beach")) return Blocks.SAND;
