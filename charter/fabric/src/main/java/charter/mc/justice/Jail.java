@@ -54,6 +54,9 @@ public final class Jail {
         Vec3 lastGood;
         CellBook.Cell cell;
         CoreId keep;
+        /** When the cell was last checked for hazards (game time), and what was found. */
+        long hazardCheckedAt = Long.MIN_VALUE;
+        String hazard;
     }
 
     private static final Map<UUID, Track> TRACKS = new HashMap<>();
@@ -105,8 +108,22 @@ public final class Jail {
     private static void confined(ServerPlayer player, CharterRuntime rt, Term.Confinement term, Track track) {
         CellBook.Cell cell = Cells.book().get(term.keep(), term.cell());
         if (cell == null) return; // the cell was taken away; core still holds the sentence, the walls are what is left
+        // A cell that has turned dangerous since it was marked (lava poured in, a fire lit) no longer holds anyone: the
+        // prisoner is neither sent back into it nor charged with escape for walking out (review 2026-11-08, H5).
+        long time = player.level().getGameTime();
+        if (track.cell != cell || time - track.hazardCheckedAt >= 100) {
+            ServerLevel cellLevel = levelOf(cell.dimension);
+            String was = track.cell == cell ? track.hazard : null;
+            track.hazard = cellLevel == null ? null : Cells.hazard(cellLevel, cell);
+            track.hazardCheckedAt = time;
+            if (track.hazard != null && was == null) {
+                charter.mc.CharterMod.LOG.warn("Cell {} is unsafe ({}); it holds nobody until it is made safe", cell.name, track.hazard);
+                player.sendSystemMessage(red(Text.get("jail.cell_unsafe")), true);
+            }
+        }
         track.cell = cell;
         track.keep = term.keep();
+        if (track.hazard != null) return;
         if (inside(cell, player)) {
             track.lastIn = player.position();
             return;

@@ -294,6 +294,18 @@ public final class JusticeGameTest {
             Cells.Done noPower = Cells.mark(recruit, "Mine");
             r.check(!noPower.ok() && noPower.text().equals(Text.get("cell.no_power")), "A member without the judge power marked a cell: " + noPower.text());
 
+            // A room that would hurt its prisoner is no cell (review 2026-11-08, H5): lava in it, a magma floor.
+            r.kit.level.setBlockAndUpdate(stand.offset(1, 0, 0), Blocks.LAVA.defaultBlockState());
+            r.standAt(r.lord, stand);
+            Cells.Done pit = Cells.mark(r.lord, "Pit");
+            r.check(!pit.ok() && pit.text().equals(Text.get("cell.unsafe")), "A room with lava in it was marked as a cell: " + pit.text());
+            stand = r.room(2, 2);
+            r.kit.level.setBlockAndUpdate(stand.below(), Blocks.MAGMA_BLOCK.defaultBlockState());
+            Cells.Done hot = Cells.mark(r.lord, "Hot");
+            r.check(!hot.ok() && hot.text().equals(Text.get("cell.unsafe")), "A room with a magma floor was marked as a cell: " + hot.text());
+            r.kit.level.setBlockAndUpdate(stand.below(), Blocks.STONE.defaultBlockState());
+            r.check(Cells.book().of(r.keepId()).isEmpty(), "An unsafe cell was still recorded");
+
             // The closed room, marked by the Lord.
             r.standAt(r.lord, stand);
             Cells.Done good = Cells.mark(r.lord, "North");

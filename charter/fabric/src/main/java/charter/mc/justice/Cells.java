@@ -78,6 +78,9 @@ public final class Cells {
         String dimension = Protection.dimension(level);
         CellFill.Result fill = CellFill.fill(new LevelSpace(level, keep.id), new CellBook.Pos(feet.getX(), feet.getY(), feet.getZ()), MAX_BLOCKS);
         if (!fill.ok()) return no(fill.refusal(), "max", MAX_BLOCKS);
+        String unsafe = hazard(level, new CellBook.Cell(keep.id, name, dimension,
+                new CellBook.Pos(feet.getX(), feet.getY(), feet.getZ()), fill.blocks()));
+        if (unsafe != null) return no(unsafe);
         book().add(new CellBook.Cell(keep.id, name, dimension, new CellBook.Pos(feet.getX(), feet.getY(), feet.getZ()), fill.blocks()));
         return new Done(true, Text.get("cell.marked", "name", name, "count", fill.blocks().size(), "site", rt.describe.core(keep.id)));
     }
@@ -122,6 +125,45 @@ public final class Cells {
                     && Justice.holding(rt.state, rt.knobs, c.subject.player(), now).isPresent()) return true;
         }
         return false;
+    }
+
+    public static final String UNSAFE = "cell.unsafe";
+    public static final String NO_FLOOR = "cell.no_floor";
+
+    /**
+     * Why a cell would hurt the one held in it, or null. Every block of a cell has no collision, so lava, water, fire,
+     * cobweb, berry bushes and wither roses all used to count as cell space, and a prisoner sent back after each death
+     * died again for the whole sentence, dropping their things in the jailer's keep (review 2026-11-08, H5). The blocks
+     * around the cell (its floor, walls and roof) may not burn or prick either, and the prisoner must land on a floor.
+     */
+    public static String hazard(Level level, CellBook.Cell cell) {
+        java.util.Set<CellBook.Pos> inside = new java.util.HashSet<>(cell.blocks);
+        int[][] around = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (CellBook.Pos p : cell.blocks) {
+            BlockPos pos = new BlockPos(p.x(), p.y(), p.z());
+            if (!level.hasChunkAt(pos)) continue;
+            if (hurts(level.getBlockState(pos), true)) return UNSAFE;
+            for (int[] d : around) {
+                CellBook.Pos next = new CellBook.Pos(p.x() + d[0], p.y() + d[1], p.z() + d[2]);
+                if (inside.contains(next)) continue;
+                if (hurts(level.getBlockState(new BlockPos(next.x(), next.y(), next.z())), false)) return UNSAFE;
+            }
+        }
+        CellBook.Pos below = new CellBook.Pos(cell.spawn.x(), cell.spawn.y() - 1, cell.spawn.z());
+        if (inside.contains(below)) return NO_FLOOR;
+        return null;
+    }
+
+    /** A block that burns, drowns, slows or pricks: as cell space ({@code open}) any fluid counts too. */
+    static boolean hurts(net.minecraft.world.level.block.state.BlockState state, boolean open) {
+        if (open && !state.getFluidState().isEmpty()) return true;
+        if (state.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return true;
+        if (state.is(net.minecraft.tags.BlockTags.FIRE) || state.is(net.minecraft.tags.BlockTags.CAMPFIRES)) return true;
+        var b = state.getBlock();
+        return b == net.minecraft.world.level.block.Blocks.MAGMA_BLOCK || b == net.minecraft.world.level.block.Blocks.CACTUS
+                || b == net.minecraft.world.level.block.Blocks.COBWEB || b == net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH
+                || b == net.minecraft.world.level.block.Blocks.WITHER_ROSE || b == net.minecraft.world.level.block.Blocks.POWDER_SNOW
+                || b == net.minecraft.world.level.block.Blocks.POINTED_DRIPSTONE || b == net.minecraft.world.level.block.Blocks.LAVA_CAULDRON;
     }
 
     /** The world as the flood fill sees it: bodies pass where there is no collision; the keep is the faction's claimed chunks. */
