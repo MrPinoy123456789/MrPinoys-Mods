@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:ember_shrine",
+  "display_name": "Ember Shrine",
+  "lore": [
+    "Place it in the wild Nether, away from kingdoms.",
+    "Right click it with a Nether Star to wake the Cinder Warden.",
+    "Bring friends."
+  ],
+  "base_item": "minecraft:blaze_powder",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "epic"
+}

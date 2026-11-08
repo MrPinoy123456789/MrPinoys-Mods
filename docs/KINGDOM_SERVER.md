@@ -194,6 +194,42 @@ no race lock, lost on death like any loot.
   (picked up, or out of a chest once it closes). No world or container search. Enchantments the new item can take come
   along; Incendium's name, lore, attributes and wear do not. Daybreaker and everything not listed stay as they are.
 
+## Nether mobs and the Cinder Warden (2026-11-08)
+
+Our own versions of what Incendium's switched off scripts did to its mobs, plus our own boss. Foundry owns them
+(`foundry.core.NetherMobRules`, `foundry.core.WardenPlan`, `foundry.mc.NetherMobs`, `foundry.mc.CinderWarden`): it
+already has credited damage, particle lines and the nether items they drop, and ships with every deploy.
+
+Mobs are changed once, when they load: a listed type with an Incendium structure tag (the structure files tag the
+pipeline, castle, sanctum, reactor and kitchen mobs) or in a listed biome gets its name, size, stats, gear and effect,
+and the tag `foundry.nether`, so no later load looks at it. Every other mob costs one set lookup. No clock, no scan.
+
+| Mob | From | What it does |
+|---|---|---|
+| Sludger | magma cube in the Toxic Heap | becomes a slime of the same size (at most 24 loaded, a plain count); its hit poisons (Poison II 3 s) |
+| Flue Keeper | pipeline blaze (`in.sentry`) | 1.5 size, 40 health, a totem for a second life; a ray goal: 1 s glow, then a line of light, 5 damage, 4 s recharge, 24 blocks; 3 percent Stormlatch |
+| Sandspark | blaze on the Infernal Dunes, outside fortresses | 0.7 size, quicker, 16 block reach |
+| Smogwing, Core Foreman, Core Hand, Ashen Alchemist | reactor ghast, wither skeletons and bogged | stats and copper gear; the Foreman 10 percent and a third of Core Hands 3 percent Blight Ward |
+| Shrine Ravager, Zealot, Acolyte, Trickster, Judge, Bulwark, Chanter, Vault Keeper | sanctum illagers | names; the Bulwark a sword and shield; the Vault Keeper fire proof, half a chance of a Sunburst Arbalest |
+| Ashbow, Cinderwick, Brewsnout, Anvilback, Tusk Knight, Gliderjaw, Snoutrunner | castle piglins by role | names; Anvilback 50 health and its armour |
+| Chef Crumb, Pot Boy | quartz kitchen skeletons | names; the chef Strength and a cake |
+
+The **Cinder Warden** (design: `docs/2026-11-07-cinder-warden-boss-design.md`):
+
+- Summon: right click an Ember Shrine (`kingdoms:ember_shrine`, Foundry furniture an operator places) or any block of
+  an Incendium infernal altar with a nether star. Refused outside the Nether, while another fight runs (one on the
+  whole server), when the 41 by 41 block arena touches kingdom land (Charter's `charter.api.CharterAreas`, read by
+  reflection), or for 30 minutes after that shrine last woke. A creative summoner keeps the star.
+- Fight: the boss rises 5 seconds later over the shrine, a big blaze held in place, 300 health plus 100 per fighter
+  (400 to 700). Fighters are the players within 20 blocks of the shrine (6 down, 16 up), read from the level's player
+  list once a second. Attacks, each with a second or more of warning on the ground: Ember Volley (lines to up to 3
+  fighters, 6 and 2 s of burning), Ash Fall (circles under up to 4, 7), Cinder Ring (8 within 6 blocks, thrown out) and
+  Kindling Call (2 small magma cubes, 4 at most). Faster in each of its three phases. Every hit is magic damage from
+  the boss; nothing breaks, lights or explodes.
+- Ends: a win when it dies (each fighter who hurt it and is still there gets one nether item: a Ward or the Sunburst
+  are common, the Emberfall Bow and Stormlatch rare), or lost after 10 minutes, 10 seconds with nobody in the arena,
+  the boss unloading or a server stop. A boss left by a crash is removed when it loads.
+
 ## The Mercenary Guild
 
 Phase 1 is built and **off** (`guildEnabled` false). Design note: `charter/docs/2026-11-05-mercenary-guild-phase-1.md`.

@@ -47,6 +47,8 @@ public final class CoreSuite {
         impact();
         netherMechanics();
         netherItems();
+        netherMobs();
+        wardenPlan();
         hints();
         primer();
         System.out.println("CoreSuite OK, " + checks + " checks");
@@ -1339,6 +1341,78 @@ public final class CoreSuite {
         check(foundry.core.NetherSwap.target("") == null && foundry.core.NetherSwap.target(null) == null, "no name, no swap");
         check(foundry.core.NetherSwap.TABLE.size() == 9, "nine Incendium items have a version in the first batch");
 }
+
+    /** Our nether mobs: which mob becomes what, from its type and an Incendium structure tag or the biome. */
+    private static void netherMobs() {
+        var R = foundry.core.NetherMobRules.class;
+        java.util.Set<String> none = java.util.Set.of();
+        var keeper = foundry.core.NetherMobRules.match("minecraft:blaze", java.util.Set.of("in.sentry"), null, false);
+        check(keeper != null && keeper.name().equals("Flue Keeper") && keeper.kind() == foundry.core.NetherMobRules.Kind.FLUE_KEEPER,
+                "a pipeline blaze is a Flue Keeper");
+        check(foundry.core.NetherMobRules.match("minecraft:blaze", java.util.Set.of("in.sentry", foundry.core.NetherMobRules.STAMPED),
+                null, false) == null, "a stamped mob is never matched again");
+        var spark = foundry.core.NetherMobRules.match("minecraft:blaze", none, foundry.core.NetherMobRules.INFERNAL_DUNES, false);
+        check(spark != null && spark.name().equals("Sandspark") && spark.scale() == 0.7, "a dune blaze is a small Sandspark");
+        check(foundry.core.NetherMobRules.match("minecraft:blaze", none, foundry.core.NetherMobRules.INFERNAL_DUNES, true) == null,
+                "a fortress blaze in the dunes is left alone");
+        check(foundry.core.NetherMobRules.match("minecraft:blaze", none, "minecraft:nether_wastes", false) == null,
+                "a blaze anywhere else is left alone");
+        var cube = foundry.core.NetherMobRules.match("minecraft:magma_cube", none, foundry.core.NetherMobRules.TOXIC_HEAP, false);
+        check(cube != null && cube.kind() == foundry.core.NetherMobRules.Kind.SLUDGE_CONVERT, "a Toxic Heap magma cube becomes a Sludger");
+        check(foundry.core.NetherMobRules.match("minecraft:slime", none, foundry.core.NetherMobRules.TOXIC_HEAP, false).kind()
+                == foundry.core.NetherMobRules.Kind.SLUDGER, "a slime split in the heap is a Sludger too");
+        check(foundry.core.NetherMobRules.match("minecraft:zombie", java.util.Set.of("in.sentry"), null, false) == null,
+                "an unlisted type is never matched");
+        check(foundry.core.NetherMobRules.match("minecraft:pillager", java.util.Set.of("in.sanctum_guardian"), null, false).name()
+                .equals("Vault Keeper"), "the sanctum guardian is a Vault Keeper");
+        check(foundry.core.NetherMobRules.match("minecraft:piglin_brute", java.util.Set.of("blacksmith"), null, false).health() == 50,
+                "the castle blacksmith keeps its 50 health");
+        check(foundry.core.NetherMobRules.roomForSludger(23, 24) && !foundry.core.NetherMobRules.roomForSludger(24, 24),
+                "the Sludger cap is a plain count");
+        java.util.Set<String> incendiumNames = java.util.Set.of("Pipeline Sentry", "Desert Blaze", "Toxic Slime", "Sanctum Guardian",
+                "Torte", "Radiation Director", "Reactor Worker", "Reactor Sentry", "Piglin Archer", "Piglin Knight");
+        for (var r : foundry.core.NetherMobRules.RULES) {
+            check(!incendiumNames.contains(r.name()), r.name() + " is our own name");
+            check(r.name().length() <= 20 && !r.name().contains("\u2014"), r.name() + " is short");
+            for (var d : r.drops()) check(d.chance() > 0 && d.chance() <= 0.5, r.name() + " drops are rare or even odds at most");
+            check(r.health() <= 50, r.name() + " is no tank");
+        }
+        check(R != null, "rules class loads");
+    }
+
+    /** The Cinder Warden's plan: refusals, health, phases, pace and loot. */
+    private static void wardenPlan() {
+        var P = foundry.core.WardenPlan.class;
+        check(foundry.core.WardenPlan.refusal(false, false, false, 0) == foundry.core.WardenPlan.Refusal.NOT_NETHER, "Nether only");
+        check(foundry.core.WardenPlan.refusal(true, true, false, 0) == foundry.core.WardenPlan.Refusal.RUNNING, "one fight at a time");
+        check(foundry.core.WardenPlan.refusal(true, false, true, 0) == foundry.core.WardenPlan.Refusal.KINGDOM_LAND, "never on kingdom land");
+        check(foundry.core.WardenPlan.refusal(true, false, false, 5) == foundry.core.WardenPlan.Refusal.COOLING, "a shrine cools down");
+        check(foundry.core.WardenPlan.refusal(true, false, false, 0) == null, "otherwise it starts");
+        check(foundry.core.WardenPlan.maxHealth(1) == 400 && foundry.core.WardenPlan.maxHealth(3) == 600
+                && foundry.core.WardenPlan.maxHealth(9) == 700 && foundry.core.WardenPlan.maxHealth(0) == 400, "health scales and caps");
+        check(foundry.core.WardenPlan.phase(1) == 1 && foundry.core.WardenPlan.phase(0.5) == 2 && foundry.core.WardenPlan.phase(0.2) == 3,
+                "three phases");
+        check(foundry.core.WardenPlan.interval(1) > foundry.core.WardenPlan.interval(2)
+                && foundry.core.WardenPlan.interval(2) > foundry.core.WardenPlan.interval(3), "it speeds up");
+        check(!foundry.core.WardenPlan.attacks(1).contains(foundry.core.WardenPlan.Attack.KINDLING_CALL), "no helpers in phase 1");
+        var random = new java.util.Random(7);
+        var last = foundry.core.WardenPlan.Attack.EMBER_VOLLEY;
+        for (int i = 0; i < 50; i++) {
+            var a = foundry.core.WardenPlan.next(2, last, random);
+            check(a != last, "never the same attack twice in a row");
+            check(a.telegraph >= 20, a + " always gives a second of warning");
+            last = a;
+        }
+        java.util.Map<String, Integer> seen = new java.util.HashMap<>();
+        for (int i = 0; i < 2000; i++) seen.merge(foundry.core.WardenPlan.roll(random), 1, Integer::sum);
+        check(seen.size() == 6, "every prize can drop: " + seen);
+        check(seen.get("kingdoms:stormlatch") < seen.get("kingdoms:blight_ward"), "the Stormlatch is rarer than a Ward");
+        check(foundry.core.WardenPlan.LOOT.stream().noneMatch(p -> p.item().contains("gold") || p.item().contains("coin")),
+                "no gold or coin, so it is never a farm");
+        check(foundry.core.WardenPlan.inArena(0, 64, 0, 19, 64, 0) && !foundry.core.WardenPlan.inArena(0, 64, 0, 21, 64, 0)
+                && !foundry.core.WardenPlan.inArena(0, 64, 0, 0, 50, 0), "the arena is a 20 block circle");
+        check(P != null, "plan class loads");
+    }
 
     private static void iaijutsu() {
         String dash = "{\"type\":\"dash_strike\",\"range\":8,\"min_range\":3,\"amount\":6,\"min_damage\":0.5}";

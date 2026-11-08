@@ -9,6 +9,7 @@
     "LivingEntityGlide",
     "LivingEntityFall",
     "MerchantDiscount",
+    "MobGoals",
     "PlayerMaceDive"
   ],
   "injectors": {

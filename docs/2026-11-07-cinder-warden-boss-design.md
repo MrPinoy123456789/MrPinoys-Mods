@@ -1,6 +1,7 @@
 # The Cinder Warden: boss design (2026-11-07)
 
-Design only. Nothing here is built. It replaces Incendium's Hovering Inferno, which can no longer be summoned with
+Built on 2026-11-08 on `feature/nether-mobs` (see "Nether mobs and the Cinder Warden" in docs/KINGDOM_SERVER.md for
+what shipped and how it differs: no Ward Break attack yet, no Ember Wings, no Valor). It replaces Incendium's Hovering Inferno, which can no longer be summoned with
 Incendium's scripts off (its nether star check ran on a clock). Our own boss: own name, look, attacks and loot, no
 copy of Incendium's spells, art or song. Background: `docs/2026-11-07-incendium-rebuild-study.md` (on
 `feature/incendium-rebuild-study`), and the first batch of items in `docs/KINGDOM_SERVER.md` (Nether arsenal).
