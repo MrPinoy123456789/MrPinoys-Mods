@@ -165,4 +165,29 @@ public final class ReviewFixesGameTest {
         helper.assertTrue(rt.state.player(new PlayerId(builder.getUUID())).builderUntil == 0, "Builder time that ran out was not cleared");
         helper.succeed();
     }
+
+    /** H4: a typo in racePassives threw inside the server tick and stopped the server. Now it is skipped with a warning. */
+    @GameTest(maxTicks = 100)
+    public void aTypoInRacePassivesDoesNotStopTheServer(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer dwarf = kit.faction("Typo");
+            String race = charter.mc.RaceNodes.slug(kit.rt.state.org(kit.orgOf(dwarf)).orElseThrow().name());
+            var before = kit.rt.knobs.racePassives;
+            kit.rt.knobs.racePassives = java.util.Map.of(race, java.util.List.of(
+                    "Minecraft:Speed", "water: minecraft:night_vision", "minecraft:no_such_effect", "minecraft:water_breathing"));
+            try {
+                charter.mc.RacePassives.applyTo(dwarf, kit.rt);
+                charter.mc.RacePassives.applyWaterTo(dwarf, kit.rt);
+                charter.mc.RacePassives.apply(kit.server, kit.rt);
+                charter.mc.RacePassives.applyWater(kit.server, kit.rt);
+            } catch (RuntimeException e) {
+                throw helper.assertionException(net.minecraft.network.chat.Component.literal("A bad racePassives id threw: " + e));
+            } finally {
+                kit.rt.knobs.racePassives = before;
+            }
+            helper.assertTrue(dwarf.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING),
+                    "The good entry beside the typos was not given");
+            helper.succeed();
+        }
+    }
 }

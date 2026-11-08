@@ -33,7 +33,36 @@ public final class RacePassives {
 
     public static void apply(MinecraftServer server, CharterRuntime rt) {
         if (rt.knobs.racePassives.isEmpty()) return;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) applyTo(player, rt);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            try {
+                applyTo(player, rt);
+            } catch (RuntimeException e) {
+                failed(e);
+            }
+        }
+    }
+
+    /** Ids already reported as unusable, so a typo is one log line, not one a tick. */
+    private static final java.util.Set<String> REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * The effect an entry names, or empty with one warning if the id is not a valid id or names no effect. A typo in
+     * {@code racePassives} ("Minecraft:Speed", a space) used to throw inside the server tick and stop the server
+     * (review 2026-11-08, H4).
+     */
+    static java.util.Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.effect.MobEffect>> effect(String id) {
+        Identifier parsed = Identifier.tryParse(id);
+        var found = parsed == null ? java.util.Optional.<net.minecraft.core.Holder.Reference<net.minecraft.world.effect.MobEffect>>empty()
+                : BuiltInRegistries.MOB_EFFECT.get(parsed);
+        if (found.isEmpty() && REPORTED.add(id)) {
+            CharterMod.LOG.warn("charter.json: racePassives names '{}', which is not an effect id (like minecraft:speed); skipped", id);
+        }
+        return found;
+    }
+
+    /** A pass that fails for one player is logged once and skipped; it never takes the server tick with it. */
+    private static void failed(RuntimeException e) {
+        if (REPORTED.add("error:" + e)) CharterMod.LOG.error("Charter race passives failed for a player; skipped", e);
     }
 
     /** Refreshes the always-on effects of this one player's race; water and swim entries are the quick pass's. */
@@ -42,7 +71,7 @@ public final class RacePassives {
         for (String text : effectsOf(rt, new PlayerId(player.getUUID()))) {
             Entry entry = parse(text);
             if (entry.conditional()) continue;
-            BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(entry.id())).ifPresent(effect ->
+            effect(entry.id()).ifPresent(effect ->
                     player.addEffect(new MobEffectInstance(effect, LASTS_TICKS, entry.amplifier(), true, false, true)));
         }
     }
@@ -129,7 +158,13 @@ public final class RacePassives {
      */
     public static void applyWater(MinecraftServer server, CharterRuntime rt) {
         if (rt.knobs.racePassivesBedrock.isEmpty() && rt.knobs.racePassives.isEmpty()) return;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) applyWaterTo(player, rt);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            try {
+                applyWaterTo(player, rt);
+            } catch (RuntimeException e) {
+                failed(e);
+            }
+        }
     }
 
     public static void applyWaterTo(ServerPlayer player, CharterRuntime rt) {
@@ -146,8 +181,8 @@ public final class RacePassives {
      * vision is held as long as the always-on effects, since it blinks when nearly out; the rest last a moment.
      */
     private static void quick(ServerPlayer player, Entry entry, boolean icon) {
-        BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(entry.id())).ifPresent(effect -> {
-            boolean nightVision = Identifier.parse(entry.id()).equals(NIGHT_VISION);
+        effect(entry.id()).ifPresent(effect -> {
+            boolean nightVision = NIGHT_VISION.equals(Identifier.tryParse(entry.id()));
             int lasts = !entry.conditional() || nightVision ? LASTS_TICKS : WATER_LASTS_TICKS;
             if (entry.appliesTo(player)) {
                 player.addEffect(new MobEffectInstance(effect, lasts, entry.amplifier(), true, false, icon));
