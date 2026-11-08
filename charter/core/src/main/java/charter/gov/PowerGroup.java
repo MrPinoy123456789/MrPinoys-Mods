@@ -10,7 +10,7 @@ import java.util.List;
  * new power can never be left off the page.
  */
 public enum PowerGroup {
-    MEMBERS(Power.MANAGE_MEMBERS),
+    MEMBERS(Power.MANAGE_MEMBERS, Power.MANAGE_GUESTS),
     OFFICES(Power.APPOINT, Power.MANAGE_RANKS),
     TREASURY(Power.SPEND),
     LAND(Power.PLACE_CORE, Power.CLAIM),

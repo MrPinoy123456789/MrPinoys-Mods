@@ -14,6 +14,8 @@ import charter.id.OrgId;
 import charter.id.PlayerId;
 import charter.land.CoreKind;
 import charter.land.LandEvents;
+import charter.org.GuestEvents;
+import charter.org.Guests;
 import charter.org.RankEvents;
 import charter.siege.SiegeEvents;
 import charter.time.Durations;
@@ -164,6 +166,12 @@ public final class ChronicleStoryTest {
                 IN + "Ashfall took from the rank of Royal Commander the power to declare war.");
         golden(new RankEvents.TitleTaken(AT, ASHFALL, GIL, "King", "Lord"), IN + "Gil, who was Lord of Ashfall, took the title of King.");
         golden(new RankEvents.TitleCleared(AT, ASHFALL, GIL, "King", "Lord"), IN + "Gil of Ashfall set aside the title of King and is Lord again.");
+        // guests
+        golden(new GuestEvents.GuestAdded(AT, ASHFALL, GIL, "trader", "Trader", Durations.DAY, null), IN + "Ashfall welcomed Gil as a Trader.");
+        golden(new GuestEvents.GuestRemoved(AT, ASHFALL, GIL, "Trader"), IN + "Ashfall sent its guest Gil on their way.");
+        golden(new GuestEvents.GuestExpired(AT, ASHFALL, GIL, "Trader"), IN + "the guest pass of Gil to Ashfall ran out.");
+        golden(new GuestEvents.GuestRoleRenamed(AT, ASHFALL, "trader", "Trader", "Merchant"), IN + "the guest role of Trader in Ashfall was renamed Merchant.");
+        golden(new GuestEvents.GuestRoleRightSet(AT, ASHFALL, "friend", "Friend", Guests.Right.BUILDING, false), IN + "Ashfall changed what its Friend guests may do.");
 
         for (Map.Entry<String, HistoryEvent> e : EVENTS.entrySet()) {
             eq("golden: " + e.getKey(), EXPECTED.get(e.getKey()), told(e.getValue()));
@@ -177,7 +185,7 @@ public final class ChronicleStoryTest {
 
     static void everyNewEventIsCovered() {
         TemplateSet defaults = DefaultTemplates.get();
-        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class}) {
+        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class, GuestEvents.class}) {
             for (Class<?> type : events.getDeclaredClasses()) {
                 if (!HistoryEvent.class.isAssignableFrom(type)) continue;
                 String key = TemplateSet.keyOf(type);
@@ -192,7 +200,7 @@ public final class ChronicleStoryTest {
     /** A hole that names no field would print "unknown" to players. */
     static void holesNameRealFields() {
         Pattern hole = Pattern.compile("\\{([A-Za-z_]+)[#?]?[^}]*}");
-        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class}) {
+        for (Class<?> events : new Class<?>[]{LandEvents.class, SiegeEvents.class, ContractEvents.class, RankEvents.class, GuildEvents.class, GuestEvents.class}) {
             for (Class<?> type : events.getDeclaredClasses()) {
                 if (!type.isRecord()) continue;
                 String key = TemplateSet.keyOf(type);

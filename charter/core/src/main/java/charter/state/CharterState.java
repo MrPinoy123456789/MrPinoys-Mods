@@ -57,6 +57,8 @@ public final class CharterState {
     public final charter.npc.NpcBook npc = new charter.npc.NpcBook();
     /** Every kingdom's ranks and who holds which (charter.org.Ranks). */
     public final charter.org.Ranks ranks = new charter.org.Ranks();
+    /** Every kingdom's guests and guest roles (charter.org.Guests). */
+    public final charter.org.Guests guests = new charter.org.Guests();
     /** Declared wars: goals to capture outposts, truces after them, windows after a capture. */
     public final charter.siege.WarBook wars = new charter.siege.WarBook();
 

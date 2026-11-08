@@ -299,8 +299,9 @@ public final class RankTest {
         OrgId k = oldKingdom(f);
         eq("9: before: the Lord of an old kingdom cannot", "needs_vote", f.as(HEATHER, new RenameRank(k, Ranks.TOP, "Queen")).reasonKey());
         List<Grant> added = Preset.addLaterLordGrants(f.state, f.clock.now());
-        eq("9: one grant added", 1, added.size());
-        check("9: to the Lord's office, passable", added.get(0).power == Power.MANAGE_RANKS && added.get(0).redelegable
+        eq("9: one grant added for each later power (ranks, guests)", Preset.LATER_LORD_POWERS.size(), added.size());
+        added = added.stream().filter(g -> g.power == Power.MANAGE_RANKS).toList();
+        check("9: to the Lord's office, passable", added.size() == 1 && added.get(0).redelegable
                 && added.get(0).recipient instanceof Holder.OfOffice && added.get(0).isRoot());
         eq("9: run again, nothing more", 0, Preset.addLaterLordGrants(f.state, f.clock.now()).size());
         check("9: after: the Lord renames the top rank", f.as(HEATHER, new RenameRank(k, Ranks.TOP, "Queen")).done());

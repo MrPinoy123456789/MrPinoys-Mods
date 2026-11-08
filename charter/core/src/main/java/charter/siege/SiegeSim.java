@@ -98,6 +98,7 @@ public final class SiegeSim {
         SiegeRules rules = new SiegeRules(state, knobs, food, wall);
 
         forgetGone();
+        events.addAll(charter.org.Guests.pass(state, wall));
         events.addAll(charter.contract.Justice.freeOrphans(state, knobs, wall));
         events.addAll(charter.contract.Justice.tick(state, knobs, wall));
         raiseCamps(wall, now, events);

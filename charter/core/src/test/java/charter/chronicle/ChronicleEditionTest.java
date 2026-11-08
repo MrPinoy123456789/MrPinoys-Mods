@@ -75,7 +75,7 @@ public final class ChronicleEditionTest {
         TemplateSet defaults = DefaultTemplates.get();
         List<Class<?>> families = List.of(OrgEvents.class, GovEvents.class, charter.grant.GrantEvents.class, TreasuryEvents.class,
                 LandEvents.class, SiegeEvents.class, charter.contract.ContractEvents.class, charter.org.RankEvents.class,
-                charter.moderation.ModerationEvents.class, charter.npc.NpcEvents.class, MilestoneEvents.class);
+                charter.moderation.ModerationEvents.class, charter.npc.NpcEvents.class, MilestoneEvents.class, charter.org.GuestEvents.class);
         for (Class<?> family : families) {
             for (Class<?> type : family.getDeclaredClasses()) {
                 if (!HistoryEvent.class.isAssignableFrom(type)) continue;
