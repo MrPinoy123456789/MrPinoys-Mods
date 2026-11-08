@@ -1,7 +1,106 @@
 # Outpost season: a design draft (2026-11-08)
 
-Draft for the owner. Nothing here is built. It replaces the Raid Horn's chest raids
-(`feature/mercenary-raids`, fb1d6f88) and the war capture of outposts.
+Draft for the owner. It replaces the Raid Horn's chest raids
+(`feature/mercenary-raids`, fb1d6f88) and the war capture of outposts. The build spec
+below is what gets built; the sections after it are the history of how it was reached.
+See also `2026-11-08-outpost-season-review.md` and `2026-11-08-outpost-season-game-loop.md`.
+
+## Build spec (settled 2026-11-08)
+
+Everything is off until `seasonEnabled` is true. Nothing changes on load: an operator
+starts a season with `/charter admin season start`, and only then are the kingdoms'
+planted outposts turned into pool spots (deposits back to the treasury). Times are wall
+time, never the siege clock.
+
+**Spots and outposts.**
+- Operators add spots (`/charter admin season spot add|remove|list`). A spot is refused
+  within 300 blocks of a keep or 400 blocks of another spot.
+- `seasonOutposts` (5) stand at once. Each is a 3 by 3 chunk plot with a stamped flag
+  platform. Within 6 blocks of the flag nobody builds or breaks, holders included.
+  Holders have no build rights anywhere in an outpost plot.
+- **Hidden until held.** A neutral outpost is on no map, War Table or Herald line. Players
+  find it by exploring. A held outpost shows on the War Table and on the Charter map.
+- **The daily reshuffle at 21:00 UTC.** After the count, every outpost goes neutral and
+  moves to a fresh spot, never the one it stood on the day before. Any turn still running
+  is voided. The garrisons wake in waves, one outpost every `seasonWaveHours` (4), each
+  with a Herald line 30 minutes ahead that says only that one is waking ("somewhere in the
+  north"), never where.
+- **The neutral garrison.** It reuses the pillager outposts. At most 8 are alive at once,
+  and they spawn only with a player within 48 blocks. They drop nothing and give no XP.
+  There are no evokers, ravagers or banners. The NPC scheduler leaves season spots alone.
+  While an outpost is held, no garrison stands.
+
+**Taking an outpost.**
+- **The cap is presence.** Stand in the 3 block ring round the flag for 10 seconds (the
+  boss bar fills). A player's damage pauses it; mob damage and damage over time do not.
+  Two sides in the ring stop it for both.
+- **The turn.** After a cap, the flag turns for `outpostTurnMinutes` (3). It pauses while
+  no capturer is in the claim. A defender who caps the ring back snaps it back.
+- **Neutral outposts.** No horn and no gate. A second kingdom that caps during the turn
+  takes over the turn.
+- **Held outposts.**
+  1. The attacker blows a goat horn within 2 chunks outside the plot edge.
+  2. Blowing it costs a stake of `outpostHornStakeSovereigns` (10), which comes back on
+     any cap.
+  3. Only one assault may be open against a defending kingdom at a time.
+  4. The defenders get a boss bar, a chat line, mail, a join notice with one click
+     `/outpost` travel, and a Discord DM. DMs are opt in, with quiet hours, and at most
+     one per player every 30 minutes.
+  5. After `outpostAssaultNoticeMinutes` (10), the gate opens for the attacking kingdom
+     and its contracted mercenaries, wherever they are, with a waypoint.
+  6. The window lasts `outpostAssaultWindowMinutes` (10) from the gate opening. A snap
+     back inside the window can be recapped without a new horn.
+  7. When the window closes, nobody may horn that outpost for 60 minutes.
+  8. Anyone of the attacking side who was inside the plot before the gate opened cannot
+     cap.
+- **The quiet.** No horn in the last `outpostQuietMinutesBeforeCount` (40) minutes before
+  the count.
+- **The gate.**
+  - It is checked on every position update, at full height. Strangers are sent back
+    outside.
+  - No portal links into a plot.
+  - A player who logs in inside an enemy plot with no open assault is moved out.
+  - Pearls, chorus fruit, elytra, wing flight and grapple pulls into a plot are refused.
+
+**What it pays.**
+- **Points.** Hours held are accrued by the minute; a turning outpost earns nothing. At
+  the daily count, the kingdoms rank by that day's hours and the places get 5, 3, 2, 1 and
+  0 season points. A season tie goes to more counted caps, then to whoever reached the
+  total first.
+- **Coin.** `outpostHourlySovereigns` (20) per outpost, accrued by the minute into the
+  holder's treasury, with no daily limit (owner, 2026-11-08: keep it high).
+- **Cap Valor.** `outpostCapValor` (10, half for a neutral) to the capturer and every one
+  of their side inside the plot when the turn ends.
+  - At most 30 a day per player.
+  - A held cap counts only if the loser held the outpost for 60 minutes or more, and the
+    capturing side has not taken it from that kingdom in the last 6 hours.
+  - **Underdog:** the bottom two kingdoms on the season table get full Valor on neutral
+    caps.
+- **Neutral cap crate.** One stamped crate at the flag per neutral cap, one per outpost a
+  day: arrows, bread and a little iron.
+- **Season end (28 days).**
+
+  | Place | Renown | Treasury | Valor each member |
+  |---|---|---|---|
+  | 1st | 1000 | 5000 | 100 |
+  | 2nd | 500 | 2500 | 50 |
+  | 3rd | 250 | 1000 | 25 |
+
+  Treasury amounts are in Sovereigns. Member Valor goes only to members with 3 or more
+  counted caps. The winner also gets a title and its banner at spawn.
+- **How the Currency payouts run.** Valor and Renown are paid by console commands that are
+  knobs (Pocket Dungeons' `payoutCommand` style). The earn sources must be added to the
+  live Charter Currency config when this ships.
+
+**Mercenaries.** A new Guild contract kind, the outpost contract. It needs no war and pays
+for a cap the mercenary was present for.
+
+**The War Table.** A block terrain model at spawn with one banner per held outpost in its
+holder's colours. It is plain blocks, so Bedrock players can read it.
+
+**Stays as it is.** Keeps are never attacked. The Raid Horn chest raids stay in the code
+behind `raidEnabled` false. Kingdoms stop planting outposts and wars on outposts stop
+while a season runs.
 
 ## What the owner has said
 
