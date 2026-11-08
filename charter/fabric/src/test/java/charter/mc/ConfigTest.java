@@ -49,7 +49,7 @@ final class ConfigTest {
         check("config: a file from before teleportDimensions still gets all three vanilla dimensions", knobs.teleportDimensions.equals(
                 List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end")));
         check("config: a file without spawn rules gets them all on", knobs.spawnRulesEnabled && knobs.spawnRules != null
-                && knobs.spawnRules.spawnNoPvp && knobs.spawnRules.spawnInvulnerable && !knobs.explosionsInKingdoms);
+                && knobs.spawnRules.spawnNoPvp && knobs.spawnRules.spawnInvulnerable && !knobs.explosionsInKingdoms && !knobs.fireInKingdoms);
     }
 
     /** One rule switched off in the spawnRules section leaves every other rule at its default. */

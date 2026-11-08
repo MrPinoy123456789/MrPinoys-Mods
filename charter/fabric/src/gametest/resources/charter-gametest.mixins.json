@@ -12,7 +12,9 @@
     "SpikeDispenserBlockMixin",
     "SpikeHopperBlockEntityMixin",
     "SpikeVehicleEntityMixin",
-    "SpikeFarmlandBlockMixin"
+    "SpikeFarmlandBlockMixin",
+    "FireHitAccess",
+    "LightningFireAccess"
   ],
   "injectors": {
     "defaultRequire": 1
