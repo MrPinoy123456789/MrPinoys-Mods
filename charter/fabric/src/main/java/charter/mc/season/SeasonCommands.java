@@ -45,7 +45,10 @@ public final class SeasonCommands {
                 .then(Commands.literal("spot")
                         .then(Commands.literal("add").then(Commands.argument("name", StringArgumentType.greedyString()).executes(SeasonCommands::addSpot)))
                         .then(Commands.literal("remove").then(Commands.argument("id", LongArgumentType.longArg(1)).executes(SeasonCommands::removeSpot)))
-                        .then(Commands.literal("list").executes(SeasonCommands::listSpots)));
+                        .then(Commands.literal("list").executes(SeasonCommands::listSpots)))
+                .then(Commands.literal("banner")
+                        .then(Commands.literal("here").executes(SeasonCommands::bannerHere))
+                        .then(Commands.literal("clear").executes(SeasonCommands::bannerClear)));
     }
 
     private static CharterRuntime rt() {
@@ -112,6 +115,28 @@ public final class SeasonCommands {
         if (problem != null) return fail(ctx, Chat.reason(problem));
         rt.state.season.touched();
         return ok(ctx, Text.get("admin.season.spot.added", "name", name.strip(), "x", chunk.x(), "z", chunk.z()));
+    }
+
+    /** The champion's banner stands on the block the operator stands in, from the next slow pass. */
+    private static int bannerHere(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, Text.get("admin.season.banner.player"));
+        SeasonBook book = rt.state.season;
+        SeasonWorld.takeDownBanner(ctx.getSource().getServer(), book);
+        var pos = player.blockPosition();
+        book.bannerSpot = new SeasonBook.BannerSpot(Protection.dimension(player.level()), pos.getX(), pos.getY(), pos.getZ());
+        book.touched();
+        String who = book.champion == null ? Text.get("admin.season.banner.nobody") : rt.describe.org(book.champion);
+        return ok(ctx, Text.get("admin.season.banner.set", "x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "champion", who));
+    }
+
+    private static int bannerClear(CommandContext<CommandSourceStack> ctx) {
+        SeasonBook book = rt().state.season;
+        SeasonWorld.takeDownBanner(ctx.getSource().getServer(), book);
+        book.bannerSpot = null;
+        book.touched();
+        return ok(ctx, Text.get("admin.season.banner.cleared"));
     }
 
     private static int removeSpot(CommandContext<CommandSourceStack> ctx) {

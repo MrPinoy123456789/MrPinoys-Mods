@@ -10,6 +10,7 @@ import charter.guild.HireContract;
 import charter.guild.actions.AcceptContract;
 import charter.guild.actions.CancelContract;
 import charter.guild.actions.PostContract;
+import charter.guild.actions.PostOutpostContract;
 import charter.id.OrgId;
 import charter.id.PlayerId;
 import charter.mc.CharterRuntime;
@@ -72,6 +73,26 @@ public final class GuildPages {
         return out;
     }
 
+    /** The form's choice that means an outpost contract instead of a war. */
+    static final String OUTPOSTS = "outposts";
+
+    /** Whether outpost contracts can be posted now: a season is running. */
+    private static boolean seasonOn() {
+        CharterRuntime rt = rt();
+        return rt.knobs.seasonEnabled && rt.state.season.running;
+    }
+
+    /** "Ashfall hires against Brinewatch." or "Ashfall hires for the outposts." */
+    private static String whatFor(CharterRuntime rt, HireContract c) {
+        if (c.outposts()) return Text.get("book.guild.contract_outposts", "org", rt.describe.org(c.kingdom));
+        return Text.get("book.guild.contract_line", "org", rt.describe.org(c.kingdom), "target", rt.describe.org(c.target));
+    }
+
+    private static String endsIn(CharterRuntime rt, HireContract c) {
+        return Text.get(c.outposts() ? "book.guild.contract_time_season" : "book.guild.contract_time",
+                "time", Chat.duration(Math.max(0, c.expiresAtSiege - rt.state.siegeClock.now())));
+    }
+
     /** " Honour: 3." for a mercenary's status line, or nothing while the Guild is shut and they have none. */
     public static String honourLine(PlayerId player) {
         CharterRuntime rt = rt();
@@ -100,7 +121,7 @@ public final class GuildPages {
             long contract = c.id;
             buttons.add(BookDialogs.act(player, rowLabel(c), null, p -> contract(p, contract, null)).icon(BookIcons.WAR));
         }
-        if (mayCommit(player, kingdom) && !wars(kingdom).isEmpty()) {
+        if (mayCommit(player, kingdom) && (!wars(kingdom).isEmpty() || seasonOn())) {
             buttons.add(BookDialogs.act(player, Text.get("book.guild.post"), null, p -> postForm(p, null)).icon(BookIcons.LEADER));
         }
         buttons.add(BookDialogs.act(player, Text.get("book.guild.how"), null, GuildPages::rules).icon(BookIcons.WORDS));
@@ -116,7 +137,8 @@ public final class GuildPages {
         BookDialogs.show(player, BookDialogs.notice(Text.get("book.guild.how"), List.of(
                 BookDialogs.text(Text.get("book.guild.rules_pay", "percent", rt.knobs.guildKillSharePercent, "minutes", rt.knobs.guildKillCooldownMinutes)),
                 BookDialogs.text(Text.get("book.guild.rules_who", "hours", rt.knobs.guildMinMercHours)),
-                BookDialogs.text(Text.get("book.guild.rules_lord", "days", rt.knobs.guildFormerMemberDays))),
+                BookDialogs.text(Text.get("book.guild.rules_lord", "days", rt.knobs.guildFormerMemberDays)),
+                BookDialogs.text(Text.get("book.guild.rules_outposts", "percent", rt.knobs.guildOutpostCapSharePercent))),
                 BookDialogs.back(player, p -> board(p, null))));
     }
 
@@ -124,9 +146,9 @@ public final class GuildPages {
 
     private static List<Component> describe(CharterRuntime rt, HireContract c) {
         return List.of(
-                BookDialogs.text(Text.get("book.guild.contract_line", "org", rt.describe.org(c.kingdom), "target", rt.describe.org(c.target))),
+                BookDialogs.text(whatFor(rt, c)),
                 BookDialogs.text(Text.get("book.guild.contract_pay", "share", Coin.words(c.share), "signed", c.assignments.size(), "slots", c.slots)),
-                BookDialogs.text(Text.get("book.guild.contract_time", "time", Chat.duration(Math.max(0, c.expiresAtSiege - rt.state.siegeClock.now())))));
+                BookDialogs.text(endsIn(rt, c)));
     }
 
     /** What a contract is, then the one thing this player may do with it. */
@@ -166,9 +188,9 @@ public final class GuildPages {
             return;
         }
         BookDialogs.show(player, BookDialogs.notice(Text.get("book.guild.mine"), List.of(
-                BookDialogs.text(Text.get("book.guild.contract_line", "org", rt.describe.org(c.kingdom), "target", rt.describe.org(c.target))),
+                BookDialogs.text(whatFor(rt, c)),
                 BookDialogs.text(Text.get("book.guild.mine_paid", "paid", Coin.words(a.paid + a.owed), "share", Coin.words(c.share))),
-                BookDialogs.text(Text.get("book.guild.contract_time", "time", Chat.duration(Math.max(0, c.expiresAtSiege - rt.state.siegeClock.now()))))),
+                BookDialogs.text(endsIn(rt, c))),
                 BookDialogs.back(player, p -> board(p, null))));
     }
 
@@ -177,12 +199,16 @@ public final class GuildPages {
     private static void postForm(ServerPlayer player, String notice) {
         CharterRuntime rt = rt();
         OrgId kingdom = kingdom(player);
-        if (kingdom == null || wars(kingdom).isEmpty()) {
+        if (kingdom == null || (wars(kingdom).isEmpty() && !seasonOn())) {
             board(player, null);
             return;
         }
         List<String> ids = new ArrayList<>();
         List<String> shown = new ArrayList<>();
+        if (seasonOn()) {
+            ids.add(OUTPOSTS);
+            shown.add(Text.get("book.guild.form_outposts"));
+        }
         for (OrgId target : wars(kingdom)) {
             ids.add(target.toString());
             shown.add(rt.describe.org(target));
@@ -206,20 +232,37 @@ public final class GuildPages {
         CharterRuntime rt = rt();
         OrgId kingdom = kingdom(player);
         var values = FormValues.split(raw, 4).orElse(null);
-        OrgId target = values == null ? null : parseOrg(values.get(0));
+        boolean outposts = values != null && OUTPOSTS.equals(values.get(0));
+        OrgId target = values == null || outposts ? null : parseOrg(values.get(0));
         var share = values == null ? java.util.OptionalInt.empty() : FormValues.integer(values.get(1));
         var slots = values == null ? java.util.OptionalInt.empty() : FormValues.integer(values.get(2));
         var hours = values == null ? java.util.OptionalInt.empty() : FormValues.integer(values.get(3));
-        if (kingdom == null || target == null || share.isEmpty() || slots.isEmpty() || hours.isEmpty()) {
+        if (kingdom == null || (target == null && !outposts) || share.isEmpty() || slots.isEmpty() || hours.isEmpty()) {
             postForm(player, Text.get("book.guild.form_bad"));
             return;
         }
-        PostContract post = new PostContract(kingdom, me(player), target, Coin.marks(share.getAsInt()), slots.getAsInt(), hours.getAsInt());
+        long marks = Coin.marks(share.getAsInt());
+        int n = slots.getAsInt();
+        int h = hours.getAsInt();
+        charter.engine.Action post;
+        long total;
+        String line;
+        if (outposts) {
+            PostOutpostContract o = new PostOutpostContract(kingdom, me(player), marks, n, h);
+            post = o;
+            total = o.total();
+            line = Text.get("book.guild.confirm_outposts", "slots", n, "share", Coin.words(marks), "hours", h);
+        } else {
+            PostContract w = new PostContract(kingdom, me(player), target, marks, n, h);
+            post = w;
+            total = w.total();
+            line = Text.get("book.guild.confirm_line", "slots", n, "share", Coin.words(marks), "target", rt.describe.org(target), "hours", h);
+        }
         BookButton yes = BookDialogs.act(player, Text.get("book.guild.post_yes"), null,
-                p -> BookRouter.run(p, post, line -> board(p, BookResult.of(line, Text.get("book.guild.posted"))))).icon(BookIcons.YES);
+                p -> BookRouter.run(p, post, done -> board(p, BookResult.of(done, Text.get("book.guild.posted"))))).icon(BookIcons.YES);
         BookDialogs.show(player, BookDialogs.confirm(Text.get("book.guild.post"), List.of(
-                BookDialogs.text(Text.get("book.guild.confirm_line", "slots", post.slots(), "share", Coin.words(post.share()), "target", rt.describe.org(target), "hours", post.termHours())),
-                BookDialogs.text(Text.get("book.guild.confirm_cost", "total", Coin.words(post.total())))),
+                BookDialogs.text(line),
+                BookDialogs.text(Text.get("book.guild.confirm_cost", "total", Coin.words(total)))),
                 yes, BookDialogs.back(player, p -> postForm(p, null))));
     }
 

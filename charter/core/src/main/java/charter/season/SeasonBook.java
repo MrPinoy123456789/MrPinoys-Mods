@@ -154,6 +154,14 @@ public final class SeasonBook {
     public OrgId champion;
     public int championSeason;
     public final Set<PlayerId> champions = new LinkedHashSet<>();
+    /** Where the champion's banner stands, set by an operator; null until one is. */
+    public BannerSpot bannerSpot;
+    /** The kingdom whose banner the host last stood there, so it knows when to change it. Null when none stands. */
+    public OrgId bannerShown;
+
+    /** A block position at spawn for the champion's banner. */
+    public record BannerSpot(String dimension, int x, int y, int z) {
+    }
 
     /** Never saved: set by any change that holds or moves coin, so the host saves at once. */
     private transient boolean dirty;

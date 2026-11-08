@@ -53,6 +53,28 @@ public final class NexusItems {
         return data == null ? "" : data.copyTag().getStringOr(BANNER, "");
     }
 
+    /**
+     * The banner a kingdom flies, from what {@link #bannerJson} stored: its item and patterns. A white banner when the text
+     * is empty or does not read.
+     */
+    public static ItemStack bannerStack(String stored, HolderLookup.Provider registries) {
+        ItemStack fallback = new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse("minecraft:white_banner")));
+        if (stored == null || stored.isBlank()) return fallback;
+        try {
+            JsonObject json = com.google.gson.JsonParser.parseString(stored).getAsJsonObject();
+            var item = BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(json.get("item").getAsString()));
+            if (!(item instanceof net.minecraft.world.item.BannerItem)) return fallback;
+            ItemStack stack = new ItemStack(item);
+            if (registries != null && json.has("patterns") && !json.getAsJsonArray("patterns").isEmpty()) {
+                BannerPatternLayers.CODEC.parse(registries.createSerializationContext(JsonOps.INSTANCE), json.get("patterns"))
+                        .result().ifPresent(layers -> stack.set(DataComponents.BANNER_PATTERNS, layers));
+            }
+            return stack;
+        } catch (RuntimeException bad) {
+            return fallback;
+        }
+    }
+
     /** {@code {"item": id, "patterns": [...]}}, what {@code People.banner} stores. */
     public static String bannerJson(ItemStack banner, HolderLookup.Provider registries) {
         JsonObject json = new JsonObject();

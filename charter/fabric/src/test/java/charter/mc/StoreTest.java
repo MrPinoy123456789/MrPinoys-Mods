@@ -496,7 +496,16 @@ final class StoreTest {
         a.held.put(7L, 1_000L);
         c.assignments.add(a);
         book.contracts.add(c);
-        book.posted = 128;
+        var outposts = new charter.guild.HireContract();
+        outposts.id = book.nextId++;
+        outposts.kind = charter.guild.HireContract.Kind.OUTPOST;
+        outposts.kingdom = f.ironhold;
+        outposts.share = 32;
+        outposts.slots = 1;
+        outposts.total = 32;
+        outposts.escrow = 32;
+        book.contracts.add(outposts);
+        book.posted = 128 + 32;
         book.paidOut = 28;
         book.earned.put(f.bob, new charter.guild.GuildBook.DayEarned(20_000, 28));
         book.killCounted.put(f.cara, 77L);
@@ -510,6 +519,7 @@ final class StoreTest {
         store(dir).save(f.state, f.clock.now());
         CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
         check("guild: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        check("guild: the outpost kind reads back", back.guild.contracts.get(1).outposts() && back.guild.contracts.get(1).target == null && !back.guild.contracts.get(0).outposts());
         
         var again = back.guild.contract(c.id).orElseThrow();
         check("guild: escrow is held after a load", again.escrow == 100 && again.assignment(f.bob).orElseThrow().owed == 4);
@@ -618,6 +628,11 @@ final class StoreTest {
         alerts.quietFrom = 23;
         alerts.quietTo = 7;
         book.alerts.put(f.bob, alerts);
+        book.champion = f.ironhold;
+        book.championSeason = 2;
+        book.champions.add(f.bob);
+        book.bannerSpot = new charter.season.SeasonBook.BannerSpot("minecraft:overworld", 1, 70, -3);
+        book.bannerShown = f.ironhold;
 
         Path dir = Files.createTempDirectory("charter-season");
         store(dir).save(f.state, f.clock.now());
@@ -627,6 +642,8 @@ final class StoreTest {
         check("season: the turn and the snapshot read back", again.turn != null && again.turn.by.equals(f.oakvale)
                 && again.snapshot.blocks.get(0)[0] == 648 && again.captures.get(0).from() == null);
         check("season: the assault reads back", back.season.held() == 640 && back.season.assaults.getFirst().early.contains(f.cara));
+        check("season: the champion and the banner spot read back", f.ironhold.equals(back.season.champion) && back.season.champions.contains(f.bob)
+                && back.season.bannerSpot.equals(book.bannerSpot) && f.ironhold.equals(back.season.bannerShown));
         check("season: the ports are the host's, not the save's", back.season.inputs != null && back.season.rewards != null);
 
         CharterStore.Loaded old = edited(f, root -> root.remove("season"));

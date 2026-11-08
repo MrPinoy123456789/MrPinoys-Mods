@@ -333,6 +333,7 @@ public final class SeasonWorld {
         if (rt == null) return;
         SeasonBook book = rt.state.season;
         restore(server, rt);
+        if (rt.knobs.seasonEnabled) championBanner(server, rt);
         if (!book.running || !rt.knobs.seasonEnabled) {
             BARS.values().forEach(ServerBossEvent::removeAllPlayers);
             BARS.clear();
@@ -348,6 +349,52 @@ public final class SeasonWorld {
             if (CRATES.remove(s.spot)) crate(level, s);
         }
         bars(server, rt);
+    }
+
+    /**
+     * The last champion's banner at the operator's spot, in the kingdom's own patterns. It changes when a season ends with
+     * a new winner and comes down when one ends with none. Only once that block is loaded; spawn usually is.
+     */
+    public static void championBanner(MinecraftServer server, CharterRuntime rt) {
+        SeasonBook book = rt.state.season;
+        SeasonBook.BannerSpot at = book.bannerSpot;
+        if (at == null) return;
+        ServerLevel level = level(server, at.dimension());
+        if (level == null) return;
+        BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
+        if (!level.isLoaded(pos)) return;
+        var org = book.champion == null ? null : rt.state.org(book.champion).orElse(null);
+        OrgId want = org == null ? null : org.id;
+        boolean standing = level.getBlockState(pos).is(net.minecraft.tags.BlockTags.BANNERS);
+        if (java.util.Objects.equals(want, book.bannerShown) && (want == null || standing)) return;
+        if (want == null) {
+            if (standing) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            book.bannerShown = null;
+            book.touched();
+            return;
+        }
+        ItemStack stack = charter.mc.book.NexusItems.bannerStack(org.people.banner, server.registryAccess());
+        var state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
+        level.setBlockAndUpdate(pos, state);
+        if (level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.BannerBlockEntity banner) {
+            banner.applyComponentsFromItemStack(stack);
+            banner.setChanged();
+            level.sendBlockUpdated(pos, state, state, 3);
+        }
+        book.bannerShown = want;
+        book.touched();
+    }
+
+    /** Takes the champion's banner down from where it stood: the operator is moving or clearing the spot. */
+    public static void takeDownBanner(MinecraftServer server, SeasonBook book) {
+        SeasonBook.BannerSpot at = book.bannerSpot;
+        if (at != null && book.bannerShown != null) {
+            ServerLevel level = level(server, at.dimension());
+            BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
+            if (level != null && level.getBlockState(pos).is(net.minecraft.tags.BlockTags.BANNERS)) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        book.bannerShown = null;
+        book.touched();
     }
 
     /** Ground that stood before an outpost that came down goes back, and its banner record goes. */

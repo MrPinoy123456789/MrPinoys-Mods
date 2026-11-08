@@ -24,7 +24,8 @@ import java.util.Random;
 /**
  * The outpost season in a real world: the flag platform is built and taken down again, the garrison wakes for a
  * neutral outpost, a kingdom's member in the ring caps it and holds it through the turn, the gate turns a stranger
- * out, and a horn outside the edge opens an assault.
+ * out, and a horn outside the edge opens an assault. A mercenary on an outpost contract stands on the hiring kingdom's
+ * side, {@code /outpost} goes only to a held flag, and the winner's banner stands at the operator's spot.
  *
  * <p>The season is shared by every test running at once, and while it runs, planting outposts and declaring war are
  * refused. So the whole season runs inside this one test's single tick, start to end, and nobody else ever sees it.
@@ -45,6 +46,8 @@ public final class SeasonGameTest {
             boolean enabledWas = rt.knobs.seasonEnabled;
             int outpostsWas = rt.knobs.seasonOutposts;
             var spotsWas = new java.util.ArrayList<>(book.spots);
+            int warmupWas = rt.knobs.teleportWarmupSeconds;
+            charter.guild.HireContract contract = null;
             rt.knobs.seasonEnabled = true;
             rt.knobs.seasonOutposts = 1;
             try {
@@ -53,6 +56,19 @@ public final class SeasonGameTest {
                 ServerPlayer rival = kit.faction("Raiders");
                 OrgId raiders = kit.orgOf(rival);
                 ServerPlayer stranger = kit.outsider();
+                // A mercenary of the holders' race on an outpost contract with them.
+                ServerPlayer merc = kit.outsider();
+                rt.state.player(id(merc)).race = holders;
+                contract = new charter.guild.HireContract();
+                contract.id = rt.state.guild.nextId++;
+                contract.kind = charter.guild.HireContract.Kind.OUTPOST;
+                contract.kingdom = holders;
+                contract.share = 64;
+                contract.slots = 1;
+                contract.expiresAtSiege = Long.MAX_VALUE;
+                contract.assignments.add(new charter.guild.Assignment(id(merc), 0));
+                rt.state.guild.contracts.add(contract);
+                rt.knobs.teleportWarmupSeconds = 0;
 
                 // One spot, in the kit's own forced chunks: the plot is rx..rx+2 by rz-1..rz+1.
                 book.spots.clear();
@@ -64,6 +80,7 @@ public final class SeasonGameTest {
                 rt.engine.recordSystem(Seasons.start(rt.state, rt.knobs, rt.clock.now(), new Random(1), false));
                 helper.assertTrue(book.running && book.standing.size() == 1, "The season did not start with one outpost");
                 SeasonBook.Standing s = book.standing.getFirst();
+                helper.assertTrue(holders.equals(Seasons.sideOf(rt.state, id(merc))), "The contracted mercenary is not on the holders' side");
 
                 // The platform: a war banner on a stone pad at the middle of the flag chunk.
                 BlockPos ground = new BlockPos(spot.chunk.x() * 16 + 8, kit.y, spot.chunk.z() * 16 + 8);
@@ -80,10 +97,17 @@ public final class SeasonGameTest {
                 SeasonWorld.tend(kit.server);
                 helper.assertTrue(SeasonWorld.garrisonOf(s.spot) >= 1, "No garrison woke for a neutral outpost");
 
-                // The ring: ten seconds alone at the flag, unhurt, and it turns.
+                // Nothing is held yet: /outpost never goes to a neutral flag.
+                charter.mc.cmd.Teleports.reset();
+                String refused = charter.mc.cmd.Teleports.start(lord, charter.mc.cmd.Teleports.Kind.OUTPOST);
+                helper.assertTrue(charter.mc.Text.get("teleport.no_season_outpost").equals(refused), "/outpost to a neutral flag: " + refused);
+
+                // The ring: ten seconds at the flag, unhurt, and it turns. The mercenary stands with the holders.
+                merc.teleportTo(s.flagX + 1.5, s.flagY, s.flagZ + 0.5);
                 for (int i = 0; i < 45 && s.turn == null; i++) SeasonWorld.look(kit.server);
                 helper.assertTrue(s.turn != null && s.turn.by.equals(holders), "Ten seconds in the ring did not turn the flag");
                 helper.assertTrue(SeasonWorld.present(s.spot, holders).contains(id(lord)), "The capper is not counted in the plot");
+                helper.assertTrue(SeasonWorld.present(s.spot, holders).contains(id(merc)), "The mercenary is not counted for the holders");
 
                 // The turn, by the rules' clock: three minutes with the capper in the plot.
                 long now = rt.clock.now();
@@ -93,6 +117,18 @@ public final class SeasonGameTest {
                 helper.assertTrue(holders.equals(s.holder), "The flag did not finish turning");
                 SeasonWorld.tend(kit.server);
                 helper.assertTrue(SeasonWorld.garrisonOf(s.spot) == 0, "The garrison stayed at a held outpost");
+
+                // /outpost now goes to the held flag, for a member and for the contracted mercenary.
+                for (ServerPlayer traveller : java.util.List.of(lord, merc)) {
+                    traveller.teleportTo(kit.rx * 16 + 1.5, kit.y, kit.rz * 16 - 14.5);
+                    charter.mc.cmd.Teleports.reset();
+                    String went = charter.mc.cmd.Teleports.start(traveller, charter.mc.cmd.Teleports.Kind.OUTPOST);
+                    double dx = traveller.getX() - (s.flagX + 0.5);
+                    double dz = traveller.getZ() - (s.flagZ + 0.5);
+                    helper.assertTrue(went == null && dx * dx + dz * dz <= 16, "/outpost did not reach the held flag: " + went + " at " + traveller.blockPosition());
+                }
+                SeasonWorld.look(kit.server);
+                helper.assertTrue(SeasonWorld.present(s.spot, holders).contains(id(merc)), "The gate turned the holders' mercenary out");
 
                 // The gate: a stranger inside a held plot is turned out past the edge.
                 stranger.teleportTo(s.flagX + 4.5, s.flagY, s.flagZ + 0.5);
@@ -122,9 +158,20 @@ public final class SeasonGameTest {
                         rt.knobs.seasonPlotRadius), "The gate let an attacker in during the notice");
                 helper.assertTrue(assault.early.contains(id(rival)), "An attacker inside before the gate was not marked");
 
-                // The end: the outposts come down and the ground goes back.
+                // The end: the holders win, the outposts come down and the ground goes back.
+                BlockPos bannerAt = new BlockPos(kit.rx * 16 + 10, kit.y, kit.rz * 16 + 3);
+                book.bannerSpot = new SeasonBook.BannerSpot(Protection.dimension(kit.level), bannerAt.getX(), bannerAt.getY(), bannerAt.getZ());
+                book.entry(holders).points = 5;
                 rt.engine.recordSystem(Seasons.end(rt.state, rt.knobs, rt.clock.now()));
                 SeasonWorld.tend(kit.server);
+                helper.assertTrue(holders.equals(book.champion) && Seasons.champion(rt.state, id(lord)), "The winner's member carries no title");
+                helper.assertTrue(!Seasons.champion(rt.state, id(merc)), "The mercenary carries the title");
+                helper.assertTrue(charter.mc.Tags.tagText(rt, id(lord), "x").contains("Champion") || rt.knobs.tagColors.get(
+                        charter.mc.map.MapView.colourKey(rt.describe.org(holders))) == null, "The tag has no title: " + charter.mc.Tags.tagText(rt, id(lord), "x"));
+                helper.assertTrue(kit.level.getBlockState(bannerAt).is(BlockTags.BANNERS) && holders.equals(book.bannerShown), "The champion's banner is not standing");
+                book.champion = null;
+                SeasonWorld.tend(kit.server);
+                helper.assertTrue(!kit.level.getBlockState(bannerAt).is(BlockTags.BANNERS) && book.bannerShown == null, "The banner stayed with no champion");
                 helper.assertTrue(!book.running && book.standing.isEmpty() && book.restores.isEmpty(), "The season did not close");
                 helper.assertTrue(!kit.level.getBlockState(flag).is(BlockTags.BANNERS), "The banner is still standing");
                 helper.assertTrue(kit.level.getBlockState(ground.below()).equals(groundWas), "The ground under the pad was not put back");
@@ -137,6 +184,14 @@ public final class SeasonGameTest {
                 book.spots.clear();
                 book.spots.addAll(spotsWas);
                 book.table.clear();
+                SeasonWorld.takeDownBanner(kit.server, book);
+                book.bannerSpot = null;
+                book.champion = null;
+                book.championSeason = 0;
+                book.champions.clear();
+                if (contract != null) rt.state.guild.contracts.remove(contract);
+                charter.mc.cmd.Teleports.reset();
+                rt.knobs.teleportWarmupSeconds = warmupWas;
                 rt.knobs.seasonEnabled = enabledWas;
                 rt.knobs.seasonOutposts = outpostsWas;
             }
