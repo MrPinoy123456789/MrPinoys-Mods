@@ -253,7 +253,7 @@ The **Cinder Warden** (design: `docs/2026-11-07-cinder-warden-boss-design.md`):
   Kindling Call (2 small magma cubes, 4 at most). Faster in each of its three phases. Every hit is magic damage from
   the boss; nothing breaks, lights or explodes.
 - Ends: a win when it dies (each fighter who hurt it and is still there gets one nether item: a Ward or the Sunburst
-  are common, the Emberfall Bow and Stormlatch rare), or lost after 10 minutes, 10 seconds with nobody in the arena,
+  are common; the Emberfall Bow, Stormlatch and Gravewarden rare), or lost after 10 minutes, 10 seconds with nobody in the arena,
   the boss unloading or a server stop. A boss left by a crash is removed when it loads.
 
 ## The Mercenary Guild

@@ -83,8 +83,9 @@ Damage numbers are set against the race weapons and the arsenal: a group with ti
 ## Loot (ours only)
 
 - Each fighter who dealt damage and was in the arena at the end gets one roll, put straight into their inventory (no
-  ground drop to fight over): Emberfall Bow, Stormlatch, Blight, Grave or Glimmer Ward, Sunburst Arbalest. Weights
-  favour the Wards and the Sunburst; the Emberfall Bow and Stormlatch are the rare ones.
+  ground drop to fight over): Emberfall Bow, Stormlatch, Blight, Grave or Glimmer Ward, Sunburst Arbalest, and (added
+  2026-11-08) Gravewarden. Weights favour the Wards and the Sunburst; the Emberfall Bow, Stormlatch and Gravewarden are
+  the rare ones.
 - A small chance of **Ember Wings** (an elytra variant with a little armour, static attributes, no script), only if the
   owner wants it.
 - Some Valor for each fighter, through Charter's existing Valor award, if the owner wants the boss tied to Valor.

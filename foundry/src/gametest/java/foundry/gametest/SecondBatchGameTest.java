@@ -147,12 +147,18 @@ public final class SecondBatchGameTest {
         var protection = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION);
         ItemStack scout = incendium(Items.NETHERITE_HELMET, "scouts_battle_helm", 1);
         scout.enchant(protection, 4);
+        var access = helper.getLevel().registryAccess();
+        var trim = new net.minecraft.world.item.equipment.trim.ArmorTrim(
+                access.lookupOrThrow(Registries.TRIM_MATERIAL).getOrThrow(net.minecraft.world.item.equipment.trim.TrimMaterials.GOLD),
+                access.lookupOrThrow(Registries.TRIM_PATTERN).getOrThrow(net.minecraft.world.item.equipment.trim.TrimPatterns.SENTRY));
+        scout.set(DataComponents.TRIM, trim);
         player.setItemSlot(EquipmentSlot.HEAD, scout);
         helper.assertValueEqual(IncendiumSwap.swapAll(player, player.getInventory()), 1, "the worn helm swapped");
         ItemStack helm = player.getItemBySlot(EquipmentSlot.HEAD);
         helper.assertTrue(helm.is(item("last_stand_helm")), "it is the Last Stand Helm, still on the head");
         helper.assertValueEqual(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(protection, helm), 4,
                 "Protection IV came along");
+        helper.assertTrue(trim.equals(helm.get(DataComponents.TRIM)), "and its gold sentry trim");
         var equippable = helm.get(DataComponents.EQUIPPABLE);
         helper.assertTrue(equippable != null && equippable.slot() == EquipmentSlot.HEAD, "it goes on the head");
         double[] armour = {0, 0};
