@@ -189,6 +189,12 @@ public final class Knobs {
      */
     public int newcomerShieldHours = 10;
     /**
+     * Only players first seen at or after this moment (epoch milliseconds) are newcomers. Players already on the server
+     * before it play full Hard. Default 2026-11-08 03:13 UTC, when the shield went live on the kingdom server (owner,
+     * 2026-11-08: "Only new joiners"). 0 shields everyone under {@link #newcomerShieldHours}.
+     */
+    public long newcomerShieldSince = 1794107580000L;
+    /**
      * Whether members of the same kingdom can hurt each other: by hand, with arrows, tridents and other projectiles,
      * with lit TNT and through tamed pets. Off: those hits do nothing. A player can still hurt themselves.
      */

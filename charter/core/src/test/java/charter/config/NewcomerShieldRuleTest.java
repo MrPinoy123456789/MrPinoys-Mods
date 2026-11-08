@@ -16,6 +16,13 @@ public final class NewcomerShieldRuleTest {
         Knobs k = new Knobs();
         long hour = NewcomerShieldRule.TICKS_PER_HOUR;
         eq("the shield lasts ten hours by default", 10, k.newcomerShieldHours);
+        long since = k.newcomerShieldSince;
+        check("a player first seen after the shield went live is a newcomer", NewcomerShieldRule.newJoiner(k, since + 1));
+        check("a player first seen before it is not", !NewcomerShieldRule.newJoiner(k, since - 1));
+        check("an unknown first sighting counts as new", NewcomerShieldRule.newJoiner(k, 0));
+        Knobs everyone = new Knobs();
+        everyone.newcomerShieldSince = 0;
+        check("since 0 counts everyone", NewcomerShieldRule.newJoiner(everyone, 1));
 
         check("a brand new player is shielded", NewcomerShieldRule.shielded(k, Stage.NONE, 0));
         check("a player with the ribbon is shielded", NewcomerShieldRule.shielded(k, Stage.GIVEN, 5 * hour));

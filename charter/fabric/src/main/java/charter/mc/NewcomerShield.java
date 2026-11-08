@@ -89,7 +89,15 @@ public final class NewcomerShield {
 
     /** Whether this player is shielded right now. */
     public static boolean shielded(ServerPlayer player) {
-        return NewcomerShieldRule.shielded(knobs(), stage(player), playTicks(player));
+        return newJoiner(player) && NewcomerShieldRule.shielded(knobs(), stage(player), playTicks(player));
+    }
+
+    /** Whether this player first came after the shield went live ({@code newcomerShieldSince}); unknown counts as new. */
+    public static boolean newJoiner(ServerPlayer player) {
+        long first = CharterServer.running()
+                ? CharterServer.runtime().state.knownPlayer(new charter.id.PlayerId(player.getUUID())).map(r -> r.firstSeen).orElse(0L)
+                : 0L;
+        return NewcomerShieldRule.newJoiner(knobs(), first);
     }
 
     public static long playTicks(ServerPlayer player) {
@@ -127,6 +135,14 @@ public final class NewcomerShield {
             else return;
         }
         Stage stage = stage(player);
+        if (!newJoiner(player)) {
+            // On the server before the shield went live: full Hard. A ribbon already handed out goes back, with one line.
+            if (stage == Stage.ENDED) return;
+            setStage(player, Stage.ENDED);
+            if (carries(player)) takeAll(player);
+            if (stage == Stage.GIVEN) tell(player, Text.get("shield.not_new"), ChatFormatting.GOLD);
+            return;
+        }
         Step step = NewcomerShieldRule.step(k, stage, playTicks(player), carries(player));
         switch (step) {
             case GIVE -> {

@@ -1738,5 +1738,6 @@
   "shield.ribbon.lore_two": "Lose it and Hard starts for good.",
   "shield.given": "Keep this ribbon. Mobs go easy on you for your first {hours} hours.",
   "shield.expired": "Your ribbon frays. The world plays fair now: Hard.",
-  "shield.lost": "Your ribbon is gone. The world plays fair now: Hard."
+  "shield.lost": "Your ribbon is gone. The world plays fair now: Hard.",
+  "shield.not_new": "The ribbon is for brand new players. You're no rookie: Hard it is."
 }

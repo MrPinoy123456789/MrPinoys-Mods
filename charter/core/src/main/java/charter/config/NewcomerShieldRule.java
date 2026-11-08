@@ -39,6 +39,11 @@ public final class NewcomerShieldRule {
         return k.newcomerShieldHours > 0;
     }
 
+    /** Whether a player first seen at {@code firstSeenMs} (0 when unknown, so new) counts as a newcomer at all. */
+    public static boolean newJoiner(Knobs k, long firstSeenMs) {
+        return k.newcomerShieldSince <= 0 || firstSeenMs <= 0 || firstSeenMs >= k.newcomerShieldSince;
+    }
+
     /** Whether this much play time is still inside the shield. */
     public static boolean withinHours(Knobs k, long playTicks) {
         return enabled(k) && playTicks < (long) k.newcomerShieldHours * TICKS_PER_HOUR;

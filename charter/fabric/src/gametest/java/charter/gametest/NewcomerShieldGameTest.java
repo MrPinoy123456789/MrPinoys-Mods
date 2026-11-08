@@ -38,13 +38,16 @@ public final class NewcomerShieldGameTest {
         MinecraftServer server = kit.server;
         Difficulty was = kit.level.getDifficulty();
         int hoursWere = kit.rt.knobs.newcomerShieldHours;
+        long sinceWas = kit.rt.knobs.newcomerShieldSince;
         kit.rt.knobs.newcomerShieldHours = 10;
+        kit.rt.knobs.newcomerShieldSince = 0;
         server.setDifficulty(Difficulty.HARD, true);
         try {
             body.run();
         } finally {
             server.setDifficulty(was, true);
             kit.rt.knobs.newcomerShieldHours = hoursWere;
+            kit.rt.knobs.newcomerShieldSince = sinceWas;
         }
     }
 
@@ -293,5 +296,32 @@ public final class NewcomerShieldGameTest {
         helper.assertTrue(Text.get("shield.lost").equals("Your ribbon is gone. The world plays fair now: Hard."), Text.get("shield.lost"));
         helper.assertTrue(CharterServer.runtime().knobs.newcomerShieldHours == 0, "Other gametests ran with the shield on");
         helper.succeed();
+    }
+
+    /** Only new joiners (owner, 2026-11-08): a player on the server before the cutoff plays full Hard, ribbon or not. */
+    @GameTest(maxTicks = 40)
+    public void aPlayerFromBeforeTheShieldGetsNoRibbon(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            onHard(kit, () -> {
+                ServerPlayer old = kit.outsider();
+                played(old, HOUR);
+                var id = new charter.id.PlayerId(old.getUUID());
+                kit.rt.state.touch(id, "old", 1_000L);
+                kit.rt.state.player(id).firstSeen = 1_000L;
+                kit.rt.knobs.newcomerShieldSince = 2_000L;
+                charter.mc.NewcomerShield.check(old);
+                helper.assertTrue(!charter.mc.NewcomerShield.shielded(old), "A player from before the cutoff was shielded");
+                helper.assertTrue(charter.mc.NewcomerShield.stage(old) == charter.config.NewcomerShieldRule.Stage.ENDED,
+                        "A player from before the cutoff was not marked done");
+                ServerPlayer fresh = kit.outsider();
+                played(fresh, HOUR);
+                var freshId = new charter.id.PlayerId(fresh.getUUID());
+                kit.rt.state.touch(freshId, "fresh", 3_000L);
+                kit.rt.state.player(freshId).firstSeen = 3_000L;
+                charter.mc.NewcomerShield.check(fresh);
+                helper.assertTrue(charter.mc.NewcomerShield.shielded(fresh), "A player after the cutoff was not shielded");
+            });
+            helper.succeed();
+        }
     }
 }
