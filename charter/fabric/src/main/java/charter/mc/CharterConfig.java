@@ -4,6 +4,8 @@ import charter.config.Knobs;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.InstanceCreator;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
@@ -12,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -60,30 +63,50 @@ public final class CharterConfig {
         }
 
         Knobs read;
+        JsonElement root;
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
+            root = JsonParser.parseString(text);
             // The file names its profile; the values start from that set and the file's own keys win over it.
-            Knobs base = Knobs.forProfile(profileOf(text));
-            Gson merge = new GsonBuilder().registerTypeAdapter(Knobs.class, (InstanceCreator<Knobs>) type -> base).create();
-            read = merge.fromJson(text, Knobs.class);
+            read = Knobs.forProfile(profileOf(text));
         } catch (IOException | JsonParseException e) {
-            warn.accept("Could not read " + file + " (" + e.getMessage() + "); running on defaults. The file was left as it is.");
+            warn.accept("Could not read " + file + " (" + e.getMessage() + "); running on EVERY default until it is fixed. "
+                    + "The file was left as it is.");
             return new Knobs();
         }
-        if (read == null) {
-            warn.accept(file + " is empty; running on defaults. The file was left as it is.");
+        if (root == null || !root.isJsonObject()) {
+            warn.accept(file + " is empty or not a set of knobs; running on defaults. The file was left as it is.");
             return new Knobs();
         }
 
-        List<String> problems = read.problems();
-        if (!problems.isEmpty()) {
-            for (String problem : problems) {
-                warn.accept(FILE_NAME + ": " + problem);
+        // One key at a time, so a value of the wrong type costs that knob only (review 2026-11-08, H3).
+        Knobs into = read;
+        Gson merge = new GsonBuilder().registerTypeAdapter(Knobs.class, (InstanceCreator<Knobs>) type -> into).create();
+        int kept = 0;
+        for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject().entrySet()) {
+            JsonObject one = new JsonObject();
+            one.add(entry.getKey(), entry.getValue());
+            try {
+                merge.fromJson(one, Knobs.class);
+            } catch (RuntimeException e) {
+                kept++;
+                warn.accept(FILE_NAME + ": " + entry.getKey() + " could not be read (" + e.getMessage() + "). Using its default.");
             }
+        }
+
+        List<String> reset = read.resetProblems(Knobs.forProfile(read.profile));
+        if (reset == null) {
+            for (String problem : read.problems()) warn.accept(FILE_NAME + ": " + problem);
             warn.accept("Running on defaults until " + file + " is fixed. The file was left as it is.");
             return new Knobs();
         }
-        info.accept("Loaded " + file);
+        for (String line : reset) warn.accept(FILE_NAME + ": " + line);
+        if (kept + reset.size() > 0) {
+            warn.accept((kept + reset.size()) + " knob(s) in " + file + " fell back to their default; every other value is used. "
+                    + "The file was left as it is.");
+        } else {
+            info.accept("Loaded " + file);
+        }
         return read;
     }
 }

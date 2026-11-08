@@ -544,4 +544,29 @@ public final class Knobs {
         if (guildActiveContractsPerMerc < 1) out.add("guildActiveContractsPerMerc must be at least 1.");
         return out;
     }
+
+    /**
+     * Puts each knob a {@link #problems} line names (its first word) back to its value in {@code defaults}, and says
+     * what it did, one line per knob. One bad value then costs that knob only, not every knob (review 2026-11-08, H3).
+     * Null if the problems do not clear, which only a broken default could cause; the caller then runs on defaults.
+     */
+    public List<String> resetProblems(Knobs defaults) {
+        List<String> said = new ArrayList<>();
+        for (int pass = 0; pass < 4; pass++) {
+            List<String> problems = problems();
+            if (problems.isEmpty()) return said;
+            for (String problem : problems) {
+                String name = problem.split(" ", 2)[0];
+                try {
+                    java.lang.reflect.Field field = Knobs.class.getField(name);
+                    Object value = field.get(defaults);
+                    field.set(this, value);
+                    said.add(problem + " Using its default, " + value + ".");
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return problems().isEmpty() ? said : null;
+    }
 }

@@ -22,6 +22,7 @@ final class ConfigTest {
         aPartialSpawnSectionKeepsTheOtherRules();
         brokenFileRunsOnDefaultsAndIsLeftAlone();
         unusableValuesRunOnDefaultsAndAreLeftAlone();
+        oneBadValueCostsOnlyThatKnob();
         profilesGiveShippedAndTestValues();
     }
 
@@ -116,5 +117,24 @@ final class ConfigTest {
         check("config: unusable values fall back to defaults", knobs.timeScale == 1.0 && knobs.granaryMaxChests == 8);
         check("config: each unusable value is named", warn.stream().anyMatch(s -> s.contains("timeScale")) && warn.stream().anyMatch(s -> s.contains("granaryMaxChests")));
         check("config: a file with unusable values is not overwritten", Files.readString(file).equals(bad));
+    }
+
+    /** Review 2026-11-08, H3: one bad value used to put every knob back to its default, devTools and keepClaims included. */
+    static void oneBadValueCostsOnlyThatKnob() throws Exception {
+        Path dir = Files.createTempDirectory("charter-config");
+        Path file = dir.resolve(CharterConfig.FILE_NAME);
+        String mixed = "{ \"timeScale\": 0, \"granaryMaxChests\": \"lots\", \"devTools\": false, \"keepClaims\": false,"
+                + " \"playerFounding\": false, \"keepRadiusChunks\": 4 }";
+        Files.writeString(file, mixed);
+        List<String> warn = new ArrayList<>();
+        Knobs knobs = CharterConfig.readOrCreate(dir, s -> { }, warn::add);
+        check("config: a knob below its floor falls back to its own default", knobs.timeScale == 1.0);
+        check("config: a knob of the wrong type falls back to its own default", knobs.granaryMaxChests == 8);
+        check("config: every good value in the same file is still used",
+                !knobs.devTools && !knobs.keepClaims && !knobs.playerFounding && knobs.keepRadiusChunks == 4);
+        check("config: each fallen back knob is named in the log",
+                warn.stream().anyMatch(s -> s.contains("timeScale")) && warn.stream().anyMatch(s -> s.contains("granaryMaxChests")));
+        check("config: the fallen back knobs leave a usable set", knobs.problems().isEmpty());
+        check("config: a file with one bad value is not overwritten", Files.readString(file).equals(mixed));
     }
 }
