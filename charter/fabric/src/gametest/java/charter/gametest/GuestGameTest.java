@@ -161,6 +161,31 @@ public final class GuestGameTest {
             helper.assertTrue(kit.level.getBlockState(chest).isAir(), "A Friend could not break a chest");
             kit.placeOn(friend, new ItemStack(Items.HOPPER), hopper);
             helper.assertTrue(kit.level.getBlockState(hopper).is(Blocks.HOPPER), "A Friend could not place a hopper");
+
+            BlockPos rail = kit.pos(10, 2);
+            kit.level.setBlockAndUpdate(rail, Blocks.RAIL.defaultBlockState());
+            helper.assertTrue(use(kit, builder, rail, new ItemStack(Items.HOPPER_MINECART)) == InteractionResult.FAIL,
+                    "A Builder set a hopper cart down");
+            helper.assertTrue(use(kit, friend, rail, new ItemStack(Items.HOPPER_MINECART)) == InteractionResult.PASS,
+                    "A Friend could not set a hopper cart down");
+            helper.assertTrue(use(kit, builder, rail, new ItemStack(Items.MINECART)) == InteractionResult.PASS,
+                    "A Builder could not set a plain cart down");
+
+            // Lava is fire: no guest pours it, a Friend included. Water is building.
+            BlockPos pool = kit.pos(12, 2);
+            for (ServerPlayer p : List.of(builder, friend)) {
+                p.snapTo(pool.getX() + 0.5, pool.getY(), pool.getZ() + 0.5, 0, 90);
+                var aim = p.pick(p.blockInteractionRange(), 0.0F, true);
+                helper.assertTrue(aim instanceof BlockHitResult b && b.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                        && Protection.claimed(kit.level, b.getBlockPos()), "The test's guest does not aim at the keep's floor: " + aim.getLocation());
+                p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
+                helper.assertTrue(net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker()
+                        .interact(p, kit.level, InteractionHand.MAIN_HAND) == InteractionResult.FAIL,
+                        (p == friend ? "A Friend" : "A Builder") + " poured lava");
+            }
+            friend.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            helper.assertTrue(net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker()
+                    .interact(friend, kit.level, InteractionHand.MAIN_HAND) == InteractionResult.PASS, "A Friend could not pour water");
             helper.succeed();
         }
     }

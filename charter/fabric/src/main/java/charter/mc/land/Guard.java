@@ -67,7 +67,11 @@ public final class Guard {
             InteractionResult spawn = SpawnRules.useBlockVerdict(player, level, hand, hit);
             if (spawn == InteractionResult.FAIL) Protection.deny(player, level, pos);
             if (spawn != null) return spawn;
-            if (Protection.mayAct(player, level, pos, GuestActs.toUse(player, level, pos, player.getItemInHand(hand)))) return InteractionResult.PASS;
+            ItemStack held = player.getItemInHand(hand);
+            // A hopper cart empties a chest as a hopper does, so a guest needs the right to chests to set one down too.
+            boolean hopperCart = held.is(net.minecraft.world.item.Items.HOPPER_MINECART);
+            if (Protection.mayAct(player, level, pos, GuestActs.toUse(player, level, pos, held))
+                    && (!hopperCart || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS))) return InteractionResult.PASS;
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
         });
@@ -90,8 +94,9 @@ public final class Guard {
             if (!(hit instanceof BlockHitResult block) || block.getType() == HitResult.Type.MISS) return InteractionResult.PASS;
             BlockPos clicked = block.getBlockPos();
             BlockPos beside = clicked.relative(block.getDirection());
-            // A bucket or a spawn egg is building for a guest; flint and steel and a fire charge stay with members (fire).
-            boolean fire = stack.getItem() instanceof FlintAndSteelItem || stack.getItem() instanceof FireChargeItem;
+            // A bucket or a spawn egg is building for a guest; flint and steel, a fire charge and lava stay with members (fire).
+            boolean fire = stack.getItem() instanceof FlintAndSteelItem || stack.getItem() instanceof FireChargeItem
+                    || stack.is(net.minecraft.world.item.Items.LAVA_BUCKET);
             Guests.Right right = fire ? null : Guests.Right.BUILDING;
             if (may(player, level, clicked, right) && may(player, level, beside, right)) return InteractionResult.PASS;
             Protection.deny(player, level, clicked);
