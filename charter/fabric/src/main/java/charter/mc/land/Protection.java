@@ -11,6 +11,7 @@ import charter.land.ClaimKind;
 import charter.mc.CharterRuntime;
 import charter.mc.CharterServer;
 import charter.mc.Text;
+import charter.org.Guests;
 import charter.org.MemberRecord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -35,6 +36,11 @@ import java.util.UUID;
  * owning faction (any organization in its tree). With the coreChunkMembersBuild knob off, a keep's core chunk
  * is the exception: building there needs the power to place cores or an exception registered by
  * another feature (the granary). Outsiders may only walk.
+ *
+ * <p>Guests (charter.org.Guests) are the one kind of outsider who may do more, and only through the overloads that name
+ * the {@link Guests.Right} an act needs. The plain {@code mayAct} is for acts no guest right covers (fire, explosions,
+ * a banner), so every caller that does not say otherwise stays closed to guests. No right ever covers a keep's core
+ * fixtures ({@link #coreFixture}) or a core chunk members may not build in.
  */
 public final class Protection {
 
@@ -144,8 +150,17 @@ public final class Protection {
         return !charter.mc.CharterPerms.bypass(sp);
     }
 
-    /** May this player build, break or use things at this block? True on unprotected ground. */
+    /** May this player build, break or use things at this block? True on unprotected ground. No guest right covers it. */
     public static boolean mayAct(Player player, Level level, BlockPos pos) {
+        return judge(player, level, pos, null);
+    }
+
+    /** The same question for an act a guest holding {@code right} may do: a guest of the land's kingdom passes with it. */
+    public static boolean mayAct(Player player, Level level, BlockPos pos, Guests.Right right) {
+        return judge(player, level, pos, right);
+    }
+
+    private static boolean judge(Player player, Level level, BlockPos pos, Guests.Right right) {
         // The spawn rules come first: in an admin kingdom's land only operators build, its own members included.
         Boolean spawn = SpawnRules.actorVerdict(player, level, pos);
         if (spawn != null) return spawn;
@@ -160,7 +175,7 @@ public final class Protection {
             counted |= Boolean.TRUE.equals(said);
         }
         if (claim == null) return true;
-        if (!counted && !isMemberOf(player, claim)) return false;
+        if (!counted && !isMemberOf(player, claim)) return right != null && guestMay(player, level, pos, claim, right);
         CharterRuntime rt = rt();
         if (claim.kind() != ClaimKind.KEEP_CORE || rt.knobs.coreChunkMembersBuild) return true;
         if (player instanceof ServerPlayer sp) {
@@ -177,6 +192,41 @@ public final class Protection {
     public static boolean mayAct(Entity actor, Level level, BlockPos pos) {
         if (actor instanceof Player player) return mayAct(player, level, pos);
         return !guarded(level, pos) && !SpawnRules.refusesNonPlayer(level, pos);
+    }
+
+    /** The same for an act a guest holding {@code right} may do. */
+    public static boolean mayAct(Entity actor, Level level, BlockPos pos, Guests.Right right) {
+        if (actor instanceof Player player) return mayAct(player, level, pos, right);
+        return !guarded(level, pos) && !SpawnRules.refusesNonPlayer(level, pos);
+    }
+
+    /**
+     * Whether an outsider may do this act here as a guest of the claim's kingdom: they hold a live pass, it is not paused
+     * (a war, a raid), its role allows the right, the block is no core fixture, and it is not a keep's core chunk that the
+     * kingdom's own members may not build in.
+     */
+    static boolean guestMay(Player player, Level level, BlockPos pos, Claim claim, Guests.Right right) {
+        CharterRuntime rt = rt();
+        if (rt == null) return false;
+        if (claim.kind() == ClaimKind.KEEP_CORE && !rt.knobs.coreChunkMembersBuild) return false;
+        if (coreFixture(level, pos)) return false;
+        OrgId kingdom = holderOf(rt, claim);
+        return rt.state.guests.rights(rt.state, kingdom, new PlayerId(player.getUUID()), rt.clock.now()).contains(right);
+    }
+
+    /** A keep's core fixture no guest touches: a Nexus, banner, campfire or Primer lectern, a keep lectern, a granary container. */
+    public static boolean coreFixture(Level level, BlockPos pos) {
+        CharterRuntime rt = rt();
+        if (rt == null) return false;
+        if (fixtureAt(level, pos) != null) return true;
+        if (LecternLift.keepOf(level, pos) != null) return true;
+        return charter.mc.granary.GranaryBook.of(rt.state)
+                .at(dimension(level), new charter.mc.granary.GranaryBook.Pos(pos.getX(), pos.getY(), pos.getZ())) != null;
+    }
+
+    /** The guest pass this player holds to the kingdom whose land this is, live now, or null. */
+    private static Guests.Pass guestPass(CharterRuntime rt, Player player, Claim claim) {
+        return rt.state.guests.live(rt.state, holderOf(rt, claim), new PlayerId(player.getUUID()), rt.clock.now()).orElse(null);
     }
 
     /**
@@ -233,6 +283,19 @@ public final class Protection {
         Claim claim = claimAt(level, pos);
         CharterRuntime rt = rt();
         String owner = claim == null || rt == null ? "?" : rt.describe.org(claim.owner);
+        Guests.Pass pass = claim == null || rt == null || isMemberOf(player, claim) ? null : guestPass(rt, player, claim);
+        if (pass != null) {
+            OrgId kingdom = holderOf(rt, claim);
+            String line;
+            if (Guests.paused(rt.state, kingdom, pass.guest(), rt.clock.now())) {
+                line = Text.get("land.guest_paused", "owner", rt.describe.org(kingdom));
+            } else {
+                String role = rt.state.guests.role(kingdom, pass.role()).map(Guests.Role::name).orElse(pass.role());
+                line = Text.get("land.guest_limit", "role", role);
+            }
+            sp.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.RED), true);
+            return;
+        }
         sp.sendSystemMessage(Component.literal(Text.get("land.protected", "owner", owner)).withStyle(ChatFormatting.RED), true);
     }
 }

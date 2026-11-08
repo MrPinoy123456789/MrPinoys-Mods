@@ -52,7 +52,7 @@ public final class LeaderPages {
     }
 
     public static final List<Group> GROUPS = List.of(
-            new Group("members", List.of(Power.MANAGE_MEMBERS, Power.APPOINT, Power.CREATE_SUBORG, Power.MANAGE_RANKS)),
+            new Group("members", List.of(Power.MANAGE_MEMBERS, Power.APPOINT, Power.CREATE_SUBORG, Power.MANAGE_RANKS, Power.MANAGE_GUESTS)),
             new Group("money", List.of(Power.SPEND, Power.GRANARY_DEPOSIT, Power.GRANARY_WITHDRAW)),
             new Group("land_war", List.of(Power.PLACE_CORE, Power.CLAIM, Power.RAISE_CAMP, Power.GARRISON, Power.DECLARE_WAR)),
             new Group("justice", List.of(Power.ARREST, Power.JUDGE, Power.PARDON)),

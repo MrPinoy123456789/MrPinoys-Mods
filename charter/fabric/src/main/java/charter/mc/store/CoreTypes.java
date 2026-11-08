@@ -111,6 +111,7 @@ public final class CoreTypes {
                 .registerNested(StoreEvents.class, HistoryEvent.class)
                 .registerNested(charter.chronicle.MilestoneEvents.class, HistoryEvent.class);
         RankTypes.register(actions, events);
+        GuestTypes.register(actions, events);
         Persistence.block(CoreBlocks.block("join_requests", CoreTypes::writeRequests, CoreTypes::readRequests));
         Persistence.block(CoreBlocks.block("breakaways", CoreTypes::writeBreakaways, CoreTypes::readBreakaways));
         Persistence.block(CoreBlocks.block("npc", CoreTypes::writeNpc, CoreTypes::readNpc));

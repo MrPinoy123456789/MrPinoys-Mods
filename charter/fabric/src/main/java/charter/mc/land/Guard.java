@@ -1,6 +1,7 @@
 package charter.mc.land;
 
 import charter.mc.CharterServer;
+import charter.org.Guests;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
@@ -46,7 +47,7 @@ public final class Guard {
             if (!(player instanceof ServerPlayer) || !CharterServer.running()) return InteractionResult.PASS;
             // The nexus and a finished banner have their own refusal in the break event.
             if (Protection.fixtureAt(level, pos) != null) return InteractionResult.PASS;
-            if (Protection.mayAct(player, level, pos)) return InteractionResult.PASS;
+            if (mayBreakAsGuest(player, level, pos)) return InteractionResult.PASS;
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
         });
@@ -66,7 +67,11 @@ public final class Guard {
             InteractionResult spawn = SpawnRules.useBlockVerdict(player, level, hand, hit);
             if (spawn == InteractionResult.FAIL) Protection.deny(player, level, pos);
             if (spawn != null) return spawn;
-            if (Protection.mayAct(player, level, pos)) return InteractionResult.PASS;
+            ItemStack held = player.getItemInHand(hand);
+            // A hopper cart empties a chest as a hopper does, so a guest needs the right to chests to set one down too.
+            boolean hopperCart = held.is(net.minecraft.world.item.Items.HOPPER_MINECART);
+            if (Protection.mayAct(player, level, pos, GuestActs.toUse(player, level, pos, held))
+                    && (!hopperCart || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS))) return InteractionResult.PASS;
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
         });
@@ -89,7 +94,11 @@ public final class Guard {
             if (!(hit instanceof BlockHitResult block) || block.getType() == HitResult.Type.MISS) return InteractionResult.PASS;
             BlockPos clicked = block.getBlockPos();
             BlockPos beside = clicked.relative(block.getDirection());
-            if (Protection.mayAct(player, level, clicked) && Protection.mayAct(player, level, beside)) return InteractionResult.PASS;
+            // A bucket or a spawn egg is building for a guest; flint and steel, a fire charge and lava stay with members (fire).
+            boolean fire = stack.getItem() instanceof FlintAndSteelItem || stack.getItem() instanceof FireChargeItem
+                    || stack.is(net.minecraft.world.item.Items.LAVA_BUCKET);
+            Guests.Right right = fire ? null : Guests.Right.BUILDING;
+            if (may(player, level, clicked, right) && may(player, level, beside, right)) return InteractionResult.PASS;
             Protection.deny(player, level, clicked);
             return InteractionResult.FAIL;
         });
@@ -99,7 +108,7 @@ public final class Guard {
                 Protection.deny(player, level, entity.blockPosition());
                 return spawn;
             }
-            return entityVerdict(player, level, entity);
+            return entityVerdict(player, level, entity, GuestActs.toHurt(entity));
         });
         // Arrows, tridents, potions, fire charges and dispensers: the damage a melee check never sees.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
@@ -109,7 +118,7 @@ public final class Guard {
             InteractionResult spawn = drifterSafe(player) ? SpawnRules.useEntityVerdict(player, hand, entity) : null;
             if (spawn == InteractionResult.FAIL) Protection.deny(player, level, entity.blockPosition());
             if (spawn != null) return spawn;
-            return entityVerdict(player, level, entity);
+            return entityVerdict(player, level, entity, GuestActs.toUseEntity(entity));
         });
     }
 
@@ -128,9 +137,23 @@ public final class Guard {
             LecternLift.tryLift(sp, level, pos, lecternKeep);
             return false;
         }
-        if (Protection.mayAct(player, level, pos)) return true;
+        if (mayBreakAsGuest(player, level, pos)) return true;
         Protection.deny(player, level, pos);
         return false;
+    }
+
+    /** {@link Protection#mayAct} with a guest right, or the members only form when {@code right} is null. */
+    private static boolean may(Player player, Level level, BlockPos pos, Guests.Right right) {
+        return right == null ? Protection.mayAct(player, level, pos) : Protection.mayAct(player, level, pos, right);
+    }
+
+    /**
+     * Breaking a block, a guest's way: a crop needs farming, anything else building, and a block that holds items needs
+     * the right to chests as well, so a Builder cannot empty a chest by breaking it.
+     */
+    static boolean mayBreakAsGuest(Player player, Level level, BlockPos pos) {
+        if (!Protection.mayAct(player, level, pos, GuestActs.toBreak(level.getBlockState(pos)))) return false;
+        return !GuestActs.holdsItems(level, pos) || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS);
     }
 
     /** Items that change the world where the player aims: buckets, flint and steel, fire charges, spawn eggs. */
@@ -141,7 +164,7 @@ public final class Guard {
     }
 
     /** Carts, boats, item frames, armor stands, animals: off limits to outsiders. Other players and hostile mobs are fair game. */
-    private static InteractionResult entityVerdict(Player player, Level level, Entity entity) {
+    private static InteractionResult entityVerdict(Player player, Level level, Entity entity, Guests.Right right) {
         if (!(player instanceof ServerPlayer) || !CharterServer.running()) return InteractionResult.PASS;
         if (Protection.isDrifter(player)) {
             Protection.denyDrifter((ServerPlayer) player);
@@ -149,7 +172,7 @@ public final class Guard {
         }
         if (!isProtectedKind(entity)) return InteractionResult.PASS;
         BlockPos pos = entity.blockPosition();
-        if (Protection.mayAct(player, level, pos)) return InteractionResult.PASS;
+        if (Protection.mayAct(player, level, pos, right)) return InteractionResult.PASS;
         Protection.deny(player, level, pos);
         return InteractionResult.FAIL;
     }

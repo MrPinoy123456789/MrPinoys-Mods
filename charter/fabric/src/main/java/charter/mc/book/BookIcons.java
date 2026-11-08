@@ -36,6 +36,8 @@ public final class BookIcons {
     public static final String NEW_BOOK = "textures/items/book_writable";
     /** Ranks and titles: a golden helmet, the nearest thing to a crown in the vanilla pack. */
     public static final String RANKS = "textures/items/gold_helmet";
+    /** Guests: a door, for the land a guest may come onto. */
+    public static final String GUESTS = "textures/items/door_wood";
 
     private static final String NUGGET = "textures/items/gold_nugget";
 

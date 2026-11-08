@@ -30,5 +30,7 @@ public enum Power {
     NEGOTIATE,
     DECLARE_WAR,
     /** Rename, add, remove and reorder a kingdom's ranks, and give members a rank (charter.org.Ranks). */
-    MANAGE_RANKS
+    MANAGE_RANKS,
+    /** Add and remove a kingdom's guests and set what each guest role may do (charter.org.Guests). */
+    MANAGE_GUESTS
 }

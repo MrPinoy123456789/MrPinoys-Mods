@@ -55,7 +55,7 @@ public enum Preset {
     }
 
     /** Routine powers added after kingdoms were already founded; a Lord of an older kingdom is given them on load. */
-    public static final Set<Power> LATER_LORD_POWERS = EnumSet.of(Power.MANAGE_RANKS);
+    public static final Set<Power> LATER_LORD_POWERS = EnumSet.of(Power.MANAGE_RANKS, Power.MANAGE_GUESTS);
 
     /**
      * Gives every decision makers office that has the preset's root grants (a Lord's, or a Commune's office with no

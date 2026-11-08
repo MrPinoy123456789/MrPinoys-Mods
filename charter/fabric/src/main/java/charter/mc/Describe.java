@@ -105,6 +105,19 @@ public final class Describe {
         fields.put("rank_name", state.ranks.rank(kingdom, String.valueOf(rank)).map(charter.org.Ranks.Rank::name).orElse(String.valueOf(rank)));
     }
 
+    /** A guest action names its role by id; {@code {role_name}} is the role's name now. */
+    private void guestRoleName(Action action, Map<String, Object> fields) {
+        OrgId kingdom;
+        String role;
+        switch (action) {
+            case charter.org.actions.AddGuest a -> { kingdom = a.kingdom(); role = a.role(); }
+            case charter.org.actions.RenameGuestRole a -> { kingdom = a.kingdom(); role = a.role(); }
+            case charter.org.actions.SetGuestRoleRight a -> { kingdom = a.kingdom(); role = a.role(); }
+            default -> { return; }
+        }
+        fields.put("role_name", state.guests.role(kingdom, role).map(charter.org.Guests.Role::name).orElse(role));
+    }
+
     /** "pay 10 diamonds to Bob": the action's text key filled from its fields. */
     public String action(Action action) {
         if (action == null) return Text.get("motion.unknown");
@@ -123,6 +136,7 @@ public final class Describe {
             }
         }
         rankName(action, fields);
+        guestRoleName(action, fields);
         String text = Text.fill("motion." + tag, fields);
         return text != null ? text : Text.get("motion.unknown_kind", "kind", tag);
     }

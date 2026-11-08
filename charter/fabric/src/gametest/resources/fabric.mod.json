@@ -54,6 +54,7 @@
       "charter.gametest.TerminalGameTest",
       "charter.gametest.BookRulesGameTest",
       "charter.gametest.NexusLiftGameTest",
+      "charter.gametest.GuestGameTest",
       "charter.gametest.RankGameTest",
       "charter.gametest.MapSyncGameTest",
       "charter.gametest.LordModerationGameTest",

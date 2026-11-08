@@ -71,13 +71,15 @@ public final class KeepGate {
     }
 
     /**
-     * Members of the keep's kingdom, those at war with it, and operators come and go as they please. An admin kingdom
+     * Members of the keep's kingdom, its guests, those at war with it, and operators come and go as they please. An admin kingdom
      * is the server's spawn town: everyone may walk in and out of it.
      */
     static boolean allowed(ServerPlayer player, CharterRuntime rt, OrgId owner) {
         if (charter.mc.CharterPerms.bypass(player)) return true;
         OrgId top = rt.state.root(owner);
         if (rt.state.org(top).map(o -> o.adminKingdom).orElse(false)) return true;
+        // A guest of the kingdom may walk in, unless a war or a raid has their pass on hold.
+        if (rt.state.guests.welcome(rt.state, top, new PlayerId(player.getUUID()), rt.clock.now())) return true;
         var membership = rt.state.membership(new PlayerId(player.getUUID()));
         if (membership.isEmpty()) return false;
         OrgId theirs = rt.state.root(membership.get().org());

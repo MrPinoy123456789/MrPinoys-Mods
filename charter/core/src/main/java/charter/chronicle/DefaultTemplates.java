@@ -245,6 +245,18 @@ public final class DefaultTemplates {
         t.put("RankEvents.TitleCleared", "On {when}, {player} of {org} set aside the title of {from} and is {rank} again.",
                 "{player} of {org} is {rank} again.", KINGDOM);
 
+        // ---- guests (GuestEvents): who a kingdom lets onto its land is its own news; the rest is housekeeping ----
+        t.put("GuestEvents.GuestAdded", "On {when}, {org} welcomed {player} as a {name}.",
+                "{player} is a {name} of {org} now.", KINGDOM);
+        t.put("GuestEvents.GuestRemoved", "On {when}, {org} sent its guest {player} on their way.",
+                "{player} is no longer a guest of {org}.", KINGDOM);
+        t.put("GuestEvents.GuestExpired", "On {when}, the guest pass of {player} to {org} ran out.",
+                "The guest pass of {player} to {org} ran out.", QUIET);
+        t.put("GuestEvents.GuestRoleRenamed", "On {when}, the guest role of {from} in {org} was renamed {to}.",
+                "In {org}, the guest role {from} is now {to}.", QUIET);
+        t.put("GuestEvents.GuestRoleRightSet", "On {when}, {org} changed what its {name} guests may do.",
+                "{org} changed what its {name} guests may do.", QUIET);
+
         // ---- milestones (MilestoneEvents): the realm's news whoever caused them ----
         t.put("MilestoneEvents.MembersReached", "On {when}, {org} counted {count} members.",
                 "{org} is {count} strong.", REALM);

@@ -174,7 +174,7 @@ public final class Hazards {
         Entity cause = source.getEntity();
         Entity direct = source.getDirectEntity();
         if (cause instanceof Player player) {
-            if (Protection.mayAct(player, level, pos)) return true;
+            if (Protection.mayAct(player, level, pos, GuestActs.toHurt(thing))) return true;
             String how = direct instanceof Projectile ? direct.getType().getDescriptionId() : "a direct hit";
             logRefusal(player.getName().getString() + " (" + player.getUUID() + ")", " with " + how, level, thing);
             return false;
@@ -213,7 +213,7 @@ public final class Hazards {
         Level level = entity.level();
         BlockPos pos = entity.blockPosition();
         if (!Protection.guarded(level, pos)) return true;
-        if (wind.getOwner() instanceof Player p && Protection.mayAct(p, level, pos)) return true;
+        if (wind.getOwner() instanceof Player p && Protection.mayAct(p, level, pos, GuestActs.toHurt(entity))) return true;
         if (wind.getOwner() instanceof Player p) logRefusal(p.getName().getString() + " (" + p.getUUID() + ")", " with a wind charge", level, entity);
         else logRefusal("an ownerless wind charge", "", level, entity);
         return false;
@@ -221,6 +221,6 @@ public final class Hazards {
 
     /** Whether an entity landing on farmland may trample it. */
     public static boolean mayTrample(Level level, BlockPos pos, Entity entity) {
-        return Protection.mayAct(entity, level, pos);
+        return Protection.mayAct(entity, level, pos, charter.org.Guests.Right.FARMING);
     }
 }

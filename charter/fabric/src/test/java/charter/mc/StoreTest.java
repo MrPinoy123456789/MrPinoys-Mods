@@ -53,6 +53,7 @@ final class StoreTest {
         aSaveFromBeforeProtectedKeepsLoads();
         theOldItemTreasuryStaysStoredButUnread();
         theGuildRoundTripsAndOldSavesRead();
+        guestsRoundTripAndOldSavesRead();
     }
 
     static CharterStore store(Path dir) {
@@ -523,6 +524,29 @@ final class StoreTest {
         });
         check("guild: an old save has an empty book", old.state().guild.contracts.isEmpty() && old.state().guild.nextId == 1);
         check("guild: and everyone at no Honour", old.state().player(f.bob).honour == 0 && old.state().player(f.bob).mercSince == 0);
+    }
+
+    static void guestsRoundTripAndOldSavesRead() throws Exception {
+        FullState f = FullState.build();
+        var guests = f.state.guests;
+        guests.edit(f.ironhold).put(charter.org.Guests.BUILDER, new charter.org.Guests.Role(charter.org.Guests.BUILDER, "Mason",
+                java.util.EnumSet.of(charter.org.Guests.Right.BUILDING, charter.org.Guests.Right.CONTAINERS)));
+        guests.put(new charter.org.Guests.Pass(f.ironhold, f.alice, charter.org.Guests.BUILDER, 10, 0));
+        guests.put(new charter.org.Guests.Pass(f.oakvale, f.bob, charter.org.Guests.TRADER, 11, 99_999));
+
+        Path dir = Files.createTempDirectory("charter-guests");
+        store(dir).save(f.state, f.clock.now());
+        CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
+        check("guests: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        check("guests: the renamed role reads back", back.guests.role(f.ironhold, charter.org.Guests.BUILDER).map(r -> r.name().equals("Mason")
+                && r.rights().contains(charter.org.Guests.Right.CONTAINERS) && !r.rights().contains(charter.org.Guests.Right.DOORS)).orElse(false));
+        check("guests: a timed pass keeps its end", back.guests.pass(f.oakvale, f.bob).map(p -> p.until() == 99_999).orElse(false));
+        check("guests: an untimed pass stays untimed", back.guests.pass(f.ironhold, f.alice).map(charter.org.Guests.Pass::untimed).orElse(false));
+
+        CharterStore.Loaded old = edited(f, root -> root.remove("guests"));
+        check("guests: an old save has no guests", old.state().guests.allPasses().isEmpty());
+        check("guests: and the default roles", !old.state().guests.edited(f.ironhold)
+                && old.state().guests.roles(f.ironhold).size() == 5);
     }
 
     static void write(Path dir, JsonObject root) throws Exception {

@@ -369,6 +369,7 @@ public final class MemberPages {
             buttons.add(go(player, Text.get("book.button.leader"), p -> LeaderPages.desk(p, null)).icon(BookIcons.LEADER));
         }
         buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.list(p, null)).icon(BookIcons.RANKS));
+        buttons.add(go(player, GuestPages.button(player), p -> GuestPages.list(p, null)).icon(BookIcons.GUESTS));
         BookDialogs.show(player, BookDialogs.list(v.orgName(), lines(notice, body), buttons,
                 BookDialogs.back(player, p -> home(p, null))));
     }
