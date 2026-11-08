@@ -83,6 +83,11 @@ public final class IncendiumRevival {
     private static boolean enabled = true;
     /** True while Foundry runs Incendium's per tick code (the glow and tree cuts apply only then). */
     private static boolean running;
+    /** True while Incendium's own clocks have commands (see checkClocks). */
+    private static boolean clocksLive;
+    /** Drawn bolts to take off players' screens: entity id and the tick to remove it. */
+    private static final List<long[]> BOLTS_SHOWN = new ArrayList<>();
+    private static final Map<Integer, ServerLevel> BOLT_LEVELS = new HashMap<>();
     private static long ticks;
 
     private static final Set<Entity> TICKING = new LinkedHashSet<>();
@@ -100,7 +105,11 @@ public final class IncendiumRevival {
     private IncendiumRevival() {}
 
     static void register() {
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> readConfig());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            readConfig();
+            checkClocks(server);
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, ok) -> checkClocks(server));
         ServerTickEvents.START_SERVER_TICK.register(IncendiumRevival::tick);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (enabled) LOADED.add(entity);
@@ -126,9 +135,30 @@ public final class IncendiumRevival {
         FoundryMod.LOG.info("Foundry: Incendium item powers {}", enabled ? "on" : "off (config)");
     }
 
+    /**
+     * Steps aside while Incendium's own main clock has commands in it (the scripts off pack disabled): Incendium then
+     * runs player/main itself, and running it here too would fire every power twice a tick. Checked at start and on
+     * every reload.
+     */
+    private static void checkClocks(MinecraftServer server) {
+        var clock = server.getFunctions().get(Identifier.parse("incendium:clocks/main"));
+        boolean live = clock.isPresent() && clock.get() instanceof net.minecraft.commands.functions.PlainTextFunction<?> f
+                && !f.entries().isEmpty();
+        if (live && !clocksLive) {
+            FoundryMod.LOG.warn("Foundry: Incendium's own clocks are running again, so Foundry's Incendium item powers stand aside. "
+                    + "Turn the powers off with config/foundry/incendium.json, not by disabling kingdom_incendium_scripts_off.zip.");
+        }
+        clocksLive = live;
+    }
+
     /** For tests and the off switch. */
     public static void setEnabled(boolean on) {
         enabled = on;
+    }
+
+    /** For a test with the real Incendium: its clocks were cleared by hand, so run anyway. */
+    public static void ignoreClocks() {
+        clocksLive = false;
     }
 
     private static boolean incendiumPresent(MinecraftServer server) {
@@ -136,7 +166,8 @@ public final class IncendiumRevival {
     }
 
     static void tick(MinecraftServer server) {
-        if (!enabled) return;
+        forgetBolts(server.getTickCount());
+        if (!enabled || clocksLive) return;
         if (!incendiumPresent(server)) {
             LOADED.clear();
             SEEN.clear();
@@ -352,6 +383,9 @@ public final class IncendiumRevival {
         bolt.snapTo(pos.x, pos.y, pos.z, 0, 0);
         var packet = new ClientboundAddEntityPacket(bolt, 0, BlockPos.containing(pos));
         for (ServerPlayer p : level.players()) if (p.distanceToSqr(pos) < 512 * 512) p.connection.send(packet);
+        // a Java client drops its copy by itself; Geyser may keep the Bedrock one until the server says so
+        BOLTS_SHOWN.add(new long[] {bolt.getId(), level.getServer().getTickCount() + 30});
+        BOLT_LEVELS.put(bolt.getId(), level);
         AABB box = new AABB(pos.x - 3, pos.y - 3, pos.z - 3, pos.x + 3, pos.y + 9, pos.z + 3);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, Entity::isAlive)) {
             e.setRemainingFireTicks(e.getRemainingFireTicks() + 1);
@@ -359,6 +393,19 @@ public final class IncendiumRevival {
             e.hurtServer(level, level.damageSources().lightningBolt(), 5);
         }
         return bolt;
+    }
+
+    private static void forgetBolts(int now) {
+        if (BOLTS_SHOWN.isEmpty()) return;
+        for (var it = BOLTS_SHOWN.iterator(); it.hasNext();) {
+            long[] b = it.next();
+            if (b[1] > now) continue;
+            it.remove();
+            ServerLevel level = BOLT_LEVELS.remove((int) b[0]);
+            if (level == null) continue;
+            var packet = new net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket((int) b[0]);
+            for (ServerPlayer p : level.players()) p.connection.send(packet);
+        }
     }
 
     /** A summon command's result: an ownerless small fireball (Incendium's) is marked to place no fire. */
@@ -409,5 +456,7 @@ public final class IncendiumRevival {
         FROZEN.clear();
         SEEN.clear();
         LOADED.clear();
+        BOLTS_SHOWN.clear();
+        BOLT_LEVELS.clear();
     }
 }

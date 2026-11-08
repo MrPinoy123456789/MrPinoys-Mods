@@ -92,6 +92,11 @@ public final class IncendiumGameTest {
     /** An entity Incendium tags in.ticking_entity runs Incendium's per tick code, found when tagged, not by a search. */
     @GameTest
     public void aTaggedEntityRunsIncendiumsTick(GameTestHelper helper) {
+        if (Boolean.getBoolean("foundry.incendiumReal")) {
+            // the stand in tick is left out when the real Incendium runs (IncendiumRealGameTest covers that)
+            helper.succeed();
+            return;
+        }
         var board = helper.getLevel().getServer().getScoreboard();
         if (board.getObjective("foundry.ticked") == null) run(helper, "scoreboard objectives add foundry.ticked dummy");
         var objective = board.getObjective("foundry.ticked");

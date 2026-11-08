@@ -195,8 +195,12 @@ The cuts, so nothing griefs:
 - Unstable Powder's glow skips players (it lit every player within 80 blocks).
 - Restless Nature grows no tree within 8 blocks of kingdom land.
 
-Cost: a rolling average, logged as a warning when it passes 1 ms a tick (`Incendium item powers take ...`). Off
+Cost: about 17 microseconds a player a tick in a gametest with the real Incendium jar
+(`./gradlew.bat runGameTest -PincendiumTestJar=<jar>`), so about 0.3 ms with 20 online; a rolling average is logged as
+a warning when it passes 1 ms a tick (`Incendium item powers take ...`). Off
 switch: `config/foundry/incendium.json` with `{"powers": false}`, then restart. It also stays off without Incendium.
+**Never disable `kingdom_incendium_scripts_off.zip` to change this.** With Incendium's own clocks running, Foundry
+stands aside (it checks at start and on every reload and logs a warning), and the lag is back.
 Stale state from the weeks the clocks were off is cleared as it is met: bow, trident, map and snowball use counts
 reset at join, ray tags are dropped from mobs as they load, and Incendium markers and clouds left from before are
 removed when they load.
