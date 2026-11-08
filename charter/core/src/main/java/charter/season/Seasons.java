@@ -59,8 +59,17 @@ public final class Seasons {
 
     // ---- sides ----
 
-    /** The kingdom this player takes outposts for, or null: a member of a player kingdom only. */
+    /**
+     * The kingdom this player takes outposts for, or null: a member of a player kingdom, or a mercenary working an outpost
+     * contract for one ({@link charter.guild.Guild#outpostSide}).
+     */
     public static OrgId sideOf(CharterState state, PlayerId player) {
+        OrgId kingdom = kingdomOf(state, player);
+        return kingdom != null ? kingdom : charter.guild.Guild.outpostSide(state, player);
+    }
+
+    /** The player kingdom this player is a member of, or null. A contracted mercenary is on a side but in no kingdom. */
+    public static OrgId kingdomOf(CharterState state, PlayerId player) {
         var membership = state.membership(player);
         if (membership.isEmpty()) return null;
         OrgId root = state.root(membership.get().org());
@@ -495,6 +504,8 @@ public final class Seasons {
                 book.rewards.valor(p, pay, VALOR_CAP_SOURCE);
                 events.add(new SeasonEvents.CapValorPaid(now, p, t.by, pay));
             }
+            // Mercenaries on an outpost contract with the capturers are paid from its escrow for being there.
+            events.addAll(charter.guild.Guild.outpostCap(state, knobs, t.by, players, now));
         }
         if (t.assault != 0) book.assaults.stream().filter(a -> a.id == t.assault).findFirst().ifPresent(a -> events.addAll(close(state, knobs, a, now)));
         book.touched();
@@ -634,16 +645,37 @@ public final class Seasons {
             if (valor > 0) {
                 for (Map.Entry<PlayerId, Integer> e : book.playerCaps.entrySet()) {
                     if (e.getValue() < knobs.seasonMemberMinCaps) continue;
-                    if (!k.equals(sideOf(state, e.getKey()))) continue;
+                    // Members only: a mercenary was paid by their contract, and the prize is the kingdom's.
+                    if (!k.equals(kingdomOf(state, e.getKey()))) continue;
                     book.rewards.valor(e.getKey(), valor, VALOR_PLACE_SOURCE + (place + 1));
                 }
             }
         }
+        crown(state, ranked.isEmpty() ? null : ranked.get(0));
         events.add(new SeasonEvents.SeasonEnded(now, book.number, ranked.size() > 0 ? ranked.get(0) : null,
                 ranked.size() > 1 ? ranked.get(1) : null, ranked.size() > 2 ? ranked.get(2) : null, table(state)));
         book.running = false;
         book.touched();
         return events;
+    }
+
+    /** The winner's members at the end carry the title; a season with no winner leaves no champion. */
+    private static void crown(CharterState state, OrgId winner) {
+        SeasonBook book = state.season;
+        book.champions.clear();
+        book.champion = winner;
+        book.championSeason = winner == null ? 0 : book.number;
+        if (winner == null) return;
+        for (Organization org : state.orgs()) {
+            if (!state.root(org.id).equals(winner)) continue;
+            for (var m : state.members(org.id)) book.champions.add(m.player());
+        }
+    }
+
+    /** Whether this player carries the season title: a member of the last winner when it won, and still one of it. */
+    public static boolean champion(CharterState state, PlayerId player) {
+        SeasonBook book = state.season;
+        return book.champion != null && book.champions.contains(player) && book.champion.equals(kingdomOf(state, player));
     }
 
     private static int at(int[] values, int i) {

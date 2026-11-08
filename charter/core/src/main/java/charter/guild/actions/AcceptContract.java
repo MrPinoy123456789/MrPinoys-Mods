@@ -53,6 +53,7 @@ public record AcceptContract(PlayerId player, long contract) implements Action {
         HireContract c = ctx.state.guild.contract(contract).orElseThrow();
         c.assignments.add(new Assignment(player, ctx.state.siegeClock.now()));
         ctx.state.guild.touched();
+        if (c.outposts()) return List.of(new GuildEvents.OutpostContractAccepted(ctx.now, c.id, player, c.kingdom));
         return List.of(new GuildEvents.ContractAccepted(ctx.now, c.id, player, c.kingdom, c.target));
     }
 }

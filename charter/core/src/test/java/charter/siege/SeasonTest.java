@@ -14,7 +14,14 @@ import charter.season.SeasonRewards;
 import charter.season.Seasons;
 import charter.season.actions.HornOutpost;
 import charter.siege.actions.DeclareWar;
+import charter.guild.Guild;
+import charter.guild.GuildEvents;
+import charter.guild.GuildReasons;
+import charter.guild.HireContract;
+import charter.guild.actions.AcceptContract;
+import charter.guild.actions.PostOutpostContract;
 import charter.history.HistoryEvent;
+import charter.org.actions.ChooseMercenaryRace;
 import charter.time.Durations;
 
 import java.util.ArrayList;
@@ -51,6 +58,8 @@ public final class SeasonTest {
         theSeasonEndPaysTheTopThree();
         plantingAndWarsAreShutInASeason();
         valorHasADailyCapAndSwapsDoNotCount();
+        anOutpostContractPutsAMercenaryOnTheSide();
+        theSeasonEndCrownsTheWinnersMembers();
     }
 
     /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
@@ -414,5 +423,101 @@ public final class SeasonTest {
         s.paid.clear();
         s.take(o, s.w.ashfall, KRIS);
         eq("season: clipped to the daily cap", List.of("valor " + KRIS.value() + " 7 outpost_cap"), s.paid);
+    }
+
+    /** A mercenary with a race, seen by the rules, who may sign at once. */
+    static PlayerId merc(Stage s, String name) {
+        s.w.f.knobs.guildEnabled = true;
+        s.w.f.knobs.guildMinMercHours = 0;
+        PlayerId id = charter.Fixture.player(name);
+        s.w.f.seen(id);
+        check("season: " + name + " chose a race", s.w.f.as(id, new ChooseMercenaryRace(id, s.w.brine)).done());
+        s.w.f.seen(id);
+        return id;
+    }
+
+    private static void anOutpostContractPutsAMercenaryOnTheSide() {
+        Stage s = new Stage();
+        PlayerId m = merc(s, "sellsword");
+        s.w.f.port.balances.put(s.w.ashfall.toString(), 100_000L);
+        PostOutpostContract post = new PostOutpostContract(s.w.ashfall, KRIS, 32, 1, 24);
+        eq("season contract: none before a season", GuildReasons.NO_SEASON.key(), s.w.f.as(KRIS, post).reasonKey());
+        eq("season contract: a mercenary alone is on no side", null, Seasons.sideOf(s.w.f.state, m));
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        long treasury = s.w.f.marks(s.w.ashfall);
+        eq("season contract: posted with no war", null, s.w.f.as(KRIS, post).reasonKey());
+        HireContract c = s.w.f.state.guild.contracts.getLast();
+        check("season contract: an outpost contract", c.outposts() && c.target == null);
+        eq("season contract: the whole amount into escrow", treasury - 32, s.w.f.marks(s.w.ashfall));
+        eq("season contract: not on a side until signed", null, Seasons.sideOf(s.w.f.state, m));
+        check("season contract: signed", s.w.f.as(m, new AcceptContract(m, c.id)).done());
+        eq("season contract: signed, on the poster's side", s.w.ashfall, Seasons.sideOf(s.w.f.state, m));
+        eq("season contract: still in no kingdom", null, Seasons.kingdomOf(s.w.f.state, m));
+        // A kill pays nothing on an outpost contract, and nothing reads the missing target.
+        eq("season contract: kills do not pay", List.of(), Guild.kill(s.w.f.state, s.w.f.knobs, s.now, m, ZED));
+
+        SeasonBook.Standing o = s.first();
+        long before = s.wallet(m);
+        s.stand(o, s.w.ashfall, KRIS, m);
+        check("season contract: the mercenary may cap", s.cap(o, s.w.ashfall, m).refused() == null);
+        var done = s.pass(Durations.minutes(3));
+        eq("season contract: the flag is Ashfall's", s.w.ashfall, o.holder);
+        SeasonEvents.OutpostTaken taken = (SeasonEvents.OutpostTaken) done.stream().filter(e -> e instanceof SeasonEvents.OutpostTaken).findFirst().orElseThrow();
+        check("season contract: the mercenary is among the capturers", taken.players().contains(m));
+        eq("season contract: a quarter of the share for the cap", before + 8, s.wallet(m));
+        check("season contract: the pay is told", done.stream().anyMatch(e -> e instanceof GuildEvents.ContractPaid p && p.mercenary().equals(m)));
+        check("season contract: cap Valor too", s.paid.contains("valor " + m.value() + " 5 outpost_cap"));
+        check("season contract: the escrow balances", Guild.balanced(s.w.f.state.guild));
+
+        // A cap the mercenary was not in the plot for pays them nothing.
+        long after = s.wallet(m);
+        Guild.outpostCap(s.w.f.state, s.w.f.knobs, s.w.ashfall, List.of(KRIS), s.now);
+        eq("season contract: absent, unpaid", after, s.wallet(m));
+        // Another kingdom's cap pays nothing either.
+        Guild.outpostCap(s.w.f.state, s.w.f.knobs, s.w.brine, List.of(m), s.now);
+        eq("season contract: the wrong kingdom, unpaid", after, s.wallet(m));
+
+        // The season ends: the contract closes, the rest goes home, and the mercenary is on no side.
+        s.leave(o);
+        Seasons.end(s.w.f.state, s.w.f.knobs, s.now);
+        long home = s.w.f.marks(s.w.ashfall);
+        var closed = Guild.pass(s.w.f.state, s.w.f.knobs, s.now, s.w.f.state.siegeClock.now());
+        check("season contract: closed when the season ended", c.closed
+                && closed.stream().anyMatch(e -> e instanceof GuildEvents.ContractRefunded r && r.why().equals(Guild.WHY_SEASON_OVER)));
+        eq("season contract: the unearned three quarters went home", home + 24, s.w.f.marks(s.w.ashfall));
+        eq("season contract: off the side", null, Seasons.sideOf(s.w.f.state, m));
+        check("season contract: escrow still balances", Guild.balanced(s.w.f.state.guild));
+    }
+
+    private static void theSeasonEndCrownsTheWinnersMembers() {
+        Stage s = new Stage(1);
+        s.w.f.knobs.seasonDays = 1;
+        s.w.f.knobs.seasonMemberMinCaps = 1;
+        PlayerId m = merc(s, "hired");
+        s.w.f.port.balances.put(s.w.ashfall.toString(), 100_000L);
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        eq("season crown: contract posted", null, s.w.f.as(KRIS, new PostOutpostContract(s.w.ashfall, KRIS, 32, 1, 48)).reasonKey());
+        long id = s.w.f.state.guild.contracts.getLast().id;
+        check("season crown: signed", s.w.f.as(m, new AcceptContract(m, id)).done());
+        s.take(s.first(), s.w.ashfall, KRIS, m);
+        s.leave(s.first());
+        s.paid.clear();
+        var ended = s.pass(s.book.endsAt - s.now + Durations.DAY);
+        check("season crown: over", !s.book.running && any(ended, SeasonEvents.SeasonEnded.class));
+        check("season crown: the member prize is for members only", s.paid.contains("valor " + KRIS.value() + " 100 season_place_1")
+                && s.paid.stream().noneMatch(p -> p.contains(m.value().toString())));
+        eq("season crown: Ashfall is champion", s.w.ashfall, s.book.champion);
+        eq("season crown: of this season", s.book.number, s.book.championSeason);
+        check("season crown: its members carry the title", Seasons.champion(s.w.f.state, KRIS) && Seasons.champion(s.w.f.state, GIL));
+        check("season crown: not the mercenary, nor the losers", !Seasons.champion(s.w.f.state, m) && !Seasons.champion(s.w.f.state, ZED));
+        // The next season with no winner takes the title away.
+        s.start();
+        s.pass(s.book.endsAt - s.now + Durations.DAY);
+        eq("season crown: a season nobody won leaves no champion", null, s.book.champion);
+        check("season crown: and no title", !Seasons.champion(s.w.f.state, KRIS));
     }
 }

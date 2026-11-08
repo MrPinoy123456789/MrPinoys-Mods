@@ -14,6 +14,16 @@ public final class GuildEvents {
     public record ContractPosted(long at, long contract, OrgId kingdom, OrgId target, PlayerId by, long marks, int slots, long share) implements HistoryEvent {
     }
 
+    /** An outpost contract: no war and no target; it pays for caps in the outpost season. {@code by} is null when a vote posted it. */
+    public record OutpostContractPosted(long at, long contract, OrgId kingdom, PlayerId by, long marks, int slots, long share) implements HistoryEvent {
+    }
+
+    public record OutpostContractAccepted(long at, long contract, PlayerId mercenary, OrgId kingdom) implements HistoryEvent {
+    }
+
+    public record OutpostContractCancelled(long at, long contract, OrgId kingdom) implements HistoryEvent {
+    }
+
     public record ContractAccepted(long at, long contract, PlayerId mercenary, OrgId kingdom, OrgId target) implements HistoryEvent {
     }
 

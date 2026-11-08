@@ -147,6 +147,13 @@ public final class SeasonBook {
     public final Map<PlayerId, Alerts> alerts = new LinkedHashMap<>();
     public long valorDay;
     public int day;
+    /**
+     * The kingdom that won the last season with a winner, its season number, and the members it had when it won: they
+     * carry the title, and its banner stands at spawn, until the next season ends. Null when none has.
+     */
+    public OrgId champion;
+    public int championSeason;
+    public final Set<PlayerId> champions = new LinkedHashSet<>();
 
     /** Never saved: set by any change that holds or moves coin, so the host saves at once. */
     private transient boolean dirty;

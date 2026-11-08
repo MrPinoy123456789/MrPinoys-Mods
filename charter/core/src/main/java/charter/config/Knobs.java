@@ -471,6 +471,8 @@ public final class Knobs {
     public int guildKillCooldownMinutes = 30;
     /** Percent of a share one counted kill pays: 20 is five kills for the whole share. */
     public int guildKillSharePercent = 20;
+    /** Percent of a share one counted outpost cap pays the mercenaries of an outpost contract in the plot: 25 is four caps. */
+    public int guildOutpostCapSharePercent = 25;
     /**
      * Percent of {@link #outpostCaptureMinutes} a mercenary must have stood in the banner chunk for the capture to count
      * for them. Half, so someone who walks in at the end is paid nothing.
@@ -611,6 +613,7 @@ public final class Knobs {
         if (nexusLiftLogoutSeconds < 0) out.add("nexusLiftLogoutSeconds must not be negative.");
         if (guildCancelFeePercent < 0 || guildCancelFeePercent > 100) out.add("guildCancelFeePercent must be 0 to 100.");
         if (guildKillSharePercent < 1) out.add("guildKillSharePercent must be at least 1.");
+        if (guildOutpostCapSharePercent < 1) out.add("guildOutpostCapSharePercent must be at least 1.");
         if (guildCapturePresencePercent < 1 || guildCapturePresencePercent > 100) out.add("guildCapturePresencePercent must be 1 to 100.");
         if (guildActiveContractsPerMerc < 1) out.add("guildActiveContractsPerMerc must be at least 1.");
         if (raidNoticeMinutes < 0) out.add("raidNoticeMinutes cannot be negative.");

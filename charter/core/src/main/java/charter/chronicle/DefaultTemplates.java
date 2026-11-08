@@ -245,6 +245,12 @@ public final class DefaultTemplates {
                 "{kingdom} is hiring against {target}: {marks#coin} on the board at the Mercenary Guild.", REALM);
         t.put("GuildEvents.ContractAccepted", "On {when}, {mercenary} signed on with {kingdom} against {target}, for coin and a clear conscience, in that order.",
                 "{mercenary} took the coin of {kingdom} against {target}.", KINGDOM);
+        t.put("GuildEvents.OutpostContractPosted", "On {when}, {kingdom} posted an outpost contract at the Mercenary Guild: {marks#coin} for {slots#sellsword}, paid by the flag.",
+                "{kingdom} is hiring for the outposts: {marks#coin} on the board at the Mercenary Guild.", REALM);
+        t.put("GuildEvents.OutpostContractAccepted", "On {when}, {mercenary} signed on to take outposts for {kingdom}. The flag never asks who paid.",
+                "{mercenary} is taking outposts for {kingdom}.", KINGDOM);
+        t.put("GuildEvents.OutpostContractCancelled", "On {when}, {kingdom} took its outpost contract off the board.",
+                "{kingdom} took its outpost contract off the board.", KINGDOM);
         t.put("GuildEvents.ContractPaid", "On {when}, {kingdom} paid {mercenary} {marks#coin} for {result}.",
                 "{mercenary} earned {marks#coin} from {kingdom} for {result}.", KINGDOM);
         t.put("GuildEvents.ContractHonoured", "On {when}, {mercenary} did all that {kingdom} paid for and now holds {honour} Honour. A sellsword with a reputation!",

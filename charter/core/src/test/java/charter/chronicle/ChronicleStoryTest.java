@@ -121,6 +121,10 @@ public final class ChronicleStoryTest {
                 IN + "Gil joined Ashfall partway through a contract and forfeited the rest of the pay, 0.5 Sovereigns.");
         golden(new GuildEvents.ContractLeft(AT, 1, GIL, ASHFALL, EASTERN), IN + "Gil walked out on a contract for Ashfall and joined the Eastern Guard.");
         golden(new GuildEvents.ContractCancelled(AT, 1, ASHFALL, EASTERN), IN + "Ashfall took its contract against the Eastern Guard off the board.");
+        golden(new GuildEvents.OutpostContractPosted(AT, 2, ASHFALL, KRIS, 128, 2, 64),
+                IN + "Ashfall posted an outpost contract at the Mercenary Guild: 2 Sovereigns for 2 sellswords, paid by the flag.");
+        golden(new GuildEvents.OutpostContractAccepted(AT, 2, GIL, ASHFALL), IN + "Gil signed on to take outposts for Ashfall. The flag never asks who paid.");
+        golden(new GuildEvents.OutpostContractCancelled(AT, 2, ASHFALL), IN + "Ashfall took its outpost contract off the board.");
         golden(new GuildEvents.ContractRefunded(AT, 1, ASHFALL, 192, 0, "its term ran out"), IN + "3 Sovereigns of a contract went back to the treasury of Ashfall: its term ran out.");
         golden(new SiegeEvents.WarLapsed(AT, 0, 1, ASHFALL, EASTERN, CAMP),
                 IN + "the war of Ashfall on the outpost of the Eastern Guard ran out and nothing was taken. They may not fight again for a while. Held the Line.");
