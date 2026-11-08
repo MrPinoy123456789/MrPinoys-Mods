@@ -701,6 +701,23 @@ public final class WeaponsGameTest {
         helper.succeed();
     }
 
+    /** A totem saves the player after the weapon was lifted out: it comes back at once, not at the next death. */
+    @GameTest
+    public void aTotemSaveGivesTheWeaponStraightBack(GameTestHelper helper) {
+        var player = holder(helper, "kingdoms:azrak_pick_1");
+        foundry.mc.Gate.setAside(player);
+        helper.assertTrue(player.getInventory().countItem(item("kingdoms:azrak_pick_1")) == 0, "the weapon is lifted out first");
+        player.setHealth(1.0f);
+        foundry.mc.Gate.returnIfSaved(player);
+        helper.assertTrue(player.getInventory().countItem(item("kingdoms:azrak_pick_1")) == 1, "a saved player gets the weapon back");
+        foundry.mc.Gate.setAside(player);
+        player.setHealth(0.0f);
+        foundry.mc.Gate.returnIfSaved(player);
+        helper.assertTrue(player.getInventory().countItem(item("kingdoms:azrak_pick_1")) == 0, "a player who really died waits for the respawn");
+        foundry.mc.Gate.handBack(player);
+        helper.succeed();
+    }
+
     /** Bramble Burst roots and poisons every creature around where it lands; a Fae standing in it is spared. */
     @GameTest
     @SuppressWarnings("removal")

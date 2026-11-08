@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -74,6 +75,21 @@ public final class Gate {
             return true;
         });
         ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> handBack(newPlayer));
+        // A totem saves the player after ALLOW_DEATH has already lifted their weapons, and no respawn follows to give
+        // them back (2026-11-08: a War Pick vanished on every totem until the next real death). So at the end of the
+        // tick, anyone still alive gets theirs back at once.
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (KEPT.isEmpty()) return;
+            for (UUID id : List.copyOf(KEPT.keySet())) {
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player != null) returnIfSaved(player);
+            }
+        });
+    }
+
+    /** Hands the set aside weapons back to a player who did not die after all (a totem saved them). */
+    public static void returnIfSaved(ServerPlayer player) {
+        if (player.isAlive() && !player.isDeadOrDying()) handBack(player);
     }
 
     /** Takes every keep_on_death stack out of the inventory before the death drops it. */
