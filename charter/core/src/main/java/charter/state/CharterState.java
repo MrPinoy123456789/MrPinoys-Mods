@@ -69,6 +69,9 @@ public final class CharterState {
     /** Mercenary raids: raids running now, shields, cooldowns and Writs owed back. */
     public final charter.raid.RaidBook raids = new charter.raid.RaidBook();
 
+    /** The outpost season: spots, the outposts standing today, assaults, the day's hours and the season table. */
+    public final charter.season.SeasonBook season = new charter.season.SeasonBook();
+
     /**
      * Where every Mark moves. Never saved: the host installs a provider's port at server start, and with none the cost of
      * everything is waived ({@link charter.api.NoPayment}).

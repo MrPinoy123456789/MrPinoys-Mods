@@ -1,0 +1,639 @@
+package charter.season;
+
+import charter.config.Knobs;
+import charter.engine.Reason;
+import charter.gov.Governance;
+import charter.gov.Preset;
+import charter.history.HistoryEvent;
+import charter.id.ChunkKey;
+import charter.id.OrgId;
+import charter.id.PlayerId;
+import charter.land.CampPhase;
+import charter.land.Claim;
+import charter.land.ClaimKind;
+import charter.land.Core;
+import charter.land.LandGraph;
+import charter.npc.NpcBook;
+import charter.org.OrgEvents;
+import charter.org.OrgStatus;
+import charter.org.Organization;
+import charter.state.CharterState;
+import charter.time.Durations;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * The rules of the outpost season (docs/2026-11-08-outpost-season-design.md, build spec). Pure bookkeeping on the
+ * {@link SeasonBook}; the host reports who stands where through {@link SeasonInputs} and calls {@link #cap} when a side
+ * has stood in the ring long enough. Every time is wall time.
+ *
+ * <p>Each standing outpost is a camp core of the season's wilds faction with a square plot of fixed claims, so the land
+ * rules protect it from building and nobody's land can grow into it. Who holds it is kept in the book, never in the
+ * core, so a capture changes nothing in the land.
+ */
+public final class Seasons {
+
+    /** Reasons passed to the payment port. */
+    public static final String STAKE_REASON = "outpost_horn_stake";
+    public static final String STAKE_BACK_REASON = "outpost_horn_stake_back";
+    public static final String STAKE_FORFEIT_REASON = "outpost_horn_stake_forfeit";
+    public static final String HOLD_REASON = "outpost_hold";
+    public static final String PRIZE_REASON = "season_prize";
+
+    public static final String WILDS_NAME = "The Wilds";
+
+    private Seasons() {
+    }
+
+    // ---- sides ----
+
+    /** The kingdom this player takes outposts for, or null: a member of a player kingdom only. */
+    public static OrgId sideOf(CharterState state, PlayerId player) {
+        var membership = state.membership(player);
+        if (membership.isEmpty()) return null;
+        OrgId root = state.root(membership.get().org());
+        Organization org = state.org(root).orElse(null);
+        if (org == null || org.npc || org.adminKingdom) return null;
+        return root;
+    }
+
+    /** Player kingdoms that can take part: top level, not the raiders, not the server's. */
+    public static List<OrgId> kingdoms(CharterState state) {
+        List<OrgId> out = new ArrayList<>();
+        for (Organization org : state.orgs()) {
+            if (org.isTopLevel() && !org.npc && !org.adminKingdom) out.add(org.id);
+        }
+        return out;
+    }
+
+    // ---- spots ----
+
+    /** Why an outpost may not stand here, or null. {@code ignore} is a spot not to measure against (the one being moved). */
+    public static Reason spotProblem(CharterState state, Knobs knobs, ChunkKey chunk, long ignore) {
+        if (!knobs.claimDimensions.contains(chunk.dimension())) return SeasonReasons.SPOT_DIMENSION;
+        for (Core core : state.cores()) {
+            if (!core.isKeep() || !core.center.dimension().equals(chunk.dimension())) continue;
+            if (blocks(core.center, chunk) < knobs.seasonSpotKeepGapBlocks) return SeasonReasons.SPOT_NEAR_KEEP;
+        }
+        for (SeasonBook.Spot spot : state.season.spots) {
+            if (spot.id == ignore || !spot.chunk.dimension().equals(chunk.dimension())) continue;
+            if (blocks(spot.chunk, chunk) < knobs.seasonSpotGapBlocks) return SeasonReasons.SPOT_NEAR_SPOT;
+        }
+        return null;
+    }
+
+    static double blocks(ChunkKey a, ChunkKey b) {
+        double dx = (a.x() - b.x()) * 16.0;
+        double dz = (a.z() - b.z()) * 16.0;
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    /** Adds a spot to the pool, or says why not. */
+    public static Reason addSpot(CharterState state, Knobs knobs, ChunkKey chunk, String name) {
+        String clean = name == null ? "" : name.strip();
+        if (clean.isEmpty() || state.season.spots.stream().anyMatch(s -> s.name.equalsIgnoreCase(clean))) return SeasonReasons.SPOT_NAME;
+        Reason problem = spotProblem(state, knobs, chunk, -1);
+        if (problem != null) return problem;
+        SeasonBook.Spot spot = new SeasonBook.Spot();
+        spot.id = state.season.nextSpotId++;
+        spot.chunk = chunk;
+        spot.name = clean;
+        state.season.spots.add(spot);
+        return null;
+    }
+
+    /** Removes a spot from the pool. One standing today stays until the reshuffle. */
+    public static boolean removeSpot(CharterState state, long id) {
+        return state.season.spots.removeIf(s -> s.id == id);
+    }
+
+    /** Words for where a chunk lies from the world's centre: "the north", "the south east". */
+    public static String region(ChunkKey chunk) {
+        double angle = Math.toDegrees(Math.atan2(-chunk.z(), chunk.x()));
+        String[] names = {"the east", "the north east", "the north", "the north west", "the west", "the south west", "the south", "the south east"};
+        int i = (int) Math.round(((angle % 360) + 360) % 360 / 45.0) % 8;
+        return names[i];
+    }
+
+    // ---- the plot ----
+
+    /** The chunks of an outpost's plot: the flag chunk and the square round it. */
+    public static List<ChunkKey> plot(ChunkKey center, int radius) {
+        List<ChunkKey> out = new ArrayList<>();
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) out.add(center.offset(dx, dz));
+        }
+        return out;
+    }
+
+    /** Whether a chunk is inside the plot round this flag chunk. */
+    public static boolean inPlot(ChunkKey center, ChunkKey chunk, int radius) {
+        return center.dimension().equals(chunk.dimension()) && Math.abs(chunk.x() - center.x()) <= radius
+                && Math.abs(chunk.z() - center.z()) <= radius;
+    }
+
+    // ---- the season ----
+
+    /** Why a season cannot start now, or null. */
+    public static Reason startProblem(CharterState state, Knobs knobs) {
+        if (!knobs.seasonEnabled) return SeasonReasons.OFF;
+        if (state.season.running) return SeasonReasons.RUNNING;
+        return null;
+    }
+
+    /**
+     * Starts a season. The kingdoms' planted outposts come down (their deposits back to the treasury) and those that keep
+     * the spot rules join the pool. Then the first day's outposts stand. The caller checked {@link #startProblem}.
+     */
+    public static List<HistoryEvent> start(CharterState state, Knobs knobs, long now, Random rng) {
+        SeasonBook book = state.season;
+        List<HistoryEvent> events = new ArrayList<>();
+        LandGraph land = new LandGraph(state, knobs);
+        int converted = 0;
+        for (Core core : List.copyOf(state.cores())) {
+            if (core.isKeep()) continue;
+            Organization owner = state.org(state.root(core.owner)).orElse(null);
+            if (owner == null || owner.npc || owner.adminKingdom) continue;
+            ChunkKey center = core.center;
+            events.addAll(land.loseCore(core.id, now));
+            state.siege.stores.remove(core.id);
+            if (addSpot(state, knobs, center, unique(book, "Old " + owner.name() + " Outpost")) == null) converted++;
+        }
+        book.running = true;
+        book.number++;
+        book.startedAt = now;
+        book.endsAt = now + Durations.days(knobs.seasonDays);
+        book.nextCountAt = nextCount(now, knobs);
+        book.lastPassAt = now;
+        book.day = 1;
+        book.table.clear();
+        book.today.clear();
+        book.playerCaps.clear();
+        book.valorToday.clear();
+        book.lastSpots.clear();
+        if (book.wilds == null || state.org(book.wilds).isEmpty()) book.wilds = foundWilds(state, knobs, now, events);
+        events.add(new SeasonEvents.SeasonStarted(now, book.number, book.endsAt, book.spots.size(), converted));
+        events.addAll(reshuffle(state, knobs, now, rng));
+        book.touched();
+        return events;
+    }
+
+    private static String unique(SeasonBook book, String name) {
+        String out = name;
+        for (int n = 2; taken(book, out); n++) out = name + " " + n;
+        return out;
+    }
+
+    private static boolean taken(SeasonBook book, String name) {
+        return book.spots.stream().anyMatch(s -> s.name.equalsIgnoreCase(name));
+    }
+
+    /** The faction that owns every outpost plot: an NPC faction, so no war, upkeep or member counts touch it. */
+    private static OrgId foundWilds(CharterState state, Knobs knobs, long now, List<HistoryEvent> events) {
+        String name = WILDS_NAME;
+        for (int n = 2; state.orgNamed(name).isPresent(); n++) name = WILDS_NAME + " " + n;
+        Organization org = new Organization(state.ids.org(), name, null, new Governance(Preset.LORDSHIP), OrgStatus.ACTIVE, now);
+        org.npc = true;
+        org.people.name = name;
+        org.people.banner = "";
+        state.addOrg(org);
+        state.touch(NpcBook.LORD, name, now);
+        state.join(NpcBook.LORD, org.id, now);
+        events.add(new OrgEvents.Founded(now, org.id, org.name(), Preset.LORDSHIP, NpcBook.LORD));
+        events.addAll(Preset.LORDSHIP.apply(state, org, NpcBook.LORD, knobs, now));
+        return org.id;
+    }
+
+    /** The next daily count after {@code now}: today's at the count hour, or tomorrow's once it has passed. */
+    public static long nextCount(long now, Knobs knobs) {
+        ZonedDateTime t = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC);
+        ZonedDateTime count = t.toLocalDate().atStartOfDay(ZoneOffset.UTC).plusHours(knobs.seasonCountHourUtc);
+        if (!count.isAfter(t)) count = count.plusDays(1);
+        return count.toInstant().toEpochMilli();
+    }
+
+    /**
+     * Every outpost comes down and the day's stand neutral on fresh spots, never yesterday's while others are free. The
+     * garrisons wake one every {@code seasonWaveHours}. Turns and assaults still running are voided.
+     */
+    public static List<HistoryEvent> reshuffle(CharterState state, Knobs knobs, long now, Random rng) {
+        SeasonBook book = state.season;
+        List<HistoryEvent> events = new ArrayList<>();
+        events.addAll(closeAll(state, knobs, now));
+        events.addAll(clearStanding(state, knobs, now));
+        List<SeasonBook.Spot> fresh = new ArrayList<>();
+        List<SeasonBook.Spot> stale = new ArrayList<>();
+        for (SeasonBook.Spot spot : book.spots) (book.lastSpots.contains(spot.id) ? stale : fresh).add(spot);
+        java.util.Collections.shuffle(fresh, rng);
+        java.util.Collections.shuffle(stale, rng);
+        List<SeasonBook.Spot> order = new ArrayList<>(fresh);
+        order.addAll(stale);
+        book.lastSpots.clear();
+        int placed = 0;
+        for (SeasonBook.Spot spot : order) {
+            if (placed >= knobs.seasonOutposts) break;
+            if (!free(state, knobs, spot.chunk)) continue;
+            SeasonBook.Standing s = new SeasonBook.Standing();
+            s.spot = spot.id;
+            s.core = plant(state, knobs, book.wilds, spot.chunk, now);
+            s.wakesAt = now + Durations.hours(knobs.seasonWaveHours) * placed;
+            s.hornLockUntil = 0;
+            book.standing.add(s);
+            book.lastSpots.add(spot.id);
+            placed++;
+        }
+        book.today.clear();
+        events.add(new SeasonEvents.Reshuffled(now, book.number, book.day, placed));
+        book.touched();
+        return events;
+    }
+
+    /** Whether a plot round this chunk is all unclaimed land in a claim dimension. */
+    static boolean free(CharterState state, Knobs knobs, ChunkKey center) {
+        if (!knobs.claimDimensions.contains(center.dimension())) return false;
+        for (ChunkKey chunk : plot(center, knobs.seasonPlotRadius)) {
+            if (state.claimAt(chunk).isPresent()) return false;
+        }
+        return true;
+    }
+
+    /** Plants the plot. The land's events are dropped on purpose: they would name where a hidden outpost stands. */
+    private static charter.id.CoreId plant(CharterState state, Knobs knobs, OrgId wilds, ChunkKey center, long now) {
+        new LandGraph(state, knobs).plantCamp(wilds, center, now, CampPhase.ACTIVE);
+        Core core = state.cores().stream().filter(c -> !c.isKeep() && c.center.equals(center) && c.owner.equals(wilds))
+                .reduce((a, b) -> b).orElseThrow();
+        for (ChunkKey chunk : plot(center, knobs.seasonPlotRadius)) {
+            if (chunk.equals(center)) continue;
+            state.addClaim(new Claim(state.ids.claim(), chunk, wilds, ClaimKind.CAMP, core.id, 0, now));
+        }
+        return core.id;
+    }
+
+    private static List<HistoryEvent> clearStanding(CharterState state, Knobs knobs, long now) {
+        List<HistoryEvent> events = new ArrayList<>();
+        LandGraph land = new LandGraph(state, knobs);
+        for (SeasonBook.Standing s : List.copyOf(state.season.standing)) {
+            if (s.core != null && state.core(s.core).isPresent()) {
+                state.core(s.core).get().depositMarks = 0;
+                // The land's own events would tell the Chronicle where the outpost stood; the season tells its own story.
+                land.loseCore(s.core, now);
+                state.siege.stores.remove(s.core);
+            }
+        }
+        state.season.standing.clear();
+        return events;
+    }
+
+    // ---- one pass ----
+
+    /** Wakes outposts, turns flags, pays the hour, opens and closes gates, counts the day and ends the season. */
+    public static List<HistoryEvent> pass(CharterState state, Knobs knobs, long now) {
+        return pass(state, knobs, now, new Random());
+    }
+
+    public static List<HistoryEvent> pass(CharterState state, Knobs knobs, long now, Random rng) {
+        SeasonBook book = state.season;
+        List<HistoryEvent> events = new ArrayList<>();
+        if (!book.running) return events;
+        long dt = book.lastPassAt <= 0 ? 0 : Math.max(0, Math.min(now - book.lastPassAt, Durations.minutes(5)));
+        book.lastPassAt = now;
+        long warn = Durations.minutes(knobs.seasonWakeWarnMinutes);
+        for (SeasonBook.Standing s : List.copyOf(book.standing)) {
+            SeasonBook.Spot spot = book.spot(s.spot).orElse(null);
+            String region = spot == null ? "the wilds" : region(spot.chunk);
+            if (!s.awake && !s.warned && warn > 0 && now >= s.wakesAt - warn && now < s.wakesAt) {
+                s.warned = true;
+                events.add(new SeasonEvents.OutpostWaking(now, region, s.wakesAt));
+            }
+            if (!s.awake && now >= s.wakesAt) {
+                s.awake = true;
+                events.add(new SeasonEvents.OutpostAwake(now, s.spot, region));
+            }
+            if (s.turn != null) {
+                if (!book.inputs.inPlot(s, s.turn.by).isEmpty()) s.turn.doneMillis += dt;
+                if (s.turn.doneMillis >= Durations.minutes(knobs.outpostTurnMinutes)) events.addAll(complete(state, knobs, s, now));
+            } else if (s.holder != null && dt > 0) {
+                hold(state, knobs, s.holder, dt);
+            }
+        }
+        for (SeasonBook.Assault a : List.copyOf(book.assaults)) {
+            if (!a.opened && now >= a.opensAt) {
+                a.opened = true;
+                events.add(new SeasonEvents.GateOpened(now, a.id, a.spot, nameOf(book, a.spot), a.attacker, a.defender, a.closesAt));
+            }
+            boolean turning = book.standingOn(a.spot).map(s -> s.turn != null && s.turn.assault == a.id).orElse(false);
+            if (now >= a.closesAt && !turning) events.addAll(close(state, knobs, a, now));
+        }
+        if (now >= book.nextCountAt) events.addAll(count(state, knobs, now, rng));
+        return events;
+    }
+
+    /** The holder earns the time: hours for the day's places, and coin into the treasury by the minute. */
+    private static void hold(CharterState state, Knobs knobs, OrgId holder, long dt) {
+        SeasonBook.Day day = state.season.today.computeIfAbsent(holder, k -> new SeasonBook.Day());
+        day.heldMillis += dt;
+        double marks = dt * (knobs.outpostHourlySovereigns * 64.0) / Durations.HOUR + day.coinDebt;
+        long whole = (long) Math.floor(marks);
+        day.coinDebt = marks - whole;
+        if (whole > 0 && !(state.payment instanceof charter.api.NoPayment)) {
+            state.payment.credit(holder.toString(), whole, HOLD_REASON);
+            state.season.touched();
+        }
+    }
+
+    // ---- the cap ----
+
+    /** What a cap did: refused for a reason, or the events it made (empty when it changed nothing). */
+    public record CapResult(Reason refused, List<HistoryEvent> events) {
+        static CapResult no(Reason reason) {
+            return new CapResult(reason, List.of());
+        }
+    }
+
+    /** Whether this side may stand in this outpost's plot now: its holders, anyone at a neutral one, an attacker after the gate. */
+    public static boolean mayEnter(CharterState state, SeasonBook.Standing s, OrgId side) {
+        if (s.holder == null) return true;
+        if (side == null) return false;
+        if (side.equals(s.holder)) return true;
+        return state.season.assaultOn(s.spot).map(a -> a.attacker.equals(side) && a.opened).orElse(false);
+    }
+
+    /** The open assault this player is early for: an attacker in the plot before the gate. The host calls it while they stand there. */
+    public static void markEarly(CharterState state, SeasonBook.Standing s, PlayerId player, OrgId side) {
+        state.season.assaultOn(s.spot).ifPresent(a -> {
+            if (!a.opened && a.attacker.equals(side)) a.early.add(player);
+        });
+    }
+
+    /**
+     * A side stood in the ring for the cap time. A neutral flag starts turning for them, or changes hands if another side
+     * had it turning. A held flag starts turning only for an assault's attackers once the gate is open; its holders cap
+     * it back while it turns.
+     */
+    public static CapResult cap(CharterState state, Knobs knobs, long now, SeasonBook.Standing s, OrgId side, PlayerId capper) {
+        SeasonBook book = state.season;
+        if (!book.running) return CapResult.no(SeasonReasons.SHUT);
+        if (side == null) return CapResult.no(SeasonReasons.NO_SIDE);
+        if (!s.awake) return CapResult.no(SeasonReasons.ASLEEP);
+        String name = nameOf(book, s.spot);
+        String region = book.spot(s.spot).map(p -> region(p.chunk)).orElse("the wilds");
+        List<HistoryEvent> events = new ArrayList<>();
+        if (s.holder == null) {
+            if (s.turn != null && s.turn.by.equals(side)) return new CapResult(null, List.of());
+            s.turn = turn(side, null, now, 0);
+            events.add(new SeasonEvents.OutpostTurning(now, s.spot, name, region, side, null, capper));
+            book.touched();
+            return new CapResult(null, events);
+        }
+        if (side.equals(s.holder)) {
+            if (s.turn == null) return new CapResult(null, List.of());
+            OrgId attacker = s.turn.by;
+            s.turn = null;
+            events.add(new SeasonEvents.OutpostSnappedBack(now, s.spot, name, s.holder, attacker, capper));
+            book.touched();
+            return new CapResult(null, events);
+        }
+        SeasonBook.Assault a = book.assaultOn(s.spot).orElse(null);
+        if (a == null || !a.attacker.equals(side) || !a.opened || now >= a.closesAt) return CapResult.no(SeasonReasons.GATE_SHUT);
+        if (a.early.contains(capper)) return CapResult.no(SeasonReasons.EARLY);
+        if (s.turn != null) return new CapResult(null, List.of());
+        s.turn = turn(side, s.holder, now, a.id);
+        if (!a.capped) {
+            a.capped = true;
+            settleStake(state, a, true);
+        }
+        events.add(new SeasonEvents.OutpostTurning(now, s.spot, name, region, side, s.holder, capper));
+        book.touched();
+        return new CapResult(null, events);
+    }
+
+    private static SeasonBook.Turn turn(OrgId by, OrgId from, long now, long assault) {
+        SeasonBook.Turn t = new SeasonBook.Turn();
+        t.by = by;
+        t.from = from;
+        t.startedAt = now;
+        t.assault = assault;
+        return t;
+    }
+
+    /** The flag finished turning: the outpost is the capturers', and those of them in the plot are paid Valor. */
+    private static List<HistoryEvent> complete(CharterState state, Knobs knobs, SeasonBook.Standing s, long now) {
+        SeasonBook book = state.season;
+        SeasonBook.Turn t = s.turn;
+        List<HistoryEvent> events = new ArrayList<>();
+        boolean counted = t.from == null || (t.startedAt - s.holderSince >= Durations.minutes(knobs.outpostCapMinHeldMinutes)
+                && s.captures.stream().noneMatch(c -> c.by().equals(t.by) && t.from.equals(c.from())
+                        && now - c.at() < Durations.hours(knobs.outpostRetakeLockHours)));
+        boolean crate = t.from == null && !s.crateGiven;
+        if (crate) s.crateGiven = true;
+        s.captures.add(new SeasonBook.Capture(t.by, t.from, now));
+        s.holder = t.by;
+        s.holderSince = now;
+        s.turn = null;
+        List<PlayerId> players = new ArrayList<>(new LinkedHashSet<>(book.inputs.inPlot(s, t.by)));
+        String name = nameOf(book, s.spot);
+        String region = book.spot(s.spot).map(p -> region(p.chunk)).orElse("the wilds");
+        events.add(new SeasonEvents.OutpostTaken(now, s.spot, name, region, t.by, t.from, List.copyOf(players), counted, crate));
+        if (counted) {
+            SeasonBook.Entry entry = book.entry(t.by);
+            entry.caps++;
+            int base = t.from != null || underdog(state, knobs, t.by) ? knobs.outpostCapValor : knobs.outpostCapValor / 2;
+            long today = now / Durations.DAY;
+            if (book.valorDay != today) {
+                book.valorDay = today;
+                book.valorToday.clear();
+            }
+            for (PlayerId p : players) {
+                book.playerCaps.merge(p, 1, Integer::sum);
+                int room = Math.max(0, knobs.outpostCapValorDaily - book.valorToday.getOrDefault(p, 0));
+                int pay = Math.min(base, room);
+                if (pay <= 0) continue;
+                book.valorToday.merge(p, pay, Integer::sum);
+                book.rewards.valor(p, pay, "outpost_cap");
+                events.add(new SeasonEvents.CapValorPaid(now, p, t.by, pay));
+            }
+        }
+        if (t.assault != 0) book.assaults.stream().filter(a -> a.id == t.assault).findFirst().ifPresent(a -> events.addAll(close(state, knobs, a, now)));
+        book.touched();
+        return events;
+    }
+
+    /** Whether this kingdom is one of the {@code seasonUnderdogs} at the bottom of the table, with more kingdoms than that playing. */
+    public static boolean underdog(CharterState state, Knobs knobs, OrgId kingdom) {
+        List<OrgId> all = kingdoms(state);
+        if (all.size() <= knobs.seasonUnderdogs) return false;
+        List<OrgId> ranked = ranked(state, all);
+        int at = ranked.indexOf(kingdom);
+        return at >= 0 && at >= ranked.size() - knobs.seasonUnderdogs;
+    }
+
+    /** Kingdoms best first: points, then counted caps, then whoever reached their points first. */
+    static List<OrgId> ranked(CharterState state, List<OrgId> kingdoms) {
+        SeasonBook book = state.season;
+        List<OrgId> out = new ArrayList<>(kingdoms);
+        out.sort(Comparator.<OrgId>comparingLong(k -> -entryOrZero(book, k).points)
+                .thenComparingLong(k -> -entryOrZero(book, k).caps)
+                .thenComparingLong(k -> entryOrZero(book, k).points > 0 ? entryOrZero(book, k).reachedAt : Long.MAX_VALUE));
+        return out;
+    }
+
+    private static SeasonBook.Entry entryOrZero(SeasonBook book, OrgId k) {
+        SeasonBook.Entry e = book.table.get(k);
+        return e == null ? new SeasonBook.Entry() : e;
+    }
+
+    // ---- assaults ----
+
+    /** The window closed (or the turn it opened finished): the stake is settled and nobody may horn here for a while. */
+    private static List<HistoryEvent> close(CharterState state, Knobs knobs, SeasonBook.Assault a, long now) {
+        SeasonBook book = state.season;
+        if (!book.assaults.remove(a)) return List.of();
+        settleStake(state, a, a.capped);
+        book.standingOn(a.spot).ifPresent(s -> s.hornLockUntil = now + Durations.minutes(knobs.outpostHornLockMinutes));
+        book.touched();
+        return List.of(new SeasonEvents.AssaultClosed(now, a.id, a.spot, nameOf(book, a.spot), a.attacker, a.defender, a.capped));
+    }
+
+    /** The stake goes back to the blower on a cap (their kingdom's treasury if their wallet refuses), else to the defenders. */
+    private static void settleStake(CharterState state, SeasonBook.Assault a, boolean back) {
+        if (a.stakeMarks <= 0) return;
+        long marks = a.stakeMarks;
+        a.stakeMarks = 0;
+        if (back) {
+            if (!state.payment.creditPlayer(a.blower.value(), marks, STAKE_BACK_REASON)) state.payment.credit(a.attacker.toString(), marks, STAKE_BACK_REASON);
+        } else {
+            state.payment.credit(a.defender.toString(), marks, STAKE_FORFEIT_REASON);
+        }
+        state.season.touched();
+    }
+
+    private static List<HistoryEvent> closeAll(CharterState state, Knobs knobs, long now) {
+        List<HistoryEvent> events = new ArrayList<>();
+        for (SeasonBook.Assault a : List.copyOf(state.season.assaults)) events.addAll(close(state, knobs, a, now));
+        return events;
+    }
+
+    // ---- the count and the season's end ----
+
+    /** The day's places by hours held, then the reshuffle; on or after the season's end, the prizes instead. */
+    public static List<HistoryEvent> count(CharterState state, Knobs knobs, long now, Random rng) {
+        SeasonBook book = state.season;
+        List<HistoryEvent> events = new ArrayList<>();
+        List<Map.Entry<OrgId, SeasonBook.Day>> days = new ArrayList<>(book.today.entrySet());
+        days.removeIf(e -> e.getValue().heldMillis <= 0);
+        days.sort(Comparator.comparingLong(e -> -e.getValue().heldMillis));
+        StringBuilder standings = new StringBuilder();
+        int place = 0;
+        long lastMillis = -1;
+        int lastPoints = 0;
+        for (int i = 0; i < days.size(); i++) {
+            var e = days.get(i);
+            long ms = e.getValue().heldMillis;
+            int points;
+            if (ms == lastMillis) points = lastPoints;
+            else {
+                place = i;
+                points = place < knobs.seasonPlacePoints.length ? knobs.seasonPlacePoints[place] : 0;
+            }
+            lastMillis = ms;
+            lastPoints = points;
+            SeasonBook.Entry entry = book.entry(e.getKey());
+            entry.points += points;
+            if (points > 0) entry.reachedAt = now;
+            if (standings.length() > 0) standings.append(", ");
+            standings.append(nameOf(state, e.getKey())).append(' ').append(hours(ms)).append(" (+").append(points).append(')');
+        }
+        if (standings.length() == 0) standings.append("nobody held an outpost");
+        events.add(new SeasonEvents.DayCounted(now, book.number, book.day, standings.toString(), table(state)));
+        book.nextCountAt = nextCount(now, knobs);
+        if (now >= book.endsAt) {
+            events.addAll(end(state, knobs, now));
+            return events;
+        }
+        book.day++;
+        events.addAll(reshuffle(state, knobs, now, rng));
+        return events;
+    }
+
+    private static String hours(long ms) {
+        double h = ms / (double) Durations.HOUR;
+        return h >= 10 ? Math.round(h) + "h" : String.format(java.util.Locale.ROOT, "%.1fh", h);
+    }
+
+    /** The season table in words, best first: "Everdelle 21, Azrak 18". */
+    public static String table(CharterState state) {
+        List<OrgId> ranked = ranked(state, new ArrayList<>(state.season.table.keySet()));
+        StringBuilder out = new StringBuilder();
+        for (OrgId k : ranked) {
+            if (out.length() > 0) out.append(", ");
+            out.append(nameOf(state, k)).append(' ').append(state.season.table.get(k).points);
+        }
+        return out.length() == 0 ? "no points yet" : out.toString();
+    }
+
+    /** Ends the season: the outposts come down and the top three are paid. */
+    public static List<HistoryEvent> end(CharterState state, Knobs knobs, long now) {
+        SeasonBook book = state.season;
+        List<HistoryEvent> events = new ArrayList<>();
+        events.addAll(closeAll(state, knobs, now));
+        events.addAll(clearStanding(state, knobs, now));
+        List<OrgId> ranked = ranked(state, new ArrayList<>(book.table.keySet()));
+        ranked.removeIf(k -> book.table.get(k).points <= 0 || state.org(k).isEmpty());
+        for (int place = 0; place < ranked.size() && place < 3; place++) {
+            OrgId k = ranked.get(place);
+            int renown = at(knobs.seasonRenown, place);
+            if (renown > 0) book.rewards.renown(k, renown, "season_place_" + (place + 1));
+            long coin = at(knobs.seasonCoinSovereigns, place) * 64L;
+            if (coin > 0 && !(state.payment instanceof charter.api.NoPayment)) state.payment.credit(k.toString(), coin, PRIZE_REASON);
+            int valor = at(knobs.seasonMemberValor, place);
+            if (valor > 0) {
+                for (Map.Entry<PlayerId, Integer> e : book.playerCaps.entrySet()) {
+                    if (e.getValue() < knobs.seasonMemberMinCaps) continue;
+                    if (!k.equals(sideOf(state, e.getKey()))) continue;
+                    book.rewards.valor(e.getKey(), valor, "season_place_" + (place + 1));
+                }
+            }
+        }
+        events.add(new SeasonEvents.SeasonEnded(now, book.number, ranked.size() > 0 ? ranked.get(0) : null,
+                ranked.size() > 1 ? ranked.get(1) : null, ranked.size() > 2 ? ranked.get(2) : null, table(state)));
+        book.running = false;
+        book.touched();
+        return events;
+    }
+
+    private static int at(int[] values, int i) {
+        return values == null || i >= values.length ? 0 : values[i];
+    }
+
+    // ---- names ----
+
+    static String nameOf(SeasonBook book, long spot) {
+        return book.spot(spot).map(s -> s.name).orElse("an outpost");
+    }
+
+    static String nameOf(CharterState state, OrgId org) {
+        return state.orgIncludingDissolved(org).map(Organization::name).orElse("a kingdom");
+    }
+
+    /** The season's winner so far, or null. For the title and the banner at spawn. */
+    public static OrgId leader(CharterState state) {
+        List<OrgId> ranked = ranked(state, new ArrayList<>(state.season.table.keySet()));
+        return ranked.isEmpty() ? null : ranked.get(0);
+    }
+
+    /** Players of a side who stand in a set, for hosts that only know positions. */
+    public static Set<PlayerId> ofSide(CharterState state, Iterable<PlayerId> players, OrgId side) {
+        Set<PlayerId> out = new LinkedHashSet<>();
+        for (PlayerId p : players) if (side != null && side.equals(sideOf(state, p))) out.add(p);
+        return out;
+    }
+}

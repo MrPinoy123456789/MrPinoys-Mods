@@ -1,0 +1,396 @@
+package charter.siege;
+
+import charter.engine.Outcome;
+import charter.id.ChunkKey;
+import charter.id.OrgId;
+import charter.id.PlayerId;
+import charter.land.Core;
+import charter.land.actions.PlantCamp;
+import charter.season.SeasonBook;
+import charter.season.SeasonEvents;
+import charter.season.SeasonInputs;
+import charter.season.SeasonReasons;
+import charter.season.SeasonRewards;
+import charter.season.Seasons;
+import charter.season.actions.HornOutpost;
+import charter.siege.actions.DeclareWar;
+import charter.history.HistoryEvent;
+import charter.time.Durations;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+import static charter.Check.check;
+import static charter.Check.eq;
+import static charter.siege.SiegeTest.ANN;
+import static charter.siege.SiegeTest.GIL;
+import static charter.siege.SiegeTest.KRIS;
+import static charter.siege.SiegeTest.ZED;
+
+/** The outpost season: spots, the neutral cap and the turn, the horn and the gate, pay by the hour, the count and the prizes. */
+public final class SeasonTest {
+
+    private SeasonTest() {
+    }
+
+    public static void run() {
+        spotRules();
+        startConvertsPlantedOutposts();
+        aNeutralCapTurnsAndPays();
+        theTurnPausesWithNobodyInThePlot();
+        hornRefusals();
+        theAssaultFromHornToCapture();
+        holdingPaysByTheMinute();
+        theDailyCountPlacesAndReshuffles();
+        theSeasonEndPaysTheTopThree();
+        plantingAndWarsAreShutInASeason();
+        valorHasADailyCapAndSwapsDoNotCount();
+    }
+
+    /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
+    static final class Stage {
+        final SiegeTest.World w = SiegeTest.world();
+        final SeasonBook book = w.f.state.season;
+        final Map<Long, Map<OrgId, Set<PlayerId>>> present = new HashMap<>();
+        final List<String> paid = new ArrayList<>();
+        final Random rng = new Random(7);
+        long now;
+
+        Stage(int outposts) {
+            var k = w.f.knobs;
+            k.seasonEnabled = true;
+            k.seasonOutposts = outposts;
+            k.seasonWaveHours = 4;
+            book.inputs = (SeasonInputs) (s, side) -> present.getOrDefault(s.spot, Map.of()).getOrDefault(side, Set.of());
+            book.rewards = new SeasonRewards() {
+                @Override
+                public void valor(PlayerId player, int amount, String why) {
+                    paid.add("valor " + player.value() + " " + amount + " " + why);
+                }
+
+                @Override
+                public void renown(OrgId kingdom, int amount, String why) {
+                    paid.add("renown " + kingdom + " " + amount + " " + why);
+                }
+            };
+            w.f.port.wallets.put(KRIS.value(), 10_000L);
+            w.f.port.wallets.put(ZED.value(), 10_000L);
+            now = w.f.engine.now();
+        }
+
+        Stage() {
+            this(1);
+        }
+
+        void spots(int... xz) {
+            for (int i = 0; i + 1 < xz.length; i += 2) {
+                var problem = Seasons.addSpot(w.f.state, w.f.knobs, ch(xz[i], xz[i + 1]), "Spot " + xz[i] + "," + xz[i + 1]);
+                check("season: spot " + xz[i] + "," + xz[i + 1] + " added (" + problem + ")", problem == null);
+            }
+        }
+
+        List<HistoryEvent> start() {
+            return Seasons.start(w.f.state, w.f.knobs, now, rng);
+        }
+
+        List<HistoryEvent> pass(long millis) {
+            List<HistoryEvent> out = new ArrayList<>();
+            long left = millis;
+            while (left > 0) {
+                long step = Math.min(left, Durations.MINUTE);
+                now += step;
+                left -= step;
+                out.addAll(Seasons.pass(w.f.state, w.f.knobs, now, rng));
+            }
+            return out;
+        }
+
+        SeasonBook.Standing first() {
+            return book.standing.getFirst();
+        }
+
+        void stand(SeasonBook.Standing s, OrgId side, PlayerId... players) {
+            present.computeIfAbsent(s.spot, k -> new HashMap<>()).put(side, new LinkedHashSet<>(List.of(players)));
+        }
+
+        void leave(SeasonBook.Standing s) {
+            present.remove(s.spot);
+        }
+
+        Seasons.CapResult cap(SeasonBook.Standing s, OrgId side, PlayerId capper) {
+            return Seasons.cap(w.f.state, w.f.knobs, now, s, side, capper);
+        }
+
+        /** Takes the first outpost for a side: cap, then stand through the turn. */
+        void take(SeasonBook.Standing s, OrgId side, PlayerId... players) {
+            stand(s, side, players);
+            check("season: cap accepted", cap(s, side, players[0]).refused() == null);
+            pass(Durations.minutes(w.f.knobs.outpostTurnMinutes));
+            eq("season: taken", side, s.holder);
+        }
+
+        ChunkKey hornAt(SeasonBook.Standing s, int dx) {
+            ChunkKey c = book.spot(s.spot).orElseThrow().chunk;
+            return c.offset(dx, 0);
+        }
+
+        Outcome horn(PlayerId p, SeasonBook.Standing s, ChunkKey at) {
+            w.f.clock.advance(Math.max(0, now - w.f.clock.now()));
+            return w.f.as(p, new HornOutpost(p, s.spot, at));
+        }
+
+        long wallet(PlayerId p) {
+            return w.f.port.wallets.getOrDefault(p.value(), 0L);
+        }
+    }
+
+    static ChunkKey ch(int x, int z) {
+        return new ChunkKey("minecraft:overworld", x, z);
+    }
+
+    static boolean any(List<HistoryEvent> events, Class<?> kind) {
+        return events.stream().anyMatch(kind::isInstance);
+    }
+
+    private static void spotRules() {
+        Stage s = new Stage();
+        eq("season: too close to the keep", SeasonReasons.SPOT_NEAR_KEEP, Seasons.addSpot(s.w.f.state, s.w.f.knobs, ch(10, 0), "Near"));
+        s.spots(40, 0);
+        eq("season: too close to another spot", SeasonReasons.SPOT_NEAR_SPOT, Seasons.addSpot(s.w.f.state, s.w.f.knobs, ch(50, 0), "Close"));
+        eq("season: names are unique", SeasonReasons.SPOT_NAME, Seasons.addSpot(s.w.f.state, s.w.f.knobs, ch(0, 80), "spot 40,0"));
+        eq("season: the nether is no claim dimension", SeasonReasons.SPOT_DIMENSION,
+                Seasons.addSpot(s.w.f.state, s.w.f.knobs, new ChunkKey("minecraft:the_nether", 0, 90), "Hot"));
+        eq("season: regions", "the east", Seasons.region(ch(40, 0)));
+        eq("season: north is negative z", "the north", Seasons.region(ch(0, -40)));
+    }
+
+    private static void startConvertsPlantedOutposts() {
+        Stage s = new Stage(2);
+        Core camp = s.w.brineCamp(60, 60, 0);
+        long deposit = camp.depositMarks;
+        long before = s.w.f.marks(s.w.brine);
+        s.spots(40, 0, 0, 40);
+        var events = s.start();
+        check("season: started", s.book.running && any(events, SeasonEvents.SeasonStarted.class));
+        check("season: the planted outpost came down", s.w.f.state.core(camp.id).isEmpty());
+        eq("season: its deposit went back", before + deposit, s.w.f.marks(s.w.brine));
+        eq("season: its place joined the pool", 3, s.book.spots.size());
+        eq("season: two stand", 2, s.book.standing.size());
+        check("season: the wilds own the plots", s.w.f.state.org(s.book.wilds).map(o -> o.npc).orElse(false));
+        SeasonBook.Standing a = s.book.standing.get(0);
+        SeasonBook.Standing b = s.book.standing.get(1);
+        eq("season: a 3 by 3 plot", 9L, s.w.f.state.claimsOf(s.book.wilds).stream().filter(c -> a.core.equals(c.core())).count());
+        check("season: the plot chunks are fixed", s.w.f.state.claimsOf(s.book.wilds).stream().allMatch(c -> c.fixed()));
+        eq("season: the second wakes a wave later", s.now + Durations.hours(4), b.wakesAt);
+        var woke = s.pass(Durations.MINUTE);
+        check("season: the first is awake", a.awake && !b.awake && any(woke, SeasonEvents.OutpostAwake.class));
+        eq("season: a sleeping outpost cannot be taken", SeasonReasons.ASLEEP, s.cap(b, s.w.ashfall, KRIS).refused());
+        var warned = s.pass(Durations.hours(4) - Durations.minutes(30));
+        check("season: the Herald warns half an hour ahead", b.warned && any(warned, SeasonEvents.OutpostWaking.class));
+        boolean leaks = warned.stream().filter(e -> e instanceof SeasonEvents.OutpostWaking).anyMatch(e -> e.toString().contains("Spot"));
+        check("season: the warning names no spot", !leaks);
+        s.pass(Durations.minutes(31));
+        check("season: the second woke", b.awake);
+    }
+
+    private static void aNeutralCapTurnsAndPays() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.stand(o, s.w.ashfall, KRIS, GIL);
+        var capped = s.cap(o, s.w.ashfall, KRIS);
+        check("season: a neutral cap turns", capped.refused() == null && o.turn != null && any(capped.events(), SeasonEvents.OutpostTurning.class));
+        s.stand(o, s.w.brine, ZED);
+        var stolen = s.cap(o, s.w.brine, ZED);
+        check("season: another side takes over the turn", stolen.refused() == null && o.turn.by.equals(s.w.brine));
+        s.leave(o);
+        s.stand(o, s.w.ashfall, KRIS, GIL);
+        s.cap(o, s.w.ashfall, KRIS);
+        var done = s.pass(Durations.minutes(3));
+        eq("season: the flag is Ashfall's", s.w.ashfall, o.holder);
+        SeasonEvents.OutpostTaken taken = (SeasonEvents.OutpostTaken) done.stream().filter(e -> e instanceof SeasonEvents.OutpostTaken).findFirst().orElseThrow();
+        check("season: a neutral cap is counted and earns the crate", taken.counted() && taken.crate());
+        eq("season: half Valor each for a neutral cap", List.of("valor " + KRIS.value() + " 5 outpost_cap", "valor " + GIL.value() + " 5 outpost_cap"), s.paid);
+        eq("season: the cap counts for the kingdom", 1L, s.book.entry(s.w.ashfall).caps);
+    }
+
+    private static void theTurnPausesWithNobodyInThePlot() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.stand(o, s.w.ashfall, KRIS);
+        s.cap(o, s.w.ashfall, KRIS);
+        s.pass(Durations.MINUTE);
+        s.leave(o);
+        s.pass(Durations.minutes(10));
+        check("season: an empty plot does not turn", o.holder == null && o.turn != null && o.turn.doneMillis == Durations.MINUTE);
+    }
+
+    private static void hornRefusals() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        eq("season: no horn on a neutral", SeasonReasons.NEUTRAL.key(), s.horn(ZED, o, s.hornAt(o, 2)).reasonKey());
+        s.take(o, s.w.ashfall, KRIS);
+        eq("season: no horn on your own", SeasonReasons.YOURS.key(), s.horn(KRIS, o, s.hornAt(o, 2)).reasonKey());
+        eq("season: inside the plot", SeasonReasons.INSIDE.key(), s.horn(ZED, o, s.hornAt(o, 1)).reasonKey());
+        eq("season: too far out", SeasonReasons.TOO_FAR.key(), s.horn(ZED, o, s.hornAt(o, 4)).reasonKey());
+        s.w.f.port.wallets.put(ANN.value(), 1L);
+        eq("season: the stake must be there", SeasonReasons.NO_STAKE.key(), s.horn(ANN, o, s.hornAt(o, 2)).reasonKey());
+        PlayerId stranger = charter.Fixture.player("Stranger");
+        s.w.f.seen(stranger);
+        eq("season: only kingdom members", SeasonReasons.NO_SIDE.key(), s.horn(stranger, o, s.hornAt(o, 2)).reasonKey());
+        s.now = s.book.nextCountAt - Durations.minutes(39);
+        eq("season: quiet before the count", SeasonReasons.QUIET.key(), s.horn(ZED, o, s.hornAt(o, 2)).reasonKey());
+    }
+
+    private static void theAssaultFromHornToCapture() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        s.pass(Durations.minutes(70));
+        long before = s.wallet(ZED);
+        Outcome horn = s.horn(ZED, o, s.hornAt(o, 2));
+        check("season: the horn is blown", horn.done());
+        eq("season: the stake left the wallet", before - 640, s.wallet(ZED));
+        SeasonBook.Assault a = s.book.assaultOn(o.spot).orElseThrow();
+        eq("season: one horn at a time", SeasonReasons.BUSY.key(), s.horn(ANN, o, s.hornAt(o, 2)).reasonKey());
+        eq("season: the gate is shut during the notice", SeasonReasons.GATE_SHUT, s.cap(o, s.w.brine, ZED).refused());
+        Seasons.markEarly(s.w.f.state, o, ANN, s.w.brine);
+        var opened = s.pass(Durations.minutes(10));
+        check("season: the gate opened", a.opened && any(opened, SeasonEvents.GateOpened.class));
+        check("season: the brine may enter now", Seasons.mayEnter(s.w.f.state, o, s.w.brine));
+        eq("season: an early entrant cannot cap", SeasonReasons.EARLY, s.cap(o, s.w.brine, ANN).refused());
+        s.stand(o, s.w.brine, ZED);
+        check("season: the attackers cap", s.cap(o, s.w.brine, ZED).refused() == null && o.turn != null);
+        eq("season: the stake came back on the cap", before, s.wallet(ZED));
+        s.pass(Durations.MINUTE);
+        var back = s.cap(o, s.w.ashfall, GIL);
+        check("season: the holders snap it back", back.refused() == null && o.turn == null && any(back.events(), SeasonEvents.OutpostSnappedBack.class));
+        eq("season: still Ashfall's", s.w.ashfall, o.holder);
+        check("season: the attackers recap inside the window", s.cap(o, s.w.brine, ZED).refused() == null);
+        s.paid.clear();
+        var done = s.pass(Durations.minutes(3));
+        eq("season: Brinewatch took it", s.w.brine, o.holder);
+        check("season: the assault closed", s.book.assaults.isEmpty() && any(done, SeasonEvents.AssaultClosed.class));
+        check("season: the outpost is locked to horns", o.hornLockUntil > s.now);
+        eq("season: a held cap pays full Valor", List.of("valor " + ZED.value() + " 10 outpost_cap"), s.paid);
+    }
+
+    private static void holdingPaysByTheMinute() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        long before = s.w.f.marks(s.w.ashfall);
+        s.pass(Durations.minutes(30));
+        long got = s.w.f.marks(s.w.ashfall) - before;
+        check("season: half an hour pays half the hourly (" + got + ")", Math.abs(got - 20 * 64 / 2) <= 1);
+        eq("season: and is counted", Durations.minutes(30), s.book.today.get(s.w.ashfall).heldMillis);
+    }
+
+    private static void theDailyCountPlacesAndReshuffles() {
+        Stage s = new Stage(1);
+        s.spots(40, 0, 0, 40);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        long firstSpot = o.spot;
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        long toCount = s.book.nextCountAt - s.now;
+        var counted = s.pass(toCount);
+        check("season: the day was counted", any(counted, SeasonEvents.DayCounted.class) && any(counted, SeasonEvents.Reshuffled.class));
+        eq("season: first place scores five", 5L, s.book.entry(s.w.ashfall).points);
+        eq("season: day two", 2, s.book.day);
+        check("season: it moved to the other spot", s.book.standing.size() == 1 && s.first().spot != firstSpot);
+        check("season: and stands neutral", s.first().holder == null);
+        check("season: the old plot is gone", s.w.f.state.claimsOf(s.book.wilds).size() == 9);
+    }
+
+    private static void theSeasonEndPaysTheTopThree() {
+        Stage s = new Stage(1);
+        s.w.f.knobs.seasonDays = 1;
+        s.w.f.knobs.seasonMemberMinCaps = 1;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        s.take(s.first(), s.w.ashfall, KRIS);
+        s.leave(s.first());
+        s.paid.clear();
+        long before = s.w.f.marks(s.w.ashfall);
+        s.pass(s.book.endsAt - s.now + Durations.DAY);
+        check("season: over", !s.book.running && s.book.standing.isEmpty());
+        check("season: Renown to the winner", s.paid.contains("renown " + s.w.ashfall + " 1000 season_place_1"));
+        check("season: Valor to a member with caps", s.paid.contains("valor " + KRIS.value() + " 100 season_place_1"));
+        check("season: and not to one without", s.paid.stream().noneMatch(p -> p.contains(GIL.value().toString())));
+        check("season: the coin prize", s.w.f.marks(s.w.ashfall) >= before + 5000L * 64);
+    }
+
+    private static void plantingAndWarsAreShutInASeason() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        s.start();
+        Outcome plant = s.w.f.as(ZED, new PlantCamp(s.w.brine, ch(70, 70)));
+        eq("season: no planting", SeasonReasons.NO_PLANTING.key(), plant.reasonKey());
+        Outcome war = s.w.f.as(ZED, new DeclareWar(s.w.brine, s.first().core));
+        eq("season: no wars", SeasonReasons.NO_WARS.key(), war.reasonKey());
+    }
+
+    private static void valorHasADailyCapAndSwapsDoNotCount() {
+        Stage s = new Stage();
+        s.w.f.knobs.outpostCapValorDaily = 12;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        s.pass(Durations.minutes(61));
+                s.horn(ZED, o, s.hornAt(o, 2));
+        s.pass(Durations.minutes(10));
+        s.paid.clear();
+        s.take(o, s.w.brine, ZED);
+        s.leave(o);
+        eq("season: the first held cap pays", 1, s.paid.size());
+        // Straight back: Ashfall held it under an hour, so the swap pays nothing and is not counted.
+        o.hornLockUntil = 0;
+                s.w.f.port.wallets.put(KRIS.value(), 10_000L);
+        check("season: the horn back", s.horn(KRIS, o, s.hornAt(o, 2)).done());
+        s.pass(Durations.minutes(10));
+        s.paid.clear();
+        long caps = s.book.entry(s.w.ashfall).caps;
+        s.take(o, s.w.ashfall, KRIS);
+        eq("season: a quick swap pays no Valor", List.of(), s.paid);
+        eq("season: and is not counted", caps, s.book.entry(s.w.ashfall).caps);
+        // The daily cap: 5 already paid to Kris today, 12 allowed, so a 10 is clipped to 7.
+        s.book.valorToday.put(KRIS, 5);
+        o.captures.clear();
+        o.holderSince = s.now - Durations.hours(2);
+        o.holder = s.w.brine;
+        o.hornLockUntil = 0;
+        s.leave(o);
+                check("season: another horn", s.horn(KRIS, o, s.hornAt(o, 2)).done());
+        s.pass(Durations.minutes(10));
+        s.paid.clear();
+        s.take(o, s.w.ashfall, KRIS);
+        eq("season: clipped to the daily cap", List.of("valor " + KRIS.value() + " 7 outpost_cap"), s.paid);
+    }
+}

@@ -105,6 +105,7 @@ public final class SiegeSim {
         warPass(rules, dt, wall, now, events);
         events.addAll(charter.guild.Guild.pass(state, knobs, wall, now));
         events.addAll(charter.raid.Raids.pass(state, knobs, wall));
+        events.addAll(charter.season.Seasons.pass(state, knobs, wall));
 
         spoilPass(rules, dt / (double) Durations.HOUR);
         timers(rules, wall, now, events);

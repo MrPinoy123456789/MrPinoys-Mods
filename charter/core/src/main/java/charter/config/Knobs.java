@@ -516,6 +516,65 @@ public final class Knobs {
     /** Honour a raider gains (or loses, below 0) when a raid ends any way but a clean escape. Undecided, so 0. */
     public int raidHonourOnCapture = 0;
 
+    // ---- the outpost season (docs/2026-11-08-outpost-season-design.md, build spec); wall time, amounts as named ----
+    /** Off until an operator opens the season system. Off changes nothing; on, a season still needs /charter admin season start. */
+    public boolean seasonEnabled = false;
+    /** Outposts standing at once, drawn from the operators' spots each day. */
+    public int seasonOutposts = 5;
+    /** Chunks from an outpost's flag chunk to its plot edge: 1 makes a 3 by 3 plot. */
+    public int seasonPlotRadius = 1;
+    /** Days a season runs; it ends at the daily count on or after this. */
+    public int seasonDays = 28;
+    /** UTC hour of the daily count and reshuffle. */
+    public int seasonCountHourUtc = 21;
+    /** Hours between garrisons waking after the reshuffle: one outpost wakes each time. 0 wakes them all at once. */
+    public int seasonWaveHours = 4;
+    /** Minutes of Herald warning before an outpost wakes. */
+    public int seasonWakeWarnMinutes = 30;
+    /** Blocks a spot must keep from any keep's core chunk, and from every other spot. */
+    public int seasonSpotKeepGapBlocks = 300;
+    public int seasonSpotGapBlocks = 400;
+    /** Seconds a side must stand in the ring round the flag, unhurt by a player, to cap it. */
+    public int outpostCapSeconds = 10;
+    /** Blocks from the flag that count as the ring, and that nobody may build or break in. */
+    public int outpostRingBlocks = 3;
+    public int outpostBuildLockBlocks = 6;
+    /** Minutes a capped flag turns before it is the capturer's. It pauses with no capturer in the plot. */
+    public int outpostTurnMinutes = 3;
+    /** Minutes from the horn to the gate opening, and how long the gate then stays open. */
+    public int outpostAssaultNoticeMinutes = 10;
+    public int outpostAssaultWindowMinutes = 10;
+    /** Minutes nobody may horn an outpost after an assault on it closes. */
+    public int outpostHornLockMinutes = 60;
+    /** Minutes before the daily count with no horn: the notice plus thirty. */
+    public int outpostQuietMinutesBeforeCount = 40;
+    /** What blowing the horn stakes, in Sovereigns: back on any cap, to the defenders otherwise. */
+    public int outpostHornStakeSovereigns = 10;
+    /** Chunks outside the plot edge the horn may be blown from. */
+    public int outpostHornReachChunks = 2;
+    /** Sovereigns an outpost pays its holder's treasury per hour held, accrued by the minute. */
+    public int outpostHourlySovereigns = 20;
+    /** Valor a successful cap pays each player of the capturing side in the plot; half for a neutral outpost. */
+    public int outpostCapValor = 10;
+    /** Most cap Valor one player earns in a day. */
+    public int outpostCapValorDaily = 30;
+    /** A held cap pays Valor only if the loser held it this long and the capturers have not taken it from them within the hours. */
+    public int outpostCapMinHeldMinutes = 60;
+    public int outpostRetakeLockHours = 6;
+    /** Kingdoms at the bottom of the season table that get full Valor on neutral caps. */
+    public int seasonUnderdogs = 2;
+    /** Season points for the day's places by hours held, first place first. */
+    public int[] seasonPlacePoints = {5, 3, 2, 1, 0};
+    /** Season prizes by place, first place first. */
+    public int[] seasonRenown = {1000, 500, 250};
+    public int[] seasonCoinSovereigns = {5000, 2500, 1000};
+    public int[] seasonMemberValor = {100, 50, 25};
+    /** Counted caps a member needs in the season to share the member Valor. */
+    public int seasonMemberMinCaps = 3;
+    /** Console commands that pay Valor and Renown (Charter Currency). {player}, {kingdom} and {amount} are filled in. */
+    public String seasonValorCommand = "chartercurrency earn {player} outpost_cap {amount}";
+    public String seasonRenownCommand = "chartercurrency renown add {kingdom} {amount}";
+
     /** Dimensions of this namespace are never a teleport's start or end, even when listed: Pocket Dungeons runs must be left its own way. */
     public static final String NO_TELEPORT_NAMESPACE = "pocketdungeons:";
 
@@ -557,6 +616,17 @@ public final class Knobs {
         if (raidWritMarks < 0) out.add("raidWritMarks cannot be negative.");
         if (raidShieldHours < 0 || raidEmptyShieldHours < 0 || raidSameTargetDays < 0 || raidPerRaiderHours < 0
                 || raidNewKeepGraceDays < 0 || raidMinMercHours < 0 || raidFormerMemberDays < 0) out.add("raid cooldowns cannot be negative.");
+        if (seasonOutposts < 1) out.add("seasonOutposts must be at least 1.");
+        if (seasonPlotRadius < 0 || seasonPlotRadius > 4) out.add("seasonPlotRadius must be 0 to 4.");
+        if (seasonDays < 1) out.add("seasonDays must be at least 1.");
+        if (seasonCountHourUtc < 0 || seasonCountHourUtc > 23) out.add("seasonCountHourUtc must be 0 to 23.");
+        if (seasonWaveHours < 0 || seasonWakeWarnMinutes < 0) out.add("seasonWaveHours and seasonWakeWarnMinutes cannot be negative.");
+        if (outpostCapSeconds < 1 || outpostTurnMinutes < 1) out.add("outpostCapSeconds and outpostTurnMinutes must be at least 1.");
+        if (outpostAssaultNoticeMinutes < 0 || outpostAssaultWindowMinutes < 1) out.add("the outpost notice cannot be negative and the window must be at least 1.");
+        if (outpostQuietMinutesBeforeCount < 0 || outpostHornLockMinutes < 0) out.add("outpost quiet and lock minutes cannot be negative.");
+        if (outpostHornStakeSovereigns < 0 || outpostHourlySovereigns < 0 || outpostCapValor < 0 || outpostCapValorDaily < 0) out.add("outpost amounts cannot be negative.");
+        if (outpostRingBlocks < 1 || outpostBuildLockBlocks < outpostRingBlocks) out.add("outpostRingBlocks must be at least 1 and outpostBuildLockBlocks at least as big.");
+        if (seasonPlacePoints == null || seasonRenown == null || seasonCoinSovereigns == null || seasonMemberValor == null) out.add("season point and prize lists cannot be null.");
         return out;
     }
 }
