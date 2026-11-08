@@ -9,7 +9,9 @@
     "LivingEntityGlide",
     "LivingEntityFall",
     "MerchantDiscount",
-    "PlayerMaceDive"
+    "PlayerMaceDive",
+    "PortalLightUnderwater",
+    "PortalShapeWater"
   ],
   "injectors": {
     "defaultRequire": 1
