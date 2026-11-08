@@ -46,6 +46,7 @@ public final class SeasonTest {
         hornRefusals();
         theAssaultFromHornToCapture();
         holdingPaysByTheMinute();
+        twoOutpostsLeaveOnlyTheirOwnPlots();
         theDailyCountPlacesAndReshuffles();
         theSeasonEndPaysTheTopThree();
         plantingAndWarsAreShutInASeason();
@@ -300,10 +301,31 @@ public final class SeasonTest {
         SeasonBook.Standing o = s.first();
         s.take(o, s.w.ashfall, KRIS);
         long before = s.w.f.marks(s.w.ashfall);
+        int calls = s.w.f.port.calls.size();
         s.pass(Durations.minutes(30));
+        eq("season: half an hour is counted", Durations.minutes(30), s.book.today.get(s.w.ashfall).heldMillis);
+        eq("season: and paid with the hour, not before", before, s.w.f.marks(s.w.ashfall));
+        s.pass(Durations.minutes(90));
         long got = s.w.f.marks(s.w.ashfall) - before;
-        check("season: half an hour pays half the hourly (" + got + ")", Math.abs(got - 20 * 64 / 2) <= 1);
-        eq("season: and is counted", Durations.minutes(30), s.book.today.get(s.w.ashfall).heldMillis);
+        check("season: each full hour is paid as it comes (" + got + ")", got >= 20 * 64 && got <= 2 * 20 * 64);
+        long holds = s.w.f.port.calls.stream().skip(calls).filter(c -> c.reason().equals(Seasons.HOLD_REASON)).count();
+        check("season: two hours held make at most two credits (" + holds + ")", holds >= 1 && holds <= 2);
+        s.book.nextCountAt = s.now + Durations.MINUTE;
+        s.pass(Durations.MINUTE);
+        long all = s.w.f.marks(s.w.ashfall) - before;
+        check("season: the count pays what is left (" + all + ")", Math.abs(all - 2 * 20 * 64 - 20 * 64 / 60) <= 2);
+    }
+
+    private static void twoOutpostsLeaveOnlyTheirOwnPlots() {
+        Stage s = new Stage(2);
+        s.spots(40, 0, 0, 40, -40, 0, 0, -40);
+        s.start();
+        s.book.nextCountAt = s.now + Durations.MINUTE;
+        s.pass(Durations.MINUTE);
+        var claims = s.w.f.state.claimsOf(s.book.wilds);
+        eq("season: two plots of nine", 18, claims.size());
+        check("season: every plot chunk is fixed and assigned", claims.stream().allMatch(c -> c.fixed() && c.core() != null));
+        check("season: none is outlying", claims.stream().noneMatch(c -> c.kind() == charter.land.ClaimKind.OUTLYING));
     }
 
     private static void theDailyCountPlacesAndReshuffles() {

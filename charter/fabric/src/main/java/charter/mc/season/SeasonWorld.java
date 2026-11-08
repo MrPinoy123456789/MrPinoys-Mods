@@ -139,25 +139,32 @@ public final class SeasonWorld {
             @Override
             public void valor(PlayerId player, int amount, String why) {
                 String name = rt.state.player(player).name;
-                if (name == null || name.isBlank()) return;
+                if (name == null || name.isBlank()) {
+                    CharterMod.LOG.warn("Season Valor of {} for {} not paid: the player has no known name", amount, player);
+                    return;
+                }
                 run(server, rt.knobs.seasonValorCommand.replace("{player}", name).replace("{amount}", String.valueOf(amount))
-                        .replace("{kingdom}", ""));
+                        .replace("{source}", why).replace("{kingdom}", ""));
             }
 
             @Override
             public void renown(OrgId kingdom, int amount, String why) {
                 run(server, rt.knobs.seasonRenownCommand.replace("{kingdom}", kingdom.toString()).replace("{amount}", String.valueOf(amount))
-                        .replace("{player}", ""));
+                        .replace("{source}", why).replace("{player}", ""));
             }
         };
     }
 
+    /** Runs a payout command as the console, logging it, and warning when it does not succeed. */
     private static void run(MinecraftServer server, String command) {
         if (command == null || command.isBlank()) return;
+        String line = command.strip();
         try {
-            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command.strip());
-        } catch (RuntimeException e) {
-            CharterMod.LOG.warn("Season payout command failed: {}", command, e);
+            int result = server.getCommands().getDispatcher().execute(line, server.createCommandSourceStack().withSuppressedOutput());
+            if (result <= 0) CharterMod.LOG.warn("Season payout command did not succeed ({}): {}", result, line);
+            else CharterMod.LOG.info("Season payout: {}", line);
+        } catch (Exception e) {
+            CharterMod.LOG.warn("Season payout command failed: {} ({})", line, e.getMessage());
         }
     }
 
@@ -351,13 +358,8 @@ public final class SeasonWorld {
             ServerLevel level = level(server, r.dimension);
             if (level != null && r.snapshot != null) NpcWorld.restore(level, r.snapshot);
             if (r.core != null) Fixtures.of(rt.state).removeCore(r.core);
-            List<UUID> garrison = GARRISON.remove(r.spot);
-            if (level != null && garrison != null) {
-                for (UUID id : garrison) {
-                    Entity e = level.getEntity(id);
-                    if (e != null) e.discard();
-                }
-            }
+            GARRISON.remove(r.spot);
+            if (level != null) for (Mob m : tagged(level, new BlockPos(r.flagX, r.flagY, r.flagZ))) m.discard();
         }
         book.restores.clear();
         book.touched();
@@ -390,7 +392,13 @@ public final class SeasonWorld {
 
     /** Neutral and awake: pillagers and vindicators, only with a player near, at most eight. Held: none. */
     private static void garrison(ServerLevel level, SeasonBook.Standing s) {
+        boolean fresh = !GARRISON.containsKey(s.spot);
+        if (fresh && s.stamped && !level.hasChunkAt(new BlockPos(s.flagX, s.flagY, s.flagZ))) return;
         List<UUID> mine = GARRISON.computeIfAbsent(s.spot, k -> new ArrayList<>());
+        // After a restart the list is empty but the mobs are not: take back the tagged ones standing here.
+        if (fresh && s.stamped && level.hasChunkAt(new BlockPos(s.flagX, s.flagY, s.flagZ))) {
+            for (Mob m : tagged(level, new BlockPos(s.flagX, s.flagY, s.flagZ))) mine.add(m.getUUID());
+        }
         mine.removeIf(id -> {
             Entity e = level.getEntity(id);
             return e == null || !e.isAlive();
@@ -417,6 +425,12 @@ public final class SeasonWorld {
         mob.setPersistenceRequired();
         if (mob instanceof PathfinderMob p) p.setHomeTo(flag, 12);
         mine.add(mob.getUUID());
+    }
+
+    /** Garrison mobs within reach of a flag. */
+    private static List<Mob> tagged(ServerLevel level, BlockPos flag) {
+        AABB box = new AABB(flag.getX() - 24, level.getMinY(), flag.getZ() - 24, flag.getX() + 24, level.getMaxY(), flag.getZ() + 24);
+        return level.getEntitiesOfClass(Mob.class, box, m -> m.entityTags().contains(TAG));
     }
 
     /** One small find at the flag for a neutral cap: arrows, bread and a little iron. */

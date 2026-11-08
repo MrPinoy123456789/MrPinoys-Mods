@@ -74,6 +74,9 @@ public final class SeasonBook {
         public long spot;
         public charter.id.CoreId core;
         public charter.npc.NpcBook.Snapshot snapshot;
+        public int flagX;
+        public int flagY;
+        public int flagZ;
     }
 
     /** A player's Discord alerts for horns on their kingdom: opt in, quiet hours (UTC, -1 for none), and the last one sent. */
@@ -103,7 +106,7 @@ public final class SeasonBook {
         public Set<PlayerId> early = new LinkedHashSet<>();
     }
 
-    /** The day's tally for one kingdom: milliseconds held and Marks still owed below one Mark. */
+    /** The day's tally for one kingdom: milliseconds held, and Marks accrued but not yet paid. */
     public static final class Day {
         public long heldMillis;
         public double coinDebt;

@@ -257,9 +257,13 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   plot, at most 30 a day, and only if the loser held it an hour and was not swapped with in 6 hours. The season
   (`seasonDays`, 28) pays the top three Renown 1000/500/250, coin 5000/2500/1000 Sovereigns, and Valor 100/50/25 to
   members with 3 counted caps.
-- **Valor and Renown** run as console commands: `seasonValorCommand` (`chartercurrency earn {player} outpost_cap
-  {amount}`) and `seasonRenownCommand`. Add an `outpost_cap` source to the live `earn.json` with base 0, perLevel 1 and
-  a Renown multiplier of 0 before the first season.
+- **Valor and Renown** run as console commands, logged, with a warning when one does not succeed:
+  `seasonValorCommand` (`chartercurrency earn {player} {source} {amount}`) and `seasonRenownCommand`
+  (`chartercurrency renown add "{kingdom}" {amount}`). Before the first season, add these earn sources to the live
+  `earn.json`, each with base 0, perLevel 1 and a Renown multiplier of 0, and no caps that would cut a prize:
+  `outpost_cap`, `season_place_1`, `season_place_2` and `season_place_3`.
+- **Coin is paid in one credit per hour held** (and what is left at a capture, the count and the season's end), so a
+  treasury's ledger is not flooded.
 - **Players.** `/charter season`: the table and your kingdom's outposts. `/charter season alerts on|off` and
   `/charter season quiet <from> <to>|off` (UTC hours) for horn DMs, at most one each half hour.
 - **While a season runs** kingdoms cannot plant outposts or declare war on one.

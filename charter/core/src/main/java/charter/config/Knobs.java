@@ -571,9 +571,12 @@ public final class Knobs {
     public int[] seasonMemberValor = {100, 50, 25};
     /** Counted caps a member needs in the season to share the member Valor. */
     public int seasonMemberMinCaps = 3;
-    /** Console commands that pay Valor and Renown (Charter Currency). {player}, {kingdom} and {amount} are filled in. */
-    public String seasonValorCommand = "chartercurrency earn {player} outpost_cap {amount}";
-    public String seasonRenownCommand = "chartercurrency renown add {kingdom} {amount}";
+    /**
+     * Console commands that pay Valor and Renown (Charter Currency). {player}, {kingdom}, {amount} and {source} are filled
+     * in; {source} is outpost_cap for a cap and season_place_1 to 3 for the season prizes, each an earn source in earn.json.
+     */
+    public String seasonValorCommand = "chartercurrency earn {player} {source} {amount}";
+    public String seasonRenownCommand = "chartercurrency renown add \"{kingdom}\" {amount}";
 
     /** Dimensions of this namespace are never a teleport's start or end, even when listed: Pocket Dungeons runs must be left its own way. */
     public static final String NO_TELEPORT_NAMESPACE = "pocketdungeons:";

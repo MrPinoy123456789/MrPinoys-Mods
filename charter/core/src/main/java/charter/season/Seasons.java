@@ -50,6 +50,9 @@ public final class Seasons {
     public static final String PRIZE_REASON = "season_prize";
 
     public static final String WILDS_NAME = "The Wilds";
+    /** Charter Currency earn sources the Valor goes through: one for caps, one per season place. */
+    public static final String VALOR_CAP_SOURCE = "outpost_cap";
+    public static final String VALOR_PLACE_SOURCE = "season_place_";
 
     private Seasons() {
     }
@@ -292,6 +295,9 @@ public final class Seasons {
                 r.dimension = state.season.spot(s.spot).map(p -> p.chunk.dimension()).orElse("minecraft:overworld");
                 r.spot = s.spot;
                 r.core = s.core;
+                r.flagX = s.flagX;
+                r.flagY = s.flagY;
+                r.flagZ = s.flagZ;
                 r.snapshot = s.snapshot;
                 state.season.restores.add(r);
             }
@@ -350,17 +356,31 @@ public final class Seasons {
         return events;
     }
 
-    /** The holder earns the time: hours for the day's places, and coin into the treasury by the minute. */
+    /**
+     * The holder earns the time: hours for the day's places, and coin by the minute. The coin is paid in one credit for
+     * each full hour accrued (and the rest on {@link #payOut}), so the treasury's ledger and the saves are not flooded.
+     */
     private static void hold(CharterState state, Knobs knobs, OrgId holder, long dt) {
         SeasonBook.Day day = state.season.today.computeIfAbsent(holder, k -> new SeasonBook.Day());
         day.heldMillis += dt;
-        double marks = dt * (knobs.outpostHourlySovereigns * 64.0) / Durations.HOUR + day.coinDebt;
-        long whole = (long) Math.floor(marks);
-        day.coinDebt = marks - whole;
-        if (whole > 0 && !(state.payment instanceof charter.api.NoPayment)) {
-            state.payment.credit(holder.toString(), whole, HOLD_REASON);
-            state.season.touched();
-        }
+        day.coinDebt += dt * (knobs.outpostHourlySovereigns * 64.0) / Durations.HOUR;
+        if (day.coinDebt >= knobs.outpostHourlySovereigns * 64.0 && knobs.outpostHourlySovereigns > 0) payOut(state, holder);
+    }
+
+    /** Pays a kingdom the whole Marks its outposts have accrued and not yet been paid. */
+    static void payOut(CharterState state, OrgId kingdom) {
+        SeasonBook.Day day = state.season.today.get(kingdom);
+        if (day == null) return;
+        long whole = (long) Math.floor(day.coinDebt + 1e-9);
+        if (whole <= 0) return;
+        day.coinDebt = Math.max(0, day.coinDebt - whole);
+        if (state.payment instanceof charter.api.NoPayment) return;
+        state.payment.credit(kingdom.toString(), whole, HOLD_REASON);
+        state.season.touched();
+    }
+
+    private static void payAll(CharterState state) {
+        for (OrgId k : List.copyOf(state.season.today.keySet())) payOut(state, k);
     }
 
     // ---- the cap ----
@@ -449,6 +469,7 @@ public final class Seasons {
         boolean crate = t.from == null && !s.crateGiven;
         if (crate) s.crateGiven = true;
         s.captures.add(new SeasonBook.Capture(t.by, t.from, now));
+        if (t.from != null) payOut(state, t.from);
         s.holder = t.by;
         s.holderSince = now;
         s.turn = null;
@@ -471,7 +492,7 @@ public final class Seasons {
                 int pay = Math.min(base, room);
                 if (pay <= 0) continue;
                 book.valorToday.merge(p, pay, Integer::sum);
-                book.rewards.valor(p, pay, "outpost_cap");
+                book.rewards.valor(p, pay, VALOR_CAP_SOURCE);
                 events.add(new SeasonEvents.CapValorPaid(now, p, t.by, pay));
             }
         }
@@ -541,6 +562,7 @@ public final class Seasons {
     public static List<HistoryEvent> count(CharterState state, Knobs knobs, long now, Random rng) {
         SeasonBook book = state.season;
         List<HistoryEvent> events = new ArrayList<>();
+        payAll(state);
         List<Map.Entry<OrgId, SeasonBook.Day>> days = new ArrayList<>(book.today.entrySet());
         days.removeIf(e -> e.getValue().heldMillis <= 0);
         days.sort(Comparator.comparingLong(e -> -e.getValue().heldMillis));
@@ -597,6 +619,7 @@ public final class Seasons {
     public static List<HistoryEvent> end(CharterState state, Knobs knobs, long now) {
         SeasonBook book = state.season;
         List<HistoryEvent> events = new ArrayList<>();
+        payAll(state);
         events.addAll(closeAll(state, knobs, now));
         events.addAll(clearStanding(state, knobs, now));
         List<OrgId> ranked = ranked(state, new ArrayList<>(book.table.keySet()));
@@ -612,7 +635,7 @@ public final class Seasons {
                 for (Map.Entry<PlayerId, Integer> e : book.playerCaps.entrySet()) {
                     if (e.getValue() < knobs.seasonMemberMinCaps) continue;
                     if (!k.equals(sideOf(state, e.getKey()))) continue;
-                    book.rewards.valor(e.getKey(), valor, "season_place_" + (place + 1));
+                    book.rewards.valor(e.getKey(), valor, VALOR_PLACE_SOURCE + (place + 1));
                 }
             }
         }
