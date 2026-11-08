@@ -7,6 +7,7 @@ import chartercurrency.core.ShopCatalog;
 import chartercurrency.core.ShopEntry;
 import chartercurrency.dialog.DialogKit;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.dialog.ActionButton;
@@ -465,6 +466,15 @@ public final class ShopDialogs {
             CharterCurrencyMod.LOG.warn("Dialog action {} arrived before the shop was wired", path);
             return true;
         }
+        // A dialog button is only a packet, and any client can send any packet with any
+        // payload. The editor screen is shown only to an admin, but that proves nothing
+        // about who sent the click, so every editor action asks again here.
+        if (isEditorAction(path) && !mayEdit(player)) {
+            CharterCurrencyMod.LOG.warn("{} sent shop editor action {} without permission; ignored",
+                    player.getName().getString(), path);
+            player.sendSystemMessage(Messages.bad("Only an admin can edit the shop."));
+            return true;
+        }
         switch (path) {
             case BUY -> handleBuy(player, tag);
             case BUY_CANCEL -> reopenCategory(player, tag);
@@ -478,6 +488,21 @@ public final class ShopDialogs {
             }
         }
         return true;
+    }
+
+    static boolean isEditorAction(String path) {
+        return EDIT_SAVE.equals(path) || EDIT_DELETE_ASK.equals(path)
+                || EDIT_DELETE.equals(path) || EDIT_REOPEN.equals(path);
+    }
+
+    /** The permission {@code /chartercurrency shop edit} requires, asked of the player who clicked. */
+    static boolean mayEdit(ServerPlayer player) {
+        return Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(player.createCommandSourceStack());
+    }
+
+    /** The live catalog, for gametests. */
+    static ShopCatalog catalogForTests() {
+        return catalog;
     }
 
     // ---- shared ---------------------------------------------------------------------
