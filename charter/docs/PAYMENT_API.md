@@ -47,7 +47,7 @@ provider says "kingdom" (Renown, Mint tax) it means the top level organization t
 | `guild_refund` | a contract ends or is cancelled | credit the kingdom what nobody earned, less any cancel fee |
 
 `Withdraw` does not call the port. Charter checks the spend right and the balance, records the withdrawal, then asks the
-provider to pay out with its own console route (`chartercurrency treasury give|pay <orgId> <player> <marks>`, the id
+provider to pay out with its own console route (`chartercurrency treasury give|pay <orgId> <player> <marks> marks`, the id
 quoted), which takes the Marks out of the treasury itself. With no provider a withdrawal is refused.
 
 Founding a kingdom with the Charter book's Nexus (`FoundKeep`) is unchanged: the founder gives up `keepPriceDiamonds` (64)

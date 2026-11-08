@@ -50,9 +50,9 @@ public final class CoinTest {
                             && leader.contains("balance / Coin.MARKS_PER_SOVEREIGN"));
             check("typed coin: the book's take buttons are whole Sovereigns",
                     leader.contains("PRESETS = {Coin.marks(1), Coin.marks(10), Coin.marks(64)}"));
-            check("typed coin: Charter still pays out through the operator commands in Marks",
+            check("typed coin: Charter's payouts name Marks, since the operator commands read Sovereigns",
                     Files.readString(base.resolve("fabric/src/main/java/charter/mc/Treasury.java"))
-                            .contains("String tail = \" \\\"\" + org + \"\\\" \" + playerName + \" \" + marks;"));
+                            .contains("+ playerName + \" \" + marks + \" marks\";"));
         } catch (IOException e) {
             check("typed coin: the sources are readable: " + e, false);
         }

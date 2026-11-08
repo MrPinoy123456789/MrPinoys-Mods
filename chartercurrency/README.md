@@ -49,8 +49,12 @@ that names Marks or Crowns.
 A bare number is whole Gold Sovereigns (`CoinInput`, owner 2026-11-04): `/pay Bob 5`
 pays 5 Sovereigns. A coin word still names its coin: `/pay Bob 3 marks` pays 3 Marks.
 The same holds for `/treasury deposit|withdraw` and Charter's `/charter vault withdraw`
-and book. The operator commands other mods script (`/chartercurrency set|add|remove`,
-`/chartercurrency treasury add|remove|pay|give`) stay in Marks.
+and book. Since 2026-11-07 the operator commands read the same way
+(`/chartercurrency set|add|remove <player> <amount> coin`, `/chartercurrency treasury
+add|remove|pay|give`): a bare number is whole Sovereigns, and a script that means Marks
+says so, as Charter's payouts do (`... 3200 marks`). `/chartercurrency fine <player>
+<Sovereigns> [kingdom]` takes whole Sovereigns from the bank, all or nothing, into the
+kingdom's treasury, or destroys them when no kingdom is named.
 
 Denomination words: `mark marks copper`, `crown crowns iron`, `sovereign sovereigns
 gold sov`, `coin coins` (the currency: read as Sovereigns).

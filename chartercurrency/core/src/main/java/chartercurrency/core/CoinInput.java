@@ -8,9 +8,10 @@ package chartercurrency.core;
  * word {@code coin} names the currency, not a coin, so it reads as a bare number.
  *
  * <p>Player commands use this: {@code /bank}, {@code /withdraw}, {@code /pay} and
- * {@code /treasury deposit|withdraw}. The operator commands other mods script
+ * {@code /treasury deposit|withdraw}. Since 2026-11-07 the operator commands do too
  * ({@code /chartercurrency set|add|remove}, {@code /chartercurrency treasury
- * add|remove|pay|give}) stay in Marks, so nothing that calls them changes.
+ * add|remove|pay|give}, {@code fine}); a script that means Marks names them, as Charter's
+ * payouts do.
  */
 public final class CoinInput {
 
