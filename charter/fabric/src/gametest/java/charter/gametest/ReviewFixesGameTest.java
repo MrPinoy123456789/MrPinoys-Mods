@@ -190,4 +190,51 @@ public final class ReviewFixesGameTest {
             helper.succeed();
         }
     }
+
+    private static boolean pulled(LandKit kit, ServerPlayer angler, net.minecraft.world.entity.Entity caught) throws Exception {
+        var hook = new net.minecraft.world.entity.projectile.FishingHook(angler, kit.level, 0, 0);
+        hook.snapTo(caught.getX(), caught.getY() + 1, caught.getZ());
+        caught.setDeltaMovement(Vec3.ZERO);
+        var pull = net.minecraft.world.entity.projectile.FishingHook.class.getDeclaredMethod("pullEntity", net.minecraft.world.entity.Entity.class);
+        pull.setAccessible(true);
+        pull.invoke(hook, caught);
+        hook.discard();
+        return caught.getDeltaMovement().lengthSqr() > 0;
+    }
+
+    /** H10: a stranger's fishing rod dragged a kingdom's villagers out, and a boat could be dropped in its land. */
+    @GameTest(maxTicks = 100)
+    public void aRodAndABoatCannotTakeAKingdomsVillager(GameTestHelper helper) throws Exception {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Rod");
+            kit.keep(lord);
+            ServerPlayer stranger = kit.outsider();
+            stranger.snapTo(kit.border - 1.5, kit.y, kit.zc + 0.5, -90, 28.4F);
+            var theirs = net.minecraft.world.entity.EntityTypes.VILLAGER.create(kit.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            var wild = net.minecraft.world.entity.EntityTypes.VILLAGER.create(kit.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            theirs.snapTo(kit.border + 3.5, kit.y, kit.zc + 0.5);
+            wild.snapTo(kit.border - 6.5, kit.y, kit.zc + 0.5);
+            kit.level.addFreshEntity(theirs);
+            kit.level.addFreshEntity(wild);
+            try {
+                helper.assertTrue(Protection.claimed(kit.level, theirs.blockPosition()), "The test's villager is not in the keep");
+                helper.assertTrue(!pulled(kit, stranger, theirs), "A stranger's rod pulled a kingdom's villager");
+                helper.assertTrue(pulled(kit, stranger, wild), "A rod no longer pulls a villager in the wild");
+                helper.assertTrue(pulled(kit, lord, theirs), "The Lord's rod could not pull their own villager");
+
+                // A boat aimed at the keep's floor from the wild.
+                BlockHitResult aim = clip(kit, stranger, ClipContext.Fluid.ANY);
+                helper.assertTrue(Protection.claimed(kit.level, aim.getBlockPos()), "The stranger does not aim into the keep: " + aim.getBlockPos());
+                helper.assertTrue(useItem(kit, stranger, new ItemStack(Items.OAK_BOAT)) == InteractionResult.FAIL,
+                        "A stranger set a boat down in the keep");
+                stranger.snapTo(kit.border - 1.5, kit.y, kit.zc + 0.5, 90, 45F);
+                helper.assertTrue(useItem(kit, stranger, new ItemStack(Items.OAK_BOAT)) == InteractionResult.PASS,
+                        "A stranger could not set a boat down in the wild");
+            } finally {
+                theirs.discard();
+                wild.discard();
+            }
+            helper.succeed();
+        }
+    }
 }

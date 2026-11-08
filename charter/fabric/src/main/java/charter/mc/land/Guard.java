@@ -173,11 +173,14 @@ public final class Guard {
         return Protection.mayAct(player, level, partner, Guests.Right.CONTAINERS);
     }
 
-    /** Items that change the world where the player aims: buckets, flint and steel, fire charges, spawn eggs. */
+    /**
+     * Items that change the world where the player aims: buckets, flint and steel, fire charges, spawn eggs, and boats,
+     * which a stranger could drop in a villager's path in a kingdom and row it out (review 2026-11-08, H10).
+     */
     private static boolean aimsAtTheGround(ItemStack stack) {
         var item = stack.getItem();
         return item instanceof BucketItem || item instanceof FlintAndSteelItem || item instanceof FireChargeItem
-                || item instanceof SpawnEggItem;
+                || item instanceof SpawnEggItem || item instanceof net.minecraft.world.item.BoatItem;
     }
 
     /**

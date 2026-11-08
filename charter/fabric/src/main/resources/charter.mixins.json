@@ -17,6 +17,7 @@
     "DispenserBlockMixin",
     "HopperBlockEntityMixin",
     "ChestBlockMixin",
+    "FishingHookMixin",
     "VehicleEntityMixin",
     "FarmlandBlockMixin",
     "CommandsMixin",
