@@ -267,8 +267,22 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
 - **Players.** `/charter season`: the table and your kingdom's outposts. `/charter season alerts on|off` and
   `/charter season quiet <from> <to>|off` (UTC hours) for horn DMs, at most one each half hour.
 - **While a season runs** kingdoms cannot plant outposts or declare war on one.
-- **Not built yet:** outpost contracts for mercenaries (they cannot cap until then), the War Table at spawn, the season
-  title and banner at spawn, `/outpost` travel to held outposts, and blocking portals into a plot.
+- **Outpost contracts** (Mercenary Guild, built on `feature/outpost-season-finish`). While a season runs the Guild board
+  offers "The outposts (no war)" as a contract choice; the money rules are a war contract's (spend right or a vote, all
+  of it in escrow). A mercenary who signs is on that kingdom's side for outposts: they cap, stand in the turn, pass the
+  gate, may blow the horn (the stake from their own wallet) and use `/outpost`. Each counted cap they stood in the plot
+  for pays `guildOutpostCapSharePercent` (25) percent of their share, within the share and the daily limit; an uncounted
+  cap pays nothing. They also get cap Valor like a member, but never the season's member prize. The contract closes and
+  refunds the rest when its term runs out or the season ends.
+- **Champion title.** When a season ends, the winner's members at that moment show "Champion" in gold after the kingdom
+  tag ("[Faeloria] Champion Queen Heather"), until the next season ends. It is per player: someone who joins later, or
+  leaves, does not carry it. A season nobody wins takes it away.
+- **Champion banner.** `/charter admin season banner here` sets the spot (the block you stand in; pick protected ground at
+  spawn); `banner clear` takes it down. The winner's banner, in its own patterns, stands there until the next season
+  ends. Nothing stands until a season has a winner.
+- **`/outpost` in a season** goes to the flag of an outpost your side holds, never a neutral one, and costs no food. One
+  under a horn against your kingdom comes first, so the defenders' click goes where the fight is.
+- **Not built yet:** the War Table at spawn and blocking portals into a plot.
 
 ## Mercenary raids (2026-11-07, off by default)
 
