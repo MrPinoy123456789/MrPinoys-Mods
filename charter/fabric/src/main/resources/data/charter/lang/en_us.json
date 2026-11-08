@@ -1714,5 +1714,16 @@
   "admin.season.spot.none": "No spots yet. Stand where an outpost should go and use spot add <name>.",
   "admin.season.status": "Season running: {running}. Spots: {spots}. Standing: {standing}. Next count: {count}.",
   "admin.season.standing.line": "{name} at {x}, {z}: {holder}{state}",
-  "admin.help.season": "season start | end | status | spot add <name> | spot remove <id> | spot list: the outpost season"
+  "admin.help.season": "season start | end | status | spot add <name> | spot remove <id> | spot list | table set [scale] | table clear: the outpost season",
+  "admin.season.table.set": "War Table built here: {side} by {side}, 1 block for {scale}. Middle at {x}, {y}, {z}.",
+  "admin.season.table.cleared": "War Table taken down. The ground is back.",
+  "admin.season.table.none": "No War Table. Stand where it goes and use season table set.",
+  "admin.season.table.no_spots": "No spots to map. Add spots first.",
+  "admin.season.table.too_big": "At 1 block for {scale} the table is too big. Try {fits}, or leave the scale out.",
+  "admin.season.table.status": "War Table at {x}, {y}, {z}: {side} by {side}, 1 block for {scale}, {banners} banners.",
+  "season.table.refused": "That's the War Table. Hands off the map.",
+  "season.table.sign.1": "WAR TABLE",
+  "season.table.sign.2": "Each banner: an",
+  "season.table.sign.3": "outpost held",
+  "season.table.sign.4": "\"It's a trap!\""
 }

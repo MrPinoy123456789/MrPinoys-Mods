@@ -43,6 +43,7 @@ public final class Hazards {
         List<BlockPos> kept = new ArrayList<>(positions.size());
         for (BlockPos pos : positions) {
             if (Protection.fixtureAt(level, pos) != null) continue;
+            if (charter.mc.season.WarTable.covers(level, pos)) continue;
             if (claimsSafe && Protection.claimed(level, pos)) continue;
             if (SpawnRules.sparesFromExplosion(level, pos, owner)) continue;
             if (Protection.guarded(level, pos) && !(owner != null && Protection.mayAct(owner, level, pos))) continue;
@@ -63,6 +64,7 @@ public final class Hazards {
         if (extending && SpawnRules.crossesBorder(level, piston, piston.relative(facing))) return false;
         for (BlockPos pos : touched) {
             if (Protection.fixtureAt(level, pos) != null) return false;
+            if (charter.mc.season.WarTable.covers(level, pos)) return false;
             if (Protection.crossesIntoGuarded(level, piston, pos)) return false;
         }
         return true;

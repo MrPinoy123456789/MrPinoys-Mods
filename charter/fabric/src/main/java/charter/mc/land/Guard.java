@@ -44,6 +44,11 @@ public final class Guard {
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> mayBreak(level, player, pos));
         AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
             if (!(player instanceof ServerPlayer) || !CharterServer.running()) return InteractionResult.PASS;
+            // The War Table: nobody breaks it, operators included (they clear it with the command).
+            if (charter.mc.season.WarTable.covers(level, pos)) {
+                warTableRefused((ServerPlayer) player);
+                return InteractionResult.FAIL;
+            }
             // The nexus and a finished banner have their own refusal in the break event.
             if (Protection.fixtureAt(level, pos) != null) return InteractionResult.PASS;
             if (charter.mc.raid.RaidWorld.mayBreak(player, level, pos)) return InteractionResult.PASS;
@@ -65,6 +70,12 @@ public final class Guard {
             InteractionResult raid = charter.mc.raid.RaidWorld.useBlock((ServerPlayer) player, level, hand, hit);
             if (raid != null) return raid;
             BlockPos pos = hit.getBlockPos();
+            // Nothing is placed on or poured into the War Table, by anyone.
+            if (!player.getItemInHand(hand).isEmpty() && (charter.mc.season.WarTable.covers(level, pos)
+                    || charter.mc.season.WarTable.covers(level, pos.relative(hit.getDirection())))) {
+                warTableRefused((ServerPlayer) player);
+                return InteractionResult.FAIL;
+            }
             if (hand == net.minecraft.world.InteractionHand.MAIN_HAND) Placement.inspectBanner((ServerPlayer) player, level, pos);
             // In the spawn, doors, buttons and the other allowlisted blocks work for everyone; nothing else does.
             InteractionResult spawn = SpawnRules.useBlockVerdict(player, level, hand, hit);
@@ -124,6 +135,10 @@ public final class Guard {
 
     private static boolean mayBreak(Level level, Player player, BlockPos pos) {
         if (!(player instanceof ServerPlayer sp) || !CharterServer.running()) return true;
+        if (charter.mc.season.WarTable.covers(level, pos)) {
+            warTableRefused(sp);
+            return false;
+        }
         Fixtures.Fixture fixture = Protection.fixtureAt(level, pos);
         if (fixture != null) return Placement.allowBreak(sp, level, pos, fixture);
         // A keep's lectern never breaks as a plain block: the Lord's mining lifts it as a bound item.
@@ -141,6 +156,11 @@ public final class Guard {
         if (Protection.mayAct(player, level, pos)) return true;
         Protection.deny(player, level, pos);
         return false;
+    }
+
+    private static void warTableRefused(ServerPlayer player) {
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(charter.mc.Text.get("season.table.refused"))
+                .withStyle(net.minecraft.ChatFormatting.RED), true);
     }
 
     /** Items that change the world where the player aims: buckets, flint and steel, fire charges, spawn eggs. */
