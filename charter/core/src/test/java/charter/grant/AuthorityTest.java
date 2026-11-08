@@ -130,6 +130,11 @@ public final class AuthorityTest {
         OrgId ashfall = f.found("Ashfall", Preset.LORDSHIP, KRIS, GIL);
         eq("grant: the Lord cannot give a spend limit above his own", GrantPower.TOO_WIDE.key(),
                 f.as(KRIS, new GrantPower(ashfall, Power.SPEND, new Holder.OfPlayer(GIL), GrantScope.spendUpTo(1_000), false, 0)).reasonKey());
+        check("grant: giving spend with no limit asked gives the Lord's own limit, not a refusal",
+                f.as(KRIS, new GrantPower(ashfall, Power.SPEND, new Holder.OfPlayer(GIL), GrantScope.ANY, false, 0)).done());
+        check("grant: and the member's limit is no wider than the Lord's", f.state.grants().stream()
+                .filter(g -> g.subject.equals(ashfall) && g.power == Power.SPEND && g.recipient.equals(new Holder.OfPlayer(GIL)))
+                .allMatch(g -> g.scope.limit() < 1_000));
         eq("grant: a member without the power cannot pass it on", Reason.NEEDS_VOTE.key(),
                 f.as(GIL, new GrantPower(ashfall, Power.ARREST, new Holder.OfPlayer(GIL), GrantScope.ANY, false, 0)).reasonKey());
         f.as(KRIS, new GrantPower(ashfall, Power.ARREST, new Holder.OfPlayer(GIL), GrantScope.ANY, false, 0));

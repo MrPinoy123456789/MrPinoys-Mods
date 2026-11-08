@@ -59,7 +59,8 @@ public record GrantPower(OrgId subject, Power granted, Holder recipient, GrantSc
         };
         if (!exists) return Outcome.refuse(NO_RECIPIENT);
         Authority authority = ctx.authority();
-        if (authority.kind() == Authority.Kind.GRANT && !scope.within(authority.via().scope)) {
+        // "Any" means as much as the giver may give: it is narrowed to their own limit in apply, never refused.
+        if (authority.kind() == Authority.Kind.GRANT && !scope.equals(GrantScope.ANY) && !scope.within(authority.via().scope)) {
             return Outcome.refuse(TOO_WIDE);
         }
         return Outcome.OK;
@@ -69,6 +70,9 @@ public record GrantPower(OrgId subject, Power granted, Holder recipient, GrantSc
     public List<HistoryEvent> apply(ActionContext ctx) {
         Authority authority = ctx.authority();
         boolean derived = authority.kind() == Authority.Kind.GRANT;
+        // A derived grant asked for "any" gets exactly the giver's own limit (owner report 2026-11-08: giving a member
+        // spend was refused with "You cannot give more than you were given").
+        GrantScope scope = derived && !this.scope.within(authority.via().scope) ? authority.via().scope : this.scope;
         Grant grant = new Grant(ctx.state.ids.grant(), subject, granted, recipient,
                 derived ? authority.via().recipient : new Holder.OfOrg(subject),
                 derived ? authority.via().id : null,
