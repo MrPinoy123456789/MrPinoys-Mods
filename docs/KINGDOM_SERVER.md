@@ -381,7 +381,9 @@ How the new traits work (Foundry, `config/foundry/race_traits.json`, built in de
   particles. It comes off when trading stops. Charter Currency's `/shop` is not discounted: its prices are flat per
   listing with no per player hook, and it does not know races. Humans no longer get Luck (Charter's default
   `racePassives` no longer lists `aurelia`; a server whose `charter.json` still lists it must remove that entry).
-- Fairy flight (`flight`, Fairies only): sneak in the air folds the wings: a glide ends with the speed it had, or a leap will not
+- Fairy flight (`flight`, Fairies only): holding sneak for half a second in the air folds the wings (a tap does nothing,
+  and a sneak held since the ground through the leap does not count; changed 2026-11-07 after players dropped out of
+  the sky from stray shift presses): a glide ends with the speed it had, or a leap will not
   open into one, and jump opens them again once it has been let go. Sneak and jump on the ground springs them about 7 blocks up and starts the glide
   at the top (`leap` 1.05, `leap_cooldown` 100 ticks). While gliding, jump beats the wings: the fall is cancelled, they
   lift (`beat_lift` 0.55) and are pushed the way they look (`beat_push` 0.3), never past 1.2 blocks a tick across the

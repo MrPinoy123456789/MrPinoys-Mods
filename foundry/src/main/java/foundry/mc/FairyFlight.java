@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
  * the ground (sneak and jump) that springs them up and starts the glide at the top, and a few wingbeats while gliding
  * (jump) that lift them and push them on. Like the double jump, each is the server telling the player's own client its
  * new motion, so it needs no client mod; it does not touch the glide itself ({@link Wings} and the LivingEntityGlide
- * mixin), except that sneak in the air folds the wings and ends it. Beats left show on the action bar after each beat.
+ * mixin), except that sneak held for half a second in the air folds the wings and ends it. Beats left show on the action bar after each beat.
  */
 public final class FairyFlight {
     private static final Map<UUID, WingFlight> STATE = new HashMap<>();
