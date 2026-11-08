@@ -54,7 +54,34 @@ public final class NewcomerShield {
             Identifier.fromNamespaceAndPath(CharterMod.MOD_ID, "newcomer_ribbon_owed"),
             b -> b.persistent(Codec.BOOL).copyOnDeath());
 
+    /** Set by an operator ({@code /charter admin shield}): shielded while the ribbon is carried, whatever the hours. */
+    private static final AttachmentType<Boolean> FORCED = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(CharterMod.MOD_ID, "newcomer_shield_forced"),
+            b -> b.persistent(Codec.BOOL).copyOnDeath());
+
     private NewcomerShield() {
+    }
+
+    /** Whether an operator gave this player the shield. */
+    public static boolean forced(ServerPlayer player) {
+        return Boolean.TRUE.equals(player.getAttached(FORCED));
+    }
+
+    /** An operator gives the shield: a ribbon, no time limit, until it is lost or taken back. */
+    public static void grant(ServerPlayer player) {
+        player.setAttached(FORCED, true);
+        setStage(player, Stage.GIVEN);
+        if (!carries(player) && !give(player)) player.setAttached(OWED, true);
+        tell(player, Text.get("shield.forced"), ChatFormatting.GREEN);
+    }
+
+    /** An operator takes the shield back: the ribbon goes and the world is Hard for them. */
+    public static void revoke(ServerPlayer player) {
+        player.removeAttached(FORCED);
+        player.removeAttached(OWED);
+        setStage(player, Stage.ENDED);
+        takeAll(player);
+        tell(player, Text.get("shield.taken"), ChatFormatting.GOLD);
     }
 
     static void register() {
@@ -89,6 +116,7 @@ public final class NewcomerShield {
 
     /** Whether this player is shielded right now. */
     public static boolean shielded(ServerPlayer player) {
+        if (forced(player)) return stage(player) == Stage.GIVEN;
         return newJoiner(player) && NewcomerShieldRule.shielded(knobs(), stage(player), playTicks(player));
     }
 
@@ -135,6 +163,15 @@ public final class NewcomerShield {
             else return;
         }
         Stage stage = stage(player);
+        if (forced(player)) {
+            // Given by an operator: no hours, no cutoff. Only losing the ribbon ends it.
+            if (stage == Stage.GIVEN && !carries(player)) {
+                player.removeAttached(FORCED);
+                setStage(player, Stage.ENDED);
+                tell(player, Text.get("shield.lost"), ChatFormatting.GOLD);
+            }
+            return;
+        }
         if (!newJoiner(player)) {
             // On the server before the shield went live: full Hard. A ribbon already handed out goes back, with one line.
             if (stage == Stage.ENDED) return;

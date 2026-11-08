@@ -1739,5 +1739,9 @@
   "shield.given": "Keep this ribbon. Mobs go easy on you for your first {hours} hours.",
   "shield.expired": "Your ribbon frays. The world plays fair now: Hard.",
   "shield.lost": "Your ribbon is gone. The world plays fair now: Hard.",
+  "shield.forced": "An admin gave you a Greenhorn's Ribbon. Mobs go easy on you while you carry it.",
+  "shield.taken": "Your ribbon was taken back. Hard it is.",
+  "shield.cmd.given": "{player} has the newcomer shield until the ribbon is lost or taken.",
+  "shield.cmd.taken": "{player} no longer has the newcomer shield.",
   "shield.not_new": "The ribbon is for brand new players. You're no rookie: Hard it is."
 }

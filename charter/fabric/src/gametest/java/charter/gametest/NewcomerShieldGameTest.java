@@ -324,4 +324,24 @@ public final class NewcomerShieldGameTest {
             helper.succeed();
         }
     }
+
+    /** An admin can give anyone the shield, whatever their hours or first join, and take it back. */
+    @GameTest(maxTicks = 40)
+    public void anAdminCanGiveAndTakeTheShield(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            onHard(kit, () -> {
+                ServerPlayer vet = veteran(kit);
+                charter.mc.NewcomerShield.check(vet);
+                helper.assertTrue(!charter.mc.NewcomerShield.shielded(vet), "A veteran was shielded before the admin gave it");
+                charter.mc.NewcomerShield.grant(vet);
+                charter.mc.NewcomerShield.check(vet);
+                helper.assertTrue(charter.mc.NewcomerShield.shielded(vet), "The admin's shield did not hold past the hours");
+                helper.assertTrue(charter.mc.NewcomerShield.carries(vet), "The admin's shield gave no ribbon");
+                charter.mc.NewcomerShield.revoke(vet);
+                helper.assertTrue(!charter.mc.NewcomerShield.shielded(vet), "Taking the shield back did not end it");
+                helper.assertTrue(!charter.mc.NewcomerShield.carries(vet), "Taking the shield back left the ribbon");
+            });
+            helper.succeed();
+        }
+    }
 }
