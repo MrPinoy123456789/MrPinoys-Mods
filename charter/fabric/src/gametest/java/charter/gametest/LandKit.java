@@ -80,6 +80,11 @@ final class LandKit implements AutoCloseable {
                 for (int dy = 0; dy < 6; dy++) level.setBlockAndUpdate(new BlockPos(x, y + dy, z), Blocks.AIR.defaultBlockState());
             }
         }
+        // Forcing a chunk loads its blocks, but its entity sections stay hidden for a few ticks. An entity added before
+        // then (a raid's dropped loot, a mob) is in the world yet invisible to getEntitiesOfClass on the same tick.
+        for (int cx = rx; cx <= rx + 4; cx++) {
+            for (int cz = rz - 1; cz <= rz + 1; cz++) level.waitForEntities(new net.minecraft.world.level.ChunkPos(cx, cz), 0);
+        }
     }
 
     BlockPos at(int x, int z) {
