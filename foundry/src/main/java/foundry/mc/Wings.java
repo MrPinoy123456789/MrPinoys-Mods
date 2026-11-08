@@ -67,7 +67,7 @@ public final class Wings {
             if (WINGED.contains(id) && player.isFallFlying() && !player.isInvisible() && now % 2 == 0) fairyDust(player);
             if (!WINGED.contains(id) || player.isFallFlying() || player.onGround() || player.isInWater()
                     || player.isPassenger() || player.getAbilities().flying) continue;
-            if (player.getLastClientInput().jump() && player.getDeltaMovement().y < 0 && !FairyFlight.folded(id)) player.startFallFlying();
+            if (player.getLastClientInput().jump() && player.getDeltaMovement().y < 0) player.startFallFlying();
         }
     }
 

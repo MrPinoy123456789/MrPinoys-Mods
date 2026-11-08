@@ -21,14 +21,12 @@ import net.minecraft.world.phys.Vec3;
  * the ground (sneak and jump) that springs them up and starts the glide at the top, and a few wingbeats while gliding
  * (jump) that lift them and push them on. Like the double jump, each is the server telling the player's own client its
  * new motion, so it needs no client mod; it does not touch the glide itself ({@link Wings} and the LivingEntityGlide
- * mixin), except that sneak held for half a second in the air folds the wings and ends it. Beats left show on the action bar after each beat.
+ * mixin). Sneak in the air does nothing; there is no folding. Beats left show on the action bar after each beat.
  */
 public final class FairyFlight {
     private static final Map<UUID, WingFlight> STATE = new HashMap<>();
     /** Players who leapt and should start gliding at the top of the leap. */
     private static final Set<UUID> RISING = new HashSet<>();
-    /** Players who folded their wings with jump still held, so {@link Wings} does not open them again until it is let go. */
-    private static final Set<UUID> FOLDED = new HashSet<>();
 
     private FairyFlight() {}
 
@@ -42,12 +40,10 @@ public final class FairyFlight {
             }
             WingFlight state = STATE.computeIfAbsent(player.getUUID(), id -> new WingFlight());
             var input = player.getLastClientInput();
-            if (!input.jump()) FOLDED.remove(player.getUUID());
             boolean onGround = player.onGround() && !player.isInWater();
             switch (state.tick(input.jump(), input.shift(), onGround, player.isFallFlying(), now, f)) {
                 case LEAP -> leap(player, f);
                 case BEAT -> beat(player, f, state.charges());
-                case FOLD -> fold(player);
                 case NONE -> { }
             }
             // glide from the top of the leap
@@ -91,34 +87,13 @@ public final class FairyFlight {
         player.sendSystemMessage(Component.literal("Wingbeats " + "●".repeat(left) + "○".repeat(Math.max(0, f.beats() - left))), true);
     }
 
-    /**
-     * Folds a Fairy's wings: a glide ends, or a leap will not open into one, and they fall with the speed they had. A sneak
-     * in the air with no wings open does nothing. Public so a test can drive it.
-     */
-    public static void fold(ServerPlayer player) {
-        boolean rising = RISING.remove(player.getUUID());
-        if (!rising && !player.isFallFlying()) return;
-        player.stopFallFlying();
-        if (player.getLastClientInput().jump()) FOLDED.add(player.getUUID());
-        player.sendSystemMessage(Component.literal("Wings folded"), true);
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PHANTOM_FLAP, SoundSource.PLAYERS,
-                0.5f, 1.0f);
-    }
-
-    /** True while a Fairy who folded their wings still holds jump, so holding it does not open them again. */
-    static boolean folded(UUID player) {
-        return FOLDED.contains(player);
-    }
-
     static void forget(UUID player) {
         STATE.remove(player);
         RISING.remove(player);
-        FOLDED.remove(player);
     }
 
     static void clear() {
         STATE.clear();
         RISING.clear();
-        FOLDED.clear();
     }
 }

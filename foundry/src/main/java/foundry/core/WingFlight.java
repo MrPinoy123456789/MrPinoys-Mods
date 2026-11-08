@@ -9,26 +9,17 @@ package foundry.core;
  *   <li>Wingbeats: while gliding, a fresh press of jump beats the wings: a lift and a little push forward. There are only
  *   a few; all come back after a moment on the ground, and one at a time, slowly, in the air. So a Fairy can climb out
  *   of a dive or over a hill, but cannot stay up for ever or keep pace with rockets.</li>
- *   <li>Folding: in the air, holding sneak for {@link #FOLD_HOLD} ticks folds the wings, so a Fairy can drop out of a
- *   glide. A tap does nothing, so a stray shift press never drops anyone, and a sneak held since the ground (the leap)
- *   does not count until it is let go and pressed again in the air. Featherlight
- *   spares them the landing.</li>
+ *   <li>No folding: sneak in the air does nothing (owner, 2026-11-08: folding dropped Bedrock players out of the sky).</li>
  * </ul>
  */
 public final class WingFlight {
     /** What to do this tick. */
-    public enum Act { NONE, LEAP, BEAT, FOLD }
+    public enum Act { NONE, LEAP, BEAT }
 
     /** Ticks on the ground before the wingbeats all come back. */
     static final int LANDED = 10;
 
-    /** Ticks sneak must be held, pressed in the air, before the wings fold: half a second. */
-    public static final int FOLD_HOLD = 10;
-
     private boolean held;
-    private boolean sneaking;
-    /** Ticks the current sneak has been held since it was pressed in the air; 0 when it was not pressed in the air. */
-    private int sneakTicks;
     private int charges = -1;
     private int grounded;
     private long leapReady = Long.MIN_VALUE;
@@ -42,11 +33,6 @@ public final class WingFlight {
         if (charges < 0) charges = f.beats();
         boolean pressed = jumpHeld && !held;
         held = jumpHeld;
-        if (!sneakHeld || onGround) sneakTicks = 0;
-        else if (!sneaking) sneakTicks = 1;
-        else if (sneakTicks > 0) sneakTicks++;
-        boolean folds = sneakTicks == FOLD_HOLD;
-        sneaking = sneakHeld;
         if (onGround) {
             if (++grounded >= LANDED) charges = f.beats();
             refillAt = Long.MIN_VALUE;
@@ -61,7 +47,6 @@ public final class WingFlight {
                 }
             }
         }
-        if (folds) return Act.FOLD;
         if (!pressed) return Act.NONE;
         if (onGround && sneakHeld && f.leap() > 0 && now >= leapReady) {
             leapReady = now + f.leapCooldown();
