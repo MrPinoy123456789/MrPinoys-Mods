@@ -75,6 +75,11 @@ public final class NpcGameTest {
                     level.setBlock(new BlockPos(x, FLOOR, z), Blocks.STONE.defaultBlockState(), 2);
                 }
             }
+            // The raise spawns its first wave on this tick. Until the forced chunks' entity sections are loaded the
+            // raiders are hidden, and on a busy machine they can still be hidden when a later stage counts them.
+            for (int x = cx - 1; x <= cx + 1; x++) {
+                for (int z = CHUNK_Z - 1; z <= CHUNK_Z + 1; z++) level.waitForEntities(new net.minecraft.world.level.ChunkPos(x, z), 0);
+            }
         }
 
         ChunkKey chunk() {
