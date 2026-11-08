@@ -204,7 +204,8 @@ public final class Teleports {
         Object found = destination(player, kind, false);
         if (found instanceof Refusal refusal) return refusal.text();
         Dest dest = (Dest) found;
-        if (kind == Kind.OUTPOST) takeFood(rt, dest.outpost());
+        // A season outpost has no store: no food, and no store made for a core that is not there.
+        if (kind == Kind.OUTPOST && dest.outpost() != null) takeFood(rt, dest.outpost());
         player.teleportTo(dest.level(), dest.x(), dest.y(), dest.z(), Set.of(), player.getYRot(), player.getXRot(), true);
         READY_AT.put(player.getUUID(), rt.clock.now() + rt.knobs.teleportCooldownSeconds * 1000L);
         boolean season = kind == Kind.OUTPOST && dest.outpost() == null;
