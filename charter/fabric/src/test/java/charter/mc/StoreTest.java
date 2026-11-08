@@ -75,6 +75,10 @@ final class StoreTest {
 
         check("store: break aways read back", back.pendingSecession(f.guard).isPresent() && back.groupLeaving(f.oakvale).orElseThrow().members().size() == 2);
         check("store: an open join request reads back", back.joinRequest(f.oakvale, f.eve).isPresent());
+        check("store: an execution wait and builder time read back",
+                back.player(f.dan).executedUntil == f.state.player(f.dan).executedUntil
+                        && back.player(f.dan).builderUntil == f.state.player(f.dan).builderUntil
+                        && back.player(f.dan).builderUntil > 0);
 
         // Spot checks on what matters most, so a broken comparator cannot hide a loss.
         Vote pending = back.votes().stream().filter(Vote::open).filter(v -> v.kind == Vote.Kind.MOTION).findFirst().orElseThrow();

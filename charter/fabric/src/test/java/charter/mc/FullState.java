@@ -152,6 +152,9 @@ final class FullState {
         state.player(dan).suspendedUntil = clock.now() + 7_200_000;
         state.player(dan).suspendedFrom = ironhold;
         state.player(dan).ledgerUntil = clock.now() + 3_600_000;
+        // An operator's execution wait and builder time, which a restart used to forget (review 2026-11-08, H2).
+        state.player(dan).executedUntil = clock.now() + 900_000;
+        state.player(dan).builderUntil = clock.now() + 14_400_000;
         // A council of two deciding together, with a vote among its seats still open (S1).
         admin(new charter.gov.actions.SetSeats(ironhold, lord.id, 3, Office.Deciding.TOGETHER));
         admin(new InviteMember(ironhold, dan));

@@ -183,6 +183,9 @@ public final class CoreBlocks {
             if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
             if (p.formerKingdom != null) o.add("formerKingdom", gson.toJsonTree(p.formerKingdom));
             if (p.honour > 0) o.addProperty("honour", p.honour);
+            // An operator's execution wait and builder time outlive a restart (review 2026-11-08, H2).
+            if (p.executedUntil > 0) o.addProperty("executedUntil", p.executedUntil);
+            if (p.builderUntil > 0) o.addProperty("builderUntil", p.builderUntil);
             players.add(o);
         }
         JsonObject root = new JsonObject();
@@ -207,6 +210,8 @@ public final class CoreBlocks {
             p.mercSince = num(o, "mercSince");
             p.formerKingdom = get(o, "formerKingdom", OrgId.class, gson);
             p.honour = num(o, "honour");
+            p.executedUntil = num(o, "executedUntil");
+            p.builderUntil = num(o, "builderUntil");
         }
     }
 

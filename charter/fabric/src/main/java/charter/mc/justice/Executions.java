@@ -43,6 +43,12 @@ public final class Executions {
     }
 
     private static final Map<UUID, Wait> WAITS = new HashMap<>();
+    /**
+     * Saved on the player (vanilla keeps entity tags in the player file) while a wait holds them in adventure. A wait
+     * that ends while the server is down leaves no Wait in memory, so this is how the next join knows to give the mode
+     * back (review 2026-11-08, H2).
+     */
+    public static final String HELD_TAG = "charter.execution_wait";
     /** Players the mod killed whose inventory must come back with them. */
     private static final Set<UUID> KEEP = new HashSet<>();
 
@@ -98,7 +104,14 @@ public final class Executions {
         long left = Justice.respawnDelayLeft(rt.state, rt.knobs, new PlayerId(player.getUUID()), rt.clock.now());
         Wait wait = WAITS.get(player.getUUID());
         if (left <= 0) {
-            if (wait != null) end(player, wait);
+            if (wait != null) {
+                end(player, wait);
+            } else if (player.entityTags().contains(HELD_TAG)) {
+                // The wait ran out while the server was down: the mode they had is forgotten, so the server's default.
+                player.removeTag(HELD_TAG);
+                if (player.gameMode() == GameType.ADVENTURE) player.setGameMode(CharterServer.server().getDefaultGameType());
+                player.sendSystemMessage(Component.literal(Text.get("execution.over")).withStyle(ChatFormatting.GREEN));
+            }
             return;
         }
         if (wait == null) {
@@ -108,10 +121,13 @@ public final class Executions {
             // A restart forgets the mode they had; adventure then means the server's own default.
             wait.prior = mode == GameType.ADVENTURE ? CharterServer.server().getDefaultGameType() : mode;
             WAITS.put(player.getUUID(), wait);
+            player.addTag(HELD_TAG);
             player.setGameMode(GameType.ADVENTURE);
             player.sendSystemMessage(Component.literal(Text.get("execution.wait", "time", charter.mc.cmd.Chat.duration(left)))
                     .withStyle(ChatFormatting.RED));
         }
+        // A respawn makes a new player object, which may not carry the tag over.
+        if (!player.entityTags().contains(HELD_TAG)) player.addTag(HELD_TAG);
         wait.total = Math.max(wait.total, left);
         wait.bar.setName(Component.literal(Text.get("execution.bar", "time", charter.mc.cmd.Chat.duration(left))));
         wait.bar.setProgress((float) Math.max(0, Math.min(1, (double) left / wait.total)));
@@ -126,6 +142,7 @@ public final class Executions {
     private static void end(ServerPlayer player, Wait wait) {
         WAITS.remove(player.getUUID());
         wait.bar.removeAllPlayers();
+        player.removeTag(HELD_TAG);
         player.removeEffect(MobEffects.SLOWNESS);
         player.removeEffect(MobEffects.BLINDNESS);
         if (player.gameMode() == GameType.ADVENTURE) player.setGameMode(wait.prior);

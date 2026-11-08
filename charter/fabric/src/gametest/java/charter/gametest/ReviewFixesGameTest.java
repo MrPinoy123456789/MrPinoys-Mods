@@ -1,5 +1,9 @@
 package charter.gametest;
 
+import charter.id.PlayerId;
+import charter.mc.CharterServer;
+import charter.mc.justice.BuilderTime;
+import charter.mc.justice.Executions;
 import charter.mc.land.Protection;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -13,6 +17,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -118,5 +123,46 @@ public final class ReviewFixesGameTest {
             for (BlockPos p : java.util.List.of(theirs, mine, a, b)) kit.level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
             helper.succeed();
         }
+    }
+
+    /** Vanilla's mock player always says creative; the player a respawn makes is a plain one whose mode can change. */
+    private static ServerPlayer real(GameTestHelper helper) {
+        ServerPlayer mock = helper.makeMockServerPlayerInLevel();
+        return helper.getLevel().getServer().getPlayerList().respawn(mock, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+    }
+
+    /**
+     * H2: a wait or builder time that ends while the server is down. The timers are saved (StoreTest); here the next
+     * join gives the mode back with no Wait in memory, the way it is after a restart.
+     */
+    @GameTest(maxTicks = 100)
+    public void aWaitThatEndedWhileDownGivesTheModeBack(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var rt = CharterServer.runtime();
+        ServerPlayer executed = real(helper);
+        executed.setGameMode(GameType.ADVENTURE);
+        helper.assertTrue(executed.gameMode() == GameType.ADVENTURE, "The test could not put a player in adventure: " + executed.gameMode());
+        executed.addTag(Executions.HELD_TAG);
+        Executions.enforce(executed);
+        helper.assertTrue(executed.gameMode() == server.getDefaultGameType(),
+                "A player whose wait ended while the server was down stayed in " + executed.gameMode());
+        helper.assertTrue(!executed.entityTags().contains(Executions.HELD_TAG), "The wait's mark stayed on the player");
+
+        // Someone in adventure for any other reason is left alone.
+        ServerPlayer visitor = real(helper);
+        visitor.setGameMode(GameType.ADVENTURE);
+        GameType before = visitor.gameMode();
+        Executions.enforce(visitor);
+        helper.assertTrue(visitor.gameMode() == before, "A player in " + before + " with no wait was changed to " + visitor.gameMode()
+                + "; tags " + visitor.entityTags());
+
+        // Builder time saved before a restart and over by the next join ends in survival.
+        ServerPlayer builder = real(helper);
+        builder.setGameMode(GameType.CREATIVE);
+        rt.state.player(new PlayerId(builder.getUUID())).builderUntil = rt.clock.now() - 1;
+        BuilderTime.enforce(builder);
+        helper.assertTrue(builder.gameMode() == GameType.SURVIVAL, "Builder time that ran out left the player in " + builder.gameMode());
+        helper.assertTrue(rt.state.player(new PlayerId(builder.getUUID())).builderUntil == 0, "Builder time that ran out was not cleared");
+        helper.succeed();
     }
 }
