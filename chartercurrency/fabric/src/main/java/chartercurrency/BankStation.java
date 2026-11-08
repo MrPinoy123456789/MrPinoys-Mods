@@ -424,9 +424,11 @@ final class BankStation {
             long marks = (long) count * top.value();
             if (!Banks.showsTreasuryTake(kingdoms, org, player.getUUID(), op, marks)) continue;
             // Charter's own door when Charter governs and recognises this spender; otherwise this mod's, which lets ops through.
-            String door = kingdoms.governsSpending() && kingdoms.maySpend(org, player.getUUID(), marks)
-                    ? "charter vault withdraw " + marks
-                    : "treasury withdraw " + count + " " + top.id();
+            // Charter's door is typed in whole Sovereigns, so it is sent the Sovereigns (review 2026-11-08, H1).
+            String door = Banks.treasuryTakeCommand(
+                    kingdoms.governsSpending() && kingdoms.maySpend(org, player.getUUID(), marks),
+                    count, top.id(), top.value());
+            if (door == null) continue;
             gui.setSlot(15 + n, new GuiElementBuilder(CoinStacks.icon(top))
                     .setCount(count)
                     .setName(Component.literal("Take " + top.describe(count) + " from the treasury").withStyle(ChatFormatting.YELLOW))

@@ -67,6 +67,23 @@ public final class Banks {
         return kingdoms.maySpend(kingdomId, player, marks);
     }
 
+    /** Marks in one Gold Sovereign, the unit Charter's {@code /charter vault withdraw} is typed in. */
+    public static final long MARKS_PER_SOVEREIGN = 64;
+
+    /**
+     * The command a treasury Take button runs for {@code count} of the coin {@code denominationId}, worth
+     * {@code denominationMarks} each. Charter's door ({@code charterDoor}) takes whole Sovereigns, so it is sent the
+     * Sovereigns, never the Marks; this mod's own door takes the count and the coin. Null when Charter's door is
+     * asked for an amount that is not whole Sovereigns, which no button may then offer.
+     */
+    public static String treasuryTakeCommand(boolean charterDoor, int count, String denominationId,
+                                             long denominationMarks) {
+        if (!charterDoor) return "treasury withdraw " + count + " " + denominationId;
+        long marks = (long) count * denominationMarks;
+        if (marks <= 0 || marks % MARKS_PER_SOVEREIGN != 0) return null;
+        return "charter vault withdraw " + (marks / MARKS_PER_SOVEREIGN);
+    }
+
     /** site key to kingdom id ("" for a Bank that belongs to no kingdom), in placing order. */
     private final Map<String, String> sites = new LinkedHashMap<>();
 

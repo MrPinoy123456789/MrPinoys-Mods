@@ -165,6 +165,17 @@ public final class EconomyTest {
                         && !Banks.showsTreasuryTake(lordOnly, null, STEVE, false, 64)
                         && !Banks.showsTreasuryTake(lordOnly, "org:red", null, false, 64)
                         && !Banks.showsTreasuryTake(null, "org:red", STEVE, false, 64));
+        // Review 2026-11-08, H1: Charter's /charter vault withdraw is typed in Sovereigns. "Take 1" sent the Marks (64),
+        // which Charter read as 64 Sovereigns.
+        check("menu: Take 1 Sovereign through Charter asks for 1 Sovereign, not 64",
+                "charter vault withdraw 1".equals(Banks.treasuryTakeCommand(true, 1, "gold", 64)));
+        check("menu: Take 100 Sovereigns through Charter asks for 100",
+                "charter vault withdraw 100".equals(Banks.treasuryTakeCommand(true, 100, "gold", 64)));
+        check("menu: this mod's own door still takes the count and the coin",
+                "treasury withdraw 10 gold".equals(Banks.treasuryTakeCommand(false, 10, "gold", 64)));
+        check("menu: no Charter button for an amount that is not whole Sovereigns",
+                Banks.treasuryTakeCommand(true, 3, "silver", 8) == null
+                        && "charter vault withdraw 1".equals(Banks.treasuryTakeCommand(true, 8, "silver", 8)));
         KingdomSource granted = new KingdomSource() {
             public java.util.Optional<String> kingdomOf(UUID player) { return red; }
             public java.util.Optional<UUID> lordOf(String id) { return java.util.Optional.of(STEVE); }
