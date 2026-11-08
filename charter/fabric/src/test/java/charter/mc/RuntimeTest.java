@@ -89,6 +89,7 @@ final class RuntimeTest {
         repairsLandInTheHistoryFile();
         tokensWorkOnceForTheirPlayer();
         durationsRead();
+        guestsAreToldAndTheSimEndsAPass();
     }
 
     static CharterRuntime open(Path dir, Knobs knobs, Clock clock, FakeMessenger messenger) {
@@ -152,6 +153,41 @@ final class RuntimeTest {
         check("runtime: history.jsonl names each event's type", history.contains("\"type\":\"OrgEvents.Founded\""));
         check("runtime: history.jsonl is not rewritten on restart", history.lines().count() == entries);
         back.close();
+    }
+
+    /** The guest hears when they are added, removed and when a pass runs out; the sim ends a timed pass on wall time. */
+    static void guestsAreToldAndTheSimEndsAPass() throws Exception {
+        Path dir = Files.createTempDirectory("charter-guests");
+        Clock.Manual clock = new Clock.Manual(1_800_000_000_000L);
+        FakeMessenger messenger = new FakeMessenger();
+        PlayerId lord = FullState.player(1), guest = FullState.player(2), away = FullState.player(3);
+        messenger.online.add(guest);
+        CharterRuntime rt = open(dir, new Knobs(), clock, messenger);
+        rt.state.touch(lord, "Lord", clock.now());
+        rt.state.touch(guest, "Gil", clock.now());
+        rt.state.touch(away, "Ava", clock.now());
+        rt.engine.run(new Actor.Player(lord), new Found(lord, "Oakvale", Preset.LORDSHIP));
+        OrgId oak = rt.state.orgNamed("Oakvale").orElseThrow().id;
+
+        check("guests: the Lord adds a guest", rt.engine.run(new Actor.Player(lord),
+                new charter.org.actions.AddGuest(oak, guest, charter.org.Guests.TRADER, Durations.days(1))).done());
+        check("guests: the guest hears it at once (" + messenger.sent + ")",
+                messenger.sent.contains("You're a Trader of Oakvale for a day: doors, chests."));
+        rt.engine.run(new Actor.Player(lord), new charter.org.actions.AddGuest(oak, away, charter.org.Guests.VISITOR, 0));
+        check("guests: an offline guest finds it in their mail",
+                rt.mail.peek(away).stream().anyMatch(m -> m.text().equals("You're a Visitor of Oakvale until removed: doors.")));
+
+        clock.advance(Durations.days(1) + 1);
+        rt.sim.step(1_000);
+        check("guests: the sim ended the day pass", rt.state.guests.pass(oak, guest).isEmpty());
+        check("guests: and told the guest", messenger.sent.contains("Your guest pass to Oakvale ran out."));
+        check("guests: the untimed pass stays", rt.state.guests.pass(oak, away).isPresent());
+
+        rt.engine.run(new Actor.Player(lord), new charter.org.actions.RemoveGuest(oak, away));
+        check("guests: a removed guest is told", rt.mail.peek(away).stream().anyMatch(m -> m.text().equals("Oakvale took back your guest pass.")));
+        check("guests: the motion reads in the player's words", rt.describe.action(
+                new charter.org.actions.AddGuest(oak, guest, charter.org.Guests.FRIEND, 0)).equals("let Gil in as a Friend"));
+        rt.close();
     }
 
     static void anAdminAddNamesTheOpToTheLeaders() throws Exception {

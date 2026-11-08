@@ -45,6 +45,18 @@ public final class Placement {
     private Placement() {
     }
 
+    /**
+     * Whether the player may set this block down here. A guest needs farming for a seed, sapling or crop and building
+     * for anything else; a hopper needs the right to chests as well, since it empties the chest above it.
+     */
+    static boolean mayPlace(net.minecraft.world.entity.player.Player player, Level level, BlockPos pos, ItemStack stack) {
+        if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem block)) return Protection.mayAct(player, level, pos);
+        var placed = block.getBlock().defaultBlockState();
+        if (!Protection.mayAct(player, level, pos, GuestActs.toPlace(placed))) return false;
+        return !placed.is(net.minecraft.world.level.block.Blocks.HOPPER)
+                || Protection.mayAct(player, level, pos, charter.org.Guests.Right.CONTAINERS);
+    }
+
     public static InteractionResult place(BlockPlaceContext ctx, Supplier<InteractionResult> original) {
         Level level = ctx.getLevel();
         if (level.isClientSide() || !CharterServer.running()) return original.get();
@@ -54,7 +66,7 @@ public final class Placement {
         if (player instanceof ServerPlayer lifter && NexusLift.isLiftedItem(ctx.getItemInHand())) return NexusLift.place(ctx, lifter, original);
         // So does a lifted keep lectern: only inside its own keep's core chunk.
         if (player instanceof ServerPlayer carrier && LecternLift.isLiftedItem(ctx.getItemInHand())) return LecternLift.place(ctx, carrier, original);
-        if (player != null && !Protection.mayAct(player, level, pos)) {
+        if (player != null && !mayPlace(player, level, pos, ctx.getItemInHand())) {
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
         }

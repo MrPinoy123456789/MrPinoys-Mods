@@ -194,6 +194,14 @@ public final class Notices {
                     tell(e.at(), Set.of(c.subject.player()), Text.get("notice.served"));
                 }
             });
+            // ---- guests: to the guest, who may be anywhere ----
+            case charter.org.GuestEvents.GuestAdded e -> tell(e.at(), Set.of(e.player()), Text.get("notice.guest_added",
+                    "role", e.name(), "org", describe.org(e.org()), "term", GuestText.term(e.durationMillis()),
+                    "rights", GuestText.rights(state.guests.role(e.org(), e.role()).map(charter.org.Guests.Role::rights).orElse(Set.of()))));
+            case charter.org.GuestEvents.GuestRemoved e -> tell(e.at(), Set.of(e.player()), Text.get("notice.guest_removed",
+                    "org", describe.org(e.org())));
+            case charter.org.GuestEvents.GuestExpired e -> tell(e.at(), Set.of(e.player()), Text.get("notice.guest_expired",
+                    "org", describe.org(e.org())));
             default -> {
             }
         }
