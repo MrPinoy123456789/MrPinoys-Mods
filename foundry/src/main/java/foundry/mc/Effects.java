@@ -150,6 +150,15 @@ public final class Effects {
         }
     }
 
+    /** A straight line of particles from one point to another, about three to a block, at most 48. */
+    static void line(ServerLevel level, ParticleOptions particle, Vec3 from, Vec3 to) {
+        int n = (int) Math.min(48, Math.max(2, from.distanceTo(to) * 3));
+        for (int i = 0; i <= n; i++) {
+            Vec3 p = from.lerp(to, (double) i / n);
+            send(level, particle, p.x, p.y, p.z);
+        }
+    }
+
     private static ParticleOptions particle(Step action) {
         String colour = action.param("colour", "");
         if (!colour.isEmpty()) {

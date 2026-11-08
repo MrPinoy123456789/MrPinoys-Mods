@@ -16,6 +16,11 @@ public enum Trigger {
      * struck ({@code target "hit"}); it runs only when there is a living attacker close enough to answer.
      */
     ON_PARRY("on_parry"),
+    /**
+     * A shield made from this item (a base item that blocks, such as minecraft:shield) blocked a hit while raised. The
+     * attacker is the entity struck ({@code target "hit"}); it runs only when there is a living attacker close enough.
+     */
+    ON_BLOCK("on_block"),
     /** Once a second while the item is worn in a worn slot (see worn_slots); it carries no hit and no cooldown of its own. */
     WHILE_WORN("while_worn");
 

@@ -42,6 +42,19 @@ final class FoundryItems {
         if (def.glint()) props.component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         if (def.tool() != null) props.component(DataComponents.TOOL, tool(def.tool()));
         if (def.enchantability() > 0) props.enchantable(def.enchantability());
+        // A shield base blocks for real: vanilla's own shield numbers (Items.SHIELD; components are not bound yet at
+        // registration, so they are built the same way), so a raised Foundry shield stops hits as the vanilla one does
+        // and its on_block mechanics answer the attacker (ShieldBlocks). It goes in the off hand on a shift click too.
+        if (base == net.minecraft.world.item.Items.SHIELD) {
+            props.equippableUnswappable(net.minecraft.world.entity.EquipmentSlot.OFFHAND)
+                    .delayedComponent(DataComponents.BLOCKS_ATTACKS, context -> new net.minecraft.world.item.component.BlocksAttacks(
+                            0.25f, 1.0f, List.of(new net.minecraft.world.item.component.BlocksAttacks.DamageReduction(90.0f, java.util.Optional.empty(), 0.0f, 1.0f)),
+                            new net.minecraft.world.item.component.BlocksAttacks.ItemDamageFunction(3.0f, 1.0f, 1.0f),
+                            java.util.Optional.of(context.getOrThrow(net.minecraft.tags.DamageTypeTags.BYPASSES_SHIELD)),
+                            java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BLOCK),
+                            java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK)))
+                    .component(DataComponents.BREAK_SOUND, net.minecraft.sounds.SoundEvents.SHIELD_BREAK);
+        }
         if (def.worn() && WornItems.trinkets()) TrinketsHook.equippable(props, def.wornSlots());
         if (def.glider()) {
             // Wings are an elytra: the same glider and chest slot components, so the server lets a client glide with them.

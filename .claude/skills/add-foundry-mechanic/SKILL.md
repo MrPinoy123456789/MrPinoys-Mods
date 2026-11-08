@@ -30,13 +30,18 @@ A working example: `foundry/examples/content/demo/items/crystal_sword.json`. The
 
 Triggers: `on_use` (right click), `on_hit_entity` (melee hit on a living entity), `on_swing` (left click, including
 at air; not a melee hit and not mining), `on_bolt_hit` (a bolt this item launched landed; needs a `tag`), `on_parry` (a `parry` this item opened stopped a
-hit; `target "hit"` is the attacker, and it only runs when a living attacker is within 16 blocks).
+hit; `target "hit"` is the attacker, and it only runs when a living attacker is within 16 blocks), `on_block` (a
+shield made from this item blocked a hit while raised; the base item must be `minecraft:shield`, which makes the item
+block for real with vanilla's shield numbers; `target "hit"` is the attacker, within 16 blocks, as for on_parry).
 
 Actions:
 - `play_sound`: `sound` (id), optional `volume` (0 to 10), `pitch` (0.5 to 2), `target`.
 - `apply_effect`: `effect` (id), `duration` (ticks, 20 per second), optional `amplifier`, `target`. With
   `"target": "area"` it needs `radius` (0.5 to 16) and affects players within that radius, the caster included, narrowed
-  by optional `require_permission` and `exclude_permission` (node ids such as `race:fairy`).
+  by optional `require_permission` and `exclude_permission` (node ids such as `race:fairy`). With `"mobs": true` the
+  area reaches every living thing within `radius` of the entity struck (of the caster when nothing was), never the
+  caster, as damage does. `"only_hurt": true` (any target) limits it to what this power already hurt in the same run:
+  put a `damage` step first, so land protection that refuses the damage refuses the effect too.
   `damage`, `knockback`, `apply_effect` and `dash_strike` also take `"exclude": [...]`, a closed list of `villagers`,
   `tamed`, `passive` (not a monster or a player) and `players`, skipped by every area selector. Give every area action
   `["villagers", "tamed"]` unless it should hurt them.
@@ -56,6 +61,14 @@ Actions:
   `exclude_permission`. Pushes the player along the ground the way they face for range / speed ticks (a push, not a
   teleport: walls stop it, mobs do not), and cuts every living thing passed once. Pair it
   with `min_charge_ticks` for a hold that can be let go early.
+- `ignite`: `seconds` (1 to 10), `target` `hit`, `area` (with `radius`) or `impact` (with `radius`). Sets living things
+  on fire; never a block, never the caster. It only burns what this power already hurt in the same run (a damage step
+  before it, or the blow of an on_hit_entity), so a protected player or a spared villager never burns.
+- `chain` (on_hit_entity and on_bolt_hit only): `jumps` (1 to 6), `amount` (0.5 to 20, the first jump), optional
+  `radius` (1 to 8, default 5), `falloff` (0.1 to 1, each jump's share of the one before, default 0.8), `colour`,
+  `ignite_seconds` and `ignite_chance`, the permission filters and `exclude`. Light that jumps from the entity struck
+  to the nearest living thing not yet struck, credited magic damage each time. No real lightning: it lights nothing
+  and charges no creeper. Damage the first target with its own `damage` step.
 - `parry` (on_use only): `window` (1 to 40 ticks), optional `refund` (0 to 1 of the recharge given back when it lands).
   The next melee blow or projectile in the window is cancelled and the item's on_parry mechanics answer the attacker.
   A parry needs a fresh press: a held right click repeating does not fire it.

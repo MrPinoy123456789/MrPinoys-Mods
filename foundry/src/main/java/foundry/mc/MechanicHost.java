@@ -51,6 +51,12 @@ public final class MechanicHost implements MechanicRunner.Host {
     private int index = -1;
     /** How charged a released hold was, 0 to 1; 1 for everything that is not a part charge. */
     private double charge = 1;
+    /**
+     * What this run has hurt: every living thing a damage or chain step actually harmed (land protection or a parry
+     * can refuse a hit), and the target of the melee blow that raised an on_hit_entity. ignite and an only_hurt effect
+     * reach these and nothing else, so a power never burns or poisons what it could not harm.
+     */
+    private final java.util.Set<LivingEntity> hurt = new java.util.HashSet<>();
 
     private MechanicHost(ServerPlayer player, LivingEntity hit, String contentId) {
         this.player = player;
@@ -95,6 +101,8 @@ public final class MechanicHost implements MechanicRunner.Host {
         boolean any = false;
         MechanicHost host = new MechanicHost(player, hit, contentId);
         host.impact = impact;
+        // the blow that raised it already landed (hurtEnemy runs after the hit was taken)
+        if (trigger == Trigger.ON_HIT_ENTITY && hit != null) host.hurt.add(hit);
         for (int i = 0; i < mechanics.size(); i++) {
             MechanicDef m = mechanics.get(i);
             if (m.trigger() != trigger) continue;
@@ -294,14 +302,20 @@ public final class MechanicHost implements MechanicRunner.Host {
                         // Potency: what the weapon does to what it strikes lasts a quarter longer for each level
                         if ("hit".equals(action.param("target", "self")) && hit != null) ticks = ticks * (4 + level(POTENCY)) / 4;
                         var instance = new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0));
-                        if ("area".equals(action.param("target", "self"))) {
+                        boolean onlyHurt = Boolean.parseBoolean(action.param("only_hurt", "false"));
+                        if ("area".equals(action.param("target", "self")) && Boolean.parseBoolean(action.param("mobs", "false"))) {
+                            // every living thing around the entity struck (the caster when nothing was), never the caster
+                            for (LivingEntity e : around(action)) {
+                                if (!onlyHurt || hurt.contains(e)) e.addEffect(new MobEffectInstance(instance));
+                            }
+                        } else if ("area".equals(action.param("target", "self"))) {
                             double r = action.decimalParam("radius", 1);
                             // Players only, the caster included when the filters allow it.
                             for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class,
                                     player.getBoundingBox().inflate(r), p -> p.isAlive() && p.distanceToSqr(player) <= r * r)) {
-                                if (passesFilters(action, p)) p.addEffect(new MobEffectInstance(instance));
+                                if (passesFilters(action, p) && (!onlyHurt || hurt.contains(p))) p.addEffect(new MobEffectInstance(instance));
                             }
-                        } else {
+                        } else if (!onlyHurt || hurt.contains(target)) {
                             target.addEffect(instance);
                         }
                     });
@@ -309,14 +323,16 @@ public final class MechanicHost implements MechanicRunner.Host {
                 // Spellpower: one more damage for each level on what the weapon strikes (magic weapons only take it)
                 float amount = (float) action.decimalParam("amount", 1) + (hit != null ? level(SPELLPOWER) : 0);
                 if ("area".equals(action.param("target", "self"))) {
-                    for (LivingEntity e : around(action)) e.hurtServer(level, level.damageSources().indirectMagic(player, player), amount);
+                    for (LivingEntity e : around(action)) harm(level, e, amount);
                     return;
                 }
                 // A hit that follows a melee swing lands inside the target's hit window, where vanilla only applies
                 // the amount above the last hit. A bonus that must land in full asks to clear the window first.
                 if (Boolean.parseBoolean(action.param("ignore_hit_delay", "false"))) target.damageCooldownTime = 0;
-                target.hurtServer(level, Boolean.parseBoolean(action.param("physical", "false"))
-                        ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), amount);
+                if (target.hurtServer(level, Boolean.parseBoolean(action.param("physical", "false"))
+                        ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), amount)) {
+                    hurt.add(target);
+                }
             }
             case "knockback" -> {
                 double strength = action.decimalParam("strength", 0.5), lift = action.decimalParam("lift", 0.2);
@@ -340,6 +356,11 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "send_message" -> {
                 if (target instanceof ServerPlayer p) p.sendSystemMessage(Component.literal(action.param("message", "")), true);
             }
+            case "ignite" -> {
+                List<LivingEntity> who = "area".equals(aim) ? around(action) : target == player ? List.of() : List.of(target);
+                ignite(who, action.intParam("seconds", 3));
+            }
+            case "chain" -> chain(level, action);
             case "launch_bolt" -> Bolts.launch(player, contentId, action);
             case "dash_strike" -> Quickdraw.strike(player, action, charge);
             case "parry" -> {
@@ -376,20 +397,70 @@ public final class MechanicHost implements MechanicRunner.Host {
                     .ifPresent(effect -> {
                         // Potency stretches it, as on a struck target
                         int ticks = action.intParam("duration", 100) * (4 + level(POTENCY)) / 4;
+                        boolean onlyHurt = Boolean.parseBoolean(action.param("only_hurt", "false"));
                         for (LivingEntity e : nearImpact(action)) {
-                            e.addEffect(new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0)));
+                            if (!onlyHurt || hurt.contains(e)) e.addEffect(new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0)));
                         }
                     });
             case "damage" -> {
                 float amount = (float) action.decimalParam("amount", 1) + level(SPELLPOWER);
-                for (LivingEntity e : nearImpact(action)) e.hurtServer(level, level.damageSources().indirectMagic(player, player), amount);
+                for (LivingEntity e : nearImpact(action)) harm(level, e, amount);
             }
+            case "ignite" -> ignite(nearImpact(action), action.intParam("seconds", 3));
             case "knockback" -> {
                 for (LivingEntity e : nearImpact(action)) {
                     Effects.knockFrom(impact, player, e, action.decimalParam("strength", 0.5), action.decimalParam("lift", 0.2));
                 }
             }
             default -> { }
+        }
+    }
+
+    /** Magic damage credited to the caster; what it actually harmed is remembered for ignite and only_hurt. */
+    private void harm(ServerLevel level, LivingEntity e, float amount) {
+        if (e.hurtServer(level, level.damageSources().indirectMagic(player, player), amount)) hurt.add(e);
+    }
+
+    /** Sets alight what this run has hurt, among {@code who}. Entities only: no block is ever touched. */
+    private void ignite(List<LivingEntity> who, int seconds) {
+        for (LivingEntity e : who) {
+            if (e != player && e.isAlive() && hurt.contains(e)) e.igniteForSeconds(seconds);
+        }
+    }
+
+    /**
+     * The chain action: from the entity struck, jump to the nearest living thing within radius that has not been struck
+     * yet, up to jumps times. Each jump is magic damage credited to the caster, falloff times the one before, with a line
+     * of dust between the two and a chance to set the new one alight. A refused hit still lets the chain go on through it.
+     */
+    private void chain(ServerLevel level, Step action) {
+        if (hit == null) return;
+        int jumps = action.intParam("jumps", 3);
+        double r = action.decimalParam("radius", 5);
+        double amount = action.decimalParam("amount", 4) + level(SPELLPOWER);
+        double falloff = action.decimalParam("falloff", 0.8);
+        int igniteSeconds = action.intParam("ignite_seconds", 0);
+        double igniteChance = action.decimalParam("ignite_chance", 1);
+        int colour = Integer.parseInt(action.param("colour", "#E8F4FF").substring(1), 16);
+        var dust = new net.minecraft.core.particles.DustParticleOptions(colour, 0.8f);
+        java.util.Set<LivingEntity> struck = new java.util.HashSet<>();
+        struck.add(hit);
+        LivingEntity from = hit;
+        for (int i = 0; i < jumps; i++) {
+            LivingEntity source = from;
+            LivingEntity next = level.getEntitiesOfClass(LivingEntity.class, source.getBoundingBox().inflate(r),
+                            e -> e != player && !struck.contains(e) && e.isAlive() && !e.isSpectator()
+                                    && e.distanceToSqr(source) <= r * r && passesFilters(action, e))
+                    .stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(source))).orElse(null);
+            if (next == null) return;
+            struck.add(next);
+            Effects.line(level, dust, source.getEyePosition().subtract(0, 0.3, 0), next.getEyePosition().subtract(0, 0.3, 0));
+            harm(level, next, (float) amount);
+            if (igniteSeconds > 0 && hurt.contains(next) && player.getRandom().nextDouble() < igniteChance) {
+                next.igniteForSeconds(igniteSeconds);
+            }
+            amount *= falloff;
+            from = next;
         }
     }
 

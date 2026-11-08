@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:rimeedge",
+  "display_name": "Rimeedge",
+  "lore": [
+    "Hit: Slowness II for 3s. Frost clings to the blade."
+  ],
+  "base_item": "minecraft:diamond_sword",
+  "stack_size": 1,
+  "durability": 1561,
+  "glint": true,
+  "rarity": "rare",
+  "attack_damage": 7,
+  "attack_speed": 1.6,
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sword",
+      "minecraft:enchantable/durability",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 60,
+          "amplifier": 1,
+          "target": "hit"
+        },
+        {
+          "type": "spawn_particles",
+          "particle": "minecraft:snowflake",
+          "count": 10,
+          "spread": 0.3,
+          "speed": 0.02,
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.powder_snow.break",
+          "volume": 0.8,
+          "pitch": 0.6,
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

@@ -45,6 +45,8 @@ public final class CoreSuite {
         enchanting();
         iaijutsu();
         impact();
+        netherMechanics();
+        netherItems();
         hints();
         primer();
         System.out.println("CoreSuite OK, " + checks + " checks");
@@ -894,7 +896,7 @@ public final class CoreSuite {
                 "{\"type\":\"apply_effect\",\"effect\":\"minecraft:speed\",\"duration\":20,\"radius\":5}")), "only apply with target"),
                 "radius without area is an error");
         check(hasError(withMechanics(mech("on_use", "",
-                "{\"type\":\"play_sound\",\"sound\":\"minecraft:block.stone.hit\",\"target\":\"area\"}")), "works only on apply_effect, damage and knockback"),
+                "{\"type\":\"play_sound\",\"sound\":\"minecraft:block.stone.hit\",\"target\":\"area\"}")), "works only on apply_effect, damage, knockback and ignite"),
                 "area is for apply_effect only");
         check(hasError(withMechanics(mech("on_use", ",\"conditions\":[{\"type\":\"is_sneaking\",\"value\":\"maybe\"}]", BOLT)),
                 "true or false"), "is_sneaking value must be a boolean");
@@ -1247,6 +1249,77 @@ public final class CoreSuite {
         check(ItemParser.parse("b.json", withMechanics(mech("on_use", "",
                 "{\"type\":\"launch_bolt\",\"tag\":\"m\",\"bursts\":true}"))).def() != null, "a bolt may burst");
     }
+
+    /** ignite, chain, mobs and only_hurt on apply_effect, and the on_block trigger (the nether arsenal, 2026-11-07). */
+    private static void netherMechanics() {
+        String hitDamage = "{\"type\":\"damage\",\"amount\":4,\"target\":\"hit\"}";
+        String ignite = "{\"type\":\"ignite\",\"seconds\":3,\"target\":\"hit\"}";
+        var burns = ItemParser.parse("i.json", withMechanics(mech("on_hit_entity", "", ignite)));
+        check(burns.def() != null, "ignite on what a blow struck parses: " + burns.problems());
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"ignite\",\"seconds\":3}")), "never burns the caster"),
+                "ignite cannot aim at the caster");
+        check(hasError(withMechanics(mech("on_hit_entity", "", "{\"type\":\"ignite\",\"seconds\":30,\"target\":\"hit\"}")),
+                "between"), "ignite lasts 10 seconds at most");
+        check(ItemParser.parse("a.json", withMechanics(mech("on_bolt_hit", ",\"tag\":\"e\"",
+                "{\"type\":\"ignite\",\"seconds\":3,\"target\":\"impact\",\"radius\":2.5}"))).def() != null,
+                "ignite may reach around a bolt's impact");
+        check(hasError(withMechanics(mech("on_bolt_hit", ",\"tag\":\"e\"",
+                "{\"type\":\"ignite\",\"seconds\":3,\"target\":\"impact\"}")), "needs a radius"), "an impact ignite needs a radius");
+        String chain = "{\"type\":\"chain\",\"jumps\":3,\"radius\":5,\"amount\":5,\"falloff\":0.8,\"ignite_seconds\":2,"
+                + "\"ignite_chance\":0.5,\"exclude\":[\"villagers\",\"tamed\"]}";
+        var chained = ItemParser.parse("c.json", withMechanics(mech("on_bolt_hit", ",\"tag\":\"s\"", hitDamage + "," + chain)));
+        check(chained.def() != null, "a chain from a bolt's target parses: " + chained.problems());
+        check(hasError(withMechanics(mech("on_use", "", chain)), "chain jumps from the entity struck"), "chain needs something struck");
+        check(hasError(withMechanics(mech("on_bolt_hit", ",\"tag\":\"s\"", chain.replace("\"jumps\":3", "\"jumps\":7"))),
+                "between"), "a chain jumps 6 times at most");
+        String mobs = "{\"type\":\"apply_effect\",\"effect\":\"minecraft:poison\",\"duration\":80,\"target\":\"area\","
+                + "\"radius\":4,\"mobs\":true,\"only_hurt\":true}";
+        var ward = ItemParser.parse("w.json", withMechanics(mech("on_block", "",
+                "{\"type\":\"damage\",\"amount\":2,\"target\":\"area\",\"radius\":4}," + mobs)));
+        check(ward.def() != null, "a shield's on_block may hurt and poison the mobs around it: " + ward.problems());
+        check(ward.def().mechanics().get(0).trigger() == foundry.core.mechanics.Trigger.ON_BLOCK, "on_block is a trigger");
+        check(ItemParser.parse("w2.json", withMechanics(mech("on_block", "", hitDamage))).def() != null,
+                "on_block may answer the attacker with target hit");
+        check(hasError(withMechanics(mech("on_hit_entity", "",
+                "{\"type\":\"apply_effect\",\"effect\":\"minecraft:poison\",\"duration\":80,\"target\":\"hit\",\"mobs\":true}")),
+                "mobs only changes"), "mobs is for target area only");
+    }
+
+    /**
+     * The nether arsenal content (2026-11-07): every item parses with the example content, stays below the race weapon
+     * yardstick, and never sets a block alight (no action in it can: ignite only burns living things).
+     */
+    private static void netherItems() {
+        Path assets = Path.of("examples/assets");
+        var set = ContentLoader.load(Path.of("examples/content"), i -> true, p -> Files.isRegularFile(assets.resolve(p)), p -> {
+            try {
+                return Files.readString(assets.resolve(p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        });
+        String[] ids = {"blight_ward", "grave_ward", "glimmer_ward", "emberfall_bow", "stormlatch", "sunburst_arbalest", "rimeedge", "gravewarden"};
+        for (String id : ids) {
+            var def = set.items().get(Ident.parse("kingdoms:" + id));
+            check(def != null, "kingdoms:" + id + " loads: " + set.problems().stream().filter(p -> p.content().contains(id)).toList());
+            check(def.requirePermission() == null || def.requirePermission().isEmpty(), id + " is open to every race");
+            if (def.hasMeleeStats()) {
+                check(def.attackDamage() * def.attackSpeed() <= 12.8 + 1e-9, id + " stays at or under the netherite race yardstick");
+            }
+            for (var m : def.mechanics()) {
+                for (var a : m.actions()) {
+                    check(!a.type().equals("give_item"), id + " gives nothing");
+                    if (a.type().equals("damage")) check(a.decimalParam("amount", 0) <= 9, id + " hits for 9 at most in one step");
+                }
+            }
+        }
+            for (var e : foundry.core.NetherSwap.TABLE.entrySet()) {
+            check(set.items().containsKey(e.getValue()), "the Incendium " + e.getKey() + " swaps to an item that exists: " + e.getValue());
+        }
+        check(foundry.core.NetherSwap.target("daybreaker") == null, "Daybreaker is left alone");
+        check(foundry.core.NetherSwap.target("") == null && foundry.core.NetherSwap.target(null) == null, "no name, no swap");
+        check(foundry.core.NetherSwap.TABLE.size() == 9, "nine Incendium items have a version in the first batch");
+}
 
     private static void iaijutsu() {
         String dash = "{\"type\":\"dash_strike\",\"range\":8,\"min_range\":3,\"amount\":6,\"min_damage\":0.5}";
