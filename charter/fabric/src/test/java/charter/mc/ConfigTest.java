@@ -136,5 +136,14 @@ final class ConfigTest {
                 warn.stream().anyMatch(s -> s.contains("timeScale")) && warn.stream().anyMatch(s -> s.contains("granaryMaxChests")));
         check("config: the fallen back knobs leave a usable set", knobs.problems().isEmpty());
         check("config: a file with one bad value is not overwritten", Files.readString(file).equals(mixed));
+
+        // A rule over two knobs, broken by the second one it names, still costs only those knobs.
+        String pair = "{ \"confinementMaxHours\": 0, \"devTools\": false, \"devtools\": true }";
+        Files.writeString(file, pair);
+        List<String> warned = new ArrayList<>();
+        Knobs paired = CharterConfig.readOrCreate(dir, s -> { }, warned::add);
+        check("config: a two knob rule broken by its second knob keeps every other value", !paired.devTools && paired.problems().isEmpty());
+        check("config: a two knob rule names the knob that was wrong", warned.stream().anyMatch(s -> s.contains("confinementMaxHours")));
+        check("config: a key that names no knob is reported", warned.stream().anyMatch(s -> s.contains("devtools") && s.contains("not a knob")));
     }
 }

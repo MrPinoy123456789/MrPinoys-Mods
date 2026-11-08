@@ -546,9 +546,11 @@ public final class Knobs {
     }
 
     /**
-     * Puts each knob a {@link #problems} line names (its first word) back to its value in {@code defaults}, and says
-     * what it did, one line per knob. One bad value then costs that knob only, not every knob (review 2026-11-08, H3).
-     * Null if the problems do not clear, which only a broken default could cause; the caller then runs on defaults.
+     * Puts every knob a {@link #problems} line names back to its value in {@code defaults}, and says what it did, one
+     * line per knob. A line about two knobs ("confinementMinMinutes is longer than confinementMaxHours") resets both, so
+     * either one being wrong clears it. One bad value then costs only the knobs it touches, not every knob (review
+     * 2026-11-08, H3). Null if the problems do not clear, which only a broken default could cause; the caller then runs
+     * on defaults.
      */
     public List<String> resetProblems(Knobs defaults) {
         List<String> said = new ArrayList<>();
@@ -556,17 +558,40 @@ public final class Knobs {
             List<String> problems = problems();
             if (problems.isEmpty()) return said;
             for (String problem : problems) {
-                String name = problem.split(" ", 2)[0];
-                try {
-                    java.lang.reflect.Field field = Knobs.class.getField(name);
-                    Object value = field.get(defaults);
-                    field.set(this, value);
-                    said.add(problem + " Using its default, " + value + ".");
-                } catch (ReflectiveOperationException | RuntimeException e) {
-                    return null;
+                boolean named = false;
+                for (String word : problem.split("[^A-Za-z0-9_]+")) {
+                    if (word.isEmpty() || !Character.isLowerCase(word.charAt(0))) continue;
+                    java.lang.reflect.Field field;
+                    try {
+                        field = Knobs.class.getField(word);
+                    } catch (NoSuchFieldException notAKnob) {
+                        continue;
+                    }
+                    try {
+                        Object value = field.get(defaults);
+                        field.set(this, value);
+                        said.add(problem + " Using the default " + word + ", " + value + ".");
+                        named = true;
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        return null;
+                    }
                 }
+                if (!named) return null;
             }
         }
         return problems().isEmpty() ? said : null;
+    }
+
+    /** Keys in a config file that name no knob, a misspelling most likely ("devtools"): they would be ignored silently. */
+    public static List<String> unknownKeys(java.util.Collection<String> keys) {
+        List<String> out = new ArrayList<>();
+        for (String key : keys) {
+            try {
+                Knobs.class.getField(key);
+            } catch (NoSuchFieldException e) {
+                out.add(key);
+            }
+        }
+        return out;
     }
 }

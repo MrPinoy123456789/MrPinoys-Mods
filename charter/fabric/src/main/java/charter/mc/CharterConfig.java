@@ -94,6 +94,9 @@ public final class CharterConfig {
             }
         }
 
+        for (String unknown : Knobs.unknownKeys(root.getAsJsonObject().keySet())) {
+            warn.accept(FILE_NAME + ": " + unknown + " is not a knob (a misspelling?), so it does nothing.");
+        }
         List<String> reset = read.resetProblems(Knobs.forProfile(read.profile));
         if (reset == null) {
             for (String problem : read.problems()) warn.accept(FILE_NAME + ": " + problem);
