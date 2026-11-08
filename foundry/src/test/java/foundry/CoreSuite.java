@@ -378,11 +378,30 @@ public final class CoreSuite {
         check(w.tick(true, false, false, false, 2000, f) == NONE, "no wingbeat unless gliding");
         var FOLD = foundry.core.WingFlight.Act.FOLD;
         var folds = new foundry.core.WingFlight();
-        check(folds.tick(false, true, false, true, 0, f) == FOLD, "sneak in the air folds the wings");
-        check(folds.tick(false, true, false, true, 1, f) == NONE, "only a fresh press folds, so holding sneak does not keep folding");
-        check(folds.tick(false, false, false, true, 2, f) == NONE && folds.tick(false, true, false, false, 3, f) == FOLD, "a new press folds again");
-        check(folds.tick(false, false, true, false, 4, f) == NONE && folds.tick(false, true, true, false, 5, f) == NONE, "sneak on the ground does not");
-        check(folds.tick(true, true, true, false, 6, f) == foundry.core.WingFlight.Act.LEAP, "and the takeoff leap is still sneak and jump");
+        int hold = foundry.core.WingFlight.FOLD_HOLD;
+        long t0 = 0;
+        for (int i = 1; i < hold; i++) check(folds.tick(false, true, false, true, t0++, f) == NONE, "sneak held under half a second does not fold");
+        check(folds.tick(false, true, false, true, t0++, f) == FOLD, "sneak held half a second in the air folds the wings");
+        check(folds.tick(false, true, false, true, t0++, f) == NONE, "it folds once, so holding on does not keep folding");
+        var tap = new foundry.core.WingFlight();
+        for (int i = 0; i < 3; i++) {
+            check(tap.tick(false, true, false, true, i * 2, f) == NONE && tap.tick(false, false, false, true, i * 2 + 1, f) == NONE,
+                    "a quick tap of sneak in the air never folds");
+        }
+        var fromGround = new foundry.core.WingFlight();
+        check(fromGround.tick(true, true, true, false, 0, f) == foundry.core.WingFlight.Act.LEAP, "the takeoff leap is still sneak and jump");
+        boolean folded = false;
+        for (int i = 1; i <= hold * 3; i++) folded |= fromGround.tick(false, true, false, false, i, f) == FOLD;
+        check(!folded, "sneak held since the ground, through the leap, never folds");
+        fromGround.tick(false, false, false, true, 100, f);
+        for (int i = 1; i < hold; i++) fromGround.tick(false, true, false, true, 100 + i, f);
+        check(fromGround.tick(false, true, false, true, 100 + hold, f) == FOLD, "let go and held again in the air, it folds");
+        var landing = new foundry.core.WingFlight();
+        for (int i = 1; i < hold; i++) landing.tick(false, true, false, true, i, f);
+        check(landing.tick(false, true, true, false, hold, f) == NONE, "landing mid hold does not fold");
+        boolean groundFold = false;
+        for (int i = 1; i <= hold * 2; i++) groundFold |= landing.tick(false, true, true, false, hold + i, f) == FOLD;
+        check(!groundFold, "sneak on the ground never folds");
         double[] up = foundry.core.WingFlight.beat(0.5, -0.8, 0, 1, 0, f, f.maxSpeed());
         check(up[1] == f.beatLift() && Math.abs(up[0] - 0.8) < 1e-9, "a beat cancels the fall, lifts, and pushes the way they look");
         double[] fast = foundry.core.WingFlight.beat(1.15, 0, 0, 1, 0, f, f.maxSpeed());
