@@ -155,11 +155,16 @@ public final class Seasons {
      * the spot rules join the pool. Then the first day's outposts stand. The caller checked {@link #startProblem}.
      */
     public static List<HistoryEvent> start(CharterState state, Knobs knobs, long now, Random rng) {
+        return start(state, knobs, now, rng, true);
+    }
+
+    /** As {@link #start}; {@code convertPlanted} false leaves the kingdoms' planted outposts alone (tests in a shared world). */
+    public static List<HistoryEvent> start(CharterState state, Knobs knobs, long now, Random rng, boolean convertPlanted) {
         SeasonBook book = state.season;
         List<HistoryEvent> events = new ArrayList<>();
         LandGraph land = new LandGraph(state, knobs);
         int converted = 0;
-        for (Core core : List.copyOf(state.cores())) {
+        for (Core core : convertPlanted ? List.copyOf(state.cores()) : List.<Core>of()) {
             if (core.isKeep()) continue;
             Organization owner = state.org(state.root(core.owner)).orElse(null);
             if (owner == null || owner.npc || owner.adminKingdom) continue;
@@ -282,6 +287,14 @@ public final class Seasons {
         List<HistoryEvent> events = new ArrayList<>();
         LandGraph land = new LandGraph(state, knobs);
         for (SeasonBook.Standing s : List.copyOf(state.season.standing)) {
+            if (s.snapshot != null || s.stamped) {
+                SeasonBook.Restore r = new SeasonBook.Restore();
+                r.dimension = state.season.spot(s.spot).map(p -> p.chunk.dimension()).orElse("minecraft:overworld");
+                r.spot = s.spot;
+                r.core = s.core;
+                r.snapshot = s.snapshot;
+                state.season.restores.add(r);
+            }
             if (s.core != null && state.core(s.core).isPresent()) {
                 state.core(s.core).get().depositMarks = 0;
                 // The land's own events would tell the Chronicle where the outpost stood; the season tells its own story.

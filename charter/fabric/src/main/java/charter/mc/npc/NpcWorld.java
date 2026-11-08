@@ -360,7 +360,7 @@ public final class NpcWorld {
     // ---- what the site changed ----
 
     /** Every block state in the box around a site, before anything is built. */
-    private static Map<Long, BlockState> capture(ServerLevel level, BlockPos at, int half) {
+    public static Map<Long, BlockState> capture(ServerLevel level, BlockPos at, int half) {
         Map<Long, BlockState> before = new HashMap<>();
         for (BlockPos pos : BlockPos.betweenClosed(at.offset(-half, -3, -half), at.offset(half, 8, half))) {
             before.put(pos.asLong(), level.getBlockState(pos));
@@ -369,7 +369,7 @@ public final class NpcWorld {
     }
 
     /** The positions in the box that differ now, with the state each had before. */
-    private static NpcBook.Snapshot diff(ServerLevel level, Map<Long, BlockState> before) {
+    public static NpcBook.Snapshot diff(ServerLevel level, Map<Long, BlockState> before) {
         NpcBook.Snapshot snapshot = new NpcBook.Snapshot();
         Map<String, Integer> index = new HashMap<>();
         for (Map.Entry<Long, BlockState> e : before.entrySet()) {
@@ -386,7 +386,7 @@ public final class NpcWorld {
     }
 
     /** Puts every recorded block back. Containers are emptied first so nothing spills. */
-    static void restore(ServerLevel level, NpcBook.Snapshot snapshot) {
+    public static void restore(ServerLevel level, NpcBook.Snapshot snapshot) {
         List<BlockState> states = new ArrayList<>();
         for (String text : snapshot.states) {
             try {

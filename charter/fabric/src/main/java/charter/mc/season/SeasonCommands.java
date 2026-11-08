@@ -1,0 +1,210 @@
+package charter.mc.season;
+
+import charter.engine.Reason;
+import charter.history.HistoryEvent;
+import charter.id.ChunkKey;
+import charter.id.OrgId;
+import charter.id.PlayerId;
+import charter.mc.CharterRuntime;
+import charter.mc.CharterServer;
+import charter.mc.Text;
+import charter.mc.cmd.Chat;
+import charter.mc.land.Protection;
+import charter.season.SeasonBook;
+import charter.season.Seasons;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * {@code /charter admin season ...} for operators (spots, start, end, status) and {@code /charter season ...} for
+ * everyone (the table, your kingdom's outposts, horn alerts on Discord).
+ */
+public final class SeasonCommands {
+
+    private SeasonCommands() {
+    }
+
+    // ---- operators ----
+
+    public static LiteralArgumentBuilder<CommandSourceStack> admin() {
+        return Commands.literal("season")
+                .executes(SeasonCommands::status)
+                .then(Commands.literal("status").executes(SeasonCommands::status))
+                .then(Commands.literal("start").executes(SeasonCommands::start))
+                .then(Commands.literal("end").executes(SeasonCommands::end))
+                .then(Commands.literal("spot")
+                        .then(Commands.literal("add").then(Commands.argument("name", StringArgumentType.greedyString()).executes(SeasonCommands::addSpot)))
+                        .then(Commands.literal("remove").then(Commands.argument("id", LongArgumentType.longArg(1)).executes(SeasonCommands::removeSpot)))
+                        .then(Commands.literal("list").executes(SeasonCommands::listSpots)));
+    }
+
+    private static CharterRuntime rt() {
+        return CharterServer.runtime();
+    }
+
+    private static int fail(CommandContext<CommandSourceStack> ctx, String text) {
+        ctx.getSource().sendFailure(Chat.bad(text));
+        return 0;
+    }
+
+    private static int ok(CommandContext<CommandSourceStack> ctx, String text) {
+        ctx.getSource().sendSuccess(() -> Chat.good(text), true);
+        return 1;
+    }
+
+    private static int start(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        Reason problem = Seasons.startProblem(rt.state, rt.knobs);
+        if (problem != null) return fail(ctx, Chat.reason(problem));
+        List<HistoryEvent> events = Seasons.start(rt.state, rt.knobs, rt.clock.now(), new Random());
+        rt.engine.recordSystem(events);
+        int converted = events.stream().filter(e -> e instanceof charter.season.SeasonEvents.SeasonStarted)
+                .mapToInt(e -> ((charter.season.SeasonEvents.SeasonStarted) e).converted()).findFirst().orElse(0);
+        SeasonBook book = rt.state.season;
+        return ok(ctx, Text.get("admin.season.started", "season", book.number, "spots", book.spots.size(), "converted", converted,
+                "standing", book.standing.size()));
+    }
+
+    private static int end(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        if (!rt.state.season.running) return fail(ctx, Text.get("season.cmd.none"));
+        rt.engine.recordSystem(Seasons.end(rt.state, rt.knobs, rt.clock.now()));
+        return ok(ctx, Text.get("admin.season.ended", "season", rt.state.season.number));
+    }
+
+    private static int status(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        SeasonBook book = rt.state.season;
+        List<String> lines = new ArrayList<>();
+        lines.add(Text.get("admin.season.status", "running", book.running ? "yes" : "no", "spots", book.spots.size(),
+                "standing", book.standing.size(), "count", book.running ? java.time.Instant.ofEpochMilli(book.nextCountAt).toString() : "none"));
+        for (SeasonBook.Standing s : book.standing) {
+            SeasonBook.Spot spot = book.spot(s.spot).orElse(null);
+            if (spot == null) continue;
+            String holder = s.holder == null ? Text.get("season.bar.neutral") : rt.describe.org(s.holder);
+            String state = !s.awake ? " (asleep)" : s.turn != null ? " (turning to " + rt.describe.org(s.turn.by) + ")" : "";
+            lines.add(Text.get("admin.season.standing.line", "name", spot.name, "x", spot.chunk.x() * 16 + 8, "z", spot.chunk.z() * 16 + 8,
+                    "holder", holder, "state", state));
+        }
+        if (book.running) lines.add(Text.get("season.cmd.status", "season", book.number, "day", book.day,
+                "ends", java.time.Instant.ofEpochMilli(book.endsAt).toString(), "table", Seasons.table(rt.state)));
+        ctx.getSource().sendSuccess(() -> Chat.good(String.join("\n", lines)), false);
+        return 1;
+    }
+
+    private static int addSpot(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return fail(ctx, Text.get("admin.season.spot.none"));
+        ChunkKey chunk = new ChunkKey(Protection.dimension(player.level()), player.getBlockX() >> 4, player.getBlockZ() >> 4);
+        String name = StringArgumentType.getString(ctx, "name");
+        Reason problem = Seasons.addSpot(rt.state, rt.knobs, chunk, name);
+        if (problem != null) return fail(ctx, Chat.reason(problem));
+        rt.state.season.touched();
+        return ok(ctx, Text.get("admin.season.spot.added", "name", name.strip(), "x", chunk.x(), "z", chunk.z()));
+    }
+
+    private static int removeSpot(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        long id = LongArgumentType.getLong(ctx, "id");
+        if (!Seasons.removeSpot(rt.state, id)) return fail(ctx, Text.get("admin.season.spot.missing", "id", id));
+        rt.state.season.touched();
+        return ok(ctx, Text.get("admin.season.spot.removed", "id", id));
+    }
+
+    private static int listSpots(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        SeasonBook book = rt.state.season;
+        if (book.spots.isEmpty()) return ok(ctx, Text.get("admin.season.spot.none"));
+        List<String> lines = new ArrayList<>();
+        for (SeasonBook.Spot spot : book.spots) {
+            String standing = book.standingOn(spot.id).isPresent() ? " (standing)" : "";
+            lines.add(Text.get("admin.season.spot.line", "id", spot.id, "name", spot.name, "x", spot.chunk.x() * 16 + 8,
+                    "z", spot.chunk.z() * 16 + 8, "standing", standing));
+        }
+        ctx.getSource().sendSuccess(() -> Chat.good(String.join("\n", lines)), false);
+        return 1;
+    }
+
+    // ---- everyone ----
+
+    public static LiteralArgumentBuilder<CommandSourceStack> player() {
+        return Commands.literal("season")
+                .executes(SeasonCommands::mine)
+                .then(Commands.literal("alerts")
+                        .then(Commands.literal("on").executes(ctx -> alerts(ctx, true)))
+                        .then(Commands.literal("off").executes(ctx -> alerts(ctx, false))))
+                .then(Commands.literal("quiet")
+                        .then(Commands.literal("off").executes(SeasonCommands::quietOff))
+                        .then(Commands.argument("from", IntegerArgumentType.integer(0, 23))
+                                .then(Commands.argument("to", IntegerArgumentType.integer(0, 23)).executes(SeasonCommands::quiet))));
+    }
+
+    /** The table, and the outposts your kingdom holds (their places are yours to know). */
+    private static int mine(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        SeasonBook book = rt.state.season;
+        if (!book.running) return fail(ctx, Text.get("season.cmd.none"));
+        List<String> lines = new ArrayList<>();
+        lines.add(Text.get("season.cmd.status", "season", book.number, "day", book.day,
+                "ends", java.time.Instant.ofEpochMilli(book.endsAt).toString(), "table", Seasons.table(rt.state)));
+        ServerPlayer player = ctx.getSource().getPlayer();
+        OrgId side = player == null ? null : Seasons.sideOf(rt.state, new PlayerId(player.getUUID()));
+        if (side != null) {
+            List<String> held = new ArrayList<>();
+            for (SeasonBook.Standing s : book.standing) {
+                if (!side.equals(s.holder)) continue;
+                SeasonBook.Spot spot = book.spot(s.spot).orElse(null);
+                if (spot == null) continue;
+                int x = s.stamped ? s.flagX : spot.chunk.x() * 16 + 8;
+                int z = s.stamped ? s.flagZ : spot.chunk.z() * 16 + 8;
+                held.add(Text.get("season.cmd.outpost", "name", spot.name, "x", x, "z", z));
+            }
+            lines.add(held.isEmpty() ? Text.get("season.cmd.yours.none") : Text.get("season.cmd.yours", "list", String.join(", ", held)));
+        }
+        ctx.getSource().sendSuccess(() -> Chat.good(String.join("\n", lines)), false);
+        return 1;
+    }
+
+    private static SeasonBook.Alerts alertsOf(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null) return null;
+        return rt().state.season.alerts.computeIfAbsent(new PlayerId(player.getUUID()), k -> new SeasonBook.Alerts());
+    }
+
+    private static int alerts(CommandContext<CommandSourceStack> ctx, boolean on) {
+        SeasonBook.Alerts a = alertsOf(ctx);
+        if (a == null) return 0;
+        a.on = on;
+        rt().state.season.touched();
+        return ok(ctx, Text.get(on ? "season.cmd.alerts.on" : "season.cmd.alerts.off"));
+    }
+
+    private static int quiet(CommandContext<CommandSourceStack> ctx) {
+        SeasonBook.Alerts a = alertsOf(ctx);
+        if (a == null) return 0;
+        a.quietFrom = IntegerArgumentType.getInteger(ctx, "from");
+        a.quietTo = IntegerArgumentType.getInteger(ctx, "to");
+        rt().state.season.touched();
+        return ok(ctx, Text.get("season.cmd.quiet", "from", a.quietFrom, "to", a.quietTo));
+    }
+
+    private static int quietOff(CommandContext<CommandSourceStack> ctx) {
+        SeasonBook.Alerts a = alertsOf(ctx);
+        if (a == null) return 0;
+        a.quietFrom = -1;
+        a.quietTo = -1;
+        rt().state.season.touched();
+        return ok(ctx, Text.get("season.cmd.quiet.off"));
+    }
+}

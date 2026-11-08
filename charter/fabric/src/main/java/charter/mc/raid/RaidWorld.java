@@ -226,6 +226,9 @@ public final class RaidWorld {
             return InteractionResult.PASS;
         }
         if (!stack.is(Items.GOAT_HORN)) return InteractionResult.PASS;
+        // Outside a held outpost in a season, the horn is the season's.
+        InteractionResult season = charter.mc.season.SeasonWorld.blow(sp, level);
+        if (season != null) return season;
         InteractionResult blown = blow(sp, level);
         return blown == null ? InteractionResult.PASS : blown;
     }

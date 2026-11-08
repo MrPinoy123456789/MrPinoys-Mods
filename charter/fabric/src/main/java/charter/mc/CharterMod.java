@@ -66,6 +66,8 @@ public final class CharterMod implements ModInitializer {
         charter.mc.guild.GuildBoards.register();
         // Mercenary raids: the horn, the pass through protection, the count of what leaves a chest, the locks.
         charter.mc.raid.RaidWorld.register();
+        // The outpost season: the flag platforms, the plot gate, the ring, the horn outside the edge, the garrison.
+        charter.mc.season.SeasonWorld.register();
         // The kingdom map for Xaero's maps, sent only to players who run the Charter Maps client mod.
         charter.mc.map.MapSync.register();
         // World hints (one action bar line the first time a mechanic applies), the Primer page and the keep lecterns.

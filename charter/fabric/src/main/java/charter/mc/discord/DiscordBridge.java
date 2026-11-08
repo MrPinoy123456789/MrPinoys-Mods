@@ -108,6 +108,7 @@ public final class DiscordBridge {
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
             if (entry.event() instanceof charter.raid.RaidEvents.RaidStarted raid) toldOfRaid(raid);
+            if (entry.event() instanceof charter.season.SeasonEvents.OutpostHorned horn) toldOfHorn(horn);
         });
         gateway = new DiscordGateway(token, new DiscordGateway.Listener() {
             @Override
@@ -211,6 +212,28 @@ public final class DiscordBridge {
         for (String user : raidRecipients(links, gate, charter.mc.raid.RaidWorld.members(rt, raid.kingdom()))) {
             rest.directMessage(user, DiscordMessages.text(notice));
         }
+    }
+
+    /**
+     * On the server thread: a horn at one of a kingdom's outposts. Only members who opted in hear it, outside their quiet
+     * hours and at most once every half hour (outpost season, build spec).
+     */
+    private static void toldOfHorn(charter.season.SeasonEvents.OutpostHorned horn) {
+        if (!config.notifyRaids || links == null || rest == null || !CharterServer.running()) return;
+        var rt = CharterServer.runtime();
+        var book = rt.state.season;
+        var s = book.standingOn(horn.spot()).orElse(null);
+        int x = s != null && s.stamped ? s.flagX : book.spot(horn.spot()).map(p -> p.chunk.x() * 16 + 8).orElse(0);
+        int z = s != null && s.stamped ? s.flagZ : book.spot(horn.spot()).map(p -> p.chunk.z() * 16 + 8).orElse(0);
+        String notice = Text.get("discord.outpost_horn", "name", horn.name(), "attacker", rt.describe.org(horn.attacker()),
+                "kingdom", rt.describe.org(horn.defender()), "minutes", Math.max(0, (horn.opensAt() - horn.at() + 59_999) / 60_000),
+                "x", x, "z", z);
+        long now = rt.clock.now();
+        java.util.List<PlayerId> wanted = new java.util.ArrayList<>();
+        for (PlayerId member : charter.mc.raid.RaidWorld.members(rt, horn.defender())) {
+            if (book.alertNow(member, now)) wanted.add(member);
+        }
+        for (String user : raidRecipients(links, gate, wanted)) rest.directMessage(user, DiscordMessages.text(notice));
     }
 
     /** The Discord users to tell of a raid: each member with a linked account, unless they muted Charter's messages. */

@@ -42,10 +42,15 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
     }
 
     private Reason problem(ActionContext ctx) {
-        var book = ctx.state.season;
-        if (!ctx.knobs.seasonEnabled || !book.running) return SeasonReasons.SHUT;
         if (!ctx.admin() && !player.equals(ctx.player())) return SeasonReasons.NOT_YOU;
-        OrgId side = Seasons.sideOf(ctx.state, player);
+        return problem(ctx.state, ctx.knobs, ctx.now, player, spot, at);
+    }
+
+    /** Why this horn would be refused now, or null. The host asks before the confirm blow. */
+    public static Reason problem(charter.state.CharterState state, charter.config.Knobs knobs, long now, PlayerId player, long spot, ChunkKey at) {
+        var book = state.season;
+        if (!knobs.seasonEnabled || !book.running) return SeasonReasons.SHUT;
+        OrgId side = Seasons.sideOf(state, player);
         if (side == null) return SeasonReasons.NO_SIDE;
         SeasonBook.Standing s = book.standingOn(spot).orElse(null);
         SeasonBook.Spot where = book.spot(spot).orElse(null);
@@ -55,26 +60,26 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         if (s.holder.equals(side)) return SeasonReasons.YOURS;
         if (book.assaultOn(spot).isPresent()) return SeasonReasons.BUSY;
         if (book.assaultAgainst(s.holder).isPresent()) return SeasonReasons.DEFENDER_BUSY;
-        if (ctx.now < s.hornLockUntil) return SeasonReasons.LOCKED;
-        if (ctx.now >= book.nextCountAt - Durations.minutes(ctx.knobs.outpostQuietMinutesBeforeCount)) return SeasonReasons.QUIET;
+        if (now < s.hornLockUntil) return SeasonReasons.LOCKED;
+        if (now >= book.nextCountAt - Durations.minutes(knobs.outpostQuietMinutesBeforeCount)) return SeasonReasons.QUIET;
         if (at == null || !at.dimension().equals(where.chunk.dimension())) return SeasonReasons.TOO_FAR;
         int d = Math.max(Math.abs(at.x() - where.chunk.x()), Math.abs(at.z() - where.chunk.z()));
-        if (d <= ctx.knobs.seasonPlotRadius) return SeasonReasons.INSIDE;
-        if (d > ctx.knobs.seasonPlotRadius + ctx.knobs.outpostHornReachChunks) return SeasonReasons.TOO_FAR;
-        long stake = stake(ctx);
-        if (stake > 0 && ctx.state.payment.balanceOfPlayer(player.value()) < stake) return SeasonReasons.NO_STAKE;
+        if (d <= knobs.seasonPlotRadius) return SeasonReasons.INSIDE;
+        if (d > knobs.seasonPlotRadius + knobs.outpostHornReachChunks) return SeasonReasons.TOO_FAR;
+        long stake = stake(state, knobs);
+        if (stake > 0 && state.payment.balanceOfPlayer(player.value()) < stake) return SeasonReasons.NO_STAKE;
         return null;
     }
 
-    private static long stake(ActionContext ctx) {
-        return ctx.hasProvider() ? ctx.knobs.outpostHornStakeSovereigns * 64L : 0;
+    private static long stake(charter.state.CharterState state, charter.config.Knobs knobs) {
+        return state.payment instanceof charter.api.NoPayment ? 0 : knobs.outpostHornStakeSovereigns * 64L;
     }
 
     @Override
     public List<HistoryEvent> apply(ActionContext ctx) {
         var book = ctx.state.season;
         SeasonBook.Standing s = book.standingOn(spot).orElseThrow();
-        long stake = stake(ctx);
+        long stake = stake(ctx.state, ctx.knobs);
         if (stake > 0 && !ctx.state.payment.chargePlayer(player.value(), stake, Seasons.STAKE_REASON)) {
             throw new IllegalStateException("The horn stake was refused after the check passed");
         }

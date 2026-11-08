@@ -60,6 +60,28 @@ public final class SeasonBook {
         /** Whether today's neutral cap crate was given. */
         public boolean crateGiven;
         public List<Capture> captures = new ArrayList<>();
+        /** Set by the host once the flag platform is built: where the flag stands, and the blocks the build replaced. */
+        public boolean stamped;
+        public int flagX;
+        public int flagY;
+        public int flagZ;
+        public charter.npc.NpcBook.Snapshot snapshot;
+    }
+
+    /** Ground to put back after an outpost came down; the host restores it and clears the list. */
+    public static final class Restore {
+        public String dimension;
+        public long spot;
+        public charter.id.CoreId core;
+        public charter.npc.NpcBook.Snapshot snapshot;
+    }
+
+    /** A player's Discord alerts for horns on their kingdom: opt in, quiet hours (UTC, -1 for none), and the last one sent. */
+    public static final class Alerts {
+        public boolean on;
+        public int quietFrom = -1;
+        public int quietTo = -1;
+        public long lastSent;
     }
 
     /** A horn blown on a held outpost. The gate opens for the attacker at {@code opensAt} and closes at {@code closesAt}. */
@@ -118,6 +140,8 @@ public final class SeasonBook {
     public final Map<PlayerId, Integer> playerCaps = new LinkedHashMap<>();
     /** Cap Valor paid per player on {@link #valorDay}. */
     public final Map<PlayerId, Integer> valorToday = new LinkedHashMap<>();
+    public final List<Restore> restores = new ArrayList<>();
+    public final Map<PlayerId, Alerts> alerts = new LinkedHashMap<>();
     public long valorDay;
     public int day;
 
@@ -159,6 +183,23 @@ public final class SeasonBook {
 
     public Entry entry(OrgId kingdom) {
         return table.computeIfAbsent(kingdom, k -> new Entry());
+    }
+
+    /**
+     * Whether a horn's Discord alert goes to this player now: they opted in, it is not their quiet hours, and none was
+     * sent in the last half hour. Sending is the caller's; this records it.
+     */
+    public boolean alertNow(PlayerId player, long now) {
+        Alerts a = alerts.get(player);
+        if (a == null || !a.on) return false;
+        if (now - a.lastSent < 30L * 60_000) return false;
+        if (a.quietFrom >= 0 && a.quietTo >= 0) {
+            int hour = (int) ((now / 3_600_000L) % 24);
+            boolean quiet = a.quietFrom <= a.quietTo ? hour >= a.quietFrom && hour < a.quietTo : hour >= a.quietFrom || hour < a.quietTo;
+            if (quiet) return false;
+        }
+        a.lastSent = now;
+        return true;
     }
 
     /** Marks held by open assaults: every stake not yet settled. */

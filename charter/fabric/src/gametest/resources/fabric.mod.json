@@ -42,6 +42,7 @@
       "charter.gametest.WarGameTest",
       "charter.gametest.GuildGameTest",
       "charter.gametest.RaidGameTest",
+      "charter.gametest.SeasonGameTest",
       "charter.gametest.RaceNodeGameTest",
       "charter.gametest.HardeningGameTest",
       "charter.gametest.AdminMenuGameTest",

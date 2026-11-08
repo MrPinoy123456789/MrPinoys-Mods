@@ -105,6 +105,7 @@ public final class CharterCommands {
                                         .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
                                         .executes(CharterCommands::invite)))
                         .then(Commands.literal("borders").executes(CharterCommands::borders))
+                        .then(charter.mc.season.SeasonCommands.player())
                         .then(Commands.literal("nexus").then(Commands.literal("move").executes(CharterCommands::moveNexus)))
                         .then(Commands.literal("merc")
                                 .then(Commands.argument("race", StringArgumentType.string())
