@@ -62,7 +62,8 @@
       "charter.gametest.NewcomerFirstMinutesGameTest",
       "charter.gametest.LivingThingsProtectionGameTest",
       "charter.gametest.HintsGameTest",
-      "charter.gametest.NewcomerShieldGameTest"
+      "charter.gametest.NewcomerShieldGameTest",
+      "charter.gametest.ReviewFixesGameTest"
     ]
   },
   "mixins": [

@@ -21,9 +21,11 @@ import net.minecraft.world.item.FireChargeItem;
 import net.minecraft.world.item.FlintAndSteelItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The Fabric API half of protection (PLAN.md §5.6): break, use block, use item,
@@ -90,8 +92,8 @@ public final class Guard {
                 return spawn;
             }
             if (!aimsAtTheGround(stack)) return InteractionResult.PASS;
-            HitResult hit = player.pick(player.blockInteractionRange(), 0.0F, true);
-            if (!(hit instanceof BlockHitResult block) || block.getType() == HitResult.Type.MISS) return InteractionResult.PASS;
+            BlockHitResult block = aim(player, level, stack);
+            if (block.getType() == HitResult.Type.MISS) return InteractionResult.PASS;
             BlockPos clicked = block.getBlockPos();
             BlockPos beside = clicked.relative(block.getDirection());
             // A bucket or a spawn egg is building for a guest; flint and steel, a fire charge and lava stay with members (fire).
@@ -161,6 +163,26 @@ public final class Guard {
         var item = stack.getItem();
         return item instanceof BucketItem || item instanceof FlintAndSteelItem || item instanceof FireChargeItem
                 || item instanceof SpawnEggItem;
+    }
+
+    /**
+     * The block an aimed item acts on, found the way the item itself finds it. A full bucket aims straight through
+     * water and lava, an empty one stops at a source only, a spawn egg at a source only (review 2026-11-08, H8).
+     * Judging the first fluid in the way instead let a player pour lava through a pool in the wild into a claim.
+     */
+    static BlockHitResult aim(Player player, Level level, ItemStack stack) {
+        ClipContext.Fluid fluid = fluidMode(stack);
+        Vec3 from = player.getEyePosition();
+        Vec3 to = from.add(Player.calculateViewVector(player.getXRot(), player.getYRot()).scale(player.blockInteractionRange()));
+        return level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, fluid, player));
+    }
+
+    /** Which fluids stop an item's aim, as vanilla asks it for that item. Anything else stops at any fluid. */
+    static ClipContext.Fluid fluidMode(ItemStack stack) {
+        var item = stack.getItem();
+        if (item instanceof BucketItem bucket) return bucket.getFluidContext();
+        if (item instanceof SpawnEggItem) return ClipContext.Fluid.SOURCE_ONLY;
+        return ClipContext.Fluid.ANY;
     }
 
     /** Carts, boats, item frames, armor stands, animals: off limits to outsiders. Other players and hostile mobs are fair game. */
