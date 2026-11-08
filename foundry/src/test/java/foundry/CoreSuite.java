@@ -47,6 +47,7 @@ public final class CoreSuite {
         impact();
         netherMechanics();
         netherItems();
+        secondBatch();
         netherMobs();
         wardenPlan();
         hints();
@@ -1319,7 +1320,8 @@ public final class CoreSuite {
                 return null;
             }
         });
-        String[] ids = {"blight_ward", "grave_ward", "glimmer_ward", "emberfall_bow", "stormlatch", "sunburst_arbalest", "rimeedge", "gravewarden"};
+        String[] ids = {"blight_ward", "grave_ward", "glimmer_ward", "emberfall_bow", "stormlatch", "sunburst_arbalest", "rimeedge", "gravewarden",
+                "bloodthorn_knife", "martyrs_cleaver", "forgeburst_axe", "last_stand_helm"};
         for (String id : ids) {
             var def = set.items().get(Ident.parse("kingdoms:" + id));
             check(def != null, "kingdoms:" + id + " loads: " + set.problems().stream().filter(p -> p.content().contains(id)).toList());
@@ -1335,12 +1337,59 @@ public final class CoreSuite {
             }
         }
             for (var e : foundry.core.NetherSwap.TABLE.entrySet()) {
-            check(set.items().containsKey(e.getValue()), "the Incendium " + e.getKey() + " swaps to an item that exists: " + e.getValue());
+            check(foundry.core.NetherSwap.plain(e.getValue()) || set.items().containsKey(e.getValue()),
+                    "the Incendium " + e.getKey() + " swaps to an item that exists: " + e.getValue());
+            check(e.getValue().namespace().equals("kingdoms") || e.getValue().namespace().equals("minecraft"),
+                    e.getKey() + " becomes ours or the plain vanilla item");
         }
-        check(foundry.core.NetherSwap.target("daybreaker") == null, "Daybreaker is left alone");
+        for (String kept : new String[] {"daybreaker", "multiplex_crossbow", "scroll_of_returning", "infernal_wings"}) {
+            check(foundry.core.NetherSwap.target(kept) == null, kept + " still works through Incendium and is left alone");
+        }
         check(foundry.core.NetherSwap.target("") == null && foundry.core.NetherSwap.target(null) == null, "no name, no swap");
-        check(foundry.core.NetherSwap.TABLE.size() == 9, "nine Incendium items have a version in the first batch");
+        check(foundry.core.NetherSwap.TABLE.size() == 22, "22 Incendium items change: " + foundry.core.NetherSwap.TABLE.size());
+        check(foundry.core.NetherSwap.target("scouts_battle_helm").toString().equals("kingdoms:last_stand_helm")
+                && foundry.core.NetherSwap.target("ragnarok").toString().equals("kingdoms:stormlatch")
+                && foundry.core.NetherSwap.plain(foundry.core.NetherSwap.target("voltaic_trident")),
+                "the second batch, Ragnarok and the Voltaic Trident are mapped");
+        // Martyr's Cleaver: its blow plus the paid bonus on every swing still stays under the yardstick
+        var martyr = set.items().get(Ident.parse("kingdoms:martyrs_cleaver"));
+        check((martyr.attackDamage() + 4) * martyr.attackSpeed() <= 12.8 + 1e-9, "the Cleaver with its bonus stays under 12.8 a second");
+        var helm = set.items().get(Ident.parse("kingdoms:last_stand_helm"));
+        check(helm.worn() && helm.wornSlots().isEmpty() && java.util.Arrays.equals(helm.armorPiece(), new String[] {"netherite", "helmet"}),
+                "the Last Stand Helm is real netherite head armour, worn without a trinket slot");
 }
+
+    /** The second batch's new pieces (2026-11-08): on_kill, heal, pay_health, health_below and armour bases. */
+    private static void secondBatch() {
+        String heal = "{\"type\":\"heal\",\"amount\":6}";
+        var kill = ItemParser.parse("k.json", withMechanics(mech("on_kill", ",\"cooldown_ticks\":60", heal
+                + ",{\"type\":\"play_sound\",\"sound\":\"minecraft:entity.warden.heartbeat\",\"target\":\"hit\"}")));
+        check(kill.def() != null, "on_kill may heal and sound where the slain fell: " + kill.problems());
+        check(kill.def().mechanics().get(0).trigger() == foundry.core.mechanics.Trigger.ON_KILL, "on_kill is a trigger");
+        check(hasError(withMechanics(mech("on_hit_entity", "", "{\"type\":\"heal\",\"amount\":6,\"target\":\"hit\"}")),
+                "acting player only"), "heal never reaches anyone but the wielder");
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"heal\",\"amount\":40}")), "between"), "heal is 10 hearts at most");
+        check(hasError(withMechanics(mech("on_kill", "", "{\"type\":\"chain\",\"jumps\":2,\"amount\":3}")), "chain jumps"),
+                "chain needs a living target, not the slain");
+        check(ItemParser.parse("p.json", withMechanics(mech("on_hit_entity", ",\"conditions\":[{\"type\":\"health_below\",\"fraction\":0.5,"
+                + "\"value\":false}]", "{\"type\":\"pay_health\",\"amount\":2}"))).def() != null, "a blood price above half health parses");
+        check(hasError(withMechanics(mech("on_hit_entity", "", "{\"type\":\"pay_health\",\"amount\":20}")), "between"),
+                "a blood price is 5 hearts at most");
+        check(hasError(withMechanics(mech("on_use", ",\"conditions\":[{\"type\":\"health_below\",\"fraction\":0}]", heal)), "between"),
+                "health_below needs a real fraction");
+        String worn = mech("while_worn", "", "{\"type\":\"apply_effect\",\"effect\":\"minecraft:speed\",\"duration\":40}");
+        check(hasError(withMechanics(worn), "needs worn_slots"), "while_worn on a plain base still needs a worn slot");
+        var helm = ItemParser.parse("h.json", withMechanics(worn).replaceFirst("\"base_item\": \"[a-z:_]+\"",
+                "\"base_item\": \"minecraft:iron_helmet\""));
+        check(helm.def() != null && helm.def().worn(), "while_worn on an armour base needs no worn slot: " + helm.problems());
+        check(java.util.Arrays.equals(foundry.core.ItemDef.armorPiece(Ident.parse("minecraft:golden_boots")), new String[] {"golden", "boots"})
+                && java.util.Arrays.equals(foundry.core.ItemDef.armorPiece(Ident.parse("minecraft:chainmail_leggings")),
+                        new String[] {"chainmail", "leggings"}), "armour bases name their material and piece");
+        for (String not : new String[] {"minecraft:shield", "minecraft:turtle_helmet", "kingdoms:netherite_helmet", "minecraft:diamond_sword",
+                "minecraft:elytra"}) {
+            check(foundry.core.ItemDef.armorPiece(Ident.parse(not)) == null, not + " is not an armour base");
+        }
+    }
 
     /** Our nether mobs: which mob becomes what, from its type and an Incendium structure tag or the biome. */
     private static void netherMobs() {
@@ -1405,7 +1454,7 @@ public final class CoreSuite {
         }
         java.util.Map<String, Integer> seen = new java.util.HashMap<>();
         for (int i = 0; i < 2000; i++) seen.merge(foundry.core.WardenPlan.roll(random), 1, Integer::sum);
-        check(seen.size() == 6, "every prize can drop: " + seen);
+        check(seen.size() == foundry.core.WardenPlan.LOOT.size() && seen.containsKey("kingdoms:gravewarden"), "every prize can drop, Gravewarden too: " + seen);
         check(seen.get("kingdoms:stormlatch") < seen.get("kingdoms:blight_ward"), "the Stormlatch is rarer than a Ward");
         check(foundry.core.WardenPlan.LOOT.stream().noneMatch(p -> p.item().contains("gold") || p.item().contains("coin")),
                 "no gold or coin, so it is never a farm");

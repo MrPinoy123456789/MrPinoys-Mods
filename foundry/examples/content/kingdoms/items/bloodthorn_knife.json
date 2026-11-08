@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:bloodthorn_knife",
+  "display_name": "Bloodthorn Knife",
+  "lore": [
+    "Kill: heal 3 hearts. 3s recharge.",
+    "Hit: a 1 in 20 chance to heal 1 heart."
+  ],
+  "base_item": "minecraft:netherite_sword",
+  "stack_size": 1,
+  "durability": 2031,
+  "glint": true,
+  "rarity": "rare",
+  "attack_damage": 7,
+  "attack_speed": 1.7,
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sword",
+      "minecraft:enchantable/durability",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "trigger": "on_kill",
+      "cooldown_ticks": 60,
+      "actions": [
+        {
+          "type": "heal",
+          "amount": 6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 16,
+          "radius": 0.8,
+          "colour": "#B0102A"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.warden.heartbeat",
+          "volume": 0.7,
+          "pitch": 1.4
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "chance": 0.05,
+      "actions": [
+        {
+          "type": "heal",
+          "amount": 2
+        },
+        {
+          "type": "spawn_particles",
+          "particle": "minecraft:heart",
+          "count": 3,
+          "spread": 0.3,
+          "speed": 0.02
+        }
+      ]
+    }
+  ]
+}

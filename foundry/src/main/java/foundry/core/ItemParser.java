@@ -156,9 +156,10 @@ public final class ItemParser {
                 tool = new ItemDef.Tool(kind, tier);
             }
         }
-        if (wornSlots.isEmpty() && mechanics.stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.WHILE_WORN)) {
-            problems.add(Problem.error(source, "mechanics", "A while_worn mechanic needs worn_slots.",
-                    "Add \"worn_slots\": [\"head/face\"] so the item can be worn."));
+        if (wornSlots.isEmpty() && ItemDef.armorPiece(base) == null
+                && mechanics.stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.WHILE_WORN)) {
+            problems.add(Problem.error(source, "mechanics", "A while_worn mechanic needs worn_slots, or an armour base item.",
+                    "Add \"worn_slots\": [\"head/face\"], or use a base such as minecraft:iron_helmet, so the item can be worn."));
         }
 
         if (problems.stream().anyMatch(Problem::blocking)) return new Result(null, problems);

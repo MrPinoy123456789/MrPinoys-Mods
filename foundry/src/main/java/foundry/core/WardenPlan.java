@@ -107,12 +107,14 @@ public final class WardenPlan {
         return a;
     }
 
-    /** The loot: one roll for each fighter. The Wards and the Sunburst are common, the bow and the Stormlatch rare. */
+    /** The loot: one roll for each fighter. The Wards and the Sunburst are common; the bow, the Stormlatch and Gravewarden rare. */
     public record Prize(String item, int weight) {}
 
     public static final List<Prize> LOOT = List.of(
             new Prize("kingdoms:blight_ward", 3), new Prize("kingdoms:grave_ward", 3), new Prize("kingdoms:glimmer_ward", 3),
-            new Prize("kingdoms:sunburst_arbalest", 3), new Prize("kingdoms:emberfall_bow", 1), new Prize("kingdoms:stormlatch", 1));
+            new Prize("kingdoms:sunburst_arbalest", 3), new Prize("kingdoms:emberfall_bow", 1), new Prize("kingdoms:stormlatch", 1),
+            // the Witherblade's old source (a boosted Wither) is gone with Incendium's scripts: the boss is its only source now
+            new Prize("kingdoms:gravewarden", 1));
 
     public static String roll(Random random) {
         int total = LOOT.stream().mapToInt(Prize::weight).sum();

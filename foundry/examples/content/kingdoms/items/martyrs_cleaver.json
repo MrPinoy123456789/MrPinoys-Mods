@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:martyrs_cleaver",
+  "display_name": "Martyr's Cleaver",
+  "lore": [
+    "Heavy and slow.",
+    "Hit while above half health: pay 1 heart for 4 extra",
+    "  damage that armour cannot stop.",
+    "Below half health it is just a heavy blade."
+  ],
+  "base_item": "minecraft:netherite_sword",
+  "stack_size": 1,
+  "durability": 2031,
+  "glint": true,
+  "rarity": "rare",
+  "attack_damage": 9,
+  "attack_speed": 0.9,
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sword",
+      "minecraft:enchantable/durability",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "health_below",
+          "fraction": 0.5,
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "pay_health",
+          "amount": 2
+        },
+        {
+          "type": "damage",
+          "amount": 4,
+          "target": "hit",
+          "ignore_hit_delay": true
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 14,
+          "radius": 0.6,
+          "colour": "#7A0010",
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.wither.hurt",
+          "volume": 0.4,
+          "pitch": 1.6,
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

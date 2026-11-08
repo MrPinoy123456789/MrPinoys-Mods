@@ -194,6 +194,32 @@ no race lock, lost on death like any loot.
   (picked up, or out of a chest once it closes). No world or container search. Enchantments the new item can take come
   along; Incendium's name, lore, attributes and wear do not. Daybreaker and everything not listed stay as they are.
 
+### Second batch and the loot fix (2026-11-08)
+
+Built on `feature/nether-loot-batch-two`. New Foundry pieces: the `on_kill` trigger, `heal` and `pay_health` actions,
+the `health_below` condition, and armour bases (a vanilla armour base item, such as `minecraft:netherite_helmet`, makes
+a Foundry item real armour with vanilla's numbers, and `while_worn` then runs from its armour slot).
+
+| Item (id `kingdoms:`) | From | Base | Power |
+|---|---|---|---|
+| Bloodthorn Knife (`bloodthorn_knife`) | Scarlet Dagger | netherite sword | 7 at 1.7 (11.9 a second); a kill heals 3 hearts (3 s recharge); 1 in 20 hits heal 1 heart |
+| Martyr's Cleaver (`martyrs_cleaver`) | Greatsword of Sacrifice | netherite sword | 9 at 0.9; above half health each hit costs 1 heart and deals 4 more that armour cannot stop (11.7 a second with it); never takes the last health |
+| Forgeburst Axe (`forgeburst_axe`) | Blazing Hatchet | diamond axe, mines as one | 9 at 0.9; a hit: everything within 3 blocks of the target takes 2, burns 3 s and is thrown back; 4 s recharge |
+| Last Stand Helm (`last_stand_helm`) | Scout's Battle Helm | netherite helmet, real armour | worn below 40 percent health: Speed I |
+
+- The Cinder Warden now also drops **Gravewarden** (rare, as rare as the Stormlatch): the Witherblade's old source, the
+  boosted Wither in warped forests, died with Incendium's scripts.
+- **Loot fix.** Incendium's chests still roll its own items. The swap now covers them as they reach a player:
+  - to ours: Scarlet Dagger, Greatsword of Sacrifice, Blazing Hatchet and Scout's Battle Helm as above, and Ragnarok
+    (a lightning bow whose storm is gone) to the Stormlatch;
+  - to the plain vanilla item, count and wear kept, because the power is dead and we have no version: Voltaic Trident
+    (also 11 to 13 damage, above the yardstick), Hefty Pickaxe, Withersbane, Unstable Powder, Restless Nature, Torch
+    of Lunacy, Cake Batter, and the Infernal Feather (a jigsaw block underneath, so a plain feather). The player sees
+    "An old nether trinket lost its spent magic."
+  - left alone because they still work: Daybreaker, Multiplex, Scroll of Returning, Infernal Wings (fixed armour),
+    banners and potions.
+- A Scout's Helm worn on the head swaps in place and keeps its Protection and trim.
+
 ## Nether mobs and the Cinder Warden (2026-11-08)
 
 Our own versions of what Incendium's switched off scripts did to its mobs, plus our own boss. Foundry owns them

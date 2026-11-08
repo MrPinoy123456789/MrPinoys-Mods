@@ -160,6 +160,7 @@ public final class FoundryMod implements ModInitializer {
         Bonuses.register();
         Parry.register();
         IncendiumSwap.register();
+        KillPowers.register();
         NetherMobs.register();
         CinderWarden.register();
         Hints.register();
@@ -177,6 +178,7 @@ public final class FoundryMod implements ModInitializer {
             Charging.poses(server);
             Parry.tick(server);
             ShieldBlocks.tick(server);
+            KillPowers.tick(server);
             IncendiumSwap.tick(server);
             NetherMobs.tick(server);
             CinderWarden.tick(server);
@@ -211,6 +213,7 @@ public final class FoundryMod implements ModInitializer {
             Charging.clear();
             Parry.clear();
             ShieldBlocks.clear();
+            KillPowers.clear();
             IncendiumSwap.clear();
             NetherMobs.clear();
             CinderWarden.clear();

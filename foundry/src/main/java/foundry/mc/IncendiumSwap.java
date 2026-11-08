@@ -21,8 +21,10 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
  * for that player alone. Items in placed chests and shulkers change only once a player takes them.
  *
  * <p>What carries over: every enchantment the new item could take at an anvil (Unbreaking, Mending, Sharpness and the
- * like); the rest is dropped (Power, Piercing, Quick Charge, Loyalty: our bows and crossbows fire bolts, not arrows).
- * Not kept: Incendium's name, lore, attributes and wear. The new item starts unworn. Server thread only.
+ * like); the rest is dropped (Power, Piercing, Quick Charge, Loyalty: our bows and crossbows fire bolts, not arrows);
+ * and an armour trim, onto armour. Not kept: Incendium's name, lore and attributes. One of our items starts unworn; a
+ * plain vanilla item (an Incendium item whose power is gone and that we have no version of) keeps its count and wear.
+ * Server thread only.
  */
 public final class IncendiumSwap {
     private static final Set<UUID> PENDING = new LinkedHashSet<>();
@@ -67,13 +69,14 @@ public final class IncendiumSwap {
 
     /** Swaps every listed Incendium item in {@code container}. Returns how many changed. Public for tests. */
     public static int swapAll(ServerPlayer player, Container container) {
-        int changed = 0;
+        int changed = 0, plain = 0;
         for (int i = 0; i < container.getContainerSize(); i++) {
             ItemStack old = container.getItem(i);
             ItemStack next = converted(player, old);
             if (next == null) continue;
             container.setItem(i, next);
-            changed++;
+            if (NetherSwap.plain(NetherSwap.target(name(old)))) plain++;
+            else changed++;
             FoundryMod.LOG.info("Foundry: {}'s Incendium {} became {}", player.getGameProfile().name(), name(old),
                     net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(next.getItem()));
         }
@@ -82,16 +85,26 @@ public final class IncendiumSwap {
                     ? "Your old nether gear was reforged into the new kind."
                     : changed + " pieces of old nether gear were reforged into the new kind."), false);
         }
-        return changed;
+        if (plain > 0) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(plain == 1
+                    ? "An old nether trinket lost its spent magic."
+                    : plain + " old nether trinkets lost their spent magic."), false);
+        }
+        return changed + plain;
     }
 
     /** Our item for an Incendium stack, with the enchantments it can take; null when the stack is not a listed one. */
     public static ItemStack converted(ServerPlayer player, ItemStack old) {
         var target = NetherSwap.target(name(old));
         if (target == null) return null;
-        var item = FoundryItems.get(target);
+        boolean plain = NetherSwap.plain(target);
+        var item = plain ? net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
+                net.minecraft.resources.Identifier.parse(target.toString())).orElse(null) : FoundryItems.get(target);
         if (item == null) return null;
-        ItemStack next = new ItemStack(item);
+        ItemStack next = new ItemStack(item, plain ? Math.min(old.getCount(), item.getDefaultMaxStackSize()) : 1);
+        if (plain && next.isDamageableItem() && old.isDamageableItem()) next.setDamageValue(Math.min(old.getDamageValue(), next.getMaxDamage() - 1));
+        var trim = old.get(DataComponents.TRIM);
+        if (trim != null && next.has(DataComponents.EQUIPPABLE)) next.set(DataComponents.TRIM, trim);
         ItemEnchantments enchantments = old.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         for (var e : enchantments.entrySet()) {
             if (e.getKey().value().canEnchant(next)) next.enchant(e.getKey(), e.getIntValue());

@@ -96,7 +96,30 @@ public record ItemDef(
 
     /** True when the item can sit in a worn slot (a trinket). */
     public boolean worn() {
-        return !wornSlots.isEmpty();
+        return !wornSlots.isEmpty() || armorPiece() != null;
+    }
+
+    /** Vanilla armour materials an armour base may be made of, as their item ids spell them. */
+    public static final List<String> ARMOR_MATERIALS = List.of("leather", "chainmail", "copper", "iron", "golden", "diamond", "netherite");
+    public static final List<String> ARMOR_PIECES = List.of("helmet", "chestplate", "leggings", "boots");
+
+    /**
+     * For a vanilla armour base (such as minecraft:netherite_helmet) its material and piece, {"netherite", "helmet"}:
+     * the item is then real armour of that kind (its armour points, slot and look) and counts as worn for while_worn.
+     * Null for any other base.
+     */
+    public String[] armorPiece() {
+        return armorPiece(baseItem);
+    }
+
+    /** As {@link #armorPiece()}, for a base item id. */
+    public static String[] armorPiece(Ident baseItem) {
+        if (baseItem == null || !baseItem.namespace().equals("minecraft")) return null;
+        String path = baseItem.path();
+        int cut = path.lastIndexOf('_');
+        if (cut <= 0) return null;
+        String material = path.substring(0, cut), piece = path.substring(cut + 1);
+        return ARMOR_MATERIALS.contains(material) && ARMOR_PIECES.contains(piece) ? new String[] {material, piece} : null;
     }
 
     /** True when the item brings its own melee numbers. */

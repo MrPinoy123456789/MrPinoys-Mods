@@ -32,7 +32,11 @@ Triggers: `on_use` (right click), `on_hit_entity` (melee hit on a living entity)
 at air; not a melee hit and not mining), `on_bolt_hit` (a bolt this item launched landed; needs a `tag`), `on_parry` (a `parry` this item opened stopped a
 hit; `target "hit"` is the attacker, and it only runs when a living attacker is within 16 blocks), `on_block` (a
 shield made from this item blocked a hit while raised; the base item must be `minecraft:shield`, which makes the item
-block for real with vanilla's shield numbers; `target "hit"` is the attacker, within 16 blocks, as for on_parry).
+block for real with vanilla's shield numbers; `target "hit"` is the attacker, within 16 blocks, as for on_parry),
+`on_kill` (the wielder killed something with the item in the main hand, by a blow or one of its powers; it runs at the
+end of that tick, and `target "hit"` is the one slain, for a sound or particles where it fell), `while_worn` (once a
+second while worn: in a `worn_slots` trinket slot, or in its armour slot when the base item is vanilla armour such as
+`minecraft:netherite_helmet`, which also makes the item real armour with vanilla's numbers for that piece).
 
 Actions:
 - `play_sound`: `sound` (id), optional `volume` (0 to 10), `pitch` (0.5 to 2), `target`.
@@ -69,6 +73,9 @@ Actions:
   `ignite_seconds` and `ignite_chance`, the permission filters and `exclude`. Light that jumps from the entity struck
   to the nearest living thing not yet struck, credited magic damage each time. No real lightning: it lights nothing
   and charges no creeper. Damage the first target with its own `damage` step.
+- `heal`: `amount` (0.5 to 20; two is one heart). Heals the wielder only; it takes no `target`.
+- `pay_health`: `amount` (0.5 to 10). Takes that much health from the wielder, straight off the bar, never below one
+  health: the price of a blood power. Nothing refuses it (no armour, no land rule), so put it before the step it pays for.
 - `parry` (on_use only): `window` (1 to 40 ticks), optional `refund` (0 to 1 of the recharge given back when it lands).
   The next melee blow or projectile in the window is cancelled and the item's on_parry mechanics answer the attacker.
   A parry needs a fresh press: a held right click repeating does not fire it.
@@ -76,6 +83,8 @@ Actions:
 
 Conditions: `has_permission`: `level` (0 to 4 command level), optional `target`. `is_sneaking`: optional `value`
 (true by default; false means "not sneaking"). `in_water`: in water or rain. `on_foot`: not riding and not in water.
+`health_below`: `fraction` (0.05 to 1 of the wielder's most health; 0.5 is half), optional `value` (false means "at or
+above it").
 
 Mechanic fields besides trigger, conditions, actions: `cooldown_ticks`, `chance`, `name` (a label; when the power is on
 cooldown the player sees "<name> is recharging: 42s" on the action bar), `tag` (on_bolt_hit only), `charge_ticks`
