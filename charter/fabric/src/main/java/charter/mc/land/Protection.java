@@ -244,6 +244,20 @@ public final class Protection {
         return !faction(rt, source.owner).equals(faction(rt, target.owner));
     }
 
+    /**
+     * Whether two blocks are on the same land: the same faction's claims, or both unclaimed, and both in the spawn or
+     * both out of it. Two chest halves join only on the same land, so a chest in the wild never opens a kingdom's.
+     */
+    public static boolean sameLand(Level level, BlockPos a, BlockPos b) {
+        CharterRuntime rt = rt();
+        if (rt == null) return true;
+        if (SpawnRules.inSpawn(level, a) != SpawnRules.inSpawn(level, b)) return false;
+        Claim ca = claimAt(level, a);
+        Claim cb = claimAt(level, b);
+        if (ca == null || cb == null) return ca == cb;
+        return faction(rt, ca.owner).equals(faction(rt, cb.owner));
+    }
+
     /** Whether any claim, protected or not, covers this block's chunk. */
     public static boolean claimed(Level level, BlockPos pos) {
         CharterRuntime rt = rt();

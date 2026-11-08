@@ -73,7 +73,8 @@ public final class Guard {
             // A hopper cart empties a chest as a hopper does, so a guest needs the right to chests to set one down too.
             boolean hopperCart = held.is(net.minecraft.world.item.Items.HOPPER_MINECART);
             if (Protection.mayAct(player, level, pos, GuestActs.toUse(player, level, pos, held))
-                    && (!hopperCart || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS))) return InteractionResult.PASS;
+                    && (!hopperCart || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS))
+                    && mayOpenPartner(player, level, pos)) return InteractionResult.PASS;
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
         });
@@ -156,6 +157,20 @@ public final class Guard {
     static boolean mayBreakAsGuest(Player player, Level level, BlockPos pos) {
         if (!Protection.mayAct(player, level, pos, GuestActs.toBreak(level.getBlockState(pos)))) return false;
         return !GuestActs.holdsItems(level, pos) || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS);
+    }
+
+    /**
+     * Either half of a double chest opens both, so a double chest that straddles a border (built before the chest
+     * rule, or before the land was claimed) is judged at its other half too (review 2026-11-08, H9).
+     */
+    private static boolean mayOpenPartner(Player player, Level level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock)
+                || state.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {
+            return true;
+        }
+        BlockPos partner = net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(pos, state);
+        return Protection.mayAct(player, level, partner, Guests.Right.CONTAINERS);
     }
 
     /** Items that change the world where the player aims: buckets, flint and steel, fire charges, spawn eggs. */
