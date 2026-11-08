@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sunburst_arbalest",
+  "display_name": "Sunburst Arbalest",
+  "lore": [
+    "Right click: a slow ball of sunlight, 30 blocks.",
+    "  It bursts where it lands: 6 damage to everything",
+    "  within 4 blocks, thrown back. Needs no bolts. 6s recharge."
+  ],
+  "base_item": "minecraft:blaze_rod",
+  "model": "kingdoms:item/held/sunburst_arbalest",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "epic",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "foundry:enchantable/magic"
+    ]
+  },
+  "mechanics": [
+    {
+      "name": "Sunburst",
+      "trigger": "on_use",
+      "cooldown_ticks": 120,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.crossbow.shoot",
+          "volume": 1.0,
+          "pitch": 0.7
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "sun",
+          "range": 30,
+          "speed": 0.7,
+          "radius": 0.6,
+          "particle": "minecraft:end_rod",
+          "model": "minecraft:glowstone",
+          "model_scale": 0.4,
+          "spin": true,
+          "bursts": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "sun",
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.generic.explode",
+          "volume": 0.7,
+          "pitch": 1.6,
+          "target": "impact"
+        },
+        {
+          "type": "damage",
+          "amount": 6,
+          "target": "impact",
+          "radius": 4,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "knockback",
+          "strength": 1.0,
+          "lift": 0.4,
+          "target": "impact",
+          "radius": 4,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 32,
+          "radius": 4,
+          "colour": "#FFD34D",
+          "target": "impact"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 20,
+          "radius": 1.5,
+          "particle": "minecraft:end_rod",
+          "target": "impact"
+        }
+      ]
+    }
+  ]
+}

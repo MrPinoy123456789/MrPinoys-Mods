@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:stormlatch",
+  "display_name": "Stormlatch",
+  "lore": [
+    "Right click: a bolt of white light, 36 blocks, 6 damage.",
+    "  It jumps to 3 more nearby for 5, 4 and 3, and may set",
+    "  them alight. Needs no bolts. 2s recharge.",
+    "Light only. It never calls a storm."
+  ],
+  "base_item": "minecraft:blaze_rod",
+  "model": "kingdoms:item/held/stormlatch",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "epic",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "foundry:enchantable/magic"
+    ]
+  },
+  "mechanics": [
+    {
+      "name": "Stormlatch",
+      "trigger": "on_use",
+      "cooldown_ticks": 40,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.crossbow.shoot",
+          "volume": 1.0,
+          "pitch": 1.4
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.amethyst_block.chime",
+          "volume": 1.0,
+          "pitch": 1.8
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "storm",
+          "range": 36,
+          "speed": 3,
+          "radius": 0.4,
+          "particle": "minecraft:electric_spark",
+          "colour": "#E8F4FF"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "storm",
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.firework_rocket.twinkle",
+          "volume": 1.0,
+          "pitch": 1.2,
+          "target": "hit"
+        },
+        {
+          "type": "damage",
+          "amount": 6,
+          "target": "hit"
+        },
+        {
+          "type": "chain",
+          "jumps": 3,
+          "radius": 5,
+          "amount": 5,
+          "falloff": 0.8,
+          "colour": "#E8F4FF",
+          "ignite_seconds": 2,
+          "ignite_chance": 0.5,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 12,
+          "radius": 0.5,
+          "particle": "minecraft:electric_spark",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

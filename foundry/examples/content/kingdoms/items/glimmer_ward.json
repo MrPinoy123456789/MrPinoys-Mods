@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:glimmer_ward",
+  "display_name": "Glimmer Ward",
+  "lore": [
+    "A shield from the deep Nether. It blocks like any shield.",
+    "Block a hit: a flash of light strikes back at the attacker",
+    "  for 5 damage. 6s recharge."
+  ],
+  "base_item": "minecraft:shield",
+  "stack_size": 1,
+  "durability": 336,
+  "glint": true,
+  "rarity": "rare",
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/durability"
+    ]
+  },
+  "mechanics": [
+    {
+      "name": "Glimmer Ward",
+      "trigger": "on_block",
+      "cooldown_ticks": 120,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.amethyst_block.resonate",
+          "volume": 1.2,
+          "pitch": 1.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "line",
+          "count": 24,
+          "colour": "#FFF2B3",
+          "target": "hit"
+        },
+        {
+          "type": "damage",
+          "amount": 5,
+          "target": "hit"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 16,
+          "radius": 0.6,
+          "particle": "minecraft:end_rod",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

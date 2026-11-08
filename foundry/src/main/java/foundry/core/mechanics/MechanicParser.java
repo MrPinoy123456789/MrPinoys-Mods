@@ -108,17 +108,31 @@ public final class MechanicParser {
                     ? "See the action list in the add-foundry-item skill, or ask for a new action type."
                     : "See the condition list in the add-foundry-item skill."));
         }
-        boolean strikes = trigger == Trigger.ON_HIT_ENTITY || trigger == Trigger.ON_BOLT_HIT || trigger == Trigger.ON_PARRY;
+        boolean strikes = trigger == Trigger.ON_HIT_ENTITY || trigger == Trigger.ON_BOLT_HIT || trigger == Trigger.ON_PARRY
+                || trigger == Trigger.ON_BLOCK;
         if ("hit".equals(step.params().get("target")) && !strikes) {
-            out.add(Problem.error(source, where, "target \"hit\" only works with an on_hit_entity, on_bolt_hit or on_parry trigger.",
-                    "Use target \"self\", or change the trigger to on_hit_entity, on_bolt_hit or on_parry."));
+            out.add(Problem.error(source, where, "target \"hit\" only works with an on_hit_entity, on_bolt_hit, on_parry or on_block trigger.",
+                    "Use target \"self\", or change the trigger to on_hit_entity, on_bolt_hit, on_parry or on_block."));
+        }
+        if (step.type().equals("chain") && trigger != Trigger.ON_HIT_ENTITY && trigger != Trigger.ON_BOLT_HIT) {
+            out.add(Problem.error(source, where, "chain jumps from the entity struck, so it works only in on_hit_entity and on_bolt_hit.",
+                    "Move it to the on_bolt_hit mechanic of the bolt, or to on_hit_entity."));
+        }
+        if (step.type().equals("ignite") && "self".equals(step.params().getOrDefault("target", "self"))) {
+            out.add(Problem.error(source, where, "ignite never burns the caster: give it target hit, area or impact.",
+                    "Use { \"type\": \"ignite\", \"seconds\": 3, \"target\": \"hit\" }."));
+        }
+        if (step.type().equals("apply_effect") && "true".equals(step.params().get("mobs"))
+                && !"area".equals(step.params().get("target"))) {
+            out.add(Problem.error(source, where, "mobs only changes target \"area\".", "Add \"target\": \"area\", or remove mobs."));
         }
         boolean impact = "impact".equals(step.params().get("target"));
-        boolean areaKind = step.type().equals("apply_effect") || step.type().equals("damage") || step.type().equals("knockback");
+        boolean areaKind = step.type().equals("apply_effect") || step.type().equals("damage") || step.type().equals("knockback")
+                || step.type().equals("ignite");
         if (impact && (trigger != Trigger.ON_BOLT_HIT || !(areaKind || step.type().equals("play_sound")
                 || step.type().equals("particle_shape")))) {
             out.add(Problem.error(source, where, "target \"impact\" works only in an on_bolt_hit mechanic, on apply_effect, damage, "
-                    + "knockback, play_sound and particle_shape.", "Move it to the bolt's on_bolt_hit mechanic."));
+                    + "knockback, ignite, play_sound and particle_shape.", "Move it to the bolt's on_bolt_hit mechanic."));
         }
         if (impact && areaKind && !step.params().containsKey("radius")) {
             out.add(Problem.error(source, where, "target \"impact\" on " + step.type() + " needs a radius.",
@@ -126,7 +140,7 @@ public final class MechanicParser {
         }
         boolean area = "area".equals(step.params().get("target")) || impact;
         if (area && !impact && (!action || !areaKind || !step.params().containsKey("radius"))) {
-            out.add(Problem.error(source, where, "target \"area\" works only on apply_effect, damage and knockback, and needs a radius.",
+            out.add(Problem.error(source, where, "target \"area\" works only on apply_effect, damage, knockback and ignite, and needs a radius.",
                     "Use { \"type\": \"damage\", \"target\": \"area\", \"radius\": 3, ... }."));
         }
         if (action && areaKind && !area && (step.params().containsKey("radius")

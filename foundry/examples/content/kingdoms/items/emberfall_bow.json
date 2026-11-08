@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:emberfall_bow",
+  "display_name": "Emberfall Bow",
+  "lore": [
+    "Hold right click and let go: an ember shot, 40 blocks.",
+    "  Where it lands, everything within 2.5 blocks takes 7",
+    "  damage and burns for 3s. Hold 1s for the best shot.",
+    "Needs no arrows. Will not fire wet. 1.5s recharge.",
+    "Burns creatures, never the ground."
+  ],
+  "base_item": "minecraft:blaze_rod",
+  "model": "kingdoms:item/held/emberfall_bow",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "epic",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "foundry:enchantable/magic"
+    ]
+  },
+  "mechanics": [
+    {
+      "name": "Ember Shot",
+      "trigger": "on_use",
+      "charge_ticks": 20,
+      "min_charge_ticks": 8,
+      "cooldown_ticks": 30,
+      "conditions": [
+        {
+          "type": "in_water",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.firecharge.use",
+          "volume": 0.8,
+          "pitch": 1.3
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "ember",
+          "range": 40,
+          "speed": 2.2,
+          "radius": 0.4,
+          "particle": "minecraft:flame",
+          "model": "minecraft:fire_charge",
+          "model_scale": 0.4,
+          "bursts": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "ember",
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.blaze.shoot",
+          "volume": 1.0,
+          "pitch": 0.8,
+          "target": "impact"
+        },
+        {
+          "type": "damage",
+          "amount": 7,
+          "target": "impact",
+          "radius": 2.5,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "ignite",
+          "seconds": 3,
+          "target": "impact",
+          "radius": 2.5,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 24,
+          "radius": 1.5,
+          "particle": "minecraft:flame",
+          "target": "impact"
+        }
+      ]
+    }
+  ]
+}

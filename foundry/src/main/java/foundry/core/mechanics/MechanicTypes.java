@@ -78,6 +78,23 @@ public final class MechanicTypes {
                 Param.target());
         action("apply_effect", Param.id("effect"), Param.integer("duration", true, 1, 72000),
                 Param.integer("amplifier", false, 0, 255), Param.target(), Param.decimal("radius", false, 0.5, 16),
+                Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude(),
+                // mobs: target "area" reaches every living thing within radius of the entity struck (of the caster when nothing
+                // was struck), as damage and knockback do, never the caster (without it: players around the caster only)
+                Param.bool("mobs"),
+                // only_hurt: only what this power has already hurt in this run (a damage step before it, or the melee
+                // blow of an on_hit_entity), so land protection that refused the damage refuses the effect too
+                Param.bool("only_hurt"));
+        // Sets living things on fire for a few seconds: never a block. Only what this power has already hurt in this run
+        // (as only_hurt above), so a protected target is never burned by a power that could not harm it.
+        action("ignite", Param.integer("seconds", true, 1, 10), Param.target(), Param.decimal("radius", false, 0.5, 8),
+                Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude());
+        // Lightning that is only light: from the entity struck it jumps to the nearest living thing within radius, up to
+        // jumps times, never twice to one and never to the caster. Each jump does magic damage credited to the caster,
+        // falloff times the jump before it, draws a line, and may set the struck alight. Struck targets only.
+        action("chain", Param.integer("jumps", true, 1, 6), Param.decimal("radius", false, 1, 8),
+                Param.decimal("amount", true, 0.5, 20), Param.decimal("falloff", false, 0.1, 1), Param.colour("colour"),
+                Param.integer("ignite_seconds", false, 0, 10), Param.decimal("ignite_chance", false, 0, 1),
                 Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude());
         action("give_item", Param.id("item"), Param.integer("count", false, 1, 99), Param.target());
         // physical: a player's attack, which armour counts (without it a step is magic, which armour ignores); struck targets only

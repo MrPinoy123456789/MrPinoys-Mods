@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:blight_ward",
+  "display_name": "Blight Ward",
+  "lore": [
+    "A shield from the deep Nether. It blocks like any shield.",
+    "Block a hit: the attacker and everything within 4 blocks",
+    "  of them take 2 damage and are poisoned for 4s. 6s recharge."
+  ],
+  "base_item": "minecraft:shield",
+  "stack_size": 1,
+  "durability": 336,
+  "glint": true,
+  "rarity": "rare",
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/durability"
+    ]
+  },
+  "mechanics": [
+    {
+      "name": "Blight Ward",
+      "trigger": "on_block",
+      "cooldown_ticks": 120,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.evoker.cast_spell",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "damage",
+          "amount": 2,
+          "target": "area",
+          "radius": 4,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:poison",
+          "duration": 80,
+          "amplifier": 0,
+          "target": "area",
+          "radius": 4,
+          "mobs": true,
+          "only_hurt": true,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 32,
+          "radius": 4,
+          "colour": "#5EE05A"
+        }
+      ]
+    }
+  ]
+}
