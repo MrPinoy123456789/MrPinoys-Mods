@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:trackers_sling",
+  "display_name": "Tracker's Sling",
+  "lore": [
+    "Right click: sling a stone, 32 blocks. 1.5s recharge.",
+    "A hit: 3 damage, and they glow for 8s.",
+    "The glow shows through walls and through invisibility. Milk clears it.",
+    "Craft: 2 string, leather and a glow ink sac. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:leather",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "enchantable": {
+    "value": 12,
+    "as": [
+      "foundry:enchantable/magic"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "name": "Sling",
+      "trigger": "on_use",
+      "cooldown_ticks": 30,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.snowball.throw",
+          "volume": 1.0,
+          "pitch": 0.7
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "stone",
+          "range": 32,
+          "speed": 2.0,
+          "particle": "minecraft:crit",
+          "radius": 0.3,
+          "model": "minecraft:cobblestone",
+          "model_scale": 0.25,
+          "spin": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "stone",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 3,
+          "target": "hit"
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:glowing",
+          "duration": 160,
+          "amplifier": 0,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.stone.hit",
+          "volume": 1.0,
+          "pitch": 1.4
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 10,
+          "radius": 0.5,
+          "particle": "minecraft:glow",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

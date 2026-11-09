@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:trackers_sling",
+  "type": "shapeless",
+  "ingredients": [
+    "minecraft:string",
+    "minecraft:string",
+    "minecraft:leather",
+    "minecraft:glow_ink_sac"
+  ],
+  "result": "kingdoms:trackers_sling"
+}

@@ -112,4 +112,19 @@ public final class ArmsGameTest {
         helper.assertValueEqual(Bolts.liveFor(caster.getUUID()), 1, "the second press is on recharge");
         helper.succeed();
     }
+
+    // ---- Tracker's Sling ----
+
+    /** A stone does 3 damage and leaves the target glowing for 8 seconds. */
+    @GameTest(maxTicks = 20)
+    public void aSlingStoneMakesItsTargetGlow(GameTestHelper helper) {
+        var caster = player(helper, 1.5, 2, 1.5, "kingdoms:trackers_sling");
+        Mob target = still(helper, 3.5, 2, 3.5);
+        float before = target.getHealth();
+        helper.assertTrue(MechanicHost.strike("stone", caster, target), "the sling has a stone");
+        helper.assertTrue(target.hasEffect(MobEffects.GLOWING) && target.getEffect(MobEffects.GLOWING).getDuration() == 160,
+                "8s of Glowing");
+        helper.assertTrue(before - target.getHealth() >= 2.9f, "and 3 damage, lost " + (before - target.getHealth()));
+        helper.succeed();
+    }
 }
