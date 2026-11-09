@@ -549,10 +549,6 @@ Writ comes out of the raider's bank.
 
 ## Races and mercenaries
 
-Reach follows size (2026-11-09): a race's `scale` in `race_traits.json` also scales its attack reach
-(`entity_interaction_range`, Foundry `RaceTraitsRuntime.scale`), so a 0.7 Fairy or Dwarf hits from 2.1 blocks and a 0.5
-Goblin from 1.5, against 3 for full size. Block reach is unchanged, so building and mining are not.
-
 A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with `CharterState.raceOf`. The weapons ask
 `race:<kingdom>` and Charter answers from that race (`RaceNodes`), so a race outlives membership.
 
