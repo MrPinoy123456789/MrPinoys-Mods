@@ -90,6 +90,23 @@ public class RaceTraitsGameTest {
         helper.succeed();
     }
 
+    /** Reach goes with size (2026-11-09): a 0.7 Fairy hits from 2.1 blocks, block reach stays, and a full size player is back to 3. */
+    @GameTest(maxTicks = 20)
+    public void smallRacesReachLessToHit(GameTestHelper helper) {
+        ServerPlayer fairy = player(helper, 2.5, 2, 2.5);
+        double blocks = fairy.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE);
+        foundry.mc.RaceTraitsRuntime.scale(fairy, trait("race:everdelle"));
+        double scale = trait("race:everdelle").scale();
+        double reach = fairy.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE);
+        helper.assertTrue(Math.abs(reach - 3 * scale) < 1e-6, "a Fairy of size " + scale + " should hit from " + 3 * scale + ", hits from " + reach);
+        helper.assertTrue(fairy.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE) == blocks,
+                "block reach changed with size");
+        foundry.mc.RaceTraitsRuntime.scale(fairy, null);
+        helper.assertTrue(fairy.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE) == 3,
+                "a full size player should hit from 3 again");
+        helper.succeed();
+    }
+
     /** A Human's crouch slide throws them forward the way they face, along the ground; only the Humans have it. */
     @GameTest(maxTicks = 40)
     public void humansSlideForwardAndNobodyElseDoes(GameTestHelper helper) {

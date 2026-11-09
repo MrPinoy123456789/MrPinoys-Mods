@@ -48,6 +48,7 @@ public final class RaceTraitsRuntime {
     private static final String FILE = "race_traits.json";
     private static final Identifier STRIDE = Identifier.fromNamespaceAndPath("foundry", "race_stride");
     private static final Identifier SCALE = Identifier.fromNamespaceAndPath("foundry", "race_scale");
+    private static final Identifier REACH = Identifier.fromNamespaceAndPath("foundry", "race_reach");
     private static final Identifier MOUNT_SPEED = Identifier.fromNamespaceAndPath("foundry", "race_mount_speed");
     private static final Identifier MOUNT_JUMP = Identifier.fromNamespaceAndPath("foundry", "race_mount_jump");
     private static RaceTraits traits = RaceTraits.defaults();
@@ -187,16 +188,24 @@ public final class RaceTraitsRuntime {
         }
     }
 
-    /** Puts on or takes off this player's race size; public so a test can drive it. */
+    /**
+     * Puts on or takes off this player's race size, and scales their attack reach with it (owner, 2026-11-09): a 0.7
+     * Fairy or Dwarf hits from 2.1 blocks, a 0.5 Goblin from 1.5, where a full size player hits from 3. Block reach is
+     * left alone, so building and mining are unchanged. Public so a test can drive it.
+     */
     public static void scale(ServerPlayer player, RaceTraits.Trait trait) {
-        AttributeInstance size = player.getAttribute(Attributes.SCALE);
-        if (size == null) return;
         double change = trait == null ? 0 : trait.scale() - 1;
-        var have = size.getModifier(SCALE);
+        apply(player.getAttribute(Attributes.SCALE), SCALE, change);
+        apply(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), REACH, change);
+    }
+
+    private static void apply(AttributeInstance attribute, Identifier id, double change) {
+        if (attribute == null) return;
+        var have = attribute.getModifier(id);
         if (change == 0) {
-            if (have != null) size.removeModifier(SCALE);
+            if (have != null) attribute.removeModifier(id);
         } else if (have == null || have.amount() != change) {
-            size.addOrUpdateTransientModifier(new AttributeModifier(SCALE, change, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+            attribute.addOrUpdateTransientModifier(new AttributeModifier(id, change, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         }
     }
 
