@@ -127,4 +127,28 @@ public final class ArmsGameTest {
         helper.assertTrue(before - target.getHealth() >= 2.9f, "and 3 damage, lost " + (before - target.getHealth()));
         helper.succeed();
     }
+
+    // ---- Gutting Knife ----
+
+    /** A cut strips Absorption (and its hearts) and Regeneration, then waits 8 seconds before it can again. */
+    @GameTest(maxTicks = 20)
+    public void aGuttingKnifeCutsThroughAGoldenApple(GameTestHelper helper) {
+        var wielder = player(helper, 1.5, 2, 1.5, "kingdoms:gutting_knife");
+        // a living target: the undead take no Regeneration
+        Mob target = (Mob) helper.spawn(EntityTypes.VINDICATOR, new Vec3(2.5, 2, 1.5));
+        target.setNoAi(true);
+        target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2400, 1));
+        target.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
+        target.setAbsorptionAmount(8);
+        helper.assertTrue(target.hasEffect(MobEffects.REGENERATION), "the target is healing");
+        var knife = wielder.getMainHandItem();
+        knife.getItem().hurtEnemy(knife, target, wielder);
+        helper.assertFalse(target.hasEffect(MobEffects.ABSORPTION) || target.hasEffect(MobEffects.REGENERATION),
+                "both effects are gone");
+        helper.assertTrue(target.getAbsorptionAmount() == 0, "and the gold hearts with them: " + target.getAbsorptionAmount());
+        target.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
+        knife.getItem().hurtEnemy(knife, target, wielder);
+        helper.assertTrue(target.hasEffect(MobEffects.REGENERATION), "a second cut inside 8s takes nothing");
+        helper.succeed();
+    }
 }

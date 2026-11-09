@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:gutting_knife",
+  "display_name": "Gutting Knife",
+  "lore": [
+    "Hit: they lose their golden apple hearts and healing.",
+    "  Absorption and Regeneration, gone. Once every 8s.",
+    "A shield stops it.",
+    "Craft: an iron sword, flint and a fermented spider eye. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "attack_damage": 4,
+  "attack_speed": 2.0,
+  "enchantable": {
+    "value": 14,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "cooldown_ticks": 160,
+      "actions": [
+        {
+          "type": "remove_effect",
+          "effect": "minecraft:absorption",
+          "target": "hit"
+        },
+        {
+          "type": "remove_effect",
+          "effect": "minecraft:regeneration",
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.hurt_sweet_berry_bush",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 14,
+          "radius": 0.6,
+          "colour": "#8E1B1B",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

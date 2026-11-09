@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:gutting_knife",
+  "type": "shapeless",
+  "ingredients": [
+    "minecraft:iron_sword",
+    "minecraft:flint",
+    "minecraft:fermented_spider_eye"
+  ],
+  "result": "kingdoms:gutting_knife"
+}
