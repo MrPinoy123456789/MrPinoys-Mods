@@ -103,16 +103,21 @@ public final class BountyBoard {
     /** The targets whose time counts now. */
     public static Set<PlayerId> active(MinecraftServer server, CharterRuntime rt) {
         Set<PlayerId> out = new LinkedHashSet<>();
-        long idle = Durations.minutes(rt.knobs.presenceAfkMinutes);
-        long millis = net.minecraft.util.Util.getMillis();
         for (Bounty b : rt.state.bounties.open) {
-            ServerPlayer p = server.getPlayerList().getPlayer(b.target.value());
-            if (p == null || !p.isAlive() || p.isSpectator() || p.isCreative()) continue;
-            if (millis - p.getLastActionTime() > idle) continue;
-            if (safe(p)) continue;
-            out.add(b.target);
+            if (inactive(server.getPlayerList().getPlayer(b.target.value()), rt) == null) out.add(b.target);
         }
         return out;
+    }
+
+    /** Why this target's time does not count now, in a word for tests and logs, or null when it does. */
+    public static String inactive(ServerPlayer p, CharterRuntime rt) {
+        if (p == null) return "offline";
+        if (!p.isAlive()) return "dead";
+        // The game mode itself, not isCreative: survival and adventure count, creative and spectator do not.
+        if (!p.gameMode.isSurvival()) return "not in survival";
+        if (net.minecraft.util.Util.getMillis() - p.getLastActionTime() > Durations.minutes(rt.knobs.presenceAfkMinutes)) return "idle";
+        if (safe(p)) return "in spawn";
+        return null;
     }
 
     /** In the spawn safe zone, where nobody may hurt them. */

@@ -111,7 +111,8 @@ public final class BountyGameTest {
             helper.assertTrue(rt.state.bounties.on(id(s.target)).isPresent(), "/bounty post did not post");
             s.target.resetLastActionTime();
             Set<PlayerId> active = BountyBoard.active(s.kit.server, rt);
-            helper.assertTrue(active.contains(id(s.target)), "An online, active target outside spawn is not counted");
+            helper.assertTrue(active.contains(id(s.target)), "An online, active target outside spawn is not counted: "
+                    + BountyBoard.inactive(s.kit.server.getPlayerList().getPlayer(s.target.getUUID()), rt));
             s.target.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             helper.assertTrue(!BountyBoard.active(s.kit.server, rt).contains(id(s.target)), "A spectator's time counts");
             s.target.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);

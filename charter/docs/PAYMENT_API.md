@@ -45,6 +45,11 @@ provider says "kingdom" (Renown, Mint tax) it means the top level organization t
 | `guild_contract` | `PostContract` | charge the whole contract; the Marks are held in Charter's escrow ledger, `GuildBook` |
 | `guild_pay` | a verified result at the Mercenary Guild | `creditPlayer` from escrow; on false the Marks stay in escrow and it is tried again |
 | `guild_refund` | a contract ends or is cancelled | credit the kingdom what nobody earned, less any cancel fee |
+| `bounty_post` | `PostBounty` | `chargePlayer` the poster the bounty plus the fee; the bounty is held in Charter's escrow ledger, `BountyBook`, and the fee goes to nobody |
+| `bounty_claim` | a real kill of a player with a bounty | `chargePlayer` the target the lesser of the bounty and `bountyCapPercent` of their bank |
+| `bounty_pay` | the same kill | `creditPlayer` the hunter exactly what the target paid; on false it is owed and tried again |
+| `bounty_kept` | the target survives the clock | `creditPlayer` the target half the escrow |
+| `bounty_refund` | a claim, survival, the window closing, or an operator cancel | `creditPlayer` the poster what escrow still holds for them |
 
 `Withdraw` does not call the port. Charter checks the spend right and the balance, records the withdrawal, then asks the
 provider to pay out with its own console route (`chartercurrency treasury give|pay <orgId> <player> <marks> marks`, the id

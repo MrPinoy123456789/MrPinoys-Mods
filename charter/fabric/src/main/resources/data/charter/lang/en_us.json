@@ -1692,6 +1692,8 @@
   "motion.guild.post": "post a Mercenary Guild contract",
   "motion.guild.accept": "sign a Mercenary Guild contract",
   "motion.guild.cancel": "cancel a Mercenary Guild contract",
+  "motion.bounty.post": "post a bounty",
+  "motion.bounty.cancel": "take a bounty down",
   "_comment_hints": "World hints: one action bar line the first time a mechanic applies (docs/2026-11-04-world-hints-and-primer-tab.md). Each under 60 characters; {race} is the keep owner's race.",
   "hint.death": "Your things lie where you fell. The wild is not the keep.",
   "hint.foreign_keep": "{race} land. Their walls are theirs. Home is yours.",
