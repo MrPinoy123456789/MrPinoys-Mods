@@ -13,6 +13,7 @@ public final class BountyReasons {
     public static final Reason NO_COIN = new Reason("bounty_no_coin", "There is no bank on this server, so bounties are off.");
     public static final Reason SELF = new Reason("bounty_self", "You can't put a bounty on yourself.");
     public static final Reason UNKNOWN = new Reason("bounty_unknown", "Nobody by that name has played here.");
+    public static final Reason MERCENARY = new Reason("bounty_mercenary", "Mercenaries can't have bounties on them.");
     public static final Reason TOO_NEW = new Reason("bounty_too_new", "They're new here. Give them a couple of days.");
     public static final Reason TAKEN = new Reason("bounty_taken", "They already have a bounty on them.");
     public static final Reason COOLING = new Reason("bounty_cooling", "They were claimed on lately. Try again in a few days.");

@@ -52,6 +52,8 @@ public record PostBounty(PlayerId by, PlayerId target, long marks) implements Ac
         if (by.equals(target)) return Outcome.refuse(BountyReasons.SELF);
         PlayerRecord record = ctx.state.knownPlayer(target).orElse(null);
         if (record == null || record.firstSeen <= 0) return Outcome.refuse(BountyReasons.UNKNOWN);
+        // No bounties on mercenaries (owner, 2026-11-09): only a kingdom's members can be wanted.
+        if (charter.guild.Guild.mercenary(ctx.state, target)) return Outcome.refuse(BountyReasons.MERCENARY);
         if (ctx.now - record.firstSeen < Durations.hours(ctx.knobs.bountyMinKnownHours)) return Outcome.refuse(BountyReasons.TOO_NEW);
         BountyBook book = ctx.state.bounties;
         if (book.on(target).isPresent()) return Outcome.refuse(BountyReasons.TAKEN);

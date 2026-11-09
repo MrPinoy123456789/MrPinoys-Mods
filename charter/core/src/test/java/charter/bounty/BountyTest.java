@@ -149,6 +149,11 @@ public final class BountyTest {
         check("bounty: for somebody else is refused", refused(b.f.as(HUNTER, new PostBounty(POSTER, TARGET, 64)), BountyReasons.NOT_YOU));
         check("bounty: an operator cannot post", refused(b.f.admin(new PostBounty(POSTER, TARGET, 64)), BountyReasons.NOT_YOU));
         check("bounty: on a stranger is refused", refused(b.f.as(POSTER, new PostBounty(POSTER, Fixture.player("nobody"), 64)), BountyReasons.UNKNOWN));
+        // a mercenary: a race and no kingdom (2026-11-09)
+        var kingdom = b.f.found("Merc Home", charter.gov.Preset.LORDSHIP, Fixture.player("lord"));
+        b.f.state.knownPlayer(TARGET).orElseThrow().race = kingdom;
+        check("bounty: on a mercenary is refused", refused(b.post(64), BountyReasons.MERCENARY));
+        b.f.state.knownPlayer(TARGET).orElseThrow().race = null;
         b.bank(POSTER, 64 + 6);
         check("bounty: a short bank is refused, the fee counted", refused(b.post(64), BountyReasons.SHORT));
         b.bank(POSTER, 64 + 7);
