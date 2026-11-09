@@ -200,6 +200,7 @@ public final class BookCoverageGameTest {
             w.open("Invite", () -> LeaderPages.invite(lord, null));
             w.open("Give a power", () -> LeaderPages.grant(lord, null));
             for (LeaderPages.Group group : LeaderPages.GROUPS) {
+                if (LeaderPages.givable(lord, org, group).isEmpty()) continue;
                 w.open("Give a power", () -> LeaderPages.grant(lord, null));
                 w.press(Text.get("book.grant.group." + group.key()));
                 w.pressFirst();

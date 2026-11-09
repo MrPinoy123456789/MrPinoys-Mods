@@ -85,8 +85,34 @@ public final class LeaderPages {
         return holds(player, view.get().org(), Power.MANAGE_MEMBERS);
     }
 
-    /** The most buttons the Desk ever holds: Requests, Invite, Give a power, Treasury, Discipline or Justice, the Nexus. */
+    /** The most buttons the Desk ever holds: Requests, Invite, Give a power, Treasury, Keep the peace or Justice, the Nexus. */
     public static final int DESK_MAX = 6;
+
+    /**
+     * Powers that do nothing on this server, so Give a power does not offer them: no action uses Garrison or Treaties,
+     * and the food powers need keep granaries (book audit 2026-11-08, P22).
+     */
+    public static boolean doesNothing(Power power) {
+        if (power == Power.GARRISON || power == Power.NEGOTIATE) return true;
+        return (power == Power.GRANARY_DEPOSIT || power == Power.GRANARY_WITHDRAW) && !rt().knobs.keepGranary;
+    }
+
+    /** The powers of a group this player may give now: ones that do something, held in a way that may be passed on. */
+    public static List<Power> givable(ServerPlayer player, OrgId org, Group group) {
+        CharterRuntime rt = rt();
+        AuthorityResolver authority = new AuthorityResolver(rt.state, rt.clock.now());
+        List<Power> out = new ArrayList<>();
+        for (Power power : group.powers()) {
+            if (doesNothing(power)) continue;
+            if (authority.resolve(new Who.AsPlayer(me(player)), org, power, ScopeNeed.NONE, true).ok()) out.add(power);
+        }
+        return out;
+    }
+
+    private static boolean givesAny(ServerPlayer player, OrgId org) {
+        for (Group group : GROUPS) if (!givable(player, org, group).isEmpty()) return true;
+        return false;
+    }
 
     /** Whether the player holds the power now. Only decides what is shown: the engine decides what is allowed. */
     static boolean holds(ServerPlayer player, OrgId org, Power power) {
@@ -126,7 +152,8 @@ public final class LeaderPages {
             }).icon(BookIcons.JOIN));
         }
         if (admit) buttons.add(go(player, Text.get("book.leader.invite"), p -> invite(p, null)).icon(BookIcons.JOIN));
-        buttons.add(go(player, Text.get("book.leader.grant"), p -> grant(p, null)).icon(BookIcons.LEADER));
+        // Give a power shows only to someone who can pass one on.
+        if (givesAny(player, org)) buttons.add(go(player, Text.get("book.leader.grant"), p -> grant(p, null)).icon(BookIcons.LEADER));
         if (Treasury.available(rt) && holds(player, org, Power.SPEND)) {
             buttons.add(go(player, Text.get("book.leader.treasury"), p -> treasury(p, null)).icon(BookIcons.treasury()));
         }
@@ -265,9 +292,11 @@ public final class LeaderPages {
     // ---- Give a power: group, then power, then who ----
 
     public static void grant(ServerPlayer player, String notice) {
-        if (org(player) == null) return;
+        OrgId org = org(player);
+        if (org == null) return;
         List<BookButton> buttons = new ArrayList<>();
         for (Group group : GROUPS) {
+            if (givable(player, org, group).isEmpty()) continue;
             buttons.add(go(player, Text.get("book.grant.group." + group.key()), p -> grantPowers(p, group, null)).icon(BookIcons.LEADER));
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.grant"),
@@ -276,9 +305,10 @@ public final class LeaderPages {
     }
 
     private static void grantPowers(ServerPlayer player, Group group, String notice) {
-        if (org(player) == null) return;
+        OrgId org = org(player);
+        if (org == null) return;
         List<BookButton> buttons = new ArrayList<>();
-        for (Power power : group.powers()) {
+        for (Power power : givable(player, org, group)) {
             buttons.add(go(player, Text.get("book.grant.power." + power.name().toLowerCase(Locale.ROOT)), p -> grantTo(p, power, null)));
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.grant.group." + group.key()),

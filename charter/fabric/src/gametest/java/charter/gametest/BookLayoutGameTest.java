@@ -220,12 +220,14 @@ public final class BookLayoutGameTest {
             show(helper, lord, "Justice", () -> JusticePages.home(lord, null));
             show(helper, lord, "Give a power", () -> LeaderPages.grant(lord, null));
             for (LeaderPages.Group group : LeaderPages.GROUPS) {
+                if (LeaderPages.givable(lord, org, group).isEmpty()) continue;
                 LeaderPages.grant(lord, null);
                 Presses presses = new Presses(helper, lord);
                 presses.press(Text.get("book.grant.group." + group.key()));
                 obeys(helper, lord, "the " + group.key() + " powers");
-                presses.press(Text.get("book.grant.power." + group.powers().get(0).name().toLowerCase(java.util.Locale.ROOT)));
-                obeys(helper, lord, "who gets " + group.powers().get(0));
+                charter.grant.Power first = LeaderPages.givable(lord, org, group).get(0);
+                presses.press(Text.get("book.grant.power." + first.name().toLowerCase(java.util.Locale.ROOT)));
+                obeys(helper, lord, "who gets " + first);
             }
 
             ServerPlayer alone = kit.outsider();
@@ -284,6 +286,44 @@ public final class BookLayoutGameTest {
             show(helper, lord, "an election", () -> MemberPages.vote(lord, ((Outcome.VoteOpened) election).vote(), null));
             helper.assertTrue(labels(lord).stream().anyMatch(l -> l.startsWith(Text.get("book.vote.for", "name", "Sixteen"))),
                     "The long name has no button: " + labels(lord));
+            helper.succeed();
+        }
+    }
+
+    /** P19 to P22: the words players see, and Give a power offers only what works, to those who can give. */
+    @GameTest(maxTicks = 200)
+    public void giveAPowerOffersOnlyWhatWorks(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            helper.assertTrue(LeaderPages.doesNothing(charter.grant.Power.GARRISON) && LeaderPages.doesNothing(charter.grant.Power.NEGOTIATE),
+                    "Garrison and Treaties are offered though nothing uses them");
+            helper.assertTrue(LeaderPages.doesNothing(charter.grant.Power.GRANARY_DEPOSIT) == !kit.rt.knobs.keepGranary,
+                    "The food powers do not follow keepGranary");
+            ServerPlayer lord = kit.faction("Gift");
+            OrgId org = kit.orgOf(lord);
+            LeaderPages.grant(lord, null);
+            List<String> groups = labels(lord);
+            helper.assertTrue(!groups.contains(Text.get("book.grant.group.treaties")), "Treaties is offered: " + groups);
+            for (LeaderPages.Group group : LeaderPages.GROUPS) {
+                for (charter.grant.Power power : LeaderPages.givable(lord, org, group)) {
+                    String label = Text.get("book.grant.power." + power.name().toLowerCase(java.util.Locale.ROOT));
+                    helper.assertTrue(label.length() <= BookScreen.MAX_LABEL, "Too long: " + label);
+                    for (String word : List.of("faction", "Garrison", "Nexus core", "suborg")) {
+                        helper.assertTrue(!label.contains(word), "A system word on a power: " + label);
+                    }
+                }
+            }
+            // Someone who may take members in but pass nothing on has a Desk with no Give a power.
+            ServerPlayer gil = member(kit, org);
+            kit.rt.engine.run(new Actor.Admin("gametest"), new charter.grant.actions.GrantPower(org, charter.grant.Power.MANAGE_MEMBERS,
+                    new charter.grant.Holder.OfPlayer(id(gil)), charter.grant.GrantScope.ANY, false, 0));
+            LeaderPages.desk(gil, null);
+            helper.assertTrue(labels(gil).contains(Text.get("book.leader.invite")), "The member with the power to admit has no Desk: " + labels(gil));
+            helper.assertTrue(!labels(gil).contains(Text.get("book.leader.grant")), "Give a power shows to someone who can give none: " + labels(gil));
+            for (String key : List.of("book.stand.see_may", "book.stand.see_decides", "book.order.title", "book.order.justice")) {
+                helper.assertTrue(Text.get(key).length() <= BookScreen.MAX_LABEL, key + " is too long");
+            }
+            helper.assertTrue(Text.get("book.order.title").equals(Text.get("book.order.page_title")), "Keep the peace opens a page with another name");
+            helper.assertTrue(Text.get("book.order.justice").equals(Text.get("book.leader.justice")), "Justice opens a page with another name");
             helper.succeed();
         }
     }
