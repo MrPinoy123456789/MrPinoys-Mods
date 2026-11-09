@@ -95,6 +95,10 @@ public final class SeasonWorld {
     private static final Map<UUID, Long> HURT = new HashMap<>();
     private static final Map<UUID, Long> ARMED = new HashMap<>();
     private static final Map<Long, ServerBossEvent> BARS = new HashMap<>();
+    /** The garrison's own bar over each neutral outpost that still has guards: how many are left. */
+    private static final Map<Long, ServerBossEvent> GARRISON_BARS = new HashMap<>();
+    /** The tag before a garrison mob's spot id, so its death is counted for the right outpost. */
+    static final String SPOT_TAG = TAG + ".spot.";
     private static final Map<Long, Map<OrgId, Set<PlayerId>>> PRESENT = new HashMap<>();
     private static final Map<Long, List<UUID>> GARRISON = new HashMap<>();
     private static final Set<Long> CRATES = new LinkedHashSet<>();
@@ -129,8 +133,10 @@ public final class SeasonWorld {
             }
         });
         // A garrison raider leaves nothing: no loot, no experience, no Bad Omen. It is simply gone.
+        // A death (not a despawn or an unload) counts one guard down from the outpost's garrison.
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (!entity.entityTags().contains(TAG)) return true;
+            if (!entity.isRemoved() && entity.level() instanceof ServerLevel level) guardFell(level, entity);
             entity.discard();
             return false;
         });
@@ -188,6 +194,8 @@ public final class SeasonWorld {
         ARMED.clear();
         BARS.values().forEach(ServerBossEvent::removeAllPlayers);
         BARS.clear();
+        GARRISON_BARS.values().forEach(ServerBossEvent::removeAllPlayers);
+        GARRISON_BARS.clear();
         PRESENT.clear();
         GARRISON.clear();
         CRATES.clear();
@@ -353,6 +361,8 @@ public final class SeasonWorld {
         if (!book.running || !rt.knobs.seasonEnabled) {
             BARS.values().forEach(ServerBossEvent::removeAllPlayers);
             BARS.clear();
+            GARRISON_BARS.values().forEach(ServerBossEvent::removeAllPlayers);
+            GARRISON_BARS.clear();
             return;
         }
         for (SeasonBook.Standing s : List.copyOf(book.standing)) {
@@ -362,10 +372,11 @@ public final class SeasonWorld {
             if (level == null) continue;
             if (!s.stamped) stamp(rt, level, s, c);
             dress(server, rt, level, s);
-            garrison(level, s);
+            garrison(rt, level, s);
             if (CRATES.remove(s.spot)) crate(level, s);
         }
         bars(server, rt);
+        garrisonBars(server, rt);
     }
 
     /**
@@ -423,6 +434,8 @@ public final class SeasonWorld {
             if (level != null && r.snapshot != null) NpcWorld.restore(level, r.snapshot);
             if (r.core != null) Fixtures.of(rt.state).removeCore(r.core);
             GARRISON.remove(r.spot);
+            ServerBossEvent gone = GARRISON_BARS.remove(r.spot);
+            if (gone != null) gone.removeAllPlayers();
             DRESSED.remove(r.spot);
             if (level != null) for (Mob m : tagged(level, new BlockPos(r.flagX, r.flagY, r.flagZ))) m.discard();
         }
@@ -542,11 +555,14 @@ public final class SeasonWorld {
             }
             if (near.isEmpty()) continue;
             int lit = charter.season.Wheel.lit(WHEEL_POINTS, turnShare(rt, s, now));
+            // The filled part in the capturers' own colour; a kingdom with no tagColors entry keeps the pale dust.
+            int rgb = kingdomColour(rt, s.turn.by);
+            var filled = rgb < 0 ? WHEEL_FILLED : new net.minecraft.core.particles.DustParticleOptions(rgb, 1.0F);
             int head = charter.season.Wheel.head(draw, WHEEL_POINTS);
             for (int i = 0; i < WHEEL_POINTS; i++) {
                 double x = cx + charter.season.Wheel.dx(i, WHEEL_POINTS, WHEEL_RADIUS);
                 double z = cz + charter.season.Wheel.dz(i, WHEEL_POINTS, WHEEL_RADIUS);
-                var dot = i == head ? net.minecraft.core.particles.ParticleTypes.END_ROD : i < lit ? WHEEL_FILLED : WHEEL_EMPTY;
+                var dot = i == head ? net.minecraft.core.particles.ParticleTypes.END_ROD : i < lit ? filled : WHEEL_EMPTY;
                 for (ServerPlayer p : near) level.sendParticles(p, dot, true, true, x, cy, z, 1, 0, 0, 0, 0);
             }
         }
@@ -597,8 +613,11 @@ public final class SeasonWorld {
         return Seasons.breakRefusal(rt.state, rt.knobs, rt.clock.now(), s, Seasons.sideOf(rt.state, id), id);
     }
 
-    /** Neutral and awake: pillagers and vindicators, only with a player near, at most eight. Held: none. */
-    private static void garrison(ServerLevel level, SeasonBook.Standing s) {
+    /**
+     * Neutral and awake: pillagers and vindicators, only with a player near, at most eight at once and never more than
+     * the garrison has left ({@code seasonGarrisonTotal} less those killed). Held: none.
+     */
+    private static void garrison(CharterRuntime rt, ServerLevel level, SeasonBook.Standing s) {
         boolean fresh = !GARRISON.containsKey(s.spot);
         if (fresh && s.stamped && !level.hasChunkAt(new BlockPos(s.flagX, s.flagY, s.flagZ))) return;
         List<UUID> mine = GARRISON.computeIfAbsent(s.spot, k -> new ArrayList<>());
@@ -622,16 +641,114 @@ public final class SeasonWorld {
         if (!level.hasChunkAt(flag)) return;
         boolean near = level.players().stream().anyMatch(p -> !p.isSpectator()
                 && p.distanceToSqr(flag.getX(), flag.getY(), flag.getZ()) <= GARRISON_WAKE_BLOCKS * (double) GARRISON_WAKE_BLOCKS);
-        if (!near || mine.size() >= GARRISON_MAX) return;
+        if (!near || mine.size() >= Math.min(GARRISON_MAX, Seasons.garrisonLeft(rt.knobs, s))) return;
         int i = mine.size();
         EntityType<? extends Mob> type = i % 2 == 0 ? EntityTypes.PILLAGER : EntityTypes.VINDICATOR;
         BlockPos at = flag.offset((i % 3 - 1) * 3, 0, ((i / 3) % 3) * 3 - 3);
         Mob mob = type.spawn(level, at, EntitySpawnReason.COMMAND);
         if (mob == null) return;
         mob.addTag(TAG);
+        mob.addTag(SPOT_TAG + s.spot);
         mob.setPersistenceRequired();
         if (mob instanceof PathfinderMob p) p.setHomeTo(flag, 12);
         mine.add(mob.getUUID());
+    }
+
+    /**
+     * A garrison mob died: one guard fewer at its outpost, found by its spot tag, else by the garrison lists, else by the
+     * nearest flag in reach (a mob from before the spot tag). At the last one the players near hear the garrison broke.
+     */
+    static void guardFell(ServerLevel level, Entity mob) {
+        CharterRuntime rt = rt();
+        if (rt == null || !rt.state.season.running) return;
+        SeasonBook book = rt.state.season;
+        SeasonBook.Standing s = null;
+        for (String tag : mob.entityTags()) {
+            if (!tag.startsWith(SPOT_TAG)) continue;
+            try {
+                s = book.standingOn(Long.parseLong(tag.substring(SPOT_TAG.length()))).orElse(null);
+            } catch (NumberFormatException bad) {
+                // not ours
+            }
+        }
+        if (s == null) {
+            for (Map.Entry<Long, List<UUID>> e : GARRISON.entrySet()) {
+                if (e.getValue().contains(mob.getUUID())) s = book.standingOn(e.getKey()).orElse(null);
+            }
+        }
+        if (s == null) {
+            String dim = Protection.dimension(level);
+            double best = 24 * 24 * 2;
+            for (SeasonBook.Standing t : book.standing) {
+                if (!t.stamped || !book.spot(t.spot).map(p -> p.chunk.dimension().equals(dim)).orElse(false)) continue;
+                double dx = mob.getX() - t.flagX;
+                double dz = mob.getZ() - t.flagZ;
+                if (dx * dx + dz * dz <= best) {
+                    best = dx * dx + dz * dz;
+                    s = t;
+                }
+            }
+        }
+        if (s == null) return;
+        List<UUID> mine = GARRISON.get(s.spot);
+        if (mine != null) mine.remove(mob.getUUID());
+        int left = Seasons.guardKilled(rt.state, rt.knobs, s);
+        if (left != 0) return;
+        ServerBossEvent bar = GARRISON_BARS.remove(s.spot);
+        if (bar != null) bar.removeAllPlayers();
+        for (ServerPlayer p : nearFlag(level, s)) {
+            p.sendSystemMessage(Component.literal(Text.get("season.garrison.broken")).withStyle(ChatFormatting.GOLD), true);
+        }
+    }
+
+    /** Players (not spectators) within {@link #GARRISON_WAKE_BLOCKS} of this outpost's flag. */
+    private static List<ServerPlayer> nearFlag(ServerLevel level, SeasonBook.Standing s) {
+        List<ServerPlayer> out = new ArrayList<>();
+        double reach = GARRISON_WAKE_BLOCKS * (double) GARRISON_WAKE_BLOCKS;
+        for (ServerPlayer p : level.players()) {
+            if (!p.isSpectator() && p.distanceToSqr(s.flagX, s.flagY, s.flagZ) <= reach) out.add(p);
+        }
+        return out;
+    }
+
+    /**
+     * The garrison's bar, "Garrison: 7 left", for players near a neutral, awake outpost's flag while it has guards left,
+     * filled by the share left. Gone at none, when the outpost is held, and for anyone who walks away.
+     */
+    private static void garrisonBars(MinecraftServer server, CharterRuntime rt) {
+        SeasonBook book = rt.state.season;
+        Set<Long> live = new LinkedHashSet<>();
+        int total = rt.knobs.seasonGarrisonTotal;
+        for (SeasonBook.Standing s : book.standing) {
+            int left = Seasons.garrisonLeft(rt.knobs, s);
+            if (!s.awake || !s.stamped || s.holder != null || left <= 0 || total <= 0) continue;
+            ChunkKey c = chunkOf(rt, s);
+            ServerLevel level = c == null ? null : level(server, c.dimension());
+            if (level == null) continue;
+            List<ServerPlayer> near = nearFlag(level, s);
+            if (near.isEmpty()) continue;
+            live.add(s.spot);
+            ServerBossEvent bar = GARRISON_BARS.computeIfAbsent(s.spot, id -> new ServerBossEvent(UUID.randomUUID(), Component.literal(""),
+                    BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS));
+            bar.setName(Component.literal(Text.get("season.bar.garrison", "left", left)));
+            bar.setProgress((float) Math.max(0, Math.min(1, left / (double) total)));
+            Set<UUID> want = new LinkedHashSet<>();
+            for (ServerPlayer p : near) want.add(p.getUUID());
+            for (ServerPlayer p : List.copyOf(bar.getPlayers())) if (!want.contains(p.getUUID())) bar.removePlayer(p);
+            for (ServerPlayer p : near) bar.addPlayer(p);
+        }
+        for (Long spot : List.copyOf(GARRISON_BARS.keySet())) {
+            if (live.contains(spot)) continue;
+            GARRISON_BARS.remove(spot).removeAllPlayers();
+        }
+    }
+
+    /** A kingdom's {@code tagColors} colour as 0xRRGGBB, or -1 when it has none (or no side is given). */
+    public static int kingdomColour(CharterRuntime rt, OrgId side) {
+        if (side == null) return -1;
+        return rt.state.org(rt.state.root(side))
+                .map(o -> charter.mc.map.MapView.parseColour(rt.knobs.tagColors.get(charter.mc.map.MapView.colourKey(o.name()))))
+                .orElse(-1);
     }
 
     /** Garrison mobs within reach of a flag. */
@@ -672,14 +789,13 @@ public final class SeasonWorld {
                 double share = turnShare(rt, s, now);
                 long left = Math.max(0, Math.round((1 - share) * Seasons.turnMillis(rt.knobs, s.turn)));
                 boolean paused = book.inputs.inPlot(s, s.turn.by).isEmpty();
-                bar.setName(Component.literal(Text.get(paused ? "season.bar.capture_paused" : "season.bar.capturing", "name", name,
-                        "side", rt.describe.org(s.turn.by), "time", clock(left))));
-                bar.setColor(paused ? BossEvent.BossBarColor.WHITE : BossEvent.BossBarColor.YELLOW);
+                bar.setName(sided(rt, paused ? "season.bar.capture_paused" : "season.bar.capturing", s.turn.by, "name", name, "time", clock(left)));
+                bar.setColor(paused ? BossEvent.BossBarColor.WHITE : sideBarColour(rt, s.turn.by));
                 bar.setProgress((float) share);
             } else if (s.turn != null) {
                 double share = turnShare(rt, s, now);
-                bar.setName(Component.literal(Text.get("season.bar.turning", "name", name, "side", rt.describe.org(s.turn.by))));
-                bar.setColor(BossEvent.BossBarColor.YELLOW);
+                bar.setName(sided(rt, "season.bar.turning", s.turn.by, "name", name));
+                bar.setColor(sideBarColour(rt, s.turn.by));
                 bar.setProgress((float) share);
             } else if (ring > 0) {
                 bar.setName(Component.literal(Text.get("season.bar.capping", "name", name)));
@@ -713,6 +829,33 @@ public final class SeasonWorld {
             if (live.contains(spot)) continue;
             BARS.remove(spot).removeAllPlayers();
         }
+    }
+
+    /**
+     * A bar line with {@code {side}} drawn in that side's {@code tagColors} colour and the rest plain. A side with no
+     * colour, or a line with no {@code {side}}, is plain text, as before.
+     */
+    static Component sided(CharterRuntime rt, String key, OrgId side, Object... pairs) {
+        String marker = "\u0000side\u0000";
+        Object[] all = java.util.Arrays.copyOf(pairs, pairs.length + 2);
+        all[pairs.length] = "side";
+        all[pairs.length + 1] = marker;
+        String text = Text.get(key, all);
+        String sideName = rt.describe.org(side);
+        int at = text.indexOf(marker);
+        int rgb = kingdomColour(rt, side);
+        if (at < 0) return Component.literal(text);
+        if (rgb < 0) return Component.literal(text.replace(marker, sideName));
+        return Component.literal(text.substring(0, at))
+                .append(Component.literal(sideName).withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(rgb)))
+                .append(Component.literal(text.substring(at + marker.length()).replace(marker, sideName)));
+    }
+
+    /** The boss bar colour nearest a capturing side's {@code tagColors} colour; yellow, as before, for a side with none. */
+    static BossEvent.BossBarColor sideBarColour(CharterRuntime rt, OrgId side) {
+        int rgb = kingdomColour(rt, side);
+        if (rgb < 0) return BossEvent.BossBarColor.YELLOW;
+        return BossEvent.BossBarColor.valueOf(charter.season.BarHue.nearest(rgb));
     }
 
     private static String clock(long millis) {
@@ -799,5 +942,14 @@ public final class SeasonWorld {
 
     public static int garrisonOf(long spot) {
         return GARRISON.getOrDefault(spot, List.of()).size();
+    }
+
+    /** The garrison mobs this outpost has standing now, by id. For the tests. */
+    public static List<UUID> garrisonIds(long spot) {
+        return List.copyOf(GARRISON.getOrDefault(spot, List.of()));
+    }
+
+    public static ServerBossEvent garrisonBarOf(long spot) {
+        return GARRISON_BARS.get(spot);
     }
 }

@@ -7,7 +7,10 @@ import charter.land.CampPhase;
 import charter.land.Core;
 import charter.mc.CharterRuntime;
 import charter.mc.CharterServer;
+import charter.mc.season.SeasonWorld;
 import charter.org.MemberRecord;
+import charter.season.SeasonBook;
+import charter.season.Seasons;
 import charter.siege.SiegeRules;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -45,6 +48,12 @@ public final class Signals {
     private static final ParticleOptions GREEN = new DustParticleOptions(0x33FF33, 1.0F);
     private static final ParticleOptions RED = new DustParticleOptions(0xFF3333, 1.0F);
     private static final ParticleOptions YELLOW = new DustParticleOptions(0xFFDD33, 1.0F);
+    /** A neutral outpost's plot edge: light grey. */
+    private static final ParticleOptions GREY = new DustParticleOptions(0xC8C8C8, 1.0F);
+    /** Dust in a kingdom's own {@code tagColors} colour, made once per colour. */
+    private static final java.util.Map<Integer, ParticleOptions> HEX = new java.util.HashMap<>();
+    /** Blocks from an outpost's plot edge within which its edge shows to anyone, with no tool, while a season runs. */
+    public static final int OUTPOST_EDGE_SEEN_BLOCKS = 32;
 
     private static long ticks;
 
@@ -104,10 +113,78 @@ public final class Signals {
 
     private static void borders(MinecraftServer server) {
         CharterRuntime rt = CharterServer.runtime();
+        Set<java.util.UUID> viewing = new HashSet<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!holdsLandTool(player) && !ALWAYS.contains(player.getUUID())) continue;
+            viewing.add(player.getUUID());
             drawBorders(rt, player);
         }
+        outpostEdges(server, rt, viewing);
+    }
+
+    /**
+     * While a season runs, every standing outpost's plot edge for anyone within {@link #OUTPOST_EDGE_SEEN_BLOCKS} of it,
+     * no tool needed, so people see where to stand. Players already in the border view see it there instead.
+     */
+    private static void outpostEdges(MinecraftServer server, CharterRuntime rt, Set<java.util.UUID> viewing) {
+        SeasonBook book = rt.state.season;
+        if (!book.running || !rt.knobs.seasonEnabled) return;
+        for (SeasonBook.Standing s : book.standing) {
+            ChunkKey c = book.spot(s.spot).map(p -> p.chunk).orElse(null);
+            ServerLevel level = c == null ? null : level(server, c.dimension());
+            if (level == null) continue;
+            for (ServerPlayer player : level.players()) {
+                if (player.isSpectator() || viewing.contains(player.getUUID())) continue;
+                List<Dot> dots = outpostEdgeDots(rt, s, c, player);
+                if (!dots.isEmpty()) send(player, dots);
+            }
+        }
+    }
+
+    /**
+     * The plot edge dust this player sees round one outpost with no tool: empty when they are further than
+     * {@link #OUTPOST_EDGE_SEEN_BLOCKS} from the edge. Pure of any packet, so a test can read it.
+     */
+    public static List<Dot> outpostEdgeDots(CharterRuntime rt, SeasonBook.Standing s, ChunkKey c, ServerPlayer player) {
+        int r = rt.knobs.seasonPlotRadius;
+        double minX = (c.x() - r) * 16.0;
+        double maxX = (c.x() + r + 1) * 16.0;
+        double minZ = (c.z() - r) * 16.0;
+        double maxZ = (c.z() + r + 1) * 16.0;
+        double dx = Math.max(0, Math.max(minX - player.getX(), player.getX() - maxX));
+        double dz = Math.max(0, Math.max(minZ - player.getZ(), player.getZ() - maxZ));
+        List<Dot> dots = new ArrayList<>();
+        if (dx * dx + dz * dz > OUTPOST_EDGE_SEEN_BLOCKS * (double) OUTPOST_EDGE_SEEN_BLOCKS) return dots;
+        String colour = outpostColour(rt, s, Seasons.sideOf(rt.state, new PlayerId(player.getUUID())));
+        for (Seasons.Edge e : Seasons.plotEdges(c, r)) edge(dots, colour, e.chunk(), e.side(), player.getY() + 1.5);
+        return dots;
+    }
+
+    /**
+     * An outpost plot's edge by who holds it, not by the wilds that own the land: green for the viewer's own side, the
+     * holder's {@code tagColors} colour (red with none), light grey while neutral. While a capture runs it is the
+     * capturers' colour (yellow with none).
+     */
+    public static String outpostColour(CharterRuntime rt, SeasonBook.Standing s, OrgId viewerSide) {
+        if (s.turn != null) return hexOr(SeasonWorld.kingdomColour(rt, s.turn.by), "yellow");
+        if (s.holder == null) return "grey";
+        if (s.holder.equals(viewerSide)) return "green";
+        return hexOr(SeasonWorld.kingdomColour(rt, s.holder), "red");
+    }
+
+    private static String hexOr(int rgb, String fallback) {
+        return rgb < 0 ? fallback : String.format(java.util.Locale.ROOT, "#%06X", rgb);
+    }
+
+    /** The standing outpost whose plot holds this chunk, when the chunk is the season's wilds land; else null. */
+    private static SeasonBook.Standing outpostOf(CharterRuntime rt, ChunkKey chunk, OrgId owner) {
+        SeasonBook book = rt.state.season;
+        if (!book.running || book.wilds == null || !book.wilds.equals(rt.state.root(owner))) return null;
+        for (SeasonBook.Standing s : book.standing) {
+            ChunkKey c = book.spot(s.spot).map(p -> p.chunk).orElse(null);
+            if (c != null && Seasons.inPlot(c, chunk, rt.knobs.seasonPlotRadius)) return s;
+        }
+        return null;
     }
 
     public static boolean holdsLandTool(ServerPlayer player) {
@@ -118,19 +195,31 @@ public final class Signals {
         return stack.is(Items.COMPASS) || LandItems.WAR_BANNER.equals(LandItems.kindOf(stack));
     }
 
-    /** One piece of border dust: where, and which colour name ("green", "red" or "yellow"). */
+    /** One piece of border dust: where, and which colour ("green", "red", "yellow", "grey", or a kingdom's "#RRGGBB"). */
     public record Dot(double x, double y, double z, String colour) {
     }
 
     private static void drawBorders(CharterRuntime rt, ServerPlayer player) {
-        for (Dot dot : borderDots(rt, player)) {
-            ParticleOptions options = switch (dot.colour()) {
-                case "green" -> GREEN;
-                case "red" -> RED;
-                default -> YELLOW;
-            };
-            player.level().sendParticles(player, options, false, false, dot.x(), dot.y(), dot.z(), 1, 0, 0, 0, 0);
+        send(player, borderDots(rt, player));
+    }
+
+    private static void send(ServerPlayer player, List<Dot> dots) {
+        for (Dot dot : dots) {
+            player.level().sendParticles(player, dust(dot.colour()), false, false, dot.x(), dot.y(), dot.z(), 1, 0, 0, 0, 0);
         }
+    }
+
+    private static ParticleOptions dust(String colour) {
+        return switch (colour) {
+            case "green" -> GREEN;
+            case "red" -> RED;
+            case "grey" -> GREY;
+            case "yellow" -> YELLOW;
+            default -> {
+                int rgb = charter.mc.map.MapView.parseColour(colour);
+                yield rgb < 0 ? YELLOW : HEX.computeIfAbsent(rgb, k -> new DustParticleOptions(k, 1.0F));
+            }
+        };
     }
 
     /**
@@ -145,17 +234,18 @@ public final class Signals {
         int cx = player.chunkPosition().x();
         int cz = player.chunkPosition().z();
         OrgId home = rt.state.membership(new PlayerId(player.getUUID())).map(MemberRecord::org).map(rt.state::root).orElse(null);
+        OrgId seasonSide = Seasons.sideOf(rt.state, new PlayerId(player.getUUID()));
         Set<ChunkKey> open = Set.of();
         double y = player.getY() + 1.5;
         for (int dx = -BORDER_CHUNKS; dx <= BORDER_CHUNKS; dx++) {
             for (int dz = -BORDER_CHUNKS; dz <= BORDER_CHUNKS; dz++) {
                 ChunkKey chunk = new ChunkKey(dimension, cx + dx, cz + dz);
-                String colour = colour(rt, chunk, home, open);
+                String colour = colour(rt, chunk, home, seasonSide, open);
                 if (colour == null) continue;
                 for (int side = 0; side < 4; side++) {
                     int nx = side == 0 ? -1 : side == 1 ? 1 : 0;
                     int nz = side == 2 ? -1 : side == 3 ? 1 : 0;
-                    if (colour.equals(colour(rt, chunk.offset(nx, nz), home, open))) continue;
+                    if (colour.equals(colour(rt, chunk.offset(nx, nz), home, seasonSide, open))) continue;
                     edge(dots, colour, chunk, side, y);
                 }
             }
@@ -163,10 +253,16 @@ public final class Signals {
         return dots;
     }
 
-    /** Green for the player's own faction, red for others, yellow for an open side of a besieged keep, null for free ground. */
-    private static String colour(CharterRuntime rt, ChunkKey chunk, OrgId home, Set<ChunkKey> open) {
+    /**
+     * Green for the player's own faction, red for others, yellow for an open side of a besieged keep, null for free
+     * ground. A standing outpost's plot goes by who holds it ({@link #outpostColour}); every chunk of it has the same
+     * colour, so only its outer edge is drawn.
+     */
+    private static String colour(CharterRuntime rt, ChunkKey chunk, OrgId home, OrgId side, Set<ChunkKey> open) {
         var ref = rt.claims.at(chunk);
         if (ref == null) return open.contains(chunk) ? "yellow" : null;
+        SeasonBook.Standing outpost = outpostOf(rt, chunk, ref.owner());
+        if (outpost != null) return outpostColour(rt, outpost, side);
         return home != null && rt.state.root(ref.owner()).equals(home) ? "green" : "red";
     }
 

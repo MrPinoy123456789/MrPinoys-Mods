@@ -1797,6 +1797,8 @@
   "season.bar.capturing": "{name}: {side} capturing, {time} left",
   "season.bar.capture_paused": "{name}: capture paused, {time} left",
   "season.bar.notice": "{name}: the gate opens in {time}",
+  "season.bar.garrison": "Garrison: {left} left",
+  "season.garrison.broken": "The garrison is broken. Take the flag.",
   "notice.outpost_horned": "A horn at {name}! {attacker} is at your gate. It opens in {minutes} minutes, at {x}, {z}.",
   "notice.outpost_horn_yours": "Your kingdom blew a horn at {name}. The gate opens in {minutes} minutes.",
   "notice.outpost_gate_open": "The gate of {name} is open! Go: {x}, {z}. You have {minutes} minutes.",

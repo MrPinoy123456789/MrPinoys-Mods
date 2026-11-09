@@ -670,6 +670,7 @@ final class StoreTest {
         s.turn.doneMillis = 1_000;
         s.turn.assault = 1;
         s.captures.add(new charter.season.SeasonBook.Capture(f.ironhold, null, 20));
+        s.garrisonKilled = 5;
         book.standing.add(s);
         var a = new charter.season.SeasonBook.Assault();
         a.id = book.nextAssaultId++;
@@ -709,6 +710,17 @@ final class StoreTest {
 
         CharterStore.Loaded old = edited(f, root -> root.remove("season"));
         check("season: an old save has no season", !old.state().season.running && old.state().season.spots.isEmpty());
+        check("season: the garrison count reads back", back.season.standing.getFirst().garrisonKilled == 5);
+        CharterStore.Loaded before = edited(f, root -> {
+            for (var e : root.getAsJsonObject("season").getAsJsonArray("standing")) {
+                // Midgard on the live server: a neutral outpost from a save that has no count.
+                e.getAsJsonObject().remove("garrisonKilled");
+                e.getAsJsonObject().remove("holder");
+            }
+        });
+        var older = before.state().season.standing.getFirst();
+        check("season: an outpost saved before the garrison count stands whole", older.holder == null
+                && older.garrisonKilled == 0 && charter.season.Seasons.garrisonLeft(f.knobs, older) == f.knobs.seasonGarrisonTotal);
     }
 
     static void write(Path dir, JsonObject root) throws Exception {

@@ -635,6 +635,12 @@ public final class Knobs {
      * outpost at the break, the first rule.
      */
     public int seasonBreakHoldSeconds = 60;
+    /**
+     * Guards a neutral outpost's garrison has in all (owner, 2026-11-09: "they seem infinite"). At most eight stand at
+     * once; each one killed counts down, and none spawns once it reaches 0. It fills again only when the outpost goes
+     * neutral anew: a reshuffle, a wake, or a neutral capture that gave up. 0 means no garrison at all.
+     */
+    public int seasonGarrisonTotal = 12;
     /** Whether a season's start turns the kingdoms' planted outposts into spots. False keeps the pool to the operators' spots. */
     public boolean seasonConvertPlanted = true;
     /**
@@ -715,6 +721,7 @@ public final class Knobs {
         if (seasonFlagPadBlocks < 0 || seasonFlagPadBlocks > 8) out.add("seasonFlagPadBlocks must be 0 to 8.");
         if (!(seasonFlagBreakSeconds >= 0) || seasonFlagBreakSeconds > 600) out.add("seasonFlagBreakSeconds must be 0 to 600.");
         if (seasonBreakHoldSeconds < 0 || seasonBreakHoldSeconds > 3600) out.add("seasonBreakHoldSeconds must be 0 to 3600.");
+        if (seasonGarrisonTotal < 0 || seasonGarrisonTotal > 1000) out.add("seasonGarrisonTotal must be 0 to 1000.");
         if (seasonHolderNode == null || !seasonHolderNode.isEmpty() && !seasonHolderNode.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
             out.add("seasonHolderNode must be empty or a node like kingdoms:war_drum.");
         }

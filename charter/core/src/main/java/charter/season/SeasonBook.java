@@ -70,6 +70,11 @@ public final class SeasonBook {
         public long hornLockUntil;
         /** Whether today's neutral cap crate was given. */
         public boolean crateGiven;
+        /**
+         * Garrison guards killed since the outpost last went neutral: it has {@code seasonGarrisonTotal} less this left. A
+         * count up, so an old save (no field, 0) reads as a full garrison and a changed knob applies at once.
+         */
+        public int garrisonKilled;
         public List<Capture> captures = new ArrayList<>();
         /** Set by the host once the flag platform is built: where the flag stands, and the blocks the build replaced. */
         public boolean stamped;

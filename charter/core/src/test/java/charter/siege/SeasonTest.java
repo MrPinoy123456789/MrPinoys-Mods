@@ -69,6 +69,11 @@ public final class SeasonTest {
         theWheelFillsWithTheCapture();
         aSpotKeepsTheOperatorsBlock();
         theCountKeepsTheHolder();
+        theGarrisonCountsDown();
+        theGarrisonFillsOnlyWhenNeutralAnew();
+        noGarrisonAtTotalZero();
+        aCaptureBarTakesTheNearestHue();
+        aPlotsEdgeIsItsOuterSides();
     }
 
     /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
@@ -820,5 +825,130 @@ public final class SeasonTest {
         s.pass(s.book.endsAt - s.now + Durations.DAY);
         eq("season crown: a season nobody won leaves no champion", null, s.book.champion);
         check("season crown: and no title", !Seasons.champion(s.w.f.state, KRIS));
+    }
+
+    /** seasonGarrisonTotal (12): each guard killed counts down, a held outpost counts nothing, and an old save is whole. */
+    private static void theGarrisonCountsDown() {
+        Stage s = new Stage();
+        eq("garrison: the knob defaults to twelve", 12, s.w.f.knobs.seasonGarrisonTotal);
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        eq("garrison: whole when it wakes", 12, Seasons.garrisonLeft(s.w.f.knobs, o));
+        eq("garrison: a kill counts down", 11, Seasons.guardKilled(s.w.f.state, s.w.f.knobs, o));
+        Seasons.guardKilled(s.w.f.state, s.w.f.knobs, o);
+        Seasons.guardKilled(s.w.f.state, s.w.f.knobs, o);
+        eq("garrison: three down, nine left", 9, Seasons.garrisonLeft(s.w.f.knobs, o));
+        eq("garrison: the count is kept on the standing", 3, o.garrisonKilled);
+        s.pass(Durations.minutes(5));
+        eq("garrison: passes do not refill it", 9, Seasons.garrisonLeft(s.w.f.knobs, o));
+        int last = -1;
+        for (int i = 0; i < 9; i++) last = Seasons.guardKilled(s.w.f.state, s.w.f.knobs, o);
+        eq("garrison: the last kill leaves none", 0, last);
+        eq("garrison: past none nothing counts", -1, Seasons.guardKilled(s.w.f.state, s.w.f.knobs, o));
+        eq("garrison: and it stays at none", 0, Seasons.garrisonLeft(s.w.f.knobs, o));
+        // An old save's standing has no count: Gson leaves it 0, a whole garrison (Midgard on the live server).
+        SeasonBook.Standing old = new SeasonBook.Standing();
+        eq("garrison: an old save's outpost is whole", 12, Seasons.garrisonLeft(s.w.f.knobs, old));
+        s.w.f.knobs.seasonGarrisonTotal = 5;
+        eq("garrison: a smaller total applies at once", 5, Seasons.garrisonLeft(s.w.f.knobs, old));
+        s.w.f.knobs.seasonGarrisonTotal = 12;
+        // Held: no garrison, and a stray death does not count.
+        SeasonBook.Standing held = new SeasonBook.Standing();
+        held.holder = s.w.ashfall;
+        eq("garrison: a held outpost has none", 0, Seasons.garrisonLeft(s.w.f.knobs, held));
+        eq("garrison: a death at a held outpost does not count", -1, Seasons.guardKilled(s.w.f.state, s.w.f.knobs, held));
+        eq("garrison: nor is it kept", 0, held.garrisonKilled);
+    }
+
+    /** The garrison fills again only when the outpost goes neutral anew: a wake, a reshuffle, or a neutral capture that faded. */
+    private static void theGarrisonFillsOnlyWhenNeutralAnew() {
+        Stage s = new Stage(2);
+        s.spots(40, 0, 0, 40);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing a = s.book.standing.get(0);
+        SeasonBook.Standing b = s.book.standing.get(1);
+        check("refill: one awake, one asleep", a.awake && !b.awake);
+        // No daily count until this test asks for one.
+        s.book.nextCountAt = s.now + Durations.DAY;
+        b.wakesAt = s.now + Durations.minutes(2);
+        b.garrisonKilled = 4;
+        s.pass(b.wakesAt - s.now);
+        check("refill: the wake fills it", b.awake && b.garrisonKilled == 0);
+        for (int i = 0; i < 5; i++) Seasons.guardKilled(s.w.f.state, s.w.f.knobs, a);
+        breakAs(s, a, s.w.ashfall, KRIS);
+        check("refill: a break is not a refill", a.turn != null && Seasons.garrisonLeft(s.w.f.knobs, a) == 7);
+        s.pass(Durations.minutes(10));
+        check("refill: a neutral capture that faded fills it", a.turn == null && a.holder == null && Seasons.garrisonLeft(s.w.f.knobs, a) == 12);
+        for (int i = 0; i < 5; i++) Seasons.guardKilled(s.w.f.state, s.w.f.knobs, a);
+        s.take(a, s.w.ashfall, KRIS);
+        eq("refill: held, it has none", 0, Seasons.garrisonLeft(s.w.f.knobs, a));
+        // The count with seasonDailyNeutral off keeps every outpost where it stands: a neutral one keeps its count too.
+        s.leave(a);
+        s.w.f.knobs.seasonDailyNeutral = false;
+        for (int i = 0; i < 3; i++) Seasons.guardKilled(s.w.f.state, s.w.f.knobs, b);
+        s.pass(s.book.nextCountAt - s.now);
+        check("refill: a kept neutral outpost keeps its count", s.book.standing.contains(b) && Seasons.garrisonLeft(s.w.f.knobs, b) == 9);
+        // The reshuffle puts fresh outposts out, each with a whole garrison.
+        s.w.f.knobs.seasonDailyNeutral = true;
+        s.pass(s.book.nextCountAt - s.now);
+        check("refill: the reshuffle's outposts are whole", !s.book.standing.isEmpty()
+                && s.book.standing.stream().allMatch(o -> o.garrisonKilled == 0 && o.holder == null));
+    }
+
+    /** seasonGarrisonTotal 0: no garrison at all, and no death counts. */
+    private static void noGarrisonAtTotalZero() {
+        Stage s = new Stage();
+        s.w.f.knobs.seasonGarrisonTotal = 0;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        eq("no garrison: none left at the wake", 0, Seasons.garrisonLeft(s.w.f.knobs, o));
+        eq("no garrison: a death does not count", -1, Seasons.guardKilled(s.w.f.state, s.w.f.knobs, o));
+        eq("no garrison: nothing kept", 0, o.garrisonKilled);
+    }
+
+    /** A capture bar takes the bar colour nearest the capturers' tagColors entry; each default kingdom lands on its own. */
+    private static void aCaptureBarTakesTheNearestHue() {
+        Map<String, String> want = Map.of("everdelle", "PINK", "azurius", "BLUE", "faeloria", "PURPLE", "azrak", "YELLOW",
+                "aurelia", "RED", "mercenary", "RED", "mossbeard's muddle", "GREEN");
+        var colours = new charter.config.Knobs().tagColors;
+        eq("bar hue: every default kingdom is pinned", want.keySet(), colours.keySet());
+        for (var e : colours.entrySet()) {
+            int rgb = Integer.parseInt(e.getValue().substring(1), 16);
+            eq("bar hue: " + e.getKey() + " " + e.getValue(), want.get(e.getKey()), charter.season.BarHue.nearest(rgb));
+        }
+        eq("bar hue: grey is white", "WHITE", charter.season.BarHue.nearest(0x808080));
+        eq("bar hue: black is white", "WHITE", charter.season.BarHue.nearest(0x000000));
+        eq("bar hue: pure blue", "BLUE", charter.season.BarHue.nearest(0x0000FF));
+        eq("bar hue: pure green", "GREEN", charter.season.BarHue.nearest(0x00FF00));
+        eq("bar hue: a deep red wraps round", "RED", charter.season.BarHue.nearest(0xFF0010));
+    }
+
+    /** The plot's outer edge: a 3 by 3 plot has 12 sides facing out, none between its own chunks. */
+    private static void aPlotsEdgeIsItsOuterSides() {
+        ChunkKey c = ch(10, -4);
+        List<Seasons.Edge> edges = Seasons.plotEdges(c, 1);
+        eq("edge: twelve outer sides", 12, edges.size());
+        eq("edge: no side twice", 12, new LinkedHashSet<>(edges).size());
+        check("edge: every side faces out of the square", edges.stream().allMatch(e -> {
+            int dx = e.chunk().x() - c.x();
+            int dz = e.chunk().z() - c.z();
+            return switch (e.side()) {
+                case 0 -> dx == -1;
+                case 1 -> dx == 1;
+                case 2 -> dz == -1;
+                default -> dz == 1;
+            };
+        }));
+        check("edge: the middle chunk has none", edges.stream().noneMatch(e -> e.chunk().equals(c)));
+        eq("edge: a corner has two", 2L, edges.stream().filter(e -> e.chunk().equals(c.offset(-1, -1))).count());
+        eq("edge: a side's middle has one", 1L, edges.stream().filter(e -> e.chunk().equals(c.offset(0, -1))).count());
+        eq("edge: three on the north", 3L, edges.stream().filter(e -> e.side() == 2).count());
+        eq("edge: a single chunk plot has four", 4, Seasons.plotEdges(c, 0).size());
+        eq("edge: a 5 by 5 plot has twenty", 20, Seasons.plotEdges(c, 2).size());
     }
 }

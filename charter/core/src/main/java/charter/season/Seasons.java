@@ -184,6 +184,56 @@ public final class Seasons {
                 && Math.abs(chunk.z() - center.z()) <= radius;
     }
 
+    /** One outer side of a plot: the chunk, and which side of it (0 west, 1 east, 2 north, 3 south). */
+    public record Edge(ChunkKey chunk, int side) {
+    }
+
+    /**
+     * The plot's outer edge only, never the lines between its own chunks: each chunk's sides that face out of the
+     * square, west, east, north and south in that order. A plot of radius 1 (3 by 3) has 12.
+     */
+    public static List<Edge> plotEdges(ChunkKey center, int radius) {
+        List<Edge> out = new ArrayList<>();
+        int r = Math.max(0, radius);
+        for (int dz = -r; dz <= r; dz++) {
+            for (int dx = -r; dx <= r; dx++) {
+                ChunkKey chunk = center.offset(dx, dz);
+                if (dx == -r) out.add(new Edge(chunk, 0));
+                if (dx == r) out.add(new Edge(chunk, 1));
+                if (dz == -r) out.add(new Edge(chunk, 2));
+                if (dz == r) out.add(new Edge(chunk, 3));
+            }
+        }
+        return out;
+    }
+
+    // ---- the garrison ----
+
+    /**
+     * Guards this outpost's garrison has left, alive ones included: {@code seasonGarrisonTotal} less those killed since
+     * it last went neutral. 0 for a held outpost.
+     */
+    public static int garrisonLeft(Knobs knobs, SeasonBook.Standing s) {
+        if (s.holder != null) return 0;
+        return Math.max(0, knobs.seasonGarrisonTotal - s.garrisonKilled);
+    }
+
+    /**
+     * A garrison guard of this outpost died: one fewer left. Only while it is neutral and has guards left; returns how
+     * many are left after it, or -1 when the death did not count.
+     */
+    public static int guardKilled(CharterState state, Knobs knobs, SeasonBook.Standing s) {
+        if (s.holder != null || garrisonLeft(knobs, s) <= 0) return -1;
+        s.garrisonKilled++;
+        state.season.touched();
+        return garrisonLeft(knobs, s);
+    }
+
+    /** The outpost went neutral anew: its garrison is whole again. */
+    static void refillGarrison(SeasonBook.Standing s) {
+        s.garrisonKilled = 0;
+    }
+
     // ---- the season ----
 
     /** Why a season cannot start now, or null. */
@@ -375,6 +425,7 @@ public final class Seasons {
             }
             if (!s.awake && now >= s.wakesAt) {
                 s.awake = true;
+                refillGarrison(s);
                 events.add(new SeasonEvents.OutpostAwake(now, s.spot, region));
             }
             if (s.turn != null) {
@@ -542,6 +593,8 @@ public final class Seasons {
         SeasonBook book = state.season;
         SeasonBook.Turn t = s.turn;
         s.turn = null;
+        // A neutral capture that gave up: the outpost is neutral anew, so its garrison stands full again.
+        if (s.holder == null) refillGarrison(s);
         book.touched();
         String region = book.spot(s.spot).map(p -> region(p.chunk)).orElse("the wilds");
         return List.of(new SeasonEvents.OutpostCaptureFaded(now, s.spot, nameOf(book, s.spot), region, t.by, t.from));

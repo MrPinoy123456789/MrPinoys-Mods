@@ -51,6 +51,7 @@
       "charter.gametest.SeasonGameTest",
       "charter.gametest.FlagBreakGameTest",
       "charter.gametest.FlagHoldGameTest",
+      "charter.gametest.GarrisonGameTest",
       "charter.gametest.BountyGameTest",
       "charter.gametest.RaceNodeGameTest",
       "charter.gametest.HardeningGameTest",

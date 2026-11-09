@@ -431,8 +431,19 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   ahead, naming only a region.
 - **Hidden until held.** A neutral outpost is on no map and the Chronicle names only its region. A held one shows on the
   Charter map under its holder.
-- **Neutral outposts.** Pillagers and vindicators, at most 8, only with a player within 48 blocks; they drop nothing and
-  give no XP. Stand alone in the 3 block ring round the flag for `outpostCapSeconds` (10); a player's hit pauses it, two
+- **Neutral outposts.** Pillagers and vindicators, at most 8 at once, only with a player within 48 blocks; they drop
+  nothing and give no XP. The garrison is finite (owner, 2026-11-09, built on `feature/garrison-bar`):
+  - `seasonGarrisonTotal` (12) guards in all. Each one killed counts down; one that despawns or unloads does not.
+    At 0 none spawns there, and players within 48 blocks of the flag see "The garrison is broken. Take the flag." on
+    the action bar. 0 means no garrison at all.
+  - A red boss bar, "Garrison: 7 left", filled by the share left, shows to players within 48 blocks of a neutral, awake
+    flag while guards are left. It goes at 0 and when the outpost is held.
+  - The count is saved on the outpost (`garrisonKilled`), so a restart never refills it. A save from before it has no
+    count and reads as a full garrison.
+  - It fills again only when the outpost goes neutral anew: a reshuffle's fresh outpost, the wake, or a neutral capture
+    that gave up. A neutral outpost kept through the daily count (`seasonDailyNeutral` false) keeps its count.
+  - Breaking the flag is never gated on the garrison: it can be broken while guards stand.
+  Stand alone in the 3 block ring round the flag for `outpostCapSeconds` (10); a player's hit pauses it, two
   sides stop it. The flag turns for `outpostTurnMinutes` (3) while a capturer is in the plot; another side capping takes
   the turn over.
 - **Held outposts.** The plot turns strangers out. Blow any goat horn 2 chunks or less outside the edge: the first blow
@@ -507,6 +518,18 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   - Chronicle: "{by} is taking an outpost in {region}." at the break, "{by} let an outpost in {region} slip." when one
     gives up, and the snap back line. The holders get "{side} broke the flag of {name}! Break the grey flag to save it".
   `seasonBreakHoldSeconds 0` brings back the take at the break.
+- **The capturers' colour** (owner, 2026-11-09, built on `feature/garrison-bar`). While a capture runs, the filled part
+  of the wheel is dust in the capturing kingdom's `tagColors` colour, and its name in the capture and turning bars is
+  drawn in that hex colour. The bar itself takes the nearest of the seven boss bar colours by hue (the defaults: Everdelle
+  pink, Azurius blue, Faeloria purple, Azrak yellow, Aurelia red, Mossbeard's Muddle green). The paused bar stays white;
+  a kingdom with no entry keeps the pale dust and the yellow bar. The flag stays the plain grey banner. Dust colour and
+  hex text both reach Bedrock players through Geyser.
+- **The plot's edge** (owner, 2026-11-09, built on `feature/garrison-bar`). The border view (a war banner or compass in
+  hand, or `/charter borders`) draws an outpost plot's outer edge by who holds it, not by The Wilds: green for the
+  viewer's side (their kingdom, or the one their outpost contract is for), else the holder's `tagColors` colour (red
+  with none), light grey while neutral, and the capturers' colour while a capture runs (yellow with none). While a
+  season runs every player within 32 blocks of a plot sees its outer edge in the same colours with no tool, as dust
+  every 10 ticks, sent only to them.
 - **The flag touches nothing else** (`seasonFlagPadBlocks`, 0 by default): only the one block it stands on changes, and
   that block is put back when the outpost comes down. 4 brings back the first build's 9 by 9 stone pad, which cleared 7
   blocks above it and would cut into a roof or a ruin's walls. The plot is still The Wilds' land: nobody builds, breaks
