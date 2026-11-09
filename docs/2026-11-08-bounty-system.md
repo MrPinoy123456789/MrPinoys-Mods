@@ -113,7 +113,8 @@ Facts that only one source gave are marked uncertain.
 - **Payment:** the poster pays the bounty plus the fee from their own bank. The server holds
   the bounty until it ends.
 - **Who can be targeted:** one bounty per target at a time. The poster cannot target
-  themselves, and the target must be known to the server for 48 hours.
+  themselves, and the target must be known to the server for 48 hours. Mercenaries (a race and no kingdom) can't be
+  targeted at all (owner, 2026-11-09).
 - **Who is told:** the target is told at once, or by mail if offline. The Chronicle tells
   the realm.
 
