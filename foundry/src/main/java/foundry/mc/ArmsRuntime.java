@@ -41,9 +41,16 @@ public final class ArmsRuntime {
     }
 
     static void setFlag(ServerPlayer p, String contentId, String flag, boolean on) {
-        if (on) FLAGS.computeIfAbsent(p.getUUID(), id -> new HashSet<>()).add(contentId + "|" + flag);
-        else if (FLAGS.containsKey(p.getUUID())) FLAGS.get(p.getUUID()).remove(contentId + "|" + flag);
+        boolean changed;
+        if (on) changed = FLAGS.computeIfAbsent(p.getUUID(), id -> new HashSet<>()).add(contentId + "|" + flag);
+        else changed = FLAGS.containsKey(p.getUUID()) && FLAGS.get(p.getUUID()).remove(contentId + "|" + flag);
+        // the copy a Java client holds offers a bow draw only while a hold could start (FoundryItem.drawShown), so a gun
+        // that was just loaded or fired is sent again
+        if (changed) RESEND.add(p.getUUID());
     }
+
+    /** Players whose inventory is sent again at the end of the tick, after the power that changed a flag has finished. */
+    private static final Set<UUID> RESEND = new HashSet<>();
 
     /** For tests: whether the item's flag is on for the player. */
     public static boolean flagOn(ServerPlayer p, String contentId, String flag) {
@@ -212,6 +219,13 @@ public final class ArmsRuntime {
 
     static void tick(MinecraftServer server) {
         long now = server.getTickCount();
+        if (!RESEND.isEmpty()) {
+            for (UUID id : RESEND) {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p != null) p.containerMenu.sendAllDataToRemote();
+            }
+            RESEND.clear();
+        }
         if (now % EVERY != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             // a Java hold uses the item; a Bedrock tap casts it from the main hand (Charging)
@@ -235,7 +249,7 @@ public final class ArmsRuntime {
      * so the caller can shorten the recharge.
      */
     static boolean shockwave(ServerPlayer p, Step action, java.util.function.Predicate<LivingEntity> filters,
-                             java.util.function.BiConsumer<LivingEntity, Float> harm) {
+                             java.util.function.BiPredicate<LivingEntity, Float> harm) {
         ServerLevel level = p.level();
         boolean deep = !level.canSeeSky(net.minecraft.core.BlockPos.containing(p.getEyePosition()));
         double range = deep ? action.decimalParam("deep_range", action.decimalParam("range", 10)) : action.decimalParam("range", 10);
@@ -270,12 +284,14 @@ public final class ArmsRuntime {
             if (!filters.test(e)) continue;
             double height = e.getY() - origin.y;
             if (e.onGround() && height > -2 && height < 1.5) {
-                harm.accept(e, amount);
+                // thrown up only when the blow landed: land protection or friendly fire that refused it refuses the throw
+                if (!harm.test(e, amount)) continue;
                 Vec3 v = e.getDeltaMovement();
                 e.setDeltaMovement(v.x, Math.max(v.y, 0) + lift * (1 - e.getAttributeValue(
                         net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)), v.z);
                 e.syncVelocity = true;
-            } else if (!e.onGround() && height >= 0.5 && height <= above) {
+            } else if (!e.onGround() && height >= 0.5 && height <= above
+                    && !(e instanceof ServerPlayer ally && ownKingdom(p, ally))) {
                 e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, slowFalling, 0));
                 if (e instanceof ServerPlayer flyer) {
                     if (!FairyFlight.spend(flyer)) DoubleJump.spend(flyer);
@@ -285,12 +301,18 @@ public final class ArmsRuntime {
         return deep;
     }
 
+    /** True when both are players of one kingdom (Charter): a slam never drops the wielder's own flyers. */
+    private static boolean ownKingdom(ServerPlayer p, ServerPlayer other) {
+        return foundry.core.mechanics.Combat.sameKingdom(MechanicHost.kingdomOf.apply(p), MechanicHost.kingdomOf.apply(other));
+    }
+
     static void forget(UUID player) {
         FLAGS.remove(player);
         WARDS.remove(player);
     }
 
     static void clear() {
+        RESEND.clear();
         FLAGS.clear();
         MARKS.clear();
         WARDS.clear();

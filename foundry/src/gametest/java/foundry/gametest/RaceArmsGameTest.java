@@ -357,6 +357,8 @@ public final class RaceArmsGameTest {
     public void aShotHitsHardAndFallsOffAtRange(GameTestHelper helper) {
         var p = gunner(helper, 1.5, 1.5, 1);
         foundry.mc.MechanicHost.fireNamed("Load", p);
+        // aimed at the sky, so the real bolt flies off over nobody's plot
+        p.snapTo(p.getX(), p.getY(), p.getZ(), 0f, -90f);
         p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
         foundry.mc.Swings.observe(p, helper.getLevel().getServer().getTickCount() + 10);
         helper.assertValueEqual(foundry.mc.Bolts.liveFor(p.getUUID()), 1, "the shot is in the air");
@@ -412,6 +414,7 @@ public final class RaceArmsGameTest {
         helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "loaded, sneak and right click steadies");
         helper.assertTrue(p.hasEffect(MobEffects.SLOWNESS), "the shooter slows");
         helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "once per load");
+        p.snapTo(p.getX(), p.getY(), p.getZ(), 0f, -90f);
         p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
         foundry.mc.Swings.observe(p, helper.getLevel().getServer().getTickCount() + 10);
         helper.assertFalse(foundry.mc.ArmsRuntime.flagOn(p, "kingdoms:arquebus", "aimed"), "the aimed shot is spent");
@@ -450,6 +453,7 @@ public final class RaceArmsGameTest {
         helper.runAfterDelay(10, () -> {
             p.snapTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
             flyer.snapTo(flyer.getX(), helper.absoluteVec(new Vec3(0, 6, 0)).y, flyer.getZ(), 0f, 0f);
+            flyer.setOnGround(false);
             float a = inLine.getHealth(), b = aside.getHealth();
             helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", p), "the Slam goes off");
             helper.assertTrue(Math.abs(a - inLine.getHealth() - 7f) < 0.01f, "7 to the golem in the line, did " + (a - inLine.getHealth()));

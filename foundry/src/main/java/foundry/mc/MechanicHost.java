@@ -566,10 +566,10 @@ public final class MechanicHost implements MechanicRunner.Host {
             var source = level.damageSources().playerAttack(player);
             float total = net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDamage(level, weapon, e, source, amount + density);
             e.damageCooldownTime = 0;
-            if (e.hurtServer(level, source, total)) {
-                hurt.add(e);
-                net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffectsWithItemSource(level, e, source, weapon);
-            }
+            if (!e.hurtServer(level, source, total)) return false;
+            hurt.add(e);
+            net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffectsWithItemSource(level, e, source, weapon);
+            return true;
         });
         Tidewater.windBurst(player);
         if (deep && current != null && action.params().containsKey("deep_cooldown")) {

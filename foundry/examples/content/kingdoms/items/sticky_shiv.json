@@ -18,6 +18,7 @@
   "enchantable": {
     "value": 14,
     "as": [
+      "minecraft:swords",
       "minecraft:enchantable/melee_weapon",
       "minecraft:enchantable/sweeping",
       "minecraft:enchantable/durability",

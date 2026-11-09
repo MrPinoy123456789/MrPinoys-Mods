@@ -120,16 +120,8 @@ final class FoundryItem extends SimplePolymerItem {
         if (Charging.holding(viewer.getUUID())) return true;
         if (MechanicHost.chargeRecharging(contentId, list, viewer)) return false;
         if (foundry.core.Floodgate.isBedrock(viewer.getUUID())) return true;
-        for (MechanicDef m : list) {
-            if (m.trigger() != Trigger.ON_USE || !m.charged()) continue;
-            boolean matches = true;
-            for (var c : m.conditions()) {
-                if (c.type().equals("is_sneaking")
-                        && Boolean.parseBoolean(c.param("value", "true")) != viewer.isShiftKeyDown()) matches = false;
-            }
-            if (matches) return true;
-        }
-        return false;
+        // only while a hold could start for them now: sneak as it asks, a gun not yet loaded with gunpowder to hand
+        return MechanicHost.armedCharge(contentId, list, viewer) >= 0;
     }
 
     /** Fires the charged mechanic a Bedrock cast armed (Charging.tick). True when it ran. */

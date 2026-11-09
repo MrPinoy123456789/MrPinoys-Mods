@@ -53,7 +53,8 @@ MAGIC_TAGS = ["foundry:enchantable/magic"]
 # A spear's (26.3): melee_weapon brings Sharpness, Smite, Bane, Knockback, Fire Aspect and Looting; lunge and durability
 SPEAR_TAGS = ["minecraft:enchantable/melee_weapon", "minecraft:enchantable/lunge", "minecraft:enchantable/durability"]
 # A sword's (26.3 has no enchantable/sword tag; Sweeping Edge reads enchantable/sweeping), and the server's ExcellentEnchants
-SWORD_TAGS = ["minecraft:enchantable/melee_weapon", "minecraft:enchantable/sweeping", "minecraft:enchantable/durability",
+# minecraft:swords too: a sweep (Player.isSweepAttack) only comes from an item in it
+SWORD_TAGS = ["minecraft:swords", "minecraft:enchantable/melee_weapon", "minecraft:enchantable/sweeping", "minecraft:enchantable/durability",
               "excellentenchants:swords_axes"]
 MACE_TAGS = ["minecraft:enchantable/mace", "minecraft:enchantable/weapon", "minecraft:enchantable/fire_aspect",
              "minecraft:enchantable/durability"]
