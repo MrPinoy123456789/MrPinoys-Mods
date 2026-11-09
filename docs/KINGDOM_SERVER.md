@@ -487,6 +487,26 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   matches. It is gone the moment they leave the plot or the season ends. An operator digging in a plot is slowed too.
   Someone who may not break it now (their own flag, the gate shut, no side) is refused at the first hit, with the reason
   on the action bar, and digs at no speed at all; the break is judged again when it lands.
+- **A broken flag must be held** (owner, 2026-11-09, a battleground node, built on `feature/outpost-break-hold`). With
+  `seasonBreakHoldSeconds` above 0 (60 by default) breaking the flag no longer takes the outpost. Every break rule
+  above still applies first. The break starts a capture of that many seconds for the breakers' side. It counts only while
+  that side has players in the plot, and pauses when they all leave. The flag stands again as a plain grey banner. When
+  the capture ends the outpost is theirs, with the pay and the Chronicle line of a finished turn. While it runs:
+  - The capturers cannot break their own grey flag ("This flag is turning for you. Stay in the outpost.").
+  - The holders break it (same dig time) to snap it back. Their banner returns and the assault stays open, so the
+    attackers may break it again inside the window.
+  - At a neutral outpost there is no holder: any other side that breaks the grey flag starts the capture again for
+    itself, from nothing. At a held outpost a third side needs its own open gate, which it never has.
+  - The boss bar says "{name}: {side} capturing, 0:40 left", or "capture paused" with nobody in the plot. A ring of
+    24 particles round the flag fills like a loading wheel, pale dust for the part done and faint dark dust for the
+    rest, with an end rod sweeping round. It is drawn every 5 ticks to players within 32 blocks.
+  - An assault does not close while its capture runs, as with a turn.
+  - The holders' War Drum is silent while their flag is grey, and they are told why.
+  - A capture with no progress for 10 minutes gives up: the flag goes back to its holder, or to white. This applies to
+    every turn, the ring rule's included.
+  - Chronicle: "{by} is taking an outpost in {region}." at the break, "{by} let an outpost in {region} slip." when one
+    gives up, and the snap back line. The holders get "{side} broke the flag of {name}! Break the grey flag to save it".
+  `seasonBreakHoldSeconds 0` brings back the take at the break.
 - **The flag touches nothing else** (`seasonFlagPadBlocks`, 0 by default): only the one block it stands on changes, and
   that block is put back when the outpost comes down. 4 brings back the first build's 9 by 9 stone pad, which cleared 7
   blocks above it and would cut into a roof or a ruin's walls. The plot is still The Wilds' land: nobody builds, breaks

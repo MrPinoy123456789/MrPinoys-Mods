@@ -33,6 +33,18 @@ public final class SeasonEvents {
     public record OutpostTurning(long at, long spot, String name, String region, OrgId by, OrgId from, PlayerId capper) implements HistoryEvent {
     }
 
+    /**
+     * A side broke the flag and must now hold the outpost ({@code seasonBreakHoldSeconds}); it hangs grey until then.
+     * {@code from} is the holder, null for a neutral outpost. Also when another side breaks a grey flag and starts again.
+     */
+    public record OutpostFlagBroken(long at, long spot, String name, String region, OrgId by, OrgId from, PlayerId breaker,
+            long holdMillis) implements HistoryEvent {
+    }
+
+    /** A capture made no progress for {@link Seasons#STALL_MILLIS} and gave up. {@code from} is the holder, who keeps it. */
+    public record OutpostCaptureFaded(long at, long spot, String name, String region, OrgId by, OrgId from) implements HistoryEvent {
+    }
+
     /** The holders capped their flag back while it turned. */
     public record OutpostSnappedBack(long at, long spot, String name, OrgId holder, OrgId attacker, PlayerId capper) implements HistoryEvent {
     }

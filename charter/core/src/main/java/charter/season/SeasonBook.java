@@ -45,6 +45,12 @@ public final class SeasonBook {
         public long doneMillis;
         /** The assault this turn belongs to, 0 for a neutral cap. */
         public long assault;
+        /** How long it must turn; 0 (a turn from the ring, or an old save) is {@code outpostTurnMinutes}. */
+        public long needMillis;
+        /** True when a broken flag started it ({@code seasonBreakHoldSeconds}): the flag hangs grey while it runs. */
+        public boolean byBreak;
+        /** Wall time it last moved on; 0 (an old save) starts that clock at the next pass. */
+        public long movedAt;
     }
 
     /** An outpost standing on a spot today. Its core is owned by the season's wilds faction; {@link #holder} is who holds it. */

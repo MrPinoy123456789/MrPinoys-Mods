@@ -224,6 +224,10 @@ public final class DefaultTemplates {
                 "An outpost woke in {region}.", REALM);
         t.put("SeasonEvents.OutpostTurning", "On {when}, {capper} raised the colours of {by} over an outpost in {region}{from?, the flag of % coming down}.",
                 "{by} is taking an outpost in {region}.", KINGDOM);
+        t.put("SeasonEvents.OutpostFlagBroken", "On {when}, {breaker} broke the flag of an outpost in {region}{from? held by %}. It hangs grey while {by} holds the ground.",
+                "{by} is taking an outpost in {region}.", KINGDOM);
+        t.put("SeasonEvents.OutpostCaptureFaded", "On {when}, nobody held the ground at an outpost in {region}. The grey flag came down and {by} went home with nothing.",
+                "{by} let an outpost in {region} slip.", KINGDOM);
         t.put("SeasonEvents.OutpostSnappedBack", "On {when}, {capper} tore the colours of {attacker} off {name}. It snapped back to {holder}.",
                 "{name} snapped back to {holder}!", REALM);
         t.put("SeasonEvents.OutpostTaken", "On {when}, {by} took {name}{from? from %}. The flag is theirs.",

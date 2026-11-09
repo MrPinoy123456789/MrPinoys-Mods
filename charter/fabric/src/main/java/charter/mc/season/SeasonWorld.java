@@ -98,8 +98,19 @@ public final class SeasonWorld {
     private static final Map<Long, Map<OrgId, Set<PlayerId>>> PRESENT = new HashMap<>();
     private static final Map<Long, List<UUID>> GARRISON = new HashMap<>();
     private static final Set<Long> CRATES = new LinkedHashSet<>();
-    /** The side whose banner each standing flag shows now (null for neutral); a spot missing here is dressed on the next pass. */
-    private static final Map<Long, java.util.Optional<OrgId>> DRESSED = new HashMap<>();
+    /** What a flag shows: a holder's banner, the plain white neutral one (null holder), or the grey of a capture. */
+    private record Dress(OrgId holder, boolean grey) {
+    }
+
+    /** What each standing flag shows now; a spot missing here is dressed on the next pass. */
+    private static final Map<Long, Dress> DRESSED = new HashMap<>();
+    /** The loading wheel round a grey flag: drawn this often, in ticks, with this many points, to players this near. */
+    public static final int WHEEL_TICKS = 5;
+    public static final int WHEEL_POINTS = 24;
+    private static final double WHEEL_RADIUS = 1.25;
+    private static final double WHEEL_SEEN_BLOCKS = 32;
+    private static final net.minecraft.core.particles.ParticleOptions WHEEL_FILLED = new net.minecraft.core.particles.DustParticleOptions(0xF2F2F2, 1.0F);
+    private static final net.minecraft.core.particles.ParticleOptions WHEEL_EMPTY = new net.minecraft.core.particles.DustParticleOptions(0x4A4A4A, 0.6F);
     private static int ticks;
 
     private SeasonWorld() {
@@ -110,6 +121,7 @@ public final class SeasonWorld {
             ticks++;
             if (ticks % EVERY_TICKS == 0) look(server);
             if (ticks % SLOW_TICKS == 0) tend(server);
+            if (ticks % WHEEL_TICKS == 0) wheels(server, ticks / WHEEL_TICKS);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof ServerPlayer hurt && source.getEntity() instanceof Player && source.getEntity() != hurt && taken > 0) {
@@ -449,7 +461,7 @@ public final class SeasonWorld {
             }
         }
         level.setBlockAndUpdate(flag, ((BlockItem) Items.BANNER.white()).getBlock().defaultBlockState());
-        DRESSED.put(s.spot, java.util.Optional.empty());
+        DRESSED.put(s.spot, new Dress(null, false));
         Fixtures.of(rt.state).add(new Fixtures.Fixture(Fixtures.Kind.BANNER, Protection.dimension(level), x, y, z, s.core));
         s.snapshot = NpcWorld.diff(level, before);
         s.flagX = x;
@@ -462,18 +474,21 @@ public final class SeasonWorld {
     // ---- the flag itself: who it shows, and breaking it ----
 
     /**
-     * The flag shows its holder: their own banner, patterns and all, or a plain white one while neutral. Put back when it
+     * The flag shows its holder: their own banner, patterns and all, or a plain white one while neutral. While a broken
+     * flag's capture runs ({@code seasonBreakHoldSeconds}) it is a plain grey banner, whoever holds it. Put back when it
      * is missing (a restart, or anything that got past the guards).
      */
     static void dress(MinecraftServer server, CharterRuntime rt, ServerLevel level, SeasonBook.Standing s) {
         if (!s.stamped) return;
         BlockPos flag = new BlockPos(s.flagX, s.flagY, s.flagZ);
         if (!level.isLoaded(flag)) return;
-        java.util.Optional<OrgId> want = java.util.Optional.ofNullable(s.holder);
+        boolean grey = grey(s);
+        Dress want = new Dress(grey ? null : s.holder, grey);
         boolean standing = level.getBlockState(flag).is(net.minecraft.tags.BlockTags.BANNERS);
         if (standing && want.equals(DRESSED.get(s.spot))) return;
-        var org = s.holder == null ? null : rt.state.org(s.holder).orElse(null);
-        ItemStack stack = org == null ? new ItemStack(Items.BANNER.white())
+        var org = grey || s.holder == null ? null : rt.state.org(s.holder).orElse(null);
+        ItemStack stack = grey ? new ItemStack(Items.BANNER.gray())
+                : org == null ? new ItemStack(Items.BANNER.white())
                 : charter.mc.book.NexusItems.bannerStack(org.people.banner, server.registryAccess());
         var state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
         level.setBlockAndUpdate(flag, state);
@@ -483,6 +498,58 @@ public final class SeasonWorld {
             level.sendBlockUpdated(flag, state, state, 3);
         }
         DRESSED.put(s.spot, want);
+    }
+
+    /** Whether this flag hangs grey now: a capture started by breaking it is running. */
+    public static boolean grey(SeasonBook.Standing s) {
+        return s.turn != null && s.turn.byBreak;
+    }
+
+    /**
+     * How far this flag's turn has run, 0 to 1. Turns move on only at the rules' pass (every few seconds), so while the
+     * capturers stand in the plot the time since that pass is counted in too, and the bar and the wheel move smoothly.
+     */
+    static double turnShare(CharterRuntime rt, SeasonBook.Standing s, long now) {
+        if (s.turn == null) return 0;
+        long need = Seasons.turnMillis(rt.knobs, s.turn);
+        long done = s.turn.doneMillis;
+        if (!rt.state.season.inputs.inPlot(s, s.turn.by).isEmpty()) {
+            done += Math.max(0, Math.min(now - rt.state.season.lastPassAt, rt.knobs.simStepTicks * 50L));
+        }
+        return need <= 0 ? 1 : Math.max(0, Math.min(1, done / (double) need));
+    }
+
+    /**
+     * The loading wheel round each grey flag: {@link #WHEEL_POINTS} particles in a ring, the share of the capture lit in
+     * pale dust from the north going clockwise, the rest faint, and a bright head sweeping round. Only particles, sent only
+     * to players near the flag.
+     */
+    public static void wheels(MinecraftServer server, long draw) {
+        CharterRuntime rt = rt();
+        if (rt == null || !rt.knobs.seasonEnabled || !rt.state.season.running) return;
+        long now = rt.clock.now();
+        for (SeasonBook.Standing s : rt.state.season.standing) {
+            if (!s.stamped || !grey(s)) continue;
+            ChunkKey c = chunkOf(rt, s);
+            ServerLevel level = c == null ? null : level(server, c.dimension());
+            if (level == null) continue;
+            double cx = s.flagX + 0.5;
+            double cy = s.flagY + 1.2;
+            double cz = s.flagZ + 0.5;
+            List<ServerPlayer> near = new ArrayList<>();
+            for (ServerPlayer p : level.players()) {
+                if (p.distanceToSqr(cx, cy, cz) <= WHEEL_SEEN_BLOCKS * WHEEL_SEEN_BLOCKS) near.add(p);
+            }
+            if (near.isEmpty()) continue;
+            int lit = charter.season.Wheel.lit(WHEEL_POINTS, turnShare(rt, s, now));
+            int head = charter.season.Wheel.head(draw, WHEEL_POINTS);
+            for (int i = 0; i < WHEEL_POINTS; i++) {
+                double x = cx + charter.season.Wheel.dx(i, WHEEL_POINTS, WHEEL_RADIUS);
+                double z = cz + charter.season.Wheel.dz(i, WHEEL_POINTS, WHEEL_RADIUS);
+                var dot = i == head ? net.minecraft.core.particles.ParticleTypes.END_ROD : i < lit ? WHEEL_FILLED : WHEEL_EMPTY;
+                for (ServerPlayer p : near) level.sendParticles(p, dot, true, true, x, cy, z, 1, 0, 0, 0, 0);
+            }
+        }
     }
 
     /** The standing outpost whose flag is this block, or null. */
@@ -498,8 +565,9 @@ public final class SeasonWorld {
     }
 
     /**
-     * A player broke an outpost's flag. The block never drops and never goes: on a capture it stands again at once in the
-     * capturers' banner; otherwise the player is told why not. Always cancels the vanilla break.
+     * A player broke an outpost's flag. The block never drops and never goes: it stands again at once, grey while a
+     * capture runs, in the capturers' banner when one finishes, in the holders' when they snap it back; a refused player
+     * is told why. Always cancels the vanilla break.
      */
     public static void breakFlag(ServerPlayer player, ServerLevel level, BlockPos pos, SeasonBook.Standing s) {
         CharterRuntime rt = rt();
@@ -600,8 +668,16 @@ public final class SeasonWorld {
             String holder = s.holder == null ? Text.get("season.bar.neutral") : rt.describe.org(s.holder);
             double ring = ringShare(rt, s.spot);
             var assault = book.assaultOn(s.spot).orElse(null);
-            if (s.turn != null) {
-                double share = Math.min(1, s.turn.doneMillis / (rt.knobs.outpostTurnMinutes * 60_000.0));
+            if (s.turn != null && s.turn.byBreak) {
+                double share = turnShare(rt, s, now);
+                long left = Math.max(0, Math.round((1 - share) * Seasons.turnMillis(rt.knobs, s.turn)));
+                boolean paused = book.inputs.inPlot(s, s.turn.by).isEmpty();
+                bar.setName(Component.literal(Text.get(paused ? "season.bar.capture_paused" : "season.bar.capturing", "name", name,
+                        "side", rt.describe.org(s.turn.by), "time", clock(left))));
+                bar.setColor(paused ? BossEvent.BossBarColor.WHITE : BossEvent.BossBarColor.YELLOW);
+                bar.setProgress((float) share);
+            } else if (s.turn != null) {
+                double share = turnShare(rt, s, now);
                 bar.setName(Component.literal(Text.get("season.bar.turning", "name", name, "side", rt.describe.org(s.turn.by))));
                 bar.setColor(BossEvent.BossBarColor.YELLOW);
                 bar.setProgress((float) share);
@@ -706,6 +782,11 @@ public final class SeasonWorld {
     public static void forget(UUID player) {
         ARMED.remove(player);
         HURT.remove(player);
+    }
+
+    /** Whether the wheel would light this many points round this flag now. For the tests. */
+    public static int wheelLit(CharterRuntime rt, SeasonBook.Standing s) {
+        return grey(s) ? charter.season.Wheel.lit(WHEEL_POINTS, turnShare(rt, s, rt.clock.now())) : 0;
     }
 
     public static ServerBossEvent barOf(long spot) {

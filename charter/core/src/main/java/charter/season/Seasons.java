@@ -53,6 +53,8 @@ public final class Seasons {
     /** Charter Currency earn sources the Valor goes through: one for caps, one per season place. */
     public static final String VALOR_CAP_SOURCE = "outpost_cap";
     public static final String VALOR_PLACE_SOURCE = "season_place_";
+    /** A turn that has not moved on for this long gives up, so a grey flag nobody stands at never hangs for ever. */
+    public static final long STALL_MILLIS = 10 * 60_000L;
 
     private Seasons() {
     }
@@ -376,8 +378,14 @@ public final class Seasons {
                 events.add(new SeasonEvents.OutpostAwake(now, s.spot, region));
             }
             if (s.turn != null) {
-                if (!book.inputs.inPlot(s, s.turn.by).isEmpty()) s.turn.doneMillis += dt;
-                if (s.turn.doneMillis >= Durations.minutes(knobs.outpostTurnMinutes)) events.addAll(complete(state, knobs, s, now));
+                SeasonBook.Turn t = s.turn;
+                if (t.movedAt <= 0) t.movedAt = now;
+                if (!book.inputs.inPlot(s, t.by).isEmpty()) {
+                    t.doneMillis += dt;
+                    t.movedAt = now;
+                }
+                if (t.doneMillis >= turnMillis(knobs, t)) events.addAll(complete(state, knobs, s, now));
+                else if (now - t.movedAt >= STALL_MILLIS) events.addAll(fade(state, s, now));
             } else if (s.holder != null && dt > 0) {
                 hold(state, knobs, s.holder, dt);
             }
@@ -487,22 +495,56 @@ public final class Seasons {
         return new CapResult(null, events);
     }
 
+    /** How long this turn must run: its own hold for a broken flag, else {@code outpostTurnMinutes}. */
+    public static long turnMillis(Knobs knobs, SeasonBook.Turn t) {
+        return t.needMillis > 0 ? t.needMillis : Durations.minutes(knobs.outpostTurnMinutes);
+    }
+
     /**
      * A side broke the flag ({@code outpostCaptureByBreak}). A neutral flag is anyone's with a side once it is awake. A
      * held flag never breaks for its holders, and for anyone else only as an attacker whose gate is open and who was not
-     * inside before it opened. Taken at once: the outpost is the breakers', with the same pay as a finished turn.
+     * inside before it opened.
+     *
+     * <p>With {@code seasonBreakHoldSeconds} above 0 the break starts a capture (a turn of that long, counted only while
+     * the breakers are in the plot) and the flag hangs grey. A grey flag broken by its holders snaps back; broken by any
+     * other side it starts again for them from nothing. At 0 the outpost is the breakers' at once, with the same pay as
+     * a finished turn and the breaker counted in the plot.
      */
     public static CapResult breakFlag(CharterState state, Knobs knobs, long now, SeasonBook.Standing s, OrgId side, PlayerId breaker) {
         Reason refused = breakRefusal(state, knobs, now, s, side, breaker);
         if (refused != null) return CapResult.no(refused);
+        SeasonBook book = state.season;
+        String name = nameOf(book, s.spot);
+        String region = book.spot(s.spot).map(p -> region(p.chunk)).orElse("the wilds");
+        if (s.turn != null && side.equals(s.holder)) {
+            OrgId attacker = s.turn.by;
+            s.turn = null;
+            book.touched();
+            return new CapResult(null, List.of(new SeasonEvents.OutpostSnappedBack(now, s.spot, name, s.holder, attacker, breaker)));
+        }
         long assault = 0;
         if (s.holder != null) {
-            SeasonBook.Assault a = state.season.assaultOn(s.spot).orElseThrow();
+            SeasonBook.Assault a = book.assaultOn(s.spot).orElseThrow();
             a.capped = true;
             assault = a.id;
         }
         s.turn = turn(side, s.holder, now, assault);
-        return new CapResult(null, complete(state, knobs, s, now, breaker));
+        if (knobs.seasonBreakHoldSeconds <= 0) return new CapResult(null, complete(state, knobs, s, now, breaker));
+        s.turn.needMillis = knobs.seasonBreakHoldSeconds * 1000L;
+        s.turn.byBreak = true;
+        book.touched();
+        return new CapResult(null, List.of(new SeasonEvents.OutpostFlagBroken(now, s.spot, name, region, side, s.holder, breaker,
+                s.turn.needMillis)));
+    }
+
+    /** A capture that made no progress for {@link #STALL_MILLIS} gives up: the flag goes back to its holder, or to nobody. */
+    private static List<HistoryEvent> fade(CharterState state, SeasonBook.Standing s, long now) {
+        SeasonBook book = state.season;
+        SeasonBook.Turn t = s.turn;
+        s.turn = null;
+        book.touched();
+        String region = book.spot(s.spot).map(p -> region(p.chunk)).orElse("the wilds");
+        return List.of(new SeasonEvents.OutpostCaptureFaded(now, s.spot, nameOf(book, s.spot), region, t.by, t.from));
     }
 
     /**
@@ -514,6 +556,12 @@ public final class Seasons {
         if (!book.running) return SeasonReasons.SHUT;
         if (!knobs.outpostCaptureByBreak) return SeasonReasons.NO_BREAK;
         if (side == null) return SeasonReasons.NO_SIDE;
+        // A grey flag (a capture running): never for the capturers, always for the holders (they snap it back), for anyone
+        // at a neutral outpost, and at a held one only through the gate rules below.
+        if (s.turn != null) {
+            if (side.equals(s.turn.by)) return SeasonReasons.CAPTURING;
+            if (side.equals(s.holder) || s.holder == null) return null;
+        }
         if (side.equals(s.holder)) return SeasonReasons.OWN_FLAG;
         if (!s.awake) return SeasonReasons.ASLEEP;
         if (s.holder == null) return null;
@@ -528,6 +576,7 @@ public final class Seasons {
         t.by = by;
         t.from = from;
         t.startedAt = now;
+        t.movedAt = now;
         t.assault = assault;
         return t;
     }

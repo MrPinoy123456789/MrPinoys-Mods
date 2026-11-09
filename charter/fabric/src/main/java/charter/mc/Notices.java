@@ -211,6 +211,14 @@ public final class Notices {
                 alert(e.at(), faction(e.from()), Text.get("notice.outpost_turning_yours", "name", e.name(), "side", describe.org(e.by()),
                         "x", at[0], "z", at[1]));
             }
+            case charter.season.SeasonEvents.OutpostFlagBroken e -> {
+                if (e.from() == null) return;
+                int[] at = flag(e.spot());
+                alert(e.at(), faction(e.from()), Text.get("notice.outpost_flag_broken_yours", "name", e.name(), "side", describe.org(e.by()),
+                        "x", at[0], "z", at[1]));
+            }
+            case charter.season.SeasonEvents.OutpostCaptureFaded e -> tell(e.at(), faction(e.by()),
+                    Text.get("notice.outpost_capture_faded", "name", e.name()));
             case charter.season.SeasonEvents.OutpostSnappedBack e -> {
                 Set<PlayerId> both = new LinkedHashSet<>(faction(e.holder()));
                 both.addAll(faction(e.attacker()));

@@ -628,6 +628,13 @@ public final class Knobs {
      * cobblestone and obsidian with a good pick. 0 leaves the banner's own vanilla time (almost instant).
      */
     public double seasonFlagBreakSeconds = 5;
+    /**
+     * Seconds a side must hold an outpost after breaking its flag (owner, 2026-11-09, a battleground node): the break
+     * starts a capture that counts only while that side has players in the plot, and the flag hangs grey until it ends.
+     * The holders break the grey flag to snap it back; another side breaks it to start again for itself. 0 takes the
+     * outpost at the break, the first rule.
+     */
+    public int seasonBreakHoldSeconds = 60;
     /** Whether a season's start turns the kingdoms' planted outposts into spots. False keeps the pool to the operators' spots. */
     public boolean seasonConvertPlanted = true;
     /**
@@ -707,6 +714,7 @@ public final class Knobs {
         if (seasonOutposts < 1) out.add("seasonOutposts must be at least 1.");
         if (seasonFlagPadBlocks < 0 || seasonFlagPadBlocks > 8) out.add("seasonFlagPadBlocks must be 0 to 8.");
         if (!(seasonFlagBreakSeconds >= 0) || seasonFlagBreakSeconds > 600) out.add("seasonFlagBreakSeconds must be 0 to 600.");
+        if (seasonBreakHoldSeconds < 0 || seasonBreakHoldSeconds > 3600) out.add("seasonBreakHoldSeconds must be 0 to 3600.");
         if (seasonHolderNode == null || !seasonHolderNode.isEmpty() && !seasonHolderNode.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
             out.add("seasonHolderNode must be empty or a node like kingdoms:war_drum.");
         }

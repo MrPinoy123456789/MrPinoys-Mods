@@ -60,6 +60,7 @@ public final class FlagBreakGameTest {
             boolean breakWas = rt.knobs.outpostCaptureByBreak;
             boolean dailyWas = rt.knobs.seasonDailyNeutral;
             int padWas = rt.knobs.seasonFlagPadBlocks;
+            int holdWas = rt.knobs.seasonBreakHoldSeconds;
             String nodeWas = rt.knobs.seasonHolderNode;
             var spotsWas = new java.util.ArrayList<>(book.spots);
             charter.guild.HireContract contract = null;
@@ -68,6 +69,8 @@ public final class FlagBreakGameTest {
             rt.knobs.outpostCaptureByBreak = true;
             rt.knobs.seasonDailyNeutral = false;
             rt.knobs.seasonFlagPadBlocks = 0;
+            // The first rule, taken at the break; FlagHoldGameTest plays the hold (seasonBreakHoldSeconds).
+            rt.knobs.seasonBreakHoldSeconds = 0;
             rt.knobs.seasonHolderNode = DRUM.toString();
             ServerPlayer lord = null;
             ServerPlayer rival = null;
@@ -243,6 +246,7 @@ public final class FlagBreakGameTest {
                 rt.knobs.outpostCaptureByBreak = breakWas;
                 rt.knobs.seasonDailyNeutral = dailyWas;
                 rt.knobs.seasonFlagPadBlocks = padWas;
+                rt.knobs.seasonBreakHoldSeconds = holdWas;
                 rt.knobs.seasonHolderNode = nodeWas;
             }
         }

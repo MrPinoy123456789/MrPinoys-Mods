@@ -97,7 +97,9 @@ public final class HolderNode {
         if (!seen || was == null) return null;
         if (!rt.state.season.running) return Text.get("season.node.lost_season");
         if (!was.equals(Seasons.sideOf(rt.state, player))) return Text.get("season.node.lost_side");
-        return Text.get("season.node.lost");
+        // Still the holders, but a broken flag hangs grey: the drum waits for the capture to end, it is not lost.
+        boolean contested = rt.state.season.standing.stream().anyMatch(s -> was.equals(s.holder) && s.turn != null);
+        return Text.get(contested ? "season.node.contested" : "season.node.lost");
     }
 
     // ---- for the tests ----

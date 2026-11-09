@@ -62,6 +62,11 @@ public final class SeasonTest {
         theSeasonEndCrownsTheWinnersMembers();
         theHoldersNodeFollowsTheFlag();
         breakingTheFlagTakesIt();
+        aBrokenFlagMustBeHeld();
+        theHoldersBreakTheGreyFlagBack();
+        anotherSideBreaksTheGreyFlagAndStartsAgain();
+        aCaptureNobodyHoldsFades();
+        theWheelFillsWithTheCapture();
         aSpotKeepsTheOperatorsBlock();
         theCountKeepsTheHolder();
     }
@@ -247,7 +252,8 @@ public final class SeasonTest {
         s.cap(o, s.w.ashfall, KRIS);
         s.pass(Durations.MINUTE);
         s.leave(o);
-        s.pass(Durations.minutes(10));
+        // Under ten idle minutes: at ten a stalled turn gives up (Seasons.STALL_MILLIS, aCaptureNobodyHoldsFades).
+        s.pass(Durations.minutes(9));
         check("season: an empty plot does not turn", o.holder == null && o.turn != null && o.turn.doneMillis == Durations.MINUTE);
     }
 
@@ -544,6 +550,8 @@ public final class SeasonTest {
      */
     private static void breakingTheFlagTakesIt() {
         Stage s = new Stage();
+        // seasonBreakHoldSeconds 0: the first rule, taken at the break. The hold has its own tests below.
+        s.w.f.knobs.seasonBreakHoldSeconds = 0;
         s.spots(40, 0);
         s.start();
         SeasonBook.Standing o = s.first();
@@ -572,6 +580,176 @@ public final class SeasonTest {
         eq("break: the stake came back", before + 640, s.wallet(ZED));
         s.w.f.knobs.outpostCaptureByBreak = false;
         eq("break: off with the ring rule", SeasonReasons.NO_BREAK, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, KRIS).refused());
+    }
+
+    static Seasons.CapResult breakAs(Stage s, SeasonBook.Standing o, OrgId side, PlayerId breaker) {
+        return Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, side, breaker);
+    }
+
+    /**
+     * seasonBreakHoldSeconds (60 by default): a break starts a capture that counts only while the breakers are in the
+     * plot, and finishes as a finished turn does, with the same pay. The capturers never break their own grey flag.
+     */
+    private static void aBrokenFlagMustBeHeld() {
+        Stage s = new Stage();
+        eq("hold: the knob defaults to a minute", 60, s.w.f.knobs.seasonBreakHoldSeconds);
+        s.w.f.knobs.seasonBreakHoldSeconds = 90;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.paid.clear();
+        var broke = breakAs(s, o, s.w.ashfall, KRIS);
+        check("hold: a break starts a turn, not a take", broke.refused() == null && o.turn != null && o.turn.byBreak
+                && s.w.ashfall.equals(o.turn.by) && o.holder == null);
+        check("hold: the break is told, the take is not", any(broke.events(), SeasonEvents.OutpostFlagBroken.class)
+                && !any(broke.events(), SeasonEvents.OutpostTaken.class));
+        eq("hold: the turn lasts the knob", 90_000L, Seasons.turnMillis(s.w.f.knobs, o.turn));
+        check("hold: nothing paid at the break", s.paid.isEmpty());
+        eq("hold: the capturers cannot break their own grey flag", SeasonReasons.CAPTURING, breakAs(s, o, s.w.ashfall, GIL).refused());
+        eq("hold: nor ask to", SeasonReasons.CAPTURING, Seasons.breakRefusal(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, GIL));
+        s.pass(Durations.minutes(2));
+        check("hold: nobody in the plot, no progress", o.turn != null && o.turn.doneMillis == 0 && o.holder == null);
+        s.stand(o, s.w.ashfall, KRIS);
+        s.pass(Durations.MINUTE);
+        check("hold: a minute in the plot counts", o.turn != null && o.turn.doneMillis == Durations.MINUTE && o.holder == null);
+        s.leave(o);
+        s.pass(Durations.MINUTE);
+        check("hold: leaving pauses it", o.turn != null && o.turn.doneMillis == Durations.MINUTE);
+        s.stand(o, s.w.ashfall, KRIS);
+        var done = s.pass(Durations.MINUTE);
+        check("hold: held out, the outpost is taken", s.w.ashfall.equals(o.holder) && o.turn == null && any(done, SeasonEvents.OutpostTaken.class));
+        check("hold: the capturer in the plot is paid as for a turn", s.paid.contains("valor " + KRIS.value() + " 5 outpost_cap"));
+    }
+
+    /**
+     * A held outpost: the attackers break it in their open gate and must hold it; the holders break the grey flag to snap
+     * it back. The assault does not close while the capture runs, even past its window.
+     */
+    private static void theHoldersBreakTheGreyFlagBack() {
+        Stage s = new Stage();
+        s.w.f.knobs.seasonBreakHoldSeconds = 300;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        s.pass(Durations.minutes(70));
+        check("grey: the horn is blown", s.horn(ZED, o, s.hornAt(o, 2)).done());
+        eq("grey: not before the gate", SeasonReasons.GATE_SHUT, breakAs(s, o, s.w.brine, ZED).refused());
+        s.pass(Durations.minutes(10));
+        SeasonBook.Assault a = s.book.assaultOn(o.spot).orElseThrow();
+        check("grey: the gate is open", a.opened);
+        check("grey: the attackers break it", breakAs(s, o, s.w.brine, ZED).refused() == null && o.turn != null
+                && s.w.brine.equals(o.turn.by) && s.w.ashfall.equals(o.holder));
+        eq("grey: the holders lose the node while it turns", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        s.stand(o, s.w.brine, ZED);
+        s.pass(Durations.minutes(4));
+        check("grey: four minutes held", o.turn != null && o.turn.doneMillis == Durations.minutes(4));
+        var back = breakAs(s, o, s.w.ashfall, GIL);
+        check("grey: the holders break it back", back.refused() == null && o.turn == null && s.w.ashfall.equals(o.holder)
+                && any(back.events(), SeasonEvents.OutpostSnappedBack.class));
+        eq("grey: and have the node again", s.w.ashfall, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        eq("grey: a plain flag is still their own", SeasonReasons.OWN_FLAG, breakAs(s, o, s.w.ashfall, GIL).refused());
+        check("grey: the assault is still open", s.book.assaultOn(o.spot).isPresent());
+        check("grey: the attackers break it again in the window", breakAs(s, o, s.w.brine, ZED).refused() == null && o.turn != null
+                && o.turn.doneMillis == 0);
+        s.leave(o);
+        s.pass(Durations.minutes(7));
+        check("grey: past the window, the assault waits for the capture", s.now >= a.closesAt && s.book.assaultOn(o.spot).isPresent());
+        s.stand(o, s.w.brine, ZED);
+        s.paid.clear();
+        var done = s.pass(Durations.minutes(5));
+        eq("grey: held out, Brinewatch took it", s.w.brine, o.holder);
+        check("grey: the assault closed", s.book.assaultOn(o.spot).isEmpty() && any(done, SeasonEvents.AssaultClosed.class));
+        eq("grey: a held cap pays full Valor", List.of("valor " + ZED.value() + " 10 outpost_cap"), s.paid);
+    }
+
+    /**
+     * At a neutral outpost there is no holder: any other side that breaks the grey flag starts the capture again for
+     * itself, from nothing. At a held one a third side needs a gate of its own, which a fought outpost never has.
+     */
+    private static void anotherSideBreaksTheGreyFlagAndStartsAgain() {
+        Stage s = new Stage();
+        s.w.f.knobs.seasonBreakHoldSeconds = 120;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        check("restart: awake", o.awake);
+        breakAs(s, o, s.w.ashfall, KRIS);
+        s.stand(o, s.w.ashfall, KRIS);
+        s.pass(Durations.MINUTE);
+        check("restart: Ashfall a minute in", o.turn.doneMillis == Durations.MINUTE);
+        var stolen = breakAs(s, o, s.w.brine, ZED);
+        check("restart: Brinewatch breaks the grey flag", stolen.refused() == null && o.turn != null && s.w.brine.equals(o.turn.by)
+                && o.turn.doneMillis == 0 && o.holder == null && any(stolen.events(), SeasonEvents.OutpostFlagBroken.class));
+        check("restart: and Ashfall may break it back", breakAs(s, o, s.w.ashfall, GIL).refused() == null && s.w.ashfall.equals(o.turn.by)
+                && o.turn.doneMillis == 0);
+        // A third kingdom at a held outpost under assault: no gate is open for it.
+        PlayerId vex = charter.Fixture.player("vex");
+        s.w.f.seen(vex);
+        OrgId third = s.w.f.found("Thornwick", charter.gov.Preset.LORDSHIP, vex);
+        s.leave(o);
+        o.turn = null;
+        o.holder = s.w.ashfall;
+        SeasonBook.Assault a = new SeasonBook.Assault();
+        a.id = s.book.nextAssaultId++;
+        a.spot = o.spot;
+        a.attacker = s.w.brine;
+        a.defender = s.w.ashfall;
+        a.blower = ZED;
+        a.opened = true;
+        a.opensAt = s.now;
+        a.closesAt = s.now + Durations.minutes(10);
+        s.book.assaults.add(a);
+        check("restart: the attackers break the held flag", breakAs(s, o, s.w.brine, ZED).refused() == null && o.turn != null);
+        eq("restart: a third kingdom has no gate here", SeasonReasons.GATE_SHUT, breakAs(s, o, third, vex).refused());
+        check("restart: the capture is still the attackers'", s.w.brine.equals(o.turn.by));
+    }
+
+    /** A capture that makes no progress for ten minutes gives up: the grey flag goes back to its holder or to nobody. */
+    private static void aCaptureNobodyHoldsFades() {
+        Stage s = new Stage();
+        s.w.f.knobs.seasonBreakHoldSeconds = 60;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        breakAs(s, o, s.w.ashfall, KRIS);
+        s.pass(Durations.minutes(9));
+        check("fade: still turning after nine idle minutes", o.turn != null);
+        var faded = s.pass(Durations.MINUTE);
+        check("fade: gone at ten", o.turn == null && o.holder == null && any(faded, SeasonEvents.OutpostCaptureFaded.class));
+        // An old save's turn has no clock yet: it starts at the next pass, not at zero.
+        breakAs(s, o, s.w.ashfall, KRIS);
+        o.turn.movedAt = 0;
+        s.pass(Durations.MINUTE);
+        check("fade: an old turn is not dropped at once", o.turn != null && o.turn.movedAt == s.now);
+        // Progress resets the clock.
+        s.pass(Durations.minutes(8));
+        s.stand(o, s.w.ashfall, KRIS);
+        o.turn.needMillis = Durations.minutes(30);
+        s.pass(Durations.MINUTE);
+        s.leave(o);
+        s.pass(Durations.minutes(9));
+        check("fade: a capture that moved lately stays", o.turn != null);
+    }
+
+    /** The loading wheel round a grey flag: how many of its points are lit as the capture runs. */
+    private static void theWheelFillsWithTheCapture() {
+        eq("wheel: empty at the start", 0, charter.season.Wheel.lit(24, 0));
+        eq("wheel: half at half", 12, charter.season.Wheel.lit(24, 0.5));
+        eq("wheel: full at the end", 24, charter.season.Wheel.lit(24, 1.0));
+        eq("wheel: a hair short is not full", 23, charter.season.Wheel.lit(24, 0.999));
+        eq("wheel: below nothing is nothing", 0, charter.season.Wheel.lit(24, -0.5));
+        eq("wheel: past the end is full", 24, charter.season.Wheel.lit(24, 1.7));
+        eq("wheel: not a number is nothing", 0, charter.season.Wheel.lit(24, Double.NaN));
+        eq("wheel: the head goes round", 1, charter.season.Wheel.head(25, 24));
+        check("wheel: the first point is north", Math.abs(charter.season.Wheel.dx(0, 24, 1.5)) < 1e-9
+                && Math.abs(charter.season.Wheel.dz(0, 24, 1.5) + 1.5) < 1e-9);
+        check("wheel: a quarter round is east", Math.abs(charter.season.Wheel.dx(6, 24, 1.5) - 1.5) < 1e-9);
     }
 
     /**
