@@ -1633,6 +1633,19 @@ public final class EconomyTest {
                 board.rankOf(UUID.randomUUID(), COIN) == 0);
         check("participants counts holders", board.participants(COIN) == 4);
 
+        // A hidden player (a staff kingdom's member) is off every board; those below move up; the money stays.
+        board.hideWhen(STEVE::equals);
+        check("a hidden player is not on the board", board.top(COIN, 4).stream().noneMatch(r -> r.player().equals(STEVE)));
+        check("the next player moves up to first", board.top(COIN, 1).get(0).player().equals(ALEX)
+                && board.rankOf(ALEX, COIN) == 1);
+        check("a hidden player has no rank", board.rankOf(STEVE, COIN) == 0);
+        check("a hidden player is not counted", board.participants(COIN) == 3);
+        check("a hidden player keeps their money", e.getBalance(STEVE, COIN) == 82_410);
+        board.hideWhen(p -> { throw new IllegalStateException("source not ready"); });
+        check("a broken rule hides nobody", board.participants(COIN) == 4);
+        board.hideWhen(null);
+        check("no rule hides nobody", board.rankOf(STEVE, COIN) == 1);
+
         // Section 9 of the leaderboard spec: zero balances do not appear.
         e.set(TAYLOR, COIN, 0);
         check("zero balance drops off the leaderboard", board.participants(COIN) == 3);
