@@ -416,9 +416,16 @@ public final class MechanicHost implements MechanicRunner.Host {
                 // A hit that follows a melee swing lands inside the target's hit window, where vanilla only applies
                 // the amount above the last hit. A bonus that must land in full asks to clear the window first.
                 if (Boolean.parseBoolean(action.param("ignore_hit_delay", "false"))) target.damageCooldownTime = 0;
-                if (target.hurtServer(level, Boolean.parseBoolean(action.param("physical", "false"))
-                        ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), amount)) {
+                boolean physical = Boolean.parseBoolean(action.param("physical", "false"));
+                float through = physical ? (float) (amount * action.decimalParam("pierce", 0)) : 0f;
+                if (target.hurtServer(level, physical
+                        ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), amount - through)) {
                     hurt.add(target);
+                    // armour piercing: the rest goes through armour, but only after the blow itself landed
+                    if (through > 0 && target.isAlive()) {
+                        target.damageCooldownTime = 0;
+                        target.hurtServer(level, level.damageSources().indirectMagic(player, player), through);
+                    }
                 }
             }
             case "knockback" -> {

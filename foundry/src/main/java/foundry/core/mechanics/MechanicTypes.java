@@ -110,7 +110,10 @@ public final class MechanicTypes {
                 Param.decimal("radius", false, 0.5, 8), Param.optId("require_permission"), Param.optId("exclude_permission"),
                 Param.exclude(),
                 // falloff for a shot: a target further than far_from blocks from the caster takes far_amount instead
-                Param.decimal("far_from", false, 1, 96), Param.decimal("far_amount", false, 0.5, 100));
+                Param.decimal("far_from", false, 1, 96), Param.decimal("far_amount", false, 0.5, 100),
+                // armour piercing, with physical: this share of the amount goes through armour (a magic hit, landed
+                // only when the physical part lands, so a raised shield still stops all of it)
+                Param.decimal("pierce", false, 0, 0.9));
         // yank: straight at the caster through the air, so a flyer comes down, and a glide ends; struck targets only
         action("knockback", Param.decimal("strength", true, -3, 3), Param.decimal("lift", false, 0, 2), Param.target(), Param.bool("yank"),
                 // with yank, the pull grows with the distance the way a fishing rod's does, up to this many blocks a tick

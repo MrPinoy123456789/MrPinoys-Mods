@@ -307,7 +307,8 @@ def arquebus():
 
     def shot(tag, amount, far):
         dmg = damage(amount, physical=True)
-        dmg.update(far_from=24, far_amount=far)
+        # armour piercing (owner, 2026-11-09): half of each shot goes through armour
+        dmg.update(far_from=24, far_amount=far, pierce=0.5)
         return hit(tag, [dmg, dict(knock(0.8, 0.1), only_hurt=True),
                          sound("minecraft:entity.arrow.hit", 1.0, 0.6),
                          shape("burst", 10, 0.4, "hit", particle="minecraft:smoke")])
@@ -325,6 +326,7 @@ def arquebus():
         damage=3, speed=1.0, race=("aurelia", "Humans of Aurelia"),
         lore=["Hold right click 1.25s to load. It takes 1 gunpowder.",
               "Left click: fire, 40 blocks. 10 damage, 6 past 24 blocks.",
+              "Half of each shot goes through armour.",
               "Loud: everyone within 48 blocks hears the shot.",
               "Loaded, sneak and right click: Steady Aim. You slow down,",
               "  and that shot does 13. A raised shield stops a shot."],

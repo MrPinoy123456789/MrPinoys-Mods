@@ -5,6 +5,7 @@
   "lore": [
     "Hold right click 1.25s to load. It takes 1 gunpowder.",
     "Left click: fire, 40 blocks. 10 damage, 6 past 24 blocks.",
+    "Half of each shot goes through armour.",
     "Loud: everyone within 48 blocks hears the shot.",
     "Loaded, sneak and right click: Steady Aim. You slow down,",
     "  and that shot does 13. A raised shield stops a shot.",
@@ -267,7 +268,8 @@
           "target": "hit",
           "physical": true,
           "far_from": 24,
-          "far_amount": 6
+          "far_amount": 6,
+          "pierce": 0.5
         },
         {
           "type": "knockback",
@@ -302,7 +304,8 @@
           "target": "hit",
           "physical": true,
           "far_from": 24,
-          "far_amount": 8
+          "far_amount": 8,
+          "pierce": 0.5
         },
         {
           "type": "knockback",

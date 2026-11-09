@@ -379,6 +379,23 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
+    /**
+     * Armour piercing: half of a shot goes through armour. Against diamond armour (20, toughness 8) a plain 10 would do
+     * 3; with half piercing it does about 6.25 (1.25 through the armour, 5 past it).
+     */
+    @GameTest(maxTicks = 20)
+    public void halfAShotGoesThroughArmour(GameTestHelper helper) {
+        var p = gunner(helper, 1.5, 1.5, 0);
+        Mob target = golem(helper, 1.5, 2, 6.5);
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(20);
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS).setBaseValue(8);
+        float before = target.getHealth();
+        foundry.mc.MechanicHost.strike("shot", p, target);
+        float did = before - target.getHealth();
+        helper.assertTrue(did > 5.5f && did < 7f, "half the shot pierces diamond armour, did " + did);
+        helper.succeed();
+    }
+
     /** A raised shield facing the shooter stops a shot, and the shield wears. */
     @GameTest(maxTicks = 20)
     public void aRaisedShieldStopsAShot(GameTestHelper helper) {
