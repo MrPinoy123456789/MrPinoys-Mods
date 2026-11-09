@@ -1,0 +1,52 @@
+{
+  "format_version": 2,
+  "items": {
+    "minecraft:paper": [
+      {
+        "type": "definition",
+        "model": "minecraft:writable_book",
+        "bedrock_identifier": "charter:book",
+        "display_name": "Charter",
+        "bedrock_options": {
+          "icon": "book_writable",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "minecraft:knowledge_book",
+        "bedrock_identifier": "charter:admin_book",
+        "display_name": "Admin Book",
+        "bedrock_options": {
+          "icon": "book_enchanted",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "minecraft:lead",
+        "bedrock_identifier": "charter:greenhorn_ribbon",
+        "display_name": "Greenhorn's Ribbon",
+        "bedrock_options": {
+          "icon": "lead",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ]
+  }
+}
