@@ -482,9 +482,12 @@ flag is taken. Built on `feature/outpost-drum-test`.
 3. `/charter admin season start`.
 4. `/charter admin season status`: it must say 1 standing. If it says 0, the plot touches a claim: remove the spot and
    pick another place.
-5. Play. Break the white banner to take it. To take a held one, blow a goat horn within 2 chunks outside the plot
+5. Give each drum tester a drum: `/foundry give <player> kingdoms:war_drum` (or let them craft one: a goat horn, any
+   banner, leather). Test with players who are not operators: operators pass Foundry's lock, so they can always beat it.
+   Each kingdom should set its banner first, or its flag stands plain white and looks neutral.
+6. Play. Break the white banner to take it. To take a held one, blow a goat horn within 2 chunks outside the plot
    (twice, 10 Sovereigns stake), wait the 10 minute notice, then break the flag in the 10 minute window.
-6. `/charter admin season end` when done. It pays the prizes, takes the flag down and puts the block back.
+7. `/charter admin season end` when done. It pays the prizes, takes the flag down and puts the block back.
 
 **Mercenaries** join a side through the Guild board: someone of the kingdom with the spend right (or a vote) posts "The outposts (no war)" as a
 contract while the season runs, and the mercenary signs it. From then they break flags, pass the gate and get the War

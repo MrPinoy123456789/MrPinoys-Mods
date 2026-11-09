@@ -45,6 +45,10 @@ public final class FlagBreakGameTest {
         return ((PermissionContextOwner) player).checkPermission(DRUM, false);
     }
 
+    private static net.minecraft.world.level.block.Block white() {
+        return ((net.minecraft.world.item.BlockItem) net.minecraft.world.item.Items.BANNER.white()).getBlock();
+    }
+
     @GameTest(maxTicks = 100)
     public void theFlagIsBrokenToBeTakenAndTheDrumFollowsIt(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
@@ -107,7 +111,7 @@ public final class FlagBreakGameTest {
                 SeasonWorld.tend(kit.server);
                 BlockPos flag = new BlockPos(s.flagX, s.flagY, s.flagZ);
                 helper.assertTrue(flag.equals(stood), "The flag is not on the operator's block: " + flag);
-                helper.assertTrue(kit.level.getBlockState(flag).is(BlockTags.BANNERS), "No banner on the flag");
+                helper.assertTrue(kit.level.getBlockState(flag).is(white()), "A neutral flag is not a plain white banner");
                 helper.assertTrue(kit.level.getBlockState(beside).equals(besideWas) && kit.level.getBlockState(floorBeside).equals(floorWas),
                         "Placing the flag changed the ground round it");
                 helper.assertTrue(!drum(lord) && !drum(merc), "A neutral flag gave somebody the drum");
@@ -172,6 +176,8 @@ public final class FlagBreakGameTest {
                 a.opensAt = now + Durations.minutes(10);
                 a.closesAt = a.opensAt + Durations.minutes(10);
                 book.assaults.add(a);
+                // The takers fly a red banner (the kit's kingdoms have none set), so their flag can be told apart.
+                rt.state.org(takers).orElseThrow().people.banner = "{\"item\":\"minecraft:red_banner\"}";
                 helper.assertTrue(!rival.gameMode.destroyBlock(flag) && holders.equals(s.holder), "A rival broke the flag before the gate opened");
                 a.opened = true;
                 a.opensAt = now;
@@ -179,7 +185,8 @@ public final class FlagBreakGameTest {
                 rival.teleportTo(s.flagX + 1.5, s.flagY, s.flagZ + 0.5);
                 helper.assertTrue(!rival.gameMode.destroyBlock(flag), "The vanilla break went through for the rival");
                 helper.assertTrue(takers.equals(s.holder), "Breaking the flag in the open gate did not take it");
-                helper.assertTrue(kit.level.getBlockState(flag).is(BlockTags.BANNERS), "The flag was not put back for the takers");
+                helper.assertTrue(kit.level.getBlockState(flag).is(((net.minecraft.world.item.BlockItem) net.minecraft.world.item.Items.BANNER.red()).getBlock()),
+                        "The flag was not put back as the takers' own banner: " + kit.level.getBlockState(flag));
                 helper.assertTrue(kit.level.getEntitiesOfClass(ItemEntity.class, around).isEmpty(), "The flag dropped an item for the takers");
                 helper.assertTrue(book.assaultOn(s.spot).isEmpty(), "The assault stayed open after the take");
                 helper.assertTrue(drum(rival), "The takers cannot beat the drum");
