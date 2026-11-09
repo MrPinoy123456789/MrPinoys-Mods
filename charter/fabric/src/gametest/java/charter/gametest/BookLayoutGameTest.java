@@ -239,6 +239,55 @@ public final class BookLayoutGameTest {
         }
     }
 
+    /**
+     * The pages that broke the three paragraph and 24 character rules (book audit 2026-11-08, P13 to P16, P18): a
+     * kingdom of a race with a trait line, an election with a 16 letter name, Rights, Freedoms, Found your own and
+     * Break away (founding is on in tests).
+     */
+    @GameTest(maxTicks = 300)
+    public void theLongPagesFitTheirScreens(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Fits");
+            OrgId org = kit.orgOf(lord);
+            kit.keep(lord);
+            ServerPlayer gil = member(kit, org);
+            asOp(kit, "charter admin age " + lord.getUUID() + " 4");
+
+            var kingdom = kit.rt.state.org(org).orElseThrow();
+            String race = kingdom.raceName;
+            kingdom.raceName = "Dwarf";
+            try {
+                helper.assertTrue(Text.has("race.traits.dwarf"), "No Dwarf trait line to test with");
+                ServerPlayer alone = kit.outsider();
+                kit.rt.state.touch(id(alone), alone.getPlainTextName(), kit.rt.clock.now());
+                show(helper, alone, "a Dwarf kingdom", () -> NewcomerPages.faction(alone, org, null));
+                show(helper, alone, "Found your own", () -> NewcomerPages.found(alone, null));
+            } finally {
+                kingdom.raceName = race;
+            }
+
+            for (ServerPlayer p : List.of(lord, gil)) {
+                show(helper, p, "Your Rights", () -> MemberPages.rights(p, null));
+                show(helper, p, "Your Freedoms", () -> MemberPages.freedoms(p, null));
+            }
+            show(helper, gil, "Break away", () -> charter.mc.book.BreakawayPages.page(gil, null));
+            helper.assertTrue(BookDialogs.LAST.get(gil.getUUID()).bodyText().get(0).equals(Text.get("book.breakaway.line")),
+                    "Break away does not say what the joke button means");
+
+            // An election with a candidate whose name is sixteen letters long.
+            ServerPlayer longName = member(kit, org);
+            kit.rt.state.touch(id(longName), "Sixteenletterson", kit.rt.clock.now());
+            var deciders = kit.rt.state.org(org).orElseThrow().governance.deciders;
+            kit.rt.engine.run(new Actor.Admin("gametest"), new charter.gov.actions.SetSeats(org, deciders, 2, charter.gov.Office.Deciding.ALONE));
+            Outcome election = kit.rt.engine.openElection(deciders, id(lord));
+            helper.assertTrue(election instanceof Outcome.VoteOpened, "No election opened: " + election);
+            show(helper, lord, "an election", () -> MemberPages.vote(lord, ((Outcome.VoteOpened) election).vote(), null));
+            helper.assertTrue(labels(lord).stream().anyMatch(l -> l.startsWith(Text.get("book.vote.for", "name", "Sixteen"))),
+                    "The long name has no button: " + labels(lord));
+            helper.succeed();
+        }
+    }
+
     @GameTest(maxTicks = 200)
     public void onlyLeadersSeeTheDesk(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
