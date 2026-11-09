@@ -138,7 +138,7 @@ public final class BookLayoutGameTest {
     @GameTest(maxTicks = 20)
     public void theFoldRuleKeepsHomeAtEight(GameTestHelper helper) {
         helper.assertTrue(MemberPages.layout(6).standOnHome() && MemberPages.layout(6).factionOnHome(), "Six fixed buttons left no room for both");
-        helper.assertTrue(MemberPages.layout(7).standOnHome() && !MemberPages.layout(7).factionOnHome(), "At seven, My faction should move under More");
+        helper.assertTrue(!MemberPages.layout(7).standOnHome() && MemberPages.layout(7).factionOnHome(), "At seven, only Where I stand should move under More");
         helper.assertTrue(!MemberPages.layout(8).standOnHome() && !MemberPages.layout(8).factionOnHome(), "At eight, both should move under More");
         for (int fixed = 1; fixed <= 8; fixed++) {
             MemberPages.Layout l = MemberPages.layout(fixed);
@@ -380,6 +380,55 @@ public final class BookLayoutGameTest {
                 presses.press(label);
             }
             helper.assertTrue(kit.rt.state.invites().stream().anyMatch(i -> i.org().equals(org)), "Inviting left no invitation");
+            helper.succeed();
+        }
+    }
+
+    /** Layout C, part 2: Home keeps its shape when something starts to wait; the Primer is never on Home. */
+    @GameTest(maxTicks = 200)
+    public void homeKeepsItsShapeWhenARequestArrives(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Still");
+            OrgId org = kit.orgOf(lord);
+            kit.keep(lord);
+            MemberPages.home(lord, null);
+            List<String> before = labels(lord);
+            helper.assertTrue(!before.contains(Text.get("book.button.primer")), "The Primer is on Home: " + before);
+            applicant(kit, org);
+            MemberPages.home(lord, null);
+            String needs = Text.get("book.button.needs", "n", 1);
+            List<String> after = labels(lord);
+            helper.assertTrue(after.contains(needs), "The request did not show on Home: " + after);
+            helper.assertTrue(after.stream().filter(l -> !l.equals(needs)).toList().equals(before),
+                    "Home changed shape when a request arrived: " + before + " then " + after);
+            helper.succeed();
+        }
+    }
+
+    /** Layout C, part 2: More holds eight at most, so it is never paged, even with Break away (founding is on in tests). */
+    @GameTest(maxTicks = 200)
+    public void moreIsNeverPaged(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            {
+                ServerPlayer lord = kit.faction("Short");
+                OrgId org = kit.orgOf(lord);
+                kit.keep(lord);
+                applicant(kit, org);
+                for (ServerPlayer p : List.of(lord, member(kit, org))) {
+                    MorePages.page(p, null);
+                    BookScreen more = BookDialogs.LAST.get(p.getUUID());
+                    List<String> labels = labels(p);
+                    helper.assertTrue(!labels.contains(Text.get("book.page.next")), "More is paged: " + labels);
+                    helper.assertTrue(labels.contains(Text.get("book.button.primer")), "More has no Primer: " + labels);
+                    helper.assertTrue(!labels.contains(Text.get("book.button.calendar")), "More still has a Calendar button: " + labels);
+                    helper.assertTrue(more.buttons().size() <= BookScreen.MAX_BUTTONS, "More holds " + more.buttons().size());
+                    obeys(helper, p, "More");
+                }
+                MorePages.glossary(lord, MorePages::page);
+                helper.assertTrue(BookDialogs.LAST.get(lord.getUUID()).bodyText().stream().anyMatch(l -> l.startsWith("The year has")),
+                        "The words page does not carry the calendar");
+                obeys(helper, lord, "the words page");
+            }
             helper.succeed();
         }
     }

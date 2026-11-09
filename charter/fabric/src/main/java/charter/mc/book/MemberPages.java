@@ -102,25 +102,28 @@ public final class MemberPages {
 
     // ---- Home ----
 
-    /** Which of Where I stand and My faction fit on Home; what does not fit waits under More. */
+    /** Which of Where I stand and My kingdom fit on Home; what does not fit waits under More. */
     public record Layout(boolean standOnHome, boolean factionOnHome) {
     }
 
-    /** The layout Home has for this player now (MorePages reads it to show what Home left out). */
+    /**
+     * The layout Home has for this player now (MorePages reads it to show what Home left out). Needs you is counted
+     * whether or not anything waits, so Home keeps its shape when a request or a vote arrives.
+     */
     public static Layout layout(ServerPlayer player) {
-        int fixed = TravelButtons.of(player, true, MemberPages::home).size() + (Needs.count(player) > 0 ? 1 : 0)
+        int fixed = TravelButtons.of(player, true, MemberPages::home).size() + 1
                 + (LeaderPages.leads(player) ? 1 : 0) + 1;
         return layout(fixed);
     }
 
     /**
-     * The fold rule. {@code fixed} counts what always stays on Home: travel, Needs you, the Leader's Desk and More.
-     * My faction moves under More first, then Where I stand, so Home never holds more than 8 buttons and is never paged:
-     * five journeys, Needs you, the Desk and More is the most it can hold.
+     * The fold rule. {@code fixed} counts what always has a place on Home: travel, Needs you (kept free even when
+     * nothing waits), the Leader's Desk and More. Where I stand moves under More first, then My kingdom, so Home never
+     * holds more than 8 buttons and is never paged. My kingdom only folds for a leader with all five journeys.
      */
     public static Layout layout(int fixed) {
         if (fixed + 2 <= BookScreen.MAX_BUTTONS) return new Layout(true, true);
-        if (fixed + 1 <= BookScreen.MAX_BUTTONS) return new Layout(true, false);
+        if (fixed + 1 <= BookScreen.MAX_BUTTONS) return new Layout(false, true);
         return new Layout(false, false);
     }
 
@@ -140,8 +143,7 @@ public final class MemberPages {
         };
         String offices = v.yourOffices().isEmpty() ? Text.get("book.home.no_office") : String.join(", ", v.yourOffices());
         List<BookButton> buttons = homeButtons(player);
-        // The Primer sits on Home while there is room, else under More.
-        if (primerOnHome(player)) buttons.add(charter.mc.hints.PrimerPage.button(player, MemberPages::home));
+        // The Primer lives under More, so Home never changes shape for it.
         buttons.add(go(player, Text.get("book.button.more"), p -> MorePages.page(p, null)).icon(BookIcons.MORE));
         net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component.literal(
                 Text.get("book.home.form", "form", form, "offices", offices)).withStyle(net.minecraft.ChatFormatting.GOLD);
@@ -149,7 +151,7 @@ public final class MemberPages {
                 lines(notice, List.of(line)), buttons, BookDialogs.close()));
     }
 
-    /** Every button of a member's Home before the Primer and More: travel, needs, the leader's desk, stand and faction as the layout allows. */
+    /** Every button of a member's Home before More: travel, needs, the leader's desk, stand and kingdom as the layout allows. */
     private static List<BookButton> homeButtons(ServerPlayer player) {
         // Travel comes first: it is what players reach for most, and Bedrock players cannot type /home or /keep.
         List<BookButton> buttons = new ArrayList<>(TravelButtons.of(player, true, MemberPages::home));
@@ -158,15 +160,10 @@ public final class MemberPages {
         if (LeaderPages.leads(player)) {
             buttons.add(go(player, Text.get("book.button.leader"), p -> LeaderPages.desk(p, null)).icon(BookIcons.LEADER));
         }
-        Layout layout = layout(buttons.size() + 1);
+        Layout layout = layout(player);
         if (layout.standOnHome()) buttons.add(go(player, Text.get("book.button.stand"), p -> StandPages.page(p, null)).icon(BookIcons.STAND));
         if (layout.factionOnHome()) buttons.add(go(player, Text.get("book.button.faction"), p -> faction(p, null)).icon(BookIcons.FACTION));
         return buttons;
-    }
-
-    /** Whether a member's Home has room for the Primer button (else it is under More). */
-    static boolean primerOnHome(ServerPlayer player) {
-        return homeButtons(player).size() + 1 < BookScreen.MAX_BUTTONS;
     }
 
     /** "Bargains, Bloodmoons, Ragnarok and Eclipse". */
