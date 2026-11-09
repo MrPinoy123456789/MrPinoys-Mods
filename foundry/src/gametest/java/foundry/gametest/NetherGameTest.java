@@ -97,12 +97,13 @@ public final class NetherGameTest {
     @GameTest
     public void aStormlatchBoltChainsToTheNearestOthers(GameTestHelper helper) {
         var player = holder(helper, "stormlatch");
-        LivingEntity first = still(helper, EntityTypes.HUSK, 1.5, 6);
-        LivingEntity second = still(helper, EntityTypes.HUSK, 1.5, 9);
-        LivingEntity third = still(helper, EntityTypes.HUSK, 4.5, 9);
-        LivingEntity far = still(helper, EntityTypes.HUSK, 1.5, 20);
+        LivingEntity first = still(helper, EntityTypes.HUSK, 1.5, 1.5);
+        LivingEntity second = still(helper, EntityTypes.HUSK, 1.5, 4.5);
+        LivingEntity third = still(helper, EntityTypes.HUSK, 4.5, 4.5);
+        LivingEntity far = still(helper, EntityTypes.HUSK, 1.5, 15.5);
         // Fresh mobs stay out of entity searches until their chunk's entity sections load, so the chain waits a few
-        // ticks before it looks for the next targets (on a busy machine it found none on tick 0).
+        // ticks before it looks for the next targets (on a busy machine it found none on tick 0). The three it may reach stand
+        // inside this test's own plot, so a neighbouring test's mobs are never closer than they are.
         helper.runAfterDelay(5, () -> {
             float a = first.getHealth(), b = second.getHealth(), c = third.getHealth(), d = far.getHealth(), mine = player.getHealth();
             helper.assertTrue(MechanicHost.strike("storm", player, first), "the crossbow is held");
