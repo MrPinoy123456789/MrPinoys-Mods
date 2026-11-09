@@ -47,6 +47,7 @@ import java.util.Optional;
  *   /charter found &lt;name&gt; &lt;commune|lordship&gt;
  *   /charter invite &lt;player&gt;
  *   /charter grant &lt;player or office&gt; &lt;power&gt;
+ *   /charter book                              a fresh Charter book
  *   /charter vote                              open votes you may cast
  *   /charter vault                             the treasury
  *   /charter vault deposit|withdraw &lt;currency&gt; &lt;amount&gt;
@@ -107,6 +108,7 @@ public final class CharterCommands {
                                         .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
                                         .executes(CharterCommands::invite)))
                         .then(Commands.literal("borders").executes(CharterCommands::borders))
+                        .then(Commands.literal("book").executes(CharterCommands::book))
                         .then(charter.mc.season.SeasonCommands.player())
                         .then(Commands.literal("nexus").then(Commands.literal("move").executes(CharterCommands::moveNexus)))
                         .then(Commands.literal("merc")
@@ -257,6 +259,17 @@ public final class CharterCommands {
         }
         player.sendSystemMessage(Chat.good(Text.get("nexus_move.done")));
         return 1;
+    }
+
+    /** {@code /charter book}: one fresh Charter book, the login line's button. A short cooldown stops a spam click. */
+    private static int book(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!CharterServer.running()) return 0;
+        String result = charter.mc.book.BookMod.giveNew(player);
+        boolean given = charter.mc.book.BookResult.isOk(result);
+        String line = charter.mc.book.BookResult.text(result);
+        player.sendSystemMessage(given ? Chat.good(line) : Chat.bad(line));
+        return given ? 1 : 0;
     }
 
     private static int borders(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

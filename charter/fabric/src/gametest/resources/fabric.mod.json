@@ -59,6 +59,7 @@
       "charter.gametest.PadGameTest",
       "charter.gametest.TerminalGameTest",
       "charter.gametest.BookRulesGameTest",
+      "charter.gametest.BookFreeGameTest",
       "charter.gametest.NexusLiftGameTest",
       "charter.gametest.GuestGameTest",
       "charter.gametest.RankGameTest",

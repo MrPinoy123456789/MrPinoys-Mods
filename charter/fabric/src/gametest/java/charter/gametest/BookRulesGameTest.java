@@ -1,39 +1,21 @@
 package charter.gametest;
 
-import charter.mc.CharterServer;
 import charter.mc.Text;
 import charter.mc.book.BookDialogs;
 import charter.mc.book.BookMod;
 import charter.mc.book.BookResult;
 import charter.mc.book.BookScreen;
-import charter.mc.book.BoundItems;
-import charter.mc.book.CharterBook;
 import charter.mc.book.MorePages;
 import charter.mc.book.NewcomerPages;
-import charter.mc.land.HopperGate;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.decoration.ItemFrame;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.BundleContents;
-
-import java.util.UUID;
 
 /**
- * The Charter book's rules: one copy per player, their own; it outlives death without dropping; the portable button
- * gives one and never a second; only a first join is handed one otherwise; and the book stays out of containers, bundles, frames
- * and other players' hands. Knobs changed here are put back in the same tick.
+ * The Charter book's menu button: it gives a copy behind the same cooldown as {@code /charter book}, it sits on the
+ * newcomer and member pages, and nobody is handed a book any other way. The free book's own rules (containers, other
+ * players, the login line) are {@link BookFreeGameTest}.
  */
 public final class BookRulesGameTest {
 
@@ -46,56 +28,22 @@ public final class BookRulesGameTest {
     private static int books(ServerPlayer player) {
         int n = 0;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            if (CharterBook.isBook(player.getInventory().getItem(i))) n++;
+            if (charter.mc.book.CharterBook.isBook(player.getInventory().getItem(i))) n++;
         }
         return n;
     }
 
     @GameTest(maxTicks = 20)
-    public void theSweepRemovesSomeoneElsesBookAndAdoptsAnOldOne(GameTestHelper helper) {
-        ServerPlayer me = emptyHanded(helper);
-        ServerPlayer other = emptyHanded(helper);
-        me.getInventory().setItem(4, CharterBook.create(other.getUUID()));
-        helper.assertTrue(BookMod.removeExtras(me) == 1 && books(me) == 0, "Someone else's book stayed with me");
-        me.getInventory().setItem(5, CharterBook.create());
-        helper.assertTrue(BookMod.removeExtras(me) == 0 && books(me) == 1, "An old book with no owner was not kept");
-        helper.assertTrue(me.getUUID().equals(CharterBook.ownerOf(me.getInventory().getItem(5))), "The old book was not adopted");
-        me.getInventory().setItem(6, CharterBook.create(me.getUUID()));
-        helper.assertTrue(BookMod.removeExtras(me) == 1 && books(me) == 1, "A second own copy was kept");
-        helper.assertTrue(CharterBook.ownerOf(CharterBook.create(me.getUUID())).equals(me.getUUID()), "A new book does not name its owner");
-        helper.succeed();
-    }
-
-    @GameTest(maxTicks = 20)
-    public void theBookOutlivesDeathWithoutDropping(GameTestHelper helper) {
+    public void thePortableButtonGivesACopyBehindTheCooldown(GameTestHelper helper) {
         ServerPlayer player = emptyHanded(helper);
-        ItemStack own = CharterBook.create(player.getUUID());
-        player.getInventory().setItem(7, own);
-        player.getInventory().setItem(8, CharterBook.create(UUID.randomUUID()));
-        helper.assertTrue(BookMod.vanish(player) == 2 && !BookMod.carriesBook(player), "A book was left for the death drops");
-        helper.assertTrue(BookMod.stashed(player.getUUID()), "The player's own book was not set aside");
-        BookMod.respawned(player);
-        helper.assertTrue(books(player) == 1 && player.getUUID().equals(CharterBook.ownerOf(firstBook(player))),
-                "Respawn did not hand back exactly the player's own book");
-        helper.assertTrue(!BookMod.stashed(player.getUUID()), "The book was handed back but is still set aside");
-        helper.succeed();
-    }
-
-    private static ItemStack firstBook(ServerPlayer player) {
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            if (CharterBook.isBook(player.getInventory().getItem(i))) return player.getInventory().getItem(i);
-        }
-        return ItemStack.EMPTY;
-    }
-
-    @GameTest(maxTicks = 20)
-    public void thePortableButtonGivesOneAndNeverASecond(GameTestHelper helper) {
-        ServerPlayer player = emptyHanded(helper);
+        BookMod.resetCooldown(player.getUUID());
         String given = BookMod.giveNew(player);
         helper.assertTrue(BookResult.isOk(given) && books(player) == 1, "The button did not give a book: " + given);
         String again = BookMod.giveNew(player);
-        helper.assertTrue(!BookResult.isOk(again) && again.equals(Text.get("book.new.already")) && books(player) == 1,
-                "The button gave a second book: " + again + ", " + books(player));
+        helper.assertTrue(!BookResult.isOk(again) && again.equals(Text.get("book.new.wait")) && books(player) == 1,
+                "The button ignored the cooldown: " + again + ", " + books(player));
+        BookMod.resetCooldown(player.getUUID());
+        helper.assertTrue(BookResult.isOk(BookMod.giveNew(player)) && books(player) == 2, "A player who carries a book could not get another");
 
         // The button is on the newcomer Home (or its More when Home is full) and on a member's More.
         String label = Text.get("book.button.new_book");
@@ -105,11 +53,12 @@ public final class BookRulesGameTest {
         NewcomerPages.more(player, null);
         boolean onMore = labels(player).contains(label);
         helper.assertTrue(onHome != onMore, "The new book button should be on exactly one of Home and More: " + onHome + ", " + onMore);
-        // Pressing it from the menu with a book already carried says so on the same page.
+        // Pressing it from the menu gives one more copy once the cooldown allows.
         if (onHome) NewcomerPages.home(player, null);
         var button = BookDialogs.buttons(BookDialogs.LAST.get(player.getUUID())).stream().filter(b -> b.label().equals(label)).findFirst().orElseThrow();
+        BookMod.resetCooldown(player.getUUID());
         button.run().accept(player);
-        helper.assertTrue(books(player) == 1, "The menu button gave a second book");
+        helper.assertTrue(books(player) == 3, "The menu button did not give a copy: " + books(player));
         helper.succeed();
     }
 
@@ -139,79 +88,25 @@ public final class BookRulesGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    public void returningPlayersAreNotHandedABookOnlyTheButtonGivesOne(GameTestHelper helper) {
+    public void nobodyIsHandedABookOnlyTheButtonGivesOne(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("BookGift");
             ServerPlayer merc = kit.outsider();
             kit.rt.engine.run(new charter.engine.Actor.Admin("gametest"),
                     new charter.org.actions.SetRace(new charter.id.PlayerId(merc.getUUID()), kit.orgOf(lord)));
             ServerPlayer newcomer = kit.outsider();
-            for (ServerPlayer p : java.util.List.of(lord, merc, newcomer)) {
+            ServerPlayer firstJoin = kit.outsider();
+            for (ServerPlayer p : java.util.List.of(lord, merc, newcomer, firstJoin)) {
                 for (int i = 0; i < p.getInventory().getContainerSize(); i++) p.getInventory().setItem(i, ItemStack.EMPTY);
-                p.getStats().setValue(p, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 1000);
+                int played = p == firstJoin ? 0 : 1000;
+                p.getStats().setValue(p, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), played);
                 BookMod.onJoin(p);
-                BookMod.respawned(p);
             }
-            helper.assertTrue(books(lord) == 0 && books(merc) == 0 && books(newcomer) == 0, "A book was handed out without asking");
+            helper.assertTrue(books(lord) == 0 && books(merc) == 0 && books(newcomer) == 0 && books(firstJoin) == 0,
+                    "A book was handed out without asking");
+            BookMod.resetCooldown(newcomer.getUUID());
             helper.assertTrue(BookResult.isOk(BookMod.giveNew(newcomer)) && books(newcomer) == 1, "The button did not give a book");
             helper.succeed();
         }
-    }
-
-    @GameTest(maxTicks = 20)
-    public void containersBundlesHoppersAndFramesRefuseTheBook(GameTestHelper helper) {
-        ServerPlayer player = emptyHanded(helper);
-        ItemStack book = CharterBook.create(player.getUUID());
-        SimpleContainer chest = new SimpleContainer(9);
-        helper.assertTrue(!new Slot(chest, 0, 0, 0).mayPlace(book), "A chest slot took the book");
-        helper.assertTrue(new Slot(chest, 0, 0, 0).mayPlace(new ItemStack(Items.PAPER)), "A chest slot refused plain paper");
-        helper.assertTrue(!new net.minecraft.world.inventory.ShulkerBoxSlot(chest, 0, 0, 0).mayPlace(book), "A shulker box slot took the book");
-        helper.assertTrue(new Slot(player.getInventory(), 3, 0, 0).mayPlace(book), "The player's own slot refused the book");
-        helper.assertTrue(!BundleContents.canItemBeInBundle(book), "A bundle took the book");
-        helper.assertTrue(HopperGate.offer(null, chest, book, Direction.DOWN) == book, "A hopper took the book");
-        helper.assertTrue(BoundItems.isBound(book) && !BoundItems.isBound(new ItemStack(Items.PAPER)), "isBound is wrong");
-
-        // With the affiliation rule on, a mock player (no kingdom, no race) is refused everything anyway; switch it off
-        // for this one call so the refusal seen is the book's own.
-        var knobs = CharterServer.runtime().knobs;
-        boolean affiliation = knobs.requireAffiliation;
-        knobs.requireAffiliation = false;
-        try {
-            ItemFrame frame = net.minecraft.world.entity.EntityTypes.ITEM_FRAME.create(helper.getLevel(), EntitySpawnReason.COMMAND);
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.PAPER));
-            InteractionResult paper = UseEntityCallback.EVENT.invoker().interact(player, helper.getLevel(), InteractionHand.MAIN_HAND, frame, null);
-            helper.assertTrue(paper != InteractionResult.FAIL, "An item frame refused plain paper: " + paper);
-            player.setItemInHand(InteractionHand.MAIN_HAND, book);
-            InteractionResult used = UseEntityCallback.EVENT.invoker().interact(player, helper.getLevel(), InteractionHand.MAIN_HAND, frame, null);
-            helper.assertTrue(used == InteractionResult.FAIL, "An item frame took the book: " + used);
-        } finally {
-            knobs.requireAffiliation = affiliation;
-        }
-        helper.succeed();
-    }
-
-    @GameTest(maxTicks = 20)
-    public void aDroppedBookIsForItsOwnerOnly(GameTestHelper helper) {
-        ServerPlayer owner = emptyHanded(helper);
-        ServerPlayer other = emptyHanded(helper);
-        BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
-        ItemEntity dropped = new ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, CharterBook.create(owner.getUUID()));
-        helper.getLevel().addFreshEntity(dropped);
-        dropped.setNoPickUpDelay();
-        dropped.playerTouch(other);
-        helper.assertTrue(!dropped.isRemoved() && books(other) == 0, "Another player picked up someone's book");
-        dropped.playerTouch(owner);
-        helper.assertTrue(books(owner) == 1, "The owner could not pick up their book");
-        helper.assertTrue(BoundItems.BOOK_DROP_TICKS <= 600, "A dropped book lies too long: " + BoundItems.BOOK_DROP_TICKS);
-        helper.succeed();
-    }
-
-    @GameTest(maxTicks = 20)
-    public void theDropsSetAsideAtDeathCountOnlyTheirOwnBook(GameTestHelper helper) {
-        ServerPlayer player = emptyHanded(helper);
-        player.getInventory().setItem(1, CharterBook.create(UUID.randomUUID()));
-        BookMod.vanish(player);
-        helper.assertTrue(!BookMod.stashed(player.getUUID()), "Someone else's book was set aside for the dead player");
-        helper.succeed();
     }
 }

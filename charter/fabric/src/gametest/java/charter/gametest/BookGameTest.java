@@ -116,26 +116,15 @@ public final class BookGameTest {
     // ---- B4 ----
 
     @GameTest(maxTicks = 20)
-    public void onlyAFirstJoinGivesABookAndAJoinKeepsOnlyOne(GameTestHelper helper) {
+    public void aJoinNeverGivesABookAndLeavesCopiesAlone(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) player.getInventory().setItem(i, ItemStack.EMPTY);
         BookMod.onJoin(player);
-        helper.assertTrue(books(player) == 1, "A first join left " + books(player) + " books");
+        helper.assertTrue(books(player) == 0, "A first join left " + books(player) + " books");
+        player.getInventory().setItem(2, CharterBook.create());
+        player.getInventory().setItem(5, CharterBook.create());
         BookMod.onJoin(player);
-        helper.assertTrue(books(player) == 1, "A second join in the first second left " + books(player) + " books");
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) player.getInventory().setItem(i, ItemStack.EMPTY);
-        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 1000);
-        BookMod.onJoin(player);
-        helper.assertTrue(books(player) == 0, "A returning player was handed " + books(player) + " books");
-        player.getInventory().setItem(2, CharterBook.create(player.getUUID()));
-        player.getInventory().setItem(5, CharterBook.create(player.getUUID()));
-        BookMod.onJoin(player);
-        helper.assertTrue(books(player) == 1, "A join left " + books(player) + " books");
-        BookMod.respawned(player);
-        helper.assertTrue(books(player) == 1, "A respawn changed the one book to " + books(player));
-        player.getInventory().setItem(2, ItemStack.EMPTY);
-        BookMod.respawned(player);
-        helper.assertTrue(books(player) == 0, "A respawn handed out a new book");
+        helper.assertTrue(books(player) == 2, "A join changed two books to " + books(player));
         helper.succeed();
     }
 
@@ -152,19 +141,17 @@ public final class BookGameTest {
     }
 
     @GameTest(maxTicks = 20)
-    public void aSecondBookIsDeleted(GameTestHelper helper) {
+    public void extraBooksAreKept(GameTestHelper helper) {
         ServerPlayer player = emptyHanded(helper);
         player.getInventory().setItem(3, CharterBook.create());
         player.getInventory().setItem(20, CharterBook.create());
         player.getInventory().setItem(21, CharterBook.create());
-        helper.assertTrue(BookMod.removeExtras(player) == 2, "Two extra books were not removed");
-        helper.assertTrue(books(player) == 1, "A player kept " + books(player) + " books");
-        helper.assertTrue(CharterBook.isBook(player.getInventory().getItem(3)), "The first book was not the one kept");
-        helper.assertTrue(BookMod.removeExtras(player) == 0, "A lone book was removed");
-        // A single book in the off hand must survive: it can be seen through both the inventory and the equipment slot.
+        BookMod.policeAll(helper.getLevel().getServer());
+        helper.assertTrue(books(player) == 3, "A player kept " + books(player) + " of 3 books");
+        // A single book in the off hand counts: it can be seen through both the inventory and the equipment slot.
         ServerPlayer other = emptyHanded(helper);
         other.setItemInHand(InteractionHand.OFF_HAND, CharterBook.create());
-        helper.assertTrue(BookMod.removeExtras(other) == 0 && BookMod.carriesBook(other), "An off hand book was deleted");
+        helper.assertTrue(BookMod.carriesBook(other), "An off hand book is not seen");
         helper.succeed();
     }
 
@@ -182,10 +169,12 @@ public final class BookGameTest {
     }
 
     @GameTest(maxTicks = 20)
-    public void aDeathDropNeverHoldsTheBook(GameTestHelper helper) {
+    public void aDeathLeavesTheBookForTheDrops(GameTestHelper helper) {
         ServerPlayer player = emptyHanded(helper);
         player.getInventory().setItem(2, CharterBook.create());
-        helper.assertTrue(BookMod.vanish(player) == 1 && !BookMod.carriesBook(player), "The book was not removed before death");
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.invoker()
+                .allowDeath(player, player.damageSources().generic(), 1000f);
+        helper.assertTrue(BookMod.carriesBook(player), "The book was taken off a dying player instead of dropping");
         helper.succeed();
     }
 

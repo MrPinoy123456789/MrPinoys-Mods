@@ -99,7 +99,7 @@ public final class BookOutsideGameTest {
     }
 
     @GameTest(maxTicks = 20)
-    public void aKeptBookNeverShowsSomeoneElsesCount(GameTestHelper helper) {
+    public void aPickedUpBookNeverShowsSomeoneElsesCount(GameTestHelper helper) {
         ServerPlayer player = emptyHanded(helper);
         BookMod.giveNew(player);
         BookMod.refresh(player);
@@ -108,11 +108,10 @@ public final class BookOutsideGameTest {
         theirs.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         theirs.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(Text.get("book.item.name_needs", "n", 2)));
         player.getInventory().setItem(0, theirs);
-        helper.assertTrue(BookMod.removeExtras(player) == 1, "The second book was not removed");
         BookMod.refresh(player);
         ItemStack kept = book(player);
-        helper.assertTrue(!kept.has(DataComponents.ENCHANTMENT_GLINT_OVERRIDE), "The kept book still glints with someone else's count");
-        helper.assertTrue(kept.getHoverName().getString().equals(Text.get("book.item.name")), "The kept book keeps their name: " + kept.getHoverName().getString());
+        helper.assertTrue(!kept.has(DataComponents.ENCHANTMENT_GLINT_OVERRIDE), "The picked up book still glints with someone else's count");
+        helper.assertTrue(kept.getHoverName().getString().equals(Text.get("book.item.name")), "The picked up book keeps their name: " + kept.getHoverName().getString());
         helper.succeed();
     }
 

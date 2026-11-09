@@ -1,6 +1,5 @@
 package charter.mc;
 
-import charter.mc.book.BookRules;
 import charter.mc.land.LiftBook;
 import charter.mc.terminal.TerminalBook;
 
@@ -24,7 +23,6 @@ final class TerminalBookTest {
         keepTerminalsGoWithTheirKeep();
         theTerminalFileRoundTrips();
         aBadTerminalIsSkipped();
-        whoseCopyIsIt();
         liftsAreFoundByKeepIdAndCarrier();
         aLiftEndsForTheRightReason();
         theLiftFileRoundTrips();
@@ -88,14 +86,6 @@ final class TerminalBookTest {
         book.load(dir, warnings::add);
         check("terminals: a broken file leaves none and is left alone", book.isEmpty()
                 && Files.readString(dir.resolve(TerminalBook.FILE_NAME)).equals("not json"));
-    }
-
-    static void whoseCopyIsIt() {
-        UUID me = UUID.randomUUID();
-        UUID you = UUID.randomUUID();
-        check("book: my own copy stays", BookRules.verdict(me, me) == BookRules.Verdict.KEEP);
-        check("book: an old copy with no owner is adopted", BookRules.verdict(null, me) == BookRules.Verdict.ADOPT);
-        check("book: someone else's copy goes", BookRules.verdict(you, me) == BookRules.Verdict.FOREIGN);
     }
 
     private static LiftBook.Lift lift(String id, String keep, UUID carrier, long at) {

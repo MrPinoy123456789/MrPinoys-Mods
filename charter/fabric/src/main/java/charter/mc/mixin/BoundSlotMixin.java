@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The Charter book and a lifted Nexus go only into their holder's own inventory: every other slot (chests, barrels,
+ * A lifted Nexus or keep lectern goes only into its holder's own inventory: every other slot (chests, barrels,
  * ender chests, hoppers, furnaces, crafting grids, horse packs) refuses them, by a click or a shift-click alike. The
  * shulker box slot answers without asking {@link Slot}, so it is named here too.
  */

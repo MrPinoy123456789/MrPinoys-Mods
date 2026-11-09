@@ -59,7 +59,6 @@ public final class CharterServer {
             charter.mc.book.NewcomerPages.forgetTitle(handler.player.getUUID());
         });
         net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            if (runtime != null) charter.mc.book.BookMod.respawned(newPlayer);
             if (runtime != null) charter.mc.book.AdminBook.ensure(newPlayer);
         });
     }
@@ -123,7 +122,7 @@ public final class CharterServer {
         if (ticks % NewcomerShield.EVERY_TICKS == 0) NewcomerShield.apply(s);
         if (runtime.knobs.closedKeeps && ticks % charter.mc.land.KeepGate.EVERY_TICKS == 0) charter.mc.land.KeepGate.apply(s, runtime);
         if (runtime.knobs.keepBorderGlow && ticks % charter.mc.land.KeepBorders.EVERY_TICKS == 0) charter.mc.land.KeepBorders.apply(s, runtime);
-        if (ticks % 20 == 0) charter.mc.book.BookMod.removeExtrasAll(s);
+        if (ticks % 20 == 0) charter.mc.book.BookMod.policeAll(s);
         if (ticks % 100 == 50) charter.mc.book.BookMod.refreshAll(s);
         if (ticks % Math.max(1, runtime.knobs.simStepTicks) != 0) return;
         step();

@@ -4,148 +4,120 @@ import charter.mc.CharterServer;
 import charter.mc.Text;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 
-/** The Charter book and the founding Nexus: one register call from {@code CharterMod}. */
+/**
+ * The Charter book and the founding Nexus: one register call from {@code CharterMod}. The book is free since
+ * 2026-11-09: any number of copies, none bound to a player. Nobody is handed one; every login offers a button that runs
+ * {@link #COMMAND}.
+ */
 public final class BookMod {
 
-    private static final int FIRST_JOIN_TICKS = 20;
+    /** The command the login button runs: one fresh book. */
+    public static final String COMMAND = "/charter book";
+    /** Ticks between two books for one player, so a spam click cannot flood items: five seconds. */
+    public static final int GIVE_COOLDOWN_TICKS = 100;
+    /** Ticks after a join before the login line is sent, so it lands below the MOTD (as the daily spin's does). */
+    public static final int LOGIN_LINE_DELAY_TICKS = 60;
+
+    /** The server tick each player last got a book on. */
+    private static final Map<UUID, Long> LAST_GIVEN = new ConcurrentHashMap<>();
+    /** Players waiting for their login line, and the tick it is due. */
+    private static final Map<UUID, Long> LOGIN_DUE = new ConcurrentHashMap<>();
 
     private BookMod() {
     }
 
-    /**
-     * A joining player keeps one Charter book at most. A brand new player is handed one; after that a player with no
-     * book gets one from a terminal (a lectern) or the menu's "Get a new Charter book" button ({@link #giveNew}).
-     */
+    /** No book is handed out on joining: the login line is queued instead, and an operator's Admin Book checked. */
     public static void onJoin(ServerPlayer player) {
         if (!CharterServer.running()) return;
-        removeExtras(player);
-        if (isFirstJoin(player) && !carriesBook(player)) giveBook(player, CharterBook.create(player.getUUID()));
+        LOGIN_DUE.put(player.getUUID(), (long) player.level().getServer().getTickCount() + LOGIN_LINE_DELAY_TICKS);
         AdminBook.ensure(player);
     }
 
-    /** New means under a second played: vanilla's own stat, so nothing extra is stored and old players never qualify. */
-    private static boolean isFirstJoin(ServerPlayer player) {
-        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) < FIRST_JOIN_TICKS;
+    /** Whether a login line waits for this player (for tests). */
+    public static boolean loginLineQueued(UUID id) {
+        return LOGIN_DUE.containsKey(id);
+    }
+
+    /**
+     * The login line. Java: "Need a Charter book? [Get one]", the button running {@link #COMMAND}, in the daily spin's
+     * style. Bedrock cannot click chat, so it names the command instead.
+     */
+    public static Component loginLine(ServerPlayer player) {
+        return loginLine(charter.mc.RacePassives.isBedrock(player.getUUID()));
+    }
+
+    /** The login line for a Java or a Bedrock player. Public so a gametest can read its click event. */
+    public static Component loginLine(boolean bedrock) {
+        if (bedrock) {
+            return Component.literal(Text.get("book.login.bedrock", "command", COMMAND)).withStyle(ChatFormatting.GOLD);
+        }
+        MutableComponent line = Component.literal(Text.get("book.login.line") + " ").withStyle(ChatFormatting.GOLD);
+        return line.append(Component.literal("[" + Text.get("book.login.button") + "]").withStyle(s -> s
+                .withColor(ChatFormatting.GREEN).withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand(COMMAND))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("book.login.hover"))))));
+    }
+
+    private static void sendLoginLines(MinecraftServer server) {
+        if (LOGIN_DUE.isEmpty()) return;
+        long now = server.getTickCount();
+        LOGIN_DUE.entrySet().removeIf(e -> {
+            if (now < e.getValue()) return false;
+            ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
+            if (player != null && CharterServer.running()) player.sendSystemMessage(loginLine(player));
+            return true;
+        });
     }
 
     /** True when the player carries a Charter book anywhere on them. */
     public static boolean carriesBook(ServerPlayer player) {
-        var inventory = player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (CharterBook.isBook(inventory.getItem(i))) return true;
-        }
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (CharterBook.isBook(player.getItemBySlot(slot))) return true;
-        }
-        return false;
+        return !books(player).isEmpty();
     }
 
     /**
-     * A player never keeps more than one Charter book. The first one found (hotbar first, then the rest of the
-     * inventory, armour and off hand, and last the stack on the cursor) stays; every other one is deleted. This is
-     * what makes a looted book, or the old one lying where its owner died, harmless. Returns how many were deleted.
-     */
-    public static int removeExtras(ServerPlayer player) {
-        var inventory = player.getInventory();
-        boolean kept = false;
-        ItemStack keeper = null;
-        int removed = 0;
-        int foreign = 0;
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (!CharterBook.isBook(inventory.getItem(i))) continue;
-            if (!own(player, inventory.getItem(i))) {
-                inventory.setItem(i, ItemStack.EMPTY);
-                foreign++;
-                continue;
-            }
-            if (!kept) {
-                kept = true;
-                keeper = inventory.getItem(i);
-            } else {
-                inventory.setItem(i, ItemStack.EMPTY);
-                removed++;
-            }
-        }
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            // The inventory above may already cover armour and the off hand: the same stack is never counted twice.
-            ItemStack worn = player.getItemBySlot(slot);
-            if (!CharterBook.isBook(worn) || worn == keeper) continue;
-            if (!own(player, worn)) {
-                player.setItemSlot(slot, ItemStack.EMPTY);
-                foreign++;
-                continue;
-            }
-            if (!kept) {
-                kept = true;
-                keeper = worn;
-            } else {
-                player.setItemSlot(slot, ItemStack.EMPTY);
-                removed++;
-            }
-        }
-        if (player.containerMenu != null && CharterBook.isBook(player.containerMenu.getCarried())) {
-            ItemStack carried = player.containerMenu.getCarried();
-            if (!own(player, carried)) {
-                player.containerMenu.setCarried(ItemStack.EMPTY);
-                foreign++;
-            } else if (kept) {
-                player.containerMenu.setCarried(ItemStack.EMPTY);
-                removed++;
-            }
-        }
-        if (removed + foreign > 0) {
-            SHOWN.remove(player.getUUID());
-            player.containerMenu.broadcastChanges();
-        }
-        if (removed > 0) player.sendSystemMessage(Component.literal(Text.get("book.duplicate")).withStyle(ChatFormatting.GOLD));
-        if (foreign > 0) player.sendSystemMessage(Component.literal(Text.get("book.not_yours")).withStyle(ChatFormatting.GOLD));
-        return removed + foreign;
-    }
-
-    /**
-     * Whether a copy may stay with this player: their own, or one made before books had owners, which they adopt here.
-     * A copy that belongs to someone else may not (the one-copy rule: each player carries their own book only).
-     */
-    private static boolean own(ServerPlayer player, ItemStack book) {
-        return switch (BookRules.verdict(CharterBook.ownerOf(book), player.getUUID())) {
-            case KEEP -> true;
-            case ADOPT -> {
-                CharterBook.setOwner(book, player.getUUID());
-                yield true;
-            }
-            case FOREIGN -> false;
-        };
-    }
-
-    /**
-     * The menu's "Get a new Charter book" button, which a terminal opens too: the only way to a fresh copy, and never a
-     * second one. Returns the result line for the page (a {@link BookResult#ok} line when it was given).
+     * One fresh Charter book, for {@link #COMMAND} and the menu's "Get a new Charter book" button alike. Extra copies are
+     * fine; the only limit is one book per {@link #GIVE_COOLDOWN_TICKS} per player. Returns the result line (a
+     * {@link BookResult#ok} line when it was given).
      */
     public static String giveNew(ServerPlayer player) {
-        removeExtras(player);
-        if (carriesBook(player)) return Text.get("book.new.already");
-        giveBook(player, CharterBook.create(player.getUUID()));
-        // A new stack carries no glint or count yet: the next refresh writes them.
-        SHOWN.remove(player.getUUID());
+        long now = player.level().getServer().getTickCount();
+        Long last = LAST_GIVEN.get(player.getUUID());
+        // A tick count lower than the last one means a new server run: the old mark no longer counts.
+        if (last != null && now >= last && now - last < GIVE_COOLDOWN_TICKS) return Text.get("book.new.wait");
+        LAST_GIVEN.put(player.getUUID(), now);
+        giveBook(player, CharterBook.create());
         return BookResult.ok(Text.get("book.new.given"));
     }
 
-    /** Once a second for everyone online: a second book is deleted. */
-    public static void removeExtrasAll(net.minecraft.server.MinecraftServer server) {
+    /** Forgets this player's cooldown (for tests). */
+    public static void resetCooldown(UUID id) {
+        LAST_GIVEN.remove(id);
+    }
+
+    /** Once a second for everyone online: an Admin Book held by someone who may not hold one is taken. */
+    public static void policeAll(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!player.isAlive() || player.isSpectator()) continue;
-            removeExtras(player);
             AdminBook.police(player);
         }
     }
@@ -172,49 +144,67 @@ public final class BookMod {
 
     // ---- the book tells you when you are needed ----
 
-    /** What each player's book last said, as "count|summary", so a stack is touched only when that changes. */
-    private static final java.util.Map<java.util.UUID, String> SHOWN = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The custom data key on a book that holds what it last showed, as "count|summary". */
+    static final String SHOWN_KEY = "charter_shown";
+
+    /** What each player's books last said, as "count|summary", so the chime plays only when the count goes up. */
+    private static final Map<UUID, String> SHOWN = new ConcurrentHashMap<>();
 
     /** A slow pass over everyone online (every five seconds from the server tick). */
-    public static void refreshAll(net.minecraft.server.MinecraftServer server) {
+    public static void refreshAll(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.isAlive() && !player.isSpectator()) refresh(player);
         }
     }
 
     /**
-     * Writes the need count into the book's name, what needs the player into its lore, and turns the glint on while
-     * anything waits: "Charter (2 need you)", "Votes: 1, Requests: 1". A soft chime plays when the count goes up.
-     * Nothing is written when the count and the summary are what the book already shows.
+     * Writes the need count into the name of every book the player carries, what needs the player into its lore, and
+     * turns the glint on while anything waits: "Charter (2 need you)", "Votes: 1, Requests: 1". Each copy remembers
+     * what it shows, so a book picked up from someone else is rewritten for its new holder and an unchanged one is not
+     * touched. A soft chime plays when the count goes up.
      */
     public static void refresh(ServerPlayer player) {
         if (!CharterServer.running()) return;
-        List<Needs.Need> needs = Needs.of(player);
-        String summary = summary(needs);
-        String now = needs.size() + "|" + summary;
-        String before = SHOWN.get(player.getUUID());
-        if (now.equals(before)) return;
-        ItemStack book = theBook(player);
-        if (book == null) {
+        List<ItemStack> books = books(player);
+        if (books.isEmpty()) {
             SHOWN.remove(player.getUUID());
             return;
         }
-        SHOWN.put(player.getUUID(), now);
-        apply(book, needs.size(), summary);
+        List<Needs.Need> needs = Needs.of(player);
+        String summary = summary(needs);
+        String now = needs.size() + "|" + summary;
+        for (ItemStack book : books) {
+            if (now.equals(shownOn(book))) continue;
+            apply(book, needs.size(), summary);
+            markShown(book, now);
+        }
+        String before = SHOWN.put(player.getUUID(), now);
         int was = before == null ? 0 : Integer.parseInt(before.substring(0, before.indexOf('|')));
         if (needs.size() > was) Cues.chime(player);
     }
 
+    private static String shownOn(ItemStack book) {
+        CustomData data = book.get(DataComponents.CUSTOM_DATA);
+        return data == null ? "" : data.copyTag().getStringOr(SHOWN_KEY, "");
+    }
+
+    private static void markShown(ItemStack book, String shown) {
+        CustomData data = book.get(DataComponents.CUSTOM_DATA);
+        CompoundTag tag = data == null ? new CompoundTag() : data.copyTag();
+        tag.putString(SHOWN_KEY, shown);
+        book.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
     static void apply(ItemStack book, int count, String summary) {
         String name = count > 0 ? Text.get("book.item.name_needs", "n", count) : Text.get("book.item.name");
-        book.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(name)
+        book.set(DataComponents.CUSTOM_NAME, Component.literal(name)
                 .withStyle(style -> style.withColor(ChatFormatting.GOLD).withItalic(false)));
         List<Component> lore = new java.util.ArrayList<>();
         if (count > 0) lore.add(Component.literal(summary).withStyle(ChatFormatting.YELLOW));
         lore.add(Component.literal(Text.get("book.item.lore")).withStyle(ChatFormatting.GRAY));
-        book.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lore));
-        if (count > 0) book.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
-        else book.remove(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        book.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(lore));
+        if (count > 0) book.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        else book.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
     }
 
     /** "Votes: 1, Requests: 2", in a fixed order, or empty when nothing waits. */
@@ -227,16 +217,18 @@ public final class BookMod {
         return String.join(", ", parts);
     }
 
-    /** The player's one book: the first found, as {@link #removeExtras} keeps it. */
-    static ItemStack theBook(ServerPlayer player) {
+    /** Every Charter book the player carries, each stack once: the inventory first, then worn or held stacks. */
+    static List<ItemStack> books(ServerPlayer player) {
+        List<ItemStack> out = new java.util.ArrayList<>();
         var inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (CharterBook.isBook(inventory.getItem(i))) return inventory.getItem(i);
+            if (CharterBook.isBook(inventory.getItem(i))) out.add(inventory.getItem(i));
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (CharterBook.isBook(player.getItemBySlot(slot))) return player.getItemBySlot(slot);
+            ItemStack worn = player.getItemBySlot(slot);
+            if (CharterBook.isBook(worn) && out.stream().noneMatch(seen -> seen == worn)) out.add(worn);
         }
-        return null;
+        return out;
     }
 
     /** Into the inventory, or at the player's feet when it does not fit. Null when it fitted. */
@@ -244,70 +236,10 @@ public final class BookMod {
         return player.getInventory().add(stack) ? null : player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
     }
 
-    /** Books taken off a dying player, by player, to be handed back on respawn (or at once when a totem saved them). */
-    private static final java.util.Map<java.util.UUID, ItemStack> STASH = new java.util.concurrent.ConcurrentHashMap<>();
-
-    /**
-     * Takes every Charter book off a player who is about to die, so none is in the death drops. The player's own copy is
-     * set aside and handed back when they respawn; extra or foreign copies are gone. Returns how many were taken.
-     */
-    public static int vanish(ServerPlayer player) {
-        int n = 0;
-        ItemStack kept = null;
-        var inventory = player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            ItemStack stack = inventory.getItem(i);
-            if (CharterBook.isBook(stack)) {
-                if (kept == null && BookRules.verdict(CharterBook.ownerOf(stack), player.getUUID()) != BookRules.Verdict.FOREIGN) kept = stack;
-                inventory.setItem(i, ItemStack.EMPTY);
-                n++;
-            }
-        }
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack stack = player.getItemBySlot(slot);
-            if (CharterBook.isBook(stack)) {
-                if (kept == null && BookRules.verdict(CharterBook.ownerOf(stack), player.getUUID()) != BookRules.Verdict.FOREIGN) kept = stack;
-                player.setItemSlot(slot, ItemStack.EMPTY);
-                n++;
-            }
-        }
-        if (kept != null) STASH.put(player.getUUID(), kept);
-        return n;
-    }
-
-    /** Whether a book taken at death waits for this player (for tests). */
-    public static boolean stashed(java.util.UUID id) {
-        return STASH.containsKey(id);
-    }
-
-    /** Hands back the book taken at death, unless the player already carries one. Called on respawn; nothing new is given. */
-    public static void respawned(ServerPlayer player) {
-        ItemStack book = STASH.remove(player.getUUID());
-        if (book != null && !carriesBook(player)) {
-            giveBook(player, book);
-            SHOWN.remove(player.getUUID());
-        }
-        removeExtras(player);
-    }
-
-    /** A totem saved a player whose book was taken at death: once they are alive again, it goes back. */
-    private static void returnSaved(net.minecraft.server.MinecraftServer server) {
-        if (STASH.isEmpty()) return;
-        for (java.util.UUID id : java.util.List.copyOf(STASH.keySet())) {
-            ServerPlayer player = server.getPlayerList().getPlayer(id);
-            if (player == null || player.isDeadOrDying() || player.isRemoved()) continue;
-            ItemStack book = STASH.remove(id);
-            if (book != null && !carriesBook(player)) giveBook(player, book);
-        }
-    }
-
     public static void register() {
-        // Before the death loot is dropped: the book never lies on the ground, and respawn hands the same one back.
+        // Before the death loot is dropped: an Admin Book never lies on the ground. A Charter book drops like any item.
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
-            if (entity instanceof ServerPlayer player) {
-                vanish(player);
-                AdminBook.vanish(player);
-            }
+            if (entity instanceof ServerPlayer player) AdminBook.vanish(player);
             return true;
         });
         Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, Identifier.fromNamespaceAndPath("charter", "nexus"),
@@ -319,9 +251,10 @@ public final class BookMod {
             BookDialogs.LAST.remove(handler.player.getUUID());
             SHOWN.remove(handler.player.getUUID());
             BedrockForms.forget(handler.player.getUUID());
-            STASH.remove(handler.player.getUUID());
+            LAST_GIVEN.remove(handler.player.getUUID());
+            LOGIN_DUE.remove(handler.player.getUUID());
         });
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(BookMod::returnSaved);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(BookMod::sendLoginLines);
         BoundItems.register();
     }
 }

@@ -1470,11 +1470,13 @@ A keep's lectern can move anywhere inside the keep's **core chunk** (the chunk w
 
 ## The Charter book
 
-The book item is named just "Charter" (2026-11-03; it was the Charter of Rights and Freedoms). A brand new player is handed one on first join (2026-11-06). After that nobody is handed it: not on rejoining, not on respawn and not when one is lost. Terminals (the keep lecterns) open the same menu, for players with no kingdom and inside the spawn too, and a player who wants a book to carry takes one from there. Code: `charter/fabric/src/main/java/charter/mc/book/` (`BookMod`, `BookRules`, `BoundItems`, `CharterBook`).
+The book item is named just "Charter" (2026-11-03; it was the Charter of Rights and Freedoms). Since 2026-11-09 it is a free item with no owner (owner's call: "there's no downside to extra books"). Terminals (the keep lecterns) open the same menu. Code: `charter/fabric/src/main/java/charter/mc/book/` (`BookMod`, `BoundItems`, `CharterBook`).
 
-- **One copy, your own.** Each book carries its owner's id. A player carries one copy: extra copies, and any copy that belongs to someone else, are removed at login, on respawn and once a second. A book made before books had owners is adopted by whoever carries it.
-- **It stays with you.** It never drops on death: it is set aside as the player dies and handed back on respawn (a new one is given only if they then carry none). A dropped book can be picked up only by its owner and is gone after twenty seconds. Chests, barrels, shulker boxes, hoppers, bundles, item frames, armor stands and allays refuse it.
-- **"Get a new Charter book".** A button on the Newcomer Home (under More when the Home is full) and under More on a Member Home, so a terminal gives one. It is the only way to a new copy. It gives a copy if the player carries none; if they already carry one it says "You already carry your Charter book. You can only carry one." and gives nothing.
+- **Any copy, anyone's.** A book opens the Charter menu of whoever uses it, the same as `/charter` (Bedrock players get their native forms). It goes into chests, bundles, hoppers, item frames and the like, can be dropped, picked up by anyone, burnt or left to despawn. Extra copies are fine. Books made before 2026-11-09 still carry a `charter_owner` key; nothing reads it.
+- **Not handed out.** Nobody is given a book on joining, first join included. Every login gets one chat line 3 seconds after joining: "Need a Charter book? [Get one]", the button running `/charter book` (Bedrock, which cannot click chat: "Need a Charter book? Type /charter book").
+- **`/charter book`** gives one fresh book to the hotbar, any time, with a 5 second cooldown per player ("One at a time. Try again in a few seconds."). The menu's "Get a new Charter book" button (Newcomer Home or More, a Member's More) does the same and shares the cooldown.
+- **On death** the Charter book drops with the rest of the loot. The Admin Book still never drops.
+- A lifted Nexus and a lifted keep lectern stay bound exactly as before: no container, bundle, hopper, frame, armor stand or allay, and no dropping.
 - The `bookGivenTo` and `replaceLostBook` knobs are gone. An old `charter.json` that still has them loads as before; the two keys are ignored.
 
 ## The lang override trap
