@@ -4,6 +4,8 @@ Run from the foundry folder: python tools/gen_bedrock.py. It reads every item in
 texture and writes, under examples/bedrock:
   custom_mappings/foundry.json   Geyser custom item mappings (format 2): Java item model to Bedrock item
   foundry_bedrock.mcpack         the Bedrock resource pack (manifest, item_texture.json, the PNGs)
+Items with their own 3D model and no flat texture (the single tier arms) are mapped too when an icon for them sits at
+bedrock/icons/<namespace>/<path>.png (drawn by gen_weapon_models.py); that folder is Bedrock's alone, so Java is unchanged.
 It also maps SKINS: vanilla items another mod stamps with an item_model that Foundry's pack serves (the Charter
 Currency coins), so Bedrock shows them too.
 Copy the first into config/Geyser-Fabric/custom_mappings and the second into config/Geyser-Fabric/packs, set
@@ -48,11 +50,19 @@ def items():
                 continue
             with open(os.path.join(folder, name), encoding="utf8") as f:
                 item = json.load(f)
-            if item.get("texture"):
+            if item.get("texture") or os.path.isfile(bedrock_icon(item)):
                 yield item
 
 
+def bedrock_icon(item):
+    """A Bedrock only icon for an item drawn in Java by its own model, which cannot also have a flat texture."""
+    ns, path = item["id"].split(":")
+    return os.path.join(OUT, "icons", ns, path + ".png")
+
+
 def texture_file(item):
+    if not item.get("texture"):
+        return bedrock_icon(item)
     ns, path = item["texture"].split(":")
     return os.path.join(BASE, "assets", ns, "textures", path + ".png")
 

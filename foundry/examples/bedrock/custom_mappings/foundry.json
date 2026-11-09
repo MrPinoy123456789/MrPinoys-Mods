@@ -66,6 +66,21 @@
       },
       {
         "type": "definition",
+        "model": "kingdoms:arquebus",
+        "bedrock_identifier": "kingdoms:arquebus",
+        "display_name": "Aurelian Arquebus",
+        "bedrock_options": {
+          "icon": "kingdoms:arquebus",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
         "model": "kingdoms:everdelle_wand_1",
         "bedrock_identifier": "kingdoms:everdelle_wand_1",
         "display_name": "Everdelle Wand",
@@ -276,6 +291,66 @@
         "display_name": "Oathblade III",
         "bedrock_options": {
           "icon": "kingdoms:aurelia_oathblade_3",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:quake_maul",
+        "bedrock_identifier": "kingdoms:quake_maul",
+        "display_name": "Quake Maul",
+        "bedrock_options": {
+          "icon": "kingdoms:quake_maul",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:sticky_shiv",
+        "bedrock_identifier": "kingdoms:sticky_shiv",
+        "display_name": "Sticky Shiv",
+        "bedrock_options": {
+          "icon": "kingdoms:sticky_shiv",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:thornglaive",
+        "bedrock_identifier": "kingdoms:thornglaive",
+        "display_name": "Thornglaive",
+        "bedrock_options": {
+          "icon": "kingdoms:thornglaive",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:tidebreaker",
+        "bedrock_identifier": "kingdoms:tidebreaker",
+        "display_name": "Tidebreaker",
+        "bedrock_options": {
+          "icon": "kingdoms:tidebreaker",
           "display_handheld": true,
           "allow_offhand": true,
           "creative_category": "equipment"
@@ -620,6 +695,23 @@
         }
       }
     ],
+    "minecraft:diamond_spear": [
+      {
+        "type": "definition",
+        "model": "kingdoms:glimmerlance",
+        "bedrock_identifier": "kingdoms:glimmerlance",
+        "display_name": "Glimmerlance",
+        "bedrock_options": {
+          "icon": "kingdoms:glimmerlance",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
     "minecraft:leather": [
       {
         "type": "definition",
@@ -806,6 +898,38 @@
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:tide_net",
+        "bedrock_identifier": "kingdoms:tide_net",
+        "display_name": "Tide Net",
+        "bedrock_options": {
+          "icon": "kingdoms:tide_net",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:shield": [
+      {
+        "type": "definition",
+        "model": "kingdoms:stoneward",
+        "bedrock_identifier": "kingdoms:stoneward",
+        "display_name": "Stoneward",
+        "bedrock_options": {
+          "icon": "kingdoms:stoneward",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
         },
         "components": {
           "minecraft:max_stack_size": 1

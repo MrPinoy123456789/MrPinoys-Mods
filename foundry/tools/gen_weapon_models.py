@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """The race weapons' 3D models: the hand, the ground, item frames and shelves draw these (each weapon's held_model),
-and the flat icon (drawn here from the model) stays as the fallback and for Bedrock.
+and the flat icon (drawn here from the model) stays as the fallback and for Bedrock. The single tier arms (SINGLES) have
+no flat icon in Java, where the model is drawn everywhere; their Bedrock icon is drawn here into examples/bedrock/icons,
+which gen_bedrock.py reads.
 
 Each weapon is built standing up along y at the middle of the model (x 8, z 8), from the butt at y -3 to the tip at
 y 19, then every element is turned 45 degrees about z through the middle, so it lies along the diagonal the way a
@@ -486,6 +488,71 @@ def icon(path):
     return out
 
 
+# Bedrock's icons for the single tier arms (SINGLES). Their Java look is the 3D model everywhere, the inventory too, and
+# an item cannot have both a model and a texture, so these icons live outside assets (the Java pack never sees them)
+# and only gen_bedrock.py reads them.
+BEDROCK_ICONS = os.path.join(HERE, "..", "examples", "bedrock", "icons", "kingdoms")
+# Arms turned the other way onto the diagonal (a spear or crossbow, angle 45) come out tip top left; their Bedrock icon is
+# mirrored so every icon runs from the handle bottom left to the tip top right, the way Bedrock holds a handheld item.
+MIRRORED_ICONS = {"glimmerlance", "arquebus"}
+# A short blade drawn smaller than the long arms, as vanilla draws a dagger beside a sword, so it does not read as one.
+ICON_FIT = {"sticky_shiv": 12}
+
+
+def palette(im, colours=14):
+    """The weapon's own colours as the render shows them, cut down to a few, so the icon keeps the art's colours."""
+    solid = [p[:3] for p in im.getdata() if p[3] > 100]
+    strip = Image.new("RGB", (len(solid), 1))
+    strip.putdata(solid)
+    pal = strip.quantize(colours, method=Image.Quantize.FASTOCTREE).getpalette()[:colours * 3]
+    return [tuple(pal[i:i + 3]) for i in range(0, len(pal), 3)]
+
+
+def bedrock_icon(name):
+    """A crisp 16 by 16 Bedrock icon from the 3D model: drawn as the inventory sees it, fitted to 14 by 14 (less for a short blade), every pixel
+    snapped to the nearest of the weapon's own colours (an averaged pixel turns to mud at this size), and a one pixel
+    dark rim around the shape so it reads on Bedrock's grey slot."""
+    m = pm.load_model(os.path.join(MODELS, name + ".json"), pm.ASSETS)
+    im = pm.render(m, pm.ASSETS, 180, 0, size=256, scale=11.0).convert("RGBA")
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            if px[x, y][:3] == (38, 40, 48):
+                px[x, y] = (0, 0, 0, 0)
+    im = im.crop(im.getbbox())
+    if name in MIRRORED_ICONS:
+        im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    side = max(im.size)
+    square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    square.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+    fit = ICON_FIT.get(name, 14)
+    small = Image.new("RGBA", (14, 14), (0, 0, 0, 0))
+    small.paste(square.resize((fit, fit), Image.BOX), (0, 14 - fit))   # handle stays bottom left
+    pal = palette(square)
+    darkest = min(pal, key=sum)
+    rim = tuple(int(c * 0.35) for c in darkest) + (255,)
+    out = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    src, dst = small.load(), out.load()
+    for y in range(14):
+        for x in range(14):
+            r, gr, b, a = src[x, y]
+            if a > 90:
+                best = min(pal, key=lambda p: (p[0] - r) ** 2 + (p[1] - gr) ** 2 + (p[2] - b) ** 2)
+                dst[x + 1, y + 1] = best + (255,)
+    for y in range(16):
+        for x in range(16):
+            if dst[x, y][3]:
+                continue
+            if any(0 <= x + dx < 16 and 0 <= y + dy < 16 and dst[x + dx, y + dy][3] == 255
+                   for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                dst[x, y] = (0, 0, 0, 1)   # marked, painted below so the rim does not grow from itself
+    for y in range(16):
+        for x in range(16):
+            if dst[x, y] == (0, 0, 0, 1):
+                dst[x, y] = rim
+    return out
+
+
 def shield_model(name, parts):
     """A shield's model: the parts as they are, under the vanilla shield's poses."""
     elements, texture = g.bake(name, parts, density=4)
@@ -514,6 +581,10 @@ def main():
             f.write("\n")
         tex.save(os.path.join(TEXTURES, name + ".png"))
         print(name, len(m["elements"]), "elements,", f"{tex.width}x{tex.height}")
+    os.makedirs(BEDROCK_ICONS, exist_ok=True)
+    for name in SINGLES:
+        bedrock_icon(name).save(os.path.join(BEDROCK_ICONS, name + ".png"))
+    print(len(SINGLES), "Bedrock icons in", os.path.normpath(BEDROCK_ICONS))
     for key, build in WEAPONS.items():
         for t in range(3):
             name = f"{key}_{t + 1}"
