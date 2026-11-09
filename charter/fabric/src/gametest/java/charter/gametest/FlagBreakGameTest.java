@@ -112,6 +112,24 @@ public final class FlagBreakGameTest {
                         "Placing the flag changed the ground round it");
                 helper.assertTrue(!drum(lord) && !drum(merc), "A neutral flag gave somebody the drum");
 
+                // The flag takes seasonFlagBreakSeconds to break, the same with a fist and a netherite axe; only in the plot.
+                lord.teleportTo(s.flagX + 1.5, s.flagY, s.flagZ + 0.5);
+                // Two chunks east of the plot (rx..rx+2 by rz-1..rz+1), still in the kit's forced chunks.
+                stranger.teleportTo((kit.rx + 4) * 16 + 8.5, kit.y, kit.rz * 16 + 8.5);
+                var breakSpeed = net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED;
+                lord.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                charter.mc.season.FlagDig.apply(rt, lord);
+                charter.mc.season.FlagDig.apply(rt, stranger);
+                helper.assertTrue(lord.getAttribute(breakSpeed).getModifier(charter.mc.season.FlagDig.MODIFIER) != null, "No dig modifier in the plot");
+                helper.assertTrue(stranger.getAttribute(breakSpeed).getModifier(charter.mc.season.FlagDig.MODIFIER) == null, "A dig modifier outside the plot");
+                int want = (int) Math.round(rt.knobs.seasonFlagBreakSeconds * 20);
+                int fist = charter.mc.season.FlagDig.ticksToBreak(lord, s);
+                lord.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_AXE));
+                charter.mc.season.FlagDig.apply(rt, lord);
+                int axe = charter.mc.season.FlagDig.ticksToBreak(lord, s);
+                helper.assertTrue(Math.abs(fist - want) <= 2 && Math.abs(axe - want) <= 2, "Fist " + fist + " and axe " + axe + " ticks, want " + want);
+                lord.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+
                 s.awake = true;
                 helper.assertTrue(!stranger.gameMode.destroyBlock(flag), "A stranger broke the flag");
                 helper.assertTrue(s.holder == null && kit.level.getBlockState(flag).is(BlockTags.BANNERS), "A stranger's break did something");
@@ -172,6 +190,9 @@ public final class FlagBreakGameTest {
                 rt.engine.recordSystem(Seasons.end(rt.state, rt.knobs, rt.clock.now()));
                 SeasonWorld.tend(kit.server);
                 helper.assertTrue(!drum(rival), "The drum stayed after the season ended");
+                charter.mc.season.FlagDig.apply(rt, lord);
+                helper.assertTrue(lord.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED)
+                        .getModifier(charter.mc.season.FlagDig.MODIFIER) == null, "The dig modifier stayed after the season ended");
                 helper.assertTrue(!kit.level.getBlockState(flag).is(BlockTags.BANNERS), "The flag stayed after the season ended");
             } finally {
                 if (book.running) {

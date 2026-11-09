@@ -429,6 +429,9 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   own; someone with no side never breaks one. The block never drops. Explosions, pistons, water and lava leave it, and a
   flag that goes missing any other way stands again within a second. Pay and Valor are a finished turn's, with the
   breaker counted in the plot. `outpostCaptureByBreak false` brings back the ring and the turn above.
+  Breaking it takes `seasonFlagBreakSeconds` (5) whatever the player holds: inside a plot, Charter sets a transient
+  `block_break_speed` modifier worked out each tick from the player's own dig speed on the flag, so the client's crack
+  matches. It is gone the moment they leave the plot or the season ends. An operator digging in a plot is slowed too.
 - **The flag touches nothing else** (`seasonFlagPadBlocks`, 0 by default): only the one block it stands on changes, and
   that block is put back when the outpost comes down. 4 brings back the first build's 9 by 9 stone pad, which cleared 7
   blocks above it and would cut into a roof or a ruin's walls. The plot is still The Wilds' land: nobody builds, breaks
@@ -448,6 +451,7 @@ flag is taken. Built on `feature/outpost-drum-test`.
 "seasonConvertPlanted": false,
 "outpostCaptureByBreak": true,
 "seasonFlagPadBlocks": 0,
+"seasonFlagBreakSeconds": 5,
 "seasonHolderNode": "kingdoms:war_drum",
 "guildEnabled": true
 ```
@@ -457,6 +461,9 @@ flag is taken. Built on `feature/outpost-drum-test`.
   it true, `season start` takes them down and adds each as a spot, and the day's one outpost may land on one of them
   instead of the structure.
 - The first outpost of a day wakes at once, so with one outpost there is no wait.
+- `seasonFlagBreakSeconds` is how long breaking the flag takes, the same for everyone: a fist, a sword, a netherite
+  axe with Efficiency V, Haste. 5 is between cobblestone (under half a second) and obsidian (8 to 9 seconds) with a good
+  pick. 0 leaves the banner's vanilla time, almost instant.
 - `seasonHolderNode` empty turns the drum grant off. A LuckPerms grant of `kingdoms.war_drum` works beside it either way.
 - `guildEnabled` is only needed for mercenaries (outpost contracts are on the Guild board).
 

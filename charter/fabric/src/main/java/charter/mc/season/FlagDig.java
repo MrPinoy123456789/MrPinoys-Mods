@@ -1,0 +1,97 @@
+package charter.mc.season;
+
+import charter.id.ChunkKey;
+import charter.mc.CharterRuntime;
+import charter.mc.CharterServer;
+import charter.mc.land.Protection;
+import charter.season.SeasonBook;
+import charter.season.Seasons;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * An outpost's flag takes {@code seasonFlagBreakSeconds} to break, whatever the player holds, fists included (owner,
+ * 2026-11-09). A banner breaks almost at once, so while a player stands in a standing outpost's plot their
+ * {@code minecraft:block_break_speed} gets a transient modifier, worked out every tick from their real dig speed on the
+ * flag (tool, enchantments, Haste, Mining Fatigue, water, off the ground, other modifiers). The attribute is synced, so
+ * the client's crack and timing match the server's. It goes when they leave the plot or the season ends.
+ *
+ * <p>Only the flag can be broken in a plot (it is The Wilds' land), so nothing else is slowed for players. An operator
+ * who digs there is slowed too.
+ */
+public final class FlagDig {
+
+    public static final Identifier MODIFIER = Identifier.fromNamespaceAndPath("charter", "outpost_flag_dig");
+    /** A banner's hardness is 1 and no tool is needed for it, so the vanilla progress per tick is speed / 30. */
+    private static final double DIVISOR = 30.0;
+
+    private FlagDig() {
+    }
+
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(FlagDig::tick);
+    }
+
+    private static void tick(MinecraftServer server) {
+        if (!CharterServer.running()) return;
+        CharterRuntime rt = CharterServer.runtime();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) apply(rt, player);
+    }
+
+    /** Sets or clears the modifier for this player now. */
+    public static void apply(CharterRuntime rt, ServerPlayer player) {
+        AttributeInstance speed = player.getAttribute(Attributes.BLOCK_BREAK_SPEED);
+        if (speed == null) return;
+        SeasonBook.Standing s = plotOf(rt, player);
+        if (s == null || rt.knobs.seasonFlagBreakSeconds <= 0) {
+            if (speed.getModifier(MODIFIER) != null) speed.removeModifier(MODIFIER);
+            return;
+        }
+        BlockState flag = flagState(player, s);
+        AttributeModifier held = speed.getModifier(MODIFIER);
+        double heldAmount = held == null ? 0 : held.amount();
+        double now = player.getDestroySpeed(flag);
+        // The modifier multiplies the total, so the player's own speed is today's over (1 + ours).
+        double own = now / (1 + heldAmount);
+        if (!(own > 1e-6)) return;
+        double want = DIVISOR / (20.0 * rt.knobs.seasonFlagBreakSeconds);
+        double amount = want / own - 1;
+        if (held != null && Math.abs(amount - heldAmount) <= 1e-4 * Math.max(1, Math.abs(heldAmount))) return;
+        speed.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+
+    /** The standing outpost whose plot this player is in, or null (no season, or the system off). */
+    static SeasonBook.Standing plotOf(CharterRuntime rt, ServerPlayer player) {
+        SeasonBook book = rt.state.season;
+        if (!rt.knobs.seasonEnabled || !book.running || player.isSpectator()) return null;
+        ChunkKey here = new ChunkKey(Protection.dimension(player.level()), player.getBlockX() >> 4, player.getBlockZ() >> 4);
+        for (SeasonBook.Standing s : book.standing) {
+            if (!s.stamped) continue;
+            SeasonBook.Spot spot = book.spot(s.spot).orElse(null);
+            if (spot != null && Seasons.inPlot(spot.chunk, here, rt.knobs.seasonPlotRadius)) return s;
+        }
+        return null;
+    }
+
+    private static BlockState flagState(ServerPlayer player, SeasonBook.Standing s) {
+        BlockState there = player.level().getBlockState(new BlockPos(s.flagX, s.flagY, s.flagZ));
+        if (there.is(net.minecraft.tags.BlockTags.BANNERS)) return there;
+        return ((BlockItem) Items.BANNER.white()).getBlock().defaultBlockState();
+    }
+
+    /** Whole ticks this player needs to break the flag now, by the vanilla rule. For the tests. */
+    public static int ticksToBreak(ServerPlayer player, SeasonBook.Standing s) {
+        BlockPos pos = new BlockPos(s.flagX, s.flagY, s.flagZ);
+        float perTick = player.level().getBlockState(pos).getDestroyProgress(player, player.level(), pos);
+        return perTick <= 0 ? Integer.MAX_VALUE : (int) Math.ceil(1.0 / perTick);
+    }
+}

@@ -613,6 +613,11 @@ public final class Knobs {
      * banner and touches nothing else, so a flag can stand in a ruin or a village without harm. 4 was the first build's pad.
      */
     public int seasonFlagPadBlocks = 0;
+    /**
+     * Seconds breaking an outpost's flag takes, the same with any tool or a bare fist (owner, 2026-11-09): between
+     * cobblestone and obsidian with a good pick. 0 leaves the banner's own vanilla time (almost instant).
+     */
+    public double seasonFlagBreakSeconds = 5;
     /** Whether a season's start turns the kingdoms' planted outposts into spots. False keeps the pool to the operators' spots. */
     public boolean seasonConvertPlanted = true;
     /**
@@ -666,6 +671,7 @@ public final class Knobs {
                 || raidNewKeepGraceDays < 0 || raidMinMercHours < 0 || raidFormerMemberDays < 0) out.add("raid cooldowns cannot be negative.");
         if (seasonOutposts < 1) out.add("seasonOutposts must be at least 1.");
         if (seasonFlagPadBlocks < 0 || seasonFlagPadBlocks > 8) out.add("seasonFlagPadBlocks must be 0 to 8.");
+        if (!(seasonFlagBreakSeconds >= 0) || seasonFlagBreakSeconds > 600) out.add("seasonFlagBreakSeconds must be 0 to 600.");
         if (seasonHolderNode == null || !seasonHolderNode.isEmpty() && !seasonHolderNode.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
             out.add("seasonHolderNode must be empty or a node like kingdoms:war_drum.");
         }

@@ -69,6 +69,7 @@ public final class CharterMod implements ModInitializer {
         // The outpost season: the flag platforms, the plot gate, the ring, the horn outside the edge, the garrison.
         charter.mc.season.SeasonWorld.register();
         charter.mc.season.HolderNode.register();
+        charter.mc.season.FlagDig.register();
         // The kingdom map for Xaero's maps, sent only to players who run the Charter Maps client mod.
         charter.mc.map.MapSync.register();
         // World hints (one action bar line the first time a mechanic applies), the Primer page and the keep lecterns.
