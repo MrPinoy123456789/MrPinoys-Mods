@@ -161,6 +161,51 @@ both). Roles and tier I to III numbers:
 - Bedrock: Geyser cannot read Polymer models. `foundry/tools/gen_bedrock.py` writes the Geyser mappings and the
   Bedrock pack; deploy with `--bedrock`. Geyser needs `enable-custom-content: true` (already set).
 
+## PvP arms (2026-11-09, built on feature/new-weapons, not shipped)
+
+Nine single tier weapons from `docs/2026-11-09-pvp-survey-and-weapons.md`, Part 3. They win by what they take away (a
+smash, a shield, a heal, a hiding place), not by damage: each stays under the 12.8 damage a second yardstick, counting
+melee, hit bonuses and its bolt on its recharge (`CoreSuite.arms`). None has a left click bolt. All are written by
+`foundry/tools/gen_arms.py` into `foundry/examples/content/kingdoms` (items and recipes, ids `kingdoms:<name>`); never
+hand edit them, change the script and run it (`--check` compares). Every hit is the wielder's (magic unless it says
+physical), so Charter's land rules and friendly fire judge it, and every effect on a struck target lands only when the
+hit did (`only_hurt`).
+
+| Weapon | Who | Numbers | Damage a second | How to get it |
+|---|---|---|---|---|
+| Windbreak | anyone | Right click: a gust, speed 3, 48 blocks, radius 0.4. On a body: 2 damage (it clears the hit window), Slow Falling 1 s, Glowing 4 s. 5 s recharge. | 0.4 | Craft: a crossbow, 2 breeze rods, a phantom membrane |
+| Tracker's Sling | anyone | Right click: a stone, speed 2, 32 blocks. On a body: 3 damage, Glowing 8 s. 1.5 s recharge. | 2 | Craft: 2 string, leather, a glow ink sac |
+| Gutting Knife | anyone | Melee 4 at 2.0. A hit, at most every 8 s, takes away Absorption (and its hearts) and Regeneration. | 8 | Craft: an iron sword, flint, a fermented spider eye |
+| Guardbreaker | anyone | Melee 9 at 0.9, plus 1.5 that skips armour. Sneak, hold right click 0.75 s, let go: Ram, a 4 block dash, 6 physical to everything passed, Slowness I 2 s, and a struck player's shields go on a 6 s cooldown (lowered if raised). 12 s recharge. | 9.45, plus the Ram | Craft: an iron axe, an iron block, 2 obsidian |
+| Brace Pike | anyone | Melee 7 at 1.2. Sneak and right click: Brace, 1.5 s. The first melee blow from an attacker 2 blocks above you, or falling from 2 blocks, is stopped; they take 6, Slow Falling 1 s and a knock up and away (1.2, lift 0.6). Half the 14 s recharge back when it lands. | 8.4 | Craft: an iron spear, 2 iron ingots, a wind charge |
+| Stoneward | Dwarves (`race:azrak`) | A real shield (336 uses). Blocking a melee blow, at most once a second: 3 physical and a knockback (0.8) to the attacker; a blocked arrow sends nothing back. Sneak and right click: Dig In, Resistance II and Slowness III 4 s, and the shield still goes up. 30 s recharge. | under 3, while blocking | Craft: a shield, 2 cobbled deepslate, an iron block (recipe shown to Dwarves) |
+| Tide Net | Merfolk (`race:azurius`) | Right click: a net, speed 1.2, 24 blocks, radius 0.8; passes Merfolk by. On a body: 3 damage, Slowness III 2.5 s, Slow Falling 1 s. Thrown wet (in water or rain): 32 blocks and 3.5 s. 14 s recharge. | 0.2 | Craft at a table: 3 string, a prismarine shard, kelp (shown to Merfolk) |
+| Climbing Hook | anyone | Right click: a hook on a line, 32 blocks, pulls you to the block it grabs (3 blocks a tick); nothing to bodies. 6 s recharge. Will not throw within 3 s of taking damage ("Too shaken to climb"). | 0 | Craft at a table: 3 iron ingots, string, an iron chain |
+| War Drum | anyone holding one | Right click: you and your kingdom's players within 8 blocks get Speed I 8 s and Resistance I 5 s; you glow 8 s. 60 s recharge. | 0 | A war reward: an operator gives one with `/foundry give <player> kingdoms:war_drum` to each kingdom that wins a war, and gives that kingdom's players the node `kingdoms:war_drum` (LuckPerms `kingdoms.war_drum`), which shows them the recipe: a goat horn, any banner, leather |
+
+- Race lock: the Stoneward and the Tide Net carry `require_permission` `race:<kingdom>` and `keep_on_death`, as the rank
+  weapons do. The others drop on death like any gear.
+- Crafting is not locked, for any of them: anyone who knows a recipe can make it at a table. The recipe book just does
+  not show it (the race nodes, `kingdoms:war_drum`). So the War Drum's "war reward" is the first drum and the book entry;
+  a determined crafter can still make one. If it must be a true reward, add `require_permission kingdoms:war_drum` to it
+  in the script (an owner choice).
+- The War Drum reads kingdoms from Charter (`charter.api.CharterKingdoms.kingdomOf`, new on this branch, by reflection).
+  With an older Charter jar it logs one warning and cheers the drummer alone, so ship the Charter jar with it.
+- Looks (art owed): no new art yet. Each borrows a vanilla look: the Windbreak a crossbow, the Brace Pike an iron spear,
+  the Guardbreaker an iron axe, the War Drum a goat horn and the Tide Net string, through one line models in
+  `assets/kingdoms/models/item/held/<name>.json` (`{"parent": "minecraft:item/crossbow"}` and so on); the Gutting Knife
+  (iron sword), Tracker's Sling (leather), Stoneward (shield) and Climbing Hook (fishing rod) are their base item. The
+  base items are inert on the client on purpose (breeze rod, iron sword, rabbit hide, prismarine shard), as a real
+  crossbow, goat horn or string would start a draw, a tune or a tripwire. Bedrock shows the base item until each gets a
+  16 by 16 icon and `gen_bedrock.py` maps it. Bolt models: a wind charge, cobblestone, a cobweb.
+- Engine pieces they brought (Foundry): `remove_effect` (an effect off the entity struck, only what the power hurt);
+  `disable_shield` on `dash_strike` (ticks; only for a cut that landed or that a shield took, never one Charter refused);
+  `from_above` on `parry` (blocks; other hits pass and the stance stays up); `wet_range` on `launch_bolt`; `same_kingdom`
+  on an area `apply_effect`; the `hurt_within` condition (ticks) and the `melee_hit` condition (on_block, on_parry). A
+  shield item's right click power now raises the shield as well. A Quickdraw or Ram cut that was refused no longer slows.
+- Not built: the Ram's 0.75 s charge is seen (the draw pose) but heard only by the one charging; a sound for everyone
+  would change the Oathblade's Quickdraw too.
+
 ## Incendium items, the originals with their powers back (2026-11-08)
 
 The owner chose on 2026-11-08 that Incendium's items stay exactly as Incendium makes them. Incendium's clocks are off on
