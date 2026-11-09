@@ -260,15 +260,15 @@ public final class RaceArmsGameTest {
         return p;
     }
 
-    /** A real diamond spear: its charge, jab and numbers are vanilla's, and the melee stays under the yardstick. */
+    /** A real netherite spear: its charge, jab and numbers are vanilla's, and the melee stays under the yardstick. */
     @GameTest(maxTicks = 20)
     public void aGlimmerlanceIsARealSpear(GameTestHelper helper) {
         var stack = new ItemStack(item("kingdoms:glimmerlance"));
-        var vanilla = new ItemStack(Items.DIAMOND_SPEAR);
+        var vanilla = new ItemStack(Items.NETHERITE_SPEAR);
         helper.assertTrue(stack.has(net.minecraft.core.component.DataComponents.KINETIC_WEAPON)
                 && stack.has(net.minecraft.core.component.DataComponents.PIERCING_WEAPON), "it charges and jabs as a spear");
         helper.assertValueEqual(stack.get(net.minecraft.core.component.DataComponents.KINETIC_WEAPON),
-                vanilla.get(net.minecraft.core.component.DataComponents.KINETIC_WEAPON), "the diamond spear's charge, no more");
+                vanilla.get(net.minecraft.core.component.DataComponents.KINETIC_WEAPON), "the netherite spear's charge");
         helper.assertValueEqual(stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS),
                 vanilla.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS), "and its melee numbers");
         var p = fairy(helper, 1.5, 2, 1.5);
@@ -298,7 +298,9 @@ public final class RaceArmsGameTest {
         p.setDeltaMovement(0, -0.4, 0.8);
         p.fallDistance = 6;
         var lance = p.getMainHandItem();
+        float before = target.getHealth();
         lance.getItem().hurtEnemy(lance, target, p);
+        helper.assertTrue(before - target.getHealth() >= 4.9f, "a gliding charge hit does 5 more, did " + (before - target.getHealth()));
         helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(p), most, "the hit gave it back");
         helper.assertTrue(p.getDeltaMovement().y >= 0.59 && p.fallDistance == 0, "and popped the Fairy up: " + p.getDeltaMovement());
         var glow = target.getEffect(MobEffects.GLOWING);

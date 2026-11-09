@@ -4,8 +4,7 @@
   "type": "shapeless",
   "unlock_permission": "race:everdelle",
   "ingredients": [
-    "minecraft:diamond_spear",
-    "minecraft:netherite_ingot",
+    "minecraft:netherite_spear",
     "minecraft:phantom_membrane",
     "minecraft:phantom_membrane",
     "minecraft:amethyst_block"

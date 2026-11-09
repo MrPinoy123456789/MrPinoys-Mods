@@ -267,20 +267,21 @@ def tidebreaker():
 
 
 def glimmerlance():
-    """The Fairies' lance (owner, 2026-11-09): a real diamond spear, more fun in the air, never harder hitting."""
+    """The Fairies' lance (owner, 2026-11-09): a real netherite spear, and harder hitting in the air (owner: it was weaker than netherite)."""
     dust = "#F4C6F0"
     soaring = [{"type": "charging", "value": True}, {"type": "gliding", "value": True}]
     return dict(
-        key="glimmerlance", name="Glimmerlance", base="minecraft:diamond_spear", rarity="rare",
+        key="glimmerlance", name="Glimmerlance", base="minecraft:netherite_spear", rarity="rare",
         enchantable=(10, SPEAR_TAGS), race=("everdelle", "Fairies of Everdelle"),
-        lore=["A diamond spear. On the ground it is just that.",
+        lore=["A netherite spear. On the ground it is just that.",
               "Glide and charge: a trail of fairy dust behind you.",
-              "Skewer and Soar: a gliding charge hit gives a wingbeat back",
-              "  and pops you up. At most once every 1.5s.",
+              "Skewer and Soar: a gliding charge hit does 5 more,",
+              "  gives a wingbeat back and pops you up. Once every 1.5s.",
               "They glow for 3s and drift down for 1s."],
         mechanics=[
             {"name": "Skewer and Soar", "trigger": "on_hit_entity", "cooldown_ticks": 30, "conditions": soaring,
-             "actions": [{"type": "refund_wingbeat", "count": 1}, {"type": "lift", "strength": 0.6},
+             "actions": [dict(damage(5, physical=True), ignore_hit_delay=True),
+                         {"type": "refund_wingbeat", "count": 1}, {"type": "lift", "strength": 0.6},
                          sound("minecraft:entity.phantom.flap", 0.8, 1.8),
                          sound("minecraft:block.amethyst_block.chime", 1.0, 1.4),
                          shape("burst", 20, 0.8, "hit", particle="minecraft:end_rod")]},
@@ -290,10 +291,10 @@ def glimmerlance():
             {"trigger": "while_charging", "conditions": [{"type": "gliding", "value": True}],
              "actions": [shape("burst", 6, 0.4, particle="minecraft:end_rod"), shape("burst", 6, 0.6, colour=dust, size=0.8)]},
         ],
-        # a diamond spear is the body, amethyst and glow berries the shine, and a membrane is what any flyer pays
-        recipe=(["minecraft:diamond_spear", "minecraft:netherite_ingot", "minecraft:phantom_membrane",
-                 "minecraft:phantom_membrane", "minecraft:amethyst_block"],
-                "diamond spear, netherite, 2 membranes, amethyst"),
+        # a netherite spear is the body, amethyst the shine, and a membrane is what any flyer pays
+        recipe=(["minecraft:netherite_spear", "minecraft:phantom_membrane", "minecraft:phantom_membrane",
+                 "minecraft:amethyst_block"],
+                "netherite spear, 2 membranes, amethyst block"),
     )
 
 
