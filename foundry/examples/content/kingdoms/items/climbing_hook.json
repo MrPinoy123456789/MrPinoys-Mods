@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:climbing_hook",
+  "display_name": "Climbing Hook",
+  "lore": [
+    "Right click: throw a hook, 32 blocks. It pulls you to the block it grabs.",
+    "6s recharge. It will not throw within 3s of getting hurt.",
+    "Craft: 3 iron ingots, string and a chain. At a crafting table."
+  ],
+  "base_item": "minecraft:fishing_rod",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "handheld": true,
+  "mechanics": [
+    {
+      "name": "Climbing Hook",
+      "trigger": "on_use",
+      "cooldown_ticks": 120,
+      "conditions": [
+        {
+          "type": "hurt_within",
+          "ticks": 60,
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.fishing_bobber.throw",
+          "volume": 1.0,
+          "pitch": 0.9
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.chain.place",
+          "volume": 0.6,
+          "pitch": 1.3
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "hook",
+          "range": 32,
+          "speed": 3.0,
+          "particle": "minecraft:white_ash",
+          "radius": 0.3,
+          "grapple": 3,
+          "line": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_use",
+      "conditions": [
+        {
+          "type": "hurt_within",
+          "ticks": 60,
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "send_message",
+          "message": "Too shaken to climb. Get clear first."
+        }
+      ]
+    }
+  ]
+}

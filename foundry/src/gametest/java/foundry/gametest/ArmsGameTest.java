@@ -329,4 +329,21 @@ public final class ArmsGameTest {
         helper.assertTrue(a.hasEffect(MobEffects.SLOW_FALLING), "a flyer drops slowly");
         helper.succeed();
     }
+
+    // ---- Climbing Hook ----
+
+    /** The hook flies for someone at peace and refuses for 3s after they are hurt. */
+    @GameTest(maxTicks = 20)
+    public void aClimbingHookWillNotFireInAFight(GameTestHelper helper) {
+        var calm = player(helper, 1.5, 2, 1.5, "kingdoms:climbing_hook");
+        var hurt = player(helper, 3.5, 2, 1.5, "kingdoms:climbing_hook");
+        Mob brute = still(helper, 3.5, 2, 3.5);
+        var world = helper.getLevel();
+        helper.assertTrue(hurt.hurtServer(world, world.damageSources().mobAttack(brute), 2f), "the second climber is hurt");
+        item("kingdoms:climbing_hook").use(world, calm, InteractionHand.MAIN_HAND);
+        item("kingdoms:climbing_hook").use(world, hurt, InteractionHand.MAIN_HAND);
+        helper.assertValueEqual(Bolts.liveFor(calm.getUUID()), 1, "a calm climber throws the hook");
+        helper.assertValueEqual(Bolts.liveFor(hurt.getUUID()), 0, "a hurt one does not");
+        helper.succeed();
+    }
 }

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:climbing_hook",
+  "type": "shapeless",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:string",
+    "minecraft:iron_chain"
+  ],
+  "result": "kingdoms:climbing_hook"
+}
