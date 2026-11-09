@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:tide_net",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:string",
+    "minecraft:string",
+    "minecraft:string",
+    "minecraft:prismarine_shard",
+    "minecraft:kelp"
+  ],
+  "result": "kingdoms:tide_net"
+}

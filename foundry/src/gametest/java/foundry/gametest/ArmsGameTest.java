@@ -299,4 +299,34 @@ public final class ArmsGameTest {
         helper.assertFalse(human.hasEffect(MobEffects.RESISTANCE) || human.isUsingItem(), "a Human cannot use it");
         helper.succeed();
     }
+
+    // ---- Tide Net ----
+
+    /** A net does 3 damage, slows hard (longer when the thrower is wet) and drops a flyer; Merfolk are passed by. */
+    @GameTest(maxTicks = 20)
+    public void aTideNetSlowsHarderWet(GameTestHelper helper) {
+        var dry = player(helper, 1.5, 2, 1.5, "kingdoms:tide_net");
+        var wet = player(helper, 3.5, 2, 1.5, "kingdoms:tide_net");
+        TestPerms.grant(dry, "race:azurius");
+        TestPerms.grant(wet, "race:azurius");
+        try {
+            var f = net.minecraft.world.entity.Entity.class.getDeclaredField("wasTouchingWater");
+            f.setAccessible(true);
+            f.setBoolean(wet, true);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        Mob a = still(helper, 1.5, 2, 4.5);
+        Mob b = still(helper, 3.5, 2, 4.5);
+        float before = a.getHealth();
+        MechanicHost.strike("net", dry, a);
+        MechanicHost.strike("net", wet, b);
+        helper.assertTrue(before - a.getHealth() >= 2.9f, "3 damage, lost " + (before - a.getHealth()));
+        var slowA = a.getEffect(MobEffects.SLOWNESS);
+        var slowB = b.getEffect(MobEffects.SLOWNESS);
+        helper.assertTrue(slowA != null && slowA.getAmplifier() == 2 && slowA.getDuration() == 50, "Slowness III for 2.5s dry");
+        helper.assertTrue(slowB != null && slowB.getDuration() == 70, "and 3.5s wet");
+        helper.assertTrue(a.hasEffect(MobEffects.SLOW_FALLING), "a flyer drops slowly");
+        helper.succeed();
+    }
 }

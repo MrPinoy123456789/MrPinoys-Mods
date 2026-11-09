@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:tide_net",
+  "display_name": "Tide Net",
+  "lore": [
+    "Right click: throw a net, 24 blocks. 14s recharge.",
+    "A hit: 3 damage, slowed hard for 2.5s, and a flyer drops.",
+    "Wet (in water or rain): it flies 32 blocks and slows for 3.5s.",
+    "It passes Merfolk by.",
+    "Craft: 3 string, a prismarine shard and kelp. At a crafting table."
+  ],
+  "base_item": "minecraft:prismarine_shard",
+  "model": "kingdoms:item/held/tide_net",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "enchantable": {
+    "value": 12,
+    "as": [
+      "foundry:enchantable/magic"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:azurius",
+  "locked_message": "Only the Merfolk of Azurius can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "name": "Tide Net",
+      "trigger": "on_use",
+      "cooldown_ticks": 280,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.fishing_bobber.throw",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "net",
+          "range": 24,
+          "speed": 1.2,
+          "particle": "minecraft:splash",
+          "radius": 0.8,
+          "wet_range": 32,
+          "model": "minecraft:cobweb",
+          "model_scale": 0.6,
+          "spin": true,
+          "colour": "#3FC2CF",
+          "exclude_permission": "race:azurius"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "net",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 3,
+          "target": "hit"
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slow_falling",
+          "duration": 20,
+          "amplifier": 0,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.splash",
+          "volume": 1.0,
+          "pitch": 1.2
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 18,
+          "radius": 0.8,
+          "particle": "minecraft:splash",
+          "target": "hit"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "net",
+      "conditions": [
+        {
+          "type": "in_water",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 50,
+          "amplifier": 2,
+          "target": "hit",
+          "only_hurt": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "net",
+      "conditions": [
+        {
+          "type": "in_water",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 70,
+          "amplifier": 2,
+          "target": "hit",
+          "only_hurt": true
+        }
+      ]
+    }
+  ]
+}
