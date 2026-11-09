@@ -147,7 +147,8 @@ public final class Hazards {
         if (!Protection.guarded(level, pos)) return true;
         Entity cause = source.getEntity();
         if (cause == null) return true;
-        return Protection.mayAct(cause, level, pos);
+        // A cart or a boat is building, as a melee blow on it is in Guard, so a guest with the right to build may break one
+        return Protection.mayAct(cause, level, pos, GuestActs.toHurt(vehicle));
     }
 
     /**
