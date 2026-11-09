@@ -47,6 +47,12 @@ public final class MemberPages {
     private static final int LABEL_MAX = 40;
     private static final int CANDIDATES_MAX = 20;
 
+    /** The button for a candidate, the name cut so the label keeps to the screen's 24 characters. */
+    public static String voteFor(String name) {
+        int room = BookScreen.MAX_LABEL - Text.get("book.vote.for", "name", "").length();
+        return Text.get("book.vote.for", "name", BookDialogs.clip(name, room));
+    }
+
     private MemberPages() {
     }
 
@@ -264,8 +270,7 @@ public final class MemberPages {
                 for (MemberRecord m : rt.state.members(vote.org)) {
                     if (shown++ >= CANDIDATES_MAX) break;
                     PlayerId candidate = m.player();
-                    int room = BookScreen.MAX_LABEL - Text.get("book.vote.for", "name", "").length();
-                    buttons.add(go(player, Text.get("book.vote.for", "name", BookDialogs.clip(rt.describe.player(candidate), room)),
+                    buttons.add(go(player, voteFor(rt.describe.player(candidate)),
                             p -> cast(p, id, Vote.Ballot.candidate(candidate))));
                 }
             } else {
