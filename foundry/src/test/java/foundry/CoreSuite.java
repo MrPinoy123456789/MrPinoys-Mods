@@ -1307,8 +1307,9 @@ public final class CoreSuite {
                 "two players are allies only when both are in the same kingdom");
     }
 
-    /** The PvP arms (tools/gen_arms.py): each loads whole, stays under the yardstick and has a recipe. */
-    static final String[] ARMS = {"windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike", "stoneward", "tide_net", "climbing_hook"};
+    /** The nine PvP arms (tools/gen_arms.py): each loads whole, stays under the yardstick and has a recipe. */
+    static final String[] ARMS = {"windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike", "stoneward",
+            "tide_net", "climbing_hook", "war_drum"};
 
     private static void arms() throws Exception {
         Path assets = Path.of("examples/assets");

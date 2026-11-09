@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:war_drum",
+  "type": "shapeless",
+  "unlock_permission": "kingdoms:war_drum",
+  "ingredients": [
+    "minecraft:goat_horn",
+    "#minecraft:banners",
+    "minecraft:leather"
+  ],
+  "result": "kingdoms:war_drum"
+}

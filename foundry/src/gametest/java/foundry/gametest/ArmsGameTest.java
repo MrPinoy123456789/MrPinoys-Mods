@@ -346,4 +346,33 @@ public final class ArmsGameTest {
         helper.assertValueEqual(Bolts.liveFor(hurt.getUUID()), 0, "a hurt one does not");
         helper.succeed();
     }
+
+    // ---- War Drum ----
+
+    /** Kingdoms for the drum test, by player; anyone else is asked of the real lookup. */
+    private static final Map<java.util.UUID, String> KINGDOMS = new ConcurrentHashMap<>();
+
+    static {
+        var real = MechanicHost.kingdomOf;
+        MechanicHost.kingdomOf = p -> KINGDOMS.containsKey(p.getUUID()) ? Optional.of(KINGDOMS.get(p.getUUID())) : real.apply(p);
+    }
+
+    /** The drum cheers on the drummer's kingdom within 8 blocks, never an enemy beside them, and lights up the drummer. */
+    @GameTest(maxTicks = 20)
+    public void aWarDrumCheersOnlyItsOwnKingdom(GameTestHelper helper) {
+        var drummer = player(helper, 1.5, 2, 1.5, "kingdoms:war_drum");
+        var ally = player(helper, 4.5, 2, 1.5, null);
+        var enemy = player(helper, 1.5, 2, 4.5, null);
+        var stranger = player(helper, 4.5, 2, 4.5, null);
+        KINGDOMS.put(drummer.getUUID(), "Azrak");
+        KINGDOMS.put(ally.getUUID(), "Azrak");
+        KINGDOMS.put(enemy.getUUID(), "Aurelia");
+        item("kingdoms:war_drum").use(helper.getLevel(), drummer, InteractionHand.MAIN_HAND);
+        helper.assertTrue(drummer.hasEffect(MobEffects.GLOWING) && drummer.hasEffect(MobEffects.SPEED), "the drummer glows and runs");
+        helper.assertTrue(ally.hasEffect(MobEffects.SPEED) && ally.hasEffect(MobEffects.RESISTANCE)
+                && ally.getEffect(MobEffects.RESISTANCE).getDuration() == 100, "an ally gets Speed and 5s of Resistance");
+        helper.assertFalse(enemy.hasEffect(MobEffects.SPEED) || enemy.hasEffect(MobEffects.RESISTANCE), "an enemy gets nothing");
+        helper.assertFalse(stranger.hasEffect(MobEffects.SPEED), "nor does someone in no kingdom");
+        helper.succeed();
+    }
 }

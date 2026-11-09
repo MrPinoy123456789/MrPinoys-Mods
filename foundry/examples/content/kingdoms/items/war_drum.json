@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:war_drum",
+  "display_name": "War Drum",
+  "lore": [
+    "Right click: beat the drum. 60s recharge.",
+    "Your kingdom within 8 blocks gets Speed for 8s and Resistance for 5s.",
+    "Everyone sees you glow for 8s.",
+    "Won in war.",
+    "Craft more: a goat horn, a banner and leather. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:rabbit_hide",
+  "model": "kingdoms:item/held/war_drum",
+  "stack_size": 1,
+  "rarity": "rare",
+  "handheld": true,
+  "mechanics": [
+    {
+      "name": "War Drum",
+      "trigger": "on_use",
+      "cooldown_ticks": 1200,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.note_block.basedrum",
+          "volume": 2.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.note_block.basedrum",
+          "volume": 2.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:speed",
+          "duration": 160,
+          "amplifier": 0,
+          "target": "area",
+          "radius": 8,
+          "same_kingdom": true,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:resistance",
+          "duration": 100,
+          "amplifier": 0,
+          "target": "area",
+          "radius": 8,
+          "same_kingdom": true,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:glowing",
+          "duration": 160,
+          "amplifier": 0
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 48,
+          "radius": 8.0,
+          "colour": "#B3312C",
+          "size": 1.4
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 24,
+          "radius": 1.2,
+          "particle": "minecraft:note"
+        }
+      ]
+    }
+  ]
+}
