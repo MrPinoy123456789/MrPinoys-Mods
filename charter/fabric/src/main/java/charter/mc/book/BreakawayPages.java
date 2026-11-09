@@ -118,7 +118,7 @@ public final class BreakawayPages {
             if (vote) {
                 Outcome outcome = rt().engine.propose(me(p), new Secede(org));
                 if (outcome instanceof Outcome.Refused(Reason reason)) page(p, BookRouter.refusal(reason));
-                else if (outcome instanceof Outcome.VoteOpened(VoteId id)) MemberPages.vote(p, id, BookResult.ok(Text.get("book.breakaway.proposed")));
+                else if (outcome instanceof Outcome.VoteOpened(VoteId id)) MemberPages.vote(p, id, BookResult.ok(Text.get("book.breakaway.proposed")), BreakawayPages::page);
                 else page(p, null);
             } else {
                 BookRouter.run(p, new BreakAway(me(p)), line -> page(p, BookResult.of(line, Text.get("book.breakaway.joined"))));

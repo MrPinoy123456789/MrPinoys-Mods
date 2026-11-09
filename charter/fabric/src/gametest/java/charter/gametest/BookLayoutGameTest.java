@@ -138,7 +138,7 @@ public final class BookLayoutGameTest {
     @GameTest(maxTicks = 20)
     public void theFoldRuleKeepsHomeAtEight(GameTestHelper helper) {
         helper.assertTrue(MemberPages.layout(6).standOnHome() && MemberPages.layout(6).factionOnHome(), "Six fixed buttons left no room for both");
-        helper.assertTrue(MemberPages.layout(7).standOnHome() && !MemberPages.layout(7).factionOnHome(), "At seven, My faction should move under More");
+        helper.assertTrue(!MemberPages.layout(7).standOnHome() && MemberPages.layout(7).factionOnHome(), "At seven, only Where I stand should move under More");
         helper.assertTrue(!MemberPages.layout(8).standOnHome() && !MemberPages.layout(8).factionOnHome(), "At eight, both should move under More");
         for (int fixed = 1; fixed <= 8; fixed++) {
             MemberPages.Layout l = MemberPages.layout(fixed);
@@ -252,6 +252,77 @@ public final class BookLayoutGameTest {
             helper.assertTrue(TextColor.fromLegacyFormat(ChatFormatting.RED).equals(landed.body().get(0).getStyle().getColor()), "The refusal was not red");
             LeaderPages.desk(lord, null);
             helper.assertTrue(labels(lord).contains(Text.get("book.leader.invite")), "The Lord's desk has no Invite: " + labels(lord));
+
+            // Managing ranks alone is no reason for a Desk: Ranks lives on My kingdom.
+            ServerPlayer ranker = member(kit, kit.orgOf(lord));
+            kit.rt.engine.run(new Actor.Admin("gametest"), new charter.grant.actions.GrantPower(kit.orgOf(lord),
+                    charter.grant.Power.MANAGE_RANKS, new charter.grant.Holder.OfPlayer(id(ranker)), charter.grant.GrantScope.ANY, false, 0));
+            helper.assertTrue(!LeaderPages.leads(ranker), "A rank manager with no other power has a Desk");
+            MemberPages.faction(ranker, null);
+            new Presses(helper, ranker).press(Text.get("book.ranks.title"));
+            helper.assertTrue(labels(ranker).contains(Text.get("book.ranks.give")), "A rank manager's Ranks page has no Give a rank: " + labels(ranker));
+            helper.succeed();
+        }
+    }
+
+    /** Every label of a list, walking Next through every page. */
+    private static List<String> allLabels(ServerPlayer p) {
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            BookScreen screen = BookDialogs.LAST.get(p.getUUID());
+            BookButton next = null;
+            for (BookButton b : screen.buttons()) {
+                if (b.label().equals(Text.get("book.page.next"))) next = b;
+                else if (!b.label().equals(Text.get("book.page.prev"))) out.add(b.label());
+            }
+            if (next == null) break;
+            next.run().accept(p);
+        }
+        return out;
+    }
+
+    /**
+     * Layout C (book audit 2026-11-08): the Desk holds people and coin only, six buttons at most; My kingdom holds
+     * Ranks, Guests, Who's in charge, War and the Chronicle; no button is on two of Home, More, the Desk and My kingdom.
+     */
+    @GameTest(maxTicks = 200)
+    public void theDeskHoldsSixAndEveryPageHasOneHome(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Home");
+            OrgId org = kit.orgOf(lord);
+            kit.keep(lord);
+            applicant(kit, org);
+            asOp(kit, "charter admin age " + lord.getUUID() + " 4");
+
+            LeaderPages.desk(lord, null);
+            List<String> desk = labels(lord);
+            helper.assertTrue(desk.size() <= LeaderPages.DESK_MAX, "The Desk holds " + desk.size() + ": " + desk);
+            for (String gone : List.of(Text.get("book.ranks.title"), Text.get("book.leader.decides"), Text.get("book.war.title"))) {
+                helper.assertTrue(!desk.contains(gone), "The Desk still has " + gone + ": " + desk);
+            }
+            MemberPages.faction(lord, null);
+            List<String> kingdom = labels(lord);
+            for (String here : List.of(Text.get("book.ranks.title"), Text.get("book.faction.in_charge"), Text.get("book.button.war"),
+                    Text.get("book.button.chronicle"))) {
+                helper.assertTrue(kingdom.contains(here), "My kingdom has no " + here + ": " + kingdom);
+            }
+            helper.assertTrue(kingdom.stream().anyMatch(l -> l.startsWith(Text.get("book.guests.title"))), "My kingdom has no Guests: " + kingdom);
+            helper.assertTrue(!kingdom.contains(Text.get("book.button.leader")), "My kingdom still opens the Desk: " + kingdom);
+
+            MemberPages.home(lord, null);
+            List<String> home = labels(lord);
+            MorePages.page(lord, null);
+            List<String> more = allLabels(lord);
+            for (String gone : List.of(Text.get("book.button.war"), Text.get("book.button.chronicle"))) {
+                helper.assertTrue(!more.contains(gone), "More still has " + gone + ": " + more);
+            }
+            java.util.Map<String, String> seen = new java.util.HashMap<>();
+            for (var page : java.util.Map.of("Home", home, "More", more, "the Desk", desk, "My kingdom", kingdom).entrySet()) {
+                for (String label : page.getValue()) {
+                    String before = seen.put(label, page.getKey());
+                    helper.assertTrue(before == null || before.equals(page.getKey()), label + " is on both " + before + " and " + page.getKey());
+                }
+            }
             helper.succeed();
         }
     }
@@ -309,6 +380,55 @@ public final class BookLayoutGameTest {
                 presses.press(label);
             }
             helper.assertTrue(kit.rt.state.invites().stream().anyMatch(i -> i.org().equals(org)), "Inviting left no invitation");
+            helper.succeed();
+        }
+    }
+
+    /** Layout C, part 2: Home keeps its shape when something starts to wait; the Primer is never on Home. */
+    @GameTest(maxTicks = 200)
+    public void homeKeepsItsShapeWhenARequestArrives(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Still");
+            OrgId org = kit.orgOf(lord);
+            kit.keep(lord);
+            MemberPages.home(lord, null);
+            List<String> before = labels(lord);
+            helper.assertTrue(!before.contains(Text.get("book.button.primer")), "The Primer is on Home: " + before);
+            applicant(kit, org);
+            MemberPages.home(lord, null);
+            String needs = Text.get("book.button.needs", "n", 1);
+            List<String> after = labels(lord);
+            helper.assertTrue(after.contains(needs), "The request did not show on Home: " + after);
+            helper.assertTrue(after.stream().filter(l -> !l.equals(needs)).toList().equals(before),
+                    "Home changed shape when a request arrived: " + before + " then " + after);
+            helper.succeed();
+        }
+    }
+
+    /** Layout C, part 2: More holds eight at most, so it is never paged, even with Break away (founding is on in tests). */
+    @GameTest(maxTicks = 200)
+    public void moreIsNeverPaged(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            {
+                ServerPlayer lord = kit.faction("Short");
+                OrgId org = kit.orgOf(lord);
+                kit.keep(lord);
+                applicant(kit, org);
+                for (ServerPlayer p : List.of(lord, member(kit, org))) {
+                    MorePages.page(p, null);
+                    BookScreen more = BookDialogs.LAST.get(p.getUUID());
+                    List<String> labels = labels(p);
+                    helper.assertTrue(!labels.contains(Text.get("book.page.next")), "More is paged: " + labels);
+                    helper.assertTrue(labels.contains(Text.get("book.button.primer")), "More has no Primer: " + labels);
+                    helper.assertTrue(!labels.contains(Text.get("book.button.calendar")), "More still has a Calendar button: " + labels);
+                    helper.assertTrue(more.buttons().size() <= BookScreen.MAX_BUTTONS, "More holds " + more.buttons().size());
+                    obeys(helper, p, "More");
+                }
+                MorePages.glossary(lord, MorePages::page);
+                helper.assertTrue(BookDialogs.LAST.get(lord.getUUID()).bodyText().stream().anyMatch(l -> l.startsWith("The year has")),
+                        "The words page does not carry the calendar");
+                obeys(helper, lord, "the words page");
+            }
             helper.succeed();
         }
     }

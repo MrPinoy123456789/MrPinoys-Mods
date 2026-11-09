@@ -59,7 +59,11 @@ public final class StandPages {
         if (mayCut) buttons.add(BookDialogs.act(player, Text.get("book.stand.see_may"), null, p -> MemberPages.rights(p, null)));
         if (decidesCut) buttons.add(BookDialogs.act(player, Text.get("book.stand.see_decides"), null, p -> MemberPages.freedoms(p, null)));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.stand.title"), BookDialogs.withNotice(notice, body), buttons,
-                BookDialogs.back(player, p -> MemberPages.home(p, null))));
+                BookDialogs.back(player, p -> {
+                    // Back goes where the button was: Home, or More when Home had no room for it.
+                    if (MemberPages.layout(p).standOnHome()) MemberPages.home(p, null);
+                    else MorePages.page(p, null);
+                })));
     }
 
     /** A gold heading, then the lines, cut to the section limit. */

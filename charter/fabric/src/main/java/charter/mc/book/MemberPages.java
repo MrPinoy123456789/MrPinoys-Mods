@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 /**
  * The pages of the Charter book for a member. Every page is built from live state
@@ -101,25 +102,28 @@ public final class MemberPages {
 
     // ---- Home ----
 
-    /** Which of Where I stand and My faction fit on Home; what does not fit waits under More. */
+    /** Which of Where I stand and My kingdom fit on Home; what does not fit waits under More. */
     public record Layout(boolean standOnHome, boolean factionOnHome) {
     }
 
-    /** The layout Home has for this player now (MorePages reads it to show what Home left out). */
-    static Layout layout(ServerPlayer player) {
-        int fixed = TravelButtons.of(player, true, MemberPages::home).size() + (Needs.count(player) > 0 ? 1 : 0)
+    /**
+     * The layout Home has for this player now (MorePages reads it to show what Home left out). Needs you is counted
+     * whether or not anything waits, so Home keeps its shape when a request or a vote arrives.
+     */
+    public static Layout layout(ServerPlayer player) {
+        int fixed = TravelButtons.of(player, true, MemberPages::home).size() + 1
                 + (LeaderPages.leads(player) ? 1 : 0) + 1;
         return layout(fixed);
     }
 
     /**
-     * The fold rule. {@code fixed} counts what always stays on Home: travel, Needs you, the Leader's Desk and More.
-     * My faction moves under More first, then Where I stand, so Home never holds more than 8 buttons and is never paged:
-     * five journeys, Needs you, the Desk and More is the most it can hold.
+     * The fold rule. {@code fixed} counts what always has a place on Home: travel, Needs you (kept free even when
+     * nothing waits), the Leader's Desk and More. Where I stand moves under More first, then My kingdom, so Home never
+     * holds more than 8 buttons and is never paged. My kingdom only folds for a leader with all five journeys.
      */
     public static Layout layout(int fixed) {
         if (fixed + 2 <= BookScreen.MAX_BUTTONS) return new Layout(true, true);
-        if (fixed + 1 <= BookScreen.MAX_BUTTONS) return new Layout(true, false);
+        if (fixed + 1 <= BookScreen.MAX_BUTTONS) return new Layout(false, true);
         return new Layout(false, false);
     }
 
@@ -139,8 +143,7 @@ public final class MemberPages {
         };
         String offices = v.yourOffices().isEmpty() ? Text.get("book.home.no_office") : String.join(", ", v.yourOffices());
         List<BookButton> buttons = homeButtons(player);
-        // The Primer sits on Home while there is room, else under More.
-        if (primerOnHome(player)) buttons.add(charter.mc.hints.PrimerPage.button(player, MemberPages::home));
+        // The Primer lives under More, so Home never changes shape for it.
         buttons.add(go(player, Text.get("book.button.more"), p -> MorePages.page(p, null)).icon(BookIcons.MORE));
         net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component.literal(
                 Text.get("book.home.form", "form", form, "offices", offices)).withStyle(net.minecraft.ChatFormatting.GOLD);
@@ -148,7 +151,7 @@ public final class MemberPages {
                 lines(notice, List.of(line)), buttons, BookDialogs.close()));
     }
 
-    /** Every button of a member's Home before the Primer and More: travel, needs, the leader's desk, stand and faction as the layout allows. */
+    /** Every button of a member's Home before More: travel, needs, the leader's desk, stand and kingdom as the layout allows. */
     private static List<BookButton> homeButtons(ServerPlayer player) {
         // Travel comes first: it is what players reach for most, and Bedrock players cannot type /home or /keep.
         List<BookButton> buttons = new ArrayList<>(TravelButtons.of(player, true, MemberPages::home));
@@ -157,15 +160,10 @@ public final class MemberPages {
         if (LeaderPages.leads(player)) {
             buttons.add(go(player, Text.get("book.button.leader"), p -> LeaderPages.desk(p, null)).icon(BookIcons.LEADER));
         }
-        Layout layout = layout(buttons.size() + 1);
+        Layout layout = layout(player);
         if (layout.standOnHome()) buttons.add(go(player, Text.get("book.button.stand"), p -> StandPages.page(p, null)).icon(BookIcons.STAND));
         if (layout.factionOnHome()) buttons.add(go(player, Text.get("book.button.faction"), p -> faction(p, null)).icon(BookIcons.FACTION));
         return buttons;
-    }
-
-    /** Whether a member's Home has room for the Primer button (else it is under More). */
-    static boolean primerOnHome(ServerPlayer player) {
-        return homeButtons(player).size() + 1 < BookScreen.MAX_BUTTONS;
     }
 
     /** "Bargains, Bloodmoons, Ragnarok and Eclipse". */
@@ -238,12 +236,21 @@ public final class MemberPages {
 
     // ---- A vote ----
 
+    /** A vote opened from Needs you, its usual place. */
     public static void vote(ServerPlayer player, VoteId id, String notice) {
+        vote(player, id, notice, NeedsPages::page);
+    }
+
+    /**
+     * A vote. {@code parent} is the page it was opened from (Needs you, My faction for an election, Break away): Back
+     * and a cast ballot both return there.
+     */
+    public static void vote(ServerPlayer player, VoteId id, String notice, BiConsumer<ServerPlayer, String> parent) {
         if (!member(player)) return;
         CharterRuntime rt = rt();
         Optional<Vote> found = rt.state.vote(id);
         if (found.isEmpty()) {
-            NeedsPages.page(player, Text.get("book.vote.gone"));
+            parent.accept(player, Text.get("book.vote.gone"));
             return;
         }
         Vote vote = found.get();
@@ -262,16 +269,16 @@ public final class MemberPages {
                     if (shown++ >= CANDIDATES_MAX) break;
                     PlayerId candidate = m.player();
                     buttons.add(go(player, Text.get("book.vote.for", "name", rt.describe.player(candidate)),
-                            p -> cast(p, id, Vote.Ballot.candidate(candidate))));
+                            p -> cast(p, id, Vote.Ballot.candidate(candidate), parent)));
                 }
             } else {
-                buttons.add(go(player, Text.get("book.button.yes"), p -> cast(p, id, Vote.Ballot.YES)));
-                buttons.add(go(player, Text.get("book.button.no"), p -> cast(p, id, Vote.Ballot.NO)));
-                buttons.add(go(player, Text.get("book.button.abstain"), p -> cast(p, id, Vote.Ballot.ABSTAIN)));
+                buttons.add(go(player, Text.get("book.button.yes"), p -> cast(p, id, Vote.Ballot.YES, parent)));
+                buttons.add(go(player, Text.get("book.button.no"), p -> cast(p, id, Vote.Ballot.NO, parent)));
+                buttons.add(go(player, Text.get("book.button.abstain"), p -> cast(p, id, Vote.Ballot.ABSTAIN, parent)));
             }
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.vote.title"), lines(notice, body), buttons,
-                BookDialogs.back(player, p -> NeedsPages.page(p, null))));
+                BookDialogs.back(player, p -> parent.accept(p, null))));
     }
 
     private static String ballotText(CharterRuntime rt, Vote.Ballot ballot) {
@@ -283,13 +290,13 @@ public final class MemberPages {
         };
     }
 
-    private static void cast(ServerPlayer player, VoteId id, Vote.Ballot ballot) {
+    private static void cast(ServerPlayer player, VoteId id, Vote.Ballot ballot, BiConsumer<ServerPlayer, String> parent) {
         CharterRuntime rt = rt();
         Outcome outcome = rt.engine.cast(me(player), id, ballot);
         if (outcome instanceof Outcome.Refused(Reason reason)) {
-            vote(player, id, BookRouter.refusal(reason));
+            vote(player, id, BookRouter.refusal(reason), parent);
         } else {
-            NeedsPages.page(player, BookResult.ok(Text.get("book.vote.cast")));
+            parent.accept(player, BookResult.ok(Text.get("book.vote.cast")));
         }
     }
 
@@ -302,7 +309,11 @@ public final class MemberPages {
         faction(player, null);
     }
 
-    /** "My faction": a read only summary, with the few things a member may start from here. */
+    /**
+     * "My kingdom": everything about the kingdom, each in one place (book audit 2026-11-08, layout C). Every member
+     * sees the page; the buttons that change something show only to those with the power. Members, Ranks, Guests,
+     * Who's in charge, War and the Chronicle live here and nowhere else, so each has one Back.
+     */
     public static void faction(ServerPlayer player, String notice) {
         if (!member(player)) return;
         CharterRuntime rt = rt();
@@ -357,21 +368,24 @@ public final class MemberPages {
         if (names.size() > MEMBERS_SHOWN) {
             buttons.add(go(player, Text.get("book.faction.all_members", "n", names.size()), p -> members(p, 0)).icon(BookIcons.FACTION));
         }
+        buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.list(p, null)).icon(BookIcons.RANKS));
+        buttons.add(go(player, GuestPages.button(player), p -> GuestPages.list(p, null)).icon(BookIcons.GUESTS));
+        buttons.add(go(player, Text.get("book.faction.in_charge"), p -> whoDecides(p, null, MemberPages::faction)).icon(BookIcons.STAND));
         if (voter) {
-            buttons.add(go(player, Text.get("book.leader.decides"), p -> whoDecides(p, null)).icon(BookIcons.STAND));
             Office deciders = deciders(org);
             if (deciders != null && deciders.seats() > 0 && !deciders.full()
                     && rt.state.votes().stream().noneMatch(x -> x.open() && x.kind == Vote.Kind.ELECTION && deciders.id.equals(x.office))) {
                 buttons.add(go(player, Text.get("book.faction.elect"), p -> elect(p, deciders.id)).icon(BookIcons.VOTE));
             }
         }
-        if (LeaderPages.leads(player)) {
-            buttons.add(go(player, Text.get("book.button.leader"), p -> LeaderPages.desk(p, null)).icon(BookIcons.LEADER));
-        }
-        buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.list(p, null)).icon(BookIcons.RANKS));
-        buttons.add(go(player, GuestPages.button(player), p -> GuestPages.list(p, null)).icon(BookIcons.GUESTS));
+        buttons.add(go(player, Text.get("book.button.war"), p -> WarPages.page(p, null, MemberPages::faction)).icon(BookIcons.WAR));
+        buttons.add(go(player, Text.get("book.button.chronicle"), MemberPages::chronicle).icon(BookIcons.CHRONICLE));
         BookDialogs.show(player, BookDialogs.list(v.orgName(), lines(notice, body), buttons,
-                BookDialogs.back(player, p -> home(p, null))));
+                BookDialogs.back(player, p -> {
+                    // Back goes where the button was: Home, or More when Home had no room for it.
+                    if (layout(p).factionOnHome()) home(p, null);
+                    else MorePages.page(p, null);
+                })));
     }
 
     /** Every member's name, with the offices they hold. */
@@ -409,7 +423,7 @@ public final class MemberPages {
         if (outcome instanceof Outcome.Refused(Reason reason)) {
             faction(player, BookRouter.refusal(reason));
         } else if (outcome instanceof Outcome.VoteOpened(VoteId id)) {
-            vote(player, id, BookResult.ok(Text.get("book.faction.election_opened")));
+            vote(player, id, BookResult.ok(Text.get("book.faction.election_opened")), MemberPages::faction);
         } else {
             faction(player, null);
         }
@@ -424,6 +438,11 @@ public final class MemberPages {
      * have no vote on it; they can break away).
      */
     public static void whoDecides(ServerPlayer player, String notice) {
+        whoDecides(player, notice, MemberPages::faction);
+    }
+
+    /** Who decides ("Who's in charge" on My kingdom), opened from {@code parent}; Back returns there. */
+    public static void whoDecides(ServerPlayer player, String notice, BiConsumer<ServerPlayer, String> parent) {
         if (!member(player)) return;
         Standing.View v = view(player).orElseThrow();
         Office deciders = deciders(v.org());
@@ -435,11 +454,11 @@ public final class MemberPages {
             fixed.add(Text.get("book.decides.locked"));
             fixed.add(decidesLine(v.org(), deciders, names));
             BookDialogs.show(player, BookDialogs.list(Text.get("book.decides.title"), lines(notice, fixed), List.of(),
-                    BookDialogs.back(player, MemberPages::decidesParent)));
+                    BookDialogs.back(player, p -> parent.accept(p, null))));
             return;
         }
         if (deciders != null && deciders.seats() == 0) {
-            whoDecidesMembers(player, notice);
+            whoDecidesMembers(player, notice, parent);
             return;
         }
         List<String> body = new ArrayList<>();
@@ -448,29 +467,23 @@ public final class MemberPages {
             body.add(Text.get("book.decides.own"));
             body.add(Deciders.twoLords(rt().state, deciders) ? decidesLine(v.org(), deciders, holderNames(deciders))
                     : Text.get("book.decides.now", "now", choiceText(deciders.seats(), deciders.deciding())));
-            buttons.add(go(player, Text.get("book.decides.to_council_alone"), p -> councilSize(p, Office.Deciding.ALONE, null)));
-            buttons.add(go(player, Text.get("book.decides.to_council_together"), p -> councilSize(p, Office.Deciding.TOGETHER, null)));
+            buttons.add(go(player, Text.get("book.decides.to_council_alone"), p -> councilSize(p, Office.Deciding.ALONE, null, parent)));
+            buttons.add(go(player, Text.get("book.decides.to_council_together"), p -> councilSize(p, Office.Deciding.TOGETHER, null, parent)));
             if (deciders.seats() >= 2) {
-                buttons.add(go(player, Text.get("book.decides.to_lordship"), p -> changeForm(p, v.org(), deciders.id, 1, Office.Deciding.ALONE)));
+                buttons.add(go(player, Text.get("book.decides.to_lordship"), p -> changeForm(p, v.org(), deciders.id, 1, Office.Deciding.ALONE, parent)));
             }
-            buttons.add(go(player, Text.get("book.decides.to_commune"), p -> changeForm(p, v.org(), deciders.id, 0, Office.Deciding.ALONE)));
+            buttons.add(go(player, Text.get("book.decides.to_commune"), p -> changeForm(p, v.org(), deciders.id, 0, Office.Deciding.ALONE, parent)));
         } else {
             List<String> names = new ArrayList<>();
             if (deciders != null) for (Office.Seat seat : deciders.holders()) names.add(rt().describe.player(seat.player()));
             body.add(decidesLine(v.org(), deciders, names));
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.decides.title"), lines(notice, body), buttons,
-                BookDialogs.back(player, MemberPages::decidesParent)));
-    }
-
-    /** Back from Who decides: the Leader's Desk for a leader, My faction for anyone else. */
-    private static void decidesParent(ServerPlayer p) {
-        if (LeaderPages.leads(p)) LeaderPages.desk(p, null);
-        else faction(p, null);
+                BookDialogs.back(player, p -> parent.accept(p, null))));
     }
 
     /** How many seats, for a council the office makes itself: a short list rather than a button per form. */
-    private static void councilSize(ServerPlayer player, Office.Deciding how, String notice) {
+    private static void councilSize(ServerPlayer player, Office.Deciding how, String notice, BiConsumer<ServerPlayer, String> parent) {
         if (!member(player)) return;
         Standing.View v = view(player).orElseThrow();
         Office deciders = deciders(v.org());
@@ -479,21 +492,27 @@ public final class MemberPages {
         for (int n = 2; n <= 5; n++) {
             if (n == deciders.seats() && how == deciders.deciding()) continue;
             int seats = n;
-            buttons.add(go(player, Text.get("book.decides.seats", "n", n), p -> changeForm(p, v.org(), deciders.id, seats, how)));
+            buttons.add(go(player, Text.get("book.decides.seats", "n", n), p -> changeForm(p, v.org(), deciders.id, seats, how, parent)));
         }
         List<String> body = List.of(Text.get(how == Office.Deciding.TOGETHER ? "book.decides.size_together" : "book.decides.size_alone"));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.decides.title"), lines(notice, body), buttons,
-                BookDialogs.back(player, p -> whoDecides(p, null))));
+                BookDialogs.back(player, p -> whoDecides(p, null, parent))));
     }
 
     /** The office changes its own form: a lone Lord at once, a council by a majority of its seats. */
-    private static void changeForm(ServerPlayer player, OrgId org, OfficeId office, int seats, Office.Deciding how) {
+    private static void changeForm(ServerPlayer player, OrgId org, OfficeId office, int seats, Office.Deciding how,
+                                   BiConsumer<ServerPlayer, String> parent) {
         BookRouter.run(player, new SetSeats(org, office, seats, how),
-                line -> whoDecides(player, BookResult.of(line, Text.get("book.decides.changed"))));
+                line -> whoDecides(player, BookResult.of(line, Text.get("book.decides.changed")), parent));
     }
 
     /** A Commune only: its members vote on its form. */
     public static void whoDecidesMembers(ServerPlayer player, String notice) {
+        whoDecidesMembers(player, notice, MemberPages::faction);
+    }
+
+    /** A Commune only: its members vote on its form. Back returns to {@code parent}, where Who decides was opened. */
+    public static void whoDecidesMembers(ServerPlayer player, String notice, BiConsumer<ServerPlayer, String> parent) {
         if (!member(player)) return;
         Standing.View v = view(player).orElseThrow();
         Office deciders = deciders(v.org());
@@ -509,13 +528,13 @@ public final class MemberPages {
                     buttons.add(go(player, choiceText(n, how), p -> {
                         Outcome outcome = rt().engine.propose(me(p), new SetSeats(v.org(), deciders.id, n, how));
                         whoDecidesMembers(p, outcome instanceof Outcome.Refused(Reason reason) ? BookRouter.refusal(reason)
-                                : BookResult.ok(Text.get("book.decides.proposed")));
+                                : BookResult.ok(Text.get("book.decides.proposed")), parent);
                     }));
                 }
             }
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.decides.title"), lines(notice, body), buttons,
-                BookDialogs.back(player, p -> faction(p, null))));
+                BookDialogs.back(player, p -> parent.accept(p, null))));
     }
 
     /** Who decides, in one line: "Two Lords, either may act: Alice and Bob." or the usual line for any other form. */

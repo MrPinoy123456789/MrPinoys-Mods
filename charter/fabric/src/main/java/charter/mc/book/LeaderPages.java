@@ -34,8 +34,8 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * The Leader's Desk: every management command a lord or other officer needs, in pages of the book, for players who
- * cannot type {@code /charter invite}, {@code grant}, {@code vault withdraw} or {@code nexus move}. Names are picked from
+ * The Leader's Desk: the jobs a leader does to people and coin (requests, invitations, powers, the treasury,
+ * discipline and the Nexus), in pages of the book, for players who cannot type {@code /charter invite}, {@code grant}, {@code vault withdraw} or {@code nexus move}. Names are picked from
  * buttons (or a dropdown when there are many), numbers from presets or a slider; nothing is typed. Each page runs the
  * same action the command runs, so a rule lives in one place: the desk only decides what to show, and whether a power
  * is really held is decided by the engine on every press.
@@ -73,14 +73,20 @@ public final class LeaderPages {
         return BookDialogs.act(player, label, null, page);
     }
 
-    /** True for someone who holds an office, or may take members in: the players this desk is for. */
+    /**
+     * True for someone who holds an office, or may take members in: the players this desk is for. Managing ranks no
+     * longer counts: Ranks lives on My kingdom, so a rank manager with nothing else has nothing on the Desk.
+     */
     public static boolean leads(ServerPlayer player) {
         CharterRuntime rt = rt();
         Optional<Standing.View> view = Standing.of(rt.state, rt.engine, me(player), rt.clock.now());
         if (view.isEmpty()) return false;
         if (!view.get().yourOffices().isEmpty()) return true;
-        return holds(player, view.get().org(), Power.MANAGE_MEMBERS) || RankPages.manages(player);
+        return holds(player, view.get().org(), Power.MANAGE_MEMBERS);
     }
+
+    /** The most buttons the Desk ever holds: Requests, Invite, Give a power, Treasury, Discipline or Justice, the Nexus. */
+    public static final int DESK_MAX = 6;
 
     /** Whether the player holds the power now. Only decides what is shown: the engine decides what is allowed. */
     static boolean holds(ServerPlayer player, OrgId org, Power power) {
@@ -109,7 +115,6 @@ public final class LeaderPages {
             MemberPages.home(player, Text.get("book.leader.not_a_leader"));
             return;
         }
-        long now = rt.clock.now();
         boolean admit = holds(player, org, Power.MANAGE_MEMBERS);
         List<BookButton> buttons = new ArrayList<>();
         List<PlayerId> asking = askers(org);
@@ -122,7 +127,6 @@ public final class LeaderPages {
         }
         if (admit) buttons.add(go(player, Text.get("book.leader.invite"), p -> invite(p, null)).icon(BookIcons.JOIN));
         buttons.add(go(player, Text.get("book.leader.grant"), p -> grant(p, null)).icon(BookIcons.LEADER));
-        if (RankPages.manages(player)) buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.ranks(p, null)).icon(BookIcons.RANKS));
         if (Treasury.available(rt) && holds(player, org, Power.SPEND)) {
             buttons.add(go(player, Text.get("book.leader.treasury"), p -> treasury(p, null)).icon(BookIcons.treasury()));
         }
@@ -134,19 +138,9 @@ public final class LeaderPages {
         } else if (judges) {
             buttons.add(go(player, Text.get("book.leader.justice"), p -> JusticePages.home(p, null)).icon(BookIcons.JUSTICE));
         }
-        BookButton decides = null;
-        if (rt.engine.eligibleVoters(org, now).contains(me(player))) {
-            decides = go(player, Text.get("book.leader.decides"), p -> MemberPages.whoDecides(p, null)).icon(BookIcons.STAND);
-            buttons.add(decides);
-        }
-        if (holds(player, org, Power.DECLARE_WAR)) {
-            buttons.add(go(player, Text.get("book.war.title"), p -> WarPages.page(p, null)).icon(BookIcons.WAR));
-        }
         if (hasKeep(org) && holds(player, org, Power.PLACE_CORE)) {
             buttons.add(go(player, Text.get("book.leader.nexus"), p -> nexus(p, null)).icon(BookIcons.KEEP));
         }
-        // Fold rule: with every button a Lord can have, Who decides goes (it is on My faction too), so the desk never pages.
-        if (buttons.size() > BookScreen.MAX_BUTTONS && decides != null) buttons.remove(decides);
         BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.title"),
                 BookDialogs.withNotice(notice, List.of(BookDialogs.text(Text.get("book.leader.intro")))), buttons,
                 BookDialogs.back(player, p -> MemberPages.home(p, null))));
