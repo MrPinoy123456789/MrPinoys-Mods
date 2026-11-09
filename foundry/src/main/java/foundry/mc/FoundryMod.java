@@ -160,6 +160,10 @@ public final class FoundryMod implements ModInitializer {
         Bonuses.register();
         Parry.register();
         IncendiumSwap.register();
+        IncendiumRevival.register();
+        KillPowers.register();
+        NetherMobs.register();
+        CinderWarden.register();
         Hints.register();
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof net.minecraft.server.level.ServerPlayer player && blocked) ShieldBlocks.blocked(player, source);
@@ -175,7 +179,10 @@ public final class FoundryMod implements ModInitializer {
             Charging.poses(server);
             Parry.tick(server);
             ShieldBlocks.tick(server);
+            KillPowers.tick(server);
             IncendiumSwap.tick(server);
+            NetherMobs.tick(server);
+            CinderWarden.tick(server);
             Quickdraw.tick(server);
             AbilityBar.tick(server);
             Bolts.tick(server);
@@ -207,7 +214,11 @@ public final class FoundryMod implements ModInitializer {
             Charging.clear();
             Parry.clear();
             ShieldBlocks.clear();
+            KillPowers.clear();
             IncendiumSwap.clear();
+            IncendiumRevival.clear();
+            NetherMobs.clear();
+            CinderWarden.clear();
             Quickdraw.clear();
             AbilityBar.clear();
             Gate.clear();

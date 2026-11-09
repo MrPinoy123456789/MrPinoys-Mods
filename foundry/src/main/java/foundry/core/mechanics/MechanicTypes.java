@@ -132,11 +132,18 @@ public final class MechanicTypes {
         // Mikiri: for window ticks the next melee hit or projectile aimed at the player is cancelled and the item's
         // on_parry mechanics answer the attacker; a parry that lands gives back refund (0 to 1) of this recharge.
         action("parry", Param.integer("window", true, 1, 40), Param.decimal("refund", false, 0, 1));
+        // Heals the acting player (never anyone else) by amount health; two health is one heart.
+        action("heal", Param.decimal("amount", true, 0.5, 20));
+        // Costs the acting player amount health, straight off, and never below one health: the price of a blood power.
+        // Nothing can refuse it (no armour, no land rule), so the power it pays for is never free.
+        action("pay_health", Param.decimal("amount", true, 0.5, 10));
         condition("has_permission", Param.integer("level", true, 0, 4), Param.target());
         condition("is_sneaking", Param.bool("value"));
         condition("in_water", Param.bool("value"));
         // on foot: not riding anything and not in water (rain does not count)
         condition("on_foot", Param.bool("value"));
+        // the acting player's health is below fraction of their most (0.5 is half); value false asks for at or above it
+        condition("health_below", Param.decimal("fraction", true, 0.05, 1), Param.bool("value"));
     }
 
     private static void action(String name, Param... p) {

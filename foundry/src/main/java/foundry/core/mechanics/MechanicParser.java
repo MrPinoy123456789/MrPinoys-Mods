@@ -109,10 +109,10 @@ public final class MechanicParser {
                     : "See the condition list in the add-foundry-item skill."));
         }
         boolean strikes = trigger == Trigger.ON_HIT_ENTITY || trigger == Trigger.ON_BOLT_HIT || trigger == Trigger.ON_PARRY
-                || trigger == Trigger.ON_BLOCK;
+                || trigger == Trigger.ON_BLOCK || trigger == Trigger.ON_KILL;
         if ("hit".equals(step.params().get("target")) && !strikes) {
-            out.add(Problem.error(source, where, "target \"hit\" only works with an on_hit_entity, on_bolt_hit, on_parry or on_block trigger.",
-                    "Use target \"self\", or change the trigger to on_hit_entity, on_bolt_hit, on_parry or on_block."));
+            out.add(Problem.error(source, where, "target \"hit\" only works with an on_hit_entity, on_bolt_hit, on_parry, on_block or on_kill trigger.",
+                    "Use target \"self\", or change the trigger to on_hit_entity, on_bolt_hit, on_parry, on_block or on_kill."));
         }
         if (step.type().equals("chain") && trigger != Trigger.ON_HIT_ENTITY && trigger != Trigger.ON_BOLT_HIT) {
             out.add(Problem.error(source, where, "chain jumps from the entity struck, so it works only in on_hit_entity and on_bolt_hit.",
@@ -152,6 +152,10 @@ public final class MechanicParser {
         if (action && (step.type().equals("dash_strike") || step.type().equals("parry")) && trigger != Trigger.ON_USE) {
             out.add(Problem.error(source, where, step.type() + " only works on an on_use mechanic.",
                     "Move it to a right click (on_use) mechanic."));
+        }
+        if (action && (step.type().equals("heal") || step.type().equals("pay_health")) && step.params().containsKey("target")) {
+            out.add(Problem.error(source, where, step.type() + " is for the acting player only and takes no target.",
+                    "Remove the target."));
         }
         if (action && step.type().equals("launch_bolt") && trigger == Trigger.ON_BOLT_HIT) {
             out.add(Problem.error(source, where, "A bolt cannot launch another bolt.",

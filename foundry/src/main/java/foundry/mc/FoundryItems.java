@@ -55,7 +55,15 @@ final class FoundryItems {
                             java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK)))
                     .component(DataComponents.BREAK_SOUND, net.minecraft.sounds.SoundEvents.SHIELD_BREAK);
         }
-        if (def.worn() && WornItems.trinkets()) TrinketsHook.equippable(props, def.wornSlots());
+        // An armour base is real armour: vanilla's own numbers for that material and piece (points, toughness, slot, look,
+        // repair), as vanilla builds them; durability and enchantability from the definition still win below.
+        String[] armour = def.armorPiece();
+        if (armour != null) {
+            armour(props, armour[0], armour[1]);
+            if (def.durability() > 0) props.durability(def.durability());
+            if (def.enchantability() > 0) props.enchantable(def.enchantability());
+        }
+        if (!def.wornSlots().isEmpty() && WornItems.trinkets()) TrinketsHook.equippable(props, def.wornSlots());
         if (def.glider()) {
             // Wings are an elytra: the same glider and chest slot components, so the server lets a client glide with them.
             props.component(DataComponents.GLIDER, net.minecraft.util.Unit.INSTANCE);
@@ -82,6 +90,27 @@ final class FoundryItems {
         Item item = Registry.register(BuiltInRegistries.ITEM, id, new FoundryItem(props, base, model, def.id()));
         REGISTERED.put(def.id(), item);
         NAMES.put(def.id(), def.displayName());
+    }
+
+    /** Makes {@code props} vanilla armour of that material and piece (see ItemDef.armorPiece). */
+    private static void armour(Item.Properties props, String material, String piece) {
+        var m = switch (material) {
+            case "leather" -> net.minecraft.world.item.equipment.ArmorMaterials.LEATHER;
+            case "chainmail" -> net.minecraft.world.item.equipment.ArmorMaterials.CHAINMAIL;
+            case "copper" -> net.minecraft.world.item.equipment.ArmorMaterials.COPPER;
+            case "iron" -> net.minecraft.world.item.equipment.ArmorMaterials.IRON;
+            case "golden" -> net.minecraft.world.item.equipment.ArmorMaterials.GOLD;
+            case "diamond" -> net.minecraft.world.item.equipment.ArmorMaterials.DIAMOND;
+            default -> net.minecraft.world.item.equipment.ArmorMaterials.NETHERITE;
+        };
+        var type = switch (piece) {
+            case "helmet" -> net.minecraft.world.item.equipment.ArmorType.HELMET;
+            case "chestplate" -> net.minecraft.world.item.equipment.ArmorType.CHESTPLATE;
+            case "leggings" -> net.minecraft.world.item.equipment.ArmorType.LEGGINGS;
+            default -> net.minecraft.world.item.equipment.ArmorType.BOOTS;
+        };
+        props.humanoidArmor(m, type);
+        if (material.equals("netherite")) props.fireResistant();
     }
 
     /**

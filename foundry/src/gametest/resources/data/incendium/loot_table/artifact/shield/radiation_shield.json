@@ -1,0 +1,27 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:shield",
+          "modifier": [
+            {
+              "type": "minecraft:set_custom_data",
+              "tag": "{incendium:{item:'radiation_shield'}}"
+            },
+            {
+              "type": "minecraft:set_name",
+              "entity": "this",
+              "name": {
+                "text": "Radiation Shield",
+                "italic": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

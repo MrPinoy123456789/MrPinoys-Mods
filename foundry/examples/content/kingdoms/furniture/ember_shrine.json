@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:ember_shrine",
+  "placed_by": "kingdoms:ember_shrine",
+  "display": {
+    "block": "minecraft:respawn_anchor"
+  },
+  "scale": 1.0,
+  "solid": true,
+  "hardness": 50.0
+}

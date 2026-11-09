@@ -3,29 +3,36 @@ package foundry.core;
 import java.util.Map;
 
 /**
- * Which Incendium items become which of ours (the nether arsenal, 2026-11-07). Incendium marks its items with
- * {@code custom_data} {@code {incendium:{item:'<name>'}}}; a stack whose name is listed here turns into our item the
- * next time its holder's own inventory changes, or when they join. Items not listed are left alone. Pure, so it can
- * be tested; the Minecraft side is foundry.mc.IncendiumSwap.
+ * Which of our first nether arsenal items (2026-11-07) go back to being the Incendium original. The owner chose on
+ * 2026-11-08 that Incendium's items stay exactly as Incendium makes them, with their powers rebuilt to run without its
+ * clocks (foundry.mc.incendium). The first batch had already turned some players' Incendium items into ours; each of
+ * those is given back as the original, rolled fresh from the original's own loot table, the next time its holder's
+ * inventory changes or they join.
+ *
+ * <p>The Sunburst Arbalest came from either Sentry's Wrath or Holy Wrath and the stack does not say which. Only
+ * Sentry's Wrath was held when the first batch shipped (the 2026-11-07 player scan), so it goes back to that.
+ * Pure, so it can be tested; the Minecraft side is foundry.mc.IncendiumSwap.
  */
 public final class NetherSwap {
     private NetherSwap() {}
 
-    /** Incendium item name to our item id. */
-    public static final Map<String, Ident> TABLE = Map.of(
-            "radiation_shield", Ident.parse("kingdoms:blight_ward"),
-            "necrotic_shield", Ident.parse("kingdoms:grave_ward"),
-            "prismatic_shield", Ident.parse("kingdoms:glimmer_ward"),
-            "trailblazer", Ident.parse("kingdoms:emberfall_bow"),
-            "firestorm", Ident.parse("kingdoms:stormlatch"),
-            "chilling_blade", Ident.parse("kingdoms:rimeedge"),
-            "warping_witherblade", Ident.parse("kingdoms:gravewarden"),
-            "sentrys_wrath", Ident.parse("kingdoms:sunburst_arbalest"),
-            "holy_wrath", Ident.parse("kingdoms:sunburst_arbalest"));
+    /** One original: the name Incendium stamps in {@code custom_data.incendium.item}, and the loot table that makes it. */
+    public record Original(String name, String lootTable) {}
 
-    /** Our item for an Incendium item name, or null when it has none (or the name is empty). */
-    public static Ident target(String incendiumName) {
-        if (incendiumName == null || incendiumName.isEmpty()) return null;
-        return TABLE.get(incendiumName);
+    /** Our first batch item id to the Incendium original it came from. */
+    public static final Map<String, Original> TABLE = Map.ofEntries(
+            Map.entry("kingdoms:blight_ward", new Original("radiation_shield", "incendium:artifact/shield/radiation_shield")),
+            Map.entry("kingdoms:grave_ward", new Original("necrotic_shield", "incendium:artifact/shield/necrotic_shield")),
+            Map.entry("kingdoms:glimmer_ward", new Original("prismatic_shield", "incendium:artifact/shield/prismatic_shield")),
+            Map.entry("kingdoms:emberfall_bow", new Original("trailblazer", "incendium:artifact/weapon/trailblazer")),
+            Map.entry("kingdoms:stormlatch", new Original("firestorm", "incendium:artifact/weapon/firestorm")),
+            Map.entry("kingdoms:rimeedge", new Original("chilling_blade", "incendium:artifact/weapon/chilling_blade")),
+            Map.entry("kingdoms:gravewarden", new Original("warping_witherblade", "incendium:artifact/patron/warping_witherblade")),
+            Map.entry("kingdoms:sunburst_arbalest", new Original("sentrys_wrath", "incendium:artifact/weapon/sentrys_wrath")));
+
+    /** The original for one of our item ids, or null when it is not a first batch nether item. */
+    public static Original original(String ourId) {
+        if (ourId == null || ourId.isEmpty()) return null;
+        return TABLE.get(ourId);
     }
 }

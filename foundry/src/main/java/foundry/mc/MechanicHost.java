@@ -201,6 +201,8 @@ public final class MechanicHost implements MechanicRunner.Host {
             // in water or out in the rain: the Merfolk's weapon is stronger wet
             case "in_water" -> player.isInWaterOrRain() == Boolean.parseBoolean(condition.param("value", "true"));
             case "on_foot" -> Quickdraw.onFoot(player) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "health_below" -> (player.getHealth() < condition.decimalParam("fraction", 0.5) * player.getMaxHealth())
+                    == Boolean.parseBoolean(condition.param("value", "true"));
             default -> false;
         };
     }
@@ -361,6 +363,14 @@ public final class MechanicHost implements MechanicRunner.Host {
                 ignite(who, action.intParam("seconds", 3));
             }
             case "chain" -> chain(level, action);
+            case "heal" -> {
+                if (player.isAlive()) player.heal((float) action.decimalParam("amount", 2));
+            }
+            case "pay_health" -> {
+                // straight off the health bar, never below one: nothing to refuse, nothing that could kill
+                float left = Math.max(1f, player.getHealth() - (float) action.decimalParam("amount", 2));
+                if (player.isAlive() && left < player.getHealth()) player.setHealth(left);
+            }
             case "launch_bolt" -> Bolts.launch(player, contentId, action);
             case "dash_strike" -> Quickdraw.strike(player, action, charge);
             case "parry" -> {

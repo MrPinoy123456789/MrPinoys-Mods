@@ -1,6 +1,7 @@
 # The Cinder Warden: boss design (2026-11-07)
 
-Design only. Nothing here is built. It replaces Incendium's Hovering Inferno, which can no longer be summoned with
+Built on 2026-11-08 on `feature/nether-mobs` (see "Nether mobs and the Cinder Warden" in docs/KINGDOM_SERVER.md for
+what shipped and how it differs: no Ward Break attack yet, no Ember Wings, no Valor). It replaces Incendium's Hovering Inferno, which can no longer be summoned with
 Incendium's scripts off (its nether star check ran on a clock). Our own boss: own name, look, attacks and loot, no
 copy of Incendium's spells, art or song. Background: `docs/2026-11-07-incendium-rebuild-study.md` (on
 `feature/incendium-rebuild-study`), and the first batch of items in `docs/KINGDOM_SERVER.md` (Nether arsenal).
@@ -82,8 +83,9 @@ Damage numbers are set against the race weapons and the arsenal: a group with ti
 ## Loot (ours only)
 
 - Each fighter who dealt damage and was in the arena at the end gets one roll, put straight into their inventory (no
-  ground drop to fight over): Emberfall Bow, Stormlatch, Blight, Grave or Glimmer Ward, Sunburst Arbalest. Weights
-  favour the Wards and the Sunburst; the Emberfall Bow and Stormlatch are the rare ones.
+  ground drop to fight over): Emberfall Bow, Stormlatch, Blight, Grave or Glimmer Ward, Sunburst Arbalest, and (added
+  2026-11-08) Gravewarden. Weights favour the Wards and the Sunburst; the Emberfall Bow, Stormlatch and Gravewarden are
+  the rare ones.
 - A small chance of **Ember Wings** (an elytra variant with a little armour, static attributes, no script), only if the
   owner wants it.
 - Some Valor for each fighter, through Charter's existing Valor award, if the owner wants the boss tied to Valor.

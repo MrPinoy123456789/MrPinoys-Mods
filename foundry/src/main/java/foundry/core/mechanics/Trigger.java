@@ -22,7 +22,12 @@ public enum Trigger {
      */
     ON_BLOCK("on_block"),
     /** Once a second while the item is worn in a worn slot (see worn_slots); it carries no hit and no cooldown of its own. */
-    WHILE_WORN("while_worn");
+    WHILE_WORN("while_worn"),
+    /**
+     * The wielder killed something with this item in the main hand (a blow, or a power of the item). It runs at the end
+     * of that tick; {@code target "hit"} is the one slain, good for a sound or particles where it fell.
+     */
+    ON_KILL("on_kill");
 
     public final String id;
 

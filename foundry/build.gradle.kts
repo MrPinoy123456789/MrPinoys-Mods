@@ -46,6 +46,18 @@ loom.runs.named("gameTest") {
     property("foundry.content", file("examples/content").absolutePath)
     property("foundry.assets", file("examples/assets").absolutePath)
 }
+// Optional: run the gametests against the real Incendium (a data only mod), for IncendiumRealGameTest.
+// -PincendiumTestJar=<path to Incendium_26.3_*.jar>. The small stand ins under data/incendium are left out then, so
+// they do not shadow Incendium's own functions and tables.
+providers.gradleProperty("incendiumTestJar").orNull?.let { jar ->
+    loom.runs.named("gameTest") {
+        property("fabric.addMods", file(jar).absolutePath)
+        property("foundry.incendiumReal", "true")
+    }
+    tasks.named<ProcessResources>("processGametestResources") {
+        exclude("data/incendium/**")
+    }
+}
 // Pure JDK tests: foundry.core has no Minecraft imports, so these run without a server.
 tasks.register<JavaExec>("coreTest") {
     dependsOn(tasks.testClasses)

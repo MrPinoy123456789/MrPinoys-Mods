@@ -1,4 +1,7 @@
-"""Writes the nether arsenal item files (2026-11-07) into foundry/examples.
+"""Writes the nether arsenal item files (first batch 2026-11-07) into foundry/examples.
+
+These items are retired: since 2026-11-08 the Incendium originals are kept and their powers
+rebuilt (foundry.mc.incendium). The files stay so stacks still in chests load and go back to the original.
 
 Usage, from the repo root: python foundry/tools/gen_nether_items.py .
 """

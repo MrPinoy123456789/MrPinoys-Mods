@@ -1,0 +1,27 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond_sword",
+          "modifier": [
+            {
+              "type": "minecraft:set_custom_data",
+              "tag": "{incendium:{item:'chilling_blade'}}"
+            },
+            {
+              "type": "minecraft:set_name",
+              "entity": "this",
+              "name": {
+                "text": "Chilling Blade",
+                "italic": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bow",
+          "modifier": [
+            {
+              "type": "minecraft:set_custom_data",
+              "tag": "{incendium:{item:'trailblazer'}}"
+            },
+            {
+              "type": "minecraft:set_name",
+              "entity": "this",
+              "name": {
+                "text": "Trailblazer",
+                "italic": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -47,6 +47,9 @@ public final class CoreSuite {
         impact();
         netherMechanics();
         netherItems();
+        secondBatch();
+        netherMobs();
+        wardenPlan();
         hints();
         primer();
         System.out.println("CoreSuite OK, " + checks + " checks");
@@ -1283,8 +1286,9 @@ public final class CoreSuite {
     }
 
     /**
-     * The nether arsenal content (2026-11-07): every item parses with the example content, stays below the race weapon
-     * yardstick, and never sets a block alight (no action in it can: ignite only burns living things).
+     * The retired first nether arsenal (2026-11-07): every item still parses, so stacks left in chests load, and each
+     * goes back to the Incendium original it came from (the owner chose the originals on 2026-11-08). The race weapon
+     * yardstick no longer applies to nether items: the originals keep Incendium's own numbers.
      */
     private static void netherItems() {
         Path assets = Path.of("examples/assets");
@@ -1295,28 +1299,120 @@ public final class CoreSuite {
                 return null;
             }
         });
-        String[] ids = {"blight_ward", "grave_ward", "glimmer_ward", "emberfall_bow", "stormlatch", "sunburst_arbalest", "rimeedge", "gravewarden"};
-        for (String id : ids) {
-            var def = set.items().get(Ident.parse("kingdoms:" + id));
-            check(def != null, "kingdoms:" + id + " loads: " + set.problems().stream().filter(p -> p.content().contains(id)).toList());
-            check(def.requirePermission() == null || def.requirePermission().isEmpty(), id + " is open to every race");
-            if (def.hasMeleeStats()) {
-                check(def.attackDamage() * def.attackSpeed() <= 12.8 + 1e-9, id + " stays at or under the netherite race yardstick");
-            }
-            for (var m : def.mechanics()) {
-                for (var a : m.actions()) {
-                    check(!a.type().equals("give_item"), id + " gives nothing");
-                    if (a.type().equals("damage")) check(a.decimalParam("amount", 0) <= 9, id + " hits for 9 at most in one step");
-                }
-            }
+        for (var e : foundry.core.NetherSwap.TABLE.entrySet()) {
+            check(set.items().containsKey(Ident.parse(e.getKey())), e.getKey() + " still loads, so a stack in a chest is not lost");
+            check(e.getValue().lootTable().startsWith("incendium:artifact/") && e.getValue().lootTable().endsWith("/" + e.getValue().name()),
+                    e.getKey() + " goes back through the original's own loot table: " + e.getValue());
         }
-            for (var e : foundry.core.NetherSwap.TABLE.entrySet()) {
-            check(set.items().containsKey(e.getValue()), "the Incendium " + e.getKey() + " swaps to an item that exists: " + e.getValue());
+        check(foundry.core.NetherSwap.TABLE.size() == 8, "the eight first batch items go back: " + foundry.core.NetherSwap.TABLE.size());
+        check(foundry.core.NetherSwap.original("kingdoms:sunburst_arbalest").name().equals("sentrys_wrath"),
+                "the Sunburst goes back to Sentry's Wrath, the only one held when it shipped");
+        check(foundry.core.NetherSwap.original("kingdoms:azrak_pick_3") == null && foundry.core.NetherSwap.original(null) == null
+                && foundry.core.NetherSwap.original("") == null, "anything else is left alone");
+        for (String gone : new String[] {"bloodthorn_knife", "martyrs_cleaver", "forgeburst_axe", "last_stand_helm"}) {
+            check(!set.items().containsKey(Ident.parse("kingdoms:" + gone)), gone + " never shipped and is gone");
         }
-        check(foundry.core.NetherSwap.target("daybreaker") == null, "Daybreaker is left alone");
-        check(foundry.core.NetherSwap.target("") == null && foundry.core.NetherSwap.target(null) == null, "no name, no swap");
-        check(foundry.core.NetherSwap.TABLE.size() == 9, "nine Incendium items have a version in the first batch");
-}
+    }
+
+    /** Foundry pieces added 2026-11-08 (on_kill, heal, pay_health, health_below, armour bases), kept for content to use. */
+    private static void secondBatch() {
+        String heal = "{\"type\":\"heal\",\"amount\":6}";
+        var kill = ItemParser.parse("k.json", withMechanics(mech("on_kill", ",\"cooldown_ticks\":60", heal
+                + ",{\"type\":\"play_sound\",\"sound\":\"minecraft:entity.warden.heartbeat\",\"target\":\"hit\"}")));
+        check(kill.def() != null, "on_kill may heal and sound where the slain fell: " + kill.problems());
+        check(kill.def().mechanics().get(0).trigger() == foundry.core.mechanics.Trigger.ON_KILL, "on_kill is a trigger");
+        check(hasError(withMechanics(mech("on_hit_entity", "", "{\"type\":\"heal\",\"amount\":6,\"target\":\"hit\"}")),
+                "acting player only"), "heal never reaches anyone but the wielder");
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"heal\",\"amount\":40}")), "between"), "heal is 10 hearts at most");
+        check(hasError(withMechanics(mech("on_kill", "", "{\"type\":\"chain\",\"jumps\":2,\"amount\":3}")), "chain jumps"),
+                "chain needs a living target, not the slain");
+        check(ItemParser.parse("p.json", withMechanics(mech("on_hit_entity", ",\"conditions\":[{\"type\":\"health_below\",\"fraction\":0.5,"
+                + "\"value\":false}]", "{\"type\":\"pay_health\",\"amount\":2}"))).def() != null, "a blood price above half health parses");
+        check(hasError(withMechanics(mech("on_hit_entity", "", "{\"type\":\"pay_health\",\"amount\":20}")), "between"),
+                "a blood price is 5 hearts at most");
+        check(hasError(withMechanics(mech("on_use", ",\"conditions\":[{\"type\":\"health_below\",\"fraction\":0}]", heal)), "between"),
+                "health_below needs a real fraction");
+        String worn = mech("while_worn", "", "{\"type\":\"apply_effect\",\"effect\":\"minecraft:speed\",\"duration\":40}");
+        check(hasError(withMechanics(worn), "needs worn_slots"), "while_worn on a plain base still needs a worn slot");
+        var helm = ItemParser.parse("h.json", withMechanics(worn).replaceFirst("\"base_item\": \"[a-z:_]+\"",
+                "\"base_item\": \"minecraft:iron_helmet\""));
+        check(helm.def() != null && helm.def().worn(), "while_worn on an armour base needs no worn slot: " + helm.problems());
+        check(java.util.Arrays.equals(foundry.core.ItemDef.armorPiece(Ident.parse("minecraft:golden_boots")), new String[] {"golden", "boots"})
+                && java.util.Arrays.equals(foundry.core.ItemDef.armorPiece(Ident.parse("minecraft:chainmail_leggings")),
+                        new String[] {"chainmail", "leggings"}), "armour bases name their material and piece");
+        for (String not : new String[] {"minecraft:shield", "minecraft:turtle_helmet", "kingdoms:netherite_helmet", "minecraft:diamond_sword",
+                "minecraft:elytra"}) {
+            check(foundry.core.ItemDef.armorPiece(Ident.parse(not)) == null, not + " is not an armour base");
+        }
+    }
+
+    /** Our nether mobs: which mob becomes what, from its type and an Incendium structure tag or the biome. */
+    private static void netherMobs() {
+        var R = foundry.core.NetherMobRules.class;
+        java.util.Set<String> none = java.util.Set.of();
+        var keeper = foundry.core.NetherMobRules.match("minecraft:blaze", java.util.Set.of("in.sentry"), null, false);
+        check(keeper != null && keeper.name().equals("Flue Keeper") && keeper.kind() == foundry.core.NetherMobRules.Kind.FLUE_KEEPER,
+                "a pipeline blaze is a Flue Keeper");
+        check(foundry.core.NetherMobRules.match("minecraft:blaze", java.util.Set.of("in.sentry", foundry.core.NetherMobRules.STAMPED),
+                null, false) == null, "a stamped mob is never matched again");
+        var spark = foundry.core.NetherMobRules.match("minecraft:blaze", none, foundry.core.NetherMobRules.INFERNAL_DUNES, false);
+        check(spark != null && spark.name().equals("Sandspark") && spark.scale() == 0.7, "a dune blaze is a small Sandspark");
+        check(foundry.core.NetherMobRules.match("minecraft:blaze", none, foundry.core.NetherMobRules.INFERNAL_DUNES, true) == null,
+                "a fortress blaze in the dunes is left alone");
+        check(foundry.core.NetherMobRules.match("minecraft:blaze", none, "minecraft:nether_wastes", false) == null,
+                "a blaze anywhere else is left alone");
+        var cube = foundry.core.NetherMobRules.match("minecraft:magma_cube", none, foundry.core.NetherMobRules.TOXIC_HEAP, false);
+        check(cube != null && cube.kind() == foundry.core.NetherMobRules.Kind.SLUDGE_CONVERT, "a Toxic Heap magma cube becomes a Sludger");
+        check(foundry.core.NetherMobRules.match("minecraft:slime", none, foundry.core.NetherMobRules.TOXIC_HEAP, false).kind()
+                == foundry.core.NetherMobRules.Kind.SLUDGER, "a slime split in the heap is a Sludger too");
+        check(foundry.core.NetherMobRules.match("minecraft:zombie", java.util.Set.of("in.sentry"), null, false) == null,
+                "an unlisted type is never matched");
+        check(foundry.core.NetherMobRules.match("minecraft:pillager", java.util.Set.of("in.sanctum_guardian"), null, false).name()
+                .equals("Vault Keeper"), "the sanctum guardian is a Vault Keeper");
+        check(foundry.core.NetherMobRules.match("minecraft:piglin_brute", java.util.Set.of("blacksmith"), null, false).health() == 50,
+                "the castle blacksmith keeps its 50 health");
+        check(foundry.core.NetherMobRules.roomForSludger(23, 24) && !foundry.core.NetherMobRules.roomForSludger(24, 24),
+                "the Sludger cap is a plain count");
+        java.util.Set<String> incendiumNames = java.util.Set.of("Pipeline Sentry", "Desert Blaze", "Toxic Slime", "Sanctum Guardian",
+                "Torte", "Radiation Director", "Reactor Worker", "Reactor Sentry", "Piglin Archer", "Piglin Knight");
+        for (var r : foundry.core.NetherMobRules.RULES) {
+            check(!incendiumNames.contains(r.name()), r.name() + " is our own name");
+            check(r.name().length() <= 20 && !r.name().contains("\u2014"), r.name() + " is short");
+            for (var d : r.drops()) check(d.chance() > 0 && d.chance() <= 0.5, r.name() + " drops are rare or even odds at most");
+            check(r.health() <= 50, r.name() + " is no tank");
+        }
+        check(R != null, "rules class loads");
+    }
+
+    /** The Cinder Warden's plan: refusals, health, phases, pace and loot. */
+    private static void wardenPlan() {
+        var P = foundry.core.WardenPlan.class;
+        check(foundry.core.WardenPlan.refusal(false, false, false, 0) == foundry.core.WardenPlan.Refusal.NOT_NETHER, "Nether only");
+        check(foundry.core.WardenPlan.refusal(true, true, false, 0) == foundry.core.WardenPlan.Refusal.RUNNING, "one fight at a time");
+        check(foundry.core.WardenPlan.refusal(true, false, true, 0) == foundry.core.WardenPlan.Refusal.KINGDOM_LAND, "never on kingdom land");
+        check(foundry.core.WardenPlan.refusal(true, false, false, 5) == foundry.core.WardenPlan.Refusal.COOLING, "a shrine cools down");
+        check(foundry.core.WardenPlan.refusal(true, false, false, 0) == null, "otherwise it starts");
+        check(foundry.core.WardenPlan.maxHealth(1) == 400 && foundry.core.WardenPlan.maxHealth(3) == 600
+                && foundry.core.WardenPlan.maxHealth(9) == 700 && foundry.core.WardenPlan.maxHealth(0) == 400, "health scales and caps");
+        check(foundry.core.WardenPlan.phase(1) == 1 && foundry.core.WardenPlan.phase(0.5) == 2 && foundry.core.WardenPlan.phase(0.2) == 3,
+                "three phases");
+        check(foundry.core.WardenPlan.interval(1) > foundry.core.WardenPlan.interval(2)
+                && foundry.core.WardenPlan.interval(2) > foundry.core.WardenPlan.interval(3), "it speeds up");
+        check(!foundry.core.WardenPlan.attacks(1).contains(foundry.core.WardenPlan.Attack.KINDLING_CALL), "no helpers in phase 1");
+        var random = new java.util.Random(7);
+        var last = foundry.core.WardenPlan.Attack.EMBER_VOLLEY;
+        for (int i = 0; i < 50; i++) {
+            var a = foundry.core.WardenPlan.next(2, last, random);
+            check(a != last, "never the same attack twice in a row");
+            check(a.telegraph >= 20, a + " always gives a second of warning");
+            last = a;
+        }
+        check(foundry.core.WardenPlan.LOOT_TABLE.equals("incendium:hovering_inferno"),
+                "the Warden gives what Incendium's Hovering Inferno gave");
+        check(foundry.core.WardenPlan.inArena(0, 64, 0, 19, 64, 0) && !foundry.core.WardenPlan.inArena(0, 64, 0, 21, 64, 0)
+                && !foundry.core.WardenPlan.inArena(0, 64, 0, 0, 50, 0), "the arena is a 20 block circle");
+        check(P != null, "plan class loads");
+    }
 
     private static void iaijutsu() {
         String dash = "{\"type\":\"dash_strike\",\"range\":8,\"min_range\":3,\"amount\":6,\"min_damage\":0.5}";
