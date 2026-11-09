@@ -55,6 +55,9 @@ SWORD_TAGS = ["minecraft:swords", "minecraft:enchantable/melee_weapon", "minecra
               "excellentenchants:swords_axes"]
 MACE_TAGS = ["minecraft:enchantable/mace", "minecraft:enchantable/weapon", "minecraft:enchantable/fire_aspect",
              "minecraft:enchantable/durability"]
+# The same without durability, for a mace that never wears out (no weapon component, so a hit costs it nothing): Unbreaking
+# and Mending would do nothing on it, so they are not offered (nor Vanishing, which rides the same tag)
+UNWORN_MACE_TAGS = [t for t in MACE_TAGS if t != "minecraft:enchantable/durability"]
 
 
 def only_hurt(a):
@@ -241,7 +244,7 @@ def tidebreaker():
     crashed = [{"type": "crashed", "value": True}]
     return dict(
         key="tidebreaker", name="Tidebreaker", base="minecraft:iron_sword", rarity="rare", durability=500,
-        damage=6, speed=0.6, enchantable=(15, MACE_TAGS), race=("azurius", "Merfolk of Azurius"),
+        damage=6, speed=0.6, enchantable=(15, UNWORN_MACE_TAGS), race=("azurius", "Merfolk of Azurius"),
         lore=["Swim hard, then strike: the blow carries the sea with it.",
               "The further you swam in the last 2s, the harder. Up to 30 more.",
               "Still counts for a second after you leave the water.",
@@ -367,7 +370,7 @@ def quake_maul():
     stone = "#6B6B73"
     return dict(
         key="quake_maul", name="Quake Maul", base="minecraft:iron_sword", rarity="rare", durability=500,
-        damage=10, speed=0.9, enchantable=(15, MACE_TAGS), race=("azrak", "Dwarves of Azrak"),
+        damage=10, speed=0.9, enchantable=(15, UNWORN_MACE_TAGS), race=("azrak", "Dwarves of Azrak"),
         lore=["Hold right click 1s and let go: Slam. You stand still to wind up.",
               "A quake runs 10 blocks along the ground: 7 damage, and up they go.",
               "Flyers over it drift down and lose a wing charge.",

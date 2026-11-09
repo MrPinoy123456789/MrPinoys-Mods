@@ -3,6 +3,7 @@ package foundry.mc;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import foundry.core.ChargeMeter;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -35,6 +36,8 @@ public final class Charging {
         CASTS.remove(player);
         SHOWN.remove(player);
         LAST_PRESS.remove(player);
+        METER.remove(player);
+        READY_UNTIL.remove(player);
     }
 
     static void clear() {
@@ -42,6 +45,8 @@ public final class Charging {
         CASTS.clear();
         SHOWN.clear();
         LAST_PRESS.clear();
+        METER.clear();
+        READY_UNTIL.clear();
     }
 
     /**
@@ -131,8 +136,16 @@ public final class Charging {
             ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
             if (player == null || !player.isAlive()) continue;
             if (player.getItemInHand(cast.hand()).getItem() instanceof FoundryItem item && item.contentId().equals(cast.contentId())) {
+                // "Ready" goes first: a line the mechanic sends takes the bar, the ability line waits a moment (READY_UNTIL)
+                var m = mechanic(cast.contentId(), cast.index());
+                if (m != null && m.minChargeTicks() <= 0) {
+                    send(player, ChargeMeter.line(m.name(), m.chargeTicks(), m.chargeTicks()), true);
+                    READY_UNTIL.put(player.getUUID(), now + READY_TICKS);
+                }
+                METER.remove(player.getUUID());
                 item.fireCast(player, cast.index());
             } else {
+                METER.remove(player.getUUID());
                 player.sendSystemMessage(net.minecraft.network.chat.Component.literal("The spell fizzled"), true);
             }
         }
@@ -157,6 +170,8 @@ public final class Charging {
                     || !(player.getUseItem().getItem() instanceof FoundryItem item) || !item.contentId().equals(h.contentId())) {
                 if (player != null && player.isUsingItem() && now - h.startTick() > STUCK_TICKS) player.stopUsingItem();
                 holds.remove();
+                if (player != null) clearMeter(player);
+                else METER.remove(e.getKey());
                 continue;
             }
             meter(player, h.contentId(), h.index(), now - h.startTick());
@@ -165,8 +180,56 @@ public final class Charging {
             ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
             Cast c = e.getValue();
             var m = mechanic(c.contentId(), c.index());
-            if (player != null && m != null) meter(player, c.contentId(), c.index(), m.chargeTicks() - (c.fireTick() - now));
+            if (player == null || m == null) continue;
+            // the item left the hand: the meter goes now, the cast fizzles when it is due unless the item is back
+            if (!(player.getItemInHand(c.hand()).getItem() instanceof FoundryItem item) || !item.contentId().equals(c.contentId())) {
+                clearMeter(player);
+                continue;
+            }
+            meter(player, c.contentId(), c.index(), m.chargeTicks() - (c.fireTick() - now));
         }
+        METER.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+        READY_UNTIL.values().removeIf(until -> now >= until);
+    }
+
+    /** How long a fired Bedrock cast's "Ready" keeps the bar before the ability line may take it back. */
+    static final int READY_TICKS = 20;
+    private static final Map<UUID, Long> READY_UNTIL = new HashMap<>();
+
+    /** True while a fired cast's "Ready" is on this player's bar, so the ability line waits (AbilityBar.render). */
+    public static boolean readyShowing(UUID player, long now) {
+        Long until = READY_UNTIL.get(player);
+        return until != null && now < until;
+    }
+
+    /**
+     * The line each player's charge meter last sent, and when, for any charged mechanic without an early release: the
+     * line is sent when it changes and again every {@link #METER_REFRESH} ticks, so it does not fade mid charge.
+     */
+    private record Sent(String text, long at) {}
+
+    private static final Map<UUID, Sent> METER = new HashMap<>();
+    static final int METER_REFRESH = 20;
+
+    /** Shows the meter at once for a charge that has just started (a hold or a Bedrock cast). */
+    static void startMeter(ServerPlayer player, String contentId, int index) {
+        meter(player, contentId, index, 0);
+    }
+
+    /** Takes the meter off the action bar, if this player's last line there was one. */
+    static void clearMeter(ServerPlayer player) {
+        if (METER.remove(player.getUUID()) != null) send(player, " ", false);
+    }
+
+    private static void send(ServerPlayer player, String text, boolean ready) {
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(text)
+                .withStyle(ready ? net.minecraft.ChatFormatting.GOLD : net.minecraft.ChatFormatting.YELLOW), true);
+    }
+
+    /** The meter line this player was last sent, or null when none is showing (for tests). */
+    public static String meterShown(UUID player) {
+        Sent s = METER.get(player);
+        return s == null ? null : s.text();
     }
 
     private static foundry.core.mechanics.MechanicDef mechanic(String contentId, int index) {
@@ -177,7 +240,16 @@ public final class Charging {
 
     private static void meter(ServerPlayer player, String contentId, int index, long held) {
         var m = mechanic(contentId, index);
-        if (m == null || m.minChargeTicks() <= 0) return;
+        if (m == null) return;
+        if (m.minChargeTicks() <= 0) {
+            long now = player.level().getServer().getTickCount();
+            String text = ChargeMeter.line(m.name(), held, m.chargeTicks());
+            Sent last = METER.get(player.getUUID());
+            if (last != null && last.text().equals(text) && now - last.at() < METER_REFRESH) return;
+            METER.put(player.getUUID(), new Sent(text, now));
+            send(player, text, ChargeMeter.ready(held, m.chargeTicks()));
+            return;
+        }
         boolean ready = held >= m.releaseTicks();
         double charge = ready ? m.chargeOf(held) : 0;
         var colour = !ready ? net.minecraft.ChatFormatting.GRAY

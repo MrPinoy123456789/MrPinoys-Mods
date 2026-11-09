@@ -1673,6 +1673,13 @@ public final class CoreSuite {
         check(foundry.core.Iai.damage(0, 6, 0.5) == 3 && foundry.core.Iai.damage(1, 6, 0.5) == 6 && foundry.core.Iai.damage(2, 6, 0.5) == 6,
                 "the shortest hold cuts for half, a full one for the whole amount, never more");
         check(foundry.core.Iai.meter(0.5, 10).equals("▮".repeat(5) + "▯".repeat(5)), "the meter fills with the charge");
+        check(foundry.core.ChargeMeter.line("Load", 0, 25).equals("Load □□□□□"), "an empty charge meter is all empty cells");
+        check(foundry.core.ChargeMeter.line("Slam", 10, 20).equals("Slam ■■□□□"), "half a charge fills half the cells, rounded down");
+        check(foundry.core.ChargeMeter.line("Load", 24, 25).equals("Load ■■■■□"), "the bar is full only when the charge is");
+        check(foundry.core.ChargeMeter.line("Load", 25, 25).equals("Load Ready"), "a full charge says Ready");
+        check(foundry.core.ChargeMeter.line("", 40, 25).equals("Charge Ready"), "a nameless charge is called Charge");
+        check(foundry.core.ChargeMeter.bar(1, 5).equals("■■■■■") && foundry.core.ChargeMeter.bar(-1, 5).equals("□□□□□"),
+                "the bar is clamped to empty and full");
 
         var run = new foundry.core.mechanics.MechanicRunner();
         long[] tick = {0};

@@ -226,11 +226,13 @@ public final class RaceArmsGameTest {
         var stack = new ItemStack(item("kingdoms:tidebreaker"));
         helper.assertTrue(stack.is(TagKey.create(Registries.ITEM, Identifier.parse("minecraft:enchantable/mace"))), "a mace for enchanting");
         for (var key : java.util.List.of(Enchantments.DENSITY, Enchantments.BREACH, Enchantments.WIND_BURST, Enchantments.SMITE,
-                Enchantments.BANE_OF_ARTHROPODS, Enchantments.FIRE_ASPECT, Enchantments.UNBREAKING, Enchantments.MENDING)) {
+                Enchantments.BANE_OF_ARTHROPODS, Enchantments.FIRE_ASPECT)) {
             helper.assertTrue(takes(helper, stack, key), "it takes " + key);
         }
         helper.assertFalse(takes(helper, stack, Enchantments.SHARPNESS) || takes(helper, stack, Enchantments.LOOTING),
                 "but not Sharpness or Looting, as a mace");
+        helper.assertFalse(takes(helper, stack, Enchantments.UNBREAKING) || takes(helper, stack, Enchantments.MENDING),
+                "nor Unbreaking or Mending: it never wears out");
         var plain = merfolk(helper, 0.5, 0.5);
         var breach = merfolk(helper, 0.5, 4.5);
         enchant(helper, breach.getMainHandItem(), Enchantments.BREACH, 4);
@@ -549,10 +551,12 @@ public final class RaceArmsGameTest {
         helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Slam", human), "a Human cannot slam");
         var stack = new ItemStack(item("kingdoms:quake_maul"));
         for (var key : java.util.List.of(Enchantments.BREACH, Enchantments.DENSITY, Enchantments.WIND_BURST, Enchantments.SMITE,
-                Enchantments.FIRE_ASPECT, Enchantments.MENDING)) {
+                Enchantments.FIRE_ASPECT)) {
             helper.assertTrue(takes(helper, stack, key), "it takes " + key);
         }
         helper.assertFalse(takes(helper, stack, Enchantments.SHARPNESS), "not Sharpness");
+        helper.assertFalse(takes(helper, stack, Enchantments.UNBREAKING) || takes(helper, stack, Enchantments.MENDING),
+                "nor Unbreaking or Mending: it never wears out");
         helper.succeed();
     }
 

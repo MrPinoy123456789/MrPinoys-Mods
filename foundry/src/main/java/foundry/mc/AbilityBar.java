@@ -102,7 +102,7 @@ public final class AbilityBar {
     private static void render(ServerPlayer player) {
         UUID id = player.getUUID();
         long now = now(player);
-        if (Charging.casting(id) || player.isUsingItem()) return;
+        if (Charging.casting(id) || player.isUsingItem() || Charging.readyShowing(id, now)) return;
         ReadyFlash flash = FLASH.get(id);
         // a hint owns the bar for a moment; only a ready ping may speak over it
         if (flash == null && Hints.holding(id, now)) return;

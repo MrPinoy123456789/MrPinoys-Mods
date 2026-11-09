@@ -103,8 +103,8 @@ final class FoundryItem extends SimplePolymerItem {
     private InteractionResult cast(ServerPlayer sp, int armed, InteractionHand hand) {
         var m = mechanics().get(armed);
         Charging.cast(sp, new Charging.Cast(contentId, armed, sp.level().getServer().getTickCount() + m.chargeTicks(), hand));
-        String what = m.name() == null || m.name().isBlank() ? "spell" : m.name();
-        sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("Casting " + what + "... keep it in hand"), true);
+        // the charge meter is the answer to the tap: it fills while the cast counts down
+        Charging.startMeter(sp, contentId, armed);
         return InteractionResult.CONSUME;
     }
 
@@ -154,6 +154,7 @@ final class FoundryItem extends SimplePolymerItem {
                 Charging.begin(sp, new Charging.Hold(contentId, armed, sp.level().getServer().getTickCount(),
                         list.get(armed).chargeTicks()));
                 sp.startUsingItem(hand);
+                Charging.startMeter(sp, contentId, armed);
                 return InteractionResult.CONSUME;
             }
             // A shield's power (the Stoneward's Dig In) goes with raising it, as the client already does
@@ -237,6 +238,8 @@ final class FoundryItem extends SimplePolymerItem {
         if (!(entity instanceof ServerPlayer sp)) return false;
         var hold = Charging.end(sp);
         if (hold == null || !hold.contentId().equals(contentId)) return false;
+        // the hold is over: the meter goes before anything the release says or fires
+        Charging.clearMeter(sp);
         long held = sp.level().getServer().getTickCount() - hold.startTick();
         var list = mechanics();
         if (hold.index() < 0 || hold.index() >= list.size()) return false;

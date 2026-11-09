@@ -390,6 +390,67 @@ public final class WeaponsGameTest {
     /** Ticks after a player takes up a charged weapon (or changes sneak) before a right click may start a hold. */
     static final int DRAW_SETTLES = 8;
 
+    /** A hold shows its charge on the action bar, says Ready when full, and the meter goes when the hold is let go. */
+    @GameTest(maxTicks = 120)
+    public void aChargeShowsAMeterThatSaysReadyAndClearsOnRelease(GameTestHelper helper) {
+        var player = holder(helper, "kingdoms:faeloria_staff_1");
+        var staff = item("kingdoms:faeloria_staff_1");
+        helper.runAfterDelay(DRAW_SETTLES, () -> {
+            staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(player.isUsingItem(), "the right click starts a hold");
+            helper.assertTrue("Bramble Burst □□□□□".equals(foundry.mc.Charging.meterShown(player.getUUID())), "the meter starts empty: " + foundry.mc.Charging.meterShown(player.getUUID()));
+            helper.runAfterDelay(12, () -> {
+                String mid = foundry.mc.Charging.meterShown(player.getUUID());
+                helper.assertTrue(mid != null && mid.startsWith("Bramble Burst ■") && mid.contains("□"), "the meter fills: " + mid);
+                helper.runAfterDelay(12, () -> {
+                    helper.assertTrue("Bramble Burst Ready".equals(foundry.mc.Charging.meterShown(player.getUUID())), "a full charge says Ready: " + foundry.mc.Charging.meterShown(player.getUUID()));
+                    staff.releaseUsing(player.getMainHandItem(), helper.getLevel(), player, 0);
+                    player.stopUsingItem();
+                    helper.assertTrue(foundry.mc.Charging.meterShown(player.getUUID()) == null, "letting go clears the meter: " + foundry.mc.Charging.meterShown(player.getUUID()));
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** A hold dropped without a release (the item left the hand) takes its meter with it. */
+    @GameTest(maxTicks = 60)
+    public void aCancelledChargeClearsItsMeter(GameTestHelper helper) {
+        var player = holder(helper, "kingdoms:faeloria_staff_1");
+        var staff = item("kingdoms:faeloria_staff_1");
+        helper.runAfterDelay(DRAW_SETTLES, () -> {
+            staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(foundry.mc.Charging.meterShown(player.getUUID()) != null, "the hold shows a meter");
+            player.stopUsingItem();
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            helper.runAfterDelay(4, () -> {
+                helper.assertTrue(foundry.mc.Charging.meterShown(player.getUUID()) == null, "a cancelled hold clears its meter: " + foundry.mc.Charging.meterShown(player.getUUID()));
+                helper.succeed();
+            });
+        });
+    }
+
+    /** A Bedrock tap casts, and the cast shows the same meter while it counts down. */
+    @GameTest(maxTicks = 120)
+    public void aBedrockCastShowsTheChargeMeter(GameTestHelper helper) {
+        var player = holder(helper, "kingdoms:faeloria_staff_1");
+        foundry.core.Floodgate.treatAsBedrock(player.getUUID(), true);
+        item("kingdoms:faeloria_staff_1").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(foundry.mc.Charging.casting(player.getUUID()), "the tap casts");
+        helper.assertTrue("Bramble Burst □□□□□".equals(foundry.mc.Charging.meterShown(player.getUUID())), "the cast shows the meter at once: " + foundry.mc.Charging.meterShown(player.getUUID()));
+        helper.runAfterDelay(12, () -> {
+            String mid = foundry.mc.Charging.meterShown(player.getUUID());
+            helper.assertTrue(mid != null && mid.startsWith("Bramble Burst ■"), "the cast's meter fills: " + mid);
+            helper.runAfterDelay(14, () -> {
+                helper.assertTrue(!foundry.mc.Charging.casting(player.getUUID()), "the cast has fired");
+                helper.assertTrue(foundry.mc.Charging.readyShowing(player.getUUID(), now(player)), "and says Ready for a moment");
+                helper.assertTrue(foundry.mc.Charging.meterShown(player.getUUID()) == null, "and its meter is done: " + foundry.mc.Charging.meterShown(player.getUUID()));
+                foundry.core.Floodgate.treatAsBedrock(player.getUUID(), false);
+                helper.succeed();
+            });
+        });
+    }
+
     private static void chargedHold(GameTestHelper helper, ServerPlayer player, Item staff) {
         var used = staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(player.isUsingItem(), "right click starts a hold, like drawing a bow");
