@@ -113,6 +113,20 @@ public final class WingDash {
         return floating && now >= dropUntil;
     }
 
+    /** When the last burst was (Long.MIN_VALUE before the first): the Thornglaive's ambush reads it. */
+    public long lastBurst() {
+        return lastBurst;
+    }
+
+    /** Takes one charge away (a Quake Maul's shockwave passing under), as a hit does but with no drop. True when one was left. */
+    public boolean spend(long now, RaceTraits.Dash d) {
+        if (charges < 0) charges = d.charges();
+        if (charges <= 0) return false;
+        charges--;
+        if (refillAt == Long.MIN_VALUE) refillAt = now + d.refill();
+        return true;
+    }
+
     /** Charges left (the full count before the first tick). */
     public int charges() {
         return Math.max(0, charges);

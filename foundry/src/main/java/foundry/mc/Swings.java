@@ -75,6 +75,8 @@ public final class Swings {
         WAS_SWINGING.put(player.getUUID(), swinging);
         if (!swinging || before) return;
         if (now - SUPPRESSED_AT.getOrDefault(player.getUUID(), Long.MIN_VALUE / 2) <= WINDOW) return;
+        // a swing at nothing spends the Tidebreaker's momentum, as a blow does
+        Tidewater.swung(player);
         if (player.getMainHandItem().getItem() instanceof FoundryItem item) item.fire(Trigger.ON_SWING, player, null);
     }
 }

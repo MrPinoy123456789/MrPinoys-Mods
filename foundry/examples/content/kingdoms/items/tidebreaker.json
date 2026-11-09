@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:tidebreaker",
+  "display_name": "Tidebreaker",
+  "lore": [
+    "Swim hard, then strike: the blow carries the sea with it.",
+    "The further you swam in the last 2s, the harder. Up to 30 more.",
+    "Still counts for a second after you leave the water.",
+    "A big crash slows and drags in all within 2 blocks. Merfolk are spared.",
+    "Takes mace enchants: Density hits harder, Wind Burst throws you up.",
+    "Craft: trident, heart of the sea, 2 crystals, iron block. At a crafting table."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/tidebreaker",
+  "stack_size": 1,
+  "durability": 500,
+  "rarity": "rare",
+  "attack_damage": 6,
+  "attack_speed": 0.6,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/mace",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/fire_aspect",
+      "minecraft:enchantable/durability"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:azurius",
+  "locked_message": "Only the Merfolk of Azurius can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "crashed",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "crash",
+          "cap": 30,
+          "radius": 2,
+          "pull": 0.5,
+          "exclude_permission": "race:azurius",
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 40,
+          "amplifier": 1,
+          "target": "area",
+          "radius": 2,
+          "mobs": true,
+          "exclude_permission": "race:azurius",
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.mace.smash_ground_heavy",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.splash.high_speed",
+          "volume": 1.0,
+          "pitch": 1.0
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 28,
+          "radius": 2.0,
+          "particle": "minecraft:splash",
+          "target": "hit"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 16,
+          "radius": 0.8,
+          "colour": "#2E8FA8",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

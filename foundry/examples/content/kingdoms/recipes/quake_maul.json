@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:quake_maul",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "minecraft:anvil",
+    "minecraft:iron_block",
+    "minecraft:polished_deepslate",
+    "minecraft:polished_deepslate",
+    "minecraft:blaze_rod"
+  ],
+  "result": "kingdoms:quake_maul"
+}

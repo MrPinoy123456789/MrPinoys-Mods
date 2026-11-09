@@ -162,6 +162,8 @@ public final class FoundryMod implements ModInitializer {
         Parry.register();
         ShieldBreak.register();
         HurtClock.register();
+        Tidewater.register();
+        ArmsRuntime.register();
         IncendiumSwap.register();
         IncendiumRevival.register();
         KillPowers.register();
@@ -199,6 +201,8 @@ public final class FoundryMod implements ModInitializer {
             RecipeUnlocks.tick(server);
             RaceTraitsRuntime.tick(server);
             FairyFlight.tick(server);
+            Tidewater.tick(server);
+            ArmsRuntime.tick(server);
             Hints.tick(server);
             BedrockLooks.tick(server);
             if (WornItems.trinkets() && server.getTickCount() % WornDisplays.SCAN_EVERY == 0) {
@@ -234,6 +238,8 @@ public final class FoundryMod implements ModInitializer {
             WallScrabble.clear();
             RaceTraitsRuntime.clear();
             FairyFlight.clear();
+            Tidewater.clear();
+            ArmsRuntime.clear();
             Hints.clear();
             BedrockLooks.clear();
         });
@@ -242,6 +248,7 @@ public final class FoundryMod implements ModInitializer {
                   DoubleJump.forget(handler.getPlayer().getUUID()); SwimDash.forget(handler.getPlayer().getUUID()); HumanSlide.forget(handler.getPlayer().getUUID()); WallScrabble.forget(handler.getPlayer().getUUID());
                   BedrockLooks.forget(handler.getPlayer().getUUID());
                   RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID());
+                  Tidewater.forget(handler.getPlayer().getUUID()); ArmsRuntime.forget(handler.getPlayer().getUUID());
                   Hints.forget(handler.getPlayer().getUUID()); });
         PackBuilds.markBaseline();
         LOG.info("Foundry: {} items registered, {} problems", FoundryItems.all().size(), set.problems().size());

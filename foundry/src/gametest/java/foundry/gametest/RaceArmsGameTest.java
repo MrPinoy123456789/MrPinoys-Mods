@@ -1,0 +1,678 @@
+package foundry.gametest;
+
+import foundry.mc.Tidewater;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The race arms of 2026-11-09, second wave (tools/gen_arms.py): the Tidebreaker (Merfolk), and the weapons after it.
+ * Each fixture stays inside its own test's plot.
+ */
+public final class RaceArmsGameTest {
+    static Item item(String id) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+    }
+
+    @SuppressWarnings("removal")
+    static ServerPlayer player(GameTestHelper helper, double x, double y, double z, String held) {
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        var at = helper.absoluteVec(new Vec3(x, y, z));
+        player.snapTo(at.x, at.y, at.z, 0f, 0f);
+        if (held != null) player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item(held)));
+        return player;
+    }
+
+    /** A NoAI target: an iron golem has 100 health and no armour, so a blow's full damage shows. */
+    static Mob golem(GameTestHelper helper, double x, double y, double z) {
+        Mob m = (Mob) helper.spawn(EntityTypes.IRON_GOLEM, new Vec3(x, y, z));
+        m.setNoAi(true);
+        return m;
+    }
+
+    static Mob still(GameTestHelper helper, net.minecraft.world.entity.EntityType<? extends Mob> type, double x, double y, double z) {
+        Mob m = (Mob) helper.spawn(type, new Vec3(x, y, z));
+        m.setNoAi(true);
+        return m;
+    }
+
+    /** A full swing: the attack strength meter is topped up, as after a real wait. */
+    static void ready(ServerPlayer p) {
+        try {
+            var f = LivingEntity.class.getDeclaredField("attackStrengthTicker");
+            f.setAccessible(true);
+            f.setInt(p, 1000);
+            // the held weapon's attributes take hold on the next tick; take them now
+            var m = LivingEntity.class.getDeclaredMethod("detectEquipmentUpdates");
+            m.setAccessible(true);
+            m.invoke(p);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static void enchant(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key, int level) {
+        stack.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key), level);
+    }
+
+    static boolean takes(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key) {
+        return helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key).value().canEnchant(stack);
+    }
+
+    // ---- Tidebreaker ----
+
+    private static ServerPlayer merfolk(GameTestHelper helper, double x, double z) {
+        var p = player(helper, x, 2, z, "kingdoms:tidebreaker");
+        TestPerms.grant(p, "race:azurius");
+        return p;
+    }
+
+    /** Swims the player {@code blocks} along x in half block steps, all this tick, as the tracker sees it. */
+    private static void swim(GameTestHelper helper, ServerPlayer p, double blocks) {
+        long now = helper.getLevel().getServer().getTickCount();
+        p.setSwimming(true);
+        Tidewater.sample(p, now);
+        for (double done = 0; done < blocks - 1e-9; done += 0.5) {
+            p.snapTo(p.getX() + 0.5, p.getY(), p.getZ(), 0f, 0f);
+            Tidewater.sample(p, now);
+        }
+        p.setSwimming(false);
+    }
+
+    /** On land it is a plain 6 damage blow, no crash. */
+    @GameTest(maxTicks = 20)
+    public void aTidebreakerOnLandHitsForSix(GameTestHelper helper) {
+        var p = merfolk(helper, 1.5, 1.5);
+        Mob target = golem(helper, 3.5, 2, 1.5);
+        float before = target.getHealth();
+        ready(p);
+        p.attack(target);
+        float lost = before - target.getHealth();
+        helper.assertTrue(Math.abs(lost - 6f) < 0.01f, "a land blow does 6, did " + lost);
+        helper.assertTrue(Tidewater.lastBonus(p) == 0, "and carries no crash");
+        helper.succeed();
+    }
+
+    /** 8 blocks of swimming adds 12 + 6 = 18 to the blow; the momentum is then spent, so the next blow is plain. */
+    @GameTest(maxTicks = 20)
+    public void aTidebreakerCrashAddsItsMomentumAndThenResets(GameTestHelper helper) {
+        var p = merfolk(helper, 0.5, 1.5);
+        Mob target = golem(helper, 6.5, 2, 1.5);
+        swim(helper, p, 8);
+        helper.assertTrue(Math.abs(Tidewater.blocks(p) - 8) < 0.01, "8 blocks of momentum tracked, got " + Tidewater.blocks(p));
+        float before = target.getHealth();
+        ready(p);
+        p.attack(target);
+        float lost = before - target.getHealth();
+        helper.assertTrue(Math.abs(lost - 24f) < 0.01f, "6 and a crash of 18, did " + lost);
+        helper.assertTrue(Tidewater.blocks(p) == 0, "the blow spent the momentum");
+        target.damageCooldownTime = 0;
+        before = target.getHealth();
+        ready(p);
+        p.attack(target);
+        helper.assertTrue(Math.abs(before - target.getHealth() - 6f) < 0.01f, "the next blow is plain 6, did " + (before - target.getHealth()));
+        helper.succeed();
+    }
+
+    /** A swing at nothing spends it too, and so does a blow from someone else. */
+    @GameTest(maxTicks = 20)
+    public void aMissOrABlowTakenSpendsTheMomentum(GameTestHelper helper) {
+        var p = merfolk(helper, 0.5, 1.5);
+        swim(helper, p, 4);
+        Tidewater.swung(p);
+        helper.assertTrue(Tidewater.blocks(p) == 0, "a missed swing spends it");
+        swim(helper, p, 4);
+        Mob brute = still(helper, EntityTypes.HUSK, 0.5, 2, 4.5);
+        var world = helper.getLevel();
+        p.hurtServer(world, world.damageSources().mobAttack(brute), 1f);
+        helper.assertTrue(Tidewater.blocks(p) == 0, "being struck spends it");
+        swim(helper, p, 4);
+        p.damageCooldownTime = 0;
+        p.hurtServer(world, world.damageSources().fall(), 1f);
+        helper.assertTrue(Tidewater.blocks(p) > 3.9, "a fall onto the shore does not");
+        helper.succeed();
+    }
+
+    /** A crash slows (Slowness II) and drags in what is within 2 blocks of the struck one; a Merfolk beside it is spared. */
+    @GameTest(maxTicks = 20)
+    public void aCrashUndertowSlowsAndPulls(GameTestHelper helper) {
+        var p = merfolk(helper, 0.5, 1.5);
+        Mob target = golem(helper, 5.5, 2, 1.5);
+        Mob near = still(helper, EntityTypes.HUSK, 5.5, 2, 3.0);
+        var friend = player(helper, 6.8, 2, 1.5, null);
+        TestPerms.grant(friend, "race:azurius");
+        swim(helper, p, 4);
+        ready(p);
+        p.attack(target);
+        var slow = near.getEffect(MobEffects.SLOWNESS);
+        helper.assertTrue(slow != null && slow.getAmplifier() == 1 && slow.getDuration() == 40, "the husk beside it: Slowness II 2s");
+        helper.assertTrue(target.hasEffect(MobEffects.SLOWNESS), "and the one struck");
+        helper.assertTrue(near.getDeltaMovement().z < -0.1, "the husk is pulled toward the impact: " + near.getDeltaMovement());
+        helper.assertFalse(friend.hasEffect(MobEffects.SLOWNESS), "a Merfolk is spared");
+        helper.assertFalse(p.hasEffect(MobEffects.SLOWNESS), "and never the wielder");
+        helper.succeed();
+    }
+
+    /** Only a Merfolk crashes: anyone else's blow carries nothing, however far they swam. */
+    @GameTest(maxTicks = 20)
+    public void onlyMerfolkCrash(GameTestHelper helper) {
+        var human = player(helper, 0.5, 2, 1.5, "kingdoms:tidebreaker");
+        Mob target = golem(helper, 6.5, 2, 1.5);
+        swim(helper, human, 8);
+        float before = target.getHealth();
+        ready(human);
+        human.attack(target);
+        helper.assertTrue(Tidewater.lastBonus(human) == 0 && before - target.getHealth() <= 6.01f,
+                "no crash for a Human, lost " + (before - target.getHealth()));
+        helper.succeed();
+    }
+
+    /** Density II adds 0.5 x 2 per block: 8 blocks give 18 + 8. */
+    @GameTest(maxTicks = 20)
+    public void densityRaisesTheCrash(GameTestHelper helper) {
+        var p = merfolk(helper, 0.5, 1.5);
+        enchant(helper, p.getMainHandItem(), Enchantments.DENSITY, 2);
+        Mob target = golem(helper, 6.5, 2, 1.5);
+        swim(helper, p, 8);
+        ready(p);
+        float before = target.getHealth();
+        p.attack(target);
+        helper.assertTrue(Math.abs(Tidewater.lastBonus(p) - 26) < 0.01, "a crash of 26, got " + Tidewater.lastBonus(p));
+        helper.assertTrue(Math.abs(before - target.getHealth() - 32f) < 0.01f, "6 and 26, did " + (before - target.getHealth()));
+        helper.succeed();
+    }
+
+    /** Wind Burst I throws the wielder up after a crash, as after a smash; not after a plain blow. */
+    @GameTest(maxTicks = 20)
+    public void windBurstLaunchesAfterACrash(GameTestHelper helper) {
+        var p = merfolk(helper, 0.5, 1.5);
+        enchant(helper, p.getMainHandItem(), Enchantments.WIND_BURST, 1);
+        Mob target = golem(helper, 6.5, 2, 1.5);
+        ready(p);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.attack(target);
+        helper.assertTrue(p.getDeltaMovement().y < 0.5, "a plain blow throws nobody: " + p.getDeltaMovement());
+        swim(helper, p, 4);
+        target.damageCooldownTime = 0;
+        ready(p);
+        p.attack(target);
+        helper.assertTrue(p.getDeltaMovement().y > 0.9, "a crash throws the wielder up: " + p.getDeltaMovement());
+        helper.succeed();
+    }
+
+    /** It takes the mace's enchantments, not a sword's, and Breach cuts through armour on its blow. */
+    @GameTest(maxTicks = 20)
+    public void itTakesMaceEnchantsAndBreachWorks(GameTestHelper helper) {
+        var stack = new ItemStack(item("kingdoms:tidebreaker"));
+        helper.assertTrue(stack.is(TagKey.create(Registries.ITEM, Identifier.parse("minecraft:enchantable/mace"))), "a mace for enchanting");
+        for (var key : java.util.List.of(Enchantments.DENSITY, Enchantments.BREACH, Enchantments.WIND_BURST, Enchantments.SMITE,
+                Enchantments.BANE_OF_ARTHROPODS, Enchantments.FIRE_ASPECT, Enchantments.UNBREAKING, Enchantments.MENDING)) {
+            helper.assertTrue(takes(helper, stack, key), "it takes " + key);
+        }
+        helper.assertFalse(takes(helper, stack, Enchantments.SHARPNESS) || takes(helper, stack, Enchantments.LOOTING),
+                "but not Sharpness or Looting, as a mace");
+        var plain = merfolk(helper, 0.5, 0.5);
+        var breach = merfolk(helper, 0.5, 4.5);
+        enchant(helper, breach.getMainHandItem(), Enchantments.BREACH, 4);
+        Mob a = still(helper, EntityTypes.ZOMBIE, 2.5, 2, 0.5);
+        Mob b = still(helper, EntityTypes.ZOMBIE, 2.5, 2, 4.5);
+        for (Mob z : java.util.List.of(a, b)) {
+            z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        }
+        float ha = a.getHealth(), hb = b.getHealth();
+        ready(plain);
+        ready(breach);
+        plain.attack(a);
+        breach.attack(b);
+        float lostA = ha - a.getHealth(), lostB = hb - b.getHealth();
+        helper.assertTrue(lostB > lostA + 1, "Breach IV gets through more armour: " + lostA + " plain, " + lostB + " with Breach");
+        helper.succeed();
+    }
+
+    // ---- Glimmerlance ----
+
+    private static ServerPlayer fairy(GameTestHelper helper, double x, double y, double z) {
+        var p = player(helper, x, y, z, "kingdoms:glimmerlance");
+        TestPerms.grant(p, "race:everdelle");
+        foundry.mc.RaceTraitsRuntime.assign(p, foundry.core.RaceTraits.defaults().of("race:everdelle"));
+        return p;
+    }
+
+    /** A real diamond spear: its charge, jab and numbers are vanilla's, and the melee stays under the yardstick. */
+    @GameTest(maxTicks = 20)
+    public void aGlimmerlanceIsARealSpear(GameTestHelper helper) {
+        var stack = new ItemStack(item("kingdoms:glimmerlance"));
+        var vanilla = new ItemStack(Items.DIAMOND_SPEAR);
+        helper.assertTrue(stack.has(net.minecraft.core.component.DataComponents.KINETIC_WEAPON)
+                && stack.has(net.minecraft.core.component.DataComponents.PIERCING_WEAPON), "it charges and jabs as a spear");
+        helper.assertValueEqual(stack.get(net.minecraft.core.component.DataComponents.KINETIC_WEAPON),
+                vanilla.get(net.minecraft.core.component.DataComponents.KINETIC_WEAPON), "the diamond spear's charge, no more");
+        helper.assertValueEqual(stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS),
+                vanilla.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS), "and its melee numbers");
+        var p = fairy(helper, 1.5, 2, 1.5);
+        ready(p);
+        double dps = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
+                * p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+        helper.assertTrue(dps <= 12.8, "melee a second " + dps + " is under 12.8");
+        item("kingdoms:glimmerlance").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        helper.assertTrue(p.isUsingItem(), "a Fairy's right click starts the charge");
+        for (var key : java.util.List.of(Enchantments.LUNGE, Enchantments.SHARPNESS, Enchantments.SMITE, Enchantments.BANE_OF_ARTHROPODS,
+                Enchantments.KNOCKBACK, Enchantments.FIRE_ASPECT, Enchantments.LOOTING, Enchantments.UNBREAKING, Enchantments.MENDING)) {
+            helper.assertTrue(takes(helper, stack, key), "it takes " + key);
+        }
+        helper.succeed();
+    }
+
+    /** A gliding charge hit gives a wingbeat back, pops the Fairy up and lights the target; then waits 1.5s. */
+    @GameTest(maxTicks = 20)
+    public void skewerAndSoarRefundsAWingbeat(GameTestHelper helper) {
+        var p = fairy(helper, 1.5, 4, 1.5);
+        Mob target = still(helper, EntityTypes.HUSK, 1.5, 2, 3.5);
+        int most = foundry.core.RaceTraits.defaults().of("race:everdelle").flight().beats();
+        foundry.mc.FairyFlight.spend(p);
+        helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(p), most - 1, "one wingbeat spent");
+        p.startFallFlying();
+        item("kingdoms:glimmerlance").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        p.setDeltaMovement(0, -0.4, 0.8);
+        p.fallDistance = 6;
+        var lance = p.getMainHandItem();
+        lance.getItem().hurtEnemy(lance, target, p);
+        helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(p), most, "the hit gave it back");
+        helper.assertTrue(p.getDeltaMovement().y >= 0.59 && p.fallDistance == 0, "and popped the Fairy up: " + p.getDeltaMovement());
+        var glow = target.getEffect(MobEffects.GLOWING);
+        var drift = target.getEffect(MobEffects.SLOW_FALLING);
+        helper.assertTrue(glow != null && glow.getDuration() == 60 && drift != null && drift.getDuration() == 20,
+                "the target glows 3s and drifts 1s");
+        foundry.mc.FairyFlight.spend(p);
+        lance.getItem().hurtEnemy(lance, target, p);
+        helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(p), most - 1, "a second hit inside 1.5s gives nothing back");
+        helper.succeed();
+    }
+
+    /** On the ground a charge hit is a plain spear hit, and nobody but a Fairy can charge it. */
+    @GameTest(maxTicks = 20)
+    public void onTheGroundItIsJustASpearAndOnlyForFairies(GameTestHelper helper) {
+        var p = fairy(helper, 1.5, 2, 1.5);
+        Mob target = still(helper, EntityTypes.HUSK, 1.5, 2, 3.5);
+        item("kingdoms:glimmerlance").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        var lance = p.getMainHandItem();
+        lance.getItem().hurtEnemy(lance, target, p);
+        helper.assertFalse(target.hasEffect(MobEffects.GLOWING), "no glow from a ground charge");
+        var human = player(helper, 5.5, 2, 1.5, "kingdoms:glimmerlance");
+        item("kingdoms:glimmerlance").use(helper.getLevel(), human, InteractionHand.MAIN_HAND);
+        helper.assertFalse(human.isUsingItem(), "a Human cannot charge it");
+        helper.succeed();
+    }
+
+    // ---- Aurelian Arquebus ----
+
+    private static ServerPlayer gunner(GameTestHelper helper, double x, double z, int powder) {
+        var p = player(helper, x, 2, z, "kingdoms:arquebus");
+        TestPerms.grant(p, "race:aurelia");
+        if (powder > 0) p.getInventory().add(new ItemStack(Items.GUNPOWDER, powder));
+        return p;
+    }
+
+    /** Loading takes one gunpowder and leaves it loaded; with none it will not even start. */
+    @GameTest(maxTicks = 20)
+    public void loadingTakesGunpowder(GameTestHelper helper) {
+        var p = gunner(helper, 1.5, 1.5, 2);
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Load", p), "it loads");
+        helper.assertValueEqual(p.getInventory().countItem(Items.GUNPOWDER), 1, "one gunpowder used");
+        helper.assertTrue(foundry.mc.ArmsRuntime.flagOn(p, "kingdoms:arquebus", "loaded"), "and it is loaded");
+        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Load", p), "one shot at a time");
+        var dry = gunner(helper, 5.5, 1.5, 0);
+        item("kingdoms:arquebus").use(helper.getLevel(), dry, InteractionHand.MAIN_HAND);
+        helper.assertFalse(dry.isUsingItem() || foundry.mc.MechanicHost.fireNamed("Load", dry), "no gunpowder, no load");
+        var human = player(helper, 5.5, 2, 5.5, "kingdoms:arquebus");
+        human.getInventory().add(new ItemStack(Items.GUNPOWDER, 2));
+        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Load", human), "only a Human of Aurelia can load it");
+        helper.assertValueEqual(human.getInventory().countItem(Items.GUNPOWDER), 2, "and nothing was taken");
+        helper.succeed();
+    }
+
+    /** A left click fires a loaded gun once; a shot does 10, or 6 from past 24 blocks. */
+    @GameTest(maxTicks = 20)
+    public void aShotHitsHardAndFallsOffAtRange(GameTestHelper helper) {
+        var p = gunner(helper, 1.5, 1.5, 1);
+        foundry.mc.MechanicHost.fireNamed("Load", p);
+        p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+        foundry.mc.Swings.observe(p, helper.getLevel().getServer().getTickCount() + 10);
+        helper.assertValueEqual(foundry.mc.Bolts.liveFor(p.getUUID()), 1, "the shot is in the air");
+        helper.assertFalse(foundry.mc.ArmsRuntime.flagOn(p, "kingdoms:arquebus", "loaded"), "and the gun is empty");
+        Mob near = golem(helper, 1.5, 2, 6.5);
+        float before = near.getHealth();
+        foundry.mc.MechanicHost.strike("shot", p, near);
+        helper.assertTrue(Math.abs(before - near.getHealth() - 10f) < 0.01f, "10 up close, did " + (before - near.getHealth()));
+        // far off: moved 26 blocks away for the one strike, then gone
+        near.damageCooldownTime = 0;
+        near.snapTo(p.getX(), p.getY(), p.getZ() + 26, 0f, 0f);
+        before = near.getHealth();
+        foundry.mc.MechanicHost.strike("shot", p, near);
+        float far = before - near.getHealth();
+        near.discard();
+        helper.assertTrue(Math.abs(far - 6f) < 0.01f, "6 past 24 blocks, did " + far);
+        helper.succeed();
+    }
+
+    /** A raised shield facing the shooter stops a shot, and the shield wears. */
+    @GameTest(maxTicks = 20)
+    public void aRaisedShieldStopsAShot(GameTestHelper helper) {
+        var p = gunner(helper, 1.5, 1.5, 0);
+        var guard = player(helper, 1.5, 2, 5.5, null);
+        guard.snapTo(guard.getX(), guard.getY(), guard.getZ(), 180f, 0f);
+        guard.setYHeadRot(180f);
+        guard.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHIELD));
+        guard.startUsingItem(InteractionHand.MAIN_HAND);
+        try {
+            var f = LivingEntity.class.getDeclaredField("useItemRemaining");
+            f.setAccessible(true);
+            f.setInt(guard, f.getInt(guard) - 20);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        helper.assertTrue(guard.isBlocking(), "the shield is up");
+        float health = guard.getHealth();
+        foundry.mc.MechanicHost.strike("shot", p, guard);
+        helper.assertTrue(guard.getHealth() == health, "the shield took the shot");
+        helper.assertTrue(guard.getUseItem().getDamageValue() > 0, "and wore for it");
+        helper.succeed();
+    }
+
+    /** Steady Aim slows the shooter and makes that one shot 13; it needs a loaded gun and holds for one shot. */
+    @GameTest(maxTicks = 20)
+    public void steadyAimRaisesOneShot(GameTestHelper helper) {
+        var p = gunner(helper, 1.5, 1.5, 1);
+        p.setShiftKeyDown(true);
+        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "nothing to steady before it is loaded");
+        p.setShiftKeyDown(false);
+        foundry.mc.MechanicHost.fireNamed("Load", p);
+        p.setShiftKeyDown(true);
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "loaded, sneak and right click steadies");
+        helper.assertTrue(p.hasEffect(MobEffects.SLOWNESS), "the shooter slows");
+        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "once per load");
+        p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+        foundry.mc.Swings.observe(p, helper.getLevel().getServer().getTickCount() + 10);
+        helper.assertFalse(foundry.mc.ArmsRuntime.flagOn(p, "kingdoms:arquebus", "aimed"), "the aimed shot is spent");
+        Mob target = golem(helper, 1.5, 2, 6.5);
+        float before = target.getHealth();
+        foundry.mc.MechanicHost.strike("aimed_shot", p, target);
+        helper.assertTrue(Math.abs(before - target.getHealth() - 13f) < 0.01f, "an aimed shot does 13, did " + (before - target.getHealth()));
+        helper.succeed();
+    }
+
+    // ---- Quake Maul ----
+
+    private static ServerPlayer dwarf(GameTestHelper helper, double x, double z) {
+        var p = player(helper, x, 2, z, "kingdoms:quake_maul");
+        TestPerms.grant(p, "race:azrak");
+        return p;
+    }
+
+    private static void floor(GameTestHelper helper) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new net.minecraft.core.BlockPos(x, 1, z),
+                net.minecraft.world.level.block.Blocks.STONE);
+    }
+
+    /** The slam hurts and throws up a grounded mob in the line, leaves one beside it alone, and drifts a flyer above. */
+    @GameTest(maxTicks = 40)
+    public void aSlamHitsTheLineAndDriftsFlyers(GameTestHelper helper) {
+        floor(helper);
+        var p = dwarf(helper, 1.5, 0.5);
+        Mob inLine = golem(helper, 1.5, 2, 5.5);
+        Mob hopper = still(helper, EntityTypes.HUSK, 2.5, 2, 3.5);
+        Mob aside = still(helper, EntityTypes.HUSK, 6.5, 2, 4.5);
+        var flyer = player(helper, 1.5, 6, 4.5, null);
+        TestPerms.grant(flyer, "race:everdelle");
+        foundry.mc.RaceTraitsRuntime.assign(flyer, foundry.core.RaceTraits.defaults().of("race:everdelle"));
+        int most = foundry.core.RaceTraits.defaults().of("race:everdelle").flight().beats();
+        helper.runAfterDelay(10, () -> {
+            p.snapTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
+            flyer.snapTo(flyer.getX(), helper.absoluteVec(new Vec3(0, 6, 0)).y, flyer.getZ(), 0f, 0f);
+            float a = inLine.getHealth(), b = aside.getHealth();
+            helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", p), "the Slam goes off");
+            helper.assertTrue(Math.abs(a - inLine.getHealth() - 7f) < 0.01f, "7 to the golem in the line, did " + (a - inLine.getHealth()));
+            helper.assertTrue(hopper.getDeltaMovement().y > 0.3, "the husk in it is thrown up: " + hopper.getDeltaMovement());
+            helper.assertTrue(aside.getHealth() == b, "the one beside the line is untouched");
+            var drift = flyer.getEffect(MobEffects.SLOW_FALLING);
+            helper.assertTrue(drift != null && drift.getDuration() == 40, "the flyer over it drifts down 2s");
+            helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(flyer), most - 1, "and loses a wingbeat");
+            helper.assertFalse(flyer.getHealth() < flyer.getMaxHealth(), "a flyer takes no damage");
+            helper.succeed();
+        });
+    }
+
+    /** Underground (no sky over the wielder) the Slam is back in 10s; in the open it takes 14. */
+    @GameTest(maxTicks = 240)
+    public void underGroundTheSlamIsBackSooner(GameTestHelper helper) {
+        floor(helper);
+        var deep = dwarf(helper, 1.5, 1.5);
+        var open = dwarf(helper, 6.5, 1.5);
+        for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) helper.setBlock(new net.minecraft.core.BlockPos(x, 5, z),
+                net.minecraft.world.level.block.Blocks.STONE);
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", deep) && foundry.mc.MechanicHost.fireNamed("Slam", open), "both slam");
+        helper.runAfterDelay(205, () -> {
+            helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", deep), "the deep one is back after 10s");
+            helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Slam", open), "the open one is not");
+            helper.succeed();
+        });
+    }
+
+    /** Breach cuts armour on the slam's damage, Density adds 1 a level, and Wind Burst throws the Dwarf up after. */
+    @GameTest(maxTicks = 40)
+    public void maceEnchantsWorkOnTheSlam(GameTestHelper helper) {
+        floor(helper);
+        var plain = dwarf(helper, 0.5, 0.5);
+        var breach = dwarf(helper, 3.5, 0.5);
+        var dense = dwarf(helper, 6.5, 0.5);
+        enchant(helper, breach.getMainHandItem(), Enchantments.BREACH, 4);
+        enchant(helper, dense.getMainHandItem(), Enchantments.DENSITY, 2);
+        enchant(helper, dense.getMainHandItem(), Enchantments.WIND_BURST, 1);
+        Mob a = still(helper, EntityTypes.ZOMBIE, 0.5, 2, 4.5);
+        Mob b = still(helper, EntityTypes.ZOMBIE, 3.5, 2, 4.5);
+        Mob g = golem(helper, 6.5, 2, 5.5);
+        for (Mob z : java.util.List.of(a, b)) {
+            z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        }
+        helper.runAfterDelay(10, () -> {
+            float ha = a.getHealth(), hb = b.getHealth(), hg = g.getHealth();
+            dense.setDeltaMovement(Vec3.ZERO);
+            for (var d : java.util.List.of(plain, breach, dense)) {
+                d.snapTo(d.getX(), d.getY(), d.getZ(), 0f, 0f);
+                foundry.mc.MechanicHost.fireNamed("Slam", d);
+            }
+            helper.assertTrue(hb - b.getHealth() > ha - a.getHealth() + 1, "Breach gets through: " + (ha - a.getHealth()) + " plain, "
+                    + (hb - b.getHealth()) + " with Breach IV");
+            helper.assertTrue(Math.abs(hg - g.getHealth() - 9f) < 0.01f, "Density II: 7 and 2, did " + (hg - g.getHealth()));
+            helper.assertTrue(dense.getDeltaMovement().y > 0.9, "Wind Burst throws the Dwarf up: " + dense.getDeltaMovement());
+            helper.succeed();
+        });
+    }
+
+    /** Only a Dwarf can slam; the Maul takes the mace's enchantments. */
+    @GameTest(maxTicks = 20)
+    public void onlyDwarvesSlam(GameTestHelper helper) {
+        var human = player(helper, 1.5, 2, 1.5, "kingdoms:quake_maul");
+        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Slam", human), "a Human cannot slam");
+        var stack = new ItemStack(item("kingdoms:quake_maul"));
+        for (var key : java.util.List.of(Enchantments.BREACH, Enchantments.DENSITY, Enchantments.WIND_BURST, Enchantments.SMITE,
+                Enchantments.FIRE_ASPECT, Enchantments.MENDING)) {
+            helper.assertTrue(takes(helper, stack, key), "it takes " + key);
+        }
+        helper.assertFalse(takes(helper, stack, Enchantments.SHARPNESS), "not Sharpness");
+        helper.succeed();
+    }
+
+    // ---- Thornglaive ----
+
+    private static ServerPlayer fae(GameTestHelper helper, double x, double z) {
+        var p = player(helper, x, 2, z, "kingdoms:thornglaive");
+        TestPerms.grant(p, "race:faeloria");
+        return p;
+    }
+
+    private static void cut(ServerPlayer p, LivingEntity target) {
+        var glaive = p.getMainHandItem();
+        glaive.getItem().hurtEnemy(glaive, target, p);
+    }
+
+    /** The third thorn blooms: 4 damage, Poison I 3s and a root; the next bloom on that target waits 6s. */
+    @GameTest(maxTicks = 20)
+    public void threeThornsBloom(GameTestHelper helper) {
+        var p = fae(helper, 1.5, 1.5);
+        Mob target = still(helper, EntityTypes.VINDICATOR, 1.5, 2, 3.5);
+        cut(p, target);
+        cut(p, target);
+        helper.assertValueEqual(foundry.mc.ArmsRuntime.marks(p, target, "thorn"), 2, "two thorns");
+        float before = target.getHealth();
+        cut(p, target);
+        helper.assertTrue(Math.abs(before - target.getHealth() - 4f) < 0.01f, "the bloom does 4, did " + (before - target.getHealth()));
+        var poison = target.getEffect(MobEffects.POISON);
+        var root = target.getEffect(MobEffects.SLOWNESS);
+        helper.assertTrue(poison != null && poison.getDuration() == 60 && root != null && root.getAmplifier() == 3
+                && root.getDuration() == 30, "Poison I 3s and Slowness IV 1.5s");
+        helper.assertValueEqual(foundry.mc.ArmsRuntime.marks(p, target, "thorn"), 0, "the thorns clear");
+        target.removeAllEffects();
+        for (int i = 0; i < 3; i++) cut(p, target);
+        helper.assertFalse(target.hasEffect(MobEffects.POISON), "no second bloom inside 6s");
+        helper.succeed();
+    }
+
+    /** An ambush from invisibility adds 4, counts as two thorns and ends the invisibility. */
+    @GameTest(maxTicks = 20)
+    public void anAmbushFromInvisibility(GameTestHelper helper) {
+        var p = fae(helper, 1.5, 1.5);
+        Mob target = golem(helper, 1.5, 2, 3.5);
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 200, 0));
+        float before = target.getHealth();
+        cut(p, target);
+        helper.assertTrue(Math.abs(before - target.getHealth() - 4f) < 0.01f, "the ambush adds 4, did " + (before - target.getHealth()));
+        helper.assertValueEqual(foundry.mc.ArmsRuntime.marks(p, target, "thorn"), 2, "two thorns");
+        helper.assertFalse(p.hasEffect(MobEffects.INVISIBILITY), "and the Fae is seen");
+        helper.succeed();
+    }
+
+    /** Within a second of a wing dash a blow is an ambush too; a Human with the glaive leaves no thorns. */
+    @GameTest(maxTicks = 20)
+    public void anAmbushAfterAWingDash(GameTestHelper helper) {
+        var p = fae(helper, 1.5, 1.5);
+        Mob target = golem(helper, 1.5, 2, 3.5);
+        foundry.mc.DoubleJump.burst(p, foundry.core.RaceTraits.Dash.DEFAULT);
+        float before = target.getHealth();
+        cut(p, target);
+        helper.assertTrue(Math.abs(before - target.getHealth() - 4f) < 0.01f, "the ambush adds 4, did " + (before - target.getHealth()));
+        var human = player(helper, 5.5, 2, 1.5, "kingdoms:thornglaive");
+        Mob other = still(helper, EntityTypes.HUSK, 5.5, 2, 3.5);
+        cut(human, other);
+        helper.assertValueEqual(foundry.mc.ArmsRuntime.marks(human, other, "thorn"), 0, "no thorns for a Human");
+        helper.succeed();
+    }
+
+    /** Briar Ward: a melee blow taken while it is up costs the attacker 3. */
+    @GameTest(maxTicks = 20)
+    public void briarWardThornsTheAttacker(GameTestHelper helper) {
+        var p = fae(helper, 1.5, 1.5);
+        Mob brute = golem(helper, 1.5, 2, 3.5);
+        p.setShiftKeyDown(true);
+        item("kingdoms:thornglaive").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        float before = brute.getHealth();
+        var world = helper.getLevel();
+        p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
+        helper.assertTrue(Math.abs(before - brute.getHealth() - 3f) < 0.01f, "the attacker takes 3, took " + (before - brute.getHealth()));
+        helper.succeed();
+    }
+
+    // ---- Sticky Shiv ----
+
+    private static ServerPlayer goblin(GameTestHelper helper, double x, double z) {
+        var p = player(helper, x, 2, z, "kingdoms:sticky_shiv");
+        TestPerms.grant(p, "race:goblin");
+        return p;
+    }
+
+    private static void stab(ServerPlayer p, LivingEntity target) {
+        var shiv = p.getMainHandItem();
+        shiv.getItem().hurtEnemy(shiv, target, p);
+    }
+
+    /** A hit nicks one consumable, never the totem or the armour, and only once in 5s from one player. */
+    @GameTest(maxTicks = 20)
+    public void aShivNicksOneSnack(GameTestHelper helper) {
+        var g = goblin(helper, 1.5, 1.5);
+        var mark = player(helper, 1.5, 2, 3.5, null);
+        mark.getInventory().setItem(1, new ItemStack(Items.TOTEM_OF_UNDYING));
+        mark.getInventory().setItem(2, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        mark.getInventory().setItem(3, new ItemStack(Items.GOLDEN_APPLE, 2));
+        stab(g, mark);
+        helper.assertValueEqual(mark.getInventory().countItem(Items.GOLDEN_APPLE), 1, "one golden apple nicked");
+        helper.assertValueEqual(g.getInventory().countItem(Items.GOLDEN_APPLE), 1, "into the goblin's pocket");
+        helper.assertTrue(mark.getInventory().countItem(Items.TOTEM_OF_UNDYING) == 1
+                && mark.getInventory().countItem(Items.DIAMOND_CHESTPLATE) == 1, "never the totem or the armour");
+        stab(g, mark);
+        helper.assertValueEqual(mark.getInventory().countItem(Items.GOLDEN_APPLE), 1, "nothing more inside 5s");
+        var human = player(helper, 5.5, 2, 1.5, "kingdoms:sticky_shiv");
+        stab(human, mark);
+        helper.assertValueEqual(mark.getInventory().countItem(Items.GOLDEN_APPLE), 1, "a Human's hand is not sticky");
+        helper.succeed();
+    }
+
+    /** A full pocket drops the loot at the goblin's feet; a blow that is refused steals nothing. */
+    @GameTest(maxTicks = 20)
+    public void aFullPocketDropsItAndARefusedBlowTakesNothing(GameTestHelper helper) {
+        var g = goblin(helper, 1.5, 1.5);
+        for (int i = 0; i < 36; i++) if (g.getInventory().getItem(i).isEmpty()) g.getInventory().setItem(i, new ItemStack(Items.DIRT, 64));
+        var mark = player(helper, 1.5, 2, 3.5, null);
+        mark.getInventory().setItem(3, new ItemStack(Items.ENDER_PEARL, 4));
+        stab(g, mark);
+        helper.assertValueEqual(mark.getInventory().countItem(Items.ENDER_PEARL), 3, "a pearl nicked");
+        var dropped = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(2),
+                e -> e.getItem().is(Items.ENDER_PEARL));
+        helper.assertTrue(!dropped.isEmpty(), "and dropped at the goblin's feet");
+        dropped.forEach(net.minecraft.world.entity.Entity::discard);
+        var g2 = goblin(helper, 5.5, 1.5);
+        var safe = player(helper, 5.5, 2, 3.5, null);
+        safe.setGameMode(GameType.CREATIVE);
+        safe.getInventory().setItem(3, new ItemStack(Items.GOLDEN_APPLE));
+        ready(g2);
+        g2.attack(safe);
+        helper.assertValueEqual(safe.getInventory().countItem(Items.GOLDEN_APPLE), 1, "a blow that did not land takes nothing");
+        helper.succeed();
+    }
+
+    /** Smoke Bomb blinds a player close by, never the goblin, and the goblin gets Speed II and vanishes. */
+    @GameTest(maxTicks = 20)
+    public void aSmokeBombBlindsAndSpeedsTheGoblin(GameTestHelper helper) {
+        var g = goblin(helper, 1.5, 1.5);
+        var near = player(helper, 3.0, 2, 1.5, null);
+        var far = player(helper, 6.5, 2, 6.5, null);
+        g.setShiftKeyDown(true);
+        item("kingdoms:sticky_shiv").use(helper.getLevel(), g, InteractionHand.MAIN_HAND);
+        helper.assertTrue(near.hasEffect(MobEffects.BLINDNESS) && near.getEffect(MobEffects.BLINDNESS).getDuration() == 40, "2s of Blindness");
+        helper.assertFalse(far.hasEffect(MobEffects.BLINDNESS) || g.hasEffect(MobEffects.BLINDNESS), "not far off, not the goblin");
+        var speed = g.getEffect(MobEffects.SPEED);
+        helper.assertTrue(speed != null && speed.getAmplifier() == 1 && g.hasEffect(MobEffects.INVISIBILITY), "Speed II and gone");
+        helper.succeed();
+    }
+}

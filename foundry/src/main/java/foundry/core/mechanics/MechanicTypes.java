@@ -108,20 +108,24 @@ public final class MechanicTypes {
         // physical: a player's attack, which armour counts (without it a step is magic, which armour ignores); struck targets only
         action("damage", Param.decimal("amount", true, 0.5, 100), Param.target(), Param.bool("ignore_hit_delay"), Param.bool("physical"),
                 Param.decimal("radius", false, 0.5, 8), Param.optId("require_permission"), Param.optId("exclude_permission"),
-                Param.exclude());
+                Param.exclude(),
+                // falloff for a shot: a target further than far_from blocks from the caster takes far_amount instead
+                Param.decimal("far_from", false, 1, 96), Param.decimal("far_amount", false, 0.5, 100));
         // yank: straight at the caster through the air, so a flyer comes down, and a glide ends; struck targets only
         action("knockback", Param.decimal("strength", true, -3, 3), Param.decimal("lift", false, 0, 2), Param.target(), Param.bool("yank"),
                 // with yank, the pull grows with the distance the way a fishing rod's does, up to this many blocks a tick
                 Param.decimal("reel", false, 0, 8),
                 Param.decimal("radius", false, 0.5, 8), Param.optId("require_permission"), Param.optId("exclude_permission"),
-                Param.exclude());
+                Param.exclude(),
+                // only what this power has already hurt in this run (a shot a shield stopped pushes nobody)
+                Param.bool("only_hurt"));
         action("particle_shape", Param.name("shape"), Param.optId("particle"), Param.colour("colour"),
                 Param.integer("count", false, 1, 200), Param.decimal("radius", false, 0.1, 8), Param.decimal("height", false, -2, 4),
                 Param.decimal("size", false, 0.2, 4), Param.target());
         action("spawn_particles", Param.id("particle"), Param.integer("count", false, 1, 100),
                 Param.decimal("spread", false, 0, 5), Param.decimal("speed", false, 0, 2), Param.target());
         action("send_message", Param.text("message"), Param.target());
-        action("launch_bolt", Param.name("tag"), Param.decimal("range", false, 1, 96), Param.decimal("speed", false, 0.2, 4),
+        action("launch_bolt", Param.name("tag"), Param.decimal("range", false, 1, 96), Param.decimal("speed", false, 0.2, 10),
                 Param.decimal("radius", false, 0.1, 2), Param.optId("particle"), Param.optId("require_permission"),
                 Param.optId("exclude_permission"), Param.bool("returns"), Param.optName("return_tag"), Param.optId("model"),
                 Param.colour("colour"), Param.bool("spin"), Param.decimal("model_scale", false, 0.1, 3), Param.bool("bursts"),
@@ -153,6 +157,45 @@ public final class MechanicTypes {
         // Costs the acting player amount health, straight off, and never below one health: the price of a blood power.
         // Nothing can refuse it (no armour, no land rule), so the power it pays for is never free.
         action("pay_health", Param.decimal("amount", true, 0.5, 10));
+        // The Tidebreaker's crash (on_hit_entity only): the blow carries the wielder's water momentum as a bonus (see
+        // foundry.core.Momentum; never above cap), and a blow that crashed pulls everything within radius of the struck
+        // one toward it, never the wielder, narrowed by the filters; Wind Burst on the weapon then throws the wielder up.
+        action("crash", Param.decimal("cap", false, 1, 60), Param.decimal("radius", false, 0.5, 6), Param.decimal("pull", false, 0, 2),
+                Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude());
+        // The acting player only: a vertical push of strength blocks a tick (the fall so far is forgiven, and a Fairy's
+        // wing climb is noted, so it is never a mace smash); a glide carries on (the Glimmerlance's pop up).
+        action("lift", Param.decimal("strength", true, 0.1, 2));
+        // Gives a gliding Fairy back count wingbeats (never past their most).
+        action("refund_wingbeat", Param.integer("count", false, 1, 3));
+        // Takes count of an item from the acting player's inventory (a creative player gives nothing). When they do not
+        // have it, the rest of this power's actions are skipped: a load with no gunpowder loads nothing.
+        action("consume_item", Param.id("item"), Param.integer("count", false, 1, 64));
+        // A named on or off state of this item for the acting player (a loaded gun, a steadied aim); see condition flag.
+        // Forgotten when they log out or die.
+        action("set_flag", Param.name("flag"), Param.bool("value"));
+        // The Quake Maul's slam (on_use only): a line along the ground the way the wielder faces, range blocks long and
+        // width wide (deep_range with no sky above them, and the recharge is then deep_cooldown ticks). Each living thing
+        // on the ground in it takes amount physical damage and is thrown up by lift; each flyer up to above blocks over
+        // it gets slow_falling ticks of Slow Falling and loses a wingbeat or a wing dash. Never the wielder, narrowed by
+        // the filters, credited to the wielder; particles only, no block is touched.
+        action("shockwave", Param.decimal("range", true, 2, 24), Param.decimal("deep_range", false, 2, 24),
+                Param.integer("deep_cooldown", false, 1, 72000), Param.decimal("width", false, 1, 6),
+                Param.decimal("amount", true, 0.5, 40), Param.decimal("lift", false, 0, 2), Param.decimal("above", false, 1, 12),
+                Param.integer("slow_falling", false, 1, 200), Param.optId("require_permission"), Param.optId("exclude_permission"),
+                Param.exclude());
+        // The Thornglaive's marks (on_hit_entity only): count marks of this name on the entity struck, each lasting ticks.
+        // The bloom_at'th blooms (condition bloomed) and the marks clear; one target blooms at most once in bloom_cooldown.
+        action("mark", Param.name("name"), Param.integer("count", false, 1, 3), Param.integer("ticks", false, 20, 1200),
+                Param.integer("bloom_at", false, 2, 6), Param.integer("bloom_cooldown", false, 0, 1200), Param.colour("colour"));
+        // Ends the acting player's invisibility (an ambush shows the attacker).
+        action("reveal");
+        // For window ticks, a melee blow the acting player takes costs the attacker amount magic damage, credited to them
+        // (on_use only; Briar Ward).
+        action("thorns", Param.integer("window", true, 1, 200), Param.decimal("amount", true, 0.5, 20));
+        // The Sticky Shiv's Sticky Fingers (on_hit_entity only): from a player the blow hurt, one consumable from their
+        // own inventory (never armour, a weapon, a totem or anything Foundry or bound), at most once in cooldown ticks
+        // per target; into the wielder's inventory, or at their feet when it is full.
+        action("steal", Param.integer("cooldown", false, 0, 1200));
         condition("has_permission", Param.integer("level", true, 0, 4), Param.target());
         condition("is_sneaking", Param.bool("value"));
         condition("in_water", Param.bool("value"));
@@ -166,6 +209,20 @@ public final class MechanicTypes {
         // the hit that raised this on_block or on_parry was a melee blow, not an arrow or a thrown thing; an on_hit_entity
         // is always one
         condition("melee_hit", Param.bool("value"));
+        // the blow that raised this on_hit_entity carried a crash (the item's crash action, from water momentum)
+        condition("crashed", Param.bool("value"));
+        // the acting player is holding right click on this item (a spear's charge, a hold to load)
+        condition("charging", Param.bool("value"));
+        // the acting player is gliding (elytra or wings)
+        condition("gliding", Param.bool("value"));
+        // the acting player carries at least count of the item (a creative player always does)
+        condition("has_item", Param.id("item"), Param.integer("count", false, 1, 64), Param.bool("value"));
+        // the item's named state for the acting player (see set_flag); value false asks for it off
+        condition("flag", Param.name("flag"), Param.bool("value"));
+        // the mark action before it in this blow bloomed (on_hit_entity only)
+        condition("bloomed", Param.name("name"), Param.bool("value"));
+        // the acting player is invisible, or made a Fae wing dash within dash_ticks (an ambush)
+        condition("hidden", Param.integer("dash_ticks", false, 0, 200), Param.bool("value"));
     }
 
     private static void action(String name, Param... p) {

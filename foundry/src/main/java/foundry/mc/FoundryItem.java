@@ -291,6 +291,21 @@ final class FoundryItem extends SimplePolymerItem {
         if (hasCharge() && drawFor(context)) out.set(net.minecraft.core.component.DataComponents.CONSUMABLE, CHARGE_LOOK);
     }
 
+    /**
+     * The blow's bonus, the slot a mace's smash uses: an item with a crash action (the Tidebreaker) adds its water
+     * momentum here, before armour, Breach and a critical judge the blow (Tidewater). Every other item adds nothing.
+     */
+    @Override
+    public float getAttackDamageBonus(net.minecraft.world.entity.Entity target, float damage,
+                                      net.minecraft.world.damagesource.DamageSource source) {
+        float bonus = super.getAttackDamageBonus(target, damage, source);
+        if (source.getDirectEntity() instanceof ServerPlayer sp && sp.getMainHandItem().getItem() == this && Gate.allowed(sp, def())) {
+            var crash = Tidewater.crashOf(sp.getMainHandItem());
+            if (crash != null) bonus += Tidewater.strike(sp, crash, target, source);
+        }
+        return bonus;
+    }
+
     @Override
     public void hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         super.hurtEnemy(stack, target, attacker);

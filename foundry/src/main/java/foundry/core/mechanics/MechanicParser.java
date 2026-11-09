@@ -164,13 +164,20 @@ public final class MechanicParser {
             out.add(Problem.error(source, where, "radius and the permission filters only apply with target \"area\".",
                     "Add \"target\": \"area\", or remove them."));
         }
-        if (action && (step.type().equals("dash_strike") || step.type().equals("parry")) && trigger != Trigger.ON_USE) {
+        if (action && (step.type().equals("dash_strike") || step.type().equals("parry") || step.type().equals("shockwave")
+                || step.type().equals("thorns")) && trigger != Trigger.ON_USE) {
             out.add(Problem.error(source, where, step.type() + " only works on an on_use mechanic.",
                     "Move it to a right click (on_use) mechanic."));
         }
         if (action && (step.type().equals("heal") || step.type().equals("pay_health")) && step.params().containsKey("target")) {
             out.add(Problem.error(source, where, step.type() + " is for the acting player only and takes no target.",
                     "Remove the target."));
+        }
+        boolean blowOnly = action && (step.type().equals("crash") || step.type().equals("mark") || step.type().equals("steal"))
+                || !action && (step.type().equals("crashed") || step.type().equals("bloomed"));
+        if (blowOnly && trigger != Trigger.ON_HIT_ENTITY) {
+            out.add(Problem.error(source, where, step.type() + " is about a melee blow, so it works only in on_hit_entity.",
+                    "Move it to the item's on_hit_entity mechanic."));
         }
         if (action && step.type().equals("launch_bolt") && trigger == Trigger.ON_BOLT_HIT) {
             out.add(Problem.error(source, where, "A bolt cannot launch another bolt.",

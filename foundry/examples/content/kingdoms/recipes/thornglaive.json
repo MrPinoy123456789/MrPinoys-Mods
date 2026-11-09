@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:thornglaive",
+  "type": "shapeless",
+  "unlock_permission": "race:faeloria",
+  "ingredients": [
+    "minecraft:diamond_sword",
+    "minecraft:sweet_berries",
+    "minecraft:sweet_berries",
+    "minecraft:vine",
+    "minecraft:amethyst_shard"
+  ],
+  "result": "kingdoms:thornglaive"
+}

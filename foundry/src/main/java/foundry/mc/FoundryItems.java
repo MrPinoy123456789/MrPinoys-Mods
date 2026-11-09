@@ -55,6 +55,17 @@ final class FoundryItems {
                             java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK)))
                     .component(DataComponents.BREAK_SOUND, net.minecraft.sounds.SoundEvents.SHIELD_BREAK);
         }
+        // A spear base is a real spear: vanilla's own spear numbers for that tier (Items, 26.3), so the hold to charge,
+        // the jab, the reach, Lunge and the spear's damage work as on the vanilla one. Durability, enchantability and melee
+        // numbers from the definition still win below.
+        float[] spear = SPEARS.get(def.baseItem().toString());
+        if (spear != null) {
+            props.spear(SPEAR_TIERS.get(def.baseItem().toString()), spear[0], spear[1], spear[2], spear[3], spear[4], spear[5],
+                    spear[6], spear[7], spear[8]);
+            if (def.durability() > 0) props.durability(def.durability());
+            if (def.enchantability() > 0) props.enchantable(def.enchantability());
+            if (def.baseItem().toString().equals("minecraft:netherite_spear")) props.fireResistant();
+        }
         // An armour base is real armour: vanilla's own numbers for that material and piece (points, toughness, slot, look,
         // repair), as vanilla builds them; durability and enchantability from the definition still win below.
         String[] armour = def.armorPiece();
@@ -91,6 +102,24 @@ final class FoundryItems {
         REGISTERED.put(def.id(), item);
         NAMES.put(def.id(), def.displayName());
     }
+
+    /** Vanilla's Item.Properties.spear numbers for each spear (Items, 26.3). */
+    private static final Map<String, float[]> SPEARS = Map.of(
+            "minecraft:wooden_spear", new float[] {0.65f, 0.7f, 0.75f, 5.0f, 14.0f, 10.0f, 5.1f, 15.0f, 4.6f},
+            "minecraft:stone_spear", new float[] {0.75f, 0.82f, 0.7f, 4.5f, 13.0f, 9.0f, 5.1f, 13.75f, 4.6f},
+            "minecraft:copper_spear", new float[] {0.85f, 0.82f, 0.65f, 4.0f, 12.0f, 8.25f, 5.1f, 12.5f, 4.6f},
+            "minecraft:iron_spear", new float[] {0.95f, 0.95f, 0.6f, 2.5f, 11.0f, 6.75f, 5.1f, 11.25f, 4.6f},
+            "minecraft:golden_spear", new float[] {0.95f, 0.7f, 0.7f, 3.5f, 13.0f, 8.5f, 5.1f, 13.75f, 4.6f},
+            "minecraft:diamond_spear", new float[] {1.05f, 1.075f, 0.5f, 3.0f, 10.0f, 6.5f, 5.1f, 10.0f, 4.6f},
+            "minecraft:netherite_spear", new float[] {1.15f, 1.2f, 0.4f, 2.5f, 9.0f, 5.5f, 5.1f, 8.75f, 4.6f});
+    private static final Map<String, net.minecraft.world.item.ToolMaterial> SPEAR_TIERS = Map.of(
+            "minecraft:wooden_spear", net.minecraft.world.item.ToolMaterial.WOOD,
+            "minecraft:stone_spear", net.minecraft.world.item.ToolMaterial.STONE,
+            "minecraft:copper_spear", net.minecraft.world.item.ToolMaterial.COPPER,
+            "minecraft:iron_spear", net.minecraft.world.item.ToolMaterial.IRON,
+            "minecraft:golden_spear", net.minecraft.world.item.ToolMaterial.GOLD,
+            "minecraft:diamond_spear", net.minecraft.world.item.ToolMaterial.DIAMOND,
+            "minecraft:netherite_spear", net.minecraft.world.item.ToolMaterial.NETHERITE);
 
     /** Makes {@code props} vanilla armour of that material and piece (see ItemDef.armorPiece). */
     private static void armour(Item.Properties props, String material, String piece) {

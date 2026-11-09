@@ -39,10 +39,24 @@ LOOKS = {
     "guardbreaker": "minecraft:item/iron_axe",
     "war_drum": "minecraft:item/goat_horn",
     "tide_net": "minecraft:item/string",
+    "tidebreaker": "minecraft:block/heavy_core",
+    "arquebus": "minecraft:item/crossbow",
+    "quake_maul": "minecraft:item/mace",
+    "thornglaive": "minecraft:item/golden_sword",
+    "sticky_shiv": "minecraft:item/stone_sword",
 }
 
 MELEE_TAGS = ["minecraft:enchantable/melee_weapon", "excellentenchants:swords_axes"]
 MAGIC_TAGS = ["foundry:enchantable/magic"]
+# Every item tag the mace is in that an enchantment reads (26.3): Density, Breach and Wind Burst (mace), Smite and Bane
+# (weapon), Fire Aspect, and Unbreaking, Mending and Vanishing (durability). Not melee_weapon, so no Sharpness or Looting.
+# A spear's (26.3): melee_weapon brings Sharpness, Smite, Bane, Knockback, Fire Aspect and Looting; lunge and durability
+SPEAR_TAGS = ["minecraft:enchantable/melee_weapon", "minecraft:enchantable/lunge", "minecraft:enchantable/durability"]
+# A sword's (26.3 has no enchantable/sword tag; Sweeping Edge reads enchantable/sweeping), and the server's ExcellentEnchants
+SWORD_TAGS = ["minecraft:enchantable/melee_weapon", "minecraft:enchantable/sweeping", "minecraft:enchantable/durability",
+              "excellentenchants:swords_axes"]
+MACE_TAGS = ["minecraft:enchantable/mace", "minecraft:enchantable/weapon", "minecraft:enchantable/fire_aspect",
+             "minecraft:enchantable/durability"]
 
 
 def only_hurt(a):
@@ -222,6 +236,225 @@ def tide_net():
     )
 
 
+def tidebreaker():
+    """The Merfolk's mace (owner, 2026-11-09): water momentum in place of height. See foundry.core.Momentum."""
+    sea = "#2E8FA8"
+    own = "race:azurius"
+    crashed = [{"type": "crashed", "value": True}]
+    return dict(
+        key="tidebreaker", name="Tidebreaker", base="minecraft:iron_sword", rarity="rare", durability=500,
+        damage=6, speed=0.6, enchantable=(15, MACE_TAGS), race=("azurius", "Merfolk of Azurius"),
+        lore=["Swim hard, then strike: the blow carries the sea with it.",
+              "The further you swam in the last 2s, the harder. Up to 30 more.",
+              "Still counts for a second after you leave the water.",
+              "A big crash slows and drags in all within 2 blocks. Merfolk are spared.",
+              "Takes mace enchants: Density hits harder, Wind Burst throws you up."],
+        mechanics=[
+            # the bonus itself is in the blow (FoundryItem.getAttackDamageBonus reads this crash step); this is what follows
+            {"trigger": "on_hit_entity", "conditions": crashed,
+             "actions": [{"type": "crash", "cap": 30, "radius": 2, "pull": 0.5, "exclude_permission": own,
+                          "exclude": ["villagers", "tamed"]},
+                         dict(effect("minecraft:slowness", 40, 1, "area", 2), mobs=True, exclude_permission=own),
+                         sound("minecraft:item.mace.smash_ground_heavy", 1.0, 0.8),
+                         sound("minecraft:entity.player.splash.high_speed", 1.0, 1.0),
+                         shape("ring", 28, 2.0, "hit", particle="minecraft:splash"),
+                         shape("burst", 16, 0.8, "hit", colour=sea)]},
+        ],
+        # a trident (drowned only) and a heart of the sea (one per treasure map) make it a sea prize, the crystals come
+        # from monuments, and the iron block is the head's weight; a heavy core is too rare to ask of every Merfolk
+        recipe=(["minecraft:trident", "minecraft:heart_of_the_sea", "minecraft:prismarine_crystals",
+                 "minecraft:prismarine_crystals", "minecraft:iron_block"],
+                "trident, heart of the sea, 2 crystals, iron block"),
+    )
+
+
+def glimmerlance():
+    """The Fairies' lance (owner, 2026-11-09): a real diamond spear, more fun in the air, never harder hitting."""
+    dust = "#F4C6F0"
+    soaring = [{"type": "charging", "value": True}, {"type": "gliding", "value": True}]
+    return dict(
+        key="glimmerlance", name="Glimmerlance", base="minecraft:diamond_spear", rarity="rare",
+        enchantable=(10, SPEAR_TAGS), race=("everdelle", "Fairies of Everdelle"),
+        lore=["A diamond spear. On the ground it is just that.",
+              "Glide and charge: a trail of fairy dust behind you.",
+              "Skewer and Soar: a gliding charge hit gives a wingbeat back",
+              "  and pops you up. At most once every 1.5s.",
+              "They glow for 3s and drift down for 1s."],
+        mechanics=[
+            {"name": "Skewer and Soar", "trigger": "on_hit_entity", "cooldown_ticks": 30, "conditions": soaring,
+             "actions": [{"type": "refund_wingbeat", "count": 1}, {"type": "lift", "strength": 0.6},
+                         sound("minecraft:entity.phantom.flap", 0.8, 1.8),
+                         sound("minecraft:block.amethyst_block.chime", 1.0, 1.4),
+                         shape("burst", 20, 0.8, "hit", particle="minecraft:end_rod")]},
+            {"trigger": "on_hit_entity", "conditions": soaring,
+             "actions": [only_hurt(effect("minecraft:glowing", 60, 0, "hit")),
+                         only_hurt(effect("minecraft:slow_falling", 20, 0, "hit"))]},
+            {"trigger": "while_charging", "conditions": [{"type": "gliding", "value": True}],
+             "actions": [shape("burst", 6, 0.4, particle="minecraft:end_rod"), shape("burst", 6, 0.6, colour=dust, size=0.8)]},
+        ],
+        # a diamond spear is the body, amethyst and glow berries the shine, and a membrane is what any flyer pays
+        recipe=(["minecraft:diamond_spear", "minecraft:amethyst_shard", "minecraft:amethyst_shard",
+                 "minecraft:phantom_membrane", "minecraft:glow_berries"],
+                "diamond spear, 2 amethyst, membrane, glow berries"),
+    )
+
+
+def arquebus():
+    """The Humans' flintlock (owner, 2026-11-09): slow and loud, a real burst from range, under the yardstick."""
+    def flag(name, value):
+        return {"type": "flag", "flag": name, "value": value}
+
+    def set_flag(name, value):
+        return {"type": "set_flag", "flag": name, "value": value}
+
+    def shot(tag, amount, far):
+        dmg = damage(amount, physical=True)
+        dmg.update(far_from=24, far_amount=far)
+        return hit(tag, [dmg, dict(knock(0.8, 0.1), only_hurt=True),
+                         sound("minecraft:entity.arrow.hit", 1.0, 0.6),
+                         shape("burst", 10, 0.4, "hit", particle="minecraft:smoke")])
+
+    def fire(tag):
+        return [set_flag("loaded", False), set_flag("aimed", False),
+                # volume 3 is heard 48 blocks off: a shot gives the shooter away
+                sound("minecraft:entity.generic.explode", 3.0, 1.8), sound("minecraft:item.crossbow.shoot", 1.0, 0.6),
+                shape("burst", 18, 0.5, particle="minecraft:large_smoke"),
+                bolt(tag, 40, 8.0, "minecraft:smoke", radius=0.25)]
+
+    dry = {"type": "is_sneaking", "value": False}
+    return dict(
+        key="arquebus", name="Aurelian Arquebus", base="minecraft:breeze_rod", rarity="rare",
+        damage=3, speed=1.0, race=("aurelia", "Humans of Aurelia"),
+        lore=["Hold right click 1.25s to load. It takes 1 gunpowder.",
+              "Left click: fire, 40 blocks. 10 damage, 6 past 24 blocks.",
+              "Loud: everyone within 48 blocks hears the shot.",
+              "Loaded, sneak and right click: Steady Aim. You slow down,",
+              "  and that shot does 13. A raised shield stops a shot."],
+        mechanics=[
+            {"name": "Load", "trigger": "on_use", "charge_ticks": 25,
+             "conditions": [dry, flag("loaded", False), {"type": "has_item", "item": "minecraft:gunpowder"}],
+             "actions": [{"type": "consume_item", "item": "minecraft:gunpowder"}, set_flag("loaded", True),
+                         sound("minecraft:item.crossbow.loading_end", 1.0, 0.6),
+                         {"type": "send_message", "message": "Loaded. Left click to fire."}]},
+            {"trigger": "on_use", "cooldown_ticks": 20,
+             "conditions": [dry, flag("loaded", False), {"type": "has_item", "item": "minecraft:gunpowder", "value": False}],
+             "actions": [{"type": "send_message", "message": "No gunpowder to load."}]},
+            {"name": "Steady Aim", "trigger": "on_use",
+             "conditions": [{"type": "is_sneaking", "value": True}, flag("loaded", True), flag("aimed", False)],
+             "actions": [effect("minecraft:slowness", 60, 0), set_flag("aimed", True),
+                         sound("minecraft:item.spyglass.use", 1.0, 0.8),
+                         {"type": "send_message", "message": "Steady. This shot hits harder."}]},
+            # first, so a shot that just went off is not answered with "not loaded"
+            {"trigger": "on_swing", "cooldown_ticks": 40, "conditions": [flag("loaded", False)],
+             "actions": [sound("minecraft:block.dispenser.fail", 0.6, 1.4),
+                         {"type": "send_message", "message": "Not loaded. Hold right click to load."}]},
+            {"trigger": "on_swing", "conditions": [flag("loaded", True), flag("aimed", True)], "actions": fire("aimed_shot")},
+            {"trigger": "on_swing", "conditions": [flag("loaded", True)], "actions": fire("shot")},
+            shot("shot", 10, 6),
+            shot("aimed_shot", 13, 8),
+        ],
+        # a crossbow for the stock, an iron block for the barrel, gold for the Aurelian fittings, the powder, and a
+        # flint for the lock
+        recipe=(["minecraft:crossbow", "minecraft:iron_block", "minecraft:gold_ingot", "minecraft:gunpowder",
+                 "minecraft:gunpowder", "minecraft:flint"],
+                "crossbow, iron block, gold, 2 gunpowder, flint"),
+    )
+
+
+def quake_maul():
+    """The Dwarves' maul (owner, 2026-11-09): a slow hammer and a ground slam, stronger underground."""
+    stone = "#6B6B73"
+    return dict(
+        key="quake_maul", name="Quake Maul", base="minecraft:iron_sword", rarity="rare", durability=500,
+        damage=10, speed=0.9, enchantable=(15, MACE_TAGS), race=("azrak", "Dwarves of Azrak"),
+        lore=["Hold right click 1s and let go: Slam. You stand still to wind up.",
+              "A quake runs 10 blocks along the ground: 7 damage, and up they go.",
+              "Flyers over it drift down and lose a wing charge.",
+              "Underground it runs 14 blocks and is back in 10s, not 14s.",
+              "Takes mace enchants. Breach and Density hit harder on a Slam."],
+        mechanics=[
+            # rooted while winding up: Slowness V, renewed while the hold lasts
+            {"trigger": "while_charging", "actions": [effect("minecraft:slowness", 6, 4)]},
+            {"name": "Slam", "trigger": "on_use", "cooldown_ticks": 280, "charge_ticks": 20,
+             "actions": [sound("minecraft:item.mace.smash_ground_heavy", 1.2, 0.6),
+                         sound("minecraft:block.deepslate.break", 1.0, 0.5),
+                         {"type": "shockwave", "range": 10, "deep_range": 14, "deep_cooldown": 200, "width": 3,
+                          "amount": 7, "lift": 0.6, "above": 6, "slow_falling": 40, "exclude": ["villagers", "tamed"]},
+                         shape("ring", 24, 1.5, colour=stone, size=1.4)]},
+        ],
+        # an anvil is the head and an iron block its weight, deepslate the Dwarves' own stone, a blaze rod the haft
+        recipe=(["minecraft:anvil", "minecraft:iron_block", "minecraft:polished_deepslate", "minecraft:polished_deepslate",
+                 "minecraft:blaze_rod"],
+                "anvil, iron block, 2 polished deepslate, blaze rod"),
+    )
+
+
+def thornglaive():
+    """The Fae's blade (owner, 2026-11-09): quick cuts that bloom, and an ambush from out of sight."""
+    green = "#3E8E3A"
+
+    def mark(n):
+        return {"type": "mark", "name": "thorn", "count": n, "ticks": 120, "bloom_at": 3, "bloom_cooldown": 120,
+                "colour": green}
+
+    return dict(
+        key="thornglaive", name="Thornglaive", base="minecraft:iron_sword", rarity="rare",
+        damage=6, speed=1.8, enchantable=(14, SWORD_TAGS), race=("faeloria", "Fae of Faeloria"),
+        lore=["Each hit leaves a thorn in them for 6s. The third blooms:",
+              "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
+              "Strike unseen, or just after a wing dash: 4 more and two thorns.",
+              "  It ends your invisibility. Once every 8s.",
+              "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3."],
+        mechanics=[
+            # the ambush first, so its thorn and the blow's own make two
+            {"name": "Ambush", "trigger": "on_hit_entity", "cooldown_ticks": 160,
+             "conditions": [{"type": "hidden", "dash_ticks": 20}],
+             "actions": [damage(4, ignore_hit_delay=True, physical=True), {"type": "reveal"}, mark(1),
+                         sound("minecraft:block.sweet_berry_bush.break", 1.0, 0.7),
+                         sound("minecraft:entity.player.attack.crit", 1.0, 1.2)]},
+            {"trigger": "on_hit_entity", "actions": [mark(1)]},
+            {"trigger": "on_hit_entity", "conditions": [{"type": "bloomed", "name": "thorn"}],
+             "actions": [damage(4, ignore_hit_delay=True), only_hurt(effect("minecraft:poison", 60, 0, "hit")),
+                         only_hurt(effect("minecraft:slowness", 30, 3, "hit")),
+                         sound("minecraft:block.azalea_leaves.break", 1.0, 0.6),
+                         shape("burst", 20, 0.8, "hit", colour=green)]},
+            {"name": "Briar Ward", "trigger": "on_use", "cooldown_ticks": 320,
+             "conditions": [{"type": "is_sneaking", "value": True}],
+             "actions": [{"type": "thorns", "window": 40, "amount": 3},
+                         sound("minecraft:block.sweet_berry_bush.place", 1.0, 0.8),
+                         shape("ring", 20, 1.0, colour=green)]},
+        ],
+        # a diamond sword for the blade, berries and a vine for the thorns, amethyst for the Fae's shine
+        recipe=(["minecraft:diamond_sword", "minecraft:sweet_berries", "minecraft:sweet_berries", "minecraft:vine",
+                 "minecraft:amethyst_shard"],
+                "diamond sword, 2 sweet berries, vine, amethyst"),
+    )
+
+
+def sticky_shiv():
+    """The Goblins' dagger (owner, 2026-11-09): fast, light fingers, and a smoke bomb to get away."""
+    return dict(
+        key="sticky_shiv", name="Sticky Shiv", base="minecraft:iron_sword", rarity="uncommon",
+        damage=4, speed=2.2, enchantable=(14, SWORD_TAGS), race=("goblin", "Goblins"),
+        lore=["Hit a player: nick one of their snacks. Once in 5s on each.",
+              "  Gapples, pearls, wind charges, rockets, potions, cooked food.",
+              "Sneak and right click: Smoke Bomb. Players by you go blind 2s,",
+              "  and you get Speed II 2s and vanish for 1s. 20s recharge."],
+        mechanics=[
+            {"trigger": "on_hit_entity", "actions": [{"type": "steal", "cooldown": 100}]},
+            {"name": "Smoke Bomb", "trigger": "on_use", "cooldown_ticks": 400,
+             "conditions": [{"type": "is_sneaking", "value": True}],
+             "actions": [sound("minecraft:entity.generic.extinguish_fire", 1.0, 0.6),
+                         shape("burst", 40, 1.5, particle="minecraft:campfire_cosy_smoke"),
+                         dict(effect("minecraft:blindness", 40, 0, "area", 3), exclude_permission="race:goblin"),
+                         effect("minecraft:speed", 40, 1), effect("minecraft:invisibility", 20, 0)]},
+        ],
+        # scrap: an iron sword cut down, a slime ball for the sticky, string for the grip, a nugget for luck
+        recipe=(["minecraft:iron_sword", "minecraft:slime_ball", "minecraft:string", "minecraft:gold_nugget"],
+                "iron sword, slime ball, string, gold nugget"),
+    )
+
+
 def climbing_hook():
     return dict(
         key="climbing_hook", name="Climbing Hook", base="minecraft:fishing_rod", rarity="uncommon",
@@ -270,7 +503,9 @@ def war_drum():
 
 
 # The doc's suggested order: no new engine first, then the two small actions, then the rest.
-ARMS = [windbreak, trackers_sling, gutting_knife, guardbreaker, brace_pike, stoneward, tide_net, climbing_hook, war_drum]
+ARMS = [windbreak, trackers_sling, gutting_knife, guardbreaker, brace_pike, stoneward, tide_net, climbing_hook, war_drum,
+        # the race arms of 2026-11-09, second wave
+        tidebreaker, glimmerlance, arquebus, quake_maul, thornglaive, sticky_shiv]
 
 COLLECTED = None
 

@@ -87,6 +87,8 @@ public final class MechanicHost implements MechanicRunner.Host {
     private final java.util.Set<LivingEntity> hurt = new java.util.HashSet<>();
     /** The hit that raised this run was a melee blow (an on_hit_entity always; an on_block or on_parry when told so). */
     private boolean meleeHit;
+    /** A consume_item found nothing to take: the rest of this mechanic's actions are skipped. */
+    private boolean halted;
 
     private MechanicHost(ServerPlayer player, LivingEntity hit, String contentId) {
         this.player = player;
@@ -147,6 +149,7 @@ public final class MechanicHost implements MechanicRunner.Host {
             if (trigger == Trigger.ON_BOLT_HIT && !m.tag().equals(tag)) continue;
             host.current = m;
             host.index = i;
+            host.halted = false;
             var outcome = RUNNER.fire(player.getStringUUID(), contentId, i, m, host);
             if (outcome == MechanicRunner.Outcome.RAN) {
                 any = true;
@@ -243,6 +246,18 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "hurt_within" -> foundry.core.mechanics.Combat.hurtWithin(HurtClock.last(player), nowTick(),
                     condition.intParam("ticks", 60)) == Boolean.parseBoolean(condition.param("value", "true"));
             case "melee_hit" -> meleeHit == Boolean.parseBoolean(condition.param("value", "true"));
+            case "crashed" -> Tidewater.crashed(player) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "charging" -> ArmsRuntime.charging(player, contentId) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "gliding" -> player.isFallFlying() == Boolean.parseBoolean(condition.param("value", "true"));
+            case "has_item" -> ArmsRuntime.hasItem(player, ArmsRuntime.itemOf(condition.param("item", "minecraft:air")),
+                    condition.intParam("count", 1)) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "flag" -> ArmsRuntime.flag(player, contentId, condition.param("flag", ""))
+                    == Boolean.parseBoolean(condition.param("value", "true"));
+            case "bloomed" -> ArmsRuntime.bloomed(player, hit, condition.param("name", "thorn"))
+                    == Boolean.parseBoolean(condition.param("value", "true"));
+            case "hidden" -> (player.isInvisible() || player.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)
+                    || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20)))
+                    == Boolean.parseBoolean(condition.param("value", "true"));
             default -> false;
         };
     }
@@ -292,6 +307,25 @@ public final class MechanicHost implements MechanicRunner.Host {
         return fire(Trigger.ON_BOLT_HIT, tag, f.contentId(), f.def().mechanics(), player, hit, hit.position());
     }
 
+    /**
+     * For tests: runs the mechanic called {@code name} of the Foundry item in the player's main hand, conditions and
+     * recharge checked, at full charge (as a hold let go). False when it did not run or the player may not use the item.
+     */
+    public static boolean fireNamed(String name, ServerPlayer player) {
+        if (!(player.getMainHandItem().getItem() instanceof FoundryItem f) || f.def() == null || !Gate.allowed(player, f.def())) return false;
+        var list = f.def().mechanics();
+        for (int i = 0; i < list.size(); i++) {
+            if (!name.equals(list.get(i).name())) continue;
+            MechanicHost host = new MechanicHost(player, null, f.contentId());
+            host.current = list.get(i);
+            host.index = i;
+            boolean ran = RUNNER.fire(player.getStringUUID(), f.contentId(), i, list.get(i), host) == MechanicRunner.Outcome.RAN;
+            if (ran) AbilityBar.started(player, f.contentId(), i, list.get(i));
+            return ran;
+        }
+        return false;
+    }
+
     /** Magic weapon enchantments (data/foundry/enchantment): bolt damage, left click cooldown, effect length. */
     static final net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> SPELLPOWER =
             net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, Identifier.parse("foundry:spellpower"));
@@ -321,6 +355,7 @@ public final class MechanicHost implements MechanicRunner.Host {
 
     @Override
     public void perform(Step action) {
+        if (halted) return;
         ServerLevel level = player.level();
         String aim = action.param("target", "self");
         // a bolt that burst on a block struck nobody: what was meant for the struck entity is skipped, not turned on the caster
@@ -367,6 +402,11 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "damage" -> {
                 // Spellpower: one more damage for each level on what the weapon strikes (magic weapons only take it)
                 float amount = (float) action.decimalParam("amount", 1) + (hit != null ? level(SPELLPOWER) : 0);
+                // a shot falls off: past far_from blocks from the caster it does far_amount
+                if (action.params().containsKey("far_from") && target != player
+                        && target.distanceTo(player) > action.decimalParam("far_from", 96)) {
+                    amount = (float) action.decimalParam("far_amount", amount);
+                }
                 if ("area".equals(action.param("target", "self"))) {
                     for (LivingEntity e : around(action)) harm(level, e, amount);
                     return;
@@ -384,7 +424,9 @@ public final class MechanicHost implements MechanicRunner.Host {
                 List<LivingEntity> who = "area".equals(action.param("target", "self")) ? around(action)
                         : target == player ? List.of() : List.of(target);
                 boolean yank = Boolean.parseBoolean(action.param("yank", "false"));
+                boolean onlyHurtKnock = Boolean.parseBoolean(action.param("only_hurt", "false"));
                 for (LivingEntity e : who) {
+                    if (onlyHurtKnock && !hurt.contains(e)) continue;
                     if (yank) Effects.yank(player, e, Effects.reeled(player, e, Math.abs(strength), action.decimalParam("reel", 0)), lift);
                     else Effects.knock(player, e, strength, lift);
                 }
@@ -418,6 +460,36 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "dash_strike" -> Quickdraw.strike(player, action, charge);
             case "parry" -> {
                 if (current != null) Parry.open(player, contentId, index, current.cooldownTicks(), action);
+            }
+            case "crash" -> Tidewater.undertow(player, hit, action);
+            case "lift" -> {
+                Vec3 v = player.getDeltaMovement();
+                player.setDeltaMovement(v.x, Math.max(0, v.y) + action.decimalParam("strength", 0.6), v.z);
+                player.syncVelocity = true;
+                player.resetFallDistance();
+                FairyFlight.lifted(player);
+            }
+            case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "consume_item" -> {
+                if (!ArmsRuntime.consume(player, ArmsRuntime.itemOf(action.param("item", "minecraft:air")), action.intParam("count", 1))) {
+                    halted = true;
+                }
+            }
+            case "set_flag" -> ArmsRuntime.setFlag(player, contentId, action.param("flag", ""),
+                    Boolean.parseBoolean(action.param("value", "true")));
+            case "shockwave" -> shockwave(level, action);
+            case "mark" -> {
+                if (hit != null && hurt.contains(hit)) ArmsRuntime.mark(player, hit, action);
+            }
+            case "reveal" -> {
+                player.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);
+                player.setInvisible(false);
+            }
+            case "thorns" -> ArmsRuntime.ward(player, action.intParam("window", 40), action.decimalParam("amount", 3));
+            case "steal" -> {
+                if (hit instanceof ServerPlayer victim && hurt.contains(hit) && victim != player) {
+                    ArmsRuntime.steal(player, victim, action.intParam("cooldown", 100));
+                }
             }
             case "hide_armour" -> ArmourCloak.hide(player, action.intParam("duration", 160));
             case "remove_effect" -> {
@@ -476,6 +548,36 @@ public final class MechanicHost implements MechanicRunner.Host {
                 }
             }
             default -> { }
+        }
+    }
+
+    /**
+     * The Quake Maul's slam. Its damage is a physical blow from the wielder with the weapon in hand, so armour and Breach
+     * judge it as they judge the melee hit, Smite and Bane add their vanilla bonus against their mobs, Density adds 1 a
+     * level, and the weapon's after hit enchantments (Fire Aspect, Bane's slowness) follow each target it hurt. Wind
+     * Burst throws the wielder up after it. With no sky above, the recharge is cut to deep_cooldown.
+     */
+    private void shockwave(ServerLevel level, Step action) {
+        ItemStack weapon = player.getMainHandItem();
+        var lookup = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        int density = lookup.get(net.minecraft.world.item.enchantment.Enchantments.DENSITY)
+                .map(h -> net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(h, weapon)).orElse(0);
+        boolean deep = ArmsRuntime.shockwave(player, action, e -> passesFilters(action, e), (e, amount) -> {
+            var source = level.damageSources().playerAttack(player);
+            float total = net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDamage(level, weapon, e, source, amount + density);
+            e.damageCooldownTime = 0;
+            if (e.hurtServer(level, source, total)) {
+                hurt.add(e);
+                net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffectsWithItemSource(level, e, source, weapon);
+            }
+        });
+        Tidewater.windBurst(player);
+        if (deep && current != null && action.params().containsKey("deep_cooldown")) {
+            long cut = current.cooldownTicks() - action.intParam("deep_cooldown", current.cooldownTicks());
+            if (cut > 0) {
+                long readyAt = RUNNER.refund(player.getStringUUID(), contentId, index, cut, nowTick());
+                AbilityBar.refunded(player, contentId, index, readyAt);
+            }
         }
     }
 

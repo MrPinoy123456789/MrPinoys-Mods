@@ -208,6 +208,51 @@ hit did (`only_hurt`).
 - Not built: the Ram's 0.75 s charge is seen (the draw pose) but heard only by the one charging; a sound for everyone
   would change the Oathblade's Quickdraw too.
 
+## Race arms, second wave (2026-11-09)
+
+Six race weapons, one more for each race and the Goblins, on `feature/tidebreaker`. Written by `foundry/tools/gen_arms.py`
+like the nine above (items, recipes, looks; `--check` compares), checked by `CoreSuite.arms` and `CoreSuite.raceArms`,
+and played out in `RaceArmsGameTest`. Each carries `require_permission race:<node>` and `keep_on_death`, and its recipe
+shows only to that race (`unlock_permission`). Crafting itself is not locked. Every hit is the wielder's, so Charter's
+land rules and friendly fire judge it; area effects skip villagers and tamed pets.
+
+| Weapon | Who | Numbers | Damage a second | Recipe (crafting table unless noted) |
+|---|---|---|---|---|
+| Tidebreaker | Merfolk (`race:azurius`) | Melee 6 at 0.6, 500 uses (it never wears). Water momentum: blocks moved in the last 2 s while swimming, under water or in a riptide (a step over 4 blocks a tick is a teleport and is dropped). It still counts 1 s after leaving the water. The next blow adds 3 a block for the first 4, 1.5 a block for blocks 5 to 10, 0.5 after, at most 30 (reached at 28 blocks); nothing under 1.5 blocks. It is spent by any blow, landed or not, a swing at nothing, and a blow from someone (not a fall). A crash also gives Slowness II 2 s to everything within 2 blocks of the one struck and pulls them about half a block in; Merfolk and the wielder are spared. The bonus sits where a mace smash sits, so armour, Breach and a critical (times 1.5) judge it as a smash. | 3.6 on land; a crash is a burst, exempt like a smash | trident, heart of the sea, 2 prismarine crystals, iron block |
+| Glimmerlance | Fairies (`race:everdelle`) | A real diamond spear: vanilla's hold to charge, jab, reach and numbers (Foundry now builds a spear base with `Properties.spear` and vanilla's values). Gliding, a charge hit gives one wingbeat back and pops the Fairy up (0.6 a tick up, fall forgiven), at most once every 1.5 s; the target glows 3 s and drifts (Slow Falling) 1 s. Gliding with it charged leaves a trail of fairy dust. On the ground it is just a diamond spear. | the diamond spear's own, under 12.8 (gametest) | diamond spear, 2 amethyst shards, phantom membrane, glow berries |
+| Aurelian Arquebus | Humans (`race:aurelia`) | Hold right click 1.25 s to load (1 gunpowder from the inventory; none for a creative player; one shot at a time; Bedrock tap and wait). Left click fires: a bolt at 8 blocks a tick, 40 blocks, 10 physical (6 past 24 blocks), knockback 0.8, smoke, and a shot heard 48 blocks off. A raised shield facing it stops it and wears. Loaded, sneak and right click: Steady Aim, Slowness I 3 s on yourself and that shot does 13 (8 past 24). Butt stroke 3 at 1.0. | 3 melee plus 13 per 1.5 s load cycle: 11.7 | crossbow, iron block, gold ingot, 2 gunpowder, flint |
+| Quake Maul | Dwarves (`race:azrak`) | Melee 10 at 0.9, 500 uses (it never wears). Hold right click 1 s and let go: Slam (Slowness V while winding up). A line 10 blocks along the ground the way the Dwarf faces, 3 wide: each mob or player on the ground in it takes 7 physical and is thrown up (0.6); each flyer up to 6 blocks over it gets Slow Falling 2 s and loses one wingbeat (Fairy) or one wing dash (Fae). Particles only, no block is touched. 14 s recharge; with no sky over the Dwarf, 14 blocks and 10 s. | 9 melee plus 12 (with Density V) per 10 s: 10.2 | anvil, iron block, 2 polished deepslate, blaze rod |
+| Thornglaive | Fae (`race:faeloria`) | Melee 6 at 1.8. Each blow on a living thing leaves a thorn for 6 s; the third blooms: 4 magic damage, Poison I 3 s, Slowness IV 1.5 s, and the thorns clear, at most once per target in 6 s. Ambush: the first blow while invisible or within 1 s of a wing dash adds 4 physical and counts as two thorns, and ends the invisibility; once every 8 s. Sneak and right click: Briar Ward, 2 s in which each melee blow taken costs the attacker 3 magic; 16 s recharge. | 10.8 plus bloom 0.67, ambush 0.5, ward 0.19: 12.2 | diamond sword, 2 sweet berries, vine, amethyst shard |
+| Sticky Shiv | Goblins (`race:goblin`) | Melee 4 at 2.2. Sticky Fingers: a blow that lands on a player takes one item at random from their main inventory and hotbar (never armour, the off hand or the ender chest), only from: golden apple, enchanted golden apple, wind charge, ender pearl, firework rocket, potion, splash potion, cooked beef, porkchop, chicken, mutton, rabbit, cod, salmon, baked potato; never a stack with custom data (bound or plugin items). At most once every 5 s per target. Into the goblin's inventory, or at their feet when full; both get a line ("Your Golden Apple got nicked!", "Nicked a Golden Apple."). Sneak and right click: Smoke Bomb, campfire smoke, Blindness 2 s to players within 3 blocks (never Goblins), Speed II 2 s and Invisibility 1 s for the goblin; 20 s recharge. | 8.8 | iron sword, slime ball, string, gold nugget (2 by 2) |
+
+- Enchanting. The Tidebreaker and the Quake Maul join every tag the mace is in (`enchantable/mace`, `enchantable/weapon`,
+  `enchantable/fire_aspect`, `enchantable/durability`): Density, Breach, Wind Burst, Smite, Bane, Fire Aspect, Unbreaking,
+  Mending; not Sharpness or Looting, as a mace. Vanilla only reads Density and Wind Burst inside the mace, so Foundry
+  makes them work here: on the Tidebreaker, Density adds vanilla's 0.5 a level per block of momentum (counted to the
+  cap's 28 blocks); on the Maul, 1 shockwave damage a level (owner's number). Wind Burst throws the wielder up after a
+  crash or a Slam with vanilla's push for that level (1.2, 1.75, 2.2 times the push at the centre of a 3.5 radius
+  burst: 0.92, 1.35, 1.69 a tick), the wielder only and no explosion; a blow from a real 1.5 block fall already sets
+  off vanilla's own wind burst, so then it is not doubled. Breach needs nothing: it cuts armour on any physical blow
+  with the weapon in hand, so it works on the Tidebreaker's blow and on every Slam hit (tested). Smite and Bane add to
+  the Slam through vanilla's damage enchantments, and the weapon's after hit effects (Fire Aspect's 4 s a level, Bane's
+  slowness) follow each Slam hit. The Glimmerlance takes the spear's tags (`melee_weapon`, `lunge`, `durability`):
+  Lunge, Sharpness, Smite, Bane, Knockback, Fire Aspect, Looting, Unbreaking, Mending. The Thornglaive and the Shiv take
+  a sword's (`melee_weapon`, `sweeping`, `durability`, `excellentenchants:swords_axes`; 26.3 has no `enchantable/sword`).
+- Yardstick: `CoreSuite.arms` now also counts an on_hit_entity power on its recharge (and a bloom on its per target
+  wait), a shockwave on its shorter recharge with Density V, a thorn ward on its recharge, and a left click shot on its
+  load (the slowest charged right click plus a quarter second). A left click bolt is still refused unless a `flag`
+  condition gates it (a gun that must be loaded).
+- Looks (art owed): one line models borrow vanilla looks: the Tidebreaker a heavy core, the Arquebus a crossbow, the
+  Quake Maul a mace, the Thornglaive a golden sword, the Sticky Shiv a stone sword; the Glimmerlance is its diamond spear
+  base. Real art owed for all six, and 16 by 16 Bedrock icons (Bedrock shows the base item: an iron sword for the
+  Tidebreaker, Maul, Glaive and Shiv, a breeze rod for the Arquebus).
+- Engine pieces they brought (Foundry): actions `crash`, `lift`, `refund_wingbeat`, `consume_item` (skips the rest of
+  the power when the item is missing), `set_flag`, `shockwave`, `mark`, `reveal`, `thorns`, `steal`; conditions
+  `crashed`, `charging`, `gliding`, `has_item`, `flag`, `bloomed`, `hidden`; trigger `while_charging` (every 4 ticks
+  while right click is held on the item); `far_from` and `far_amount` on `damage`; `only_hurt` on `knockback`;
+  `launch_bolt` speed up to 10. Runtime: `foundry.mc.Tidewater` (momentum, only for players holding a crash item) and
+  `foundry.mc.ArmsRuntime` (flags, marks, wards, steals, the shockwave). A spear base item is a real spear.
+
 ## Incendium items, the originals with their powers back (2026-11-08)
 
 The owner chose on 2026-11-08 that Incendium's items stay exactly as Incendium makes them. Incendium's clocks are off on

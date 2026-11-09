@@ -96,6 +96,40 @@ public final class FairyFlight {
         player.sendSystemMessage(Component.literal("Wingbeats " + "●".repeat(left) + "○".repeat(Math.max(0, f.beats() - left))), true);
     }
 
+    /** This Fairy's wing state, made the first time it is asked for; null for anyone without flight. */
+    private static WingFlight stateOf(ServerPlayer player) {
+        RaceTraits.Flight f = RaceTraitsRuntime.of(player.getUUID()).flight();
+        return f == null ? null : STATE.computeIfAbsent(player.getUUID(), id -> new WingFlight());
+    }
+
+    /** Gives a Fairy back {@code n} wingbeats (the Glimmerlance), showing the beats left. True when they are a Fairy. */
+    public static boolean refund(ServerPlayer player, int n) {
+        WingFlight state = stateOf(player);
+        if (state == null) return false;
+        RaceTraits.Flight f = RaceTraitsRuntime.of(player.getUUID()).flight();
+        state.refund(n, f);
+        player.sendSystemMessage(Component.literal("Wingbeats " + "●".repeat(state.charges())
+                + "○".repeat(Math.max(0, f.beats() - state.charges()))), true);
+        return true;
+    }
+
+    /** Takes a wingbeat from a Fairy (a Quake Maul's shockwave). True when one was taken. */
+    public static boolean spend(ServerPlayer player) {
+        WingFlight state = stateOf(player);
+        return state != null && state.spend(player.level().getServer().getTickCount(), RaceTraitsRuntime.of(player.getUUID()).flight());
+    }
+
+    /** Wingbeats a Fairy has left, or -1 for anyone without flight (for tests). */
+    public static int beatsLeft(ServerPlayer player) {
+        WingFlight state = stateOf(player);
+        return state == null ? -1 : state.charges();
+    }
+
+    /** A push up that is not a smash: notes the climb, as a beat does (the Glimmerlance's pop). */
+    public static void lifted(ServerPlayer player) {
+        if (RaceTraitsRuntime.of(player.getUUID()).flight() != null) climbedFrom(player);
+    }
+
     private static void climbedFrom(ServerPlayer player) {
         CLIMB_FROM.merge(player.getUUID(), player.getY(), Math::min);
     }

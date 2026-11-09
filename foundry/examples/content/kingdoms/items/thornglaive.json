@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:thornglaive",
+  "display_name": "Thornglaive",
+  "lore": [
+    "Each hit leaves a thorn in them for 6s. The third blooms:",
+    "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
+    "Strike unseen, or just after a wing dash: 4 more and two thorns.",
+    "  It ends your invisibility. Once every 8s.",
+    "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3.",
+    "Craft: diamond sword, 2 sweet berries, vine, amethyst. At a crafting table."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/thornglaive",
+  "stack_size": 1,
+  "rarity": "rare",
+  "attack_damage": 6,
+  "attack_speed": 1.8,
+  "enchantable": {
+    "value": 14,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sweeping",
+      "minecraft:enchantable/durability",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:faeloria",
+  "locked_message": "Only the Fae of Faeloria can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "name": "Ambush",
+      "trigger": "on_hit_entity",
+      "cooldown_ticks": 160,
+      "conditions": [
+        {
+          "type": "hidden",
+          "dash_ticks": 20
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 4,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        },
+        {
+          "type": "reveal"
+        },
+        {
+          "type": "mark",
+          "name": "thorn",
+          "count": 1,
+          "ticks": 120,
+          "bloom_at": 3,
+          "bloom_cooldown": 120,
+          "colour": "#3E8E3A"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.sweet_berry_bush.break",
+          "volume": 1.0,
+          "pitch": 0.7
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.crit",
+          "volume": 1.0,
+          "pitch": 1.2
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "mark",
+          "name": "thorn",
+          "count": 1,
+          "ticks": 120,
+          "bloom_at": 3,
+          "bloom_cooldown": 120,
+          "colour": "#3E8E3A"
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "bloomed",
+          "name": "thorn"
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 4,
+          "target": "hit",
+          "ignore_hit_delay": true
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:poison",
+          "duration": 60,
+          "amplifier": 0,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 30,
+          "amplifier": 3,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.azalea_leaves.break",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 20,
+          "radius": 0.8,
+          "colour": "#3E8E3A",
+          "target": "hit"
+        }
+      ]
+    },
+    {
+      "name": "Briar Ward",
+      "trigger": "on_use",
+      "cooldown_ticks": 320,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "thorns",
+          "window": 40,
+          "amount": 3
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.sweet_berry_bush.place",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 20,
+          "radius": 1.0,
+          "colour": "#3E8E3A"
+        }
+      ]
+    }
+  ]
+}

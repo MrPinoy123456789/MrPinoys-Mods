@@ -60,6 +60,21 @@ public final class WingFlight {
         return Act.NONE;
     }
 
+    /** Gives back {@code n} wingbeats, never past the most (the Glimmerlance's Skewer and Soar). */
+    public void refund(int n, RaceTraits.Flight f) {
+        if (charges < 0) charges = f.beats();
+        charges = Math.min(f.beats(), charges + n);
+    }
+
+    /** Takes one wingbeat away (a Quake Maul's shockwave passing under); the slow refill starts. True when one was left. */
+    public boolean spend(long now, RaceTraits.Flight f) {
+        if (charges < 0) charges = f.beats();
+        if (charges <= 0) return false;
+        charges--;
+        if (refillAt == Long.MIN_VALUE) refillAt = now + f.refill();
+        return true;
+    }
+
     /** Wingbeats left. */
     public int charges() {
         return Math.max(0, charges);

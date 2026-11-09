@@ -48,6 +48,7 @@ public final class CoreSuite {
         netherMechanics();
         armsEngine();
         arms();
+        raceArms();
         netherItems();
         secondBatch();
         netherMobs();
@@ -1309,7 +1310,8 @@ public final class CoreSuite {
 
     /** The nine PvP arms (tools/gen_arms.py): each loads whole, stays under the yardstick and has a recipe. */
     static final String[] ARMS = {"windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike", "stoneward",
-            "tide_net", "climbing_hook", "war_drum"};
+            "tide_net", "climbing_hook", "war_drum", "tidebreaker", "glimmerlance", "arquebus", "quake_maul", "thornglaive",
+            "sticky_shiv"};
 
     private static void arms() throws Exception {
         Path assets = Path.of("examples/assets");
@@ -1329,16 +1331,55 @@ public final class CoreSuite {
             check(def != null, name + " loads with its look: " + set.problems().stream().filter(p -> p.content().contains(name)).toList());
             check(def.lore().stream().noneMatch(l -> l.contains("—") || l.contains(" -- ")), name + " lore has no dashes");
             check(def.lore().stream().allMatch(l -> l.length() <= 80), name + " lore lines are short");
-            check(def.mechanics().stream().noneMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_SWING),
-                    name + " has no left click bolt");
+            // a left click shot only from a loaded gun (the Arquebus): never a free left click bolt
+            check(def.mechanics().stream().filter(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_SWING)
+                            .allMatch(m -> m.conditions().stream().anyMatch(c -> c.type().equals("flag"))),
+                    name + " has no left click bolt, unless it must be loaded first");
             // the yardstick: melee (with what each blow adds) plus every bolt and block answer on its recharge
             double perSecond = 0, melee = def.attackDamage();
+            // a load to hold before each left click shot: the slowest charged right click, plus a quarter second to fire
+            int load = 0;
+            double shots = 0;
+            for (var m : def.mechanics()) {
+                if (m.trigger() == foundry.core.mechanics.Trigger.ON_USE && m.charged()) load = Math.max(load, m.chargeTicks());
+            }
             for (var m : def.mechanics()) {
                 double hit = 0;
                 for (var a : m.actions()) if (a.type().equals("damage")) hit += a.decimalParam("amount", 0);
-                if (m.trigger() == foundry.core.mechanics.Trigger.ON_HIT_ENTITY && m.cooldownTicks() == 0) melee += hit;
+                // a bloom comes no more often than its marks allow on one target
+                int bloomWait = 0;
+                if (m.conditions().stream().anyMatch(c -> c.type().equals("bloomed"))) {
+                    for (var h : def.mechanics()) for (var a : h.actions()) {
+                        if (a.type().equals("mark")) bloomWait = Math.max(bloomWait, a.intParam("bloom_cooldown", 0));
+                    }
+                }
+                int every = Math.max(m.cooldownTicks(), bloomWait);
+                if (m.trigger() == foundry.core.mechanics.Trigger.ON_HIT_ENTITY && every == 0) melee += hit;
+                if (m.trigger() == foundry.core.mechanics.Trigger.ON_HIT_ENTITY && every > 0) perSecond += hit * 20.0 / every;
                 if (m.trigger() == foundry.core.mechanics.Trigger.ON_BLOCK) perSecond += hit * 20.0 / Math.max(20, m.cooldownTicks());
+                for (var a : m.actions()) {
+                    // a slam on its recharge (the shorter, underground one if it has it), with Density V's 5 more
+                    if (a.type().equals("shockwave")) {
+                        int cd = Math.min(m.cooldownTicks(), a.intParam("deep_cooldown", m.cooldownTicks()));
+                        perSecond += (a.decimalParam("amount", 0) + 5) * 20.0 / Math.max(1, cd);
+                    }
+                    // a thorn answers one blow per ward
+                    if (a.type().equals("thorns")) perSecond += a.decimalParam("amount", 0) * 20.0 / Math.max(1, m.cooldownTicks());
+                }
+                if (m.trigger() == foundry.core.mechanics.Trigger.ON_SWING) {
+                    for (var a : m.actions()) {
+                        if (!a.type().equals("launch_bolt")) continue;
+                        double shot = 0;
+                        for (var h : def.mechanics()) {
+                            if (h.trigger() != foundry.core.mechanics.Trigger.ON_BOLT_HIT || !h.tag().equals(a.param("tag", ""))) continue;
+                            for (var d : h.actions()) if (d.type().equals("damage")) shot += d.decimalParam("amount", 0);
+                        }
+                        check(load > 0, name + " must load before each left click shot");
+                        shots = Math.max(shots, shot * 20.0 / (load + 5));
+                    }
+                }
             }
+            perSecond += shots;
             for (var m : def.mechanics()) {
                 if (m.trigger() != foundry.core.mechanics.Trigger.ON_USE) continue;
                 for (var a : m.actions()) {
@@ -1385,6 +1426,55 @@ public final class CoreSuite {
         Process run = new ProcessBuilder(python, "tools/gen_arms.py", "--check").redirectErrorStream(true).start();
         String output = new String(run.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         check(run.waitFor() == 0, "the committed arms match tools/gen_arms.py: " + output.trim());
+    }
+
+    /** The race arms of 2026-11-09, second wave: the pure rules under each (tools/gen_arms.py). */
+    private static void raceArms() {
+        // Tidebreaker: water momentum with a mace's kind of falloff
+        check(foundry.core.Momentum.bonus(1.4, 30) == 0, "under 1.5 blocks of momentum is no crash");
+        check(foundry.core.Momentum.bonus(2, 30) == 6 && foundry.core.Momentum.bonus(4, 30) == 12, "3 a block for the first 4");
+        check(foundry.core.Momentum.bonus(10, 30) == 21, "1.5 a block for blocks 5 to 10");
+        check(foundry.core.Momentum.bonus(20, 30) == 26, "0.5 a block after 10");
+        check(foundry.core.Momentum.bonus(60, 30) == 30 && foundry.core.Momentum.capBlocks(30) == 28, "capped at 30, reached at 28 blocks");
+        check(foundry.core.Momentum.density(1.0, 8, 30) == 8 && foundry.core.Momentum.density(2.5, 100, 30) == 70
+                && foundry.core.Momentum.density(0.5, 1, 30) == 0, "Density adds its per block amount up to the cap's reach");
+        check(Math.abs(foundry.core.Momentum.windBurstLift(1) - 0.9223) < 0.001 && foundry.core.Momentum.windBurstLift(0) == 0
+                && foundry.core.Momentum.windBurstLift(3) > foundry.core.Momentum.windBurstLift(2), "Wind Burst throws harder each level");
+        var m = new foundry.core.Momentum();
+        for (int t = 0; t < 10; t++) m.tick(t, 0.5, true);
+        check(Math.abs(m.blocks(9) - 5) < 1e-9, "ten wet ticks of half a block are 5 blocks");
+        m.tick(10, 0.5, false);
+        m.tick(11, 30, true);
+        check(Math.abs(m.blocks(11) - 5) < 1e-9, "a teleport is dropped, a dry step adds nothing");
+        check(m.blocks(11 + foundry.core.Momentum.GRACE) > 0 && m.blocks(12 + foundry.core.Momentum.GRACE) == 0,
+                "the momentum lasts a second out of the water");
+        var old = new foundry.core.Momentum();
+        old.tick(0, 1, true);
+        for (int t = 1; t <= 45; t++) old.tick(t, t < 30 ? 0 : 0.1, true);
+        check(old.blocks(45) < 2, "movement older than 2 seconds is forgotten: " + old.blocks(45));
+        m.reset();
+        check(m.blocks(11) == 0, "a blow spends it");
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"crash\"}")), "only in on_hit_entity"),
+                "crash belongs to a melee blow");
+        // Glimmerlance and Quake Maul: wingbeats and wing dashes given back and taken
+        var flight = foundry.core.RaceTraits.defaults().of("race:everdelle").flight();
+        var wings = new foundry.core.WingFlight();
+        check(wings.spend(0, flight) && wings.charges() == flight.beats() - 1, "a shockwave takes a wingbeat");
+        wings.refund(3, flight);
+        check(wings.charges() == flight.beats(), "a refund never goes past the most");
+        var dash = foundry.core.RaceTraits.Dash.DEFAULT;
+        var leaves = new foundry.core.WingDash();
+        check(leaves.spend(0, dash) && leaves.charges() == dash.charges() - 1, "a shockwave takes a wing dash");
+        // the new steps go only where they make sense
+        check(hasError(withMechanics(mech("on_hit_entity", "", "{\"type\":\"shockwave\",\"range\":10,\"amount\":7}")),
+                "only works on an on_use"), "a slam is a right click");
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"mark\",\"name\":\"thorn\"}")), "only in on_hit_entity"),
+                "a thorn mark needs a blow");
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"steal\"}")), "only in on_hit_entity"), "stealing needs a blow");
+        check(hasError(withMechanics(mech("on_hit_entity", "", "{\"type\":\"thorns\",\"window\":40,\"amount\":3}")),
+                "only works on an on_use"), "a ward is a right click");
+        check(ItemParser.parse("g.json", withMechanics(mech("while_charging", "", "{\"type\":\"set_flag\",\"flag\":\"loaded\",\"value\":true}")))
+                .def() != null, "while_charging is a trigger and set_flag an action");
     }
 
     /** ignite, chain, mobs and only_hurt on apply_effect, and the on_block trigger (the nether arsenal, 2026-11-07). */

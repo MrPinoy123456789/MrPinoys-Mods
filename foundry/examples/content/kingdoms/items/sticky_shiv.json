@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sticky_shiv",
+  "display_name": "Sticky Shiv",
+  "lore": [
+    "Hit a player: nick one of their snacks. Once in 5s on each.",
+    "  Gapples, pearls, wind charges, rockets, potions, cooked food.",
+    "Sneak and right click: Smoke Bomb. Players by you go blind 2s,",
+    "  and you get Speed II 2s and vanish for 1s. 20s recharge.",
+    "Craft: iron sword, slime ball, string, gold nugget. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/sticky_shiv",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "attack_damage": 4,
+  "attack_speed": 2.2,
+  "enchantable": {
+    "value": 14,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sweeping",
+      "minecraft:enchantable/durability",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:goblin",
+  "locked_message": "Only the Goblins can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "steal",
+          "cooldown": 100
+        }
+      ]
+    },
+    {
+      "name": "Smoke Bomb",
+      "trigger": "on_use",
+      "cooldown_ticks": 400,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.generic.extinguish_fire",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 40,
+          "radius": 1.5,
+          "particle": "minecraft:campfire_cosy_smoke"
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:blindness",
+          "duration": 40,
+          "amplifier": 0,
+          "target": "area",
+          "radius": 3,
+          "exclude_permission": "race:goblin",
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:speed",
+          "duration": 40,
+          "amplifier": 1
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:invisibility",
+          "duration": 20,
+          "amplifier": 0
+        }
+      ]
+    }
+  ]
+}

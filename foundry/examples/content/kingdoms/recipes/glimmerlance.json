@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:glimmerlance",
+  "type": "shapeless",
+  "unlock_permission": "race:everdelle",
+  "ingredients": [
+    "minecraft:diamond_spear",
+    "minecraft:amethyst_shard",
+    "minecraft:amethyst_shard",
+    "minecraft:phantom_membrane",
+    "minecraft:glow_berries"
+  ],
+  "result": "kingdoms:glimmerlance"
+}

@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:quake_maul",
+  "display_name": "Quake Maul",
+  "lore": [
+    "Hold right click 1s and let go: Slam. You stand still to wind up.",
+    "A quake runs 10 blocks along the ground: 7 damage, and up they go.",
+    "Flyers over it drift down and lose a wing charge.",
+    "Underground it runs 14 blocks and is back in 10s, not 14s.",
+    "Takes mace enchants. Breach and Density hit harder on a Slam.",
+    "Craft: anvil, iron block, 2 polished deepslate, blaze rod. At a crafting table."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/quake_maul",
+  "stack_size": 1,
+  "durability": 500,
+  "rarity": "rare",
+  "attack_damage": 10,
+  "attack_speed": 0.9,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/mace",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/fire_aspect",
+      "minecraft:enchantable/durability"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:azrak",
+  "locked_message": "Only the Dwarves of Azrak can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "while_charging",
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 6,
+          "amplifier": 4
+        }
+      ]
+    },
+    {
+      "name": "Slam",
+      "trigger": "on_use",
+      "cooldown_ticks": 280,
+      "charge_ticks": 20,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.mace.smash_ground_heavy",
+          "volume": 1.2,
+          "pitch": 0.6
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.deepslate.break",
+          "volume": 1.0,
+          "pitch": 0.5
+        },
+        {
+          "type": "shockwave",
+          "range": 10,
+          "deep_range": 14,
+          "deep_cooldown": 200,
+          "width": 3,
+          "amount": 7,
+          "lift": 0.6,
+          "above": 6,
+          "slow_falling": 40,
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 24,
+          "radius": 1.5,
+          "colour": "#6B6B73",
+          "size": 1.4
+        }
+      ]
+    }
+  ]
+}

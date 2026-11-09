@@ -158,6 +158,7 @@ public final class DoubleJump {
      * Public so a test can drive it.
      */
     public static void burst(ServerPlayer player, RaceTraits.Dash dash) {
+        LAST_BURST.put(player.getUUID(), (long) player.level().getServer().getTickCount());
         boolean diving = diving(player);
         Vec3 v = player.getDeltaMovement();
         double[] after = diving ? WingDash.dive(v.x, v.y, v.z, player.getYRot(), player.getXRot(), dash)
@@ -228,6 +229,24 @@ public final class DoubleJump {
         slowFall(player, false);
     }
 
+    /** Takes a wing dash charge from a Fae (a Quake Maul's shockwave). True when one was taken. */
+    public static boolean spend(ServerPlayer player) {
+        UUID id = player.getUUID();
+        RaceTraits.Dash dash = RaceTraitsRuntime.of(id).dashOrDefault();
+        if (!COOLDOWN.containsKey(id) && !DASH.containsKey(id) || dash.charges() <= 0) return false;
+        WingDash state = DASH.computeIfAbsent(player.getUUID(), k -> new WingDash());
+        return state.spend(player.level().getServer().getTickCount(), dash);
+    }
+
+    /** When each Fae last burst (the Thornglaive's ambush reads it). */
+    private static final Map<UUID, Long> LAST_BURST = new HashMap<>();
+
+    /** True when this Fae made a wing dash within {@code ticks} (the Thornglaive's ambush). */
+    public static boolean dashedWithin(ServerPlayer player, int ticks) {
+        Long at = LAST_BURST.get(player.getUUID());
+        return at != null && player.level().getServer().getTickCount() - at <= ticks;
+    }
+
     /** This player's wing dash, or null before their first tick as a Fae (for tests). */
     public static WingDash dashOf(UUID player) {
         return DASH.get(player);
@@ -256,6 +275,7 @@ public final class DoubleJump {
     }
 
     static void forget(UUID player) {
+        LAST_BURST.remove(player);
         COOLDOWN.remove(player);
         STATE.remove(player);
         DASH.remove(player);
@@ -264,6 +284,7 @@ public final class DoubleJump {
     }
 
     static void clear() {
+        LAST_BURST.clear();
         COOLDOWN.clear();
         STATE.clear();
         DASH.clear();

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sticky_shiv",
+  "type": "shapeless",
+  "unlock_permission": "race:goblin",
+  "ingredients": [
+    "minecraft:iron_sword",
+    "minecraft:slime_ball",
+    "minecraft:string",
+    "minecraft:gold_nugget"
+  ],
+  "result": "kingdoms:sticky_shiv"
+}

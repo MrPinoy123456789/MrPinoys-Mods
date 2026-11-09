@@ -1,0 +1,331 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:arquebus",
+  "display_name": "Aurelian Arquebus",
+  "lore": [
+    "Hold right click 1.25s to load. It takes 1 gunpowder.",
+    "Left click: fire, 40 blocks. 10 damage, 6 past 24 blocks.",
+    "Loud: everyone within 48 blocks hears the shot.",
+    "Loaded, sneak and right click: Steady Aim. You slow down,",
+    "  and that shot does 13. A raised shield stops a shot.",
+    "Craft: crossbow, iron block, gold, 2 gunpowder, flint. At a crafting table."
+  ],
+  "base_item": "minecraft:breeze_rod",
+  "model": "kingdoms:item/held/arquebus",
+  "stack_size": 1,
+  "rarity": "rare",
+  "attack_damage": 3,
+  "attack_speed": 1.0,
+  "handheld": true,
+  "require_permission": "race:aurelia",
+  "locked_message": "Only the Humans of Aurelia can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "name": "Load",
+      "trigger": "on_use",
+      "charge_ticks": 25,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": false
+        },
+        {
+          "type": "flag",
+          "flag": "loaded",
+          "value": false
+        },
+        {
+          "type": "has_item",
+          "item": "minecraft:gunpowder"
+        }
+      ],
+      "actions": [
+        {
+          "type": "consume_item",
+          "item": "minecraft:gunpowder"
+        },
+        {
+          "type": "set_flag",
+          "flag": "loaded",
+          "value": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.crossbow.loading_end",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "send_message",
+          "message": "Loaded. Left click to fire."
+        }
+      ]
+    },
+    {
+      "trigger": "on_use",
+      "cooldown_ticks": 20,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": false
+        },
+        {
+          "type": "flag",
+          "flag": "loaded",
+          "value": false
+        },
+        {
+          "type": "has_item",
+          "item": "minecraft:gunpowder",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "send_message",
+          "message": "No gunpowder to load."
+        }
+      ]
+    },
+    {
+      "name": "Steady Aim",
+      "trigger": "on_use",
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        },
+        {
+          "type": "flag",
+          "flag": "loaded",
+          "value": true
+        },
+        {
+          "type": "flag",
+          "flag": "aimed",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 60,
+          "amplifier": 0
+        },
+        {
+          "type": "set_flag",
+          "flag": "aimed",
+          "value": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.spyglass.use",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "send_message",
+          "message": "Steady. This shot hits harder."
+        }
+      ]
+    },
+    {
+      "trigger": "on_swing",
+      "cooldown_ticks": 40,
+      "conditions": [
+        {
+          "type": "flag",
+          "flag": "loaded",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.dispenser.fail",
+          "volume": 0.6,
+          "pitch": 1.4
+        },
+        {
+          "type": "send_message",
+          "message": "Not loaded. Hold right click to load."
+        }
+      ]
+    },
+    {
+      "trigger": "on_swing",
+      "conditions": [
+        {
+          "type": "flag",
+          "flag": "loaded",
+          "value": true
+        },
+        {
+          "type": "flag",
+          "flag": "aimed",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "set_flag",
+          "flag": "loaded",
+          "value": false
+        },
+        {
+          "type": "set_flag",
+          "flag": "aimed",
+          "value": false
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.generic.explode",
+          "volume": 3.0,
+          "pitch": 1.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.crossbow.shoot",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 18,
+          "radius": 0.5,
+          "particle": "minecraft:large_smoke"
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "aimed_shot",
+          "range": 40,
+          "speed": 8.0,
+          "particle": "minecraft:smoke",
+          "radius": 0.25
+        }
+      ]
+    },
+    {
+      "trigger": "on_swing",
+      "conditions": [
+        {
+          "type": "flag",
+          "flag": "loaded",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "set_flag",
+          "flag": "loaded",
+          "value": false
+        },
+        {
+          "type": "set_flag",
+          "flag": "aimed",
+          "value": false
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.generic.explode",
+          "volume": 3.0,
+          "pitch": 1.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.crossbow.shoot",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 18,
+          "radius": 0.5,
+          "particle": "minecraft:large_smoke"
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "shot",
+          "range": 40,
+          "speed": 8.0,
+          "particle": "minecraft:smoke",
+          "radius": 0.25
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "shot",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 10,
+          "target": "hit",
+          "physical": true,
+          "far_from": 24,
+          "far_amount": 6
+        },
+        {
+          "type": "knockback",
+          "strength": 0.8,
+          "lift": 0.1,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.arrow.hit",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 10,
+          "radius": 0.4,
+          "particle": "minecraft:smoke",
+          "target": "hit"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "aimed_shot",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 13,
+          "target": "hit",
+          "physical": true,
+          "far_from": 24,
+          "far_amount": 8
+        },
+        {
+          "type": "knockback",
+          "strength": 0.8,
+          "lift": 0.1,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.arrow.hit",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 10,
+          "radius": 0.4,
+          "particle": "minecraft:smoke",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

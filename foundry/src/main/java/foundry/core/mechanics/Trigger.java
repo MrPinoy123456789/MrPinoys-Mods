@@ -24,6 +24,11 @@ public enum Trigger {
     /** Once a second while the item is worn in a worn slot (see worn_slots); it carries no hit and no cooldown of its own. */
     WHILE_WORN("while_worn"),
     /**
+     * Every few ticks (HeldPowers.EVERY) while the wielder holds right click on this item: a spear's charge, a hold to
+     * load or slam. No hit, no cooldown of its own; for trails and for rooting the wielder while they wind up.
+     */
+    WHILE_CHARGING("while_charging"),
+    /**
      * The wielder killed something with this item in the main hand (a blow, or a power of the item). It runs at the end
      * of that tick; {@code target "hit"} is the one slain, good for a sound or particles where it fell.
      */

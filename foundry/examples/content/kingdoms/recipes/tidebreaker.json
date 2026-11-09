@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:tidebreaker",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:trident",
+    "minecraft:heart_of_the_sea",
+    "minecraft:prismarine_crystals",
+    "minecraft:prismarine_crystals",
+    "minecraft:iron_block"
+  ],
+  "result": "kingdoms:tidebreaker"
+}

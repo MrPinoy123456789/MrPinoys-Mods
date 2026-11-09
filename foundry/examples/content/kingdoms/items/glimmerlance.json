@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:glimmerlance",
+  "display_name": "Glimmerlance",
+  "lore": [
+    "A diamond spear. On the ground it is just that.",
+    "Glide and charge: a trail of fairy dust behind you.",
+    "Skewer and Soar: a gliding charge hit gives a wingbeat back",
+    "  and pops you up. At most once every 1.5s.",
+    "They glow for 3s and drift down for 1s.",
+    "Craft: diamond spear, 2 amethyst, membrane, glow berries. At a crafting table."
+  ],
+  "base_item": "minecraft:diamond_spear",
+  "stack_size": 1,
+  "rarity": "rare",
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/lunge",
+      "minecraft:enchantable/durability"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:everdelle",
+  "locked_message": "Only the Fairies of Everdelle can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "name": "Skewer and Soar",
+      "trigger": "on_hit_entity",
+      "cooldown_ticks": 30,
+      "conditions": [
+        {
+          "type": "charging",
+          "value": true
+        },
+        {
+          "type": "gliding",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "refund_wingbeat",
+          "count": 1
+        },
+        {
+          "type": "lift",
+          "strength": 0.6
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.phantom.flap",
+          "volume": 0.8,
+          "pitch": 1.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.amethyst_block.chime",
+          "volume": 1.0,
+          "pitch": 1.4
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 20,
+          "radius": 0.8,
+          "particle": "minecraft:end_rod",
+          "target": "hit"
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "charging",
+          "value": true
+        },
+        {
+          "type": "gliding",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:glowing",
+          "duration": 60,
+          "amplifier": 0,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slow_falling",
+          "duration": 20,
+          "amplifier": 0,
+          "target": "hit",
+          "only_hurt": true
+        }
+      ]
+    },
+    {
+      "trigger": "while_charging",
+      "conditions": [
+        {
+          "type": "gliding",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 6,
+          "radius": 0.4,
+          "particle": "minecraft:end_rod"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 6,
+          "radius": 0.6,
+          "colour": "#F4C6F0",
+          "size": 0.8
+        }
+      ]
+    }
+  ]
+}
