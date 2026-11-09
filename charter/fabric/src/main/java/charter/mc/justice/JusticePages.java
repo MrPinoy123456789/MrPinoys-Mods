@@ -37,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -108,12 +109,31 @@ public final class JusticePages {
         List<Component> body = new ArrayList<>();
         body.add(BookDialogs.text(Text.get(buttons.size() > 1 ? "book.justice.intro" : "book.justice.nobody")));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.justice"), BookDialogs.withNotice(notice, body), buttons,
-                BookDialogs.back(player, p -> LeaderPages.desk(p, null))));
+                BookDialogs.back(player, JusticePages::parent)));
+    }
+
+    /**
+     * Back from Justice goes where its button was: Discipline for a Lord (Prisoners and justice), the Leader's Desk
+     * for any other officer, and Home for a judge who has no desk (one given the power to judge, reached through Needs you).
+     */
+    private static void parent(ServerPlayer player) {
+        if (charter.moderation.LordRules.isLord(rt().state, id(player))) charter.mc.book.DisciplinePages.page(player, null);
+        else if (LeaderPages.leads(player)) LeaderPages.desk(player, null);
+        else charter.mc.book.CharterMenu.home(player, null);
     }
 
     // ---- a prisoner awaiting sentence ----
 
+    /** A prisoner awaiting sentence, opened from Justice. */
     public static void sentence(ServerPlayer judge, PlayerId prisoner) {
+        sentence(judge, prisoner, (p, notice) -> home(p, notice));
+    }
+
+    /**
+     * A prisoner awaiting sentence. {@code parent} is where it was opened (Justice, or Needs you): Back returns there. A
+     * sentence once passed always shows on Justice, with the prisoners still waiting.
+     */
+    public static void sentence(ServerPlayer judge, PlayerId prisoner, BiConsumer<ServerPlayer, String> parent) {
         OrgId me = rt().state.membership(id(judge)).map(MemberRecord::org).orElse(null);
         if (me == null) {
             LeaderPages.desk(judge, null);
@@ -154,7 +174,7 @@ public final class JusticePages {
         BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(EXECUTION_WAIT), rt.knobs);
         BasisCaps.Checked banish = BasisCaps.check(Basis.CUSTODY, new Term.Banishment(root, EXECUTION_BANISH), rt.knobs);
         if (wait.ok() && banish.ok()) {
-            buttons.add(go(judge, Text.get("book.justice.execute", "player", BookDialogs.clip(name, 14)), p -> executeConfirm(p, prisoner)).icon(BookIcons.WAR));
+            buttons.add(go(judge, Text.get("book.justice.execute", "player", BookDialogs.clip(name, 14)), p -> executeConfirm(p, prisoner, parent)).icon(BookIcons.WAR));
         }
         if (charter.mc.Treasury.available(rt)) {
             for (long marks : FINES) {
@@ -169,10 +189,10 @@ public final class JusticePages {
                 "time", Chat.duration(custody.get().since() + Durations.minutes(rt.knobs.custodyLapseMinutes) - now),
                 "week", Chat.duration(rt.state.contracts.punishments.remaining(prisoner, now, rt.knobs)))));
         BookDialogs.show(judge, BookDialogs.list(Text.get("justice.sentence_header", "player", name), body, buttons,
-                BookDialogs.back(judge, p -> home(p, null))));
+                BookDialogs.back(judge, p -> parent.accept(p, null))));
     }
 
-    private static void executeConfirm(ServerPlayer judge, PlayerId prisoner) {
+    private static void executeConfirm(ServerPlayer judge, PlayerId prisoner, BiConsumer<ServerPlayer, String> parent) {
         OrgId me = rt().state.membership(id(judge)).map(MemberRecord::org).orElse(null);
         if (me == null) {
             LeaderPages.desk(judge, null);
@@ -189,7 +209,7 @@ public final class JusticePages {
         BookButton yes = go(judge, Text.get("book.justice.execute", "player", BookDialogs.clip(name, 14)), p -> run(p,
                 new Execute(me, prisoner, EXECUTION_WAIT, EXECUTION_BANISH), Text.get("justice.done_execute", "player", name), l -> home(p, l)));
         BookDialogs.show(judge, BookDialogs.confirm(Text.get("book.justice.execute_title", "player", name),
-                List.of(BookDialogs.text(line)), yes, BookDialogs.back(judge, p -> sentence(p, prisoner))));
+                List.of(BookDialogs.text(line)), yes, BookDialogs.back(judge, p -> sentence(p, prisoner, parent))));
     }
 
     /** A sentence length short enough for a label: "1 hour", "6 hours", otherwise the usual wording. */

@@ -122,7 +122,7 @@ public final class LeaderPages {
         }
         if (admit) buttons.add(go(player, Text.get("book.leader.invite"), p -> invite(p, null)).icon(BookIcons.JOIN));
         buttons.add(go(player, Text.get("book.leader.grant"), p -> grant(p, null)).icon(BookIcons.LEADER));
-        if (RankPages.manages(player)) buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.ranks(p, null)).icon(BookIcons.RANKS));
+        if (RankPages.manages(player)) buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.ranks(p, null, LeaderPages::desk)).icon(BookIcons.RANKS));
         if (Treasury.available(rt) && holds(player, org, Power.SPEND)) {
             buttons.add(go(player, Text.get("book.leader.treasury"), p -> treasury(p, null)).icon(BookIcons.treasury()));
         }
@@ -136,11 +136,11 @@ public final class LeaderPages {
         }
         BookButton decides = null;
         if (rt.engine.eligibleVoters(org, now).contains(me(player))) {
-            decides = go(player, Text.get("book.leader.decides"), p -> MemberPages.whoDecides(p, null)).icon(BookIcons.STAND);
+            decides = go(player, Text.get("book.leader.decides"), p -> MemberPages.whoDecides(p, null, LeaderPages::desk)).icon(BookIcons.STAND);
             buttons.add(decides);
         }
         if (holds(player, org, Power.DECLARE_WAR)) {
-            buttons.add(go(player, Text.get("book.war.title"), p -> WarPages.page(p, null)).icon(BookIcons.WAR));
+            buttons.add(go(player, Text.get("book.war.title"), p -> WarPages.page(p, null, LeaderPages::desk)).icon(BookIcons.WAR));
         }
         if (hasKeep(org) && holds(player, org, Power.PLACE_CORE)) {
             buttons.add(go(player, Text.get("book.leader.nexus"), p -> nexus(p, null)).icon(BookIcons.KEEP));
