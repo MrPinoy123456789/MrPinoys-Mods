@@ -6,7 +6,7 @@
     "Hit: they lose their golden apple hearts and healing.",
     "  Absorption and Regeneration, gone. Once every 8s.",
     "A shield stops it.",
-    "Craft: an iron sword, flint and a fermented spider eye. Fits the 2 by 2 grid."
+    "Craft: diamond sword, flint, gapple, fermented spider eye. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:iron_sword",
   "stack_size": 1,

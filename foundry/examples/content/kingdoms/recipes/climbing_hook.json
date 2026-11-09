@@ -3,11 +3,12 @@
   "id": "kingdoms:climbing_hook",
   "type": "shapeless",
   "ingredients": [
-    "minecraft:iron_ingot",
+    "minecraft:diamond",
     "minecraft:iron_ingot",
     "minecraft:iron_ingot",
     "minecraft:string",
-    "minecraft:iron_chain"
+    "minecraft:iron_chain",
+    "minecraft:phantom_membrane"
   ],
   "result": "kingdoms:climbing_hook"
 }

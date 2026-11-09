@@ -6,7 +6,7 @@
     "Right click: shoot a gust, 48 blocks. 5s recharge.",
     "A hit: 2 damage, and they glow for 4s.",
     "A diver loses their fall: no mace smash, a slow drift down.",
-    "Craft: a crossbow, 2 breeze rods and a phantom membrane. Fits the 2 by 2 grid."
+    "Craft: crossbow, 4 breeze rods, diamond block, membrane. At a crafting table."
   ],
   "base_item": "minecraft:breeze_rod",
   "model": "kingdoms:item/held/windbreak",

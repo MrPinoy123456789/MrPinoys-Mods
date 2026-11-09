@@ -70,8 +70,10 @@ def windbreak():
                          sound("minecraft:entity.breeze.wind_burst", 1.0, 1.3),
                          shape("burst", 16, 0.8, "hit", particle="minecraft:cloud")]),
         ],
-        recipe=(["minecraft:crossbow", "minecraft:breeze_rod", "minecraft:breeze_rod", "minecraft:phantom_membrane"],
-                "a crossbow, 2 breeze rods and a phantom membrane"),
+        # dearer (owner, 2026-11-09): it cancels a mace smash, so it should not cost a fraction of one
+        recipe=(["minecraft:crossbow", "minecraft:breeze_rod", "minecraft:breeze_rod", "minecraft:breeze_rod",
+                 "minecraft:breeze_rod", "minecraft:diamond_block", "minecraft:phantom_membrane"],
+                "crossbow, 4 breeze rods, diamond block, membrane"),
     )
 
 
@@ -110,8 +112,9 @@ def gutting_knife():
                          sound("minecraft:entity.player.hurt_sweet_berry_bush", 1.0, 0.8),
                          shape("burst", 14, 0.6, "hit", colour="#8E1B1B")]},
         ],
-        recipe=(["minecraft:iron_sword", "minecraft:flint", "minecraft:fermented_spider_eye"],
-                "an iron sword, flint and a fermented spider eye"),
+        # dearer (owner, 2026-11-09): it undoes golden apples, so it costs one and a diamond sword
+        recipe=(["minecraft:diamond_sword", "minecraft:flint", "minecraft:fermented_spider_eye", "minecraft:golden_apple"],
+                "diamond sword, flint, gapple, fermented spider eye"),
     )
 
 
@@ -233,8 +236,10 @@ def climbing_hook():
             {"trigger": "on_use", "conditions": [{"type": "hurt_within", "ticks": 60, "value": True}],
              "actions": [{"type": "send_message", "message": "Too shaken to climb. Get clear first."}]},
         ],
-        recipe=(["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:string",
-                 "minecraft:iron_chain"], "3 iron ingots, string and a chain"),
+        # dearer (owner, 2026-11-09): a 32 block grapple every 6 s is strong mobility
+        recipe=(["minecraft:diamond", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:string",
+                 "minecraft:iron_chain", "minecraft:phantom_membrane"],
+                "diamond, 2 iron, string, chain, membrane"),
     )
 
 

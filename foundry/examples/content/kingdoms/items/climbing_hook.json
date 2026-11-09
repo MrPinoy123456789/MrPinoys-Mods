@@ -5,7 +5,7 @@
   "lore": [
     "Right click: throw a hook, 32 blocks. It pulls you to the block it grabs.",
     "6s recharge. It will not throw within 3s of getting hurt.",
-    "Craft: 3 iron ingots, string and a chain. At a crafting table."
+    "Craft: diamond, 2 iron, string, chain, membrane. At a crafting table."
   ],
   "base_item": "minecraft:fishing_rod",
   "stack_size": 1,

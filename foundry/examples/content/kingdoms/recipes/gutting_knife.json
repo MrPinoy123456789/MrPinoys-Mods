@@ -3,9 +3,10 @@
   "id": "kingdoms:gutting_knife",
   "type": "shapeless",
   "ingredients": [
-    "minecraft:iron_sword",
+    "minecraft:diamond_sword",
     "minecraft:flint",
-    "minecraft:fermented_spider_eye"
+    "minecraft:fermented_spider_eye",
+    "minecraft:golden_apple"
   ],
   "result": "kingdoms:gutting_knife"
 }
