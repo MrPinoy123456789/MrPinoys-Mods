@@ -111,7 +111,7 @@ final class GuildCommands {
                 "paid", Coin.words(book.paidOut), "refunded", Coin.words(book.refunded), "fees", Coin.words(book.fees))), false);
         for (HireContract c : book.contracts) {
             long owed = c.assignments.stream().mapToLong(a -> a.owed).sum();
-            ctx.getSource().sendSuccess(() -> Chat.line(Text.get("guild.ledger.line", "id", c.id, "kingdom", rt.describe.org(c.kingdom), "target", rt.describe.org(c.target),
+            ctx.getSource().sendSuccess(() -> Chat.line(Text.get("guild.ledger.line", "id", c.id, "kingdom", rt.describe.org(c.kingdom), "target", c.outposts() ? Text.get("guild.ledger.outposts") : rt.describe.org(c.target),
                     "held", Coin.words(c.escrow), "owed", Coin.words(owed), "signed", c.assignments.size(), "slots", c.slots)), false);
         }
         return book.contracts.size();

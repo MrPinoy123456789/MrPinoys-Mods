@@ -1,0 +1,66 @@
+package charter.season;
+
+import charter.history.HistoryEvent;
+import charter.id.OrgId;
+import charter.id.PlayerId;
+
+import java.util.List;
+
+/**
+ * History events of the outpost season. Nothing here says where a neutral outpost stands: a waking or a neutral cap
+ * names only its region ({@code region}, "the north"), so outposts stay hidden until a kingdom holds one.
+ */
+public final class SeasonEvents {
+
+    private SeasonEvents() {
+    }
+
+    public record SeasonStarted(long at, int season, long endsAt, int spots, int converted) implements HistoryEvent {
+    }
+
+    /** The outposts moved: the day's count is done and every one stands neutral somewhere new. */
+    public record Reshuffled(long at, int season, int day, int outposts) implements HistoryEvent {
+    }
+
+    /** The Herald's warning: an outpost wakes soon somewhere in {@code region}. */
+    public record OutpostWaking(long at, String region, long wakesAt) implements HistoryEvent {
+    }
+
+    public record OutpostAwake(long at, long spot, String region) implements HistoryEvent {
+    }
+
+    /** A side capped the flag and it is turning. {@code from} is the holder, null for a neutral outpost. */
+    public record OutpostTurning(long at, long spot, String name, String region, OrgId by, OrgId from, PlayerId capper) implements HistoryEvent {
+    }
+
+    /** The holders capped their flag back while it turned. */
+    public record OutpostSnappedBack(long at, long spot, String name, OrgId holder, OrgId attacker, PlayerId capper) implements HistoryEvent {
+    }
+
+    /** The flag finished turning. {@code crate} says the neutral cap crate is due at the flag. */
+    public record OutpostTaken(long at, long spot, String name, String region, OrgId by, OrgId from, List<PlayerId> players,
+            boolean counted, boolean crate) implements HistoryEvent {
+    }
+
+    /** A horn was blown on a held outpost; the gate opens for the attackers at {@code opensAt}. */
+    public record OutpostHorned(long at, long assault, long spot, String name, OrgId attacker, OrgId defender, PlayerId blower,
+            long stakeMarks, long opensAt) implements HistoryEvent {
+    }
+
+    public record GateOpened(long at, long assault, long spot, String name, OrgId attacker, OrgId defender, long closesAt) implements HistoryEvent {
+    }
+
+    public record AssaultClosed(long at, long assault, long spot, String name, OrgId attacker, OrgId defender, boolean capped) implements HistoryEvent {
+    }
+
+    /** Cap Valor went to a player. Kept out of the books by an empty template; the payout runs from it. */
+    public record CapValorPaid(long at, PlayerId player, OrgId kingdom, int valor) implements HistoryEvent {
+    }
+
+    /** The day's count. {@code standings} and {@code table} are already in words. */
+    public record DayCounted(long at, int season, int day, String standings, String table) implements HistoryEvent {
+    }
+
+    public record SeasonEnded(long at, int season, OrgId first, OrgId second, OrgId third, String table) implements HistoryEvent {
+    }
+}

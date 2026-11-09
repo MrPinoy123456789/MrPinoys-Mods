@@ -74,6 +74,33 @@ public final class GuildTest {
         everyCoinMovementIsInHistory();
         anEscrowChangeAsksToBeSaved();
         fuzzedEscrowIsConserved();
+        anOutpostContractIgnoresTheWar();
+    }
+
+    /** An outpost contract on the book has no target: war holds, captures and kills pass it by. */
+    static void anOutpostContractIgnoresTheWar() {
+        War t = new War();
+        PlayerId m = t.merc();
+        HireContract c = new HireContract();
+        c.id = t.book().nextId++;
+        c.kind = HireContract.Kind.OUTPOST;
+        c.kingdom = t.w.ashfall;
+        c.share = 64;
+        c.slots = 1;
+        c.total = 64;
+        c.escrow = 64;
+        c.expiresAtSiege = Long.MAX_VALUE;
+        c.assignments.add(new Assignment(m, 0));
+        t.book().contracts.add(c);
+        t.book().posted += 64;
+        WarBook.Goal goal = t.w.f.state.wars.goals.getFirst();
+        Guild.held(t.w.f.state, goal, Set.of(m), Durations.minutes(60));
+        eq("outpost contract: a war hold is not counted", 0, c.assignments.getFirst().held.size());
+        eq("outpost contract: a capture pays nothing", List.of(), Guild.captured(t.w.f.state, t.w.f.knobs, goal, t.w.f.engine.now()));
+        eq("outpost contract: a kill pays nothing", List.of(), Guild.kill(t.w.f.state, t.w.f.knobs, t.w.f.engine.now(), m, ZED));
+        eq("outpost contract: no season, no side", null, Guild.outpostSide(t.w.f.state, m));
+        Guild.pass(t.w.f.state, t.w.f.knobs, t.w.f.engine.now(), 0);
+        check("outpost contract: closed with no season running", c.closed && Guild.balanced(t.book()));
     }
 
     /** Ashfall at war with Brinewatch: one raised outpost each, a goal declared, and a full Ashfall treasury. */

@@ -39,6 +39,22 @@ final class GamePort implements PaymentPort {
         return true;
     }
 
+    void fundWallet(charter.id.PlayerId player, long marks) {
+        wallets.merge(player.value(), marks, Long::sum);
+    }
+
+    @Override
+    public long balanceOfPlayer(java.util.UUID player) {
+        return wallets.getOrDefault(player, 0L);
+    }
+
+    @Override
+    public boolean chargePlayer(java.util.UUID player, long marks, String reason) {
+        if (balanceOfPlayer(player) < marks) return false;
+        wallets.merge(player, -marks, Long::sum);
+        return true;
+    }
+
     void drain(OrgId org) {
         balances.remove(org.toString());
     }

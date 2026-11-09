@@ -204,10 +204,12 @@ public final class Teleports {
         Object found = destination(player, kind, false);
         if (found instanceof Refusal refusal) return refusal.text();
         Dest dest = (Dest) found;
-        if (kind == Kind.OUTPOST) takeFood(rt, dest.outpost());
+        // A season outpost has no store: no food, and no store made for a core that is not there.
+        if (kind == Kind.OUTPOST && dest.outpost() != null) takeFood(rt, dest.outpost());
         player.teleportTo(dest.level(), dest.x(), dest.y(), dest.z(), Set.of(), player.getYRot(), player.getXRot(), true);
         READY_AT.put(player.getUUID(), rt.clock.now() + rt.knobs.teleportCooldownSeconds * 1000L);
-        String done = Text.get("teleport.done." + kind.name().toLowerCase(java.util.Locale.ROOT));
+        boolean season = kind == Kind.OUTPOST && dest.outpost() == null;
+        String done = Text.get(season ? "teleport.done.season_outpost" : "teleport.done." + kind.name().toLowerCase(java.util.Locale.ROOT));
         player.sendSystemMessage(Chat.good(done));
         Cues.actionBar(player, done, ChatFormatting.GREEN);
         if (dest.note() != null) player.sendSystemMessage(Chat.line(Text.get(dest.note())));
@@ -241,7 +243,8 @@ public final class Teleports {
             boolean never = switch (kind) {
                 case HUB -> refusal.key().equals("teleport.no_hub");
                 case KEEP -> refusal.key().equals("teleport.no_org") || refusal.key().equals("teleport.no_keep");
-                case OUTPOST -> refusal.key().equals("teleport.no_org") || refusal.key().equals("teleport.no_outpost");
+                case OUTPOST -> refusal.key().equals("teleport.no_org") || refusal.key().equals("teleport.no_outpost")
+                        || refusal.key().equals("teleport.no_season_outpost");
                 default -> false;
             };
             return new Option(!never, Text.get(refusal.key() + ".short"));
@@ -254,6 +257,7 @@ public final class Teleports {
         CharterRuntime rt = CharterServer.runtime();
         // The book and the pads come here without the command gate. A leash holds only within a dimension, so this is the gate.
         if (Jail.held(new charter.id.PlayerId(player.getUUID()))) return no("teleport.held");
+        if (charter.mc.raid.RaidWorld.raiding(player)) return no("teleport.raiding");
         switch (kind) {
             case HOME -> {
                 var respawn = player.getRespawnConfig();
@@ -290,6 +294,7 @@ public final class Teleports {
                 return site(player, keep, Fixtures.Kind.NEXUS, null, cheap);
             }
             default -> {
+                if (rt.knobs.seasonEnabled && rt.state.season.running) return seasonOutpost(player, cheap);
                 MemberRecord member = rt.state.membership(new charter.id.PlayerId(player.getUUID())).orElse(null);
                 if (member == null) return no("teleport.no_org");
                 Core outpost = rt.state.coresOf(member.org()).stream().filter(c -> !c.isKeep()).findFirst().orElse(null);
@@ -301,6 +306,33 @@ public final class Teleports {
                 return site(player, outpost, Fixtures.Kind.BANNER, outpost.id, cheap);
             }
         }
+    }
+
+    /**
+     * {@code /outpost} while a season runs: the flag of an outpost your side holds, never a neutral one. One under a horn
+     * against you comes first, so the defenders' one click goes where the fight is. A contracted mercenary goes to their
+     * hirer's. No food is taken: a season outpost has no store.
+     */
+    private static Object seasonOutpost(ServerPlayer player, boolean cheap) {
+        CharterRuntime rt = CharterServer.runtime();
+        OrgId side = charter.season.Seasons.sideOf(rt.state, new charter.id.PlayerId(player.getUUID()));
+        if (side == null) return no("teleport.no_org");
+        charter.season.SeasonBook book = rt.state.season;
+        charter.season.SeasonBook.Standing best = null;
+        for (charter.season.SeasonBook.Standing s : book.standing) {
+            if (!side.equals(s.holder) || !s.stamped) continue;
+            boolean attacked = book.assaultOn(s.spot).map(a -> side.equals(a.defender)).orElse(false);
+            if (best == null || attacked) best = s;
+            if (attacked) break;
+        }
+        if (best == null) return no("teleport.no_season_outpost");
+        String dimension = book.spot(best.spot).map(p -> p.chunk.dimension()).orElse(null);
+        ServerLevel level = dimension == null ? null : levelOf(player, dimension);
+        if (level == null) return no("teleport.nowhere");
+        if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+        if (!cheap) level.getChunk(best.flagX >> 4, best.flagZ >> 4);
+        // Beside the flag on its stone pad, not on the banner.
+        return new Dest(level, best.flagX + 2.5, best.flagY, best.flagZ + 0.5, null);
     }
 
     private static Object site(ServerPlayer player, Core core, Fixtures.Kind kind, CoreId outpost, boolean cheap) {

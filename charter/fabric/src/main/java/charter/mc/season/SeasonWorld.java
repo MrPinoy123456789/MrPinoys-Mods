@@ -1,0 +1,630 @@
+package charter.mc.season;
+
+import charter.engine.Actor;
+import charter.engine.Outcome;
+import charter.engine.Reason;
+import charter.history.HistoryEvent;
+import charter.id.ChunkKey;
+import charter.id.OrgId;
+import charter.id.PlayerId;
+import charter.mc.CharterMod;
+import charter.mc.CharterPerms;
+import charter.mc.CharterRuntime;
+import charter.mc.CharterServer;
+import charter.mc.Text;
+import charter.mc.cmd.Chat;
+import charter.mc.land.Fixtures;
+import charter.mc.land.LandItems;
+import charter.mc.land.Protection;
+import charter.mc.npc.NpcWorld;
+import charter.season.SeasonBook;
+import charter.season.SeasonEvents;
+import charter.season.SeasonRewards;
+import charter.season.Seasons;
+import charter.season.actions.HornOutpost;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The outpost season in the world (docs/2026-11-08-outpost-season-design.md, build spec): the flag platforms, the
+ * plot gate, the ring round the flag that caps it, the horn blown outside the edge, the neutral garrison, the boss
+ * bars and the neutral cap crate. The rules are {@link Seasons}; this only reports who stands where and builds what
+ * they say.
+ */
+public final class SeasonWorld {
+
+    public static final String TAG = "charter.season";
+    /** The gate and the ring are looked at this often, in ticks. */
+    public static final int EVERY_TICKS = 5;
+    /** Building, the garrison and the bars, in ticks. */
+    public static final int SLOW_TICKS = 20;
+    /** The first horn blow arms the second for this long. */
+    public static final long ARM_MILLIS = 10_000;
+    /** A hit from a player pauses the ring this long. */
+    public static final long HURT_PAUSE_MILLIS = 1_000;
+    /** Garrison: most alive at once, and how near a player must be before any spawn. */
+    public static final int GARRISON_MAX = 8;
+    public static final int GARRISON_WAKE_BLOCKS = 48;
+    /** Blocks round the flag the platform is built over and the snapshot covers. */
+    public static final int PAD = 4;
+
+    /** A side's progress in the ring round one outpost's flag. */
+    private static final class Ring {
+        OrgId side;
+        long millis;
+    }
+
+    private static final Map<Long, Ring> RINGS = new HashMap<>();
+    private static final Map<UUID, Long> HURT = new HashMap<>();
+    private static final Map<UUID, Long> ARMED = new HashMap<>();
+    private static final Map<Long, ServerBossEvent> BARS = new HashMap<>();
+    private static final Map<Long, Map<OrgId, Set<PlayerId>>> PRESENT = new HashMap<>();
+    private static final Map<Long, List<UUID>> GARRISON = new HashMap<>();
+    private static final Set<Long> CRATES = new LinkedHashSet<>();
+    private static int ticks;
+
+    private SeasonWorld() {
+    }
+
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            ticks++;
+            if (ticks % EVERY_TICKS == 0) look(server);
+            if (ticks % SLOW_TICKS == 0) tend(server);
+        });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (entity instanceof ServerPlayer hurt && source.getEntity() instanceof Player && source.getEntity() != hurt && taken > 0) {
+                HURT.put(hurt.getUUID(), System.currentTimeMillis());
+            }
+        });
+        // A garrison raider leaves nothing: no loot, no experience, no Bad Omen. It is simply gone.
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (!entity.entityTags().contains(TAG)) return true;
+            entity.discard();
+            return false;
+        });
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            if (!CharterServer.running()) return;
+            CharterRuntime rt = CharterServer.runtime();
+            install(server, rt);
+            rt.state.history.listen(entry -> {
+                if (entry.event() instanceof SeasonEvents.OutpostTaken t && t.crate()) CRATES.add(t.spot());
+            });
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> clearMemory());
+    }
+
+    /** Installs the ports the rules read: who stands where, and Valor and Renown through Charter Currency's commands. */
+    public static void install(MinecraftServer server, CharterRuntime rt) {
+        SeasonBook book = rt.state.season;
+        book.inputs = (s, side) -> PRESENT.getOrDefault(s.spot, Map.of()).getOrDefault(side, Set.of());
+        book.rewards = new SeasonRewards() {
+            @Override
+            public void valor(PlayerId player, int amount, String why) {
+                String name = rt.state.player(player).name;
+                if (name == null || name.isBlank()) {
+                    CharterMod.LOG.warn("Season Valor of {} for {} not paid: the player has no known name", amount, player);
+                    return;
+                }
+                run(server, rt.knobs.seasonValorCommand.replace("{player}", name).replace("{amount}", String.valueOf(amount))
+                        .replace("{source}", why).replace("{kingdom}", ""));
+            }
+
+            @Override
+            public void renown(OrgId kingdom, int amount, String why) {
+                run(server, rt.knobs.seasonRenownCommand.replace("{kingdom}", kingdom.toString()).replace("{amount}", String.valueOf(amount))
+                        .replace("{source}", why).replace("{player}", ""));
+            }
+        };
+    }
+
+    /** Runs a payout command as the console, logging it, and warning when it does not succeed. */
+    private static void run(MinecraftServer server, String command) {
+        if (command == null || command.isBlank()) return;
+        String line = command.strip();
+        try {
+            int result = server.getCommands().getDispatcher().execute(line, server.createCommandSourceStack().withSuppressedOutput());
+            if (result <= 0) CharterMod.LOG.warn("Season payout command did not succeed ({}): {}", result, line);
+            else CharterMod.LOG.info("Season payout: {}", line);
+        } catch (Exception e) {
+            CharterMod.LOG.warn("Season payout command failed: {} ({})", line, e.getMessage());
+        }
+    }
+
+    private static void clearMemory() {
+        RINGS.clear();
+        HURT.clear();
+        ARMED.clear();
+        BARS.values().forEach(ServerBossEvent::removeAllPlayers);
+        BARS.clear();
+        PRESENT.clear();
+        GARRISON.clear();
+        CRATES.clear();
+    }
+
+    private static CharterRuntime rt() {
+        return CharterServer.running() ? CharterServer.runtime() : null;
+    }
+
+    static ServerLevel level(MinecraftServer server, String dimension) {
+        return server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(dimension)));
+    }
+
+    // ---- where things are ----
+
+    /** The standing outpost whose plot holds this position, or null. */
+    public static SeasonBook.Standing plotAt(CharterRuntime rt, Level level, BlockPos pos) {
+        SeasonBook book = rt.state.season;
+        if (!book.running) return null;
+        ChunkKey here = new ChunkKey(Protection.dimension(level), pos.getX() >> 4, pos.getZ() >> 4);
+        for (SeasonBook.Standing s : book.standing) {
+            SeasonBook.Spot spot = book.spot(s.spot).orElse(null);
+            if (spot != null && Seasons.inPlot(spot.chunk, here, rt.knobs.seasonPlotRadius)) return s;
+        }
+        return null;
+    }
+
+    private static ChunkKey chunkOf(CharterRuntime rt, SeasonBook.Standing s) {
+        return rt.state.season.spot(s.spot).map(p -> p.chunk).orElse(null);
+    }
+
+    // ---- the fast look: presence, the gate and the ring ----
+
+    public static void look(MinecraftServer server) {
+        CharterRuntime rt = rt();
+        if (rt == null) return;
+        SeasonBook book = rt.state.season;
+        PRESENT.clear();
+        if (!book.running || !rt.knobs.seasonEnabled) {
+            RINGS.clear();
+            return;
+        }
+        long now = rt.clock.now();
+        int r = rt.knobs.seasonPlotRadius;
+        List<HistoryEvent> events = new ArrayList<>();
+        for (SeasonBook.Standing s : List.copyOf(book.standing)) {
+            ChunkKey c = chunkOf(rt, s);
+            if (c == null) continue;
+            ServerLevel level = level(server, c.dimension());
+            if (level == null) continue;
+            Map<OrgId, Set<PlayerId>> here = new LinkedHashMap<>();
+            Set<OrgId> inRing = new LinkedHashSet<>();
+            boolean hurt = false;
+            for (ServerPlayer p : level.players()) {
+                if (p.isSpectator()) continue;
+                int cx = p.getBlockX() >> 4;
+                int cz = p.getBlockZ() >> 4;
+                if (Math.abs(cx - c.x()) > r || Math.abs(cz - c.z()) > r) continue;
+                PlayerId id = new PlayerId(p.getUUID());
+                OrgId side = Seasons.sideOf(rt.state, id);
+                if (!CharterPerms.bypass(p) && !Seasons.mayEnter(rt.state, s, side)) {
+                    if (side != null) Seasons.markEarly(rt.state, s, id, side);
+                    pushOut(p, c, r);
+                    p.sendSystemMessage(Component.literal(Text.get("season.gate.shut")).withStyle(ChatFormatting.RED), true);
+                    continue;
+                }
+                if (side == null) continue;
+                here.computeIfAbsent(side, k -> new LinkedHashSet<>()).add(id);
+                if (s.stamped && nearFlag(p, s, rt.knobs.outpostRingBlocks)) {
+                    inRing.add(side);
+                    Long at = HURT.get(p.getUUID());
+                    if (at != null && now - at < HURT_PAUSE_MILLIS) hurt = true;
+                }
+            }
+            PRESENT.put(s.spot, here);
+            events.addAll(ring(rt, s, inRing, hurt, now));
+        }
+        if (!events.isEmpty()) rt.engine.recordSystem(events);
+    }
+
+    private static boolean nearFlag(ServerPlayer p, SeasonBook.Standing s, int blocks) {
+        double dx = p.getX() - (s.flagX + 0.5);
+        double dz = p.getZ() - (s.flagZ + 0.5);
+        return dx * dx + dz * dz <= blocks * (double) blocks && Math.abs(p.getY() - s.flagY) <= 3;
+    }
+
+    /** Whether a cap by this side would do anything now. */
+    private static boolean wantsCap(CharterRuntime rt, SeasonBook.Standing s, OrgId side, long now) {
+        if (!s.awake) return false;
+        if (s.holder == null) return s.turn == null || !s.turn.by.equals(side);
+        if (s.holder.equals(side)) return s.turn != null;
+        if (s.turn != null) return false;
+        return rt.state.season.assaultOn(s.spot).map(a -> a.attacker.equals(side) && a.opened && now < a.closesAt).orElse(false);
+    }
+
+    /** One side alone in the ring and unhurt fills it; two sides stop it; nobody empties it. */
+    private static List<HistoryEvent> ring(CharterRuntime rt, SeasonBook.Standing s, Set<OrgId> sides, boolean hurt, long now) {
+        if (sides.isEmpty()) {
+            RINGS.remove(s.spot);
+            return List.of();
+        }
+        if (sides.size() > 1) return List.of();
+        OrgId side = sides.iterator().next();
+        if (!wantsCap(rt, s, side, now)) {
+            RINGS.remove(s.spot);
+            return List.of();
+        }
+        Ring ring = RINGS.computeIfAbsent(s.spot, k -> new Ring());
+        if (!side.equals(ring.side)) {
+            ring.side = side;
+            ring.millis = 0;
+        }
+        if (!hurt) ring.millis += EVERY_TICKS * 50L;
+        if (ring.millis < rt.knobs.outpostCapSeconds * 1000L) return List.of();
+        RINGS.remove(s.spot);
+        PlayerId capper = PRESENT.getOrDefault(s.spot, Map.of()).getOrDefault(side, Set.of()).stream().findFirst().orElse(null);
+        Seasons.CapResult result = Seasons.cap(rt.state, rt.knobs, now, s, side, capper);
+        if (result.refused() != null) return List.of();
+        return result.events();
+    }
+
+    /** Ring progress for the bar, 0 to 1, and the side filling it. */
+    private static double ringShare(CharterRuntime rt, long spot) {
+        Ring ring = RINGS.get(spot);
+        return ring == null ? 0 : Math.min(1, ring.millis / (rt.knobs.outpostCapSeconds * 1000.0));
+    }
+
+    /** Just past the nearest edge of the plot, on the ground there. */
+    private static void pushOut(ServerPlayer player, ChunkKey c, int r) {
+        double minX = (c.x() - r) * 16.0;
+        double maxX = (c.x() + r) * 16.0 + 16.0;
+        double minZ = (c.z() - r) * 16.0;
+        double maxZ = (c.z() + r) * 16.0 + 16.0;
+        double x = player.getX();
+        double z = player.getZ();
+        double toWest = x - minX;
+        double toEast = maxX - x;
+        double toNorth = z - minZ;
+        double toSouth = maxZ - z;
+        double best = Math.min(Math.min(toWest, toEast), Math.min(toNorth, toSouth));
+        if (best == toWest) x = minX - 2;
+        else if (best == toEast) x = maxX + 2;
+        else if (best == toNorth) z = minZ - 2;
+        else z = maxZ + 2;
+        ServerLevel level = (ServerLevel) player.level();
+        level.getChunk((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4);
+        double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+        if (player.isPassenger()) player.stopRiding();
+        if (player.isFallFlying()) player.stopFallFlying();
+        player.teleportTo(x, y, z);
+    }
+
+    // ---- the slow pass: ground, platforms, garrisons, crates and bars ----
+
+    public static void tend(MinecraftServer server) {
+        CharterRuntime rt = rt();
+        if (rt == null) return;
+        SeasonBook book = rt.state.season;
+        restore(server, rt);
+        if (rt.knobs.seasonEnabled) championBanner(server, rt);
+        if (!book.running || !rt.knobs.seasonEnabled) {
+            BARS.values().forEach(ServerBossEvent::removeAllPlayers);
+            BARS.clear();
+            return;
+        }
+        for (SeasonBook.Standing s : List.copyOf(book.standing)) {
+            ChunkKey c = chunkOf(rt, s);
+            if (c == null) continue;
+            ServerLevel level = level(server, c.dimension());
+            if (level == null) continue;
+            if (!s.stamped) stamp(rt, level, s, c);
+            garrison(level, s);
+            if (CRATES.remove(s.spot)) crate(level, s);
+        }
+        bars(server, rt);
+    }
+
+    /**
+     * The last champion's banner at the operator's spot, in the kingdom's own patterns. It changes when a season ends with
+     * a new winner and comes down when one ends with none. Only once that block is loaded; spawn usually is.
+     */
+    public static void championBanner(MinecraftServer server, CharterRuntime rt) {
+        SeasonBook book = rt.state.season;
+        SeasonBook.BannerSpot at = book.bannerSpot;
+        if (at == null) return;
+        ServerLevel level = level(server, at.dimension());
+        if (level == null) return;
+        BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
+        if (!level.isLoaded(pos)) return;
+        var org = book.champion == null ? null : rt.state.org(book.champion).orElse(null);
+        OrgId want = org == null ? null : org.id;
+        boolean standing = level.getBlockState(pos).is(net.minecraft.tags.BlockTags.BANNERS);
+        if (java.util.Objects.equals(want, book.bannerShown) && (want == null || standing)) return;
+        if (want == null) {
+            if (standing) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            book.bannerShown = null;
+            book.touched();
+            return;
+        }
+        ItemStack stack = charter.mc.book.NexusItems.bannerStack(org.people.banner, server.registryAccess());
+        var state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
+        level.setBlockAndUpdate(pos, state);
+        if (level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.BannerBlockEntity banner) {
+            banner.applyComponentsFromItemStack(stack);
+            banner.setChanged();
+            level.sendBlockUpdated(pos, state, state, 3);
+        }
+        book.bannerShown = want;
+        book.touched();
+    }
+
+    /** Takes the champion's banner down from where it stood: the operator is moving or clearing the spot. */
+    public static void takeDownBanner(MinecraftServer server, SeasonBook book) {
+        SeasonBook.BannerSpot at = book.bannerSpot;
+        if (at != null && book.bannerShown != null) {
+            ServerLevel level = level(server, at.dimension());
+            BlockPos pos = new BlockPos(at.x(), at.y(), at.z());
+            if (level != null && level.getBlockState(pos).is(net.minecraft.tags.BlockTags.BANNERS)) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+        book.bannerShown = null;
+        book.touched();
+    }
+
+    /** Ground that stood before an outpost that came down goes back, and its banner record goes. */
+    private static void restore(MinecraftServer server, CharterRuntime rt) {
+        SeasonBook book = rt.state.season;
+        if (book.restores.isEmpty()) return;
+        for (SeasonBook.Restore r : List.copyOf(book.restores)) {
+            ServerLevel level = level(server, r.dimension);
+            if (level != null && r.snapshot != null) NpcWorld.restore(level, r.snapshot);
+            if (r.core != null) Fixtures.of(rt.state).removeCore(r.core);
+            GARRISON.remove(r.spot);
+            if (level != null) for (Mob m : tagged(level, new BlockPos(r.flagX, r.flagY, r.flagZ))) m.discard();
+        }
+        book.restores.clear();
+        book.touched();
+    }
+
+    /** The flag platform: a small stone pad, the war banner on it, nothing within reach to hide behind. */
+    private static void stamp(CharterRuntime rt, ServerLevel level, SeasonBook.Standing s, ChunkKey c) {
+        level.getChunk(c.x(), c.z());
+        int x = c.x() * 16 + 8;
+        int z = c.z() * 16 + 8;
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        BlockPos flag = new BlockPos(x, y, z);
+        var before = NpcWorld.capture(level, flag, PAD);
+        for (int dx = -PAD; dx <= PAD; dx++) {
+            for (int dz = -PAD; dz <= PAD; dz++) {
+                BlockPos at = flag.offset(dx, 0, dz);
+                level.setBlockAndUpdate(at.below(), Blocks.STONE_BRICKS.defaultBlockState());
+                for (int dy = 0; dy < 7; dy++) level.setBlockAndUpdate(at.above(dy), Blocks.AIR.defaultBlockState());
+            }
+        }
+        level.setBlockAndUpdate(flag, ((BlockItem) LandItems.warBanner().getItem()).getBlock().defaultBlockState());
+        Fixtures.of(rt.state).add(new Fixtures.Fixture(Fixtures.Kind.BANNER, Protection.dimension(level), x, y, z, s.core));
+        s.snapshot = NpcWorld.diff(level, before);
+        s.flagX = x;
+        s.flagY = y;
+        s.flagZ = z;
+        s.stamped = true;
+        rt.state.season.touched();
+    }
+
+    /** Neutral and awake: pillagers and vindicators, only with a player near, at most eight. Held: none. */
+    private static void garrison(ServerLevel level, SeasonBook.Standing s) {
+        boolean fresh = !GARRISON.containsKey(s.spot);
+        if (fresh && s.stamped && !level.hasChunkAt(new BlockPos(s.flagX, s.flagY, s.flagZ))) return;
+        List<UUID> mine = GARRISON.computeIfAbsent(s.spot, k -> new ArrayList<>());
+        // After a restart the list is empty but the mobs are not: take back the tagged ones standing here.
+        if (fresh && s.stamped && level.hasChunkAt(new BlockPos(s.flagX, s.flagY, s.flagZ))) {
+            for (Mob m : tagged(level, new BlockPos(s.flagX, s.flagY, s.flagZ))) mine.add(m.getUUID());
+        }
+        mine.removeIf(id -> {
+            Entity e = level.getEntity(id);
+            return e == null || !e.isAlive();
+        });
+        if (s.holder != null || !s.awake || !s.stamped) {
+            for (UUID id : mine) {
+                Entity e = level.getEntity(id);
+                if (e != null) e.discard();
+            }
+            mine.clear();
+            return;
+        }
+        BlockPos flag = new BlockPos(s.flagX, s.flagY, s.flagZ);
+        if (!level.hasChunkAt(flag)) return;
+        boolean near = level.players().stream().anyMatch(p -> !p.isSpectator()
+                && p.distanceToSqr(flag.getX(), flag.getY(), flag.getZ()) <= GARRISON_WAKE_BLOCKS * (double) GARRISON_WAKE_BLOCKS);
+        if (!near || mine.size() >= GARRISON_MAX) return;
+        int i = mine.size();
+        EntityType<? extends Mob> type = i % 2 == 0 ? EntityTypes.PILLAGER : EntityTypes.VINDICATOR;
+        BlockPos at = flag.offset((i % 3 - 1) * 3, 0, ((i / 3) % 3) * 3 - 3);
+        Mob mob = type.spawn(level, at, EntitySpawnReason.COMMAND);
+        if (mob == null) return;
+        mob.addTag(TAG);
+        mob.setPersistenceRequired();
+        if (mob instanceof PathfinderMob p) p.setHomeTo(flag, 12);
+        mine.add(mob.getUUID());
+    }
+
+    /** Garrison mobs within reach of a flag. */
+    private static List<Mob> tagged(ServerLevel level, BlockPos flag) {
+        AABB box = new AABB(flag.getX() - 24, level.getMinY(), flag.getZ() - 24, flag.getX() + 24, level.getMaxY(), flag.getZ() + 24);
+        return level.getEntitiesOfClass(Mob.class, box, m -> m.entityTags().contains(TAG));
+    }
+
+    /** One small find at the flag for a neutral cap: arrows, bread and a little iron. */
+    private static void crate(ServerLevel level, SeasonBook.Standing s) {
+        double x = s.flagX + 0.5;
+        double y = s.flagY + 1.0;
+        double z = s.flagZ + 0.5;
+        for (ItemStack stack : List.of(new ItemStack(Items.ARROW, 16), new ItemStack(Items.BREAD, 8), new ItemStack(Items.IRON_INGOT, 4))) {
+            level.addFreshEntity(new ItemEntity(level, x, y, z, stack));
+        }
+    }
+
+    /** A bar over each awake outpost for everyone in or near its plot: who holds it, the turn, the ring. */
+    private static void bars(MinecraftServer server, CharterRuntime rt) {
+        SeasonBook book = rt.state.season;
+        Set<Long> live = new LinkedHashSet<>();
+        long now = rt.clock.now();
+        int reach = rt.knobs.seasonPlotRadius + rt.knobs.outpostHornReachChunks;
+        for (SeasonBook.Standing s : book.standing) {
+            if (!s.awake) continue;
+            ChunkKey c = chunkOf(rt, s);
+            ServerLevel level = c == null ? null : level(server, c.dimension());
+            if (level == null) continue;
+            live.add(s.spot);
+            ServerBossEvent bar = BARS.computeIfAbsent(s.spot, id -> new ServerBossEvent(UUID.randomUUID(), Component.literal(""),
+                    BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.PROGRESS));
+            String name = book.spot(s.spot).map(p -> p.name).orElse("");
+            String holder = s.holder == null ? Text.get("season.bar.neutral") : rt.describe.org(s.holder);
+            double ring = ringShare(rt, s.spot);
+            var assault = book.assaultOn(s.spot).orElse(null);
+            if (s.turn != null) {
+                double share = Math.min(1, s.turn.doneMillis / (rt.knobs.outpostTurnMinutes * 60_000.0));
+                bar.setName(Component.literal(Text.get("season.bar.turning", "name", name, "side", rt.describe.org(s.turn.by))));
+                bar.setColor(BossEvent.BossBarColor.YELLOW);
+                bar.setProgress((float) share);
+            } else if (ring > 0) {
+                bar.setName(Component.literal(Text.get("season.bar.capping", "name", name)));
+                bar.setColor(BossEvent.BossBarColor.GREEN);
+                bar.setProgress((float) ring);
+            } else if (assault != null && !assault.opened) {
+                long left = Math.max(0, assault.opensAt - now);
+                bar.setName(Component.literal(Text.get("season.bar.notice", "name", name, "time", clock(left))));
+                bar.setColor(BossEvent.BossBarColor.RED);
+                bar.setProgress((float) Math.max(0, Math.min(1, left / (rt.knobs.outpostAssaultNoticeMinutes * 60_000.0 + 1))));
+            } else {
+                bar.setName(Component.literal(Text.get("season.bar.held", "name", name, "holder", holder)));
+                bar.setColor(s.holder == null ? BossEvent.BossBarColor.WHITE : BossEvent.BossBarColor.BLUE);
+                bar.setProgress(1f);
+            }
+            Set<UUID> want = new LinkedHashSet<>();
+            for (ServerPlayer p : level.players()) {
+                if (Math.abs((p.getBlockX() >> 4) - c.x()) <= reach && Math.abs((p.getBlockZ() >> 4) - c.z()) <= reach) want.add(p.getUUID());
+            }
+            if (assault != null) {
+                for (PlayerId m : charter.mc.raid.RaidWorld.members(rt, assault.defender)) want.add(m.value());
+                for (PlayerId m : charter.mc.raid.RaidWorld.members(rt, assault.attacker)) want.add(m.value());
+            }
+            for (ServerPlayer p : List.copyOf(bar.getPlayers())) if (!want.contains(p.getUUID())) bar.removePlayer(p);
+            for (UUID u : want) {
+                ServerPlayer p = server.getPlayerList().getPlayer(u);
+                if (p != null) bar.addPlayer(p);
+            }
+        }
+        for (Long spot : List.copyOf(BARS.keySet())) {
+            if (live.contains(spot)) continue;
+            BARS.remove(spot).removeAllPlayers();
+        }
+    }
+
+    private static String clock(long millis) {
+        long s = (millis + 999) / 1000;
+        return (s / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
+    }
+
+    // ---- the horn ----
+
+    /**
+     * A goat horn just outside a held outpost: null when no outpost is in reach (it is only a horn, or the raid rules
+     * may want it), else the verdict on the item use. The first blow says what it costs; a second inside ten seconds
+     * blows it.
+     */
+    public static InteractionResult blow(ServerPlayer player, Level level) {
+        CharterRuntime rt = rt();
+        if (rt == null || !rt.knobs.seasonEnabled || !rt.state.season.running) return null;
+        SeasonBook book = rt.state.season;
+        ChunkKey here = new ChunkKey(Protection.dimension(level), player.getBlockX() >> 4, player.getBlockZ() >> 4);
+        int r = rt.knobs.seasonPlotRadius;
+        int reach = r + rt.knobs.outpostHornReachChunks;
+        SeasonBook.Standing target = null;
+        for (SeasonBook.Standing s : book.standing) {
+            ChunkKey c = chunkOf(rt, s);
+            if (c == null || !c.dimension().equals(here.dimension()) || !s.awake) continue;
+            int d = Math.max(Math.abs(here.x() - c.x()), Math.abs(here.z() - c.z()));
+            if (d <= reach) {
+                target = s;
+                break;
+            }
+        }
+        if (target == null) return null;
+        PlayerId id = new PlayerId(player.getUUID());
+        HornOutpost horn = new HornOutpost(id, target.spot, here);
+        long now = rt.clock.now();
+        Reason problem = HornOutpost.problem(rt.state, rt.knobs, now, id, target.spot, here);
+        if (problem != null) {
+            say(player, Chat.reason(problem));
+            return InteractionResult.FAIL;
+        }
+        Long armed = ARMED.get(player.getUUID());
+        String name = book.spot(target.spot).map(p -> p.name).orElse("");
+        if (armed == null || now - armed > ARM_MILLIS) {
+            ARMED.put(player.getUUID(), now);
+            player.sendSystemMessage(Component.literal(Text.get("season.horn.confirm", "name", name,
+                    "stake", charter.api.Coin.words(rt.knobs.outpostHornStakeSovereigns * 64L),
+                    "minutes", rt.knobs.outpostAssaultNoticeMinutes)).withStyle(ChatFormatting.GOLD));
+            return InteractionResult.FAIL;
+        }
+        ARMED.remove(player.getUUID());
+        Outcome done = rt.engine.run(new Actor.Player(id), horn);
+        if (done instanceof Outcome.Refused refused) {
+            say(player, Chat.reason(refused.reason()));
+            return InteractionResult.FAIL;
+        }
+        player.sendSystemMessage(Component.literal(Text.get("season.horn.blown", "name", name,
+                "minutes", rt.knobs.outpostAssaultNoticeMinutes)).withStyle(ChatFormatting.GOLD));
+        return InteractionResult.PASS;
+    }
+
+    private static void say(ServerPlayer player, String text) {
+        player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.RED), true);
+    }
+
+    // ---- for the tests ----
+
+    public static void forget(UUID player) {
+        ARMED.remove(player);
+        HURT.remove(player);
+    }
+
+    public static ServerBossEvent barOf(long spot) {
+        return BARS.get(spot);
+    }
+
+    public static Set<PlayerId> present(long spot, OrgId side) {
+        return PRESENT.getOrDefault(spot, Map.of()).getOrDefault(side, Set.of());
+    }
+
+    public static int garrisonOf(long spot) {
+        return GARRISON.getOrDefault(spot, List.of()).size();
+    }
+}

@@ -1,0 +1,227 @@
+package charter.season;
+
+import charter.id.ChunkKey;
+import charter.id.CoreId;
+import charter.id.OrgId;
+import charter.id.PlayerId;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * The outpost season's side of the state (docs/2026-11-08-outpost-season-design.md, build spec): the operators' spots,
+ * the outposts standing today, open assaults, the day's hours and the season table. Saved as its own block, so an old
+ * save reads as an empty book with no season running. Times are wall time. Insertion ordered collections only
+ * (INVARIANTS 21). The rules live in {@link Seasons}.
+ */
+public final class SeasonBook {
+
+    /** A place an outpost may stand. Its id never changes, so history and the pool survive every capture. */
+    public static final class Spot {
+        public long id;
+        public ChunkKey chunk;
+        public String name;
+    }
+
+    /** A capture of an outpost: who took it from whom, and when. Null {@code from} is a neutral cap. */
+    public record Capture(OrgId by, OrgId from, long at) {
+    }
+
+    /** A flag turning: the side that capped it, from whom (null for neutral), and how long it has turned. */
+    public static final class Turn {
+        public OrgId by;
+        public OrgId from;
+        public long startedAt;
+        public long doneMillis;
+        /** The assault this turn belongs to, 0 for a neutral cap. */
+        public long assault;
+    }
+
+    /** An outpost standing on a spot today. Its core is owned by the season's wilds faction; {@link #holder} is who holds it. */
+    public static final class Standing {
+        public long spot;
+        public CoreId core;
+        /** The kingdom holding it, or null while neutral. */
+        public OrgId holder;
+        public long holderSince;
+        /** Wall time the garrison wakes; before that the outpost cannot be capped. */
+        public long wakesAt;
+        public boolean warned;
+        public boolean awake;
+        /** Null when the flag is not turning. */
+        public Turn turn;
+        /** Nobody may horn it before this. */
+        public long hornLockUntil;
+        /** Whether today's neutral cap crate was given. */
+        public boolean crateGiven;
+        public List<Capture> captures = new ArrayList<>();
+        /** Set by the host once the flag platform is built: where the flag stands, and the blocks the build replaced. */
+        public boolean stamped;
+        public int flagX;
+        public int flagY;
+        public int flagZ;
+        public charter.npc.NpcBook.Snapshot snapshot;
+    }
+
+    /** Ground to put back after an outpost came down; the host restores it and clears the list. */
+    public static final class Restore {
+        public String dimension;
+        public long spot;
+        public charter.id.CoreId core;
+        public charter.npc.NpcBook.Snapshot snapshot;
+        public int flagX;
+        public int flagY;
+        public int flagZ;
+    }
+
+    /** A player's Discord alerts for horns on their kingdom: opt in, quiet hours (UTC, -1 for none), and the last one sent. */
+    public static final class Alerts {
+        public boolean on;
+        public int quietFrom = -1;
+        public int quietTo = -1;
+        public long lastSent;
+    }
+
+    /** A horn blown on a held outpost. The gate opens for the attacker at {@code opensAt} and closes at {@code closesAt}. */
+    public static final class Assault {
+        public long id;
+        public long spot;
+        public OrgId attacker;
+        public OrgId defender;
+        public PlayerId blower;
+        /** Marks staked at the horn; 0 once settled or when no payment provider was installed. */
+        public long stakeMarks;
+        public long hornAt;
+        public long opensAt;
+        public long closesAt;
+        public boolean opened;
+        /** True once the attackers capped the ring at least once: the stake is theirs again. */
+        public boolean capped;
+        /** Attackers who were inside the plot before the gate opened: they may not cap in this assault. */
+        public Set<PlayerId> early = new LinkedHashSet<>();
+    }
+
+    /** The day's tally for one kingdom: milliseconds held, and Marks accrued but not yet paid. */
+    public static final class Day {
+        public long heldMillis;
+        public double coinDebt;
+    }
+
+    /** A season's standing for one kingdom. */
+    public static final class Entry {
+        public long points;
+        public long caps;
+        /** Wall time the points last rose, for the tie break. */
+        public long reachedAt;
+    }
+
+    public boolean running;
+    public int number;
+    public long startedAt;
+    public long endsAt;
+    /** Wall time of the next daily count. */
+    public long nextCountAt;
+    public long lastPassAt;
+    /** The NPC faction that owns every outpost plot; the holder is kept apart, in {@link Standing#holder}. */
+    public OrgId wilds;
+
+    public final List<Spot> spots = new ArrayList<>();
+    public long nextSpotId = 1;
+    public final List<Standing> standing = new ArrayList<>();
+    /** Spots used by the last reshuffle: the next one avoids them. */
+    public final List<Long> lastSpots = new ArrayList<>();
+    public final List<Assault> assaults = new ArrayList<>();
+    public long nextAssaultId = 1;
+    public final Map<OrgId, Day> today = new LinkedHashMap<>();
+    public final Map<OrgId, Entry> table = new LinkedHashMap<>();
+    /** Counted caps per player this season, for the member Valor. */
+    public final Map<PlayerId, Integer> playerCaps = new LinkedHashMap<>();
+    /** Cap Valor paid per player on {@link #valorDay}. */
+    public final Map<PlayerId, Integer> valorToday = new LinkedHashMap<>();
+    public final List<Restore> restores = new ArrayList<>();
+    public final Map<PlayerId, Alerts> alerts = new LinkedHashMap<>();
+    public long valorDay;
+    public int day;
+    /**
+     * The kingdom that won the last season with a winner, its season number, and the members it had when it won: they
+     * carry the title, and its banner stands at spawn, until the next season ends. Null when none has.
+     */
+    public OrgId champion;
+    public int championSeason;
+    public final Set<PlayerId> champions = new LinkedHashSet<>();
+    /** Where the champion's banner stands, set by an operator; null until one is. */
+    public BannerSpot bannerSpot;
+    /** The kingdom whose banner the host last stood there, so it knows when to change it. Null when none stands. */
+    public OrgId bannerShown;
+
+    /** A block position at spawn for the champion's banner. */
+    public record BannerSpot(String dimension, int x, int y, int z) {
+    }
+
+    /** Never saved: set by any change that holds or moves coin, so the host saves at once. */
+    private transient boolean dirty;
+    /** Never saved: the host installs these at server start. */
+    public transient SeasonRewards rewards = SeasonRewards.NONE;
+    public transient SeasonInputs inputs = SeasonInputs.NONE;
+
+    public void touched() {
+        dirty = true;
+    }
+
+    public boolean takeDirty() {
+        boolean was = dirty;
+        dirty = false;
+        return was;
+    }
+
+    public Optional<Spot> spot(long id) {
+        return spots.stream().filter(s -> s.id == id).findFirst();
+    }
+
+    public Optional<Standing> standingOn(long spot) {
+        return standing.stream().filter(s -> s.spot == spot).findFirst();
+    }
+
+    public Optional<Standing> standingFor(CoreId core) {
+        return core == null ? Optional.empty() : standing.stream().filter(s -> core.equals(s.core)).findFirst();
+    }
+
+    public Optional<Assault> assaultOn(long spot) {
+        return assaults.stream().filter(a -> a.spot == spot).findFirst();
+    }
+
+    public Optional<Assault> assaultAgainst(OrgId defender) {
+        return assaults.stream().filter(a -> a.defender.equals(defender)).findFirst();
+    }
+
+    public Entry entry(OrgId kingdom) {
+        return table.computeIfAbsent(kingdom, k -> new Entry());
+    }
+
+    /**
+     * Whether a horn's Discord alert goes to this player now: they opted in, it is not their quiet hours, and none was
+     * sent in the last half hour. Sending is the caller's; this records it.
+     */
+    public boolean alertNow(PlayerId player, long now) {
+        Alerts a = alerts.get(player);
+        if (a == null || !a.on) return false;
+        if (now - a.lastSent < 30L * 60_000) return false;
+        if (a.quietFrom >= 0 && a.quietTo >= 0) {
+            int hour = (int) ((now / 3_600_000L) % 24);
+            boolean quiet = a.quietFrom <= a.quietTo ? hour >= a.quietFrom && hour < a.quietTo : hour >= a.quietFrom || hour < a.quietTo;
+            if (quiet) return false;
+        }
+        a.lastSent = now;
+        return true;
+    }
+
+    /** Marks held by open assaults: every stake not yet settled. */
+    public long held() {
+        return assaults.stream().mapToLong(a -> a.stakeMarks).sum();
+    }
+}

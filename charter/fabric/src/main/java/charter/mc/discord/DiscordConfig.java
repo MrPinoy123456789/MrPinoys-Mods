@@ -48,6 +48,8 @@ public final class DiscordConfig {
     public boolean commandsInDms = true;
     /** Message a linked member on Discord when someone asks to join a faction they can take players in to. */
     public boolean notifyJoinRequests = true;
+    /** Message every linked member of a kingdom on Discord the moment a mercenary starts raiding it. */
+    public boolean notifyRaids = true;
     /** The same player asking the same faction again within this many minutes is not announced again. 0 turns it off. */
     public int applicantCooldownMinutes = 60;
     /**

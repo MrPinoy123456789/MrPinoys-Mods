@@ -72,6 +72,14 @@ public final class Notices {
         this.messenger = messenger;
     }
 
+    /** Where an outpost's flag stands, in blocks, or the middle of its chunk before the platform is built. */
+    private int[] flag(long spot) {
+        var book = state.season;
+        var s = book.standingOn(spot).orElse(null);
+        if (s != null && s.stamped) return new int[]{s.flagX, s.flagZ};
+        return book.spot(spot).map(p -> new int[]{p.chunk.x() * 16 + 8, p.chunk.z() * 16 + 8}).orElse(new int[]{0, 0});
+    }
+
     /** A world hint for a player who is online now; nothing happens for one who is away (a hint is never mailed). */
     public void hint(PlayerId player, String text) {
         if (player != null && messenger.online(player)) messenger.hint(player, text);
@@ -181,6 +189,46 @@ public final class Notices {
             case charter.contract.ContractEvents.Pardoned e -> tell(e.at(), Set.of(e.prisoner()), Text.get("notice.pardoned", "org", describe.org(e.by())));
             case charter.contract.ContractEvents.PrisonersFreed e -> {
                 for (PlayerId freed : e.prisoners()) tell(e.at(), Set.of(freed), Text.get("notice.freed", "site", describe.core(e.keep())));
+            }
+            // ---- the outpost season: a held outpost's place is no secret to the two sides fighting over it ----
+            case charter.season.SeasonEvents.OutpostHorned e -> {
+                int[] at = flag(e.spot());
+                alert(e.at(), faction(e.defender()), Text.get("notice.outpost_horned", "name", e.name(), "attacker", describe.org(e.attacker()),
+                        "minutes", Math.max(0, (e.opensAt() - e.at() + 59_999) / 60_000), "x", at[0], "z", at[1]));
+                tell(e.at(), faction(e.attacker()), Text.get("notice.outpost_horn_yours", "name", e.name(),
+                        "minutes", Math.max(0, (e.opensAt() - e.at() + 59_999) / 60_000)));
+            }
+            case charter.season.SeasonEvents.GateOpened e -> {
+                int[] at = flag(e.spot());
+                alert(e.at(), faction(e.attacker()), Text.get("notice.outpost_gate_open", "name", e.name(), "x", at[0], "z", at[1],
+                        "minutes", Math.max(0, (e.closesAt() - e.at()) / 60_000)));
+                alert(e.at(), faction(e.defender()), Text.get("notice.outpost_gate_open_on_you", "name", e.name(),
+                        "attacker", describe.org(e.attacker()), "x", at[0], "z", at[1]));
+            }
+            case charter.season.SeasonEvents.OutpostTurning e -> {
+                if (e.from() == null) return;
+                int[] at = flag(e.spot());
+                alert(e.at(), faction(e.from()), Text.get("notice.outpost_turning_yours", "name", e.name(), "side", describe.org(e.by()),
+                        "x", at[0], "z", at[1]));
+            }
+            case charter.season.SeasonEvents.OutpostSnappedBack e -> {
+                Set<PlayerId> both = new LinkedHashSet<>(faction(e.holder()));
+                both.addAll(faction(e.attacker()));
+                tell(e.at(), both, Text.get("notice.outpost_snapped_back", "name", e.name(), "holder", describe.org(e.holder())));
+            }
+            case charter.season.SeasonEvents.OutpostTaken e -> {
+                tell(e.at(), faction(e.by()), Text.get("notice.outpost_taken_by_you", "name", e.name()));
+                if (e.from() != null) tell(e.at(), faction(e.from()), Text.get("notice.outpost_taken_from_you", "name", e.name(),
+                        "side", describe.org(e.by())));
+            }
+            // ---- raids: the kingdom hears at once, wherever its members are (offline members find it in their mail) ----
+            case charter.raid.RaidEvents.RaidStarted e -> alert(e.at(), faction(e.kingdom()), Text.get("notice.raid_on_you",
+                    "raider", describe.player(e.raider()), "kingdom", describe.org(e.kingdom())));
+            case charter.raid.RaidEvents.RaidEnded e -> {
+                tell(e.at(), faction(e.kingdom()), Text.get(e.escaped() ? "notice.raid_got_away" : "notice.raid_stopped",
+                        "raider", describe.player(e.raider()), "how", e.how(), "slots", e.slots(), "coin", charter.api.Coin.words(e.coin())));
+                tell(e.at(), Set.of(e.raider()), Text.get(e.escaped() ? "notice.raid_you_got_away" : "notice.raid_you_lost",
+                        "kingdom", describe.org(e.kingdom()), "how", e.how(), "writ", charter.api.Coin.words(e.writ())));
             }
             // ---- the Mercenary Guild: to the mercenary, who may be anywhere ----
             case charter.guild.GuildEvents.ContractPaid e -> tell(e.at(), Set.of(e.mercenary()), Text.get("notice.guild_paid",

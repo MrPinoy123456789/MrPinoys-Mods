@@ -23,6 +23,11 @@ public final class CommandGate {
         ServerPlayer player = source.getPlayer();
         if (player == null || !charter.mc.CharterServer.running()) return false;
         if (CommandRule.allowed(command)) return false;
+        // A raider is held to /charter too, until the raid ends: no /bank, no /tpa, no /home of another mod.
+        if (charter.mc.raid.RaidWorld.raiding(player)) {
+            player.sendSystemMessage(Component.literal(Text.get("raid.locked.command")).withStyle(ChatFormatting.RED));
+            return true;
+        }
         if (!Jail.held(new PlayerId(player.getUUID()))) return false;
         player.sendSystemMessage(Component.literal(Text.get("jail.no_commands")).withStyle(ChatFormatting.RED));
         return true;

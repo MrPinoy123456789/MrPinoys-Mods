@@ -207,11 +207,50 @@ public final class DefaultTemplates {
         // A player's own deposit is their business. An empty template keeps an event out of the books.
         t.put("ContractEvents.VaultDeposited", "", "", QUIET);
 
+        // ---- mercenary raids (RaidEvents) ----
+        t.put("RaidEvents.RaidStarted", "On {when}, {raider} blew a raid horn on the land of {kingdom}. Lock up your chests.",
+                "{raider} is raiding {kingdom}.", REALM);
+        t.put("RaidEvents.RaidEnded", "On {when}, {raider} raided {kingdom} and {how}. In the bag: {slots} stacks and {coin#coin} of gold.",
+                "{raider} raided {kingdom} and {how}.", REALM);
+
+        // ---- the outpost season (SeasonEvents): a neutral outpost is only ever named by its region ----
+        t.put("SeasonEvents.SeasonStarted", "On {when}, season {season} of the outposts began. Hear ye: take them, hold them, and the realm keeps score.",
+                "Season {season} of the outposts has begun.", REALM);
+        t.put("SeasonEvents.Reshuffled", "On {when}, the outposts moved in the night. Day {day} begins with every flag neutral.",
+                "The outposts moved. Day {day} begins.", REALM);
+        t.put("SeasonEvents.OutpostWaking", "On {when}, pillagers were seen gathering in {region}. An outpost wakes there soon.",
+                "An outpost wakes soon in {region}.", REALM);
+        t.put("SeasonEvents.OutpostAwake", "On {when}, an outpost woke somewhere in {region}. Finders keepers.",
+                "An outpost woke in {region}.", REALM);
+        t.put("SeasonEvents.OutpostTurning", "On {when}, {capper} raised the colours of {by} over an outpost in {region}{from?, the flag of % coming down}.",
+                "{by} is taking an outpost in {region}.", KINGDOM);
+        t.put("SeasonEvents.OutpostSnappedBack", "On {when}, {capper} tore the colours of {attacker} off {name}. It snapped back to {holder}.",
+                "{name} snapped back to {holder}!", REALM);
+        t.put("SeasonEvents.OutpostTaken", "On {when}, {by} took {name}{from? from %}. The flag is theirs.",
+                "{by} took {name}{from? from %}.", REALM);
+        t.put("SeasonEvents.OutpostHorned", "On {when}, a horn sounded at {name}. {attacker} is at the gate of {defender}.",
+                "A horn at {name}: {attacker} is at the gate of {defender}.", REALM);
+        t.put("SeasonEvents.GateOpened", "On {when}, the gate of {name} opened to {attacker}.",
+                "The gate of {name} is open to {attacker}.", KINGDOM);
+        t.put("SeasonEvents.AssaultClosed", "On {when}, the fight for {name} between {attacker} and {defender} was over{capped?, the flag having been touched}.",
+                "The fight for {name} is over.", QUIET);
+        t.put("SeasonEvents.CapValorPaid", "", "", QUIET);
+        t.put("SeasonEvents.DayCounted", "On {when}, the day's count was read: {standings}. The season so far: {table}.",
+                "Day {day}: {standings}.", REALM);
+        t.put("SeasonEvents.SeasonEnded", "On {when}, season {season} of the outposts ended. {first} takes it. The table: {table}.",
+                "Season {season} goes to {first}!", REALM);
+
         // ---- the Mercenary Guild (GuildEvents): every coin that moves is told, in Sovereigns ----
         t.put("GuildEvents.ContractPosted", "On {when}, {kingdom} posted a contract at the Mercenary Guild: {marks#coin} for {slots#sellsword} against {target}. Coin up front, loyalty extra.",
                 "{kingdom} is hiring against {target}: {marks#coin} on the board at the Mercenary Guild.", REALM);
         t.put("GuildEvents.ContractAccepted", "On {when}, {mercenary} signed on with {kingdom} against {target}, for coin and a clear conscience, in that order.",
                 "{mercenary} took the coin of {kingdom} against {target}.", KINGDOM);
+        t.put("GuildEvents.OutpostContractPosted", "On {when}, {kingdom} posted an outpost contract at the Mercenary Guild: {marks#coin} for {slots#sellsword}, paid by the flag.",
+                "{kingdom} is hiring for the outposts: {marks#coin} on the board at the Mercenary Guild.", REALM);
+        t.put("GuildEvents.OutpostContractAccepted", "On {when}, {mercenary} signed on to take outposts for {kingdom}. The flag never asks who paid.",
+                "{mercenary} is taking outposts for {kingdom}.", KINGDOM);
+        t.put("GuildEvents.OutpostContractCancelled", "On {when}, {kingdom} took its outpost contract off the board.",
+                "{kingdom} took its outpost contract off the board.", KINGDOM);
         t.put("GuildEvents.ContractPaid", "On {when}, {kingdom} paid {mercenary} {marks#coin} for {result}.",
                 "{mercenary} earned {marks#coin} from {kingdom} for {result}.", KINGDOM);
         t.put("GuildEvents.ContractHonoured", "On {when}, {mercenary} did all that {kingdom} paid for and now holds {honour} Honour. A sellsword with a reputation!",

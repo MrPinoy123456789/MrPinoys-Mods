@@ -360,6 +360,100 @@ Knobs (`charter.json`, Marks at 64 to the Sovereign):
 | `guildHonourPerContract` | `1` | Honour for each share paid in full |
 | `guildCancelFeePercent` | `0` | A fee could only destroy coin, since only results pay mercenaries; the owner decides |
 
+## The outpost season (2026-11-08, off by default)
+
+Built on `feature/outpost-season` from `docs/2026-11-08-outpost-season-design.md` (the build spec at its top), after an
+adversarial review and a game loop draft in the same folder. It is Arathi Basin in Minecraft: outposts on random spots,
+a slower pace. Keeps are never attacked. Off until `seasonEnabled` is true in `charter.json` and the server restarts;
+then nothing happens until an operator starts a season. Charter and Charter Currency deploy together.
+
+- **Operators.** `/charter admin season spot add <name>` where you stand adds a spot to the pool. It is refused within
+  `seasonSpotKeepGapBlocks` (300) of a keep or `seasonSpotGapBlocks` (400) of another spot. `spot remove <id>` and
+  `spot list` manage the pool; `season status` shows what stands. `season start` turns the kingdoms' planted outposts
+  into spots (deposits back to the treasury) and stands the first day; `season end` pays the prizes early.
+- **A day.** `seasonOutposts` (5) stand at once on a 3 by 3 chunk plot owned by the NPC faction The Wilds, so nobody
+  builds there. At 21:00 UTC (`seasonCountHourUtc`) the day is counted, then every outpost goes neutral on a fresh spot
+  (never yesterday's while others are free). Garrisons wake one every `seasonWaveHours` (4); the Herald warns 30 minutes
+  ahead, naming only a region.
+- **Hidden until held.** A neutral outpost is on no map and the Chronicle names only its region. A held one shows on the
+  Charter map under its holder.
+- **Neutral outposts.** Pillagers and vindicators, at most 8, only with a player within 48 blocks; they drop nothing and
+  give no XP. Stand alone in the 3 block ring round the flag for `outpostCapSeconds` (10); a player's hit pauses it, two
+  sides stop it. The flag turns for `outpostTurnMinutes` (3) while a capturer is in the plot; another side capping takes
+  the turn over.
+- **Held outposts.** The plot turns strangers out. Blow any goat horn 2 chunks or less outside the edge: the first blow
+  says the stake (`outpostHornStakeSovereigns`, 10 Sovereigns, back on any cap), a second within 10 s sounds it. The
+  defenders get a chat alert and mail, a boss bar counting down, and a Discord DM if they opted in. After
+  `outpostAssaultNoticeMinutes` (10) the gate opens for the attacking kingdom for `outpostAssaultWindowMinutes` (10).
+  An attacker who was inside before the gate cannot cap. Holders cap the flag back during the turn to snap it back;
+  attackers may recap inside the window. One assault per defending kingdom at once; 60 minutes with no horn after one
+  closes; no horn in the last 40 minutes before the count.
+- **Pay.** Each held outpost scores hours for the day and pays `outpostHourlySovereigns` (20 Sovereigns) an hour into
+  the holder's treasury, by the minute; a turning flag earns nothing. The day's places by hours get 5, 3, 2, 1, 0 season
+  points. A cap pays `outpostCapValor` (10; half for a neutral, full for the bottom two kingdoms) to each capturer in the
+  plot, at most 30 a day, and only if the loser held it an hour and was not swapped with in 6 hours. The season
+  (`seasonDays`, 28) pays the top three Renown 1000/500/250, coin 5000/2500/1000 Sovereigns, and Valor 100/50/25 to
+  members with 3 counted caps.
+- **Valor and Renown** run as console commands, logged, with a warning when one does not succeed:
+  `seasonValorCommand` (`chartercurrency earn {player} {source} {amount}`) and `seasonRenownCommand`
+  (`chartercurrency renown add "{kingdom}" {amount}`). Before the first season, add these earn sources to the live
+  `earn.json`, each with base 0, perLevel 1 and a Renown multiplier of 0, and no caps that would cut a prize:
+  `outpost_cap`, `season_place_1`, `season_place_2` and `season_place_3`.
+- **Coin is paid in one credit per hour held** (and what is left at a capture, the count and the season's end), so a
+  treasury's ledger is not flooded.
+- **Players.** `/charter season`: the table and your kingdom's outposts. `/charter season alerts on|off` and
+  `/charter season quiet <from> <to>|off` (UTC hours) for horn DMs, at most one each half hour.
+- **While a season runs** kingdoms cannot plant outposts or declare war on one.
+- **Outpost contracts** (Mercenary Guild, built on `feature/outpost-season-finish`). While a season runs the Guild board
+  offers "The outposts (no war)" as a contract choice; the money rules are a war contract's (spend right or a vote, all
+  of it in escrow). A mercenary who signs is on that kingdom's side for outposts: they cap, stand in the turn, pass the
+  gate, may blow the horn (the stake from their own wallet) and use `/outpost`. Each counted cap they stood in the plot
+  for pays `guildOutpostCapSharePercent` (25) percent of their share, within the share and the daily limit; an uncounted
+  cap pays nothing. They also get cap Valor like a member, but never the season's member prize. The contract closes and
+  refunds the rest when its term runs out or the season ends.
+- **Champion title.** When a season ends, the winner's members at that moment show "Champion" in gold after the kingdom
+  tag ("[Faeloria] Champion Queen Heather"), until the next season ends. It is per player: someone who joins later, or
+  leaves, does not carry it. A season nobody wins takes it away.
+- **Champion banner.** `/charter admin season banner here` sets the spot (the block you stand in; pick protected ground at
+  spawn); `banner clear` takes it down. The winner's banner, in its own patterns, stands there until the next season
+  ends. Nothing stands until a season has a winner.
+- **`/outpost` in a season** goes to the flag of an outpost your side holds, never a neutral one, and costs no food. One
+  under a horn against your kingdom comes first, so the defenders' click goes where the fight is.
+- **Not built yet:** the War Table at spawn and blocking portals into a plot.
+
+## Mercenary raids (2026-11-07, off by default)
+
+Built on `feature/mercenary-raids` from `docs/2026-11-07-mercenary-raids-study.md` and the owner's decisions there. Off
+until `raidEnabled` is true in `charter.json` and the server restarts. Charter and Charter Currency deploy together: the
+Writ comes out of the raider's bank.
+
+- **Start.** A mercenary (a race, no kingdom) stands on a kingdom's land and blows any goat horn. The first blow says what
+  it costs; a second within 10 seconds starts the raid. Defenders need not be online. No notice by default
+  (`raidNoticeMinutes` 0): the kingdom gets a boss bar and a chat alert at once (offline members find it in their mail),
+  and every member with a linked Discord account gets a DM (`notifyRaids` in `discord.json`, on by default).
+- **The window.** `raidWindowMinutes` (15). The raider may open any container on the kingdom's land, the core chunk
+  included, except granary chests and camp stores. They may break any block except containers, lecterns, banners and the
+  Nexus; a broken block drops nothing, so blocks of gold cannot walk out past the caps. Nothing else is lifted: no
+  placing, no fire, no TNT, no fluids, no animals or frames. Excessive griefing is a server rule that staff enforce by
+  hand.
+- **The caps,** counted as items leave a container: `raidMaxSlots` 9 stacks, `raidMaxCoinMarks` 1920 (30 Sovereigns:
+  coin at face value, a gold ingot 10, a gold block 90), `raidMaxPowerItems` 4 (diamonds, netherite, enchanted books,
+  totems, maces, heavy cores, elytra; a block of nine weighs nine). Shulker boxes and bundles never leave a chest. A
+  click that breaks a cap is put back.
+- **The Writ.** `raidWritMarks` 640 (10 Sovereigns), taken at the horn. Back on a clean escape, to the kingdom's treasury
+  on any other end.
+- **Locks while raiding.** Only `/charter` runs and it moves nobody. No ender pearls, chorus fruit, ender chests, elytra,
+  wing flight or invisibility. Stolen goods cannot be used or banked until the raider is clear.
+- **How it ends.** Off the kingdom's land: a clean escape, loot and Writ kept. Killed, arrested, the window running out
+  on the land, logging out, or vanishing (another dimension or a jump of more than 32 blocks): what the raid took is
+  taken back off the raider and dropped where they were, and the Writ goes to the kingdom. A server stop ends every raid
+  as kept.
+- **Shields and cooldowns.** A kingdom is safe `raidShieldHours` (72) after a raid that took something,
+  `raidEmptyShieldHours` (24) after one that took nothing. A raider waits `raidPerRaiderHours` (24) between raids and
+  `raidSameTargetDays` (7) before hitting the same kingdom. New keeps are safe `raidNewKeepGraceDays` (14) from their
+  Nexus; mercenaries wait `raidMinMercHours` (72); a player who left a kingdom waits `raidFormerMemberDays` (14).
+- **Honour.** `raidHonourOnCapture` is 0: the owner has not decided whether a caught raider loses Honour.
+
 ## Races and mercenaries
 
 A player's race is a kingdom's race, stored on `PlayerRecord.race` and read with `CharterState.raceOf`. The weapons ask

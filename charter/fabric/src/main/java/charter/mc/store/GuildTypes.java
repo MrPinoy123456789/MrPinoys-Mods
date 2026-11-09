@@ -5,6 +5,7 @@ import charter.guild.GuildEvents;
 import charter.guild.actions.AcceptContract;
 import charter.guild.actions.CancelContract;
 import charter.guild.actions.PostContract;
+import charter.guild.actions.PostOutpostContract;
 import charter.history.HistoryEvent;
 import charter.state.CharterState;
 import com.google.gson.Gson;
@@ -22,7 +23,8 @@ public final class GuildTypes {
     static void register() {
         Persistence.ACTIONS.register("guild.post", PostContract.class)
                 .register("guild.accept", AcceptContract.class)
-                .register("guild.cancel", CancelContract.class);
+                .register("guild.cancel", CancelContract.class)
+                .register("guild.post_outposts", PostOutpostContract.class);
         Persistence.EVENTS.registerNested(GuildEvents.class, HistoryEvent.class);
         Persistence.block(CoreBlocks.block("guild", GuildTypes::write, GuildTypes::read));
     }

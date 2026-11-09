@@ -80,6 +80,8 @@ public final class KeepGate {
         if (rt.state.org(top).map(o -> o.adminKingdom).orElse(false)) return true;
         // A guest of the kingdom may walk in, unless a war or a raid has their pass on hold.
         if (rt.state.guests.welcome(rt.state, top, new PlayerId(player.getUUID()), rt.clock.now())) return true;
+        // A raider on a raid of this kingdom may walk in: that is the raid.
+        if (rt.state.raids.of(new PlayerId(player.getUUID())).map(r -> r.kingdom.equals(top)).orElse(false)) return true;
         var membership = rt.state.membership(new PlayerId(player.getUUID()));
         if (membership.isEmpty()) return false;
         OrgId theirs = rt.state.root(membership.get().org());

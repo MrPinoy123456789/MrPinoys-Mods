@@ -13,10 +13,16 @@ import java.util.Optional;
  */
 public final class HireContract {
 
+    /** What the contract pays for: a war on a named kingdom, or caps in the outpost season. */
+    public enum Kind { WAR, OUTPOST }
+
     public long id;
+    /** WAR in a save from before outpost contracts. */
+    public Kind kind = Kind.WAR;
     /** Who posted it; null when a vote did. */
     public PlayerId postedBy;
     public OrgId kingdom;
+    /** The kingdom the war is on; null on an outpost contract. */
     public OrgId target;
     public long share;
     public int slots;
@@ -32,6 +38,11 @@ public final class HireContract {
     public boolean cancelled;
     public boolean closed;
     public final List<Assignment> assignments = new ArrayList<>();
+
+    /** An outpost contract: no war, no target, paid for caps in the season. */
+    public boolean outposts() {
+        return kind == Kind.OUTPOST;
+    }
 
     public Optional<Assignment> assignment(PlayerId merc) {
         return assignments.stream().filter(a -> a.merc.equals(merc)).findFirst();

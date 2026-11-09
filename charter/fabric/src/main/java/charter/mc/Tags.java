@@ -34,6 +34,10 @@ import java.util.Optional;
  * <p>A Lord with a title of their own shows it in place of the top rank's name, "[Faeloria] King Heather" beside
  * "[Faeloria] Queen Buck", even in a kingdom whose ranks were never edited. Each titled seat has its own team (code
  * {@code t1}, {@code t2} by seat), so two Lords never share one prefix.
+ *
+ * <p>Season champions (the outpost season): a member of the last season's winner who was in it when it won shows
+ * "Champion" in gold after the kingdom tag, "[Faeloria] Champion Queen Heather", until the next season ends. That is one
+ * more team per kingdom and rank, made only while a kingdom holds the title ({@code .c} in the team name).
  */
 public final class Tags {
 
@@ -42,6 +46,8 @@ public final class Tags {
     static final String MERCENARY = "mercenary";
     /** The colour of the rank after the kingdom tag: a neutral light grey, which Bedrock has as its own colour code. */
     static final ChatFormatting RANK_COLOUR = ChatFormatting.GRAY;
+    /** The colour of the season title: gold, which Bedrock has as its own colour code. */
+    static final ChatFormatting CHAMPION_COLOUR = ChatFormatting.GOLD;
 
     private Tags() {
     }
@@ -75,13 +81,19 @@ public final class Tags {
         // Someone else's team: leave the player there, and make no team of ours for the sweep to drop again.
         if (current != null && !current.getName().startsWith(PREFIX)) return;
         Optional<Ranks.Rank> rank = MERCENARY.equals(key) ? Optional.empty() : shownRank(rt, id);
-        String teamName = teamName(key, rank.map(r -> teamRank(rt, id, r)).orElse(null));
+        boolean champion = champion(rt, key, id);
+        String teamName = teamName(key, rank.map(r -> teamRank(rt, id, r)).orElse(null), champion);
         PlayerTeam team = board.getPlayerTeam(teamName);
         if (team == null) team = board.addPlayerTeam(teamName);
-        Component prefix = prefix(rt, key, colour, rank.map(Ranks.Rank::name).orElse(null));
+        Component prefix = prefix(rt, key, colour, rank.map(Ranks.Rank::name).orElse(null), champion);
         if (!prefix.equals(team.getPlayerPrefix())) team.setPlayerPrefix(prefix);
         if (current == team) return;
         board.addPlayerToTeam(player.getScoreboardName(), team);
+    }
+
+    /** Whether this player's tag carries the season title (never a mercenary's). */
+    static boolean champion(CharterRuntime rt, String key, PlayerId player) {
+        return key != null && !MERCENARY.equals(key) && charter.season.Seasons.champion(rt.state, player);
     }
 
     /** The tag key: the kingdom's name in lower case, mercenary, or null for no tag. */
@@ -118,16 +130,27 @@ public final class Tags {
      * hash (so two kingdoms that share a beginning never share a team) and the rank: at most 16 characters.
      */
     static String teamName(String key, String rankId) {
-        if (rankId == null) return PREFIX + key.substring(0, Math.min(key.length(), 12));
+        return teamName(key, rankId, false);
+    }
+
+    /** As {@link #teamName(String, String)}; a champion's team has {@code .c} before the rank code, still 16 characters at most. */
+    static String teamName(String key, String rankId, boolean champion) {
+        if (rankId == null && !champion) return PREFIX + key.substring(0, Math.min(key.length(), 12));
         String hash = Integer.toString(Math.floorMod(key.hashCode(), 36 * 36), 36);
         if (hash.length() < 2) hash = "0" + hash;
-        String code = rankId.equals(Ranks.TOP) ? "t" : rankId.equals(Ranks.DEFAULT) ? "d" : rankId;
-        return PREFIX + key.substring(0, Math.min(key.length(), 6)) + hash + "." + code;
+        String code = rankId == null ? "" : rankId.equals(Ranks.TOP) ? "t" : rankId.equals(Ranks.DEFAULT) ? "d" : rankId;
+        return PREFIX + key.substring(0, Math.min(key.length(), 6)) + hash + "." + (champion ? "c" : "") + code;
     }
 
     /** "[Everdelle] " in its colour, then the rank in grey when one is shown: "[Everdelle] Princess ". */
     static Component prefix(CharterRuntime rt, String key, String colour, String rank) {
+        return prefix(rt, key, colour, rank, false);
+    }
+
+    /** As {@link #prefix(CharterRuntime, String, String, String)}, with "Champion " in gold after the kingdom tag. */
+    static Component prefix(CharterRuntime rt, String key, String colour, String rank, boolean champion) {
         MutableComponent tag = kingdomPart(rt, key, colour);
+        if (champion) tag.append(Component.literal(Text.get("tag.champion") + " ").withStyle(CHAMPION_COLOUR));
         if (rank != null && !rank.isBlank()) tag.append(Component.literal(rank + " ").withStyle(RANK_COLOUR));
         return tag;
     }
@@ -146,7 +169,7 @@ public final class Tags {
         String colour = key == null ? null : rt.knobs.tagColors.get(key);
         if (colour == null) return name;
         Optional<Ranks.Rank> rank = MERCENARY.equals(key) ? Optional.empty() : shownRank(rt, player);
-        return prefix(rt, key, colour, rank.map(Ranks.Rank::name).orElse(null)).getString() + name;
+        return prefix(rt, key, colour, rank.map(Ranks.Rank::name).orElse(null), champion(rt, key, player)).getString() + name;
     }
 
     /**
@@ -164,7 +187,9 @@ public final class Tags {
         if (colour == null || MERCENARY.equals(key) || shownRank(rt, id).isEmpty()) return null;
         Component display = sender.getDisplayName();
         MutableComponent name = Component.empty().withStyle(display.getStyle());
-        name.append(kingdomPart(rt, key, colour)).append(sender.getName());
+        name.append(kingdomPart(rt, key, colour));
+        if (champion(rt, key, id)) name.append(Component.literal(Text.get("tag.champion") + " ").withStyle(CHAMPION_COLOUR));
+        name.append(sender.getName());
         if (name.equals(bound.name())) return null;
         return new ChatType.Bound(bound.chatType(), name, bound.targetName());
     }

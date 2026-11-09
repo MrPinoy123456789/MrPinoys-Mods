@@ -44,7 +44,7 @@ public final class AreaPublisher {
     /** History listener: land, siege and kingdom events can move the map. */
     public void onEntry(History.Entry entry) {
         Class<?> owner = entry.event().getClass().getEnclosingClass();
-        if (owner == LandEvents.class || owner == SiegeEvents.class || owner == OrgEvents.class
+        if (owner == LandEvents.class || owner == SiegeEvents.class || owner == OrgEvents.class || owner == charter.season.SeasonEvents.class
                 || entry.event() instanceof StoreEvents.Repaired) {
             dirty = true;
         }

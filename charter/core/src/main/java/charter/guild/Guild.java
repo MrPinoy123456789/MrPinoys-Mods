@@ -33,10 +33,12 @@ public final class Guild {
     /** Plain words for the Chronicle. */
     public static final String RESULT_KILL = "a kill";
     public static final String RESULT_CAPTURE = "the capture";
+    public static final String RESULT_OUTPOST = "an outpost cap";
     public static final String WHY_EXPIRED = "its term ran out";
     public static final String WHY_WAR_OVER = "the war ended";
     public static final String WHY_CANCELLED = "it was cancelled";
     public static final String WHY_DONE = "every mercenary had finished";
+    public static final String WHY_SEASON_OVER = "the season ended";
 
     private Guild() {
     }
@@ -99,6 +101,20 @@ public final class Guild {
         return book.held() + book.paidOut + book.refunded + book.fees == book.posted;
     }
 
+    /**
+     * The kingdom this mercenary takes outposts for: the poster of the outpost contract they are working, or null. Only
+     * while the season runs, and never for a raider or server faction.
+     */
+    public static OrgId outpostSide(CharterState state, PlayerId merc) {
+        if (!state.season.running || !mercenary(state, merc)) return null;
+        for (HireContract c : state.guild.activeFor(merc)) {
+            if (!c.outposts()) continue;
+            var org = state.org(c.kingdom).orElse(null);
+            if (org != null && !org.npc && !org.adminKingdom) return c.kingdom;
+        }
+        return null;
+    }
+
     /** The contract this mercenary is working, or null. */
     public static HireContract working(CharterState state, PlayerId merc) {
         List<HireContract> active = state.guild.activeFor(merc);
@@ -111,7 +127,7 @@ public final class Guild {
     public static void held(CharterState state, WarBook.Goal goal, Set<PlayerId> present, long dt) {
         for (PlayerId merc : present) {
             for (HireContract c : state.guild.activeFor(merc)) {
-                if (!c.kingdom.equals(goal.attacker) || !c.target.equals(goal.defender)) continue;
+                if (c.outposts() || !c.kingdom.equals(goal.attacker) || !c.target.equals(goal.defender)) continue;
                 c.assignment(merc).ifPresent(a -> a.held.merge(goal.id, dt, Long::sum));
             }
         }
@@ -129,7 +145,7 @@ public final class Guild {
         List<HistoryEvent> events = new ArrayList<>();
         long need = Durations.minutes(knobs.outpostCaptureMinutes) * Math.max(0, knobs.guildCapturePresencePercent) / 100;
         for (HireContract c : List.copyOf(state.guild.contracts)) {
-            if (c.closed || !c.kingdom.equals(goal.attacker) || !c.target.equals(goal.defender)) continue;
+            if (c.closed || c.outposts() || !c.kingdom.equals(goal.attacker) || !c.target.equals(goal.defender)) continue;
             for (Assignment a : c.assignments) {
                 if (a.state != Assignment.State.ACTIVE || !mercenary(state, a.merc)) continue;
                 long held = a.held.getOrDefault(goal.id, 0L);
@@ -153,13 +169,32 @@ public final class Guild {
         GuildBook book = state.guild;
         List<HistoryEvent> events = new ArrayList<>();
         for (HireContract c : book.activeFor(killer)) {
-            if (!c.target.equals(victimKingdom) || !opened(state, c.kingdom, c.target)) continue;
+            if (c.outposts() || !c.target.equals(victimKingdom) || !opened(state, c.kingdom, c.target)) continue;
             Long last = book.killCounted.get(victim);
             if (last != null && wall - last < Durations.minutes(knobs.guildKillCooldownMinutes)) continue;
             book.killCounted.put(victim, wall);
             book.touched();
             long pay = Math.max(1, c.share * Math.max(0, knobs.guildKillSharePercent) / 100);
             earn(state, knobs, c, c.assignment(killer).orElseThrow(), pay, RESULT_KILL, wall, events);
+        }
+        return events;
+    }
+
+    /**
+     * A counted outpost cap for this kingdom: each of its outpost mercenaries who stood in the plot when the flag turned
+     * earns {@code guildOutpostCapSharePercent} of their share, within their share and the daily limit. An uncounted cap
+     * (a swap, or a short hold) pays nothing.
+     */
+    public static List<HistoryEvent> outpostCap(CharterState state, Knobs knobs, OrgId kingdom, List<PlayerId> present, long wall) {
+        if (!knobs.guildEnabled || kingdom == null) return List.of();
+        List<HistoryEvent> events = new ArrayList<>();
+        for (PlayerId merc : present) {
+            if (!mercenary(state, merc)) continue;
+            for (HireContract c : state.guild.activeFor(merc)) {
+                if (!c.outposts() || !c.kingdom.equals(kingdom)) continue;
+                long pay = Math.max(1, c.share * Math.max(0, knobs.guildOutpostCapSharePercent) / 100);
+                earn(state, knobs, c, c.assignment(merc).orElseThrow(), pay, RESULT_OUTPOST, wall, events);
+            }
         }
         return events;
     }
@@ -250,7 +285,7 @@ public final class Guild {
     /** Why this contract is over now, in plain words, or null when it runs on. */
     private static String closeWhy(CharterState state, HireContract c, long siegeNow) {
         if (siegeNow >= c.expiresAtSiege) return WHY_EXPIRED;
-        if (!atWar(state, c.kingdom, c.target)) return WHY_WAR_OVER;
+        if (c.outposts() ? !state.season.running : !atWar(state, c.kingdom, c.target)) return c.outposts() ? WHY_SEASON_OVER : WHY_WAR_OVER;
         if (c.active() > 0) return null;
         if (c.cancelled) return WHY_CANCELLED;
         return c.openSlots() == 0 ? WHY_DONE : null;
@@ -292,7 +327,7 @@ public final class Guild {
         List<HistoryEvent> events = new ArrayList<>();
         c.cancelled = true;
         state.guild.touched();
-        events.add(new GuildEvents.ContractCancelled(wall, c.id, c.kingdom, c.target));
+        events.add(c.outposts() ? new GuildEvents.OutpostContractCancelled(wall, c.id, c.kingdom) : new GuildEvents.ContractCancelled(wall, c.id, c.kingdom, c.target));
         refund(state, c, knobs.guildCancelFeePercent, WHY_CANCELLED, wall, events);
         if (c.active() == 0) close(state, c, WHY_CANCELLED, wall, events);
         if (c.closed && c.escrow == 0) state.guild.contracts.remove(c);

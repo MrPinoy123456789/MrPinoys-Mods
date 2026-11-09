@@ -54,6 +54,8 @@ final class StoreTest {
         theOldItemTreasuryStaysStoredButUnread();
         theGuildRoundTripsAndOldSavesRead();
         guestsRoundTripAndOldSavesRead();
+        theRaidsRoundTripAndOldSavesRead();
+        theSeasonRoundTripsAndOldSavesRead();
     }
 
     static CharterStore store(Path dir) {
@@ -499,7 +501,16 @@ final class StoreTest {
         a.held.put(7L, 1_000L);
         c.assignments.add(a);
         book.contracts.add(c);
-        book.posted = 128;
+        var outposts = new charter.guild.HireContract();
+        outposts.id = book.nextId++;
+        outposts.kind = charter.guild.HireContract.Kind.OUTPOST;
+        outposts.kingdom = f.ironhold;
+        outposts.share = 32;
+        outposts.slots = 1;
+        outposts.total = 32;
+        outposts.escrow = 32;
+        book.contracts.add(outposts);
+        book.posted = 128 + 32;
         book.paidOut = 28;
         book.earned.put(f.bob, new charter.guild.GuildBook.DayEarned(20_000, 28));
         book.killCounted.put(f.cara, 77L);
@@ -513,6 +524,7 @@ final class StoreTest {
         store(dir).save(f.state, f.clock.now());
         CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
         check("guild: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        check("guild: the outpost kind reads back", back.guild.contracts.get(1).outposts() && back.guild.contracts.get(1).target == null && !back.guild.contracts.get(0).outposts());
         
         var again = back.guild.contract(c.id).orElseThrow();
         check("guild: escrow is held after a load", again.escrow == 100 && again.assignment(f.bob).orElseThrow().owed == 4);
@@ -551,6 +563,119 @@ final class StoreTest {
         check("guests: an old save has no guests", old.state().guests.allPasses().isEmpty());
         check("guests: and the default roles", !old.state().guests.edited(f.ironhold)
                 && old.state().guests.roles(f.ironhold).size() == 5);
+    }
+
+    /** A raid running at the save, its ledger, the shields, the cooldowns and a Writ owed all read back; an old save has none. */
+    static void theRaidsRoundTripAndOldSavesRead() throws Exception {
+        FullState f = FullState.build();
+        var book = f.state.raids;
+        var raid = new charter.raid.Raid();
+        raid.id = book.nextId++;
+        raid.raider = f.bob;
+        raid.kingdom = f.ironhold;
+        raid.dimension = "minecraft:overworld";
+        raid.startedAt = 100;
+        raid.opensAt = 100;
+        raid.endsAt = 900_100;
+        raid.writ = 640;
+        raid.taken.put("minecraft:cobblestone", 128L);
+        raid.taken.put("minecraft:gold_nugget#gold", 5L);
+        raid.stacks.put("minecraft:cobblestone", 64);
+        raid.stacks.put("minecraft:gold_nugget#gold", 64);
+        raid.coinMarks = 320;
+        raid.power = 1;
+        book.raids.add(raid);
+        book.shield(f.oakvale, 5_000);
+        book.strike(f.bob, f.oakvale, 50);
+        book.owed.add(new charter.raid.RaidBook.Owed(f.cara, 640));
+
+        Path dir = Files.createTempDirectory("charter-raids");
+        store(dir).save(f.state, f.clock.now());
+        CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
+        check("raids: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        var again = back.raids.of(f.bob).orElseThrow();
+        check("raids: the ledger reads back", again.taken.get("minecraft:gold_nugget#gold") == 5L && again.slots() == 3 && again.writ == 640);
+        check("raids: shields and cooldowns read back", back.raids.shieldUntil(f.oakvale) == 5_000 && back.raids.lastStruck(f.bob, f.oakvale) == 50
+                && back.raids.lastRaid.get(f.bob) == 50L);
+        check("raids: a Writ owed reads back", back.raids.held() == 1_280);
+
+        CharterStore.Loaded old = edited(f, root -> root.remove("raids"));
+        check("raids: an old save has an empty book", old.state().raids.raids.isEmpty() && old.state().raids.nextId == 1
+                && old.state().raids.shields.isEmpty());
+    }
+
+    /** A running season, its spots, a standing outpost mid turn with its snapshot, an assault, the day and the table read back. */
+    static void theSeasonRoundTripsAndOldSavesRead() throws Exception {
+        FullState f = FullState.build();
+        var book = f.state.season;
+        book.running = true;
+        book.number = 2;
+        book.startedAt = 10;
+        book.endsAt = 99_000;
+        book.nextCountAt = 5_000;
+        book.wilds = f.oakvale;
+        var spot = new charter.season.SeasonBook.Spot();
+        spot.id = book.nextSpotId++;
+        spot.chunk = new charter.id.ChunkKey("minecraft:overworld", 40, -3);
+        spot.name = "Crow's Ford";
+        book.spots.add(spot);
+        var s = new charter.season.SeasonBook.Standing();
+        s.spot = spot.id;
+        s.holder = f.ironhold;
+        s.holderSince = 20;
+        s.awake = true;
+        s.stamped = true;
+        s.flagX = 648;
+        s.flagY = 70;
+        s.flagZ = -40;
+        s.snapshot = new charter.npc.NpcBook.Snapshot();
+        s.snapshot.states.add("minecraft:grass_block[snowy=false]");
+        s.snapshot.blocks.add(new int[]{648, 69, -40, 0});
+        s.turn = new charter.season.SeasonBook.Turn();
+        s.turn.by = f.oakvale;
+        s.turn.from = f.ironhold;
+        s.turn.doneMillis = 1_000;
+        s.turn.assault = 1;
+        s.captures.add(new charter.season.SeasonBook.Capture(f.ironhold, null, 20));
+        book.standing.add(s);
+        var a = new charter.season.SeasonBook.Assault();
+        a.id = book.nextAssaultId++;
+        a.spot = spot.id;
+        a.attacker = f.oakvale;
+        a.defender = f.ironhold;
+        a.blower = f.bob;
+        a.stakeMarks = 640;
+        a.opened = true;
+        a.early.add(f.cara);
+        book.assaults.add(a);
+        book.today.computeIfAbsent(f.ironhold, k -> new charter.season.SeasonBook.Day()).heldMillis = 3_600_000;
+        book.entry(f.ironhold).points = 5;
+        book.playerCaps.put(f.bob, 3);
+        var alerts = new charter.season.SeasonBook.Alerts();
+        alerts.on = true;
+        alerts.quietFrom = 23;
+        alerts.quietTo = 7;
+        book.alerts.put(f.bob, alerts);
+        book.champion = f.ironhold;
+        book.championSeason = 2;
+        book.champions.add(f.bob);
+        book.bannerSpot = new charter.season.SeasonBook.BannerSpot("minecraft:overworld", 1, 70, -3);
+        book.bannerShown = f.ironhold;
+
+        Path dir = Files.createTempDirectory("charter-season");
+        store(dir).save(f.state, f.clock.now());
+        CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
+        check("season: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        var again = back.season.standing.getFirst();
+        check("season: the turn and the snapshot read back", again.turn != null && again.turn.by.equals(f.oakvale)
+                && again.snapshot.blocks.get(0)[0] == 648 && again.captures.get(0).from() == null);
+        check("season: the assault reads back", back.season.held() == 640 && back.season.assaults.getFirst().early.contains(f.cara));
+        check("season: the champion and the banner spot read back", f.ironhold.equals(back.season.champion) && back.season.champions.contains(f.bob)
+                && back.season.bannerSpot.equals(book.bannerSpot) && f.ironhold.equals(back.season.bannerShown));
+        check("season: the ports are the host's, not the save's", back.season.inputs != null && back.season.rewards != null);
+
+        CharterStore.Loaded old = edited(f, root -> root.remove("season"));
+        check("season: an old save has no season", !old.state().season.running && old.state().season.spots.isEmpty());
     }
 
     static void write(Path dir, JsonObject root) throws Exception {

@@ -112,6 +112,12 @@ public final class MapView {
         for (Claim claim : state.claims()) {
             OrgId root = state.root(claim.owner);
             Core held = claim.core() == null ? null : state.core(claim.core()).orElse(null);
+            // Outpost season: a neutral outpost is on no map; a held one shows under the kingdom that holds it.
+            if (root.equals(state.season.wilds)) {
+                var standing = state.season.standingFor(claim.core()).orElse(null);
+                if (standing == null || standing.holder == null) continue;
+                root = standing.holder;
+            }
             MapModel.LandKind kind = held == null ? MapModel.LandKind.CLAIM
                     : held.isKeep() ? MapModel.LandKind.KEEP : MapModel.LandKind.OUTPOST;
             String key = claim.chunk.dimension() + " " + kind.ordinal();

@@ -28,6 +28,7 @@ public final class FabricSuite {
         FormValuesTest.run();
         BookResultTest.run();
         DiscordTest.run();
+        RaidTextTest.run();
         PadBookTest.run();
         TerminalBookTest.run();
         MapSyncTest.run();

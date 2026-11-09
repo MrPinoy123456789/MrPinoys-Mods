@@ -187,7 +187,8 @@ final class AdminCommands {
                 .then(ModerationAdmin.ledgerNode())
                 .then(Commands.literal("repair").executes(AdminCommands::repair))
                 .then(Commands.literal("areas").executes(AdminCommands::areas))
-                .then(Commands.literal("save").executes(AdminCommands::save));
+                .then(Commands.literal("save").executes(AdminCommands::save))
+                .then(charter.mc.season.SeasonCommands.admin());
     }
 
     private static CharterRuntime rt() {
