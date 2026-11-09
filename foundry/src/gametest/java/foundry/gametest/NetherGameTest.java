@@ -101,14 +101,18 @@ public final class NetherGameTest {
         LivingEntity second = still(helper, EntityTypes.HUSK, 1.5, 9);
         LivingEntity third = still(helper, EntityTypes.HUSK, 4.5, 9);
         LivingEntity far = still(helper, EntityTypes.HUSK, 1.5, 20);
-        float a = first.getHealth(), b = second.getHealth(), c = third.getHealth(), d = far.getHealth(), mine = player.getHealth();
-        helper.assertTrue(MechanicHost.strike("storm", player, first), "the crossbow is held");
-        helper.assertTrue(first.getHealth() <= a - 5.9f, "the target took 6: " + (a - first.getHealth()));
-        helper.assertTrue(second.getHealth() <= b - 4.9f, "the nearest took the first jump, 5: " + (b - second.getHealth()));
-        helper.assertTrue(third.getHealth() < c && third.getHealth() > c - 4.9f, "the next took less: " + (c - third.getHealth()));
-        helper.assertTrue(far.getHealth() == d, "one 11 blocks off is out of reach");
-        helper.assertTrue(player.getHealth() == mine, "the caster is never chained");
-        helper.succeed();
+        // Fresh mobs stay out of entity searches until their chunk's entity sections load, so the chain waits a few
+        // ticks before it looks for the next targets (on a busy machine it found none on tick 0).
+        helper.runAfterDelay(5, () -> {
+            float a = first.getHealth(), b = second.getHealth(), c = third.getHealth(), d = far.getHealth(), mine = player.getHealth();
+            helper.assertTrue(MechanicHost.strike("storm", player, first), "the crossbow is held");
+            helper.assertTrue(first.getHealth() <= a - 5.9f, "the target took 6: " + (a - first.getHealth()));
+            helper.assertTrue(second.getHealth() <= b - 4.9f, "the nearest took the first jump, 5: " + (b - second.getHealth()));
+            helper.assertTrue(third.getHealth() < c && third.getHealth() > c - 4.9f, "the next took less: " + (c - third.getHealth()));
+            helper.assertTrue(far.getHealth() == d, "one 11 blocks off is out of reach");
+            helper.assertTrue(player.getHealth() == mine, "the caster is never chained");
+            helper.succeed();
+        });
     }
 
     /** A raised Blight Ward that blocks a hit hurts and poisons the attacker at the end of the tick. */
