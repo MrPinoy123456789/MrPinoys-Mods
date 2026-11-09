@@ -56,6 +56,10 @@ g.MATERIALS.update({
     "brass": dict(base="#b5a642", pattern="sheen", noise=6, bevel=36),
     "line": dict(base="#c9b98a", pattern="ringed", noise=8, bevel=14),
     "bone_grip": dict(base="#d8cfb6", pattern="ringed", noise=7, bevel=18),
+    "deepslate": dict(base="#62626b", pattern="felt", noise=14, bevel=22),
+    "deepslate_tile": dict(base="#36363d", pattern="brushed", noise=8, bevel=26),
+    "netting": dict(base="#d3e9e3", pattern="ringed", noise=5, bevel=0),
+    "kelp": dict(base="#4f7f2c", pattern="leaf", noise=8, bevel=12),
 })
 
 
@@ -212,6 +216,56 @@ def snaghook(t):
     return parts
 
 
+def tide_net():
+    """The Merfolk's throwing net, standing up like the rank weapons: a prismarine handle into an eight sided hoop strung
+    with pale netting, a pearl float on each side and a strand of kelp caught on the rim."""
+    rim = "prismarine"
+    parts = [
+        box(7.3, 8.7, -3, 7.2, "prismarine_dark", 0.6),                                  # the handle
+        box(7.0, 9.0, -3.6, -2.6, "gold", 0.85), box(7.1, 8.9, 0.5, 1.3, "gold", 0.75),  # pommel and band
+        box(6.8, 9.2, 6.4, 7.4, "gold", 0.9),                                            # the collar under the hoop
+        # the hoop, eight sided around (8, 12.5)
+        box(5.0, 11.0, 7.0, 8.0, rim, 0.55), box(5.0, 11.0, 17.0, 18.0, rim, 0.55),
+        box(2.6, 3.6, 10.0, 15.0, rim, 0.55), box(12.4, 13.4, 10.0, 15.0, rim, 0.55),
+        box(3.4, 5.2, 8.0, 10.2, rim, 0.55), box(10.8, 12.6, 8.0, 10.2, rim, 0.55),
+        box(3.4, 5.2, 14.8, 17.0, rim, 0.55), box(10.8, 12.6, 14.8, 17.0, rim, 0.55),
+    ]
+    for x in (5.4, 7.8, 10.2):                                                            # the netting, across and up
+        parts.append(box(x, x + 0.4, 8.0, 17.0, "netting", 0.15))
+    for y in (9.8, 12.3, 14.8):
+        parts.append(box(3.6, 12.4, y, y + 0.4, "netting", 0.15))
+    parts += [
+        box(1.8, 3.6, 11.6, 13.4, "pearl", 0.9), box(12.4, 14.2, 11.6, 13.4, "pearl", 0.9),  # the floats
+        box(2.2, 3.2, 12.0, 13.0, "sea_gem", 0.95), box(12.8, 13.8, 12.0, 13.0, "sea_gem", 0.95),
+        box(11.4, 12.2, 4.6, 8.2, "kelp", 0.3), box(11.0, 11.8, 2.4, 4.8, "kelp", 0.3),      # kelp hanging off the rim
+        box(11.6, 12.4, 1.0, 2.6, "kelp", 0.3),
+    ]
+    return parts
+
+
+def stoneward():
+    """The Dwarves' tower shield, built where the vanilla shield's own model sits (centred on 0, front facing +z, the
+    grip behind), so the vanilla shield poses (its parent, minecraft:item/shield) hold it right: a cobbled deepslate face
+    in an iron rim, darker deepslate tiles in the four quarters, an iron cross and a boss with a blue rune."""
+    def plate(x0, x1, y0, y1, z0, z1, mat):
+        return g.part((x0, y0, z0), (x1, y1, z1), mat)
+    parts = [
+        plate(-6.5, 6.5, -11.5, 11.5, 1, 2, "deepslate"),                                # the face
+        plate(-7.0, -5.7, -12, 12, 0.8, 2.7, "iron_light"), plate(5.7, 7.0, -12, 12, 0.8, 2.7, "iron_light"),   # the rim
+        plate(-5.7, 5.7, 10.7, 12, 0.8, 2.7, "iron_light"), plate(-5.7, 5.7, -12, -10.7, 0.8, 2.7, "iron_light"),
+        plate(-5.2, -1.5, 1.6, 10.2, 2, 2.35, "deepslate_tile"), plate(1.5, 5.2, 1.6, 10.2, 2, 2.35, "deepslate_tile"),
+        plate(-5.2, -1.5, -10.2, -1.6, 2, 2.35, "deepslate_tile"), plate(1.5, 5.2, -10.2, -1.6, 2, 2.35, "deepslate_tile"),
+        plate(-1.2, 1.2, -10.7, 10.7, 2, 2.5, "iron"), plate(-5.7, 5.7, -1.2, 1.2, 2, 2.5, "iron"),        # the cross
+        plate(-2.6, 2.6, -2.6, 2.6, 2.4, 3.3, "iron_light"),                             # the boss
+        plate(-1.5, 1.5, -1.5, 1.5, 3.3, 3.5, "gold"),
+        plate(-0.9, 0.9, -0.9, 0.9, 3.5, 3.7, "rune_blue"),
+        plate(-1, 1, -3, 3, -5, 1, "leather"),                                           # the grip behind
+    ]
+    for x, y in ((-6.35, 11.35), (6.35, 11.35), (-6.35, -11.35), (6.35, -11.35)):         # rivets on the rim corners
+        parts.append(plate(x - 0.45, x + 0.45, y - 0.45, y + 0.45, 2.7, 3.0, "rivet"))
+    return parts
+
+
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
            "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
 
@@ -249,9 +303,28 @@ def icon(path):
     return out
 
 
+def shield_model(name, parts):
+    """A shield's model: the parts as they are, under the vanilla shield's poses."""
+    elements, texture = g.bake(name, parts, density=4)
+    return {"parent": "minecraft:item/shield",
+            "textures": {"0": f"kingdoms:item/held/{name}", "particle": f"kingdoms:item/held/{name}"},
+            "elements": elements}, texture
+
+
+# The single tier PvP arms (tools/gen_arms.py) that have their own art: the item's model points here.
+SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambda: shield_model("stoneward", stoneward())}
+
+
 def main():
     os.makedirs(MODELS, exist_ok=True)
     os.makedirs(TEXTURES, exist_ok=True)
+    for name, build in SINGLES.items():
+        m, tex = build()
+        with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
+            json.dump(m, f, indent=1)
+            f.write("\n")
+        tex.save(os.path.join(TEXTURES, name + ".png"))
+        print(name, len(m["elements"]), "elements,", f"{tex.width}x{tex.height}")
     for key, build in WEAPONS.items():
         for t in range(3):
             name = f"{key}_{t + 1}"

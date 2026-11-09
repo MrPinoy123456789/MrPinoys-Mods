@@ -9,6 +9,7 @@
     "Craft: a shield, 2 cobbled deepslate and an iron block. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:shield",
+  "model": "kingdoms:item/held/stoneward",
   "stack_size": 1,
   "durability": 336,
   "rarity": "uncommon",

@@ -12,7 +12,7 @@ its recharge; CoreSuite checks it. Every hit is credited to the wielder (magic u
 Charter's land rules and friendly fire judge it. No fire, no explosions, no ownerless projectiles.
 
 Looks: a vanilla item's look for now (see LOOKS), from a one line model under assets/kingdoms/models/item/held whose
-parent is the vanilla model. New art replaces those files; nothing else changes.
+parent is the vanilla model. Arms in DRAWN have their own 3D art from gen_weapon_models.py instead.
 
     python tools/gen_arms.py            rewrite the content
     python tools/gen_arms.py --check    regenerate in memory and compare with the committed content (exit 1 on drift)
@@ -38,13 +38,14 @@ LOOKS = {
     "brace_pike": "minecraft:item/iron_spear",
     "guardbreaker": "minecraft:item/iron_axe",
     "war_drum": "minecraft:item/goat_horn",
-    "tide_net": "minecraft:item/string",
     "tidebreaker": "minecraft:block/heavy_core",
     "arquebus": "minecraft:item/crossbow",
     "quake_maul": "minecraft:item/mace",
     "thornglaive": "minecraft:item/golden_sword",
     "sticky_shiv": "minecraft:item/stone_sword",
 }
+# Arms with their own 3D art, made by gen_weapon_models.py: the item points at that model and this script leaves it be.
+DRAWN = {"stoneward", "tide_net"}
 
 MELEE_TAGS = ["minecraft:enchantable/melee_weapon", "excellentenchants:swords_axes"]
 MAGIC_TAGS = ["foundry:enchantable/magic"]
@@ -536,8 +537,9 @@ def main():
         item_id = f"{NS}:{key}"
         item = {"schema_version": 1, "id": item_id, "display_name": w["name"], "lore": w["lore"] + [craft_line(w)],
                 "base_item": w["base"]}
-        if key in LOOKS:
+        if key in LOOKS or key in DRAWN:
             item["model"] = f"{NS}:item/held/{key}"
+        if key in LOOKS:
             write(os.path.join(MODELS, key + ".json"), {"parent": LOOKS[key]})
         item["stack_size"] = 1
         if w.get("durability"):
