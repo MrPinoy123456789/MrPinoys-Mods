@@ -33,6 +33,8 @@
       "charter.gametest.BookScreenGameTest",
       "charter.gametest.BedrockFormsGameTest",
       "charter.gametest.BookLayoutGameTest",
+      "charter.gametest.BookBackGameTest",
+      "charter.gametest.BookCoverageGameTest",
       "charter.gametest.BookOutsideGameTest",
       "charter.gametest.TwoLordsGameTest",
       "charter.gametest.AdminBookGameTest",

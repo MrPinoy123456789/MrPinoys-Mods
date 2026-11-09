@@ -56,6 +56,8 @@ public final class BreakawayPages {
         Organization o = rt.state.org(org).orElseThrow();
         long now = rt.clock.now();
         List<String> body = new ArrayList<>();
+        // The button's joke label has its plain meaning here, where Bedrock shows it (it drops the hover).
+        body.add(Text.get("book.breakaway.line"));
         List<BookButton> buttons = new ArrayList<>();
         boolean sub = o.parent() != null;
         String hours = String.valueOf(rt.knobs.breakawayHours);
@@ -109,7 +111,7 @@ public final class BreakawayPages {
         if (left > 0) body.add(Text.get("book.found.cooldown", "time", Chat.duration(left)));
         List<net.minecraft.network.chat.Component> text = new ArrayList<>();
         for (String line : body) text.add(BookDialogs.text(line));
-        BookDialogs.show(player, BookDialogs.list(Text.get("book.breakaway.title"), BookDialogs.withNotice(notice, text), buttons,
+        BookDialogs.show(player, BookDialogs.list(Text.get("book.breakaway.title"), BookDialogs.withNotice(notice, BookDialogs.fit(text)), buttons,
                 BookDialogs.back(player, p -> MorePages.page(p, null))));
     }
 
@@ -118,7 +120,7 @@ public final class BreakawayPages {
             if (vote) {
                 Outcome outcome = rt().engine.propose(me(p), new Secede(org));
                 if (outcome instanceof Outcome.Refused(Reason reason)) page(p, BookRouter.refusal(reason));
-                else if (outcome instanceof Outcome.VoteOpened(VoteId id)) MemberPages.vote(p, id, BookResult.ok(Text.get("book.breakaway.proposed")));
+                else if (outcome instanceof Outcome.VoteOpened(VoteId id)) MemberPages.vote(p, id, BookResult.ok(Text.get("book.breakaway.proposed")), BreakawayPages::page);
                 else page(p, null);
             } else {
                 BookRouter.run(p, new BreakAway(me(p)), line -> page(p, BookResult.of(line, Text.get("book.breakaway.joined"))));

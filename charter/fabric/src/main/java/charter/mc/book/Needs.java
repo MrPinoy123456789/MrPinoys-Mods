@@ -62,7 +62,7 @@ public final class Needs {
             Optional<Vote> vote = rt.state.vote(id);
             if (vote.isEmpty()) continue;
             out.add(new Need(Kind.VOTE, Text.get("book.needs.vote", "about", BookDialogs.clip(rt.notices.about(vote.get()), 17)),
-                    p -> MemberPages.vote(p, id, null)));
+                    p -> MemberPages.vote(p, id, null, NeedsPages::page)));
         }
         AuthorityResolver authority = new AuthorityResolver(rt.state, now);
         if (authority.resolve(new Who.AsPlayer(me), org, Power.MANAGE_MEMBERS, ScopeNeed.NONE, false).ok()) {
@@ -76,7 +76,7 @@ public final class Needs {
         OrgId nation = rt.state.root(org);
         for (WarBook.Goal goal : rt.state.wars.goals) {
             if (goal.defender.equals(nation)) {
-                out.add(new Need(Kind.WAR, Text.get("book.needs.war"), p -> WarPages.page(p, null)));
+                out.add(new Need(Kind.WAR, Text.get("book.needs.war"), p -> WarPages.page(p, null, NeedsPages::page)));
                 break;
             }
         }
@@ -86,7 +86,7 @@ public final class Needs {
                 if (!rt.state.root(custody.faction()).equals(nation) || !Justice.custodyLive(custody, rt.knobs, now)) continue;
                 PlayerId prisoner = custody.prisoner();
                 out.add(new Need(Kind.CUSTODY, Text.get("book.needs.custody", "player", BookDialogs.clip(rt.describe.player(prisoner), 10)),
-                        p -> JusticePages.sentence(p, prisoner)));
+                        p -> JusticePages.sentence(p, prisoner, NeedsPages::page)));
             }
         }
         return out;

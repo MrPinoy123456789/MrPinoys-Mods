@@ -11,9 +11,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * "More": the pages a player seldom needs, so Home stays short. A member's More holds War, the Chronicle, the
- * calendar, borders, the glossary and leaving; it also holds Where I stand and My faction when Home had no room for
- * them ({@link MemberPages#layout}). A newcomer's More holds the Realm Chronicle, the calendar and the glossary.
+ * "More": the pages a player seldom needs, so Home stays short. A member's More holds borders, the glossary (with
+ * the calendar on it), the Primer, a new book and leaving (War and the Chronicle live on My kingdom); it also holds
+ * Where I stand and My kingdom when Home had no room for them ({@link MemberPages#layout}). That is eight at most, so
+ * it is never paged. A newcomer's More holds the Realm Chronicle and the glossary.
  * The glossary replaces every hover: a word is explained in a screen, never in a tooltip.
  */
 public final class MorePages {
@@ -35,15 +36,12 @@ public final class MorePages {
         List<BookButton> buttons = new ArrayList<>();
         if (!layout.standOnHome()) buttons.add(BookDialogs.act(player, Text.get("book.button.stand"), null, p -> StandPages.page(p, null)).icon(BookIcons.STAND));
         if (!layout.factionOnHome()) buttons.add(BookDialogs.act(player, Text.get("book.button.faction"), null, p -> MemberPages.faction(p, null)).icon(BookIcons.FACTION));
-        buttons.add(BookDialogs.act(player, Text.get("book.button.war"), null, p -> WarPages.page(p, null)).icon(BookIcons.WAR));
-        buttons.add(BookDialogs.act(player, Text.get("book.button.chronicle"), null, MemberPages::chronicle).icon(BookIcons.CHRONICLE));
-        buttons.add(BookDialogs.act(player, Text.get("book.button.calendar"), null, MorePages::calendar).icon(BookIcons.CALENDAR));
         buttons.add(BookDialogs.act(player, Text.get("book.button.borders"), null, p -> {
             boolean on = charter.mc.land.Signals.toggleBorders(p.getUUID());
             page(p, BookResult.ok(Text.get(on ? "book.borders.on" : "book.borders.off")));
         }).icon(BookIcons.BORDERS));
         buttons.add(BookDialogs.act(player, Text.get("book.button.words"), null, p -> glossary(p, MorePages::page)).icon(BookIcons.WORDS));
-        if (!MemberPages.primerOnHome(player)) buttons.add(charter.mc.hints.PrimerPage.button(player, MorePages::page));
+        buttons.add(charter.mc.hints.PrimerPage.button(player, MorePages::page));
         buttons.add(newBook(player, MorePages::page));
         buttons.add(BookDialogs.act(player, Text.get("book.leave.button"), null, MemberPages::leaveConfirm).icon(BookIcons.LEAVE));
         if (rt.knobs.playerFounding) buttons.add(BreakawayPages.button(player));
@@ -63,7 +61,6 @@ public final class MorePages {
     static void newcomer(ServerPlayer player, String notice) {
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(BookDialogs.act(player, Text.get("book.button.realm"), null, MemberPages::realmChronicle).icon(BookIcons.CHRONICLE));
-        buttons.add(BookDialogs.act(player, Text.get("book.button.calendar"), null, MorePages::calendar).icon(BookIcons.CALENDAR));
         buttons.add(BookDialogs.act(player, Text.get("book.button.words"), null, p -> glossary(p, NewcomerPages::more)).icon(BookIcons.WORDS));
         if (!NewcomerPages.primerOnHome(player)) buttons.add(charter.mc.hints.PrimerPage.button(player, MorePages::newcomer));
         if (!NewcomerPages.bookOnHome(player)) buttons.add(newBook(player, MorePages::newcomer));
@@ -71,32 +68,25 @@ public final class MorePages {
                 BookDialogs.back(player, p -> NewcomerPages.home(p, null))));
     }
 
-    /** "What do these words mean?": a button per word, each opening one short explanation. */
+    /**
+     * "What do these words mean?": the year in two lines on top (the calendar lives here, not behind a button of its
+     * own), then a button per word, each opening one short explanation.
+     */
     public static void glossary(ServerPlayer player, java.util.function.BiConsumer<ServerPlayer, String> parent) {
         List<BookButton> buttons = new ArrayList<>();
         for (String term : TERMS) {
             buttons.add(BookDialogs.act(player, Text.get("book.words." + term), null, p -> word(p, term, parent)));
         }
-        BookDialogs.show(player, BookDialogs.list(Text.get("book.button.words"), List.of(BookDialogs.text(Text.get("book.words.intro"))), buttons,
+        List<Component> body = List.of(
+                BookDialogs.text(Text.get("book.calendar.seasons", "seasons", MemberPages.seasonNames())),
+                BookDialogs.text(Text.get("book.calendar.days")),
+                BookDialogs.text(Text.get("book.words.intro")));
+        BookDialogs.show(player, BookDialogs.list(Text.get("book.button.words"), body, buttons,
                 BookDialogs.back(player, p -> parent.accept(p, null))));
     }
 
     private static void word(ServerPlayer player, String term, java.util.function.BiConsumer<ServerPlayer, String> parent) {
         BookDialogs.show(player, BookDialogs.notice(Text.get("book.words." + term), List.of(BookDialogs.text(Text.get("book.words." + term + "_text"))),
                 BookDialogs.back(player, p -> glossary(p, parent))));
-    }
-
-    /** The year in plain words. Reached from More; Back returns there. */
-    static void calendar(ServerPlayer player) {
-        List<Component> body = List.of(
-                BookDialogs.text(Text.get("book.calendar.seasons", "seasons", MemberPages.seasonNames())),
-                BookDialogs.text(Text.get("book.calendar.days")));
-        boolean member = CharterServer.running()
-                && CharterServer.runtime().state.membership(new charter.id.PlayerId(player.getUUID())).isPresent();
-        BookDialogs.show(player, BookDialogs.notice(Text.get("book.button.calendar"), body,
-                BookDialogs.back(player, p -> {
-                    if (member) page(p, null);
-                    else newcomer(p, null);
-                })));
     }
 }

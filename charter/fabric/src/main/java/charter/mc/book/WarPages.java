@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * "War": the wars against the player's nation and by it, and the outposts of other nations it may name (protected
@@ -37,8 +38,16 @@ public final class WarPages {
         return rt().state.membership(new PlayerId(player.getUUID())).map(MemberRecord::org).map(rt().state::root).orElse(null);
     }
 
-    /** Targets first, named by direction and distance; the rules wait behind How war works. */
+    /** War opened from My kingdom, its home. */
     public static void page(ServerPlayer player, String notice) {
+        page(player, notice, MemberPages::faction);
+    }
+
+    /**
+     * Targets first, named by direction and distance; the rules wait behind How war works. {@code parent} is the page
+     * War was opened from (My kingdom, or Needs you): Back returns there, also after a page inside War.
+     */
+    public static void page(ServerPlayer player, String notice, BiConsumer<ServerPlayer, String> parent) {
         CharterRuntime rt = rt();
         OrgId nation = nation(player);
         if (nation == null) {
@@ -79,26 +88,26 @@ public final class WarPages {
             CoreId id = target.id;
             String label = Text.get("book.war.target", "org", BookDialogs.clip(rt.describe.org(rt.state.root(target.owner)), 10),
                     "n", Math.round(distance(player, target)), "dir", direction(player, target));
-            buttons.add(BookDialogs.act(player, label, null, p -> confirm(p, id)).icon(BookIcons.WAR));
+            buttons.add(BookDialogs.act(player, label, null, p -> confirm(p, id, parent)).icon(BookIcons.WAR));
         }
         if (mine.isEmpty()) status.add(Text.get("book.war.need_outpost"));
         else if (targets.isEmpty()) status.add(Text.get("book.war.no_targets"));
-        buttons.add(BookDialogs.act(player, Text.get("book.war.how"), null, WarPages::rules).icon(BookIcons.WORDS));
+        buttons.add(BookDialogs.act(player, Text.get("book.war.how"), null, p -> rules(p, parent)).icon(BookIcons.WORDS));
         List<net.minecraft.network.chat.Component> text = new ArrayList<>();
         if (!status.isEmpty()) text.add(BookDialogs.text(String.join("\n", status)));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.war.title"), BookDialogs.withNotice(notice, text), buttons,
-                BookDialogs.back(player, p -> MemberPages.home(p, null))));
+                BookDialogs.back(player, p -> parent.accept(p, null))));
     }
 
     /** How war works, in plain words, read only. */
-    private static void rules(ServerPlayer player) {
+    private static void rules(ServerPlayer player, BiConsumer<ServerPlayer, String> parent) {
         CharterRuntime rt = rt();
         BookDialogs.show(player, BookDialogs.notice(Text.get("book.war.how"), List.of(
                 BookDialogs.text(Text.get("book.war.intro")),
                 BookDialogs.text(Text.get("book.war.confirm_notice", "hours", rt.knobs.warGoalNoticeHours,
                         "minutes", rt.knobs.outpostCaptureMinutes, "total", rt.knobs.warGoalHours, "attackers", rt.knobs.warMinAttackers)),
                 BookDialogs.text(Text.get("book.war.rules_lapse", "days", rt.knobs.truceDays, "percent", rt.knobs.warStakePercent))),
-                BookDialogs.back(player, p -> page(p, null))));
+                BookDialogs.back(player, p -> page(p, null, parent))));
     }
 
     private static double distance(ServerPlayer player, Core target) {
@@ -136,12 +145,12 @@ public final class WarPages {
     }
 
     /** What declaring means, in plain words, then the question. */
-    private static void confirm(ServerPlayer player, CoreId outpost) {
+    private static void confirm(ServerPlayer player, CoreId outpost, BiConsumer<ServerPlayer, String> parent) {
         CharterRuntime rt = rt();
         Core target = rt.state.core(outpost).orElse(null);
         OrgId nation = nation(player);
         if (target == null || nation == null) {
-            page(player, null);
+            page(player, null, parent);
             return;
         }
         String org = rt.describe.org(rt.state.root(target.owner));
@@ -159,11 +168,11 @@ public final class WarPages {
         BookButton yes = BookDialogs.act(player, Text.get("book.war.declare_yes"), null, p -> {
             OrgId n = nation(p);
             if (n == null) {
-                page(p, null);
+                page(p, null, parent);
                 return;
             }
-            BookRouter.run(p, new DeclareWar(n, outpost, fromId), line -> page(p, BookResult.of(line, Text.get("book.war.declared"))));
+            BookRouter.run(p, new DeclareWar(n, outpost, fromId), line -> page(p, BookResult.of(line, Text.get("book.war.declared")), parent));
         });
-        BookDialogs.show(player, BookDialogs.confirm(Text.get("book.war.title"), body, yes, BookDialogs.back(player, p -> page(p, null))));
+        BookDialogs.show(player, BookDialogs.confirm(Text.get("book.war.title"), body, yes, BookDialogs.back(player, p -> page(p, null, parent))));
     }
 }

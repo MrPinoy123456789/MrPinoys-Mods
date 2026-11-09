@@ -277,7 +277,7 @@ public final class MemberPagesGameTest {
             kit.rt.engine.run(new Actor.Admin("gametest"), new SetSeats(orgTwo, deciders, 2, Office.Deciding.ALONE));
             MemberPages.faction(other, null);
             press(helper, other, Text.get("book.faction.elect"));
-            press(helper, other, Text.get("book.vote.for", "name", kit.rt.describe.player(id(candidate))));
+            press(helper, other, MemberPages.voteFor(kit.rt.describe.player(id(candidate))));
             boolean cast = kit.rt.state.votes().stream().anyMatch(v -> v.kind == Vote.Kind.ELECTION && deciders.equals(v.office)
                     && v.ballots().containsKey(id(other)) && v.ballots().get(id(other)).choice() == Vote.Choice.CANDIDATE
                     && id(candidate).equals(v.ballots().get(id(other)).candidate()));
