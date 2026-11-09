@@ -192,7 +192,7 @@ public final class MemberPages {
             // Only a commune's members decide by vote; in a lordship or council the ruler does.
             body.add(Text.get(v.form() == Standing.Form.COMMUNE ? "book.rights.none" : "book.rights.none_ruled"));
         } else {
-            body.addAll(rights);
+            body.add(BookDialogs.join(rights));
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.rights.title"), lines(notice, body), List.of(),
                 BookDialogs.back(player, p -> StandPages.page(p, null))));
@@ -206,15 +206,18 @@ public final class MemberPages {
                 v.freedoms().stream().filter(l -> l.group() != charter.gov.PowerGroup.CHARTER).toList(), false);
         List<Object> body = new ArrayList<>();
         body.add(Text.get("book.freedoms.intro", "org", v.orgName()));
-        if (freedoms.isEmpty()) body.add(Text.get("book.freedoms.none")); else body.addAll(freedoms);
+        if (freedoms.isEmpty()) body.add(Text.get("book.freedoms.none")); else body.add(BookDialogs.join(freedoms));
+        // Race and the way out share the last paragraph, so the page keeps to three.
+        List<net.minecraft.network.chat.Component> last = new ArrayList<>();
         rt().state.membership(new charter.id.PlayerId(player.getUUID())).map(m -> rt().state.root(m.org())).flatMap(rt().state::org)
-                .ifPresent(top -> body.add(Text.get(top.mixedRace ? "book.freedoms.mixed_open" : "book.freedoms.mixed_closed",
-                        "org", top.name(), "race", top.raceLabel())));
+                .ifPresent(top -> last.add(BookDialogs.text(Text.get(top.mixedRace ? "book.freedoms.mixed_open" : "book.freedoms.mixed_closed",
+                        "org", top.name(), "race", top.raceLabel()))));
         // Members of a Lordship or a council cannot vote the ruler out. While the operators set the kingdoms there is no
         // breaking away either, so the one way out is to leave (under More).
         if (v.form() != Standing.Form.COMMUNE) {
-            body.add(Text.get(rt().knobs.playerFounding ? "book.freedoms.no_vote" : "book.freedoms.no_vote_set"));
+            last.add(BookDialogs.text(Text.get(rt().knobs.playerFounding ? "book.freedoms.no_vote" : "book.freedoms.no_vote_set")));
         }
+        if (!last.isEmpty()) body.add(BookDialogs.join(last));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.freedoms.title"), lines(notice, body), List.of(),
                 BookDialogs.back(player, p -> StandPages.page(p, null))));
     }
@@ -261,7 +264,8 @@ public final class MemberPages {
                 for (MemberRecord m : rt.state.members(vote.org)) {
                     if (shown++ >= CANDIDATES_MAX) break;
                     PlayerId candidate = m.player();
-                    buttons.add(go(player, Text.get("book.vote.for", "name", rt.describe.player(candidate)),
+                    int room = BookScreen.MAX_LABEL - Text.get("book.vote.for", "name", "").length();
+                    buttons.add(go(player, Text.get("book.vote.for", "name", BookDialogs.clip(rt.describe.player(candidate), room)),
                             p -> cast(p, id, Vote.Ballot.candidate(candidate))));
                 }
             } else {

@@ -77,6 +77,27 @@ public final class BookDialogs {
         return closeButton(Text.get("book.button.close"));
     }
 
+    /**
+     * A body held to the {@value BookScreen#MAX_BODY_LINES} paragraph rule: the first paragraphs stay as they are and
+     * the rest are joined into the last one, a line each, keeping their colours. Apply it before {@link #withNotice}.
+     */
+    public static List<Component> fit(List<Component> body) {
+        if (body.size() <= BookScreen.MAX_BODY_LINES) return body;
+        List<Component> out = new ArrayList<>(body.subList(0, BookScreen.MAX_BODY_LINES - 1));
+        out.add(join(body.subList(BookScreen.MAX_BODY_LINES - 1, body.size())));
+        return out;
+    }
+
+    /** Several lines as one paragraph, a line each, keeping their colours. */
+    public static Component join(List<? extends Component> lines) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        for (int i = 0; i < lines.size(); i++) {
+            if (i > 0) out.append("\n");
+            out.append(lines.get(i));
+        }
+        return out;
+    }
+
     /** A name cut to fit a label: at most {@code max} characters, ending in "..." when it was cut. */
     public static String clip(String text, int max) {
         if (text == null) return "";

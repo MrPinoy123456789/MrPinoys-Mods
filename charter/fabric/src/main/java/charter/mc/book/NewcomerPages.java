@@ -279,10 +279,11 @@ public final class NewcomerPages {
                         "form", formText(v.form()), "rulers", joined, "members", members)
                 : Text.get("book.join.about", "org", org.name(), "race", org.raceLabel(), "rulers", joined, "members", members);
         body.add(BookDialogs.text(Component.literal(about).withStyle(ChatFormatting.GOLD)));
+        // The race's trait and what joining makes you are one paragraph, so the page keeps to three.
         String trait = "race.traits." + raceSlug(org.raceLabel());
-        if (Text.has(trait)) body.add(BookDialogs.text(Text.get(trait)));
-        body.add(BookDialogs.text(Text.get(org.mixedRace ? "book.freedoms.mixed_open" : "book.join.race_for_good",
-                "org", org.name(), "race", org.raceLabel())));
+        String race = Text.get(org.mixedRace ? "book.freedoms.mixed_open" : "book.join.race_for_good",
+                "org", org.name(), "race", org.raceLabel());
+        body.add(BookDialogs.text(Text.has(trait) ? Text.get(trait) + "\n" + race : race));
         // Say plainly what a member can and cannot do about their ruler.
         String rule = Text.get(v.form() == Standing.Form.COMMUNE ? "book.join.commune_rule"
                 : rt.knobs.playerFounding ? "book.join.no_vote" : "book.join.no_vote_set");
@@ -350,6 +351,7 @@ public final class NewcomerPages {
                 Text.get("book.found.step_place")};
         List<net.minecraft.network.chat.Component> body = new ArrayList<>();
         body.add(BookDialogs.text(Text.get("book.found.intro")));
+        List<net.minecraft.network.chat.Component> steps = new ArrayList<>();
         boolean current = true;
         for (int i = 0; i < STEPS; i++) {
             Component line;
@@ -361,8 +363,9 @@ public final class NewcomerPages {
             } else {
                 line = Component.literal(labels[i]).withStyle(ChatFormatting.GRAY);
             }
-            body.add(BookDialogs.text(line));
+            steps.add(line);
         }
+        body.add(BookDialogs.join(steps));
         long lastFounded = rt.state.knownPlayer(me(player)).map(r -> r.lastFoundedAt).orElse(0L);
         long left = lastFounded == 0 ? 0 : lastFounded + charter.time.Durations.days(rt.knobs.foundSecedeCooldownDays) - rt.clock.now();
         if (left > 0) body.add(BookDialogs.text(Text.get("book.found.cooldown", "time", Chat.duration(left))));
