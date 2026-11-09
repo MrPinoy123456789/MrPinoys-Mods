@@ -257,6 +257,8 @@ def war_drum():
         ],
         recipe=(["minecraft:goat_horn", "#minecraft:banners", "minecraft:leather"], "a goat horn, a banner and leather"),
         unlock="kingdoms:war_drum",
+        # a war reward (owner, 2026-11-09): only a player given kingdoms.war_drum can beat it, whoever made it
+        lock=("kingdoms:war_drum", "Only a war winner can beat this drum."),
     )
 
 
@@ -310,6 +312,10 @@ def main():
             item["require_permission"] = "race:" + node
             item["locked_message"] = "Only the " + people + " can wield this."
             item["keep_on_death"] = True
+        if w.get("lock"):
+            node, message = w["lock"]
+            item["require_permission"] = node
+            item["locked_message"] = message
         item["mechanics"] = spare_bystanders(w["mechanics"])
         write(os.path.join(CONTENT, "items", key + ".json"), item)
         recipe = {"schema_version": 1, "id": item_id, "type": "shapeless"}

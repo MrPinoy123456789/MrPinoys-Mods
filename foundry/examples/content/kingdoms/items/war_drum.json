@@ -14,6 +14,8 @@
   "stack_size": 1,
   "rarity": "rare",
   "handheld": true,
+  "require_permission": "kingdoms:war_drum",
+  "locked_message": "Only a war winner can beat this drum.",
   "mechanics": [
     {
       "name": "War Drum",

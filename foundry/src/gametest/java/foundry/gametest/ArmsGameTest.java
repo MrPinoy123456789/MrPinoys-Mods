@@ -367,12 +367,26 @@ public final class ArmsGameTest {
         KINGDOMS.put(drummer.getUUID(), "Azrak");
         KINGDOMS.put(ally.getUUID(), "Azrak");
         KINGDOMS.put(enemy.getUUID(), "Aurelia");
+        TestPerms.grant(drummer, "kingdoms:war_drum");
         item("kingdoms:war_drum").use(helper.getLevel(), drummer, InteractionHand.MAIN_HAND);
         helper.assertTrue(drummer.hasEffect(MobEffects.GLOWING) && drummer.hasEffect(MobEffects.SPEED), "the drummer glows and runs");
         helper.assertTrue(ally.hasEffect(MobEffects.SPEED) && ally.hasEffect(MobEffects.RESISTANCE)
                 && ally.getEffect(MobEffects.RESISTANCE).getDuration() == 100, "an ally gets Speed and 5s of Resistance");
         helper.assertFalse(enemy.hasEffect(MobEffects.SPEED) || enemy.hasEffect(MobEffects.RESISTANCE), "an enemy gets nothing");
         helper.assertFalse(stranger.hasEffect(MobEffects.SPEED), "nor does someone in no kingdom");
+        helper.succeed();
+    }
+
+    /** The drum is a war reward (2026-11-09): without kingdoms.war_drum it does nothing, even in its kingdom's hands. */
+    @GameTest(maxTicks = 20)
+    public void aWarDrumDoesNothingWithoutTheWarNode(GameTestHelper helper) {
+        var drummer = player(helper, 1.5, 2, 1.5, "kingdoms:war_drum");
+        var ally = player(helper, 4.5, 2, 1.5, null);
+        KINGDOMS.put(drummer.getUUID(), "Azrak");
+        KINGDOMS.put(ally.getUUID(), "Azrak");
+        item("kingdoms:war_drum").use(helper.getLevel(), drummer, InteractionHand.MAIN_HAND);
+        helper.assertFalse(drummer.hasEffect(MobEffects.GLOWING) || drummer.hasEffect(MobEffects.SPEED), "a drum beat without the node");
+        helper.assertFalse(ally.hasEffect(MobEffects.SPEED), "an ally was cheered by a locked drum");
         helper.succeed();
     }
 }

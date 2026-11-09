@@ -1358,8 +1358,10 @@ public final class CoreSuite {
             check(recipe != null && recipe.result().toString().equals("kingdoms:" + name), name + " has a recipe");
             check(recipe.ingredients().stream().noneMatch(i -> i.startsWith("kingdoms:")), name + " is made from plain materials");
             if (def.locked()) {
-                String race = def.requirePermission();
-                check(race.startsWith("race:") && race.equals(recipe.unlockPermission()), name + " shows its recipe to " + race + " only");
+                // a race lock, or the War Drum's war reward lock (2026-11-09): either way the recipe shows only to the same node
+                String node = def.requirePermission();
+                check((node.startsWith("race:") || node.equals("kingdoms:war_drum")) && node.equals(recipe.unlockPermission()),
+                        name + " shows its recipe to " + node + " only");
             }
         }
         check(found == ARMS.length, "all " + ARMS.length + " PvP arms are shipped (" + found + ")");

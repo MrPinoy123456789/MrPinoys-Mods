@@ -181,14 +181,15 @@ hit did (`only_hurt`).
 | Stoneward | Dwarves (`race:azrak`) | A real shield (336 uses). Blocking a melee blow, at most once a second: 3 physical and a knockback (0.8) to the attacker; a blocked arrow sends nothing back. Sneak and right click: Dig In, Resistance II and Slowness III 4 s, and the shield still goes up. 30 s recharge. | under 3, while blocking | Craft: a shield, 2 cobbled deepslate, an iron block (recipe shown to Dwarves) |
 | Tide Net | Merfolk (`race:azurius`) | Right click: a net, speed 1.2, 24 blocks, radius 0.8; passes Merfolk by. On a body: 3 damage, Slowness III 2.5 s, Slow Falling 1 s. Thrown wet (in water or rain): 32 blocks and 3.5 s. 14 s recharge. | 0.2 | Craft at a table: 3 string, a prismarine shard, kelp (shown to Merfolk) |
 | Climbing Hook | anyone | Right click: a hook on a line, 32 blocks, pulls you to the block it grabs (3 blocks a tick); nothing to bodies. 6 s recharge. Will not throw within 3 s of taking damage ("Too shaken to climb"). | 0 | Craft at a table: 3 iron ingots, string, an iron chain |
-| War Drum | anyone holding one | Right click: you and your kingdom's players within 8 blocks get Speed I 8 s and Resistance I 5 s; you glow 8 s. 60 s recharge. | 0 | A war reward: an operator gives one with `/foundry give <player> kingdoms:war_drum` to each kingdom that wins a war, and gives that kingdom's players the node `kingdoms:war_drum` (LuckPerms `kingdoms.war_drum`), which shows them the recipe: a goat horn, any banner, leather |
+| War Drum | holders of `kingdoms.war_drum` | Right click: you and your kingdom's players within 8 blocks get Speed I 8 s and Resistance I 5 s; you glow 8 s. 60 s recharge. | 0 | A war reward: an operator gives one with `/foundry give <player> kingdoms:war_drum` to each kingdom that wins a war, and gives that kingdom's players the node `kingdoms:war_drum` (LuckPerms `kingdoms.war_drum`), which shows them the recipe: a goat horn, any banner, leather |
 
 - Race lock: the Stoneward and the Tide Net carry `require_permission` `race:<kingdom>` and `keep_on_death`, as the rank
   weapons do. The others drop on death like any gear.
 - Crafting is not locked, for any of them: anyone who knows a recipe can make it at a table. The recipe book just does
-  not show it (the race nodes, `kingdoms:war_drum`). So the War Drum's "war reward" is the first drum and the book entry;
-  a determined crafter can still make one. If it must be a true reward, add `require_permission kingdoms:war_drum` to it
-  in the script (an owner choice).
+  not show it (the race nodes, `kingdoms:war_drum`). The War Drum is locked in use instead (owner, 2026-11-09): it
+  carries `require_permission kingdoms:war_drum`, so only a player given LuckPerms `kingdoms.war_drum` can beat it
+  ("Only a war winner can beat this drum."); in anyone else's hands it does nothing. Give the node to a winning
+  kingdom's players and take it back when the next war or season is decided.
 - The War Drum reads kingdoms from Charter (`charter.api.CharterKingdoms.kingdomOf`, new on this branch, by reflection).
   With an older Charter jar it logs one warning and cheers the drummer alone, so ship the Charter jar with it.
 - Looks (art owed): no new art yet. Each borrows a vanilla look: the Windbreak a crossbow, the Brace Pike an iron spear,
