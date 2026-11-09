@@ -41,6 +41,34 @@ public final class MechanicHost implements MechanicRunner.Host {
         return p.permissions().hasPermission(net.minecraft.server.permissions.Permission.Atom.create(node));
     };
 
+    /**
+     * The kingdom a player belongs to (Charter membership), for same_kingdom. Read from Charter's public
+     * charter.api.CharterKingdoms by reflection, so Foundry builds and runs without Charter; empty without it, and then a
+     * same_kingdom step reaches the caster alone. A test may replace it.
+     */
+    public static java.util.function.Function<ServerPlayer, java.util.Optional<String>> kingdomOf = MechanicHost::charterKingdom;
+
+    private static java.lang.reflect.Method charterKingdomOf;
+    private static boolean charterMissing;
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Optional<String> charterKingdom(ServerPlayer p) {
+        if (charterMissing) return java.util.Optional.empty();
+        try {
+            if (charterKingdomOf == null) {
+                charterKingdomOf = Class.forName("charter.api.CharterKingdoms").getMethod("kingdomOf", java.util.UUID.class);
+            }
+            return (java.util.Optional<String>) charterKingdomOf.invoke(null, p.getUUID());
+        } catch (ClassNotFoundException | NoSuchMethodException e) {
+            charterMissing = true;
+            FoundryMod.LOG.warn("Foundry: Charter's kingdom list is not here ({}); a war drum cheers its drummer only.", e.toString());
+            return java.util.Optional.empty();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            FoundryMod.LOG.warn("Foundry: could not read Charter's kingdoms ({}).", e.toString());
+            return java.util.Optional.empty();
+        }
+    }
+
     private final ServerPlayer player;
     private final LivingEntity hit;
     /** Where an on_bolt_hit bolt landed (the entity struck, or the block or the end of its flight), or null. */
@@ -57,6 +85,8 @@ public final class MechanicHost implements MechanicRunner.Host {
      * reach these and nothing else, so a power never burns or poisons what it could not harm.
      */
     private final java.util.Set<LivingEntity> hurt = new java.util.HashSet<>();
+    /** The hit that raised this run was a melee blow (an on_hit_entity always; an on_block or on_parry when told so). */
+    private boolean meleeHit;
 
     private MechanicHost(ServerPlayer player, LivingEntity hit, String contentId) {
         this.player = player;
@@ -98,9 +128,16 @@ public final class MechanicHost implements MechanicRunner.Host {
      */
     static boolean fire(Trigger trigger, String tag, String contentId, List<MechanicDef> mechanics, ServerPlayer player,
             LivingEntity hit, Vec3 impact) {
+        return fire(trigger, tag, contentId, mechanics, player, hit, impact, trigger == Trigger.ON_HIT_ENTITY);
+    }
+
+    /** As above; {@code melee} says whether the hit that raised it was a melee blow (the melee_hit condition). */
+    static boolean fire(Trigger trigger, String tag, String contentId, List<MechanicDef> mechanics, ServerPlayer player,
+            LivingEntity hit, Vec3 impact, boolean melee) {
         boolean any = false;
         MechanicHost host = new MechanicHost(player, hit, contentId);
         host.impact = impact;
+        host.meleeHit = melee;
         // the blow that raised it already landed (hurtEnemy runs after the hit was taken)
         if (trigger == Trigger.ON_HIT_ENTITY && hit != null) host.hurt.add(hit);
         for (int i = 0; i < mechanics.size(); i++) {
@@ -164,13 +201,13 @@ public final class MechanicHost implements MechanicRunner.Host {
      * on_parry mechanics against {@code attacker} (null when there is nobody to answer). True when one ran.
      */
     static boolean parried(String contentId, List<MechanicDef> mechanics, int index, long ticks, ServerPlayer player,
-            LivingEntity attacker) {
+            LivingEntity attacker, boolean melee) {
         if (ticks > 0) {
             long now = player.level().getServer().getTickCount();
             long readyAt = RUNNER.refund(player.getStringUUID(), contentId, index, ticks, now);
             AbilityBar.refunded(player, contentId, index, readyAt);
         }
-        return attacker != null && fire(Trigger.ON_PARRY, contentId, mechanics, player, attacker);
+        return attacker != null && fire(Trigger.ON_PARRY, "", contentId, mechanics, player, attacker, null, melee);
     }
 
     /** Ticks until this player may use mechanic {@code index} of {@code contentId} again (0 when ready). */
@@ -203,6 +240,9 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "on_foot" -> Quickdraw.onFoot(player) == Boolean.parseBoolean(condition.param("value", "true"));
             case "health_below" -> (player.getHealth() < condition.decimalParam("fraction", 0.5) * player.getMaxHealth())
                     == Boolean.parseBoolean(condition.param("value", "true"));
+            case "hurt_within" -> foundry.core.mechanics.Combat.hurtWithin(HurtClock.last(player), nowTick(),
+                    condition.intParam("ticks", 60)) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "melee_hit" -> meleeHit == Boolean.parseBoolean(condition.param("value", "true"));
             default -> false;
         };
     }
@@ -312,9 +352,12 @@ public final class MechanicHost implements MechanicRunner.Host {
                             }
                         } else if ("area".equals(action.param("target", "self"))) {
                             double r = action.decimalParam("radius", 1);
+                            boolean ownKingdom = Boolean.parseBoolean(action.param("same_kingdom", "false"));
+                            var mine = ownKingdom ? kingdomOf.apply(player) : java.util.Optional.<String>empty();
                             // Players only, the caster included when the filters allow it.
                             for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class,
                                     player.getBoundingBox().inflate(r), p -> p.isAlive() && p.distanceToSqr(player) <= r * r)) {
+                                if (ownKingdom && p != player && !foundry.core.mechanics.Combat.sameKingdom(mine, kingdomOf.apply(p))) continue;
                                 if (passesFilters(action, p) && (!onlyHurt || hurt.contains(p))) p.addEffect(new MobEffectInstance(instance));
                             }
                         } else if (!onlyHurt || hurt.contains(target)) {
@@ -377,6 +420,15 @@ public final class MechanicHost implements MechanicRunner.Host {
                 if (current != null) Parry.open(player, contentId, index, current.cooldownTicks(), action);
             }
             case "hide_armour" -> ArmourCloak.hide(player, action.intParam("duration", 160));
+            case "remove_effect" -> {
+                // only from what this power hurt, so land protection that refused the blow keeps the effect on
+                if (hit == null || !hurt.contains(hit)) return;
+                BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(action.param("effect", ""))).ifPresent(effect -> {
+                    if (hit.removeEffect(effect) && hit.getAbsorptionAmount() > hit.getMaxAbsorption()) {
+                        hit.setAbsorptionAmount(hit.getMaxAbsorption());
+                    }
+                });
+            }
             case "give_item" -> {
                 if (target instanceof Player p) {
                     var item = BuiltInRegistries.ITEM.getValue(Identifier.parse(action.param("item", "")));
@@ -503,7 +555,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                     switch (a.type()) {
                         case "play_sound" -> missing(problems, def.id(), "sound", a.param("sound", ""),
                                 BuiltInRegistries.SOUND_EVENT.containsKey(Identifier.parse(a.param("sound", ""))));
-                        case "apply_effect" -> missing(problems, def.id(), "effect", a.param("effect", ""),
+                        case "apply_effect", "remove_effect" -> missing(problems, def.id(), "effect", a.param("effect", ""),
                                 BuiltInRegistries.MOB_EFFECT.containsKey(Identifier.parse(a.param("effect", ""))));
                         case "give_item" -> missing(problems, def.id(), "item", a.param("item", ""),
                                 BuiltInRegistries.ITEM.containsKey(Identifier.parse(a.param("item", ""))));

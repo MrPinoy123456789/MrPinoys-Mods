@@ -46,6 +46,7 @@ public final class CoreSuite {
         iaijutsu();
         impact();
         netherMechanics();
+        armsEngine();
         netherItems();
         secondBatch();
         netherMobs();
@@ -1248,6 +1249,61 @@ public final class CoreSuite {
                 "impact does not give items");
         check(ItemParser.parse("b.json", withMechanics(mech("on_use", "",
                 "{\"type\":\"launch_bolt\",\"tag\":\"m\",\"bursts\":true}"))).def() != null, "a bolt may burst");
+    }
+
+    /**
+     * The engine pieces of the PvP arms (2026-11-09): remove_effect, disable_shield on dash_strike, from_above on parry,
+     * wet_range on launch_bolt, same_kingdom on apply_effect, and the hurt_within and melee_hit conditions.
+     */
+    private static void armsEngine() {
+        String strip = "{\"type\":\"remove_effect\",\"effect\":\"minecraft:absorption\",\"target\":\"hit\"}";
+        check(ItemParser.parse("r.json", withMechanics(mech("on_hit_entity", ",\"cooldown_ticks\":160", strip))).def() != null,
+                "remove_effect on the entity a blow struck parses");
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"remove_effect\",\"effect\":\"minecraft:absorption\"}")),
+                "remove_effect takes an effect off the entity struck"), "remove_effect never aims at the caster");
+        check(hasError(withMechanics(mech("on_use", "", strip)), "remove_effect takes an effect off the entity struck"),
+                "remove_effect needs a trigger that strikes something");
+        String ram = "{\"type\":\"dash_strike\",\"range\":4,\"amount\":6,\"disable_shield\":120}";
+        check(ItemParser.parse("d.json", withMechanics(mech("on_use", ",\"charge_ticks\":15", ram))).def() != null,
+                "a dash may break shields");
+        check(hasError(withMechanics(mech("on_use", "", ram.replace("120", "400"))), "between"), "a shield breaks for 10s at most");
+        String brace = "{\"type\":\"parry\",\"window\":30,\"refund\":0.5,\"from_above\":2}";
+        check(ItemParser.parse("p.json", withMechanics(mech("on_use", ",\"cooldown_ticks\":280", brace))).def() != null,
+                "a parry may wait for a blow from above");
+        check(hasError(withMechanics(mech("on_use", "", brace.replace("\"from_above\":2", "\"from_above\":0"))), "between"),
+                "from_above is at least half a block");
+        check(ItemParser.parse("w.json", withMechanics(mech("on_use", "",
+                "{\"type\":\"launch_bolt\",\"tag\":\"net\",\"range\":24,\"wet_range\":32}"))).def() != null, "a bolt may reach further wet");
+        String drum = "{\"type\":\"apply_effect\",\"effect\":\"minecraft:speed\",\"duration\":160,\"target\":\"area\",\"radius\":8,"
+                + "\"same_kingdom\":true}";
+        check(ItemParser.parse("k.json", withMechanics(mech("on_use", "", drum))).def() != null, "an area effect may cheer one kingdom");
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"apply_effect\",\"effect\":\"minecraft:speed\",\"duration\":160,"
+                + "\"same_kingdom\":true}")), "same_kingdom only narrows"), "same_kingdom needs an area");
+        check(hasError(withMechanics(mech("on_use", "", drum.replace("\"same_kingdom\":true", "\"same_kingdom\":true,\"mobs\":true"))),
+                "same_kingdom only narrows"), "same_kingdom is for players, not mobs");
+        String hurt = "[{\"trigger\":\"on_use\",\"conditions\":[{\"type\":\"hurt_within\",\"ticks\":60,\"value\":false}],"
+                + "\"actions\":[{\"type\":\"play_sound\",\"sound\":\"minecraft:block.chain.place\"}]}]";
+        check(ItemParser.parse("h.json", withMechanics(hurt)).def() != null, "hurt_within parses");
+        check(hasError(withMechanics(hurt.replace("\"ticks\":60,", "")), "needs the parameter \"ticks\""), "hurt_within needs ticks");
+        String melee = "[{\"trigger\":\"on_block\",\"conditions\":[{\"type\":\"melee_hit\",\"value\":true}],"
+                + "\"actions\":[{\"type\":\"damage\",\"amount\":3,\"target\":\"hit\",\"physical\":true}]}]";
+        check(ItemParser.parse("m.json", withMechanics(melee)).def() != null, "an on_block may ask whether it was a melee hit");
+        check(hasError(withMechanics(melee.replace("on_block", "on_use").replace(",\"target\":\"hit\"", "")),
+                "melee_hit asks about the hit"), "melee_hit belongs on a trigger raised by a hit");
+        // the pure rules the Minecraft layer asks
+        check(foundry.core.mechanics.Combat.fromAbove(2.5, 0, 2) && foundry.core.mechanics.Combat.fromAbove(0.5, 6, 2),
+                "a blow counts from above when the attacker stands 2 higher or has fallen 2");
+        check(!foundry.core.mechanics.Combat.fromAbove(1.2, 1.25, 2), "a jump crit on level ground is not from above");
+        check(foundry.core.mechanics.Combat.fromAbove(0, 0, 0), "no height asks nothing");
+        check(foundry.core.mechanics.Combat.hurtWithin(100, 160, 60) && !foundry.core.mechanics.Combat.hurtWithin(100, 161, 60),
+                "hurt within 60 ticks ends after the 60th");
+        check(!foundry.core.mechanics.Combat.hurtWithin(-1, 50, 60), "never hurt is never within");
+        check(foundry.core.mechanics.Combat.boltRange(24, 32, true) == 32 && foundry.core.mechanics.Combat.boltRange(24, 32, false) == 24
+                && foundry.core.mechanics.Combat.boltRange(24, 0, true) == 24, "a wet bolt reaches its wet range, if it has one");
+        check(foundry.core.mechanics.Combat.sameKingdom(java.util.Optional.of("Azrak"), java.util.Optional.of("Azrak"))
+                && !foundry.core.mechanics.Combat.sameKingdom(java.util.Optional.of("Azrak"), java.util.Optional.of("Aurelia"))
+                && !foundry.core.mechanics.Combat.sameKingdom(java.util.Optional.empty(), java.util.Optional.empty()),
+                "two players are allies only when both are in the same kingdom");
     }
 
     /** ignite, chain, mobs and only_hurt on apply_effect, and the on_block trigger (the nether arsenal, 2026-11-07). */

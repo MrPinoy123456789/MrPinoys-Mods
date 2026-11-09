@@ -160,6 +160,8 @@ public final class FoundryMod implements ModInitializer {
         Gate.register();
         Bonuses.register();
         Parry.register();
+        ShieldBreak.register();
+        HurtClock.register();
         IncendiumSwap.register();
         IncendiumRevival.register();
         KillPowers.register();
@@ -214,6 +216,7 @@ public final class FoundryMod implements ModInitializer {
             Bolts.clear();
             Charging.clear();
             Parry.clear();
+            HurtClock.clear();
             ShieldBlocks.clear();
             KillPowers.clear();
             IncendiumSwap.clear();
@@ -235,7 +238,7 @@ public final class FoundryMod implements ModInitializer {
             BedrockLooks.clear();
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                { Charging.forget(handler.getPlayer().getUUID()); Parry.forget(handler.getPlayer().getUUID()); Quickdraw.forget(handler.getPlayer().getUUID()); AbilityBar.forget(handler.getPlayer().getUUID()); Wings.forget(handler.getPlayer().getUUID());
+                { Charging.forget(handler.getPlayer().getUUID()); Parry.forget(handler.getPlayer().getUUID()); HurtClock.forget(handler.getPlayer().getUUID()); Quickdraw.forget(handler.getPlayer().getUUID()); AbilityBar.forget(handler.getPlayer().getUUID()); Wings.forget(handler.getPlayer().getUUID());
                   DoubleJump.forget(handler.getPlayer().getUUID()); SwimDash.forget(handler.getPlayer().getUUID()); HumanSlide.forget(handler.getPlayer().getUUID()); WallScrabble.forget(handler.getPlayer().getUUID());
                   BedrockLooks.forget(handler.getPlayer().getUUID());
                   RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID());

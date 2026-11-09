@@ -84,7 +84,13 @@ public final class MechanicTypes {
                 Param.bool("mobs"),
                 // only_hurt: only what this power has already hurt in this run (a damage step before it, or the melee
                 // blow of an on_hit_entity), so land protection that refused the damage refuses the effect too
-                Param.bool("only_hurt"));
+                Param.bool("only_hurt"),
+                // same_kingdom: target "area" reaches only the caster and players of the caster's own kingdom (Charter
+                // membership), so a war drum never cheers on the other side
+                Param.bool("same_kingdom"));
+        // Takes one effect off the entity struck, and only what this power has already hurt in this run (as ignite), so
+        // a protected target keeps it: the Gutting Knife's cut through a golden apple's Absorption and Regeneration.
+        action("remove_effect", Param.id("effect"), Param.target());
         // Sets living things on fire for a few seconds: never a block. Only what this power has already hurt in this run
         // (as only_hurt above), so a protected target is never burned by a power that could not harm it.
         action("ignite", Param.integer("seconds", true, 1, 10), Param.target(), Param.decimal("radius", false, 0.5, 8),
@@ -121,7 +127,9 @@ public final class MechanicTypes {
                 Param.colour("colour"), Param.bool("spin"), Param.decimal("model_scale", false, 0.1, 3), Param.bool("bursts"),
                 // a bolt that meets a block pulls its caster to it, at up to this many blocks a tick (the Snaghook);
                 // line draws it as a fishing line and bobber from the caster's hand instead of a model
-                Param.decimal("grapple", false, 0.2, 8), Param.bool("line"));
+                Param.decimal("grapple", false, 0.2, 8), Param.bool("line"),
+                // the reach when the caster is in water or rain (the Tide Net), in place of range
+                Param.decimal("wet_range", false, 1, 96));
         // Quickdraw: push the player along the ground the way they face (speed blocks a tick), through mobs and stopped by
         // walls, and cut every living thing passed once.
         // range and amount are at full charge; a part charge (see min_charge_ticks) scales down to min_range and
@@ -130,10 +138,16 @@ public final class MechanicTypes {
                 Param.decimal("speed", false, 0.5, 3),
                 Param.decimal("amount", true, 0.5, 100), Param.decimal("min_damage", false, 0, 1), Param.optId("effect"),
                 Param.integer("duration", false, 1, 600), Param.integer("amplifier", false, 0, 4), Param.colour("colour"),
-                Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude());
+                Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude(),
+                // disable_shield: a player cut puts every shield they hold on cooldown for this many ticks, raised or not,
+                // when the cut landed or their shield took it (the Guardbreaker's Ram); a refused cut disables nothing
+                Param.integer("disable_shield", false, 1, 200));
         // Mikiri: for window ticks the next melee hit or projectile aimed at the player is cancelled and the item's
         // on_parry mechanics answer the attacker; a parry that lands gives back refund (0 to 1) of this recharge.
-        action("parry", Param.integer("window", true, 1, 40), Param.decimal("refund", false, 0, 1));
+        // from_above: only a melee blow from an attacker at least this many blocks higher, or falling from that high, is
+        // stopped (the Brace Pike); other hits pass through and the window stays open for one that qualifies.
+        action("parry", Param.integer("window", true, 1, 40), Param.decimal("refund", false, 0, 1),
+                Param.decimal("from_above", false, 0.5, 16));
         // Heals the acting player (never anyone else) by amount health; two health is one heart.
         action("heal", Param.decimal("amount", true, 0.5, 20));
         // Costs the acting player amount health, straight off, and never below one health: the price of a blood power.
@@ -146,6 +160,12 @@ public final class MechanicTypes {
         condition("on_foot", Param.bool("value"));
         // the acting player's health is below fraction of their most (0.5 is half); value false asks for at or above it
         condition("health_below", Param.decimal("fraction", true, 0.05, 1), Param.bool("value"));
+        // the acting player took damage within this many ticks (the Climbing Hook will not fire in a fight); value false
+        // asks for the opposite
+        condition("hurt_within", Param.integer("ticks", true, 1, 1200), Param.bool("value"));
+        // the hit that raised this on_block or on_parry was a melee blow, not an arrow or a thrown thing; an on_hit_entity
+        // is always one
+        condition("melee_hit", Param.bool("value"));
     }
 
     private static void action(String name, Param... p) {

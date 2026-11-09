@@ -74,7 +74,9 @@ public final class Bolts {
             this.particle = particle;
             this.speed = spec.decimalParam("speed", 1.0);
             this.hitRadius = spec.decimalParam("radius", 0.4);
-            this.remaining = spec.decimalParam("range", 10);
+            // wet_range: further from a caster in water or rain (the Tide Net)
+            this.remaining = foundry.core.mechanics.Combat.boltRange(spec.decimalParam("range", 10),
+                    spec.decimalParam("wet_range", 0), owner.isInWaterOrRain());
             this.returns = Boolean.parseBoolean(spec.param("returns", "false"));
             this.returnTag = spec.param("return_tag", "");
             this.bursts = Boolean.parseBoolean(spec.param("bursts", "false"));

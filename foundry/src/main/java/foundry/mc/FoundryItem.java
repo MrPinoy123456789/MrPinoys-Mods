@@ -56,6 +56,12 @@ final class FoundryItem extends SimplePolymerItem {
         return MechanicHost.fire(trigger, contentId, mechanics(), player, hit);
     }
 
+    /** A raised shield of this item blocked {@code attacker}: runs on_block, telling it whether the hit was a melee blow. */
+    boolean fireBlock(ServerPlayer player, LivingEntity attacker, boolean melee) {
+        if (!Gate.allowed(player, def())) return false;
+        return MechanicHost.fire(Trigger.ON_BLOCK, "", contentId, mechanics(), player, attacker, null, melee);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getPlayer() instanceof ServerPlayer sp) Swings.suppress(sp);
@@ -142,7 +148,7 @@ final class FoundryItem extends SimplePolymerItem {
                 Long at = USED_ON.remove(sp.getUUID());
                 if (at != null && at == sp.level().getServer().getTickCount()) return InteractionResult.CONSUME;
                 InteractionResult used = bedrockUse(sp, hand);
-                return used != null ? used : super.use(level, player, hand);
+                return used != null && !(used == InteractionResult.SUCCESS && shield(player, hand)) ? used : super.use(level, player, hand);
             }
             var list = mechanics();
             boolean fresh = Charging.press(sp);
@@ -158,7 +164,10 @@ final class FoundryItem extends SimplePolymerItem {
                 sp.startUsingItem(hand);
                 return InteractionResult.CONSUME;
             }
-            if (MechanicHost.fire(Trigger.ON_USE, contentId, list, sp, null, fresh)) return InteractionResult.SUCCESS;
+            // A shield's power (the Stoneward's Dig In) goes with raising it, as the client already does
+            if (MechanicHost.fire(Trigger.ON_USE, contentId, list, sp, null, fresh)) {
+                return shield(player, hand) ? super.use(level, player, hand) : InteractionResult.SUCCESS;
+            }
             // Nothing could run (a charged ability recharging): answer a new press with the ability line.
             if (hasCharge() && fresh) AbilityBar.poke(sp);
         }
@@ -187,6 +196,11 @@ final class FoundryItem extends SimplePolymerItem {
             }
         }
         super.inventoryTick(stack, level, entity, slot);
+    }
+
+    /** True when the stack in that hand blocks like a shield (a shield base item). */
+    private static boolean shield(Player player, InteractionHand hand) {
+        return player.getItemInHand(hand).get(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS) != null;
     }
 
     /** True for a caster: its left click casts (on_swing) and it has no hit of its own (on_hit_entity). */

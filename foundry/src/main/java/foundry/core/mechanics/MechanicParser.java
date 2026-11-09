@@ -126,6 +126,21 @@ public final class MechanicParser {
                 && !"area".equals(step.params().get("target"))) {
             out.add(Problem.error(source, where, "mobs only changes target \"area\".", "Add \"target\": \"area\", or remove mobs."));
         }
+        if (step.type().equals("apply_effect") && "true".equals(step.params().get("same_kingdom"))
+                && (!"area".equals(step.params().get("target")) || "true".equals(step.params().get("mobs")))) {
+            out.add(Problem.error(source, where, "same_kingdom only narrows target \"area\" on players (not with mobs).",
+                    "Use { \"type\": \"apply_effect\", \"target\": \"area\", \"radius\": 8, \"same_kingdom\": true, ... }."));
+        }
+        if (action && step.type().equals("remove_effect") && (!"hit".equals(step.params().get("target")) || !strikes)) {
+            out.add(Problem.error(source, where, "remove_effect takes an effect off the entity struck: it needs target \"hit\" "
+                    + "and an on_hit_entity, on_bolt_hit, on_parry, on_block or on_kill trigger.",
+                    "Use { \"type\": \"remove_effect\", \"effect\": \"minecraft:absorption\", \"target\": \"hit\" } in on_hit_entity."));
+        }
+        if (!action && step.type().equals("melee_hit") && trigger != Trigger.ON_BLOCK && trigger != Trigger.ON_PARRY
+                && trigger != Trigger.ON_HIT_ENTITY) {
+            out.add(Problem.error(source, where, "melee_hit asks about the hit that raised an on_block, on_parry or on_hit_entity.",
+                    "Move it to one of those mechanics, or remove it."));
+        }
         boolean impact = "impact".equals(step.params().get("target"));
         boolean areaKind = step.type().equals("apply_effect") || step.type().equals("damage") || step.type().equals("knockback")
                 || step.type().equals("ignite");

@@ -17,7 +17,7 @@ import net.minecraft.world.entity.LivingEntity;
  */
 public final class ShieldBlocks {
     /** The player is kept as is for the one tick until the answer runs (a gametest player is not on the player list). */
-    private record Answer(ServerPlayer player, String contentId, LivingEntity attacker) {}
+    private record Answer(ServerPlayer player, String contentId, LivingEntity attacker, boolean melee) {}
 
     private static final List<Answer> PENDING = new ArrayList<>();
 
@@ -31,7 +31,7 @@ public final class ShieldBlocks {
                 || attacker.distanceToSqr(player) > Parry.ANSWER_RANGE * Parry.ANSWER_RANGE) {
             return;
         }
-        PENDING.add(new Answer(player, f.contentId(), attacker));
+        PENDING.add(new Answer(player, f.contentId(), attacker, Parry.melee(source)));
     }
 
     /** Runs the answers queued this tick. */
@@ -43,7 +43,7 @@ public final class ShieldBlocks {
             ServerPlayer player = a.player();
             if (player.isRemoved() || !player.isAlive() || !a.attacker().isAlive()) continue;
             var item = FoundryItems.get(foundry.core.Ident.parse(a.contentId()));
-            if (item instanceof FoundryItem f) f.fire(Trigger.ON_BLOCK, player, a.attacker());
+            if (item instanceof FoundryItem f) f.fireBlock(player, a.attacker(), a.melee());
         }
     }
 

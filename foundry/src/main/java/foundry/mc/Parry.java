@@ -28,9 +28,10 @@ public final class Parry {
     /** An attacker further away than this (an archer across a field) is not answered; the arrow is still stopped. */
     static final double ANSWER_RANGE = 16;
 
-    record Window(String contentId, int index, long until, long refundTicks) {}
+    /** {@code fromAbove} above 0: only a melee blow from that high is taken (see Combat.fromAbove); 0 takes any hit. */
+    record Window(String contentId, int index, long until, long refundTicks, double fromAbove) {}
 
-    private record Answer(UUID player, Window window, LivingEntity attacker) {}
+    private record Answer(UUID player, Window window, LivingEntity attacker, boolean melee) {}
 
     private static final Map<UUID, Window> OPEN = new HashMap<>();
     private static final List<Answer> PENDING = new ArrayList<>();
@@ -46,7 +47,8 @@ public final class Parry {
     static void open(ServerPlayer player, String contentId, int index, int cooldownTicks, Step action) {
         long now = player.level().getServer().getTickCount();
         long refund = Math.round(cooldownTicks * action.decimalParam("refund", 0));
-        OPEN.put(player.getUUID(), new Window(contentId, index, now + action.intParam("window", 15), refund));
+        OPEN.put(player.getUUID(), new Window(contentId, index, now + action.intParam("window", 15), refund,
+                action.decimalParam("from_above", 0)));
     }
 
     /** True when the hit is the kind a blade can turn aside: a melee blow or a projectile. */
@@ -59,6 +61,14 @@ public final class Parry {
                 || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO) || source.is(DamageTypeTags.IS_PROJECTILE);
     }
 
+    /** True for a blow struck in hand by a player or a mob: not an arrow, a thrown thing or anything else. */
+    static boolean melee(DamageSource source) {
+        if (source.is(DamageTypeTags.IS_PROJECTILE) || source.getEntity() == null || source.getDirectEntity() != source.getEntity()) {
+            return false;
+        }
+        return source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO);
+    }
+
     /** Called for every hit on a player: true (cancel the hit) when an open parry takes it. */
     static boolean tryParry(ServerPlayer player, DamageSource source) {
         Window w = OPEN.get(player.getUUID());
@@ -69,10 +79,15 @@ public final class Parry {
             return false;
         }
         if (!parryable(source) || source.getEntity() == player) return false;
+        // a brace (from_above) waits for a blow from overhead; anything else passes and the stance stays up
+        if (w.fromAbove() > 0 && !(melee(source) && source.getEntity() instanceof LivingEntity high
+                && foundry.core.mechanics.Combat.fromAbove(high.getY() - player.getY(), high.fallDistance, w.fromAbove()))) {
+            return false;
+        }
         OPEN.remove(player.getUUID());
         LivingEntity attacker = source.getEntity() instanceof LivingEntity l && l.isAlive()
                 && l.distanceToSqr(player) <= ANSWER_RANGE * ANSWER_RANGE ? l : null;
-        PENDING.add(new Answer(player.getUUID(), w, attacker));
+        PENDING.add(new Answer(player.getUUID(), w, attacker, melee(source)));
         if (player.level() instanceof ServerLevel level) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5f, 1.8f);
             level.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1.2, player.getZ(), 12, 0.4, 0.3, 0.4, 0.2);
@@ -93,9 +108,9 @@ public final class Parry {
             var def = FoundryMod.loaded().items().get(foundry.core.Ident.parse(a.window().contentId()));
             if (def == null) continue;
             LivingEntity attacker = a.attacker() != null && a.attacker().isAlive() ? a.attacker() : null;
-            Hints.learn(player, foundry.core.HintBook.OATHBLADE);
+            if (a.window().contentId().startsWith("kingdoms:aurelia_oathblade")) Hints.learn(player, foundry.core.HintBook.OATHBLADE);
             MechanicHost.parried(a.window().contentId(), def.mechanics(), a.window().index(), a.window().refundTicks(),
-                    player, attacker);
+                    player, attacker, a.melee());
         }
     }
 
