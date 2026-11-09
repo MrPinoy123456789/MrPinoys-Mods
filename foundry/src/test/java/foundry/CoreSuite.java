@@ -47,6 +47,7 @@ public final class CoreSuite {
         impact();
         netherMechanics();
         armsEngine();
+        arms();
         netherItems();
         secondBatch();
         netherMobs();
@@ -1304,6 +1305,83 @@ public final class CoreSuite {
                 && !foundry.core.mechanics.Combat.sameKingdom(java.util.Optional.of("Azrak"), java.util.Optional.of("Aurelia"))
                 && !foundry.core.mechanics.Combat.sameKingdom(java.util.Optional.empty(), java.util.Optional.empty()),
                 "two players are allies only when both are in the same kingdom");
+    }
+
+    /** The PvP arms (tools/gen_arms.py): each loads whole, stays under the yardstick and has a recipe. */
+    static final String[] ARMS = {"windbreak"};
+
+    private static void arms() throws Exception {
+        Path assets = Path.of("examples/assets");
+        var set = ContentLoader.load(Path.of("examples/content"), i -> true, p -> Files.isRegularFile(assets.resolve(p)), p -> {
+            try {
+                return Files.readString(assets.resolve(p));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        });
+        int found = 0;
+        for (String name : ARMS) {
+            Path file = Path.of("examples/content/kingdoms/items", name + ".json");
+            if (!Files.isRegularFile(file)) continue;
+            found++;
+            var def = set.items().get(Ident.parse("kingdoms:" + name));
+            check(def != null, name + " loads with its look: " + set.problems().stream().filter(p -> p.content().contains(name)).toList());
+            check(def.lore().stream().noneMatch(l -> l.contains("—") || l.contains(" -- ")), name + " lore has no dashes");
+            check(def.lore().stream().allMatch(l -> l.length() <= 80), name + " lore lines are short");
+            check(def.mechanics().stream().noneMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_SWING),
+                    name + " has no left click bolt");
+            // the yardstick: melee (with what each blow adds) plus every bolt and block answer on its recharge
+            double perSecond = 0, melee = def.attackDamage();
+            for (var m : def.mechanics()) {
+                double hit = 0;
+                for (var a : m.actions()) if (a.type().equals("damage")) hit += a.decimalParam("amount", 0);
+                if (m.trigger() == foundry.core.mechanics.Trigger.ON_HIT_ENTITY && m.cooldownTicks() == 0) melee += hit;
+                if (m.trigger() == foundry.core.mechanics.Trigger.ON_BLOCK) perSecond += hit * 20.0 / Math.max(20, m.cooldownTicks());
+            }
+            for (var m : def.mechanics()) {
+                if (m.trigger() != foundry.core.mechanics.Trigger.ON_USE) continue;
+                for (var a : m.actions()) {
+                    if (a.type().equals("dash_strike")) perSecond += a.decimalParam("amount", 0) * 20.0 / Math.max(1, m.cooldownTicks());
+                    if (!a.type().equals("launch_bolt")) continue;
+                    double hit = 0;
+                    for (var h : def.mechanics()) {
+                        if (h.trigger() != foundry.core.mechanics.Trigger.ON_BOLT_HIT || !h.tag().equals(a.param("tag", ""))) continue;
+                        for (var d : h.actions()) if (d.type().equals("damage")) hit += d.decimalParam("amount", 0);
+                    }
+                    perSecond += hit * 20.0 / Math.max(1, m.cooldownTicks());
+                }
+            }
+            double total = melee * def.attackSpeed() + perSecond;
+            check(total <= 12.8 + 0.01, name + " does " + total + " damage a second, at most the 12.8 yardstick");
+            var recipe = set.recipes().get(Ident.parse("kingdoms:" + name));
+            check(recipe != null && recipe.result().toString().equals("kingdoms:" + name), name + " has a recipe");
+            check(recipe.ingredients().stream().noneMatch(i -> i.startsWith("kingdoms:")), name + " is made from plain materials");
+            if (def.locked()) {
+                String race = def.requirePermission();
+                check(race.startsWith("race:") && race.equals(recipe.unlockPermission()), name + " shows its recipe to " + race + " only");
+            }
+        }
+        check(found == ARMS.length, "all " + ARMS.length + " PvP arms are shipped (" + found + ")");
+        String python = null;
+        for (String candidate : new String[] {"python", "python3", "py"}) {
+            try {
+                Process probe = new ProcessBuilder(candidate, "--version").redirectErrorStream(true).start();
+                probe.getInputStream().readAllBytes();
+                if (probe.waitFor() == 0) {
+                    python = candidate;
+                    break;
+                }
+            } catch (java.io.IOException e) {
+                // not installed under this name
+            }
+        }
+        if (python == null) {
+            System.out.println("SKIP arms generator comparison: no python on the path");
+            return;
+        }
+        Process run = new ProcessBuilder(python, "tools/gen_arms.py", "--check").redirectErrorStream(true).start();
+        String output = new String(run.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        check(run.waitFor() == 0, "the committed arms match tools/gen_arms.py: " + output.trim());
     }
 
     /** ignite, chain, mobs and only_hurt on apply_effect, and the on_block trigger (the nether arsenal, 2026-11-07). */

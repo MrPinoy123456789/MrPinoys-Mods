@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:windbreak",
+  "type": "shapeless",
+  "ingredients": [
+    "minecraft:crossbow",
+    "minecraft:breeze_rod",
+    "minecraft:breeze_rod",
+    "minecraft:phantom_membrane"
+  ],
+  "result": "kingdoms:windbreak"
+}
