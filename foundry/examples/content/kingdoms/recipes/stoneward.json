@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:stoneward",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "minecraft:shield",
+    "minecraft:cobbled_deepslate",
+    "minecraft:cobbled_deepslate",
+    "minecraft:iron_block"
+  ],
+  "result": "kingdoms:stoneward"
+}

@@ -255,4 +255,48 @@ public final class ArmsGameTest {
         helper.assertFalse(pike.hurtServer(world, world.damageSources().mobAttack(diver), 5f), "a diver's blow is stopped");
         helper.succeed();
     }
+
+    // ---- Stoneward ----
+
+    /** Blocking a melee blow hurts and shoves the attacker; a blocked arrow sends nothing back to the archer. */
+    @GameTest(maxTicks = 20)
+    public void aStonewardAnswersMeleeButNotArrows(GameTestHelper helper) {
+        var dwarf = player(helper, 1.5, 2, 1.5, "kingdoms:stoneward");
+        TestPerms.grant(dwarf, "race:azrak");
+        Mob archer = still(helper, 1.5, 2, 5.5);
+        Mob brute = still(helper, 2.5, 2, 1.5);
+        dwarf.startUsingItem(InteractionHand.MAIN_HAND);
+        helper.assertTrue(dwarf.isUsingItem(), "the Stoneward is raised");
+        var world = helper.getLevel();
+        var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(world, dwarf.getX(), dwarf.getY() + 1, dwarf.getZ() + 3,
+                new ItemStack(Items.ARROW), null);
+        arrow.setOwner(archer);
+        float archerBefore = archer.getHealth(), bruteBefore = brute.getHealth();
+        ShieldBlocks.blocked(dwarf, world.damageSources().arrow(arrow, archer));
+        ShieldBlocks.blocked(dwarf, world.damageSources().mobAttack(brute));
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(archer.getHealth() == archerBefore, "the archer is untouched");
+            helper.assertTrue(bruteBefore - brute.getHealth() >= 2.9f, "the brute takes 3, lost " + (bruteBefore - brute.getHealth()));
+            helper.succeed();
+        });
+    }
+
+    /** Dig In makes the Dwarf tough and slow, and the shield still goes up; anyone else cannot use it. */
+    @GameTest(maxTicks = 20)
+    public void digInIsToughAndSlowAndOnlyForDwarves(GameTestHelper helper) {
+        var dwarf = player(helper, 1.5, 2, 1.5, "kingdoms:stoneward");
+        TestPerms.grant(dwarf, "race:azrak");
+        var human = player(helper, 3.5, 2, 1.5, "kingdoms:stoneward");
+        dwarf.setShiftKeyDown(true);
+        human.setShiftKeyDown(true);
+        item("kingdoms:stoneward").use(helper.getLevel(), dwarf, InteractionHand.MAIN_HAND);
+        item("kingdoms:stoneward").use(helper.getLevel(), human, InteractionHand.MAIN_HAND);
+        var tough = dwarf.getEffect(MobEffects.RESISTANCE);
+        var slow = dwarf.getEffect(MobEffects.SLOWNESS);
+        helper.assertTrue(tough != null && tough.getAmplifier() == 1 && slow != null && slow.getAmplifier() == 2,
+                "Resistance II and Slowness III");
+        helper.assertTrue(dwarf.isUsingItem(), "and the shield is up as well");
+        helper.assertFalse(human.hasEffect(MobEffects.RESISTANCE) || human.isUsingItem(), "a Human cannot use it");
+        helper.succeed();
+    }
 }

@@ -1308,7 +1308,7 @@ public final class CoreSuite {
     }
 
     /** The PvP arms (tools/gen_arms.py): each loads whole, stays under the yardstick and has a recipe. */
-    static final String[] ARMS = {"windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike"};
+    static final String[] ARMS = {"windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike", "stoneward"};
 
     private static void arms() throws Exception {
         Path assets = Path.of("examples/assets");

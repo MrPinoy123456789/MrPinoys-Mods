@@ -328,8 +328,10 @@ public final class WeaponsGameTest {
         helper.assertTrue(foundry.mc.RecipeUnlocks.check(player) == 0, "a player with no race gets no race recipe");
         TestPerms.grant(player, "race:azrak");
         try {
-            helper.assertTrue(foundry.mc.RecipeUnlocks.check(player) == 1, "a Dwarf gets exactly one new recipe");
+            // the war pick and the Dwarves' Stoneward shield (tools/gen_arms.py)
+            helper.assertTrue(foundry.mc.RecipeUnlocks.check(player) == 2, "a Dwarf gets exactly two new recipes");
             helper.assertTrue(book.contains(key.apply("kingdoms:azrak_pick_1")), "the war pick recipe is in the Dwarf's book");
+            helper.assertTrue(book.contains(key.apply("kingdoms:stoneward")), "and the Stoneward's");
             for (String weapon : WEAPONS) {
                 if (weapon.equals("kingdoms:azrak_pick")) continue;
                 helper.assertFalse(book.contains(key.apply(tier(weapon, 1))), tier(weapon, 1) + " is not in a Dwarf's book");

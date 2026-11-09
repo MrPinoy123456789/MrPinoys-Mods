@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:stoneward",
+  "display_name": "Stoneward",
+  "lore": [
+    "A Dwarf shield. It blocks like any shield.",
+    "Block a melee hit: they take 3 damage and are pushed back. Once a second.",
+    "Sneak and right click: Dig In, tough but slow for 4s. 30s recharge.",
+    "Craft: a shield, 2 cobbled deepslate and an iron block. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:shield",
+  "stack_size": 1,
+  "durability": 336,
+  "rarity": "uncommon",
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/durability"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:azrak",
+  "locked_message": "Only the Dwarves of Azrak can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_block",
+      "cooldown_ticks": 20,
+      "conditions": [
+        {
+          "type": "melee_hit",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 3,
+          "target": "hit",
+          "physical": true
+        },
+        {
+          "type": "knockback",
+          "strength": 0.8,
+          "lift": 0.2,
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.deepslate.hit",
+          "volume": 1.0,
+          "pitch": 0.8
+        }
+      ]
+    },
+    {
+      "name": "Dig In",
+      "trigger": "on_use",
+      "cooldown_ticks": 600,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.deepslate.place",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:resistance",
+          "duration": 80,
+          "amplifier": 1
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 80,
+          "amplifier": 2
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 32,
+          "radius": 1.0,
+          "colour": "#5E5E66",
+          "size": 1.4
+        }
+      ]
+    }
+  ]
+}
