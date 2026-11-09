@@ -29,6 +29,21 @@ public final class NetherMobsGameTest {
         return mob;
     }
 
+    /** Zombies never break doors, even on Hard (owner, 2026-11-09): asking for it is refused, and no door goal is added. */
+    @GameTest
+    public void aZombieNeverBreaksDoors(GameTestHelper helper) {
+        var zombie = still(helper, EntityTypes.ZOMBIE, 1.5, 1.5);
+        var husk = still(helper, EntityTypes.HUSK, 3.5, 1.5);
+        for (var z : java.util.List.of(zombie, husk)) {
+            z.setCanBreakDoors(true);
+            helper.assertFalse(z.canBreakDoors(), "a " + z.getName().getString() + " asked to break doors still cannot");
+            var goals = ((foundry.mixin.MobGoals) z).foundry$goals().getAvailableGoals();
+            helper.assertFalse(goals.stream().anyMatch(w -> w.getGoal() instanceof net.minecraft.world.entity.ai.goal.BreakDoorGoal),
+                    "and has no door breaking goal");
+        }
+        helper.succeed();
+    }
+
     @GameTest
     public void aPipelineBlazeBecomesAFlueKeeperOnce(GameTestHelper helper) {
         var blaze = still(helper, EntityTypes.BLAZE, 1.5, 1.5);

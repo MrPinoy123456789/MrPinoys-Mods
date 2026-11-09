@@ -21,7 +21,8 @@
     "PortalLightUnderwater",
     "PortalShapeWater",
     "SafeArrows",
-    "SafeProjectiles"
+    "SafeProjectiles",
+    "ZombieDoors"
   ],
   "injectors": {
     "defaultRequire": 1
