@@ -60,6 +60,25 @@ g.MATERIALS.update({
     "deepslate_tile": dict(base="#36363d", pattern="brushed", noise=8, bevel=26),
     "netting": dict(base="#d3e9e3", pattern="ringed", noise=5, bevel=0),
     "kelp": dict(base="#4f7f2c", pattern="leaf", noise=8, bevel=12),
+    # the race arms of the second wave
+    "haft_dark": dict(base="#2e2522", pattern="ringed", noise=7, bevel=18),
+    "nautilus": dict(base="#e3c7a6", pattern="ringed", noise=6, bevel=24),
+    "nautilus_stripe": dict(base="#9b5a3c", pattern="ringed", noise=6, bevel=18),
+    "sea_heart": dict(base="#3fc6ff", pattern="sheen", noise=3, bevel=56),
+    "pale_wood": dict(base="#e6dcc4", pattern="ringed", noise=5, bevel=18),
+    "amethyst_light": dict(base="#e2c6ff", pattern="sheen", noise=3, bevel=40),
+    "vane": dict(base="#f1e6ff", pattern="plain", noise=3, bevel=0, alpha=190),
+    "stock_wood": dict(base="#7a4a28", pattern="ringed", noise=7, bevel=22),
+    "barrel": dict(base="#4e535c", pattern="brushed", noise=5, bevel=30),
+    "match": dict(base="#ff7a2e", pattern="sheen", noise=4, bevel=40),
+    "living_wood": dict(base="#5e4a2c", pattern="ringed", noise=9, bevel=18),
+    "vine": dict(base="#3f8a34", pattern="leaf", noise=8, bevel=12),
+    "berry": dict(base="#d2263c", pattern="sheen", noise=4, bevel=44),
+    "glaive_green": dict(base="#3f7d48", pattern="brushed", noise=5, bevel=22),
+    "glaive_edge": dict(base="#93e47e", pattern="sheen", noise=3, bevel=36),
+    "crude_iron": dict(base="#8d9096", pattern="brushed", noise=14, bevel=22),
+    "slime": dict(base="#7fd65a", pattern="sheen", noise=5, bevel=20, alpha=215),
+    "string": dict(base="#e6e3d6", pattern="ringed", noise=5, bevel=12),
 })
 
 
@@ -266,15 +285,179 @@ def stoneward():
     return parts
 
 
+# ---- the race arms of the second wave (single tier, tools/gen_arms.py) ----
+
+def mirrored(build):
+    """build(x0, x1) gives the parts on the right; the same parts are added mirrored across x = 8."""
+    return build(lambda x0, x1: (x0, x1)) + build(lambda x0, x1: (16 - x1, 16 - x0))
+
+
+def tidebreaker():
+    """The Merfolk's sea hammer: a dark haft into a heavy prismarine head banded in dark prismarine, a nautilus shell
+    curling out of each side and a heart of the sea set through the middle, glowing on both faces."""
+    parts = [
+        box(7.3, 8.7, -3, 11.4, "haft_dark", 0.7),                                     # the haft
+        box(7.05, 8.95, -2.2, 3.4, "grip_black", 0.95),                                # the grip
+        box(6.8, 9.2, -3.7, -2.3, "gold", 1.15),                                       # the pommel
+        box(6.9, 9.1, 5.0, 5.8, "gold", 0.85), box(6.6, 9.4, 10.4, 11.4, "gold", 1.2),  # a band and the collar
+        box(4.6, 11.4, 11.2, 17.8, "prismarine", 2.5),                                 # the head
+        box(4.3, 11.7, 11.2, 12.2, "prismarine_dark", 2.8), box(4.3, 11.7, 16.8, 17.8, "prismarine_dark", 2.8),
+        box(6.8, 9.2, 17.8, 19.0, "prismarine_dark", 1.2),                             # the cap
+        box(6.5, 9.5, 13.0, 16.0, "sea_heart", 2.8),                                   # the heart, through both faces
+        box(7.1, 8.9, 13.6, 15.4, "pearl", 2.9),
+    ]
+    parts += mirrored(lambda at: [                                                     # a nautilus shell each side
+        box(*at(11.4, 13.0), 12.2, 16.8, "nautilus", 2.0),
+        box(*at(13.0, 14.2), 12.8, 16.2, "nautilus", 1.6),
+        box(*at(14.2, 15.0), 13.6, 15.4, "nautilus", 1.1),
+        box(*at(11.9, 12.5), 12.2, 16.8, "nautilus_stripe", 2.05),
+        box(*at(13.4, 13.9), 12.8, 16.2, "nautilus_stripe", 1.65)])
+    return parts
+
+
+def glimmerlance():
+    """The Fairies' lance, built like a vanilla spear (tip top left once turned): a slender pale haft, a pink binding,
+    a gold collar with small swept wing vanes, and a long amethyst crystal tip with side shards."""
+    parts = [
+        box(7.55, 8.45, -3, 13.4, "pale_wood", 0.45),                                  # the haft
+        box(7.3, 8.7, -3.6, -2.6, "silver", 0.6),                                      # the butt cap
+        box(7.35, 8.65, 1.6, 5.2, "ribbon", 0.6),                                      # the grip binding
+        box(7.4, 8.6, 8.4, 8.9, "gold", 0.55),
+        box(7.15, 8.85, 13.0, 14.0, "gold", 0.75),                                     # the collar
+        box(7.0, 9.0, 14.0, 16.0, "amethyst", 0.9),                                    # the crystal tip
+        box(7.3, 8.7, 16.0, 17.8, "amethyst", 0.65),
+        box(7.6, 8.4, 17.8, 19.2, "amethyst", 0.4),
+        box(7.85, 8.15, 19.2, 19.9, "amethyst_light", 0.2),
+        box(7.4, 7.9, 14.4, 17.4, "amethyst_light", 0.95),                             # its bright facet
+        box(6.2, 7.0, 14.2, 15.6, "amethyst", 0.5), box(9.0, 9.8, 14.2, 15.6, "amethyst", 0.5),   # side shards
+        box(5.8, 6.2, 14.8, 15.4, "amethyst_light", 0.35), box(9.8, 10.2, 14.8, 15.4, "amethyst_light", 0.35),
+    ]
+    parts += mirrored(lambda at: [                                                     # the vanes, swept back
+        box(*at(8.85, 10.2), 12.0, 14.0, "vane", 0.06),
+        box(*at(10.2, 11.4), 11.0, 13.4, "vane", 0.06),
+        box(*at(11.4, 12.2), 10.2, 12.4, "vane", 0.06),
+        box(*at(8.85, 9.4), 12.8, 13.4, "gold", 0.2)])
+    return parts
+
+
+def arquebus():
+    """The Humans' matchlock, built like a crossbow (muzzle top left once turned): a walnut stock with a gold butt plate
+    and medallion, a long iron barrel on top held by gold bands, and on the side the lock: its plate, the pan, and the
+    serpentine holding a glowing match."""
+    def on_top(x0, x1, y0, y1, mat, z0=8.1, z1=9.5):
+        return g.part((x0, y0, z0), (x1, y1, z1), mat)
+    return [
+        box(6.3, 9.7, -3.0, 0.8, "stock_wood", 1.0),                                   # the butt
+        box(6.7, 9.5, 0.8, 2.6, "stock_wood", 0.9),
+        box(7.0, 9.3, 2.6, 6.4, "stock_wood", 0.75),                                   # the wrist
+        box(7.1, 8.9, 6.4, 14.2, "stock_wood", 0.7),                                   # the forestock
+        box(6.2, 9.8, -3.6, -2.8, "gold", 1.1),                                        # the butt plate
+        box(7.3, 8.7, -1.6, -0.2, "gold", 1.05),                                       # the medallion
+        on_top(7.4, 8.6, 3.4, 19.0, "barrel"),                                         # the barrel
+        on_top(7.25, 8.75, 8.6, 9.2, "gold", 7.95, 9.65), on_top(7.25, 8.75, 12.8, 13.4, "gold", 7.95, 9.65),
+        on_top(7.2, 8.8, 18.0, 19.0, "gold", 7.9, 9.7),                                # the muzzle ring
+        on_top(7.8, 8.2, 18.6, 19.05, "blade_dark", 8.6, 9.0),                         # the bore
+        box(9.3, 9.9, 2.8, 6.2, "iron_dark", 0.6),                                     # the lock plate
+        box(9.1, 10.1, 6.2, 6.8, "brass", 0.55),                                       # the pan
+        box(9.9, 10.5, 4.0, 5.6, "gold", 0.3), box(10.3, 10.9, 5.4, 6.8, "gold", 0.3),  # the serpentine
+        box(10.1, 10.7, 6.8, 7.4, "gold", 0.3),
+        box(10.0, 10.6, 7.4, 8.0, "match", 0.25),                                      # the lit match
+        box(9.9, 10.3, 2.0, 2.8, "match", 0.2),                                        # the cord's other end
+        box(6.0, 7.0, 2.4, 2.8, "gold", 0.25), box(5.7, 6.1, 2.4, 4.4, "gold", 0.25),   # the trigger guard
+        box(6.0, 7.0, 4.0, 4.4, "gold", 0.25), box(6.3, 7.0, 3.0, 3.4, "iron_dark", 0.15),
+    ]
+
+
+def quake_maul():
+    """The Dwarves' maul: a thick haft bound in iron, a netherite pommel, and a massive deepslate head capped in netherite
+    on both striking faces, two gold runes cut into each side."""
+    return [
+        box(7.0, 9.0, -3, 11.2, "haft", 1.0),                                          # the haft
+        box(6.85, 9.15, -2.6, 1.6, "grip", 1.15),                                      # the grip
+        box(6.5, 9.5, -3.9, -2.6, "netherite", 1.4),                                   # the pommel
+        box(6.7, 9.3, 1.6, 2.4, "iron", 1.2), box(6.7, 9.3, 5.0, 5.8, "iron", 1.2),    # iron bands
+        box(6.7, 9.3, 8.0, 8.8, "iron", 1.2),
+        box(6.4, 9.6, 10.2, 11.2, "netherite", 1.5),                                   # the collar
+        box(3.4, 12.6, 11.2, 18.8, "deepslate_tile", 2.7),                             # the head
+        box(2.2, 3.6, 10.8, 19.2, "netherite", 3.1), box(12.4, 13.8, 10.8, 19.2, "netherite", 3.1),  # the faces
+        box(1.8, 2.2, 11.6, 18.4, "iron_dark", 2.6), box(13.8, 14.2, 11.6, 18.4, "iron_dark", 2.6),
+        box(7.6, 8.4, 11.0, 19.0, "netherite", 2.85),                                  # the seam
+        box(3.6, 12.4, 18.8, 19.3, "deepslate", 2.5),                                  # the crown
+        # two runes on each side, gold set into the stone
+        box(5.4, 6.0, 12.4, 17.6, "rune_gold", 2.8), box(4.2, 5.4, 15.8, 16.4, "rune_gold", 2.8),
+        box(6.0, 7.2, 13.4, 14.0, "rune_gold", 2.8),
+        box(10.0, 10.6, 12.4, 17.6, "rune_gold", 2.8), box(8.8, 10.0, 13.4, 14.0, "rune_gold", 2.8),
+        box(10.6, 11.8, 15.8, 16.4, "rune_gold", 2.8), box(10.6, 11.8, 12.4, 13.0, "rune_gold", 2.8),
+    ]
+
+
+def thornglaive():
+    """The Fae's glaive: a living wood shaft wound with a thorny vine and berries, an amethyst collar, and a curved green
+    blade that sweeps toward the back, bright along its edge, a thorn spike on the spine."""
+    parts = [
+        box(7.35, 8.65, -3, 11.6, "living_wood", 0.65),                                # the shaft
+        box(7.1, 8.9, -3.6, -2.6, "amethyst", 0.8),                                    # the butt
+        box(7.0, 9.0, 10.8, 11.8, "amethyst", 0.9),                                    # the collar
+        box(8.6, 9.6, 0.8, 1.6, "bud", 0.3), box(6.4, 7.4, 6.2, 7.0, "bud", 0.3),      # leaves sprouting
+    ]
+    for i, y in enumerate((-1.4, 1.2, 3.8, 6.4, 9.0)):                                 # the vine, winding up
+        parts.append(box(7.15, 8.85, y, y + 0.5, "vine", 0.8))
+        if i % 2:
+            parts += [box(8.65, 9.15, y + 0.5, y + 1.6, "vine", 0.45), box(9.15, 9.75, y + 1.2, y + 1.6, "thorn", 0.2)]
+        else:
+            parts += [box(6.85, 7.35, y + 0.5, y + 1.6, "vine", 0.45), box(6.25, 6.85, y + 1.2, y + 1.6, "thorn", 0.2)]
+    parts += [box(9.1, 9.9, 2.4, 3.2, "berry", 0.4), box(6.1, 6.9, 7.6, 8.4, "berry", 0.4),
+              box(8.9, 9.6, 9.8, 10.5, "berry", 0.38)]
+    # the blade: each run steps toward the spine (+x) as it rises, the edge (-x) bright, the spine dark
+    for y0, y1, x0, x1 in ((11.8, 13.2, 5.8, 9.8), (13.2, 14.6, 6.2, 10.2), (14.6, 16.0, 6.8, 10.6),
+                           (16.0, 17.4, 7.6, 10.9), (17.4, 18.6, 8.6, 11.1), (18.6, 19.6, 9.6, 11.1),
+                           (19.6, 20.3, 10.3, 11.0)):
+        parts.append(box(x0, x1, y0, y1, "glaive_green", 0.3))
+        parts.append(box(x0 - 0.01, x0 + min(0.6, (x1 - x0) / 2), y0, y1, "glaive_edge", 0.31))
+        parts.append(box(x1 - 0.3, x1 + 0.01, y0, y1, "thorn", 0.31))                  # the spine
+    parts += [box(10.6, 11.8, 12.4, 13.0, "thorn", 0.25), box(11.8, 12.4, 12.6, 13.0, "thorn", 0.15),  # the spine thorn
+              box(6.0, 10.0, 12.2, 12.7, "vine", 0.42),                               # the vine over the blade's foot
+              box(5.4, 6.2, 11.6, 12.4, "berry", 0.45), box(9.9, 10.5, 12.7, 13.3, "berry", 0.4)]
+    return parts
+
+
+def sticky_shiv():
+    """The Goblins' knife, short: a gold nugget pommel, a string wrapped grip with a loose end, a bent scrap crosspiece,
+    and a crude notched blade with slime smeared on it and dripping off."""
+    o = -3.0  # the butt sits at the usual y -3; the knife ends about y 10
+    parts = [
+        box(7.2, 8.8, o - 0.6, o + 0.8, "gold", 0.8), box(7.5, 8.5, o - 1.1, o - 0.6, "gold", 0.55),  # the nugget
+        box(7.4, 8.6, o + 0.8, o + 4.8, "haft", 0.55),                                 # the grip
+        box(8.6, 8.95, o + 1.2, o + 3.2, "string", 0.15),                              # the loose end
+        box(6.2, 9.8, o + 4.8, o + 5.6, "rust_iron", 0.7), box(9.8, 10.5, o + 4.5, o + 5.2, "rust_iron", 0.5),
+        box(7.0, 9.1, o + 5.6, o + 8.2, "crude_iron", 0.3),                            # the blade
+        box(7.1, 9.0, o + 8.2, o + 10.4, "crude_iron", 0.3),
+        box(7.4, 8.9, o + 10.4, o + 11.8, "crude_iron", 0.28),
+        box(7.8, 8.7, o + 11.8, o + 12.8, "crude_iron", 0.26),
+        box(8.1, 8.5, o + 12.8, o + 13.5, "crude_iron", 0.22),
+        box(6.7, 7.05, o + 6.6, o + 7.4, "crude_iron", 0.25), box(6.8, 7.15, o + 9.2, o + 9.8, "crude_iron", 0.22),
+        box(8.6, 9.12, o + 5.6, o + 10.4, "rust_iron", 0.31),                          # the dull back
+        box(7.3, 8.3, o + 6.0, o + 9.4, "slime", 0.36),                                # slime on the blade
+        box(7.9, 8.6, o + 10.6, o + 11.4, "slime", 0.33),
+        box(6.6, 7.1, o + 3.6, o + 4.8, "slime", 0.3), box(6.7, 7.0, o + 2.8, o + 3.6, "slime", 0.2),  # drips
+        box(9.3, 9.7, o + 3.8, o + 4.8, "slime", 0.25),
+    ]
+    for y in (o + 1.0, o + 1.9, o + 2.8, o + 3.7):                                     # the string wrap
+        parts.append(box(7.25, 8.75, y, y + 0.5, "string", 0.68))
+    return parts
+
+
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
            "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
 
 
-def model(name, parts):
+def model(name, parts, parent="minecraft:item/handheld", angle=-45):
+    """A weapon's model: the upright parts turned onto the diagonal under a vanilla parent's poses. A tool or a mace lies
+    tip top right (-45); a spear or a crossbow is drawn tip top left, so those turn the other way (45)."""
     elements, texture = g.bake(name, parts, density=4)
     for el in elements:
-        el["rotation"] = {"origin": [8, 8, 8], "axis": "z", "angle": -45}
-    return {"parent": "minecraft:item/handheld",
+        el["rotation"] = {"origin": [8, 8, 8], "axis": "z", "angle": angle}
+    return {"parent": parent,
             "textures": {"0": f"kingdoms:item/held/{name}", "particle": f"kingdoms:item/held/{name}"},
             "elements": elements}, texture
 
@@ -312,7 +495,13 @@ def shield_model(name, parts):
 
 
 # The single tier PvP arms (tools/gen_arms.py) that have their own art: the item's model points here.
-SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambda: shield_model("stoneward", stoneward())}
+SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambda: shield_model("stoneward", stoneward()),
+           "tidebreaker": lambda: model("tidebreaker", tidebreaker(), "minecraft:item/handheld_mace"),
+           "glimmerlance": lambda: model("glimmerlance", glimmerlance(), "minecraft:item/spear_in_hand", 45),
+           "arquebus": lambda: model("arquebus", arquebus(), "minecraft:item/crossbow", 45),
+           "quake_maul": lambda: model("quake_maul", quake_maul(), "minecraft:item/handheld_mace"),
+           "thornglaive": lambda: model("thornglaive", thornglaive()),
+           "sticky_shiv": lambda: model("sticky_shiv", sticky_shiv())}
 
 
 def main():

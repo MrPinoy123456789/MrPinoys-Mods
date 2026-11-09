@@ -242,10 +242,13 @@ land rules and friendly fire judge it; area effects skip villagers and tamed pet
   wait), a shockwave on its shorter recharge with Density V, a thorn ward on its recharge, and a left click shot on its
   load (the slowest charged right click plus a quarter second). A left click bolt is still refused unless a `flag`
   condition gates it (a gun that must be loaded).
-- Looks (art owed): one line models borrow vanilla looks: the Tidebreaker a heavy core, the Arquebus a crossbow, the
-  Quake Maul a mace, the Thornglaive a golden sword, the Sticky Shiv a stone sword; the Glimmerlance is its diamond spear
-  base. Real art owed for all six, and 16 by 16 Bedrock icons (Bedrock shows the base item: an iron sword for the
-  Tidebreaker, Maul, Glaive and Shiv, a breeze rod for the Arquebus).
+- Looks: real 3D art from `foundry/tools/gen_weapon_models.py` (in `DRAWN` in `gen_arms.py`). The Tidebreaker is a
+  prismarine sea hammer with nautilus shells and a heart of the sea, and the Quake Maul a deepslate and netherite block
+  with gold runes, both under the mace's poses; the Glimmerlance a pale lance with an amethyst tip and wing vanes, under
+  the spear's poses; the Arquebus a walnut and iron matchlock with gold fittings and a lit match, under the crossbow's
+  poses; the Thornglaive a curved green blade on a vine wound shaft with berries; the Sticky Shiv a short crude knife
+  with slime, a string grip and a gold nugget pommel. No 16 by 16 icons yet, so Bedrock shows the base item (an iron
+  sword for the Tidebreaker, Maul, Glaive and Shiv, a breeze rod for the Arquebus, a diamond spear for the Glimmerlance).
 - Engine pieces they brought (Foundry): actions `crash`, `lift`, `refund_wingbeat`, `consume_item` (skips the rest of
   the power when the item is missing), `set_flag`, `shockwave`, `mark`, `reveal`, `thorns`, `steal`; conditions
   `crashed`, `charging`, `gliding`, `has_item`, `flag`, `bloomed`, `hidden`; trigger `while_charging` (every 4 ticks

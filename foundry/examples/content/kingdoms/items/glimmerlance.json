@@ -11,6 +11,7 @@
     "Craft: diamond spear, netherite, 2 membranes, amethyst. At a crafting table."
   ],
   "base_item": "minecraft:diamond_spear",
+  "model": "kingdoms:item/held/glimmerlance",
   "stack_size": 1,
   "rarity": "rare",
   "enchantable": {

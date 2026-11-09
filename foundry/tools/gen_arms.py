@@ -38,14 +38,10 @@ LOOKS = {
     "brace_pike": "minecraft:item/iron_spear",
     "guardbreaker": "minecraft:item/iron_axe",
     "war_drum": "minecraft:item/goat_horn",
-    "tidebreaker": "minecraft:block/heavy_core",
-    "arquebus": "minecraft:item/crossbow",
-    "quake_maul": "minecraft:item/mace",
-    "thornglaive": "minecraft:item/golden_sword",
-    "sticky_shiv": "minecraft:item/stone_sword",
 }
 # Arms with their own 3D art, made by gen_weapon_models.py: the item points at that model and this script leaves it be.
-DRAWN = {"stoneward", "tide_net"}
+DRAWN = {"stoneward", "tide_net", "tidebreaker", "glimmerlance", "arquebus", "quake_maul", "thornglaive",
+         "sticky_shiv"}
 
 MELEE_TAGS = ["minecraft:enchantable/melee_weapon", "excellentenchants:swords_axes"]
 MAGIC_TAGS = ["foundry:enchantable/magic"]
