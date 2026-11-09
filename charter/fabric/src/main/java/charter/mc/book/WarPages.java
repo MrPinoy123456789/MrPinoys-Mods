@@ -38,14 +38,14 @@ public final class WarPages {
         return rt().state.membership(new PlayerId(player.getUUID())).map(MemberRecord::org).map(rt().state::root).orElse(null);
     }
 
-    /** War opened from More, its usual place. */
+    /** War opened from My kingdom, its home. */
     public static void page(ServerPlayer player, String notice) {
-        page(player, notice, MorePages::page);
+        page(player, notice, MemberPages::faction);
     }
 
     /**
      * Targets first, named by direction and distance; the rules wait behind How war works. {@code parent} is the page
-     * War was opened from (More, the Leader's Desk or Needs you): Back returns there, also after a page inside War.
+     * War was opened from (My kingdom, or Needs you): Back returns there, also after a page inside War.
      */
     public static void page(ServerPlayer player, String notice, BiConsumer<ServerPlayer, String> parent) {
         CharterRuntime rt = rt();

@@ -252,6 +252,77 @@ public final class BookLayoutGameTest {
             helper.assertTrue(TextColor.fromLegacyFormat(ChatFormatting.RED).equals(landed.body().get(0).getStyle().getColor()), "The refusal was not red");
             LeaderPages.desk(lord, null);
             helper.assertTrue(labels(lord).contains(Text.get("book.leader.invite")), "The Lord's desk has no Invite: " + labels(lord));
+
+            // Managing ranks alone is no reason for a Desk: Ranks lives on My kingdom.
+            ServerPlayer ranker = member(kit, kit.orgOf(lord));
+            kit.rt.engine.run(new Actor.Admin("gametest"), new charter.grant.actions.GrantPower(kit.orgOf(lord),
+                    charter.grant.Power.MANAGE_RANKS, new charter.grant.Holder.OfPlayer(id(ranker)), charter.grant.GrantScope.ANY, false, 0));
+            helper.assertTrue(!LeaderPages.leads(ranker), "A rank manager with no other power has a Desk");
+            MemberPages.faction(ranker, null);
+            new Presses(helper, ranker).press(Text.get("book.ranks.title"));
+            helper.assertTrue(labels(ranker).contains(Text.get("book.ranks.give")), "A rank manager's Ranks page has no Give a rank: " + labels(ranker));
+            helper.succeed();
+        }
+    }
+
+    /** Every label of a list, walking Next through every page. */
+    private static List<String> allLabels(ServerPlayer p) {
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            BookScreen screen = BookDialogs.LAST.get(p.getUUID());
+            BookButton next = null;
+            for (BookButton b : screen.buttons()) {
+                if (b.label().equals(Text.get("book.page.next"))) next = b;
+                else if (!b.label().equals(Text.get("book.page.prev"))) out.add(b.label());
+            }
+            if (next == null) break;
+            next.run().accept(p);
+        }
+        return out;
+    }
+
+    /**
+     * Layout C (book audit 2026-11-08): the Desk holds people and coin only, six buttons at most; My kingdom holds
+     * Ranks, Guests, Who's in charge, War and the Chronicle; no button is on two of Home, More, the Desk and My kingdom.
+     */
+    @GameTest(maxTicks = 200)
+    public void theDeskHoldsSixAndEveryPageHasOneHome(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Home");
+            OrgId org = kit.orgOf(lord);
+            kit.keep(lord);
+            applicant(kit, org);
+            asOp(kit, "charter admin age " + lord.getUUID() + " 4");
+
+            LeaderPages.desk(lord, null);
+            List<String> desk = labels(lord);
+            helper.assertTrue(desk.size() <= LeaderPages.DESK_MAX, "The Desk holds " + desk.size() + ": " + desk);
+            for (String gone : List.of(Text.get("book.ranks.title"), Text.get("book.leader.decides"), Text.get("book.war.title"))) {
+                helper.assertTrue(!desk.contains(gone), "The Desk still has " + gone + ": " + desk);
+            }
+            MemberPages.faction(lord, null);
+            List<String> kingdom = labels(lord);
+            for (String here : List.of(Text.get("book.ranks.title"), Text.get("book.faction.in_charge"), Text.get("book.button.war"),
+                    Text.get("book.button.chronicle"))) {
+                helper.assertTrue(kingdom.contains(here), "My kingdom has no " + here + ": " + kingdom);
+            }
+            helper.assertTrue(kingdom.stream().anyMatch(l -> l.startsWith(Text.get("book.guests.title"))), "My kingdom has no Guests: " + kingdom);
+            helper.assertTrue(!kingdom.contains(Text.get("book.button.leader")), "My kingdom still opens the Desk: " + kingdom);
+
+            MemberPages.home(lord, null);
+            List<String> home = labels(lord);
+            MorePages.page(lord, null);
+            List<String> more = allLabels(lord);
+            for (String gone : List.of(Text.get("book.button.war"), Text.get("book.button.chronicle"))) {
+                helper.assertTrue(!more.contains(gone), "More still has " + gone + ": " + more);
+            }
+            java.util.Map<String, String> seen = new java.util.HashMap<>();
+            for (var page : java.util.Map.of("Home", home, "More", more, "the Desk", desk, "My kingdom", kingdom).entrySet()) {
+                for (String label : page.getValue()) {
+                    String before = seen.put(label, page.getKey());
+                    helper.assertTrue(before == null || before.equals(page.getKey()), label + " is on both " + before + " and " + page.getKey());
+                }
+            }
             helper.succeed();
         }
     }

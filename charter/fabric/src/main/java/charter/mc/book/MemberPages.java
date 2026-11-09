@@ -312,7 +312,11 @@ public final class MemberPages {
         faction(player, null);
     }
 
-    /** "My faction": a read only summary, with the few things a member may start from here. */
+    /**
+     * "My kingdom": everything about the kingdom, each in one place (book audit 2026-11-08, layout C). Every member
+     * sees the page; the buttons that change something show only to those with the power. Members, Ranks, Guests,
+     * Who's in charge, War and the Chronicle live here and nowhere else, so each has one Back.
+     */
     public static void faction(ServerPlayer player, String notice) {
         if (!member(player)) return;
         CharterRuntime rt = rt();
@@ -367,19 +371,18 @@ public final class MemberPages {
         if (names.size() > MEMBERS_SHOWN) {
             buttons.add(go(player, Text.get("book.faction.all_members", "n", names.size()), p -> members(p, 0)).icon(BookIcons.FACTION));
         }
+        buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.list(p, null)).icon(BookIcons.RANKS));
+        buttons.add(go(player, GuestPages.button(player), p -> GuestPages.list(p, null)).icon(BookIcons.GUESTS));
+        buttons.add(go(player, Text.get("book.faction.in_charge"), p -> whoDecides(p, null, MemberPages::faction)).icon(BookIcons.STAND));
         if (voter) {
-            buttons.add(go(player, Text.get("book.leader.decides"), p -> whoDecides(p, null, MemberPages::faction)).icon(BookIcons.STAND));
             Office deciders = deciders(org);
             if (deciders != null && deciders.seats() > 0 && !deciders.full()
                     && rt.state.votes().stream().noneMatch(x -> x.open() && x.kind == Vote.Kind.ELECTION && deciders.id.equals(x.office))) {
                 buttons.add(go(player, Text.get("book.faction.elect"), p -> elect(p, deciders.id)).icon(BookIcons.VOTE));
             }
         }
-        if (LeaderPages.leads(player)) {
-            buttons.add(go(player, Text.get("book.button.leader"), p -> LeaderPages.desk(p, null)).icon(BookIcons.LEADER));
-        }
-        buttons.add(go(player, Text.get("book.ranks.title"), p -> RankPages.list(p, null)).icon(BookIcons.RANKS));
-        buttons.add(go(player, GuestPages.button(player), p -> GuestPages.list(p, null)).icon(BookIcons.GUESTS));
+        buttons.add(go(player, Text.get("book.button.war"), p -> WarPages.page(p, null, MemberPages::faction)).icon(BookIcons.WAR));
+        buttons.add(go(player, Text.get("book.button.chronicle"), MemberPages::chronicle).icon(BookIcons.CHRONICLE));
         BookDialogs.show(player, BookDialogs.list(v.orgName(), lines(notice, body), buttons,
                 BookDialogs.back(player, p -> {
                     // Back goes where the button was: Home, or More when Home had no room for it.
@@ -441,7 +444,7 @@ public final class MemberPages {
         whoDecides(player, notice, MemberPages::faction);
     }
 
-    /** Who decides, opened from {@code parent} (My faction or the Leader's Desk); Back returns there. */
+    /** Who decides ("Who's in charge" on My kingdom), opened from {@code parent}; Back returns there. */
     public static void whoDecides(ServerPlayer player, String notice, BiConsumer<ServerPlayer, String> parent) {
         if (!member(player)) return;
         Standing.View v = view(player).orElseThrow();

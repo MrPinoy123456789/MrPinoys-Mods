@@ -95,54 +95,39 @@ public final class BookBackGameTest {
     }
 
     @GameTest(maxTicks = 200)
-    public void warGoesBackWhereItWasOpened(GameTestHelper helper) {
+    public void warGoesBackToMyKingdom(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("Banner");
+            OrgId org = kit.orgOf(lord);
             Presses presses = new Presses(helper, lord);
-
-            LeaderPages.desk(lord, null);
-            presses.press(Text.get("book.war.title"));
+            MemberPages.faction(lord, null);
+            presses.press(Text.get("book.button.war"));
             presses.press(Text.get("book.war.how"));
             presses.back();
             presses.on(Text.get("book.war.title"), null, "Back from How war works");
             presses.back();
-            presses.on(Text.get("book.leader.title"), null, "War opened from the Desk");
-
-            MorePages.page(lord, null);
-            presses.press(Text.get("book.button.war"));
-            presses.press(Text.get("book.war.how"));
-            presses.back();
-            presses.back();
-            presses.on(Text.get("book.more.title"), null, "War opened from More");
+            presses.on(orgName(kit, org), Text.get("book.button.war"), "War opened from My kingdom");
             helper.succeed();
         }
     }
 
     @GameTest(maxTicks = 200)
-    public void ranksGoBackToTheDeskOrToTheList(GameTestHelper helper) {
+    public void ranksGoBackToMyKingdom(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("Ladder");
             OrgId org = kit.orgOf(lord);
             member(kit, org);
             Presses presses = new Presses(helper, lord);
-
-            LeaderPages.desk(lord, null);
+            MemberPages.faction(lord, null);
             presses.press(Text.get("book.ranks.title"));
             presses.press(Text.get("book.ranks.give"));
             presses.back();
             presses.on(Text.get("book.ranks.title"), Text.get("book.ranks.give"), "Back from Give a rank");
+            presses.press(Text.get("book.ranks.titles"));
             presses.back();
-            presses.on(Text.get("book.leader.title"), null, "Ranks opened from the Desk");
-
-            MemberPages.faction(lord, null);
-            presses.press(Text.get("book.ranks.title"));
-            presses.press(Text.get("book.ranks.change"));
-            presses.press(Text.get("book.ranks.give"));
+            presses.on(Text.get("book.ranks.title"), Text.get("book.ranks.give"), "Back from Lords' titles");
             presses.back();
-            presses.back();
-            presses.on(Text.get("book.ranks.title"), Text.get("book.ranks.change"), "Change ranks opened from the ranks list");
-            presses.back();
-            presses.on(orgName(kit, org), null, "The ranks list opened from My kingdom");
+            presses.on(orgName(kit, org), Text.get("book.ranks.title"), "Ranks opened from My kingdom");
             helper.succeed();
         }
     }
@@ -178,22 +163,20 @@ public final class BookBackGameTest {
     }
 
     @GameTest(maxTicks = 200)
-    public void whoDecidesGoesBackToTheDeskOrMyKingdom(GameTestHelper helper) {
+    public void whosInChargeGoesBackToMyKingdom(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("Crown");
             OrgId org = kit.orgOf(lord);
             asOp(kit, "charter admin age " + lord.getUUID() + " 4");
             Presses presses = new Presses(helper, lord);
-
-            LeaderPages.desk(lord, null);
-            presses.press(Text.get("book.leader.decides"));
-            presses.back();
-            presses.on(Text.get("book.leader.title"), null, "Who decides opened from the Desk");
-
             MemberPages.faction(lord, null);
-            presses.press(Text.get("book.leader.decides"));
+            presses.press(Text.get("book.faction.in_charge"));
+            presses.on(Text.get("book.decides.title"), null, "Who's in charge");
+            presses.press(Text.get("book.decides.to_council_alone"));
             presses.back();
-            presses.on(orgName(kit, org), null, "Who decides opened from My kingdom");
+            presses.on(Text.get("book.decides.title"), null, "Back from the council size");
+            presses.back();
+            presses.on(orgName(kit, org), Text.get("book.faction.in_charge"), "Who's in charge opened from My kingdom");
             helper.succeed();
         }
     }

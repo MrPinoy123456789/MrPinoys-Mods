@@ -11,9 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * "More": the pages a player seldom needs, so Home stays short. A member's More holds War, the Chronicle, the
- * calendar, borders, the glossary and leaving; it also holds Where I stand and My faction when Home had no room for
- * them ({@link MemberPages#layout}). A newcomer's More holds the Realm Chronicle, the calendar and the glossary.
+ * "More": the pages a player seldom needs, so Home stays short. A member's More holds the calendar, borders, the
+ * glossary and leaving (War and the Chronicle live on My kingdom); it also holds Where I stand and My kingdom when
+ * Home had no room for them ({@link MemberPages#layout}). A newcomer's More holds the Realm Chronicle, the calendar and the glossary.
  * The glossary replaces every hover: a word is explained in a screen, never in a tooltip.
  */
 public final class MorePages {
@@ -35,8 +35,6 @@ public final class MorePages {
         List<BookButton> buttons = new ArrayList<>();
         if (!layout.standOnHome()) buttons.add(BookDialogs.act(player, Text.get("book.button.stand"), null, p -> StandPages.page(p, null)).icon(BookIcons.STAND));
         if (!layout.factionOnHome()) buttons.add(BookDialogs.act(player, Text.get("book.button.faction"), null, p -> MemberPages.faction(p, null)).icon(BookIcons.FACTION));
-        buttons.add(BookDialogs.act(player, Text.get("book.button.war"), null, p -> WarPages.page(p, null)).icon(BookIcons.WAR));
-        buttons.add(BookDialogs.act(player, Text.get("book.button.chronicle"), null, MemberPages::chronicle).icon(BookIcons.CHRONICLE));
         buttons.add(BookDialogs.act(player, Text.get("book.button.calendar"), null, MorePages::calendar).icon(BookIcons.CALENDAR));
         buttons.add(BookDialogs.act(player, Text.get("book.button.borders"), null, p -> {
             boolean on = charter.mc.land.Signals.toggleBorders(p.getUUID());
