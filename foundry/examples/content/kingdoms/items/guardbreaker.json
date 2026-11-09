@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:guardbreaker",
+  "display_name": "Guardbreaker",
+  "lore": [
+    "Hit: 1.5 extra damage that ignores armour.",
+    "Sneak, hold right click 0.75s and let go: Ram, a 4 block charge.",
+    "  Everything you hit takes 6 damage and slows for 2s.",
+    "  A shield it hits is useless for 6s. 12s recharge.",
+    "Craft: an iron axe, an iron block and 2 obsidian. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/guardbreaker",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "attack_damage": 9,
+  "attack_speed": 0.9,
+  "enchantable": {
+    "value": 14,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 1.5,
+          "target": "hit",
+          "ignore_hit_delay": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.mace.smash_ground",
+          "volume": 0.4,
+          "pitch": 1.6
+        }
+      ]
+    },
+    {
+      "name": "Ram",
+      "trigger": "on_use",
+      "cooldown_ticks": 240,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        },
+        {
+          "type": "on_foot",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.ravager.roar",
+          "volume": 0.6,
+          "pitch": 1.4
+        },
+        {
+          "type": "dash_strike",
+          "range": 4,
+          "amount": 6,
+          "effect": "minecraft:slowness",
+          "duration": 40,
+          "amplifier": 0,
+          "disable_shield": 120,
+          "colour": "#B9B9B9",
+          "exclude": [
+            "villagers",
+            "tamed"
+          ]
+        }
+      ],
+      "charge_ticks": 15
+    }
+  ]
+}

@@ -261,7 +261,7 @@ def war_drum():
 
 
 # The doc's suggested order: no new engine first, then the two small actions, then the rest.
-ARMS = [windbreak, trackers_sling, gutting_knife]
+ARMS = [windbreak, trackers_sling, gutting_knife, guardbreaker]
 
 COLLECTED = None
 

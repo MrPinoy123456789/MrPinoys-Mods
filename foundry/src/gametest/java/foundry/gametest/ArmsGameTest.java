@@ -151,4 +151,67 @@ public final class ArmsGameTest {
         helper.assertTrue(target.hasEffect(MobEffects.REGENERATION), "a second cut inside 8s takes nothing");
         helper.succeed();
     }
+
+    // ---- Guardbreaker ----
+
+    /** Stands in for a client: each tick the pushed player moves by its motion, walls in the way, slowed as walking. */
+    private static void moveLikeAClient(GameTestHelper helper, ServerPlayer player) {
+        helper.onEachTick(() -> {
+            var v = player.getDeltaMovement();
+            player.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(v.x, 0, v.z));
+            player.setDeltaMovement(v.x * 0.546, 0, v.z * 0.546);
+        });
+    }
+
+    /** The Ram charges 4 blocks: a raised shield in its path takes the blow and is useless for 6s; a mob takes 6. */
+    @GameTest(maxTicks = 100)
+    public void aRamBreaksARaisedShieldAndCutsWhatItPasses(GameTestHelper helper) {
+        var ram = player(helper, 1.5, 2, 0.5, "kingdoms:guardbreaker");
+        var guard = player(helper, 1.5, 2, 3.5, null);
+        // the guard faces the charge with a shield up
+        guard.snapTo(guard.getX(), guard.getY(), guard.getZ(), 180f, 0f);
+        guard.setYHeadRot(180f);
+        guard.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHIELD));
+        Mob husk = still(helper, 2.2, 2, 2.5);
+        float huskBefore = husk.getHealth();
+        moveLikeAClient(helper, ram);
+        ram.setShiftKeyDown(true);
+        var axe = item("kingdoms:guardbreaker");
+        helper.runAfterDelay(8, () -> {
+            guard.startUsingItem(InteractionHand.MAIN_HAND);
+            raisedLongAgo(guard);
+            helper.assertTrue(guard.isBlocking(), "the guard's shield is up");
+            axe.use(helper.getLevel(), ram, InteractionHand.MAIN_HAND);
+            helper.assertTrue(ram.isUsingItem(), "sneak and right click starts the Ram");
+            helper.runAfterDelay(17, () -> {
+                axe.releaseUsing(ram.getMainHandItem(), helper.getLevel(), ram, 0);
+                ram.stopUsingItem();
+                helper.assertTrue(foundry.mc.Quickdraw.dashing(ram.getUUID()), "letting go charges");
+                helper.runAfterDelay(10, () -> {
+                    helper.assertTrue(huskBefore - husk.getHealth() >= 5.9f, "the husk on the path took 6, lost "
+                            + (huskBefore - husk.getHealth()));
+                    helper.assertTrue(husk.hasEffect(MobEffects.SLOWNESS), "and is slowed");
+                    helper.assertTrue(guard.getHealth() == guard.getMaxHealth(), "the shield took the guard's blow");
+                    helper.assertTrue(!guard.isUsingItem() && guard.getCooldowns().isOnCooldown(guard.getMainHandItem()),
+                            "and is down, on a cooldown");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** A blow that is refused (a creative guard) is no block: it breaks no shield. */
+    @GameTest(maxTicks = 20)
+    public void aRefusedBlowBreaksNoShield(GameTestHelper helper) {
+        var ram = player(helper, 1.5, 2, 0.5, "kingdoms:guardbreaker");
+        var guard = player(helper, 1.5, 2, 2.5, null);
+        guard.setGameMode(GameType.CREATIVE);
+        guard.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHIELD));
+        guard.startUsingItem(InteractionHand.MAIN_HAND);
+        raisedLongAgo(guard);
+        var outcome = ShieldBreak.strike(helper.getLevel(), guard, helper.getLevel().damageSources().playerAttack(ram), 6f);
+        helper.assertValueEqual(outcome, ShieldBreak.Outcome.REFUSED, "a creative guard cannot be struck at all");
+        helper.assertFalse(guard.getCooldowns().isOnCooldown(guard.getMainHandItem()), "and the shield is untouched");
+        helper.succeed();
+    }
 }
