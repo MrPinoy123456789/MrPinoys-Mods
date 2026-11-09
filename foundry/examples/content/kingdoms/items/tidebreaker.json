@@ -8,7 +8,7 @@
     "Still counts for a second after you leave the water.",
     "A big crash slows and drags in all within 2 blocks. Merfolk are spared.",
     "Takes mace enchants: Density hits harder, Wind Burst throws you up.",
-    "Craft: trident, heart of the sea, 2 crystals, iron block. At a crafting table."
+    "Craft: trident, sea heart, heavy core, netherite, 2 shells. At a crafting table."
   ],
   "base_item": "minecraft:iron_sword",
   "model": "kingdoms:item/held/tidebreaker",

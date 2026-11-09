@@ -8,7 +8,7 @@
     "Loud: everyone within 48 blocks hears the shot.",
     "Loaded, sneak and right click: Steady Aim. You slow down,",
     "  and that shot does 13. A raised shield stops a shot.",
-    "Craft: crossbow, iron block, gold, 2 gunpowder, flint. At a crafting table."
+    "Craft: crossbow, netherite, 2 iron blocks, 2 powder, flint. At a crafting table."
   ],
   "base_item": "minecraft:breeze_rod",
   "model": "kingdoms:item/held/arquebus",

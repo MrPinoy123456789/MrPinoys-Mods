@@ -4,10 +4,10 @@
   "type": "shapeless",
   "unlock_permission": "race:goblin",
   "ingredients": [
-    "minecraft:iron_sword",
-    "minecraft:slime_ball",
+    "minecraft:diamond_sword",
+    "minecraft:slime_block",
     "minecraft:string",
-    "minecraft:gold_nugget"
+    "minecraft:gold_ingot"
   ],
   "result": "kingdoms:sticky_shiv"
 }

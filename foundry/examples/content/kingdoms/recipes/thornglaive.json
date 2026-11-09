@@ -4,11 +4,11 @@
   "type": "shapeless",
   "unlock_permission": "race:faeloria",
   "ingredients": [
-    "minecraft:diamond_sword",
+    "minecraft:netherite_sword",
     "minecraft:sweet_berries",
     "minecraft:sweet_berries",
     "minecraft:vine",
-    "minecraft:amethyst_shard"
+    "minecraft:amethyst_block"
   ],
   "result": "kingdoms:thornglaive"
 }

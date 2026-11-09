@@ -8,7 +8,7 @@
     "Strike unseen, or just after a wing dash: 4 more and two thorns.",
     "  It ends your invisibility. Once every 8s.",
     "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3.",
-    "Craft: diamond sword, 2 sweet berries, vine, amethyst. At a crafting table."
+    "Craft: netherite sword, 2 berries, vine, amethyst block. At a crafting table."
   ],
   "base_item": "minecraft:iron_sword",
   "model": "kingdoms:item/held/thornglaive",

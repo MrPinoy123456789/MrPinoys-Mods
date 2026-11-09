@@ -8,7 +8,7 @@
     "Skewer and Soar: a gliding charge hit gives a wingbeat back",
     "  and pops you up. At most once every 1.5s.",
     "They glow for 3s and drift down for 1s.",
-    "Craft: diamond spear, 2 amethyst, membrane, glow berries. At a crafting table."
+    "Craft: diamond spear, netherite, 2 membranes, amethyst. At a crafting table."
   ],
   "base_item": "minecraft:diamond_spear",
   "stack_size": 1,

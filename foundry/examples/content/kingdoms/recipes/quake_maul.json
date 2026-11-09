@@ -4,8 +4,9 @@
   "type": "shapeless",
   "unlock_permission": "race:azrak",
   "ingredients": [
+    "minecraft:heavy_core",
     "minecraft:anvil",
-    "minecraft:iron_block",
+    "minecraft:netherite_ingot",
     "minecraft:polished_deepslate",
     "minecraft:polished_deepslate",
     "minecraft:blaze_rod"

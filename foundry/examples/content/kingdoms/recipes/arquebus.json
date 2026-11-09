@@ -5,8 +5,9 @@
   "unlock_permission": "race:aurelia",
   "ingredients": [
     "minecraft:crossbow",
+    "minecraft:netherite_ingot",
     "minecraft:iron_block",
-    "minecraft:gold_ingot",
+    "minecraft:iron_block",
     "minecraft:gunpowder",
     "minecraft:gunpowder",
     "minecraft:flint"

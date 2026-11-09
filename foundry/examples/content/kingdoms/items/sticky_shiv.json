@@ -7,7 +7,7 @@
     "  Gapples, pearls, wind charges, rockets, potions, cooked food.",
     "Sneak and right click: Smoke Bomb. Players by you go blind 2s,",
     "  and you get Speed II 2s and vanish for 1s. 20s recharge.",
-    "Craft: iron sword, slime ball, string, gold nugget. Fits the 2 by 2 grid."
+    "Craft: diamond sword, slime block, string, gold ingot. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:iron_sword",
   "model": "kingdoms:item/held/sticky_shiv",

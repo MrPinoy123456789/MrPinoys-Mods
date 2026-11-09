@@ -8,7 +8,7 @@
     "Flyers over it drift down and lose a wing charge.",
     "Underground it runs 14 blocks and is back in 10s, not 14s.",
     "Takes mace enchants. Breach and Density hit harder on a Slam.",
-    "Craft: anvil, iron block, 2 polished deepslate, blaze rod. At a crafting table."
+    "Craft: heavy core, anvil, netherite, 2 deepslate, blaze. At a crafting table."
   ],
   "base_item": "minecraft:iron_sword",
   "model": "kingdoms:item/held/quake_maul",

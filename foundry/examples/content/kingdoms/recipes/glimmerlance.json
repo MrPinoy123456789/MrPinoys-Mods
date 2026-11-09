@@ -5,10 +5,10 @@
   "unlock_permission": "race:everdelle",
   "ingredients": [
     "minecraft:diamond_spear",
-    "minecraft:amethyst_shard",
-    "minecraft:amethyst_shard",
+    "minecraft:netherite_ingot",
     "minecraft:phantom_membrane",
-    "minecraft:glow_berries"
+    "minecraft:phantom_membrane",
+    "minecraft:amethyst_block"
   ],
   "result": "kingdoms:glimmerlance"
 }

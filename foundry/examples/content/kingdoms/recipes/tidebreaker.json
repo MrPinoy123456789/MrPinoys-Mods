@@ -6,9 +6,10 @@
   "ingredients": [
     "minecraft:trident",
     "minecraft:heart_of_the_sea",
-    "minecraft:prismarine_crystals",
-    "minecraft:prismarine_crystals",
-    "minecraft:iron_block"
+    "minecraft:heavy_core",
+    "minecraft:netherite_ingot",
+    "minecraft:nautilus_shell",
+    "minecraft:nautilus_shell"
   ],
   "result": "kingdoms:tidebreaker"
 }

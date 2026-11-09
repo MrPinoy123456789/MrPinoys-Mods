@@ -263,9 +263,9 @@ def tidebreaker():
         ],
         # a trident (drowned only) and a heart of the sea (one per treasure map) make it a sea prize, the crystals come
         # from monuments, and the iron block is the head's weight; a heavy core is too rare to ask of every Merfolk
-        recipe=(["minecraft:trident", "minecraft:heart_of_the_sea", "minecraft:prismarine_crystals",
-                 "minecraft:prismarine_crystals", "minecraft:iron_block"],
-                "trident, heart of the sea, 2 crystals, iron block"),
+        recipe=(["minecraft:trident", "minecraft:heart_of_the_sea", "minecraft:heavy_core", "minecraft:netherite_ingot",
+                 "minecraft:nautilus_shell", "minecraft:nautilus_shell"],
+                "trident, sea heart, heavy core, netherite, 2 shells"),
     )
 
 
@@ -294,9 +294,9 @@ def glimmerlance():
              "actions": [shape("burst", 6, 0.4, particle="minecraft:end_rod"), shape("burst", 6, 0.6, colour=dust, size=0.8)]},
         ],
         # a diamond spear is the body, amethyst and glow berries the shine, and a membrane is what any flyer pays
-        recipe=(["minecraft:diamond_spear", "minecraft:amethyst_shard", "minecraft:amethyst_shard",
-                 "minecraft:phantom_membrane", "minecraft:glow_berries"],
-                "diamond spear, 2 amethyst, membrane, glow berries"),
+        recipe=(["minecraft:diamond_spear", "minecraft:netherite_ingot", "minecraft:phantom_membrane",
+                 "minecraft:phantom_membrane", "minecraft:amethyst_block"],
+                "diamond spear, netherite, 2 membranes, amethyst"),
     )
 
 
@@ -356,9 +356,9 @@ def arquebus():
         ],
         # a crossbow for the stock, an iron block for the barrel, gold for the Aurelian fittings, the powder, and a
         # flint for the lock
-        recipe=(["minecraft:crossbow", "minecraft:iron_block", "minecraft:gold_ingot", "minecraft:gunpowder",
-                 "minecraft:gunpowder", "minecraft:flint"],
-                "crossbow, iron block, gold, 2 gunpowder, flint"),
+        recipe=(["minecraft:crossbow", "minecraft:netherite_ingot", "minecraft:iron_block", "minecraft:iron_block",
+                 "minecraft:gunpowder", "minecraft:gunpowder", "minecraft:flint"],
+                "crossbow, netherite, 2 iron blocks, 2 powder, flint"),
     )
 
 
@@ -384,9 +384,9 @@ def quake_maul():
                          shape("ring", 24, 1.5, colour=stone, size=1.4)]},
         ],
         # an anvil is the head and an iron block its weight, deepslate the Dwarves' own stone, a blaze rod the haft
-        recipe=(["minecraft:anvil", "minecraft:iron_block", "minecraft:polished_deepslate", "minecraft:polished_deepslate",
-                 "minecraft:blaze_rod"],
-                "anvil, iron block, 2 polished deepslate, blaze rod"),
+        recipe=(["minecraft:heavy_core", "minecraft:anvil", "minecraft:netherite_ingot", "minecraft:polished_deepslate",
+                 "minecraft:polished_deepslate", "minecraft:blaze_rod"],
+                "heavy core, anvil, netherite, 2 deepslate, blaze"),
     )
 
 
@@ -426,9 +426,9 @@ def thornglaive():
                          shape("ring", 20, 1.0, colour=green)]},
         ],
         # a diamond sword for the blade, berries and a vine for the thorns, amethyst for the Fae's shine
-        recipe=(["minecraft:diamond_sword", "minecraft:sweet_berries", "minecraft:sweet_berries", "minecraft:vine",
-                 "minecraft:amethyst_shard"],
-                "diamond sword, 2 sweet berries, vine, amethyst"),
+        recipe=(["minecraft:netherite_sword", "minecraft:sweet_berries", "minecraft:sweet_berries", "minecraft:vine",
+                 "minecraft:amethyst_block"],
+                "netherite sword, 2 berries, vine, amethyst block"),
     )
 
 
@@ -451,8 +451,8 @@ def sticky_shiv():
                          effect("minecraft:speed", 40, 1), effect("minecraft:invisibility", 20, 0)]},
         ],
         # scrap: an iron sword cut down, a slime ball for the sticky, string for the grip, a nugget for luck
-        recipe=(["minecraft:iron_sword", "minecraft:slime_ball", "minecraft:string", "minecraft:gold_nugget"],
-                "iron sword, slime ball, string, gold nugget"),
+        recipe=(["minecraft:diamond_sword", "minecraft:slime_block", "minecraft:string", "minecraft:gold_ingot"],
+                "diamond sword, slime block, string, gold ingot"),
     )
 
 
