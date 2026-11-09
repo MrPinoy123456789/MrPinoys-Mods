@@ -83,6 +83,25 @@ public final class GuestGameTest {
         return e;
     }
 
+    /** A guest who may build can break a minecart through its own damage path too, and a stranger still cannot (2026-11-09). */
+    @GameTest(maxTicks = 200)
+    public void aBuildingGuestCanBreakACart(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Carts");
+            kit.keep(lord);
+            OrgId k = kingdom(kit, lord);
+            ServerPlayer stranger = kit.outsider();
+            ServerPlayer friend = kit.outsider();
+            guest(helper, kit, k, friend, Guests.FRIEND, 0);
+            var cart = spawn(kit, EntityTypes.MINECART, kit.pos(4, -4));
+            helper.assertFalse(cart.hurtServer(kit.level, kit.level.damageSources().playerAttack(stranger), 1f),
+                    "a stranger cannot hurt a kingdom's cart");
+            helper.assertTrue(cart.hurtServer(kit.level, kit.level.damageSources().playerAttack(friend), 1f),
+                    "a Friend guest can");
+            helper.succeed();
+        }
+    }
+
     @GameTest(maxTicks = 200)
     public void eachRoleGetsExactlyItsRights(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
