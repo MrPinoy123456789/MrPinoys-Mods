@@ -695,7 +695,7 @@
         }
       }
     ],
-    "minecraft:diamond_spear": [
+    "minecraft:netherite_spear": [
       {
         "type": "definition",
         "model": "kingdoms:glimmerlance",
