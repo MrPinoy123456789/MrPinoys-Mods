@@ -238,6 +238,10 @@ The cuts, so nothing griefs:
   rod). This includes an operator's `/summon lightning_bolt`.
 - An ownerless small fireball summoned by a command burns what it hits and places no fire (Trailblazer).
 - Incendium's burning arrows go out when they hit a block (no TNT, campfire or candle lit).
+- The Greatsword of Sacrifice's health price cannot be dodged by swapping items mid swing (2026-11-09). A hit in the
+  same tick as a swap still uses its damage, since attack attributes refresh once a tick, but Incendium checks the
+  item in hand and skipped the drain. Foundry (`foundry.mc.GreatswordSwap`) runs Incendium's own drain for such a
+  hit when it lands, under Incendium's shared weapon cooldown; a hit with the Greatsword in hand is left to Incendium.
 - A data command never charges a creeper.
 - Unstable Powder's glow skips players (it lit every player within 80 blocks).
 - Restless Nature grows no tree within 8 blocks of kingdom land.

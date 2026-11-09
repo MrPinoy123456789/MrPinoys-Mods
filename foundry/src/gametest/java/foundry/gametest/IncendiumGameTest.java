@@ -113,4 +113,42 @@ public final class IncendiumGameTest {
             helper.succeed();
         });
     }
+    /**
+     * A swing made in the same tick as a swap off the Greatsword of Sacrifice still deals its damage, so it still costs
+     * the wielder (2026-11-09): Foundry runs Incendium's drain for it. A hit with the Greatsword really in hand is left to
+     * Incendium, so Foundry never charges it twice.
+     */
+    @GameTest(maxTicks = 40)
+    public void aGreatswordSwapStillPaysThePrice(GameTestHelper helper) {
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        var at = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
+        player.snapTo(at.x, at.y, at.z, 0f, 0f);
+        var first = still(helper, EntityTypes.ZOMBIE, 2.5, 1.5);
+        var second = still(helper, EntityTypes.ZOMBIE, 1.5, 2.5);
+        var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD);
+        var tag = new net.minecraft.nbt.CompoundTag();
+        var inc = new net.minecraft.nbt.CompoundTag();
+        inc.putString("item", "greatsword_of_sacrifice");
+        tag.put("incendium", inc);
+        sword.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        var last = ((foundry.mixin.LastEquipment) player).foundry$lastEquipment();
+        helper.runAfterDelay(5, () -> {
+            // the Greatsword's attributes are in force, but a stick is in hand: the swap trick
+            last.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.copy());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
+            player.attack(first);
+            helper.assertTrue(player.entityTags().contains("foundry_test_sacrificed"), "a swap off the Greatsword dodged its price");
+            player.removeTag("foundry_test_sacrificed");
+            // really holding it: Incendium's own advancement pays, so Foundry stays out
+            last.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.copy());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.copy());
+            player.attack(second);
+            helper.assertFalse(player.entityTags().contains("foundry_test_sacrificed"), "Foundry charged a real Greatsword hit too");
+            first.discard();
+            second.discard();
+            helper.succeed();
+        });
+    }
 }
