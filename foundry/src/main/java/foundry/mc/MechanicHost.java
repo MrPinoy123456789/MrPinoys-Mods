@@ -89,6 +89,8 @@ public final class MechanicHost implements MechanicRunner.Host {
     private boolean meleeHit;
     /** A consume_item found nothing to take: the rest of this mechanic's actions are skipped. */
     private boolean halted;
+    /** The mark names that bloomed in this run (the bloomed condition). */
+    private final java.util.Set<String> bloomed = new java.util.HashSet<>();
 
     private MechanicHost(ServerPlayer player, LivingEntity hit, String contentId) {
         this.player = player;
@@ -253,7 +255,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                     condition.intParam("count", 1)) == Boolean.parseBoolean(condition.param("value", "true"));
             case "flag" -> ArmsRuntime.flag(player, contentId, condition.param("flag", ""))
                     == Boolean.parseBoolean(condition.param("value", "true"));
-            case "bloomed" -> ArmsRuntime.bloomed(player, hit, condition.param("name", "thorn"))
+            case "bloomed" -> bloomed.contains(condition.param("name", "thorn"))
                     == Boolean.parseBoolean(condition.param("value", "true"));
             case "hidden" -> (player.isInvisible() || player.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)
                     || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20)))
@@ -479,7 +481,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                     Boolean.parseBoolean(action.param("value", "true")));
             case "shockwave" -> shockwave(level, action);
             case "mark" -> {
-                if (hit != null && hurt.contains(hit)) ArmsRuntime.mark(player, hit, action);
+                if (hit != null && hurt.contains(hit) && ArmsRuntime.mark(player, hit, action)) bloomed.add(action.param("name", "thorn"));
             }
             case "reveal" -> {
                 player.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);

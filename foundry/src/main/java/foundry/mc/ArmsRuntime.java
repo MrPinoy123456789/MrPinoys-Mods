@@ -83,7 +83,7 @@ public final class ArmsRuntime {
 
     // ---- thorn marks ----
 
-    private record Marks(int count, long expires, long bloomReady, long bloomedAt) {}
+    private record Marks(int count, long expires, long bloomReady) {}
     private static final Map<String, Marks> MARKS = new HashMap<>();
 
     private static String markKey(ServerPlayer p, LivingEntity target, String name) {
@@ -101,9 +101,9 @@ public final class ArmsRuntime {
         int at = action.intParam("bloom_at", 3);
         boolean bloom = count >= at && now >= ready;
         if (bloom) {
-            MARKS.put(key, new Marks(0, now, now + action.intParam("bloom_cooldown", 120), now));
+            MARKS.put(key, new Marks(0, now, now + action.intParam("bloom_cooldown", 120)));
         } else {
-            MARKS.put(key, new Marks(Math.min(count, at), now + action.intParam("ticks", 120), ready, m == null ? Long.MIN_VALUE : m.bloomedAt()));
+            MARKS.put(key, new Marks(Math.min(count, at), now + action.intParam("ticks", 120), ready));
         }
         if (p.level() instanceof ServerLevel level) {
             int colour = Integer.parseInt(action.param("colour", "#3E8E3A").substring(1), 16);
@@ -113,13 +113,6 @@ public final class ArmsRuntime {
         }
         if (MARKS.size() > 4096) MARKS.entrySet().removeIf(e -> e.getValue().expires() < now && e.getValue().bloomReady() < now);
         return bloom;
-    }
-
-    /** True when the named marks on target bloomed this tick. */
-    static boolean bloomed(ServerPlayer p, LivingEntity target, String name) {
-        if (target == null) return false;
-        Marks m = MARKS.get(markKey(p, target, name));
-        return m != null && m.bloomedAt() == p.level().getServer().getTickCount();
     }
 
     /** Marks of this name the player has on the target now (for tests). */

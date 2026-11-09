@@ -56,8 +56,8 @@ public final class RaceArmsGameTest {
         return m;
     }
 
-    /** A full swing: the attack strength meter is topped up, as after a real wait. */
-    static void ready(ServerPlayer p) {
+    /** A full swing: the attack strength meter is topped up and what it wears and holds counts, as after a real tick. */
+    static void ready(LivingEntity p) {
         try {
             var f = LivingEntity.class.getDeclaredField("attackStrengthTicker");
             f.setAccessible(true);
@@ -239,6 +239,7 @@ public final class RaceArmsGameTest {
         for (Mob z : java.util.List.of(a, b)) {
             z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
             z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            ready(z);
         }
         float ha = a.getHealth(), hb = b.getHealth();
         ready(plain);
@@ -451,6 +452,7 @@ public final class RaceArmsGameTest {
         foundry.mc.RaceTraitsRuntime.assign(flyer, foundry.core.RaceTraits.defaults().of("race:everdelle"));
         int most = foundry.core.RaceTraits.defaults().of("race:everdelle").flight().beats();
         helper.runAfterDelay(10, () -> {
+            for (Mob m : java.util.List.of(inLine, hopper, aside)) m.setOnGround(true);
             p.snapTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
             flyer.snapTo(flyer.getX(), helper.absoluteVec(new Vec3(0, 6, 0)).y, flyer.getZ(), 0f, 0f);
             flyer.setOnGround(false);
@@ -468,18 +470,21 @@ public final class RaceArmsGameTest {
     }
 
     /** Underground (no sky over the wielder) the Slam is back in 10s; in the open it takes 14. */
-    @GameTest(maxTicks = 240)
+    @GameTest(maxTicks = 260)
     public void underGroundTheSlamIsBackSooner(GameTestHelper helper) {
         floor(helper);
         var deep = dwarf(helper, 1.5, 1.5);
         var open = dwarf(helper, 6.5, 1.5);
         for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) helper.setBlock(new net.minecraft.core.BlockPos(x, 5, z),
                 net.minecraft.world.level.block.Blocks.STONE);
-        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", deep) && foundry.mc.MechanicHost.fireNamed("Slam", open), "both slam");
-        helper.runAfterDelay(205, () -> {
-            helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", deep), "the deep one is back after 10s");
-            helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Slam", open), "the open one is not");
-            helper.succeed();
+        // the sky test reads light, which catches up with the ceiling a few ticks later
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", deep) && foundry.mc.MechanicHost.fireNamed("Slam", open), "both slam");
+            helper.runAfterDelay(205, () -> {
+                helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", deep), "the deep one is back after 10s");
+                helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Slam", open), "the open one is not");
+                helper.succeed();
+            });
         });
     }
 
@@ -499,8 +504,11 @@ public final class RaceArmsGameTest {
         for (Mob z : java.util.List.of(a, b)) {
             z.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
             z.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            ready(z);
         }
         helper.runAfterDelay(10, () -> {
+            // a NoAI mob does not move, so it never lands by itself: stood on the floor
+            for (Mob m : java.util.List.of(a, b, g)) m.setOnGround(true);
             float ha = a.getHealth(), hb = b.getHealth(), hg = g.getHealth();
             dense.setDeltaMovement(Vec3.ZERO);
             for (var d : java.util.List.of(plain, breach, dense)) {
