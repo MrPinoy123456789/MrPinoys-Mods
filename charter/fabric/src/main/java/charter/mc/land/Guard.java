@@ -47,6 +47,11 @@ public final class Guard {
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> mayBreak(level, player, pos));
         AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
             if (!(player instanceof ServerPlayer) || !CharterServer.running()) return InteractionResult.PASS;
+            // An outpost's flag: someone who may not break it is stopped at the first hit, not after the whole dig.
+            var flag = charter.mc.season.SeasonWorld.flagAt(CharterServer.runtime(), level, pos);
+            if (flag != null) {
+                return charter.mc.season.SeasonWorld.refuseDig((ServerPlayer) player, flag) ? InteractionResult.FAIL : InteractionResult.PASS;
+            }
             // The nexus and a finished banner have their own refusal in the break event.
             if (Protection.fixtureAt(level, pos) != null) return InteractionResult.PASS;
             if (charter.mc.raid.RaidWorld.mayBreak(player, level, pos)) return InteractionResult.PASS;

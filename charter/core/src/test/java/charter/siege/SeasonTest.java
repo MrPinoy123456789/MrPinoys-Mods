@@ -63,6 +63,7 @@ public final class SeasonTest {
         theHoldersNodeFollowsTheFlag();
         breakingTheFlagTakesIt();
         aSpotKeepsTheOperatorsBlock();
+        theCountKeepsTheHolder();
     }
 
     /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
@@ -79,6 +80,8 @@ public final class SeasonTest {
             k.seasonEnabled = true;
             k.seasonOutposts = outposts;
             k.seasonWaveHours = 4;
+            // These tests play the first build's daily reshuffle; theCountKeepsTheHolder plays the default.
+            k.seasonDailyNeutral = true;
             book.inputs = (SeasonInputs) (s, side) -> present.getOrDefault(s.spot, Map.of()).getOrDefault(side, Set.of());
             book.rewards = new SeasonRewards() {
                 @Override
@@ -569,6 +572,36 @@ public final class SeasonTest {
         eq("break: the stake came back", before + 640, s.wallet(ZED));
         s.w.f.knobs.outpostCaptureByBreak = false;
         eq("break: off with the ring rule", SeasonReasons.NO_BREAK, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, KRIS).refused());
+    }
+
+    /**
+     * seasonDailyNeutral false (the default): the count scores and pays the day, and the outpost stays where it stands
+     * with its holder, so the holder's node never drops. True: the first build's neutral reshuffle.
+     */
+    private static void theCountKeepsTheHolder() {
+        Stage s = new Stage();
+        s.w.f.knobs.seasonDailyNeutral = false;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        int day = s.book.day;
+        var counted = s.pass(s.book.nextCountAt - s.now);
+        check("count: the day was counted", any(counted, SeasonEvents.DayCounted.class) && s.book.day == day + 1);
+        check("count: the same outpost still stands", s.book.standing.size() == 1 && s.book.standing.getFirst() == o);
+        eq("count: still the holder's", s.w.ashfall, o.holder);
+        check("count: no reshuffle", !any(counted, SeasonEvents.Reshuffled.class));
+        check("count: the day's points went to the holder", s.book.entry(s.w.ashfall).points > 0);
+        check("count: today starts again", s.book.today.getOrDefault(s.w.ashfall, new SeasonBook.Day()).heldMillis < Durations.minutes(2));
+        eq("count: the node never dropped", s.w.ashfall, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        eq("count: a refusal changes nothing", SeasonReasons.OWN_FLAG,
+                Seasons.breakRefusal(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, GIL));
+        eq("count: still the holder's after asking", s.w.ashfall, o.holder);
+        s.w.f.knobs.seasonDailyNeutral = true;
+        s.pass(s.book.nextCountAt - s.now);
+        check("count: with the knob on the outpost goes neutral", s.book.standing.size() == 1 && s.book.standing.getFirst().holder == null);
     }
 
     /** A spot remembers the block the operator stood on, inside its chunk only. */

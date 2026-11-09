@@ -512,6 +512,23 @@ public final class SeasonWorld {
         if (result.refused() != null) say(player, Chat.reason(result.refused()));
     }
 
+    /**
+     * The first hit of a dig on an outpost's flag: true (and the reason on the action bar) when this player may not break
+     * it now, their own flag, a shut gate or no side. The break itself is judged again by {@link #breakFlag}.
+     */
+    public static boolean refuseDig(ServerPlayer player, SeasonBook.Standing s) {
+        Reason refused = digRefusal(rt(), player, s);
+        if (refused == null) return false;
+        say(player, Chat.reason(refused));
+        return true;
+    }
+
+    /** Why this player may not break this flag now, or null. Asks the rules only; changes nothing. */
+    public static Reason digRefusal(CharterRuntime rt, ServerPlayer player, SeasonBook.Standing s) {
+        PlayerId id = new PlayerId(player.getUUID());
+        return Seasons.breakRefusal(rt.state, rt.knobs, rt.clock.now(), s, Seasons.sideOf(rt.state, id), id);
+    }
+
     /** Neutral and awake: pillagers and vindicators, only with a player near, at most eight. Held: none. */
     private static void garrison(ServerLevel level, SeasonBook.Standing s) {
         boolean fresh = !GARRISON.containsKey(s.spot);

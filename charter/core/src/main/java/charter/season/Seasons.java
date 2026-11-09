@@ -493,22 +493,34 @@ public final class Seasons {
      * inside before it opened. Taken at once: the outpost is the breakers', with the same pay as a finished turn.
      */
     public static CapResult breakFlag(CharterState state, Knobs knobs, long now, SeasonBook.Standing s, OrgId side, PlayerId breaker) {
-        SeasonBook book = state.season;
-        if (!book.running) return CapResult.no(SeasonReasons.SHUT);
-        if (!knobs.outpostCaptureByBreak) return CapResult.no(SeasonReasons.NO_BREAK);
-        if (side == null) return CapResult.no(SeasonReasons.NO_SIDE);
-        if (side.equals(s.holder)) return CapResult.no(SeasonReasons.OWN_FLAG);
-        if (!s.awake) return CapResult.no(SeasonReasons.ASLEEP);
+        Reason refused = breakRefusal(state, knobs, now, s, side, breaker);
+        if (refused != null) return CapResult.no(refused);
         long assault = 0;
         if (s.holder != null) {
-            SeasonBook.Assault a = book.assaultOn(s.spot).orElse(null);
-            if (a == null || !a.attacker.equals(side) || !a.opened || now >= a.closesAt) return CapResult.no(SeasonReasons.GATE_SHUT);
-            if (a.early.contains(breaker)) return CapResult.no(SeasonReasons.EARLY);
+            SeasonBook.Assault a = state.season.assaultOn(s.spot).orElseThrow();
             a.capped = true;
             assault = a.id;
         }
         s.turn = turn(side, s.holder, now, assault);
         return new CapResult(null, complete(state, knobs, s, now, breaker));
+    }
+
+    /**
+     * Why this side may not break this flag now, or null when it may. Changes nothing, so the host asks it at the first
+     * hit of a dig as well as at the break.
+     */
+    public static Reason breakRefusal(CharterState state, Knobs knobs, long now, SeasonBook.Standing s, OrgId side, PlayerId breaker) {
+        SeasonBook book = state.season;
+        if (!book.running) return SeasonReasons.SHUT;
+        if (!knobs.outpostCaptureByBreak) return SeasonReasons.NO_BREAK;
+        if (side == null) return SeasonReasons.NO_SIDE;
+        if (side.equals(s.holder)) return SeasonReasons.OWN_FLAG;
+        if (!s.awake) return SeasonReasons.ASLEEP;
+        if (s.holder == null) return null;
+        SeasonBook.Assault a = book.assaultOn(s.spot).orElse(null);
+        if (a == null || !a.attacker.equals(side) || !a.opened || now >= a.closesAt) return SeasonReasons.GATE_SHUT;
+        if (a.early.contains(breaker)) return SeasonReasons.EARLY;
+        return null;
     }
 
     private static SeasonBook.Turn turn(OrgId by, OrgId from, long now, long assault) {
@@ -666,7 +678,13 @@ public final class Seasons {
             return events;
         }
         book.day++;
-        events.addAll(reshuffle(state, knobs, now, rng));
+        if (knobs.seasonDailyNeutral) {
+            events.addAll(reshuffle(state, knobs, now, rng));
+        } else {
+            // Every outpost stays where it stands, with its holder: only the day's tally starts again.
+            book.today.clear();
+            book.touched();
+        }
         return events;
     }
 

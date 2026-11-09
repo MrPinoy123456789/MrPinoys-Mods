@@ -621,6 +621,11 @@ public final class Knobs {
     /** Whether a season's start turns the kingdoms' planted outposts into spots. False keeps the pool to the operators' spots. */
     public boolean seasonConvertPlanted = true;
     /**
+     * True: the daily count puts every outpost back neutral on a fresh spot (the first build). False (the default, owner
+     * 2026-11-09): the count still scores and pays the day, but every outpost stays where it stands with its holder.
+     */
+    public boolean seasonDailyNeutral = false;
+    /**
      * A permission node Charter grants live to every member of a kingdom that holds a season outpost (sub-factions
      * included) and to its contracted mercenaries, while the flag is theirs and not turning. Empty grants nothing. A
      * permissions mod's own grant of the node still works beside it.

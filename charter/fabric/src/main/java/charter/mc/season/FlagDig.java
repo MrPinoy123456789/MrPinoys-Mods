@@ -25,7 +25,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * flag (tool, enchantments, Haste, Mining Fatigue, water, off the ground, other modifiers). The attribute is synced, so
  * the client's crack and timing match the server's. It goes when they leave the plot or the season ends.
  *
- * <p>Only the flag can be broken in a plot (it is The Wilds' land), so nothing else is slowed for players. An operator
+ * <p>A player who may not break the flag now (their own, a shut gate, no side) gets a speed of nothing instead, so
+ * their dig stops at the first hit. Only the flag can be broken in a plot (it is The Wilds' land), so nothing else is slowed for players. An operator
  * who digs there is slowed too.
  */
 public final class FlagDig {
@@ -59,8 +60,22 @@ public final class FlagDig {
         BlockState flag = flagState(player, s);
         AttributeModifier held = speed.getModifier(MODIFIER);
         double heldAmount = held == null ? 0 : held.amount();
+        // Someone who may not break the flag now digs nothing at all: the crack never starts on their screen either.
+        if (SeasonWorld.digRefusal(rt, player, s) != null) {
+            if (held == null || held.amount() != -1) {
+                speed.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            }
+            return;
+        }
         double now = player.getDestroySpeed(flag);
-        // The modifier multiplies the total, so the player's own speed is today's over (1 + ours).
+        // The modifier multiplies the total, so the player's own speed is today's over (1 + ours). From a stop (-1) there
+        // is nothing to divide: take it off and read the speed afresh.
+        if (heldAmount <= -1 + 1e-9) {
+            speed.removeModifier(MODIFIER);
+            held = null;
+            heldAmount = 0;
+            now = player.getDestroySpeed(flag);
+        }
         double own = now / (1 + heldAmount);
         if (!(own > 1e-6)) return;
         double want = DIVISOR / (20.0 * rt.knobs.seasonFlagBreakSeconds);

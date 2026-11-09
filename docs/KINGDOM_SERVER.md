@@ -374,7 +374,8 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   into spots (deposits back to the treasury) and stands the first day; `season end` pays the prizes early.
 - **A day.** `seasonOutposts` (5) stand at once on a 3 by 3 chunk plot owned by the NPC faction The Wilds, so nobody
   builds there. At 21:00 UTC (`seasonCountHourUtc`) the day is counted, then every outpost goes neutral on a fresh spot
-  (never yesterday's while others are free). Garrisons wake one every `seasonWaveHours` (4); the Herald warns 30 minutes
+  (never yesterday's while others are free), but only with `seasonDailyNeutral` true; false, the default since
+  2026-11-09, leaves every outpost where it stands with its holder. Garrisons wake one every `seasonWaveHours` (4); the Herald warns 30 minutes
   ahead, naming only a region.
 - **Hidden until held.** A neutral outpost is on no map and the Chronicle names only its region. A held one shows on the
   Charter map under its holder.
@@ -432,6 +433,8 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   Breaking it takes `seasonFlagBreakSeconds` (5) whatever the player holds: inside a plot, Charter sets a transient
   `block_break_speed` modifier worked out each tick from the player's own dig speed on the flag, so the client's crack
   matches. It is gone the moment they leave the plot or the season ends. An operator digging in a plot is slowed too.
+  Someone who may not break it now (their own flag, the gate shut, no side) is refused at the first hit, with the reason
+  on the action bar, and digs at no speed at all; the break is judged again when it lands.
 - **The flag touches nothing else** (`seasonFlagPadBlocks`, 0 by default): only the one block it stands on changes, and
   that block is put back when the outpost comes down. 4 brings back the first build's 9 by 9 stone pad, which cleared 7
   blocks above it and would cut into a roof or a ruin's walls. The plot is still The Wilds' land: nobody builds, breaks
@@ -449,6 +452,7 @@ flag is taken. Built on `feature/outpost-drum-test`.
 "seasonEnabled": true,
 "seasonOutposts": 1,
 "seasonConvertPlanted": false,
+"seasonDailyNeutral": false,
 "outpostCaptureByBreak": true,
 "seasonFlagPadBlocks": 0,
 "seasonFlagBreakSeconds": 5,
@@ -460,6 +464,9 @@ flag is taken. Built on `feature/outpost-drum-test`.
 - `seasonConvertPlanted false` keeps the kingdoms' planted outposts out of the pool (and leaves them standing). With
   it true, `season start` takes them down and adds each as a spot, and the day's one outpost may land on one of them
   instead of the structure.
+- `seasonDailyNeutral false` (the default) keeps the outpost with its holder through the 21:00 UTC count: the day is
+  still scored and paid, but nothing moves and nobody loses the drum. True brings back the first build's reset, every
+  outpost neutral on a fresh spot each day.
 - The first outpost of a day wakes at once, so with one outpost there is no wait.
 - `seasonFlagBreakSeconds` is how long breaking the flag takes, the same for everyone: a fist, a sword, a netherite
   axe with Efficiency V, Haste. 5 is between cobblestone (under half a second) and obsidian (8 to 9 seconds) with a good
@@ -497,8 +504,9 @@ Drum for that kingdom until the contract ends. The drum's buff reaches the kingd
 **Players are told** when they gain or lose the drum: "Your kingdom holds the outpost: the War Drum answers you." and
 "The outpost fell: your War Drum is silent." (and a line for a mercenary, leaving a side, and the season ending).
 
-**Things to know:** the daily count at 21:00 UTC (`seasonCountHourUtc`) puts the outpost back neutral, so the holders
-lose the drum then and must take it again. Operators pass Foundry's lock anyway, so test the drum with a non-op.
+**Things to know:** the daily count at 21:00 UTC (`seasonCountHourUtc`) scores the day; with `seasonDailyNeutral`
+false the holders keep the outpost and the drum through it. Someone who may not break the flag (their own, the gate
+shut, no side) is stopped at the first hit with the reason on the action bar, and their dig never starts. Operators pass Foundry's lock anyway, so test the drum with a non-op.
 
 ## Mercenary raids (2026-11-07, off by default)
 

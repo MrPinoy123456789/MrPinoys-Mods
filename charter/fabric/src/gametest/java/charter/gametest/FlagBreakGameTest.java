@@ -58,6 +58,7 @@ public final class FlagBreakGameTest {
             boolean enabledWas = rt.knobs.seasonEnabled;
             int outpostsWas = rt.knobs.seasonOutposts;
             boolean breakWas = rt.knobs.outpostCaptureByBreak;
+            boolean dailyWas = rt.knobs.seasonDailyNeutral;
             int padWas = rt.knobs.seasonFlagPadBlocks;
             String nodeWas = rt.knobs.seasonHolderNode;
             var spotsWas = new java.util.ArrayList<>(book.spots);
@@ -65,6 +66,7 @@ public final class FlagBreakGameTest {
             rt.knobs.seasonEnabled = true;
             rt.knobs.seasonOutposts = 1;
             rt.knobs.outpostCaptureByBreak = true;
+            rt.knobs.seasonDailyNeutral = false;
             rt.knobs.seasonFlagPadBlocks = 0;
             rt.knobs.seasonHolderNode = DRUM.toString();
             ServerPlayer lord = null;
@@ -116,6 +118,7 @@ public final class FlagBreakGameTest {
                         "Placing the flag changed the ground round it");
                 helper.assertTrue(!drum(lord) && !drum(merc), "A neutral flag gave somebody the drum");
 
+                s.awake = true;
                 // The flag takes seasonFlagBreakSeconds to break, the same with a fist and a netherite axe; only in the plot.
                 lord.teleportTo(s.flagX + 1.5, s.flagY, s.flagZ + 0.5);
                 // Two chunks east of the plot (rx..rx+2 by rz-1..rz+1), still in the kit's forced chunks.
@@ -151,6 +154,27 @@ public final class FlagBreakGameTest {
                 helper.assertTrue(!drum(stranger), "A stranger can beat the drum");
                 helper.assertTrue(!drum(rival), "A rival can beat the drum");
                 helper.assertTrue(HolderNode.holds(rt, id(lord)), "HolderNode disagrees with the permission answer");
+
+                // Refused at the first hit, not after the dig: the holder digs at no speed and is told why.
+                lord.teleportTo(s.flagX + 1.5, s.flagY, s.flagZ + 0.5);
+                charter.mc.season.FlagDig.apply(rt, lord);
+                helper.assertTrue(charter.mc.season.FlagDig.ticksToBreak(lord, s) == Integer.MAX_VALUE, "The holder can still dig at their own flag");
+                helper.assertTrue(charter.mc.season.SeasonWorld.refuseDig(lord, s), "The holder's first hit on their own flag was not refused");
+                rival.teleportTo(s.flagX - 1.5, s.flagY, s.flagZ + 0.5);
+                charter.mc.season.FlagDig.apply(rt, rival);
+                helper.assertTrue(charter.mc.season.FlagDig.ticksToBreak(rival, s) == Integer.MAX_VALUE, "A rival with the gate shut can still dig");
+
+                // The daily count (seasonDailyNeutral false): the day is scored, the holders keep the flag and the drum.
+                long countAt = rt.clock.now();
+                book.lastPassAt = countAt;
+                book.nextCountAt = countAt;
+                rt.engine.recordSystem(Seasons.pass(rt.state, rt.knobs, countAt, new Random(4)));
+                helper.assertTrue(book.standing.size() == 1 && book.standing.getFirst() == s && holders.equals(s.holder),
+                        "The daily count took the outpost from its holders");
+                helper.assertTrue(kit.level.getBlockState(flag).is(BlockTags.BANNERS), "The flag went at the count");
+                helper.assertTrue(drum(lord), "The holders lost the drum at the count");
+                SeasonWorld.tend(kit.server);
+                helper.assertTrue(kit.level.getBlockState(flag).is(BlockTags.BANNERS) && holders.equals(s.holder), "The flag went after the count");
 
                 // The holders and their mercenary never break their own; a rival with no open gate cannot either.
                 helper.assertTrue(!lord.gameMode.destroyBlock(flag) && holders.equals(s.holder), "The holders broke their own flag");
@@ -217,6 +241,7 @@ public final class FlagBreakGameTest {
                 rt.knobs.seasonEnabled = enabledWas;
                 rt.knobs.seasonOutposts = outpostsWas;
                 rt.knobs.outpostCaptureByBreak = breakWas;
+                rt.knobs.seasonDailyNeutral = dailyWas;
                 rt.knobs.seasonFlagPadBlocks = padWas;
                 rt.knobs.seasonHolderNode = nodeWas;
             }
