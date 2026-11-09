@@ -634,6 +634,26 @@ public final class Knobs {
      */
     public String seasonHolderNode = "kingdoms:war_drum";
 
+    // ---- the bounty board (docs/2026-11-08-bounty-system.md); amounts in Marks, 64 to the Sovereign ----
+    /** Off until an operator opens the board. Off stops posts, claims and the survival clock; refunds and expiry still run. */
+    public boolean bountyEnabled = false;
+    /** The largest bounty on a player, and the most one claim takes from them, as a percent of their own bank. */
+    public int bountyCapPercent = 25;
+    /** The smallest bounty: 1 Sovereign. */
+    public long bountyMinMarks = 64;
+    /** Percent of a bounty the poster pays on top as a fee. It goes to nobody. */
+    public int bountyFeePercent = 10;
+    /** Minutes the target must spend online, active and outside the spawn safe zone to survive and keep half. */
+    public int bountySurviveMinutes = 180;
+    /** Days a bounty stays up before it runs out and the poster gets it back. */
+    public int bountyWindowDays = 7;
+    /** Days after a claim before anyone may post on that player again, so nobody is bankrupted by bounty after bounty. */
+    public int bountyCooldownDays = 3;
+    /** Hours the server must have known a player before they can carry a bounty, so a newcomer is not hunted on day one. */
+    public int bountyMinKnownHours = 48;
+    /** The Hunter's Compass points at the middle of the square of this many blocks the target stands in. */
+    public int bountyCompassGridBlocks = 128;
+
     /** Dimensions of this namespace are never a teleport's start or end, even when listed: Pocket Dungeons runs must be left its own way. */
     public static final String NO_TELEPORT_NAMESPACE = "pocketdungeons:";
 
@@ -692,6 +712,11 @@ public final class Knobs {
         if (outpostHornStakeSovereigns < 0 || outpostHourlySovereigns < 0 || outpostCapValor < 0 || outpostCapValorDaily < 0) out.add("outpost amounts cannot be negative.");
         if (outpostRingBlocks < 1 || outpostBuildLockBlocks < outpostRingBlocks) out.add("outpostRingBlocks must be at least 1 and outpostBuildLockBlocks at least as big.");
         if (seasonPlacePoints == null || seasonRenown == null || seasonCoinSovereigns == null || seasonMemberValor == null) out.add("season point and prize lists cannot be null.");
+        if (bountyCapPercent < 1 || bountyCapPercent > 100) out.add("bountyCapPercent must be 1 to 100.");
+        if (bountyFeePercent < 0 || bountyFeePercent > 100) out.add("bountyFeePercent must be 0 to 100.");
+        if (bountySurviveMinutes < 1) out.add("bountySurviveMinutes must be at least 1.");
+        if (bountyWindowDays < 1) out.add("bountyWindowDays must be at least 1.");
+        if (bountyCompassGridBlocks < 1) out.add("bountyCompassGridBlocks must be at least 1.");
         return out;
     }
 

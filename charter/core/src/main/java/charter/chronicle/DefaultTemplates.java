@@ -264,6 +264,18 @@ public final class DefaultTemplates {
         t.put("GuildEvents.ContractRefunded", "On {when}, {marks#coin} of a contract went back to the treasury of {kingdom}: {why}.",
                 "{marks#coin} went back to {kingdom}: {why}.", KINGDOM);
 
+        // ---- the bounty board (BountyEvents): a price on a head is the realm's news ----
+        t.put("BountyEvents.BountyPosted", "On {when}, {poster} put {marks#coin} on the head of {target}. Hunters, sharpen something.",
+                "{marks#coin} on the head of {target}, from {poster}.", REALM);
+        t.put("BountyEvents.BountyClaimed", "On {when}, {hunter} collected on {target} and walked off {paid#coin} richer, paid out of the target's own pocket.",
+                "{hunter} claimed the bounty on {target}: {paid#coin}.", REALM);
+        t.put("BountyEvents.BountySurvived", "On {when}, {target} outlived the bounty from {poster} and pocketed {kept#coin} for the trouble.",
+                "{target} survived the bounty and kept {kept#coin}.", REALM);
+        t.put("BountyEvents.BountyExpired", "On {when}, nobody collected on {target} and the coin went home to {poster}.",
+                "The bounty on {target} ran out.", QUIET);
+        t.put("BountyEvents.BountyCancelled", "On {when}, the bounty on {target} was taken down.",
+                "The bounty on {target} was taken down.", QUIET);
+
         // ---- ranks (RankEvents) ----
         t.put("RankEvents.RankAdded", "On {when}, {org} made a new rank: {name}.",
                 "{org} has a new rank: {name}.", KINGDOM);

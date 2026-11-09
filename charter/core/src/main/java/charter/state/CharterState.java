@@ -74,6 +74,9 @@ public final class CharterState {
     /** The outpost season: spots, the outposts standing today, assaults, the day's hours and the season table. */
     public final charter.season.SeasonBook season = new charter.season.SeasonBook();
 
+    /** The bounty board: open bounties, coin owed, cooldowns and the escrow ledger. */
+    public final charter.bounty.BountyBook bounties = new charter.bounty.BountyBook();
+
     /**
      * Where every Mark moves. Never saved: the host installs a provider's port at server start, and with none the cost of
      * everything is waived ({@link charter.api.NoPayment}).

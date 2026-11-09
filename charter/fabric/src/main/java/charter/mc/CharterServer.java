@@ -107,7 +107,7 @@ public final class CharterServer {
             runtime.state.payment.flush();
             runtime.save();
         }
-        if (runtime.state.guild.takeDirty()) {
+        if (runtime.state.guild.takeDirty() | runtime.state.bounties.takeDirty()) {
             runtime.state.payment.flush();
             runtime.save();
         }

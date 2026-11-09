@@ -53,6 +53,7 @@ final class StoreTest {
         aSaveFromBeforeProtectedKeepsLoads();
         theOldItemTreasuryStaysStoredButUnread();
         theGuildRoundTripsAndOldSavesRead();
+        bountiesRoundTripAndOldSavesRead();
         guestsRoundTripAndOldSavesRead();
         theRaidsRoundTripAndOldSavesRead();
         theSeasonRoundTripsAndOldSavesRead();
@@ -540,6 +541,38 @@ final class StoreTest {
         });
         check("guild: an old save has an empty book", old.state().guild.contracts.isEmpty() && old.state().guild.nextId == 1);
         check("guild: and everyone at no Honour", old.state().player(f.bob).honour == 0 && old.state().player(f.bob).mercSince == 0);
+    }
+
+    /** Open bounties, owed coin and the cooldowns survive a save; a save from before the board reads as an empty book. */
+    static void bountiesRoundTripAndOldSavesRead() throws Exception {
+        FullState f = FullState.build();
+        var book = f.state.bounties;
+        var b = new charter.bounty.Bounty();
+        b.id = book.nextId++;
+        b.target = f.bob;
+        b.poster = f.alice;
+        b.marks = 640;
+        b.fee = 64;
+        b.postedAt = 1_000;
+        b.activeMillis = 3_600_000;
+        book.open.add(b);
+        book.owed.add(new charter.bounty.BountyBook.Owed(f.cara, 99, charter.bounty.Bounties.KIND_HUNTER));
+        book.claimedAt.put(f.cara, 55L);
+        book.posted = 640;
+        book.fees = 64;
+        book.taken = 99;
+
+        Path dir = Files.createTempDirectory("charter-bounty");
+        store(dir).save(f.state, f.clock.now());
+        CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
+        check("bounty: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        var again = back.bounties.on(f.bob).orElseThrow();
+        check("bounty: escrow and the clock read back", again.marks == 640 && again.activeMillis == 3_600_000 && again.poster.equals(f.alice));
+        check("bounty: owed coin reads back", back.bounties.owed.size() == 1 && back.bounties.owed.get(0).marks == 99);
+        check("bounty: the ledger still balances", charter.bounty.Bounties.balanced(back.bounties));
+
+        CharterStore.Loaded old = edited(f, root -> root.remove("bounties"));
+        check("bounty: an old save has an empty book", old.state().bounties.open.isEmpty() && old.state().bounties.nextId == 1);
     }
 
     static void guestsRoundTripAndOldSavesRead() throws Exception {
