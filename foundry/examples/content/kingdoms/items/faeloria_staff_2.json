@@ -6,7 +6,7 @@
     "Left click: Thorn Bolt, 5 damage and 4s of poison.",
     "Right click: hold for a second, then let go (on Bedrock: tap once and keep it in hand). Bramble Burst bursts where it lands. 11s recharge.",
     "  Every enemy within 3 blocks takes 7 damage, is poisoned and rooted for 2.5s. The Fae are spared.",
-    "Sneak and right click: Glamour, invisible and swift for 10s. 55s recharge.",
+    "Sneak and right click: Glamour, invisible (armour too) and swift for 10s. 55s recharge.",
     "Upgrade: 2 echo shards and an eye of ender, crafted with this."
   ],
   "base_item": "minecraft:blaze_rod",
@@ -221,6 +221,10 @@
           "effect": "minecraft:invisibility",
           "duration": 200,
           "amplifier": 0
+        },
+        {
+          "type": "hide_armour",
+          "duration": 200
         },
         {
           "type": "apply_effect",

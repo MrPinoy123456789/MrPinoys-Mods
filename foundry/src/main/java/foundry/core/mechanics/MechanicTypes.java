@@ -97,6 +97,8 @@ public final class MechanicTypes {
                 Param.integer("ignite_seconds", false, 0, 10), Param.decimal("ignite_chance", false, 0, 1),
                 Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude());
         action("give_item", Param.id("item"), Param.integer("count", false, 1, 99), Param.target());
+        // Everyone else sees the caster with no armour for this many ticks, or until they are no longer invisible
+        action("hide_armour", Param.integer("duration", true, 1, 1200));
         // physical: a player's attack, which armour counts (without it a step is magic, which armour ignores); struck targets only
         action("damage", Param.decimal("amount", true, 0.5, 100), Param.target(), Param.bool("ignore_hit_delay"), Param.bool("physical"),
                 Param.decimal("radius", false, 0.5, 8), Param.optId("require_permission"), Param.optId("exclude_permission"),

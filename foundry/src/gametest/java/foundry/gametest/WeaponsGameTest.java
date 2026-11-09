@@ -509,6 +509,7 @@ public final class WeaponsGameTest {
         item("kingdoms:faeloria_staff_1").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(!player.isUsingItem(), "sneaking starts no hold");
         helper.assertTrue(player.hasEffect(MobEffects.INVISIBILITY), "Glamour makes the caster invisible at once");
+        helper.assertTrue(foundry.mc.ArmourCloak.hidden(player), "and hides their armour from everyone else");
         helper.succeed();
     }
 

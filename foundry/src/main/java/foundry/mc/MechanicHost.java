@@ -376,6 +376,7 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "parry" -> {
                 if (current != null) Parry.open(player, contentId, index, current.cooldownTicks(), action);
             }
+            case "hide_armour" -> ArmourCloak.hide(player, action.intParam("duration", 160));
             case "give_item" -> {
                 if (target instanceof Player p) {
                     var item = BuiltInRegistries.ITEM.getValue(Identifier.parse(action.param("item", "")));
