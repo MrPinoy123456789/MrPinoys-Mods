@@ -787,6 +787,37 @@ public final class WornGameTest {
         });
     }
 
+    /**
+     * Wing height is no smash for the Fairies either (2026-11-09): after a leap, a mace blow from above where the wings
+     * lifted them gets no smash, and once they have landed the same fall smashes as usual.
+     */
+    @GameTest(maxTicks = 60)
+    public void aFairysWingHeightGivesTheMaceNoSmash(GameTestHelper helper) {
+        ServerPlayer fairy = player(helper, "race:everdelle");
+        var first = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 4, 2, 2);
+        var second = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 2, 2, 4);
+        helper.runAfterDelay(25, () -> {
+            var f = foundry.mc.RaceTraitsRuntime.of(fairy.getUUID()).flight();
+            helper.assertTrue(f != null, "The Fairy has no flight");
+            foundry.mc.FairyFlight.leap(fairy, f);
+            fairy.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.MACE));
+            fairy.fallDistance = 10;
+            float before = first.getHealth();
+            fairy.attack(first);
+            float climbed = before - first.getHealth();
+            helper.assertTrue(fairy.fallDistance < 1.5, "The leap still counted for the smash: fall " + fairy.fallDistance);
+            foundry.mc.FairyFlight.landed(fairy);
+            fairy.fallDistance = 10;
+            before = second.getHealth();
+            fairy.attack(second);
+            float dropped = before - second.getHealth();
+            helper.assertTrue(dropped > climbed + 3, "A plain fall should smash harder than wing height: " + dropped + " against " + climbed);
+            first.discard();
+            second.discard();
+            helper.succeed();
+        });
+    }
+
     /** Only a race with a double jump gets one. */
     @GameTest(maxTicks = 40)
     public void onlyTheFaeDoubleJump(GameTestHelper helper) {

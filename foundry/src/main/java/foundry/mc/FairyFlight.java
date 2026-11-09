@@ -27,6 +27,11 @@ public final class FairyFlight {
     private static final Map<UUID, WingFlight> STATE = new HashMap<>();
     /** Players who leapt and should start gliding at the top of the leap. */
     private static final Set<UUID> RISING = new HashSet<>();
+    /**
+     * The lowest height a leap or a wingbeat lifted each Fairy from this time in the air (owner, 2026-11-09). Wing height
+     * is no mace smash: only the drop below it counts, as for the Fae ({@link DoubleJump#creditFall}).
+     */
+    private static final Map<UUID, Double> CLIMB_FROM = new HashMap<>();
 
     private FairyFlight() {}
 
@@ -41,6 +46,8 @@ public final class FairyFlight {
             WingFlight state = STATE.computeIfAbsent(player.getUUID(), id -> new WingFlight());
             var input = player.getLastClientInput();
             boolean onGround = player.onGround() && !player.isInWater();
+            // a leap leaves the ground a tick or two after it is sent, so the climb it starts is kept until it rises
+            if ((onGround || player.isInWater()) && !RISING.contains(player.getUUID())) landed(player);
             switch (state.tick(input.jump(), input.shift(), onGround, player.isFallFlying(), now, f)) {
                 case LEAP -> leap(player, f);
                 case BEAT -> beat(player, f, state.charges());
@@ -59,6 +66,7 @@ public final class FairyFlight {
     /** Springs a Fairy up from the ground; they start gliding at the top. Public so a test can drive it. */
     public static void leap(ServerPlayer player, RaceTraits.Flight f) {
         Hints.learn(player, foundry.core.HintBook.LEAP);
+        climbedFrom(player);
         Vec3 v = player.getDeltaMovement();
         player.setDeltaMovement(v.x, f.leap(), v.z);
         player.syncVelocity = true;
@@ -73,6 +81,7 @@ public final class FairyFlight {
 
     /** Beats a gliding Fairy's wings: a lift and a push the way they look. Public so a test can drive it. */
     public static void beat(ServerPlayer player, RaceTraits.Flight f, int left) {
+        climbedFrom(player);
         Vec3 v = player.getDeltaMovement();
         Vec3 look = player.getLookAngle();
         double[] after = WingFlight.beat(v.x, v.y, v.z, look.x, look.z, f, f.maxSpeed());
@@ -87,13 +96,34 @@ public final class FairyFlight {
         player.sendSystemMessage(Component.literal("Wingbeats " + "●".repeat(left) + "○".repeat(Math.max(0, f.beats() - left))), true);
     }
 
+    private static void climbedFrom(ServerPlayer player) {
+        CLIMB_FROM.merge(player.getUUID(), player.getY(), Math::min);
+    }
+
+    /** On the ground or in water the wing climb is forgotten, so the next fall counts in full. Public so a test can drive it. */
+    public static void landed(ServerPlayer player) {
+        CLIMB_FROM.remove(player.getUUID());
+    }
+
+    /**
+     * Wing height is no smash: as a Fairy holding a mace attacks, the fall is cut to the drop below the lowest point a leap
+     * or wingbeat lifted them from this time in the air. A drop off a cliff or a wind charge still counts in full.
+     */
+    public static void creditFall(ServerPlayer player) {
+        Double from = CLIMB_FROM.get(player.getUUID());
+        if (from == null || !player.getMainHandItem().is(net.minecraft.world.item.Items.MACE)) return;
+        player.fallDistance = Math.min(player.fallDistance, Math.max(0, from - player.getY()));
+    }
+
     static void forget(UUID player) {
         STATE.remove(player);
         RISING.remove(player);
+        CLIMB_FROM.remove(player);
     }
 
     static void clear() {
         STATE.clear();
         RISING.clear();
+        CLIMB_FROM.clear();
     }
 }
