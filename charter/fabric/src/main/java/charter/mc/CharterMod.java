@@ -64,6 +64,8 @@ public final class CharterMod implements ModInitializer {
         charter.mc.terminal.Terminals.register();
         // The Mercenary Guild: contract boards, and the hook that tells the rules about a kill.
         charter.mc.guild.GuildBoards.register();
+        // The bounty board: the kill hook, the survival clock, the Hunter's Compass and /bounty.
+        charter.mc.bounty.BountyBoard.register();
         // The kingdom map for Xaero's maps, sent only to players who run the Charter Maps client mod.
         charter.mc.map.MapSync.register();
         // World hints (one action bar line the first time a mechanic applies), the Primer page and the keep lecterns.

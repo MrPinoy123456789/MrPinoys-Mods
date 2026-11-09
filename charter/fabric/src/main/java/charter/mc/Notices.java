@@ -189,6 +189,26 @@ public final class Notices {
                     "org", describe.org(e.kingdom()), "honour", e.honour()));
             case charter.guild.GuildEvents.ContractForfeited e -> tell(e.at(), Set.of(e.mercenary()), Text.get("notice.guild_forfeited",
                     "org", describe.org(e.kingdom()), "amount", charter.api.Coin.words(e.marks())));
+            // ---- the bounty board: to the target, the hunter and the poster, who may be anywhere ----
+            case charter.bounty.BountyEvents.BountyPosted e -> tell(e.at(), Set.of(e.target()), Text.get("notice.bounty_on_you",
+                    "poster", describe.player(e.poster()), "amount", charter.api.Coin.words(e.marks())));
+            case charter.bounty.BountyEvents.BountyClaimed e -> {
+                tell(e.at(), Set.of(e.target()), Text.get("notice.bounty_claimed_target",
+                        "hunter", describe.player(e.hunter()), "amount", charter.api.Coin.words(e.paid())));
+                tell(e.at(), Set.of(e.hunter()), Text.get("notice.bounty_claimed_hunter",
+                        "player", describe.player(e.target()), "amount", charter.api.Coin.words(e.paid())));
+                if (!e.poster().equals(e.hunter())) tell(e.at(), Set.of(e.poster()), Text.get("notice.bounty_claimed_poster",
+                        "hunter", describe.player(e.hunter()), "player", describe.player(e.target()), "amount", charter.api.Coin.words(e.back())));
+            }
+            case charter.bounty.BountyEvents.BountySurvived e -> {
+                tell(e.at(), Set.of(e.target()), Text.get("notice.bounty_survived_target", "amount", charter.api.Coin.words(e.kept())));
+                tell(e.at(), Set.of(e.poster()), Text.get("notice.bounty_survived_poster",
+                        "player", describe.player(e.target()), "amount", charter.api.Coin.words(e.back())));
+            }
+            case charter.bounty.BountyEvents.BountyExpired e -> tell(e.at(), Set.of(e.poster()), Text.get("notice.bounty_expired",
+                    "player", describe.player(e.target()), "amount", charter.api.Coin.words(e.back())));
+            case charter.bounty.BountyEvents.BountyCancelled e -> tell(e.at(), Set.of(e.poster()), Text.get("notice.bounty_cancelled",
+                    "player", describe.player(e.target()), "amount", charter.api.Coin.words(e.back())));
             case charter.contract.ContractEvents.Fulfilled e -> state.contracts.get(e.contract()).ifPresent(c -> {
                 if (c.basis == charter.contract.Basis.CUSTODY && c.subject.isPlayer()) {
                     tell(e.at(), Set.of(c.subject.player()), Text.get("notice.served"));

@@ -39,6 +39,7 @@ public final class Persistence {
         if (!ACTIONS.has(charter.org.actions.Found.class)) CoreTypes.register(ACTIONS, EVENTS);
         if (!ACTIONS.has(charter.contract.actions.Arrest.class)) ContractTypes.register();
         if (!ACTIONS.has(charter.guild.actions.PostContract.class)) GuildTypes.register();
+        if (!ACTIONS.has(charter.bounty.actions.PostBounty.class)) BountyTypes.register();
         charter.mc.granary.GranaryBook.register();
         charter.mc.justice.CellBook.register();
     }
