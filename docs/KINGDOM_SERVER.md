@@ -953,6 +953,15 @@ the wire format in `charter/fabric/src/main/java/charter/mapwire/`, and the mark
   `mapmarker.list_head`, `mapmarker.list_line`, `mapmarker.never`, `mapmarker.left`, `mapmarker.sync_off`,
   `mapmarker.markers_off`.
 - **On the client.** `/chartermap` prints what the client holds and whether each Xaero map is drawing.
+- **For every Xaero player, no Charter Maps needed (2026-11-09).** `charter.mc.map.XaeroBridge`:
+  - `/charter waypoint` sends you a chat line with your kingdom's keep (its Nexus) as Xaero waypoint text, which
+    Xaero's Minimap offers to add with a click. `/charter admin waypoint <label> [all]` sends a pin where the operator
+    stands, to themself or to everyone online. The text copies what Xaero's own share writes
+    (`xaero-waypoint:<name>:<initials>:<x>:<y>:<z>:<colour>:false:0:Internal-<dimension>-waypoints`); Xaero does not
+    document it, so whether its minimap offers a server line the same way as a player's share is unverified.
+  - Fair play: with `xaeroFairPlay` on (default false) a joining player is sent Xaero's own `§f§a§i§r§x§a§e§r§o`
+    code, which turns off Xaero's cave mode and entity radar. `xaeroFairPlayNetherCaves` (default false) adds the
+    codes that keep cave mode in the Nether. Formatting codes only: players without Xaero's maps see nothing.
 - Unverified until a Java client with Xaero's maps joins: the look (colours, rim, keep heart), tooltips, how fast a
   change shows, waypoints (Xaero lists third party waypoints only on the default waypoint set or with "all sets" on),
   and the cost on a large explored map. Tested here: the codec and its defences, deltas, the hidden information rule,
