@@ -224,8 +224,8 @@ public final class Seasons {
      */
     public static int guardKilled(CharterState state, Knobs knobs, SeasonBook.Standing s) {
         if (s.holder != null || garrisonLeft(knobs, s) <= 0) return -1;
+        // No touched(): that saves at once and is for coin. The world save keeps the count; a crash loses a kill or two.
         s.garrisonKilled++;
-        state.season.touched();
         return garrisonLeft(knobs, s);
     }
 
