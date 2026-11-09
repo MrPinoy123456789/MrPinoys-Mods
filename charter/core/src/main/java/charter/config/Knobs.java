@@ -252,6 +252,14 @@ public final class Knobs {
      */
     public boolean locatorBarAdminsOnly = true;
     /**
+     * Xaero's fair play (owner, 2026-11-09): on joining, every player is sent Xaero's own system message code that turns
+     * off its cave mode and entity radar, so nobody spots players through walls. Formatting codes only, so a player
+     * without Xaero's maps sees nothing. Off: nothing is sent.
+     */
+    public boolean xaeroFairPlay = false;
+    /** With {@code xaeroFairPlay} on, Xaero's cave mode still works in the Nether (its own code for that). */
+    public boolean xaeroFairPlayNetherCaves = false;
+    /**
      * A player with no kingdom and no race (neither a member nor a mercenary) may only look around: they cannot break,
      * place, use or attack anything, in the wild as well. Operators are exempt. They open the Charter book to choose.
      */

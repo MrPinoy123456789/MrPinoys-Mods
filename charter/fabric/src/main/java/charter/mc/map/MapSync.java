@@ -98,6 +98,7 @@ public final class MapSync {
             if (channels.contains(ID)) server.execute(() -> join(handler.player));
         });
         MapMarkerCommands.register();
+        XaeroBridge.register();
     }
 
     /** Replaces where messages go; returns the one before. For gametests. */
