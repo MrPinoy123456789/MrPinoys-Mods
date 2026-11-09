@@ -160,8 +160,13 @@ public final class RaidWorld {
 
     // ---- the pass ----
 
-    /** True when a raider may break this block now: inside the window, on the raided land, and not a protected kind. */
+    /**
+     * True when a raider may break this block now: {@code raidBreakBlocks} on, inside the window, on the raided land, and
+     * not a protected kind. With the knob off a raider opens containers and breaks nothing.
+     */
     public static boolean mayBreak(Player player, Level level, BlockPos pos) {
+        CharterRuntime rt = rt();
+        if (rt == null || !rt.knobs.raidBreakBlocks) return false;
         if (openRaidAt(player, level, pos) == null) return false;
         if (Protection.fixtureAt(level, pos) != null) return false;
         var state = level.getBlockState(pos);

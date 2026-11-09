@@ -523,8 +523,10 @@ Writ comes out of the raider's bank.
   (`raidNoticeMinutes` 0): the kingdom gets a boss bar and a chat alert at once (offline members find it in their mail),
   and every member with a linked Discord account gets a DM (`notifyRaids` in `discord.json`, on by default).
 - **The window.** `raidWindowMinutes` (15). The raider may open any container on the kingdom's land, the core chunk
-  included, except granary chests and camp stores. They may break any block except containers, lecterns, banners and the
-  Nexus; a broken block drops nothing, so blocks of gold cannot walk out past the caps. Nothing else is lifted: no
+  included, except granary chests and camp stores. Breaking blocks is its own switch, `raidBreakBlocks`, off by default:
+  off, the raider opens containers within the caps and breaks nothing. On, they may break any block except containers,
+  lecterns, banners and the Nexus; a broken block drops nothing, so blocks of gold cannot walk out past the caps. Nothing
+  else is lifted either way: no
   placing, no fire, no TNT, no fluids, no animals or frames. Excessive griefing is a server rule that staff enforce by
   hand.
 - **The caps,** counted as items leave a container: `raidMaxSlots` 9 stacks, `raidMaxCoinMarks` 1920 (30 Sovereigns:

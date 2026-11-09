@@ -516,6 +516,8 @@ public final class Knobs {
     public int raidNoticeMinutes = 0;
     /** Minutes the raider may take and break once the raid has started. Still on the land when it runs out, the loot is dropped. */
     public int raidWindowMinutes = 15;
+    /** True lets a raider break blocks in the window (never a container, lectern, banner or the Nexus; nothing drops). False: open containers only. */
+    public boolean raidBreakBlocks = false;
     /** Most item stacks one raid may take, counted as they leave the chest by kind and stack size (one chest row). */
     public int raidMaxSlots = 9;
     /** Most coin and gold one raid may take, in Marks: 30 Sovereigns, three ingots. Gold counts as a Mint would strike it. */

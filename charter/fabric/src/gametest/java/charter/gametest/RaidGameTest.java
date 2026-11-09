@@ -295,15 +295,27 @@ public final class RaidGameTest {
     }
 
     @GameTest(maxTicks = 200)
-    public void blocksBreakInTheWindowButNoContainerLecternOrNexus(GameTestHelper helper) {
+    public void blocksBreakInTheWindowOnlyWithRaidBreakBlocksAndNeverAContainerLecternOrNexus(GameTestHelper helper) {
+        // The one raid test that flips raidBreakBlocks; the others never break a plain block, so sharing the knob is safe.
+        boolean breakWas = charter.mc.CharterServer.runtime().knobs.raidBreakBlocks;
         try (Stage s = new Stage(helper)) {
             BlockPos stone = s.kit.pos(6, 2);
             BlockPos lectern = s.kit.pos(6, 3);
             s.kit.level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
             s.kit.level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
             ChestBlockEntity chest = s.chest(3, new ItemStack(Items.COBBLESTONE, 64));
+            s.rt.knobs.raidBreakBlocks = true;
             helper.assertTrue(!s.merc.gameMode.destroyBlock(stone), "A mercenary broke a block before any raid");
             Raid raid = s.start(helper);
+            // Off (the default): the raider still opens the chest but breaks nothing.
+            s.rt.knobs.raidBreakBlocks = false;
+            helper.assertTrue(!s.merc.gameMode.destroyBlock(stone), "The raider broke stone with raidBreakBlocks off");
+            helper.assertTrue(s.kit.level.getBlockState(stone).is(Blocks.STONE), "The stone went with raidBreakBlocks off");
+            s.use(s.merc, chest.getBlockPos());
+            helper.assertTrue(s.merc.containerMenu != s.merc.inventoryMenu, "The raider could not open the chest with raidBreakBlocks off");
+            s.merc.closeContainer();
+            // On: today's rule, any block but a container, lectern, banner or the Nexus, and nothing drops.
+            s.rt.knobs.raidBreakBlocks = true;
             s.merc.gameMode.destroyBlock(stone);
             helper.assertTrue(s.kit.level.getBlockState(stone).isAir(), "The raider could not break stone in the window");
             // A broken block drops nothing, so a block of gold cannot walk out past the coin cap.
@@ -323,6 +335,8 @@ public final class RaidGameTest {
             raid.endsAt = s.rt.clock.now() - 1;
             helper.assertTrue(!s.merc.gameMode.destroyBlock(stone), "The raider broke a block after the window");
             helper.succeed();
+        } finally {
+            charter.mc.CharterServer.runtime().knobs.raidBreakBlocks = breakWas;
         }
     }
 
