@@ -78,6 +78,21 @@ public final class Seasons {
         return root;
     }
 
+    /**
+     * The kingdom whose season outpost earns this player the holder's node ({@code seasonHolderNode}), or null. A member
+     * of a kingdom (a sub-faction's included) or a mercenary on an outpost contract, while their side holds a flag that is
+     * not turning, in a running season with the system on.
+     */
+    public static OrgId holderSide(CharterState state, Knobs knobs, PlayerId player) {
+        if (!knobs.seasonEnabled || !state.season.running) return null;
+        OrgId side = sideOf(state, player);
+        if (side == null) return null;
+        for (SeasonBook.Standing s : state.season.standing) {
+            if (side.equals(s.holder) && s.turn == null) return side;
+        }
+        return null;
+    }
+
     /** Player kingdoms that can take part: top level, not the raiders, not the server's. */
     public static List<OrgId> kingdoms(CharterState state) {
         List<OrgId> out = new ArrayList<>();
@@ -109,8 +124,16 @@ public final class Seasons {
         return Math.sqrt(dx * dx + dz * dz);
     }
 
-    /** Adds a spot to the pool, or says why not. */
+    /** Adds a spot to the pool, or says why not. Its flag stands at the chunk's middle, on the ground. */
     public static Reason addSpot(CharterState state, Knobs knobs, ChunkKey chunk, String name) {
+        return addSpot(state, knobs, chunk, name, null);
+    }
+
+    /**
+     * Adds a spot whose flag stands on the block {@code stood} ({x, y, z}, where the operator stood), or at the chunk's
+     * middle when it is null. The block must lie in that chunk.
+     */
+    public static Reason addSpot(CharterState state, Knobs knobs, ChunkKey chunk, String name, int[] stood) {
         String clean = name == null ? "" : name.strip();
         if (clean.isEmpty() || state.season.spots.stream().anyMatch(s -> s.name.equalsIgnoreCase(clean))) return SeasonReasons.SPOT_NAME;
         Reason problem = spotProblem(state, knobs, chunk, -1);
@@ -119,6 +142,12 @@ public final class Seasons {
         spot.id = state.season.nextSpotId++;
         spot.chunk = chunk;
         spot.name = clean;
+        if (stood != null && stood.length == 3 && stood[0] >> 4 == chunk.x() && stood[2] >> 4 == chunk.z()) {
+            spot.stood = true;
+            spot.x = stood[0];
+            spot.y = stood[1];
+            spot.z = stood[2];
+        }
         state.season.spots.add(spot);
         return null;
     }
@@ -167,7 +196,7 @@ public final class Seasons {
      * the spot rules join the pool. Then the first day's outposts stand. The caller checked {@link #startProblem}.
      */
     public static List<HistoryEvent> start(CharterState state, Knobs knobs, long now, Random rng) {
-        return start(state, knobs, now, rng, true);
+        return start(state, knobs, now, rng, knobs.seasonConvertPlanted);
     }
 
     /** As {@link #start}; {@code convertPlanted} false leaves the kingdoms' planted outposts alone (tests in a shared world). */
@@ -458,6 +487,30 @@ public final class Seasons {
         return new CapResult(null, events);
     }
 
+    /**
+     * A side broke the flag ({@code outpostCaptureByBreak}). A neutral flag is anyone's with a side once it is awake. A
+     * held flag never breaks for its holders, and for anyone else only as an attacker whose gate is open and who was not
+     * inside before it opened. Taken at once: the outpost is the breakers', with the same pay as a finished turn.
+     */
+    public static CapResult breakFlag(CharterState state, Knobs knobs, long now, SeasonBook.Standing s, OrgId side, PlayerId breaker) {
+        SeasonBook book = state.season;
+        if (!book.running) return CapResult.no(SeasonReasons.SHUT);
+        if (!knobs.outpostCaptureByBreak) return CapResult.no(SeasonReasons.NO_BREAK);
+        if (side == null) return CapResult.no(SeasonReasons.NO_SIDE);
+        if (side.equals(s.holder)) return CapResult.no(SeasonReasons.OWN_FLAG);
+        if (!s.awake) return CapResult.no(SeasonReasons.ASLEEP);
+        long assault = 0;
+        if (s.holder != null) {
+            SeasonBook.Assault a = book.assaultOn(s.spot).orElse(null);
+            if (a == null || !a.attacker.equals(side) || !a.opened || now >= a.closesAt) return CapResult.no(SeasonReasons.GATE_SHUT);
+            if (a.early.contains(breaker)) return CapResult.no(SeasonReasons.EARLY);
+            a.capped = true;
+            assault = a.id;
+        }
+        s.turn = turn(side, s.holder, now, assault);
+        return new CapResult(null, complete(state, knobs, s, now, breaker));
+    }
+
     private static SeasonBook.Turn turn(OrgId by, OrgId from, long now, long assault) {
         SeasonBook.Turn t = new SeasonBook.Turn();
         t.by = by;
@@ -469,6 +522,11 @@ public final class Seasons {
 
     /** The flag finished turning: the outpost is the capturers', and those of them in the plot are paid Valor. */
     private static List<HistoryEvent> complete(CharterState state, Knobs knobs, SeasonBook.Standing s, long now) {
+        return complete(state, knobs, s, now, null);
+    }
+
+    /** As {@link #complete}, with {@code capper} (who broke the flag) counted among the capturers in the plot. */
+    private static List<HistoryEvent> complete(CharterState state, Knobs knobs, SeasonBook.Standing s, long now, PlayerId capper) {
         SeasonBook book = state.season;
         SeasonBook.Turn t = s.turn;
         List<HistoryEvent> events = new ArrayList<>();
@@ -482,7 +540,9 @@ public final class Seasons {
         s.holder = t.by;
         s.holderSince = now;
         s.turn = null;
-        List<PlayerId> players = new ArrayList<>(new LinkedHashSet<>(book.inputs.inPlot(s, t.by)));
+        LinkedHashSet<PlayerId> inPlot = new LinkedHashSet<>(book.inputs.inPlot(s, t.by));
+        if (capper != null) inPlot.add(capper);
+        List<PlayerId> players = new ArrayList<>(inPlot);
         String name = nameOf(book, s.spot);
         String region = book.spot(s.spot).map(p -> region(p.chunk)).orElse("the wilds");
         events.add(new SeasonEvents.OutpostTaken(now, s.spot, name, region, t.by, t.from, List.copyOf(players), counted, crate));

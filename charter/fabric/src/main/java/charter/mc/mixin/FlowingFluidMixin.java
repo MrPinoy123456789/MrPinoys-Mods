@@ -17,7 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Mixin 6: flowing fluids. Flow has no event. Water and lava do not flow across a
  * border into protected land of another owner. In 26.2 the method is
  * {@code spreadTo} (it was {@code canSpreadTo}); it names the target block and the
- * flow direction, so the source is one step back.
+ * flow direction, so the source is one step back. Nor do they wash away one of the
+ * mod's own blocks (a Nexus, a banner, an outpost's flag) on any land.
  */
 @Mixin(FlowingFluid.class)
 public abstract class FlowingFluidMixin {
@@ -25,7 +26,8 @@ public abstract class FlowingFluidMixin {
     @Inject(method = "spreadTo", at = @At("HEAD"), cancellable = true)
     private void charter$guardFlow(LevelAccessor accessor, BlockPos target, BlockState state, Direction direction,
                                    FluidState fluid, CallbackInfo ci) {
-        if (accessor instanceof Level level && Protection.crossesIntoGuarded(level, target.relative(direction.getOpposite()), target)) {
+        if (accessor instanceof Level level && (Protection.crossesIntoGuarded(level, target.relative(direction.getOpposite()), target)
+                || Protection.fixtureAt(level, target) != null)) {
             ci.cancel();
         }
     }

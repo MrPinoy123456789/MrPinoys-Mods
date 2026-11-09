@@ -136,6 +136,12 @@ public final class Guard {
 
     private static boolean mayBreak(Level level, Player player, BlockPos pos) {
         if (!(player instanceof ServerPlayer sp) || !CharterServer.running()) return true;
+        // A season outpost's flag never breaks as a block: breaking it takes the outpost, or is refused (SeasonWorld.breakFlag).
+        var flag = charter.mc.season.SeasonWorld.flagAt(CharterServer.runtime(), level, pos);
+        if (flag != null && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            charter.mc.season.SeasonWorld.breakFlag(sp, serverLevel, pos, flag);
+            return false;
+        }
         Fixtures.Fixture fixture = Protection.fixtureAt(level, pos);
         if (fixture != null) return Placement.allowBreak(sp, level, pos, fixture);
         // A keep's lectern never breaks as a plain block: the Lord's mining lifts it as a bound item.

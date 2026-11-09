@@ -602,6 +602,25 @@ public final class Knobs {
      */
     public String seasonValorCommand = "chartercurrency earn {player} {source} {amount}";
     public String seasonRenownCommand = "chartercurrency renown add \"{kingdom}\" {amount}";
+    /**
+     * True (the default): breaking an outpost's flag takes it, and the flag stands again at once in the capturers' own
+     * banner. A held flag breaks only for an enemy whose gate is open. False: the older rule, standing in the ring round
+     * the flag for {@code outpostCapSeconds} and the turn.
+     */
+    public boolean outpostCaptureByBreak = true;
+    /**
+     * Blocks round the flag paved in stone bricks and cleared of anything to hide behind. 0 (the default) places only the
+     * banner and touches nothing else, so a flag can stand in a ruin or a village without harm. 4 was the first build's pad.
+     */
+    public int seasonFlagPadBlocks = 0;
+    /** Whether a season's start turns the kingdoms' planted outposts into spots. False keeps the pool to the operators' spots. */
+    public boolean seasonConvertPlanted = true;
+    /**
+     * A permission node Charter grants live to every member of a kingdom that holds a season outpost (sub-factions
+     * included) and to its contracted mercenaries, while the flag is theirs and not turning. Empty grants nothing. A
+     * permissions mod's own grant of the node still works beside it.
+     */
+    public String seasonHolderNode = "kingdoms:war_drum";
 
     /** Dimensions of this namespace are never a teleport's start or end, even when listed: Pocket Dungeons runs must be left its own way. */
     public static final String NO_TELEPORT_NAMESPACE = "pocketdungeons:";
@@ -646,6 +665,10 @@ public final class Knobs {
         if (raidShieldHours < 0 || raidEmptyShieldHours < 0 || raidSameTargetDays < 0 || raidPerRaiderHours < 0
                 || raidNewKeepGraceDays < 0 || raidMinMercHours < 0 || raidFormerMemberDays < 0) out.add("raid cooldowns cannot be negative.");
         if (seasonOutposts < 1) out.add("seasonOutposts must be at least 1.");
+        if (seasonFlagPadBlocks < 0 || seasonFlagPadBlocks > 8) out.add("seasonFlagPadBlocks must be 0 to 8.");
+        if (seasonHolderNode == null || !seasonHolderNode.isEmpty() && !seasonHolderNode.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
+            out.add("seasonHolderNode must be empty or a node like kingdoms:war_drum.");
+        }
         if (seasonPlotRadius < 0 || seasonPlotRadius > 4) out.add("seasonPlotRadius must be 0 to 4.");
         if (seasonDays < 1) out.add("seasonDays must be at least 1.");
         if (seasonCountHourUtc < 0 || seasonCountHourUtc > 23) out.add("seasonCountHourUtc must be 0 to 23.");

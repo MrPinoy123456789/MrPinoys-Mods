@@ -42,7 +42,8 @@ public final class Hazards {
         boolean claimsSafe = charter.mc.CharterServer.running() && !charter.mc.CharterServer.runtime().knobs.explosionsInKingdoms;
         List<BlockPos> kept = new ArrayList<>(positions.size());
         for (BlockPos pos : positions) {
-            if (Protection.fixtureAt(level, pos) != null) continue;
+            // The mod's objects, and the block under one: a banner or an outpost's flag pops off when its ground goes.
+            if (Protection.fixtureAt(level, pos) != null || Protection.fixtureAt(level, pos.above()) != null) continue;
             if (claimsSafe && Protection.claimed(level, pos)) continue;
             if (SpawnRules.sparesFromExplosion(level, pos, owner)) continue;
             if (Protection.guarded(level, pos) && !(owner != null && Protection.mayAct(owner, level, pos))) continue;
@@ -135,7 +136,7 @@ public final class Hazards {
         // The spawn's border holds the head itself too, so a piston outside cannot shove visitors standing inside.
         if (extending && SpawnRules.crossesBorder(level, piston, piston.relative(facing))) return false;
         for (BlockPos pos : touched) {
-            if (Protection.fixtureAt(level, pos) != null) return false;
+            if (Protection.fixtureAt(level, pos) != null || Protection.fixtureAt(level, pos.above()) != null) return false;
             if (Protection.crossesIntoGuarded(level, piston, pos)) return false;
         }
         return true;

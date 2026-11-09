@@ -23,6 +23,8 @@ public final class SeasonReasons {
     public static final Reason INSIDE = new Reason("season_inside", "Step outside the outpost's edge to blow the horn.");
     public static final Reason NO_STAKE = new Reason("season_no_stake", "Blowing the horn stakes coin and your bank holds less.");
     public static final Reason GATE_SHUT = new Reason("season_gate_shut", "The gate is not open for you.");
+    public static final Reason OWN_FLAG = new Reason("season_own_flag", "That's your own flag. Guard it, don't break it.");
+    public static final Reason NO_BREAK = new Reason("season_no_break", "This flag is taken by standing at it, not by breaking it.");
     public static final Reason EARLY = new Reason("season_early", "You were inside before the gate opened. You cannot take the flag in this fight.");
     public static final Reason SPOT_DIMENSION = new Reason("season_spot_dimension", "Outposts stand only where land can be claimed.");
     public static final Reason SPOT_NEAR_KEEP = new Reason("season_spot_near_keep", "That is too close to a keep.");

@@ -60,6 +60,9 @@ public final class SeasonTest {
         valorHasADailyCapAndSwapsDoNotCount();
         anOutpostContractPutsAMercenaryOnTheSide();
         theSeasonEndCrownsTheWinnersMembers();
+        theHoldersNodeFollowsTheFlag();
+        breakingTheFlagTakesIt();
+        aSpotKeepsTheOperatorsBlock();
     }
 
     /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
@@ -489,6 +492,93 @@ public final class SeasonTest {
         eq("season contract: the unearned three quarters went home", home + 24, s.w.f.marks(s.w.ashfall));
         eq("season contract: off the side", null, Seasons.sideOf(s.w.f.state, m));
         check("season contract: escrow still balances", Guild.balanced(s.w.f.state.guild));
+    }
+
+    /**
+     * The holder's node (seasonHolderNode, the War Drum): every member of the holding kingdom, a sub-faction's included,
+     * and its contracted mercenary; nobody while the flag turns; the new holders once it has; nobody when the season or
+     * the system is off.
+     */
+    private static void theHoldersNodeFollowsTheFlag() {
+        Stage s = new Stage();
+        PlayerId m = merc(s, "drummer");
+        s.w.f.port.balances.put(s.w.ashfall.toString(), 100_000L);
+        check("node: a sub-faction", s.w.f.as(KRIS, new charter.org.actions.CreateSubOrg(s.w.ashfall, "Ashfall Drums",
+                charter.gov.Preset.LORDSHIP, GIL)).done());
+        eq("node: nobody before a season", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        check("node: the contract is posted", s.w.f.as(KRIS, new PostOutpostContract(s.w.ashfall, KRIS, 32, 1, 24)).done());
+        check("node: and signed", s.w.f.as(m, new AcceptContract(m, s.w.f.state.guild.contracts.getLast().id)).done());
+        SeasonBook.Standing o = s.first();
+        eq("node: a neutral flag gives nobody the node", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        s.take(o, s.w.ashfall, KRIS);
+        eq("node: the holders' member holds it", s.w.ashfall, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        eq("node: and a sub-faction's", s.w.ashfall, Seasons.holderSide(s.w.f.state, s.w.f.knobs, GIL));
+        eq("node: and the contracted mercenary", s.w.ashfall, Seasons.holderSide(s.w.f.state, s.w.f.knobs, m));
+        eq("node: not a rival", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, ZED));
+        eq("node: not a stranger", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, charter.Fixture.player("nobody")));
+        o.turn = new SeasonBook.Turn();
+        o.turn.by = s.w.brine;
+        o.turn.from = s.w.ashfall;
+        eq("node: silent while the flag turns", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        o.turn = null;
+        o.holder = s.w.brine;
+        eq("node: lost the moment it is taken", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, KRIS));
+        eq("node: and the takers have it", s.w.brine, Seasons.holderSide(s.w.f.state, s.w.f.knobs, ZED));
+        eq("node: the mercenary goes with their employer", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, m));
+        s.w.f.knobs.seasonEnabled = false;
+        eq("node: nobody with the system off", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, ZED));
+        s.w.f.knobs.seasonEnabled = true;
+        Seasons.end(s.w.f.state, s.w.f.knobs, s.now);
+        eq("node: nobody once the season ends", null, Seasons.holderSide(s.w.f.state, s.w.f.knobs, ZED));
+    }
+
+    /**
+     * Breaking the flag (outpostCaptureByBreak): anyone with a side takes a neutral one at once; a held one breaks only
+     * for an attacker whose gate is open and who was not inside early; the holders never break their own.
+     */
+    private static void breakingTheFlagTakesIt() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        s.start();
+        SeasonBook.Standing o = s.first();
+        eq("break: no side, no break", SeasonReasons.NO_SIDE, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, null, charter.Fixture.player("x")).refused());
+        o.awake = false;
+        eq("break: not before it wakes", SeasonReasons.ASLEEP, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, KRIS).refused());
+        s.pass(Durations.MINUTE);
+        check("break: awake", o.awake);
+        s.paid.clear();
+        var took = Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, KRIS);
+        check("break: a neutral flag is taken at once", took.refused() == null && s.w.ashfall.equals(o.holder) && o.turn == null);
+        check("break: the take is told", any(took.events(), SeasonEvents.OutpostTaken.class));
+        check("break: the breaker is paid as a capturer", s.paid.contains("valor " + KRIS.value() + " 5 outpost_cap"));
+        eq("break: never the holders' own", SeasonReasons.OWN_FLAG, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, GIL).refused());
+        eq("break: not by a rival with no horn", SeasonReasons.GATE_SHUT, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.brine, ZED).refused());
+        s.pass(Durations.minutes(70));
+        check("break: the horn is blown", s.horn(ZED, o, s.hornAt(o, 2)).done());
+        eq("break: not during the notice", SeasonReasons.GATE_SHUT, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.brine, ZED).refused());
+        Seasons.markEarly(s.w.f.state, o, ANN, s.w.brine);
+        s.pass(Durations.minutes(10));
+        eq("break: an early entrant cannot", SeasonReasons.EARLY, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.brine, ANN).refused());
+        long before = s.wallet(ZED);
+        var won = Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.brine, ZED);
+        check("break: the attackers take it in the window", won.refused() == null && s.w.brine.equals(o.holder));
+        check("break: the assault closes", s.book.assaults.isEmpty() && any(won.events(), SeasonEvents.AssaultClosed.class));
+        eq("break: the stake came back", before + 640, s.wallet(ZED));
+        s.w.f.knobs.outpostCaptureByBreak = false;
+        eq("break: off with the ring rule", SeasonReasons.NO_BREAK, Seasons.breakFlag(s.w.f.state, s.w.f.knobs, s.now, o, s.w.ashfall, KRIS).refused());
+    }
+
+    /** A spot remembers the block the operator stood on, inside its chunk only. */
+    private static void aSpotKeepsTheOperatorsBlock() {
+        Stage s = new Stage();
+        check("spot: added with the block", Seasons.addSpot(s.w.f.state, s.w.f.knobs, ch(40, 0), "Old Ruin", new int[]{645, 71, 3}) == null);
+        SeasonBook.Spot spot = s.book.spots.getLast();
+        check("spot: the block is kept", spot.stood && spot.x == 645 && spot.y == 71 && spot.z == 3);
+        check("spot: a block outside the chunk is not", Seasons.addSpot(s.w.f.state, s.w.f.knobs, ch(80, 0), "Far", new int[]{0, 64, 0}) == null
+                && !s.book.spots.getLast().stood);
     }
 
     private static void theSeasonEndCrownsTheWinnersMembers() {

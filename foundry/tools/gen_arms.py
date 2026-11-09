@@ -4,7 +4,8 @@
 The design, numbers and reasons are in docs/2026-11-09-pvp-survey-and-weapons.md, Part 3. Seven are for anyone and
 crafted from plain materials; the Stoneward (Dwarves) and the Tide Net (Merfolk) are race weapons, locked to
 race:<kingdom> as the rank weapons are. The War Drum is a war reward: its recipe shows only to holders of the node
-kingdoms:war_drum (LuckPerms: kingdoms.war_drum), which an operator gives a kingdom that wins a war.
+kingdoms:war_drum (LuckPerms: kingdoms.war_drum), which an operator gives a kingdom that wins a war,
+and which Charter grants live to the holders of a season outpost.
 
 Yardstick: none does more than 12.8 damage a second (a netherite sword), counting melee, hit bonuses and the bolt on
 its recharge; CoreSuite checks it. Every hit is credited to the wielder (magic unless the doc says physical), so
@@ -244,7 +245,7 @@ def war_drum():
         lore=["Right click: beat the drum. 60s recharge.",
               "Your kingdom within 8 blocks gets Speed for 8s and Resistance for 5s.",
               "Everyone sees you glow for 8s.",
-              "Won in war."],
+              "Won in war, or by holding an outpost."],
         mechanics=[
             {"name": "War Drum", "trigger": "on_use", "cooldown_ticks": 1200,
              "actions": [sound("minecraft:block.note_block.basedrum", 2.0, 0.6),
@@ -257,8 +258,9 @@ def war_drum():
         ],
         recipe=(["minecraft:goat_horn", "#minecraft:banners", "minecraft:leather"], "a goat horn, a banner and leather"),
         unlock="kingdoms:war_drum",
-        # a war reward (owner, 2026-11-09): only a player given kingdoms.war_drum can beat it, whoever made it
-        lock=("kingdoms:war_drum", "Only a war winner can beat this drum."),
+        # a war reward (owner, 2026-11-09): only a player given kingdoms.war_drum can beat it, whoever made it. Charter also
+        # grants the node live to the holders of a season outpost (seasonHolderNode, owner 2026-11-09).
+        lock=("kingdoms:war_drum", "Only a war winner or an outpost holder can beat this drum."),
     )
 
 

@@ -26,6 +26,11 @@ public final class SeasonBook {
         public long id;
         public ChunkKey chunk;
         public String name;
+        /** True when the flag stands on the block the operator stood on ({@code x, y, z}); false for the chunk's middle. */
+        public boolean stood;
+        public int x;
+        public int y;
+        public int z;
     }
 
     /** A capture of an outpost: who took it from whom, and when. Null {@code from} is a neutral cap. */

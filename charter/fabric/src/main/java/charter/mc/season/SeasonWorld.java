@@ -98,6 +98,8 @@ public final class SeasonWorld {
     private static final Map<Long, Map<OrgId, Set<PlayerId>>> PRESENT = new HashMap<>();
     private static final Map<Long, List<UUID>> GARRISON = new HashMap<>();
     private static final Set<Long> CRATES = new LinkedHashSet<>();
+    /** The side whose banner each standing flag shows now (null for neutral); a spot missing here is dressed on the next pass. */
+    private static final Map<Long, java.util.Optional<OrgId>> DRESSED = new HashMap<>();
     private static int ticks;
 
     private SeasonWorld() {
@@ -177,6 +179,7 @@ public final class SeasonWorld {
         PRESENT.clear();
         GARRISON.clear();
         CRATES.clear();
+        DRESSED.clear();
     }
 
     private static CharterRuntime rt() {
@@ -249,7 +252,8 @@ public final class SeasonWorld {
                 }
             }
             PRESENT.put(s.spot, here);
-            events.addAll(ring(rt, s, inRing, hurt, now));
+            // The flag is taken by breaking it (Guard, breakFlag) unless the ring rule is switched back on.
+            if (!rt.knobs.outpostCaptureByBreak) events.addAll(ring(rt, s, inRing, hurt, now));
         }
         if (!events.isEmpty()) rt.engine.recordSystem(events);
     }
@@ -345,6 +349,7 @@ public final class SeasonWorld {
             ServerLevel level = level(server, c.dimension());
             if (level == null) continue;
             if (!s.stamped) stamp(rt, level, s, c);
+            dress(server, rt, level, s);
             garrison(level, s);
             if (CRATES.remove(s.spot)) crate(level, s);
         }
@@ -406,28 +411,45 @@ public final class SeasonWorld {
             if (level != null && r.snapshot != null) NpcWorld.restore(level, r.snapshot);
             if (r.core != null) Fixtures.of(rt.state).removeCore(r.core);
             GARRISON.remove(r.spot);
+            DRESSED.remove(r.spot);
             if (level != null) for (Mob m : tagged(level, new BlockPos(r.flagX, r.flagY, r.flagZ))) m.discard();
         }
         book.restores.clear();
         book.touched();
     }
 
-    /** The flag platform: a small stone pad, the war banner on it, nothing within reach to hide behind. */
+    /**
+     * The flag: a plain banner on the block the operator stood on when adding the spot (the chunk's middle, on the ground,
+     * for a spot without one). With {@code seasonFlagPadBlocks} above 0, a stone pad that wide round it too, cleared of
+     * anything to hide behind. Everything it changed is put back when the outpost comes down.
+     */
     private static void stamp(CharterRuntime rt, ServerLevel level, SeasonBook.Standing s, ChunkKey c) {
         level.getChunk(c.x(), c.z());
-        int x = c.x() * 16 + 8;
-        int z = c.z() * 16 + 8;
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        SeasonBook.Spot spot = rt.state.season.spot(s.spot).orElse(null);
+        int x;
+        int y;
+        int z;
+        if (spot != null && spot.stood) {
+            x = spot.x;
+            y = spot.y;
+            z = spot.z;
+        } else {
+            x = c.x() * 16 + 8;
+            z = c.z() * 16 + 8;
+            y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        }
         BlockPos flag = new BlockPos(x, y, z);
-        var before = NpcWorld.capture(level, flag, PAD);
-        for (int dx = -PAD; dx <= PAD; dx++) {
-            for (int dz = -PAD; dz <= PAD; dz++) {
+        int pad = Math.max(0, rt.knobs.seasonFlagPadBlocks);
+        var before = NpcWorld.capture(level, flag, Math.max(1, pad));
+        for (int dx = -pad; dx <= pad && pad > 0; dx++) {
+            for (int dz = -pad; dz <= pad; dz++) {
                 BlockPos at = flag.offset(dx, 0, dz);
                 level.setBlockAndUpdate(at.below(), Blocks.STONE_BRICKS.defaultBlockState());
                 for (int dy = 0; dy < 7; dy++) level.setBlockAndUpdate(at.above(dy), Blocks.AIR.defaultBlockState());
             }
         }
-        level.setBlockAndUpdate(flag, ((BlockItem) LandItems.warBanner().getItem()).getBlock().defaultBlockState());
+        level.setBlockAndUpdate(flag, ((BlockItem) Items.BANNER.white()).getBlock().defaultBlockState());
+        DRESSED.put(s.spot, java.util.Optional.empty());
         Fixtures.of(rt.state).add(new Fixtures.Fixture(Fixtures.Kind.BANNER, Protection.dimension(level), x, y, z, s.core));
         s.snapshot = NpcWorld.diff(level, before);
         s.flagX = x;
@@ -435,6 +457,59 @@ public final class SeasonWorld {
         s.flagZ = z;
         s.stamped = true;
         rt.state.season.touched();
+    }
+
+    // ---- the flag itself: who it shows, and breaking it ----
+
+    /**
+     * The flag shows its holder: their own banner, patterns and all, or a plain white one while neutral. Put back when it
+     * is missing (a restart, or anything that got past the guards).
+     */
+    static void dress(MinecraftServer server, CharterRuntime rt, ServerLevel level, SeasonBook.Standing s) {
+        if (!s.stamped) return;
+        BlockPos flag = new BlockPos(s.flagX, s.flagY, s.flagZ);
+        if (!level.isLoaded(flag)) return;
+        java.util.Optional<OrgId> want = java.util.Optional.ofNullable(s.holder);
+        boolean standing = level.getBlockState(flag).is(net.minecraft.tags.BlockTags.BANNERS);
+        if (standing && want.equals(DRESSED.get(s.spot))) return;
+        var org = s.holder == null ? null : rt.state.org(s.holder).orElse(null);
+        ItemStack stack = org == null ? new ItemStack(Items.BANNER.white())
+                : charter.mc.book.NexusItems.bannerStack(org.people.banner, server.registryAccess());
+        var state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
+        level.setBlockAndUpdate(flag, state);
+        if (level.getBlockEntity(flag) instanceof net.minecraft.world.level.block.entity.BannerBlockEntity banner) {
+            banner.applyComponentsFromItemStack(stack);
+            banner.setChanged();
+            level.sendBlockUpdated(flag, state, state, 3);
+        }
+        DRESSED.put(s.spot, want);
+    }
+
+    /** The standing outpost whose flag is this block, or null. */
+    public static SeasonBook.Standing flagAt(CharterRuntime rt, Level level, BlockPos pos) {
+        SeasonBook book = rt.state.season;
+        if (!book.running) return null;
+        String dim = Protection.dimension(level);
+        for (SeasonBook.Standing s : book.standing) {
+            if (!s.stamped || s.flagX != pos.getX() || s.flagY != pos.getY() || s.flagZ != pos.getZ()) continue;
+            if (book.spot(s.spot).map(p -> p.chunk.dimension().equals(dim)).orElse(false)) return s;
+        }
+        return null;
+    }
+
+    /**
+     * A player broke an outpost's flag. The block never drops and never goes: on a capture it stands again at once in the
+     * capturers' banner; otherwise the player is told why not. Always cancels the vanilla break.
+     */
+    public static void breakFlag(ServerPlayer player, ServerLevel level, BlockPos pos, SeasonBook.Standing s) {
+        CharterRuntime rt = rt();
+        PlayerId id = new PlayerId(player.getUUID());
+        OrgId side = Seasons.sideOf(rt.state, id);
+        Seasons.CapResult result = Seasons.breakFlag(rt.state, rt.knobs, rt.clock.now(), s, side, id);
+        if (!result.events().isEmpty()) rt.engine.recordSystem(result.events());
+        DRESSED.remove(s.spot);
+        dress(level.getServer(), rt, level, s);
+        if (result.refused() != null) say(player, Chat.reason(result.refused()));
     }
 
     /** Neutral and awake: pillagers and vindicators, only with a player near, at most eight. Held: none. */

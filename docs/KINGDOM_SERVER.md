@@ -188,8 +188,9 @@ hit did (`only_hurt`).
 - Crafting is not locked, for any of them: anyone who knows a recipe can make it at a table. The recipe book just does
   not show it (the race nodes, `kingdoms:war_drum`). The War Drum is locked in use instead (owner, 2026-11-09): it
   carries `require_permission kingdoms:war_drum`, so only a player given LuckPerms `kingdoms.war_drum` can beat it
-  ("Only a war winner can beat this drum."); in anyone else's hands it does nothing. Give the node to a winning
-  kingdom's players and take it back when the next war or season is decided.
+  ("Only a war winner or an outpost holder can beat this drum."); in anyone else's hands it does nothing. Give the node
+  to a winning kingdom's players and take it back when the next war or season is decided. Charter also grants it live
+  to whoever holds a season outpost (`seasonHolderNode`, see "Test: one outpost for the War Drum" below).
 - The War Drum reads kingdoms from Charter (`charter.api.CharterKingdoms.kingdomOf`, new on this branch, by reflection).
   With an older Charter jar it logs one warning and cheers the drummer alone, so ship the Charter jar with it.
 - Looks (art owed): no new art yet. Each borrows a vanilla look: the Windbreak a crossbow, the Brace Pike an iron spear,
@@ -420,6 +421,74 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
 - **`/outpost` in a season** goes to the flag of an outpost your side holds, never a neutral one, and costs no food. One
   under a horn against your kingdom comes first, so the defenders' click goes where the fight is.
 - **Not built yet:** the War Table at spawn and blocking portals into a plot.
+- **The flag is broken to be taken** (owner, 2026-11-09, `outpostCaptureByBreak`, on by default). The flag is a banner
+  the server places on the block the operator stood on at `spot add`. A neutral flag is a plain white banner: any
+  kingdom's member, or a mercenary on an outpost contract, breaks it once the outpost is awake, and it stands again at
+  once in that kingdom's own banner. A held flag breaks only for the attackers of an open gate (the horn, the notice
+  and the early rule all stand). The holders, their sub-factions and their contracted mercenaries never break their
+  own; someone with no side never breaks one. The block never drops. Explosions, pistons, water and lava leave it, and a
+  flag that goes missing any other way stands again within a second. Pay and Valor are a finished turn's, with the
+  breaker counted in the plot. `outpostCaptureByBreak false` brings back the ring and the turn above.
+- **The flag touches nothing else** (`seasonFlagPadBlocks`, 0 by default): only the one block it stands on changes, and
+  that block is put back when the outpost comes down. 4 brings back the first build's 9 by 9 stone pad, which cleared 7
+  blocks above it and would cut into a roof or a ruin's walls. The plot is still The Wilds' land: nobody builds, breaks
+  or opens anything in the 3 by 3 chunks while an outpost stands there, the village's doors and chests included.
+
+### Test: one outpost for the War Drum
+
+The owner's test (2026-11-09): an admin puts one outpost inside a structure (a ruin, a village), kingdoms fight over
+it, mercenaries fight for the kingdom that hires them, and whoever holds it can beat the War Drum, lost the moment the
+flag is taken. Built on `feature/outpost-drum-test`.
+
+**`charter.json`** (restart after):
+
+```json
+"seasonEnabled": true,
+"seasonOutposts": 1,
+"seasonConvertPlanted": false,
+"outpostCaptureByBreak": true,
+"seasonFlagPadBlocks": 0,
+"seasonHolderNode": "kingdoms:war_drum",
+"guildEnabled": true
+```
+
+- `seasonOutposts 1` with one spot in the pool means the outpost always stands on that spot, every day.
+- `seasonConvertPlanted false` keeps the kingdoms' planted outposts out of the pool (and leaves them standing). With
+  it true, `season start` takes them down and adds each as a spot, and the day's one outpost may land on one of them
+  instead of the structure.
+- The first outpost of a day wakes at once, so with one outpost there is no wait.
+- `seasonHolderNode` empty turns the drum grant off. A LuckPerms grant of `kingdoms.war_drum` works beside it either way.
+- `guildEnabled` is only needed for mercenaries (outpost contracts are on the Guild board).
+
+**`earn.json`** (Charter Currency, restart or reload after): add these sources, each
+`{"base": 0, "perLevel": 1, "softCap": 0, "hardCap": 0, "renownMultiplier": 0.0}`: `outpost_cap`, `season_place_1`,
+`season_place_2`, `season_place_3`. Without them the Valor commands warn in the log and pay nothing.
+
+**Commands, in order:**
+
+1. Stand on the block the flag should take, on solid ground inside the structure (not on a slab, a carpet or a path
+   block: the banner replaces the block your feet are in). Then `/charter admin season spot add <name>`. It answers
+   with the flag's x y z. It is refused within `seasonSpotKeepGapBlocks` (300) of any keep and within 400 of another
+   spot; those rules stay, so pick a structure that far from every keep. The 3 by 3 chunks round your chunk must be
+   unclaimed, or no outpost stands at all.
+2. `/charter admin season spot list`: one spot, and only that one. `spot remove <id>` any other.
+3. `/charter admin season start`.
+4. `/charter admin season status`: it must say 1 standing. If it says 0, the plot touches a claim: remove the spot and
+   pick another place.
+5. Play. Break the white banner to take it. To take a held one, blow a goat horn within 2 chunks outside the plot
+   (twice, 10 Sovereigns stake), wait the 10 minute notice, then break the flag in the 10 minute window.
+6. `/charter admin season end` when done. It pays the prizes, takes the flag down and puts the block back.
+
+**Mercenaries** join a side through the Guild board: someone of the kingdom with the spend right (or a vote) posts "The outposts (no war)" as a
+contract while the season runs, and the mercenary signs it. From then they break flags, pass the gate and get the War
+Drum for that kingdom until the contract ends. The drum's buff reaches the kingdom's members only through
+`same_kingdom`; a mercenary's own beat cheers the mercenary alone.
+
+**Players are told** when they gain or lose the drum: "Your kingdom holds the outpost: the War Drum answers you." and
+"The outpost fell: your War Drum is silent." (and a line for a mercenary, leaving a side, and the season ending).
+
+**Things to know:** the daily count at 21:00 UTC (`seasonCountHourUtc`) puts the outpost back neutral, so the holders
+lose the drum then and must take it again. Operators pass Foundry's lock anyway, so test the drum with a non-op.
 
 ## Mercenary raids (2026-11-07, off by default)
 

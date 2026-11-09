@@ -111,10 +111,12 @@ public final class SeasonCommands {
         if (player == null) return fail(ctx, Text.get("admin.season.spot.none"));
         ChunkKey chunk = new ChunkKey(Protection.dimension(player.level()), player.getBlockX() >> 4, player.getBlockZ() >> 4);
         String name = StringArgumentType.getString(ctx, "name");
-        Reason problem = Seasons.addSpot(rt.state, rt.knobs, chunk, name);
+        // The flag stands on the block the operator stands in, so it can go inside a ruin or a village.
+        var at = player.blockPosition();
+        Reason problem = Seasons.addSpot(rt.state, rt.knobs, chunk, name, new int[]{at.getX(), at.getY(), at.getZ()});
         if (problem != null) return fail(ctx, Chat.reason(problem));
         rt.state.season.touched();
-        return ok(ctx, Text.get("admin.season.spot.added", "name", name.strip(), "x", chunk.x(), "z", chunk.z()));
+        return ok(ctx, Text.get("admin.season.spot.added", "name", name.strip(), "x", at.getX(), "y", at.getY(), "z", at.getZ()));
     }
 
     /** The champion's banner stands on the block the operator stands in, from the next slow pass. */

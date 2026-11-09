@@ -6,7 +6,7 @@
     "Right click: beat the drum. 60s recharge.",
     "Your kingdom within 8 blocks gets Speed for 8s and Resistance for 5s.",
     "Everyone sees you glow for 8s.",
-    "Won in war.",
+    "Won in war, or by holding an outpost.",
     "Craft more: a goat horn, a banner and leather. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:rabbit_hide",
@@ -15,7 +15,7 @@
   "rarity": "rare",
   "handheld": true,
   "require_permission": "kingdoms:war_drum",
-  "locked_message": "Only a war winner can beat this drum.",
+  "locked_message": "Only a war winner or an outpost holder can beat this drum.",
   "mechanics": [
     {
       "name": "War Drum",

@@ -48,8 +48,13 @@ public final class SeasonGameTest {
             var spotsWas = new java.util.ArrayList<>(book.spots);
             int warmupWas = rt.knobs.teleportWarmupSeconds;
             charter.guild.HireContract contract = null;
+            boolean breakWas = rt.knobs.outpostCaptureByBreak;
+            int padWas = rt.knobs.seasonFlagPadBlocks;
             rt.knobs.seasonEnabled = true;
             rt.knobs.seasonOutposts = 1;
+            // This test plays the first build's rule: the ring round the flag and the stone pad (FlagBreakGameTest has the break).
+            rt.knobs.outpostCaptureByBreak = false;
+            rt.knobs.seasonFlagPadBlocks = 4;
             try {
                 ServerPlayer lord = kit.faction("Holders");
                 OrgId holders = kit.orgOf(lord);
@@ -194,6 +199,8 @@ public final class SeasonGameTest {
                 rt.knobs.teleportWarmupSeconds = warmupWas;
                 rt.knobs.seasonEnabled = enabledWas;
                 rt.knobs.seasonOutposts = outpostsWas;
+                rt.knobs.outpostCaptureByBreak = breakWas;
+                rt.knobs.seasonFlagPadBlocks = padWas;
             }
         }
         helper.succeed();
