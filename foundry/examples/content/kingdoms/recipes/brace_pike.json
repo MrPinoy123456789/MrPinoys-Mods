@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:brace_pike",
+  "type": "shapeless",
+  "ingredients": [
+    "minecraft:iron_spear",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:wind_charge"
+  ],
+  "result": "kingdoms:brace_pike"
+}

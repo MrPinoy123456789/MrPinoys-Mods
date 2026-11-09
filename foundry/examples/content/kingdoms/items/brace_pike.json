@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:brace_pike",
+  "display_name": "Brace Pike",
+  "lore": [
+    "Sneak and right click: Brace for 1.5s. 14s recharge.",
+    "  The first blow from 2 blocks above you is stopped.",
+    "  They take 6 damage and are thrown up and away, falling slowly.",
+    "  A brace that stops a blow gives half the recharge back.",
+    "Craft: an iron spear, 2 iron ingots and a wind charge. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/brace_pike",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "attack_damage": 7,
+  "attack_speed": 1.2,
+  "enchantable": {
+    "value": 14,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "name": "Brace",
+      "trigger": "on_use",
+      "cooldown_ticks": 280,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "parry",
+          "window": 30,
+          "refund": 0.5,
+          "from_above": 2
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.armor.equip_iron",
+          "volume": 1.0,
+          "pitch": 0.7
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.anvil.place",
+          "volume": 0.4,
+          "pitch": 1.8
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 28,
+          "radius": 1.3,
+          "particle": "minecraft:crit"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "column",
+          "count": 10,
+          "radius": 1.6,
+          "particle": "minecraft:crit"
+        }
+      ]
+    },
+    {
+      "trigger": "on_parry",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 6,
+          "target": "hit",
+          "ignore_hit_delay": true
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slow_falling",
+          "duration": 20,
+          "amplifier": 0,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "knockback",
+          "strength": 1.2,
+          "lift": 0.6,
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.knockback",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 16,
+          "radius": 0.8,
+          "particle": "minecraft:crit",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

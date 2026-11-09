@@ -214,4 +214,45 @@ public final class ArmsGameTest {
         helper.assertFalse(guard.getCooldowns().isOnCooldown(guard.getMainHandItem()), "and the shield is untouched");
         helper.succeed();
     }
+
+    // ---- Brace Pike ----
+
+    /** A brace lets a blow from level ground through and stops the first from above, answering it. */
+    @GameTest(maxTicks = 40)
+    public void aBraceStopsOnlyABlowFromAbove(GameTestHelper helper) {
+        var pike = player(helper, 1.5, 2, 1.5, "kingdoms:brace_pike");
+        Mob level = still(helper, 1.5, 2, 3.5);
+        helper.setBlock(new BlockPos(3, 4, 1), Blocks.STONE);
+        Mob high = still(helper, 3.5, 5, 1.5);
+        pike.setShiftKeyDown(true);
+        item("kingdoms:brace_pike").use(helper.getLevel(), pike, InteractionHand.MAIN_HAND);
+        helper.assertTrue(Parry.open(pike.getUUID()), "sneak and right click braces");
+        var world = helper.getLevel();
+        boolean landed = pike.hurtServer(world, world.damageSources().mobAttack(level), 3f);
+        helper.assertTrue(landed && Parry.open(pike.getUUID()), "a blow from level ground lands and the brace stays up");
+        pike.damageCooldownTime = 0;
+        float health = pike.getHealth();
+        float highBefore = high.getHealth();
+        landed = pike.hurtServer(world, world.damageSources().mobAttack(high), 5f);
+        helper.assertTrue(!landed && pike.getHealth() == health, "the blow from 3 blocks up is stopped");
+        helper.assertFalse(Parry.open(pike.getUUID()), "the brace takes one blow");
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(highBefore - high.getHealth() >= 5.9f, "the diver takes 6, lost " + (highBefore - high.getHealth()));
+            helper.assertTrue(high.hasEffect(MobEffects.SLOW_FALLING), "and falls slowly");
+            helper.succeed();
+        });
+    }
+
+    /** A blow from someone falling counts as from above, even at the same height. */
+    @GameTest(maxTicks = 20)
+    public void aBraceStopsAFallingAttacker(GameTestHelper helper) {
+        var pike = player(helper, 1.5, 2, 1.5, "kingdoms:brace_pike");
+        Mob diver = still(helper, 1.5, 2, 3.5);
+        diver.fallDistance = 5;
+        pike.setShiftKeyDown(true);
+        item("kingdoms:brace_pike").use(helper.getLevel(), pike, InteractionHand.MAIN_HAND);
+        var world = helper.getLevel();
+        helper.assertFalse(pike.hurtServer(world, world.damageSources().mobAttack(diver), 5f), "a diver's blow is stopped");
+        helper.succeed();
+    }
 }
