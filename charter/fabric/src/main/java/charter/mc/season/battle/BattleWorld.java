@@ -154,7 +154,9 @@ public final class BattleWorld {
         SeasonBook.Battle field = Battles.of(rt.state);
         int walked = 0;
         for (ServerPlayer p : players) {
-            if (p.isSpectator() || p.isCreative() || !onField(rt, p)) continue;
+            // Staff in creative or spectator stay; the game mode itself, which a mock player's isCreative does not follow.
+            var mode = p.gameMode.getGameModeForPlayer();
+            if (mode == net.minecraft.world.level.GameType.SPECTATOR || mode == net.minecraft.world.level.GameType.CREATIVE || !onField(rt, p)) continue;
             if (Beefs.mayStand(rt.state, new PlayerId(p.getUUID()))) continue;
             double dx = p.getX() - field.x;
             double dz = p.getZ() - field.z;
