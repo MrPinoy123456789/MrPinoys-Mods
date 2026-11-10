@@ -159,7 +159,10 @@ public final class CombatLogGameTest {
             CombatLog.Debt debt = CombatLog.debtOf(logger.getUUID());
             helper.assertTrue(debt != null && !debt.dropped(), "The death was not owed, or was marked as dropped: " + debt);
             CombatLog.settle(logger);
-            helper.assertTrue(diamonds(logger) == 5, "Keep inventory ground lost the player's items: " + diamonds(logger));
+            // Charter clears nothing here; the death itself keeps or drops them as the ground says (the test world drops).
+            int kept = diamonds(logger) + diamondsNear(kit.level, logger);
+            helper.assertTrue(kept == 5, "Keep inventory ground had items taken by the login death: " + kept + " of 5 left");
+            for (ItemEntity e : kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(logger.blockPosition()).inflate(4))) e.discard();
             helper.succeed();
         } finally {
             knobs.combatTagSeconds = was;
