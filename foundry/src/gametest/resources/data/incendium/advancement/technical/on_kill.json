@@ -1,0 +1,17 @@
+{
+  "criteria": {
+    "direct": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "killing_blow": {
+          "direct_entity": {
+            "entity_type": "minecraft:player"
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "incendium:player/event/on_kill"
+  }
+}

@@ -202,6 +202,39 @@ public final class NetherGameTest {
         helper.succeed();
     }
 
+    private static int goldBy(GameTestHelper helper, ServerPlayer p) {
+        return helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4),
+                e -> e.isAlive() && (e.getItem().is(Items.GOLD_NUGGET) || e.getItem().is(Items.GOLD_INGOT))).size();
+    }
+
+    /**
+     * Daybreaker gold is for player kills only (owner, 2026-11-09): Incendium's kill reward (here a stand in that always
+     * drops a nugget) pays for a player killed with it, and the gold it summons for a mob is taken back at once.
+     */
+    @GameTest(maxTicks = 20)
+    public void daybreakerGoldIsForPlayerKillsOnly(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = helper.makeMockServerPlayerInLevel();
+        killer.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var at = helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 2, 2.5));
+        killer.snapTo(at.x, at.y, at.z, 0f, 0f);
+        killer.setItemInHand(InteractionHand.MAIN_HAND, incendium(Items.NETHERITE_SWORD, "daybreaker"));
+        Mob zombie = (Mob) helper.spawn(EntityTypes.ZOMBIE, new net.minecraft.world.phys.Vec3(3.5, 2, 2.5));
+        zombie.setNoAi(true);
+        zombie.hurtServer(level, level.damageSources().playerAttack(killer), 1000f);
+        helper.assertTrue(zombie.isDeadOrDying(), "the zombie died");
+        helper.assertValueEqual(goldBy(helper, killer), 0, "no gold for a mob kill");
+        var victim = helper.makeMockServerPlayerInLevel();
+        victim.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        // a player whose client has not loaded takes no damage
+        victim.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        victim.snapTo(at.x + 1, at.y, at.z + 1, 0f, 0f);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1000f);
+        helper.assertTrue(victim.isDeadOrDying(), "the player died");
+        helper.assertValueEqual(goldBy(helper, killer), 1, "gold for a player kill");
+        helper.succeed();
+    }
+
     private static int level(ItemStack stack, net.minecraft.core.Holder<Enchantment> e) {
         return net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(e, stack);
     }
