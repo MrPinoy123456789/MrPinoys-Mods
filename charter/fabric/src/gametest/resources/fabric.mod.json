@@ -53,6 +53,7 @@
       "charter.gametest.FlagHoldGameTest",
       "charter.gametest.GarrisonGameTest",
       "charter.gametest.BountyGameTest",
+      "charter.gametest.BountyBoardGameTest",
       "charter.gametest.WarTableGameTest",
       "charter.gametest.RaceNodeGameTest",
       "charter.gametest.HardeningGameTest",
