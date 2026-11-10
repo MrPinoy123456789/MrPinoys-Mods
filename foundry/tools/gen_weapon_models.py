@@ -114,6 +114,10 @@ g.MATERIALS.update({
     "quill": dict(base="#f2efe6", pattern="plain", noise=3, bevel=8),
     "reel": dict(base="#f4f0e2", pattern="ringed", noise=3, bevel=20),
     "cabinet_red": dict(base="#8e1d22", pattern="sheen", noise=5, bevel=26),
+    "board_cork": dict(base="#b8875a", pattern="felt", noise=10, bevel=14),
+    "shingle": dict(base="#3b2a1e", pattern="brushed", noise=8, bevel=22),
+    "strongbox": dict(base="#4f555e", pattern="brushed", noise=7, bevel=30),
+    "press_stone": dict(base="#7d7d78", pattern="felt", noise=14, bevel=24),
 })
 
 
@@ -832,6 +836,77 @@ def charter_desk():
     return parts
 
 
+def guild_board():
+    """The Mercenary Guild board (2026-11-10): two dark oak posts holding a cork board under a little shingled roof,
+    contracts pinned to it (one sealed in red), and a coin purse hanging from a hook. The front is the north face."""
+    parts = [
+        g.part((1.5, 0.0, 7.0), (3.0, 15.0, 9.0), "dark_oak"),                           # the posts
+        g.part((13.0, 0.0, 7.0), (14.5, 15.0, 9.0), "dark_oak"),
+        g.part((1.0, 0.0, 6.0), (3.5, 1.0, 10.0), "dark_oak"),                           # their feet
+        g.part((12.5, 0.0, 6.0), (15.0, 1.0, 10.0), "dark_oak"),
+        g.part((3.0, 4.0, 7.4), (13.0, 13.5, 8.6), "drum_shell"),                        # the frame
+        g.part((3.6, 4.6, 7.2), (12.4, 12.9, 7.4), "board_cork"),                        # the cork face
+        g.part((0.5, 14.6, 5.4), (15.5, 15.4, 10.6), "shingle"),                         # the roof
+        g.part((0.5, 15.4, 6.6), (15.5, 16.0, 9.4), "shingle"),
+        # the pinned contracts, each with a pin
+        g.part((4.2, 8.4, 7.0), (7.4, 12.4, 7.2), "parchment"),
+        g.part((5.6, 11.8, 6.9), (6.0, 12.2, 7.0), "iron"),
+        g.part((8.2, 9.0, 7.0), (11.8, 12.2, 7.2), "parchment"),
+        g.part((9.8, 11.6, 6.9), (10.2, 12.0, 7.0), "iron"),
+        g.part((9.4, 9.6, 6.9), (10.6, 10.8, 7.0), "wax_red"),                           # a sealed one
+        g.part((4.6, 5.2, 7.0), (8.4, 7.8, 7.2), "parchment"),
+        g.part((6.3, 7.3, 6.9), (6.7, 7.7, 7.0), "iron"),
+        # a coin purse on a hook by the right post
+        g.part((12.0, 6.2, 6.6), (12.4, 7.2, 7.4), "iron"),
+        g.part((11.2, 4.0, 6.2), (13.0, 6.2, 7.2), "leather"),
+        g.part((11.8, 6.2, 6.5), (12.4, 6.6, 6.9), "gold"),
+    ]
+    return parts
+
+
+def bank_strongbox():
+    """The Bank as a block (2026-11-10): a squat iron strongbox banded in gold, with a gold keyhole plate on its face,
+    corner caps, and a short stack of Gold Sovereigns on the lid. The front is the north face."""
+    parts = [
+        g.part((2.0, 0.0, 3.0), (14.0, 9.0, 13.0), "strongbox"),                         # the body
+        g.part((1.6, 9.0, 2.6), (14.4, 11.0, 13.4), "strongbox"),                        # the lid
+        g.part((1.4, 0.0, 2.4), (14.6, 0.8, 13.6), "iron_dark"),                         # the foot
+        g.part((4.0, 0.0, 2.6), (5.2, 11.2, 13.4), "crown_gold"),                        # gold bands round it
+        g.part((10.8, 0.0, 2.6), (12.0, 11.2, 13.4), "crown_gold"),
+        g.part((1.8, 8.6, 2.8), (14.2, 9.4, 13.2), "crown_gold_dark"),                   # the seam under the lid
+        g.part((6.6, 4.0, 2.4), (9.4, 7.6, 3.0), "crown_gold"),                          # the keyhole plate
+        g.part((7.7, 4.8, 2.2), (8.3, 6.4, 2.4), "obsidian"),                            # its keyhole
+        g.part((7.4, 7.6, 2.2), (8.6, 8.8, 2.8), "iron_dark"),                           # the hasp
+    ]
+    for x0, z0, n in ((9.0, 6.0, 4), (6.0, 8.0, 3), (10.0, 9.4, 2)):                     # coins stacked on the lid
+        for i in range(n):
+            parts.append(g.part((x0, 11.0 + i * 0.5, z0), (x0 + 2.2, 11.5 + i * 0.5, z0 + 2.2), "crown_gold"))
+    return parts
+
+
+def mint_press():
+    """The Mint as a block (2026-11-10): a screw press on a stone base, two iron cheeks and a crown beam, a great screw
+    with a cross bar weighted at both ends, the die above a gold coin on the anvil, and struck coins in a tray in front.
+    The front is the north face."""
+    parts = [
+        g.part((1.5, 0.0, 3.0), (14.5, 3.0, 13.0), "press_stone"),                       # the stone base
+        g.part((2.5, 3.0, 6.5), (4.5, 13.0, 9.5), "iron_dark"),                          # the cheeks
+        g.part((11.5, 3.0, 6.5), (13.5, 13.0, 9.5), "iron_dark"),
+        g.part((2.0, 13.0, 6.0), (14.0, 15.0, 10.0), "iron_dark"),                       # the crown beam
+        g.part((6.5, 3.0, 6.5), (9.5, 4.5, 9.5), "iron"),                                # the anvil
+        g.part((6.9, 4.5, 6.9), (9.1, 4.9, 9.1), "crown_gold"),                          # a coin on it
+        g.part((7.0, 5.8, 7.0), (9.0, 7.8, 9.0), "iron"),                                # the die
+        g.part((7.4, 7.8, 7.4), (8.6, 16.0, 8.6), "iron"),                               # the screw
+        g.part((0.5, 15.0, 7.5), (15.5, 15.8, 8.5), "iron_dark"),                        # the cross bar
+        g.part((0.0, 14.6, 7.0), (1.6, 16.0, 9.0), "iron"),                              # its weights
+        g.part((14.4, 14.6, 7.0), (16.0, 16.0, 9.0), "iron"),
+        g.part((4.0, 3.0, 2.4), (12.0, 4.0, 5.0), "drum_shell"),                         # the tray of struck coins
+    ]
+    for x0, z0 in ((5.0, 3.0), (7.4, 3.4), (9.6, 2.9)):
+        parts.append(g.part((x0, 4.0, z0), (x0 + 1.6, 4.4, z0 + 1.6), "crown_gold"))
+    return parts
+
+
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
            "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
 
@@ -881,7 +956,8 @@ MIRRORED_ICONS = {"glimmerlance", "arquebus", "windbreak", "brace_pike"}
 # A short blade drawn smaller than the long arms, as vanilla draws a dagger beside a sword, so it does not read as one.
 ICON_FIT = {"sticky_shiv": 12, "gutting_knife": 12}
 # An upright model (the War Drum) is drawn turned and from a little above, as its inventory pose shows it.
-ICON_VIEW = {"war_drum": (210, -15), "fortune_machine": (330, -20), "charter_desk": (330, -20)}
+ICON_VIEW = {"war_drum": (210, -15), "fortune_machine": (330, -20), "charter_desk": (330, -20), "guild_board": (330, -20),
+             "bank_strongbox": (330, -20), "mint_press": (330, -20)}
 
 
 def palette(im, colours=14):
@@ -1111,6 +1187,9 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            # the station blocks: drawn whole in the block and as a block in the inventory and the hand
            "fortune_machine": lambda: upright_model("fortune_machine", fortune_machine(), "minecraft:block/block", STATION_DISPLAY),
            "charter_desk": lambda: upright_model("charter_desk", charter_desk(), "minecraft:block/block", STATION_DISPLAY),
+           "guild_board": lambda: upright_model("guild_board", guild_board(), "minecraft:block/block", STATION_DISPLAY),
+           "bank_strongbox": lambda: upright_model("bank_strongbox", bank_strongbox(), "minecraft:block/block", STATION_DISPLAY),
+           "mint_press": lambda: upright_model("mint_press", mint_press(), "minecraft:block/block", STATION_DISPLAY),
            "war_drum": lambda: upright_model("war_drum", war_drum(), "minecraft:item/goat_horn",
                                              {"gui": {"rotation": [15, -30, 0], "translation": [0, 0.5, 0],
                                                       "scale": [0.9, 0.9, 0.9]}})}

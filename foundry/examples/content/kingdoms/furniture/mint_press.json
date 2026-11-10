@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:mint_press",
+  "placed_by": "kingdoms:mint_press",
+  "display": {
+    "item": "kingdoms:mint_press"
+  },
+  "bedrock_block": "minecraft:smithing_table",
+  "station": {
+    "on_place": "chartercurrency mint bind %x% %y% %z%",
+    "on_break": "chartercurrency mint unbind %x% %y% %z%"
+  },
+  "scale": 1.0,
+  "solid": true,
+  "hardness": 50.0
+}

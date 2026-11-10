@@ -52,7 +52,8 @@ public final class Stations {
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.CANCELED.register((level, player, pos, state, blockEntity) -> {
             if (level instanceof ServerLevel server && state.getBlock() instanceof FurnitureBlock block
                     && block.definition().station() != null && RELEASED.remove(key(level, pos))) {
-                run(server, block.definition().station().onPlace(), pos, state.getValue(FurnitureBlock.FACING), null);
+                run(server, block.definition().station().onPlace(), pos, state.getValue(FurnitureBlock.FACING),
+                        player instanceof ServerPlayer sp ? sp : null);
             }
         });
     }
@@ -75,11 +76,19 @@ public final class Stations {
         return quiet;
     }
 
-    /** True when the player may place stations of this kind: holds its node, or is an op. */
+    /** True when the player may place stations of this kind: anyone for "*", else holds its node, or is an op. */
     static boolean mayPlace(ServerPlayer player, Station station) {
-        Identifier node = Identifier.parse(station.placePermission());
+        return station.anyonePlaces() || holds(player, station.placePermission());
+    }
+
+    /** True when the player may break station blocks: holds foundry:place_station, or is an op. */
+    static boolean mayBreak(ServerPlayer player) {
+        return holds(player, Station.DEFAULT_PERMISSION);
+    }
+
+    private static boolean holds(ServerPlayer player, String node) {
         return ((net.fabricmc.fabric.api.permission.v1.PermissionContextOwner) player)
-                .checkPermission(node, net.minecraft.server.permissions.PermissionLevel.GAMEMASTERS);
+                .checkPermission(Identifier.parse(node), net.minecraft.server.permissions.PermissionLevel.GAMEMASTERS);
     }
 
     /**

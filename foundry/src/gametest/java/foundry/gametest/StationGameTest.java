@@ -107,6 +107,45 @@ public final class StationGameTest {
         helper.succeed();
     }
 
+    /** Every station registers with its own mod's command on place and unregisters on break. */
+    @GameTest
+    public void eachStationTalksToItsOwnMod(GameTestHelper helper) {
+        String[][] stations = {
+            {"kingdoms:guild_board", "charter guild board"},
+            {"kingdoms:bank_strongbox", "currency bank"},
+            {"kingdoms:mint_press", "currency mint"},
+        };
+        int x = 5;
+        for (String[] s : stations) {
+            var admin = admin(helper, s[0], true);
+            var rel = new BlockPos(x, 1, 5);
+            var pos = helper.absolutePos(rel);
+            x -= 2;
+            place(helper, admin, rel);
+            helper.assertTrue(helper.getLevel().getBlockState(pos).getBlock() instanceof FurnitureBlock, s[0] + " is placed");
+            helper.assertTrue(StationStubs.CALLS.contains(s[1] + " add " + pos.toShortString()), s[0] + " registered: " + StationStubs.CALLS);
+            helper.assertTrue(admin.gameMode.destroyBlock(pos), s[0] + " breaks");
+            helper.assertTrue(StationStubs.CALLS.contains(s[1] + " remove " + pos.toShortString()), s[0] + " unregistered");
+        }
+        helper.succeed();
+    }
+
+    /** Anyone may try to place the Bank (Currency decides who: the Lord), but only an admin may break it. */
+    @GameTest
+    public void anyoneMayTryTheBankButOnlyAdminsBreakIt(GameTestHelper helper) {
+        var lord = admin(helper, "kingdoms:bank_strongbox", false);
+        var rel = new BlockPos(5, 1, 3);
+        var pos = helper.absolutePos(rel);
+        place(helper, lord, rel);
+        var state = helper.getLevel().getBlockState(pos);
+        helper.assertTrue(state.getBlock() instanceof FurnitureBlock, "a player without the admin node may place it");
+        helper.assertTrue(StationStubs.CALLS.contains("currency bank add " + pos.toShortString()), "and Currency was asked");
+        helper.assertTrue(state.getDestroyProgress(lord, helper.getLevel(), pos) == 0f, "but cannot break it");
+        var admin = admin(helper, "kingdoms:bank_strongbox", true);
+        helper.assertTrue(admin.gameMode.destroyBlock(pos), "an admin can");
+        helper.succeed();
+    }
+
     @GameTest
     public void bedrockPlayersSeeTheVanillaBlockTheJsonNames(GameTestHelper helper) {
         var desk = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse("kingdoms:charter_desk"));
@@ -115,6 +154,12 @@ public final class StationGameTest {
         helper.assertTrue(lectern.is(Blocks.LECTERN) && lectern.getValue(HorizontalDirectionalBlock.FACING) == Direction.EAST,
                 "the desk is a lectern facing the same way");
         helper.assertTrue(machine.bedrockState(Direction.NORTH).is(Blocks.GOLD_BLOCK), "the machine is a gold block");
+        for (String[] s : new String[][] {{"kingdoms:guild_board", "minecraft:chiseled_bookshelf"}, {"kingdoms:bank_strongbox", "minecraft:vault"},
+                {"kingdoms:mint_press", "minecraft:smithing_table"}}) {
+            var block = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse(s[0]));
+            helper.assertTrue(BuiltInRegistries.BLOCK.getKey(block.bedrockState(Direction.SOUTH).getBlock()).toString().equals(s[1]),
+                    s[0] + " is a " + s[1] + " on Bedrock");
+        }
         helper.assertTrue(desk.getPolymerBlockState(desk.defaultBlockState(), null).is(Blocks.BARRIER),
                 "Java players get the stand-in and the model");
         helper.succeed();

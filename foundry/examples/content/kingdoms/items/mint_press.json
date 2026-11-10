@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:mint_press",
+  "display_name": "Mint Press",
+  "lore": [
+    "Place it: a Mint.",
+    "Right click with gold ingots to strike Sovereigns.",
+    "Admins only."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:item/held/mint_press",
+  "stack_size": 1,
+  "rarity": "rare"
+}

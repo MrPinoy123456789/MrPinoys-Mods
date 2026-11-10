@@ -84,11 +84,11 @@ public final class FurnitureBlock extends SimplePolymerBlock implements BlockWit
         return profile != null && foundry.core.Floodgate.isBedrock(profile.id());
     }
 
-    /** Only a player who may place a station may break one; anyone else makes no progress on it. */
+    /** Only an admin (foundry:place_station) may break a station; anyone else makes no progress on it. */
     @Override
     protected float getDestroyProgress(BlockState state, net.minecraft.world.entity.player.Player player,
             net.minecraft.world.level.BlockGetter level, BlockPos pos) {
-        if (def.station() != null && player instanceof ServerPlayer sp && !Stations.mayPlace(sp, def.station())) return 0f;
+        if (def.station() != null && player instanceof ServerPlayer sp && !Stations.mayBreak(sp)) return 0f;
         return super.getDestroyProgress(state, player, level, pos);
     }
 

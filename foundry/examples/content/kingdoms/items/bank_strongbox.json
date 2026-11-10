@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:bank_strongbox",
+  "display_name": "Bank Strongbox",
+  "lore": [
+    "Your kingdom's Bank.",
+    "The Lord places it on kingdom land.",
+    "One per kingdom."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:item/held/bank_strongbox",
+  "stack_size": 1,
+  "rarity": "rare"
+}

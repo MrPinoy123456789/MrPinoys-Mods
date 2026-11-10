@@ -76,9 +76,9 @@ public final class FurnitureParser {
                 String onPlace = text(st, "on_place", source, out), onBreak = text(st, "on_break", source, out);
                 String onUse = text(st, "on_use", source, out), permission = text(st, "place_permission", source, out);
                 if (permission.isEmpty()) permission = Station.DEFAULT_PERMISSION;
-                if (Ident.parse(permission) == null) {
+                if (!permission.equals(Station.ANYONE) && Ident.parse(permission) == null) {
                     out.add(Problem.error(source, "station.place_permission", "\"" + permission + "\" is not a permission node.",
-                            "Use a node such as " + Station.DEFAULT_PERMISSION + "."));
+                            "Use a node such as " + Station.DEFAULT_PERMISSION + ", or \"*\" to leave it to on_place."));
                 }
                 if (onPlace.isEmpty() && onUse.isEmpty()) {
                     out.add(Problem.error(source, "station", "A station needs on_place (to register it with its mod) or on_use.",
