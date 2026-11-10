@@ -110,6 +110,8 @@ MATERIALS = {
 
 def paint_tile(material, w, h, rng):
     m = MATERIALS[material]
+    if "paint" in m:   # a material that draws its own tile (a net's mesh, with see through holes)
+        return m["paint"](w, h, rng)
     base = rgb(m["base"])
     alpha = m.get("alpha", 255)
     img = Image.new("RGBA", (w, h))

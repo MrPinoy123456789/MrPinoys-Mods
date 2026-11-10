@@ -13,6 +13,7 @@ richer: plain, then better metal and a gem, then the finest with inlays.
     python tools/gen_weapon_models.py
 """
 import json
+import math
 import os
 
 from PIL import Image
@@ -60,7 +61,8 @@ g.MATERIALS.update({
     "bone_grip": dict(base="#d8cfb6", pattern="ringed", noise=7, bevel=18),
     "deepslate": dict(base="#62626b", pattern="felt", noise=14, bevel=22),
     "deepslate_tile": dict(base="#36363d", pattern="brushed", noise=8, bevel=26),
-    "netting": dict(base="#d3e9e3", pattern="ringed", noise=5, bevel=0),
+    "cork": dict(base="#e08a3a", pattern="sheen", noise=5, bevel=30),
+    "sinker": dict(base="#4a4d56", pattern="brushed", noise=6, bevel=34),
     "kelp": dict(base="#4f7f2c", pattern="leaf", noise=8, bevel=12),
     # the race arms of the second wave
     "haft_dark": dict(base="#2e2522", pattern="ringed", noise=7, bevel=18),
@@ -254,30 +256,99 @@ def snaghook(t):
     return parts
 
 
+# The Tide Net's mesh: a fan of rope gathered at the hand, its outline and holes drawn into the texture.
+NET_KNOT = (8.0, 4.4)      # where the net is gathered, in the upright model's units
+NET_SPREAD = 0.56          # half the fan's angle, in radians
+NET_REACH = 14.6           # from the knot to the far edge
+NET_PITCH = 2.0            # one mesh square, in model units
+NET_PANELS = {             # each layer of the bunched net: its box in x, y and z, and how far its own fan reaches
+    "net_mesh": dict(x=(0.0, 16.0), y=(4.0, 19.4), z=8.0, spread=NET_SPREAD, reach=NET_REACH, shade=0),
+    "net_fold": dict(x=(3.0, 13.0), y=(4.0, 16.0), z=8.35, spread=0.34, reach=11.4, shade=-26),
+}
+
+
+def net_point(r, side):
+    """A point on the fan's edge, r from the knot, on the left (side -1) or the right (side 1)."""
+    return (NET_KNOT[0] + side * r * math.sin(NET_SPREAD), NET_KNOT[1] + r * math.cos(NET_SPREAD))
+
+
+def paint_net(panel):
+    """A tile for one layer of the net, seen flat: square rope mesh with see through holes, cut to a fan that is gathered
+    at the knot and sags in scallops along its far edge. Tan rope with patches of sea green where it is wet, darker
+    knots where the strands cross, and a thicker rope along both edges."""
+    spec = NET_PANELS[panel]
+    (x0, x1), (y0, y1) = spec["x"], spec["y"]
+    tan, wet, knot = g.rgb("#b8955a"), g.rgb("#3f8078"), g.rgb("#5a4429")
+
+    def tile(w, h, rng):
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        for ty in range(h):
+            for tx in range(w):
+                px = x0 + (tx + 0.5) * (x1 - x0) / w
+                py = y1 - (ty + 0.5) * (y1 - y0) / h
+                dx, dy = px - NET_KNOT[0], py - NET_KNOT[1]
+                r = math.hypot(dx, dy)
+                if dy <= 0 or r < 0.4:
+                    continue
+                a = math.atan2(dx, dy)
+                reach = spec["reach"] - 0.9 * abs(math.sin(math.pi * px / NET_PITCH))   # sagging between the strands
+                if abs(a) > spec["spread"] or r > reach:
+                    continue
+                # the mesh, drawn in strands that run straight across and up (diamonds once the net lies on the diagonal),
+                # pulled in toward the knot as the strands gather there
+                gather = min(1.0, 0.35 + 0.65 * dy / NET_REACH)
+                u = (dx / gather) % NET_PITCH
+                v = (dy + 0.25 * math.sin(px * 1.1)) % NET_PITCH
+                on_u, on_v = min(u, NET_PITCH - u) < 0.34, min(v, NET_PITCH - v) < 0.34
+                edge = abs(a) > spec["spread"] - 0.42 / max(r, 0.5) or r > reach - 0.4
+                if not (on_u or on_v or edge):
+                    continue
+                t = 0.5 + 0.5 * math.sin(px * 0.8 + py * 0.45) * math.cos(py * 0.37 - px * 0.25)
+                c = g.mix(tan, wet, 0.15 + 0.5 * t)
+                k = spec["shade"] + rng.randint(-6, 6)
+                if on_u and on_v:
+                    c = g.mix(c, knot, 0.55)
+                elif edge:
+                    k += 12
+                img.putpixel((tx, ty), g.tint(c, k) + (255,))
+        return img
+    return tile
+
+
 def tide_net():
-    """The Merfolk's throwing net, standing up like the rank weapons: a prismarine handle into an eight sided hoop strung
-    with pale netting, a pearl float on each side and a strand of kelp caught on the rim."""
-    rim = "prismarine"
-    parts = [
-        box(7.3, 8.7, -3, 7.2, "prismarine_dark", 0.6),                                  # the handle
-        box(7.0, 9.0, -3.6, -2.6, "gold", 0.85), box(7.1, 8.9, 0.5, 1.3, "gold", 0.75),  # pommel and band
-        box(6.8, 9.2, 6.4, 7.4, "gold", 0.9),                                            # the collar under the hoop
-        # the hoop, eight sided around (8, 12.5)
-        box(5.0, 11.0, 7.0, 8.0, rim, 0.55), box(5.0, 11.0, 17.0, 18.0, rim, 0.55),
-        box(2.6, 3.6, 10.0, 15.0, rim, 0.55), box(12.4, 13.4, 10.0, 15.0, rim, 0.55),
-        box(3.4, 5.2, 8.0, 10.2, rim, 0.55), box(10.8, 12.6, 8.0, 10.2, rim, 0.55),
-        box(3.4, 5.2, 14.8, 17.0, rim, 0.55), box(10.8, 12.6, 14.8, 17.0, rim, 0.55),
-    ]
-    for x in (5.4, 7.8, 10.2):                                                            # the netting, across and up
-        parts.append(box(x, x + 0.4, 8.0, 17.0, "netting", 0.15))
-    for y in (9.8, 12.3, 14.8):
-        parts.append(box(3.6, 12.4, y, y + 0.4, "netting", 0.15))
+    """The Merfolk's throwing net, a cast net gathered in the hand and ready to throw: a fan of tan rope mesh, wet sea
+    green in patches, bunched in two layers; cork floats along one edge and dark sinkers along the other; the throwing
+    line coiled round the hand with a prismarine toggle on its end, and a scrap of kelp caught in the mesh."""
+    for name in NET_PANELS:
+        g.MATERIALS[name] = dict(base="#c2a46e", pattern="plain", noise=0, bevel=0, paint=paint_net(name))
+    parts = []
+    for name, p in NET_PANELS.items():
+        (x0, x1), (y0, y1), z = p["x"], p["y"], p["z"]
+        parts.append(g.part((x0, y0, z - 0.05), (x1, y1, z + 0.05), name, only=["north", "south"]))
     parts += [
-        box(1.8, 3.6, 11.6, 13.4, "pearl", 0.9), box(12.4, 14.2, 11.6, 13.4, "pearl", 0.9),  # the floats
-        box(2.2, 3.2, 12.0, 13.0, "sea_gem", 0.95), box(12.8, 13.8, 12.0, 13.0, "sea_gem", 0.95),
-        box(11.4, 12.2, 4.6, 8.2, "kelp", 0.3), box(11.0, 11.8, 2.4, 4.8, "kelp", 0.3),      # kelp hanging off the rim
-        box(11.6, 12.4, 1.0, 2.6, "kelp", 0.3),
+        box(7.0, 9.0, 3.4, 5.2, "line", 0.7), box(7.2, 8.8, 5.2, 6.2, "line", 0.45),   # the mesh gathered and bound
+        box(6.8, 9.2, 3.8, 4.4, "rope", 0.8),
+        box(7.55, 8.45, -2.2, 3.4, "line", 0.45),                                        # the throwing line, to the hand
+        box(8.45, 9.6, -1.4, -0.7, "line", 0.4),                                         # and off to its coil
+        box(6.2, 9.8, -3.4, -2.2, "prismarine", 0.6), box(7.4, 8.6, -3.7, -1.9, "sea_gem", 0.7),   # its toggle
     ]
+    # the rest of the line, coiled in two loose loops that hang beside the hand
+    for cx, cy, r, z in ((10.6, 0.4, 2.2, 7.7), (11.2, -0.2, 2.6, 8.3)):
+        parts += [box(cx - r, cx - r + 0.7, cy - r + 0.9, cy + r - 0.9, "line", 0.3, z),
+                  box(cx + r - 0.7, cx + r, cy - r + 0.9, cy + r - 0.9, "line", 0.3, z),
+                  box(cx - r + 0.9, cx + r - 0.9, cy + r - 0.7, cy + r, "line", 0.3, z),
+                  box(cx - r + 0.9, cx + r - 0.9, cy - r, cy - r + 0.7, "line", 0.3, z)]
+        for sx, sy in ((-1, -1), (-1, 1), (1, -1), (1, 1)):                                # the loops' rounded corners
+            x, y = cx + sx * (r - 0.75), cy + sy * (r - 0.75)
+            parts.append(box(x - 0.45, x + 0.45, y - 0.45, y + 0.45, "line", 0.3, z))
+    for r in (3.4, 6.0, 8.6, 11.2, 13.8):                                                # cork floats along the left edge
+        x, y = net_point(r, -1)
+        parts += [box(x - 0.85, x + 0.85, y - 0.45, y + 0.45, "cork", 0.55),
+                  box(x - 0.5, x + 0.5, y - 0.75, y + 0.75, "cork", 0.6)]
+    for r in (4.6, 7.4, 10.2, 13.0):                                                     # lead sinkers along the right
+        x, y = net_point(r, 1)
+        parts.append(box(x - 0.55, x + 0.55, y - 0.5, y + 0.5, "sinker", 0.5))
+    parts += [box(9.4, 10.0, 8.0, 12.6, "kelp", 0.2), box(9.9, 10.5, 11.6, 14.4, "kelp", 0.2)]   # kelp caught in the mesh
     return parts
 
 
@@ -775,6 +846,56 @@ def bedrock_icon(name):
     return out
 
 
+def tide_net_icon():
+    """The Tide Net's Bedrock icon, drawn by hand rather than from the model: at 16 by 16 the model's mesh averages to a
+    solid sheet, so here the net is a fan of one pixel rope on the diagonals with clear holes between. Gathered bottom
+    left at the throwing line (a prismarine toggle on its end), the fan opening to the top right, cork floats along its upper edge and dark sinkers along its lower one."""
+    rope, wet, knot = g.rgb("#c9ab72"), g.rgb("#5f9a8c"), g.rgb("#6b5536")
+    cork, cork_dark, lead = g.rgb("#ec9a42"), g.rgb("#b0602a"), g.rgb("#3c3e46")
+    kx, ky, spread, reach = 3.2, 12.6, 0.56, 11.4
+    out = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    dst = out.load()
+    edges, shape = {}, set()
+    for y in range(16):
+        for x in range(16):
+            dx, dy = x + 0.5 - kx, ky - (y + 0.5)
+            r = math.hypot(dx, dy)
+            a = math.atan2(dy, dx) - math.pi / 4          # 0 along the fan's middle, up and to the right
+            if r < 1.2 or r > reach or abs(a) > spread:
+                continue
+            shape.add((x, y))
+            if abs(a) > spread - 0.75 / r or r > reach - 1:
+                edges[(x, y)] = 1 if a > 0 else -1 if abs(a) > spread - 0.75 / r else 0
+                dst[x, y] = rope + (255,)
+                continue
+            d1, d2 = (x + y) % 3 == 0, (x - y) % 3 == 0
+            if d1 or d2:
+                dst[x, y] = (knot if d1 and d2 else g.mix(rope, wet, 0.5 + 0.5 * math.sin(x * 0.9 + y * 0.6))) + (255,)
+    for i, ((x, y), side) in enumerate(sorted(edges.items(), key=lambda e: math.hypot(e[0][0] - kx, e[0][1] - ky))):
+        r = math.hypot(x + 0.5 - kx, y + 0.5 - ky)
+        if side == 1 and r > 3 and (x + y) % 2 == 0:
+            dst[x, y] = (cork if (x + y) % 4 == 0 else cork_dark) + (255,)
+        elif side == -1 and r > 3 and (x + y) % 3 == 0:
+            dst[x, y] = lead + (255,)
+    for x, y in ((3, 12), (2, 13), (3, 13)):                                           # the throwing line
+        dst[x, y] = rope + (255,)
+    dst[4, 11] = knot + (255,)                                                           # bound where it is gathered
+    dst[1, 13] = g.rgb("#3b6f69") + (255,)                                             # the prismarine toggle
+    dst[1, 14] = g.rgb("#2f7fe0") + (255,)
+    dst[2, 14] = g.rgb("#5fa79a") + (255,)
+    dst[9, 6] = g.rgb("#4f7f2c") + (255,)                                              # a scrap of kelp
+    dst[10, 7] = g.rgb("#4f7f2c") + (255,)
+    shape |= {(x, y) for y in range(16) for x in range(16) if dst[x, y][3]}
+    for x, y in [(x, y) for y in range(16) for x in range(16) if (x, y) not in shape]:   # a dark rim round the outside,
+        if any((x + dx, y + dy) in shape for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):   # not round the holes
+            dst[x, y] = (26, 28, 32, 255)
+    return out
+
+
+# Bedrock icons drawn by hand, where the model's detail is finer than 16 by 16 can show.
+HAND_DRAWN_ICONS = {"tide_net": tide_net_icon}
+
+
 def upright_model(name, parts, parent, display):
     """A model built as it stands (a drum, not a blade, so not turned onto the diagonal), with its own inventory pose."""
     elements, texture = g.bake(name, parts, density=4)
@@ -823,7 +944,7 @@ def main():
         print(name, len(m["elements"]), "elements,", f"{tex.width}x{tex.height}")
     os.makedirs(BEDROCK_ICONS, exist_ok=True)
     for name in SINGLES:
-        bedrock_icon(name).save(os.path.join(BEDROCK_ICONS, name + ".png"))
+        (HAND_DRAWN_ICONS[name]() if name in HAND_DRAWN_ICONS else bedrock_icon(name)).save(os.path.join(BEDROCK_ICONS, name + ".png"))
     print(len(SINGLES), "Bedrock icons in", os.path.normpath(BEDROCK_ICONS))
     for key, build in WEAPONS.items():
         for t in range(3):
