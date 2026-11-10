@@ -38,6 +38,7 @@ public record StartRaid(PlayerId raider, OrgId kingdom, String dimension) implem
     @Override
     public Outcome check(ActionContext ctx) {
         if (!ctx.admin() && !raider.equals(ctx.player())) return Outcome.refuse(RaidReasons.NOT_YOU);
+        if (charter.season.WarWeek.restDay(ctx.knobs, ctx.now)) return Outcome.refuse(RaidReasons.REST_DAY);
         Reason problem = Raids.startProblem(ctx.state, ctx.knobs, ctx.now, raider, kingdom);
         return problem == null ? Outcome.OK : Outcome.refuse(problem);
     }

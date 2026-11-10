@@ -215,6 +215,12 @@ public final class WarWeekTest {
         check("week: declared on Thursday " + declared.reasonKey(), declared.done());
         WarBook.Goal goal = p.w.f.state.wars.goals.getFirst();
         eq("week: it runs until Saturday's window closes", next(p.w.f.clock.now(), "SAT 20:00"), goal.lapsesAtWall);
+        p.w.f.knobs.guildEnabled = true;
+        var hired = p.w.f.as(KRIS, new charter.guild.actions.PostContract(p.w.ashfall, KRIS, p.w.brine, 10, 1, 24));
+        check("week: a war contract posted " + hired.reasonKey(), hired.done());
+        charter.guild.HireContract contract = p.w.f.state.guild.contracts.getLast();
+        eq("week: a contract lasts as long as its war", goal.lapsesAtWall - p.w.f.clock.now(),
+                contract.expiresAtSiege - p.w.f.state.siegeClock.now());
         var claim = p.w.f.state.claimAt(p.theirs.center).orElseThrow();
         p.presence.attackers.put(p.theirs.id, 2);
         p.to("SAT 11:58");

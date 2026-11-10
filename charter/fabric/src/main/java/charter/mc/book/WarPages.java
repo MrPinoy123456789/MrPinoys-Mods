@@ -109,8 +109,7 @@ public final class WarPages {
         CharterRuntime rt = rt();
         BookDialogs.show(player, BookDialogs.notice(Text.get("book.war.how"), List.of(
                 BookDialogs.text(Text.get("book.war.intro")),
-                BookDialogs.text(Text.get("book.war.confirm_notice", "hours", rt.knobs.warGoalNoticeHours,
-                        "minutes", rt.knobs.outpostCaptureMinutes, "total", rt.knobs.warGoalHours, "attackers", rt.knobs.warMinAttackers)),
+                BookDialogs.text(notice(rt)),
                 BookDialogs.text(Text.get("book.war.rules_lapse", "days", rt.knobs.truceDays, "percent", rt.knobs.warStakePercent))),
                 BookDialogs.back(player, p -> page(p, null, parent))));
     }
@@ -149,6 +148,23 @@ public final class WarPages {
                 "time", Chat.duration(left(rt, goal, now)));
     }
 
+    /** How long, and when, a war is fought: the plain rule, or with the war week on, Saturday's window. */
+    static String notice(CharterRuntime rt) {
+        int[] w = charter.season.WarWeek.window(rt.knobs.warWindow);
+        if (!charter.season.WarWeek.on(rt.knobs) || w == null) {
+            return Text.get("book.war.confirm_notice", "hours", rt.knobs.warGoalNoticeHours, "minutes", rt.knobs.outpostCaptureMinutes,
+                    "total", rt.knobs.warGoalHours, "attackers", rt.knobs.warMinAttackers);
+        }
+        String zone = "America/Los_Angeles".equals(rt.knobs.scheduleZone) ? "Pacific" : rt.knobs.scheduleZone;
+        return Text.get("book.war.week_notice", "from", hhmm(w[0]), "to", hhmm(w[1]), "zone", zone,
+                "minutes", rt.knobs.outpostCaptureMinutes, "attackers", rt.knobs.warMinAttackers);
+    }
+
+    private static String hhmm(int weekMinute) {
+        int m = weekMinute % (24 * 60);
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", m / 60, m % 60);
+    }
+
     /** Until capture may begin: the notice, and with the war week on, Saturday's window too. */
     static long waiting(CharterRuntime rt, WarBook.Goal goal, long now) {
         long notice = Math.max(0, goal.opensAt - now);
@@ -182,8 +198,7 @@ public final class WarPages {
         List<net.minecraft.network.chat.Component> body = List.of(
                 BookDialogs.text(Text.get("book.war.confirm", "org", org, "site", rt.describe.core(outpost),
                         "from", from == null ? "?" : rt.describe.core(from.id))),
-                BookDialogs.text(Text.get("book.war.confirm_notice", "hours", rt.knobs.warGoalNoticeHours, "minutes", rt.knobs.outpostCaptureMinutes,
-                        "total", rt.knobs.warGoalHours, "attackers", rt.knobs.warMinAttackers)),
+                BookDialogs.text(notice(rt)),
                 BookDialogs.text(Text.get("book.war.confirm_lapse", "days", rt.knobs.truceDays,
                         "stake", charter.chronicle.ChronicleRenderer.coins(DeclareWar.stake(rt.knobs, target)), "org", org)));
         BookButton yes = BookDialogs.act(player, Text.get("book.war.declare_yes"), null, p -> {

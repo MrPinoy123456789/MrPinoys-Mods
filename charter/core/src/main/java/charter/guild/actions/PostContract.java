@@ -82,6 +82,12 @@ public record PostContract(OrgId org, PlayerId by, OrgId target, long share, int
         c.escrow = total;
         c.postedAtSiege = siege;
         c.expiresAtSiege = siege + Durations.hours(termHours);
+        if (charter.season.WarWeek.on(ctx.knobs)) {
+            // The war week: a war declared Thursday runs to Saturday night, longer than any term. The contract lasts as
+            // long as its war does (it still ends with the war).
+            long lapse = Guild.goals(ctx.state, org, target).stream().mapToLong(g -> g.lapsesAtWall).max().orElse(0);
+            if (lapse > ctx.now) c.expiresAtSiege = Math.max(c.expiresAtSiege, siege + (lapse - ctx.now));
+        }
         book.contracts.add(c);
         book.posted += total;
         book.touched();

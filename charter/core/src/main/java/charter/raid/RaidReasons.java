@@ -9,6 +9,7 @@ public final class RaidReasons {
     }
 
     public static final Reason SHUT = new Reason("raid_shut", "Raiding is not open on this server yet.");
+    public static final Reason REST_DAY = new Reason("raid_rest_day", "Sunday is a day of rest. No raids today.");
     public static final Reason NOT_YOU = new Reason("raid_not_you", "Only the raider can blow their own horn.");
     public static final Reason NOT_A_MERC = new Reason("raid_not_a_merc", "Only mercenaries raid: a race, no kingdom.");
     public static final Reason TOO_NEW = new Reason("raid_too_new", "You are too new to this. Come back in a few days.");

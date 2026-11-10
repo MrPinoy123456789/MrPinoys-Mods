@@ -745,6 +745,7 @@
   "book.war.truce": "A truce with {org} holds for {time}. Neither of you may declare on the other.",
   "book.war.confirm": "Declare war on {org}: your outpost {from} against their outpost {site}? The two touch, and your other outposts are not in it. If yours is lost, the war ends.",
   "book.war.confirm_notice": "Nothing can be done to their outpost for {hours} hours. Then at least {attackers} of your people must hold its chunk for {minutes} minutes, with none of theirs anywhere in the outpost. If you leave it, your progress halves every hour. The war ends after {total} hours.",
+  "book.war.week_notice": "Wars are fought on Saturday, {from} to {to} {zone}. Hold their chunk {minutes} minutes with at least {attackers} of yours and none of theirs in the outpost. Leave it and your progress halves every hour. The war ends when Saturday's fight closes.",
   "book.war.confirm_lapse": "Declaring puts up {stake} of your treasury. If you take the outpost, you get it back with their deposit and the banner comes down. If the war ends with nothing taken, {org} keeps your {stake} and neither kingdom may declare on the other for {days} days.",
   "book.war.rules_lapse": "Declaring puts up {percent} percent of the other outpost's deposit. You get it back if you win and lose it if the war ends with nothing taken. After that neither kingdom may declare on the other for {days} days.",
   "book.war.declare_yes": "Declare war",
