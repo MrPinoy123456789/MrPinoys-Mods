@@ -695,6 +695,15 @@ final class StoreTest {
         book.champions.add(f.bob);
         book.bannerSpot = new charter.season.SeasonBook.BannerSpot("minecraft:overworld", 1, 70, -3);
         book.bannerShown = f.ironhold;
+        book.battle.dimension = "minecraft:overworld";
+        book.battle.x = 500;
+        book.battle.z = -200;
+        book.battle.radius = 80;
+        book.battle.camps.add(new charter.season.SeasonBook.Camp(450, 64, -200));
+        book.battle.running = true;
+        book.battle.number = 3;
+        book.battle.kills.put(f.ironhold, 4);
+        book.battle.fought.put(f.bob, f.ironhold);
 
         Path dir = Files.createTempDirectory("charter-season");
         store(dir).save(f.state, f.clock.now());
@@ -706,10 +715,16 @@ final class StoreTest {
         check("season: the assault reads back", back.season.held() == 640 && back.season.assaults.getFirst().early.contains(f.cara));
         check("season: the champion and the banner spot read back", f.ironhold.equals(back.season.champion) && back.season.champions.contains(f.bob)
                 && back.season.bannerSpot.equals(book.bannerSpot) && f.ironhold.equals(back.season.bannerShown));
+        check("season: the war hour reads back", back.season.battle.running && back.season.battle.number == 3
+                && back.season.battle.radius == 80 && back.season.battle.camps.getFirst().x() == 450
+                && back.season.battle.kills.get(f.ironhold) == 4 && f.ironhold.equals(back.season.battle.fought.get(f.bob)));
         check("season: the ports are the host's, not the save's", back.season.inputs != null && back.season.rewards != null);
 
         CharterStore.Loaded old = edited(f, root -> root.remove("season"));
         check("season: an old save has no season", !old.state().season.running && old.state().season.spots.isEmpty());
+        CharterStore.Loaded noBattle = edited(f, root -> root.getAsJsonObject("season").remove("battle"));
+        check("season: a save from before the war hour has none", !noBattle.state().season.battle.running
+                && noBattle.state().season.battle.dimension == null);
         check("season: the garrison count reads back", back.season.standing.getFirst().garrisonKilled == 5);
         CharterStore.Loaded before = edited(f, root -> {
             for (var e : root.getAsJsonObject("season").getAsJsonArray("standing")) {

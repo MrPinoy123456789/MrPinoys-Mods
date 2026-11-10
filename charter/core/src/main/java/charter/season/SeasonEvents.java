@@ -75,4 +75,12 @@ public final class SeasonEvents {
 
     public record SeasonEnded(long at, int season, OrgId first, OrgId second, OrgId third, String table) implements HistoryEvent {
     }
+
+    /** A war hour began: {@code minutes} long, on the field the operator marked. */
+    public record BattleStarted(long at, int battle, int minutes) implements HistoryEvent {
+    }
+
+    /** A war hour ended. {@code winner} null for a draw or no kills; {@code table} already in words. */
+    public record BattleEnded(long at, int battle, OrgId winner, int kills, String table) implements HistoryEvent {
+    }
 }

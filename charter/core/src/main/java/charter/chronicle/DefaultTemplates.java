@@ -243,6 +243,10 @@ public final class DefaultTemplates {
                 "Day {day}: {standings}.", REALM);
         t.put("SeasonEvents.SeasonEnded", "On {when}, season {season} of the outposts ended. {first} takes it. The table: {table}.",
                 "Season {season} goes to {first}!", REALM);
+        t.put("SeasonEvents.BattleStarted", "On {when}, the war horns blew for war hour {battle}. The kingdoms have {minutes} minutes on the field.",
+                "War hour! Type /battle to join the fight. {minutes} minutes.", REALM);
+        t.put("SeasonEvents.BattleEnded", "On {when}, war hour {battle} ended. {winner?% held the field. }The tally: {table}.",
+                "War hour over. {winner?% wins the field!}", REALM);
 
         // ---- the Mercenary Guild (GuildEvents): every coin that moves is told, in Sovereigns ----
         t.put("GuildEvents.ContractPosted", "On {when}, {kingdom} posted a contract at the Mercenary Guild: {marks#coin} for {slots#sellsword} against {target}. Coin up front, loyalty extra.",
