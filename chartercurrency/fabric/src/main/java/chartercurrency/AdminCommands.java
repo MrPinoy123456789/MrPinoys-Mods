@@ -84,6 +84,7 @@ public final class AdminCommands {
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency fine <player> <Sovereigns> [kingdom]", "Fine a player; the kingdom gets it"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency earn <player> <source> [level] [run]", "Award Valor and Renown"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency renown add|remove <kingdom|commons> <amount>", "Adjust Renown"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency renown earn <kingdom> <amount> <source>", "Renown earned, counts on /renown top"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury add|remove <kingdom> <Sovereigns> [marks]", "Adjust a treasury"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury pay|give <kingdom> <player> <Sovereigns> [marks]", "Spend a treasury"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency kingdom list|create|remove|set|lord", "Manual kingdoms (without Charter)"), false);

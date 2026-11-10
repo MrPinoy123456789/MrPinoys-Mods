@@ -65,6 +65,11 @@ final class RenownCommands {
                                                                 StringArgumentType.getString(ctx, "run"))))))))
                 .then(Commands.literal("renown")
                         .then(Commands.literal("add").then(renownTarget(true)))
+                        .then(Commands.literal("earn").then(Commands.argument("kingdom", StringArgumentType.string())
+                                .suggests(KingdomArgs.names(this::src, true))
+                                .then(Commands.argument("amount", LongArgumentType.longArg(1))
+                                        .then(Commands.argument("source", StringArgumentType.word())
+                                                .executes(ctx -> earned(ctx, StringArgumentType.getString(ctx, "source")))))))
                         .then(Commands.literal("remove").then(renownTarget(false)))));
 
         dispatcher.register(Commands.literal("renown")
@@ -198,6 +203,37 @@ final class RenownCommands {
                 Analytics.Event.of(Analytics.RENOWN_ADMIN).kingdom(org.get()).currency("renown")
                         .amount(amount).balanceAfter(s.treasury.renown(org.get()))
                         .put("delta", add ? amount : -amount).put("by", source.getTextName()));
+        return 1;
+    }
+
+    // ---- admin: renown earn --------------------------------------------------
+
+    /**
+     * Renown a kingdom earned outside the earn endpoint, such as warfare's Pay the Turnout
+     * ({@code battle_turnout}, {@code assault_turnout}). Unlike {@code add} it counts as earned, so it raises the
+     * lifetime total that {@code /renown top} ranks. No per-player cap or probation: the caller already applies its own.
+     */
+    private int earned(CommandContext<CommandSourceStack> ctx, String reason) {
+        CommandSourceStack source = ctx.getSource();
+        String typed = StringArgumentType.getString(ctx, "kingdom");
+        Optional<String> org = KingdomNames.resolve(src(), typed, true);
+        if (org.isEmpty()) {
+            source.sendFailure(Messages.bad("No kingdom called '" + typed + "'."));
+            return 0;
+        }
+        long amount = LongArgumentType.getLong(ctx, "amount");
+        if (!s.treasury.creditRenown(org.get(), amount, "earned", source.getTextName(), reason)) {
+            source.sendFailure(Messages.bad("That would exceed the maximum."));
+            return 0;
+        }
+        source.sendSuccess(() -> Messages.good("Credited " + Wallet.format(amount) + " earned Renown to "
+                + KingdomNames.name(src(), org.get()) + "."), true);
+        s.log.admin(source.getTextName() + " credited " + amount + " earned Renown to "
+                + KingdomNames.traced(src(), org.get()) + " (" + reason + ")",
+                Analytics.Event.of(Analytics.RENOWN_ADMIN).kingdom(org.get()).currency("renown")
+                        .amount(amount).balanceAfter(s.treasury.renown(org.get()))
+                        .put("delta", amount).put("earned", true).put("reason", reason)
+                        .put("by", source.getTextName()));
         return 1;
     }
 

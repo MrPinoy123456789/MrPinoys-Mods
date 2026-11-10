@@ -179,6 +179,7 @@ for a kingdom until they have been in it 7 days; Valor is unaffected. All of the
 | `/renown ledger [page]` | Members, ops | Credits and spends |
 | `/renown top` | Anyone | Kingdoms by lifetime Renown |
 | `/chartercurrency renown add\|remove <kingdom\|commons> <amount>` | Ops | Adjust; an add does not count as earned |
+| `/chartercurrency renown earn <kingdom\|commons> <amount> <source>` | Ops | Renown earned outside the earn endpoint (warfare's Pay the Turnout): counts toward lifetime and `/renown top`, no cap |
 
 `renown_catalog.json` ships the five charter tiers (Hamlet 300, Village 900, Town 2000,
 City 4000, Realm 8000, each needing the one before) with a broadcast command only; what
