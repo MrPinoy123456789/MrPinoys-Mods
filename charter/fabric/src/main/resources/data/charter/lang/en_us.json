@@ -1812,6 +1812,8 @@
   "discord.outpost_horn": "A horn at {name}! {attacker} is at the gate of {kingdom}. It opens in {minutes} minutes, at {x}, {z}. Log in and hold the flag.",
   "season.cmd.none": "No outpost season is running.",
   "season.cmd.status": "Season {season}, day {day}. Ends {ends}. The table: {table}.",
+  "season.cmd.ends_in": "in {time}",
+  "season.cmd.ends_soon": "at the next count",
   "season.cmd.yours": "Your outposts: {list}.",
   "season.cmd.yours.none": "Your kingdom holds no outposts. Go find one.",
   "season.cmd.outpost": "{name} at {x}, {z}",
