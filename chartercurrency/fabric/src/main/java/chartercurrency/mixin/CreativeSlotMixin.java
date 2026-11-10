@@ -22,7 +22,7 @@ abstract class CreativeSlotMixin {
     @Inject(method = "handleSetCreativeModeSlot", cancellable = true, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V"))
     private void chartercurrency$refuseForgedCoin(ServerboundSetCreativeModeSlotPacket packet, CallbackInfo ci) {
-        if (CreativeCoinGuard.refuses(player, packet.itemStack())) {
+        if (CreativeCoinGuard.refuses(player, packet.slotNum(), packet.itemStack())) {
             player.inventoryMenu.sendAllDataToRemote();
             ci.cancel();
         }

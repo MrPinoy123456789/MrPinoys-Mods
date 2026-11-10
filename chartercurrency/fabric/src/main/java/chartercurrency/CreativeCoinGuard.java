@@ -15,9 +15,16 @@ public final class CreativeCoinGuard {
 
     private CreativeCoinGuard() {}
 
-    /** True if this creative slot write must be refused. */
-    public static boolean refuses(ServerPlayer player, ItemStack stack) {
-        if (!carriesMarker(stack)) return false;
+    /**
+     * True if this creative slot write must be refused. The slot's current stack counts too: moving a stack in the
+     * creative screen clears its old slot first, and refusing only the second write would leave the coin nowhere.
+     * So a non-op in creative cannot move coin at all, and never loses it.
+     */
+    public static boolean refuses(ServerPlayer player, int slot, ItemStack stack) {
+        boolean marked = carriesMarker(stack)
+                || (slot >= 0 && slot < player.inventoryMenu.slots.size()
+                    && carriesMarker(player.inventoryMenu.getSlot(slot).getItem()));
+        if (!marked) return false;
         return !TreasuryCommands.isOp(player.createCommandSourceStack());
     }
 

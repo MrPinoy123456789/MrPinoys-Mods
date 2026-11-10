@@ -83,9 +83,10 @@ public final class ShopDialogs {
     /**
      * The token of the one confirm dialog each player may still answer. A Buy is honoured
      * only with the latest token, and only once, so a double tap or a resent packet cannot
-     * buy a second time (review N6).
+     * buy a second time (review N6). Sent as a string: a long is the one type no other dialog
+     * field uses, and Geyser rebuilds the payload on Bedrock.
      */
-    private static final Map<java.util.UUID, Long> buyTokens = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<java.util.UUID, String> buyTokens = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.security.SecureRandom TOKENS = new java.security.SecureRandom();
 
     private ShopDialogs() {}
@@ -151,8 +152,7 @@ public final class ShopDialogs {
         context.putBoolean(CTX_BULK, bulk);
         context.putString(CTX_CATEGORY, category);
         context.putInt(CTX_PAGE, page);
-        long token = issueBuyToken(player.getUUID());
-        context.putLong(CTX_TOKEN, token);
+        context.putString(CTX_TOKEN, issueBuyToken(player.getUUID()));
 
         Dialog dialog = new ConfirmationDialog(
                 DialogKit.common("Confirm purchase", body, List.of()),
@@ -165,17 +165,17 @@ public final class ShopDialogs {
     }
 
     /** A fresh token for the confirm dialog about to be shown; any older one stops working. */
-    static long issueBuyToken(java.util.UUID player) {
-        long token = TOKENS.nextLong();
+    static String issueBuyToken(java.util.UUID player) {
+        String token = Long.toHexString(TOKENS.nextLong());
         buyTokens.put(player, token);
         return token;
     }
 
     /** True once for the token of the latest confirm dialog shown to this player. */
     static boolean takeBuyToken(java.util.UUID player, CompoundTag tag) {
-        Long expected = buyTokens.get(player);
+        String expected = buyTokens.get(player);
         if (expected == null) return false;
-        if (tag.getLongOr(CTX_TOKEN, 0L) != expected) return false;
+        if (!expected.equals(tag.getStringOr(CTX_TOKEN, ""))) return false;
         return buyTokens.remove(player, expected);
     }
 
