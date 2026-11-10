@@ -53,7 +53,7 @@ Read from the local copy `A:\winTemp\build-tmp\incendium-check\incendium.jar` (i
 
 | Enchantment | supported_items | Effect | Works with the scripts off? |
 |---|---|---|---|
-| Poison Protection (I) | `#minecraft:enchantable/armor` | `minecraft:damage_immunity` to `#incendium:poison` (magic) damage while poisoned: always with the enchantment on any worn armour piece, else a 20% chance | Yes: pure enchantment components, no function. The scripts off pack does not touch it. |
+| Poison Protection (I) | `#minecraft:enchantable/armor` | `minecraft:damage_immunity` to `#incendium:poison` (magic) damage while poisoned: every poison hit is blocked when all four armour pieces carry it; with one to three pieces, each hit has a 20% chance | Yes: pure enchantment components, no function. The scripts off pack does not touch it. |
 
 That is the only file under `data/incendium/enchantment/`. Incendium adds no enchantment tags. No Foundry item is
 armour (the worn cosmetics give no armour and are in no armour tag), so nothing takes it. Not added.
