@@ -25,13 +25,12 @@ import net.minecraft.world.phys.AABB;
  */
 public final class CombatLogGameTest {
 
-    /** A plain survival player at the kit's neutral ground (a mock player always says creative and cannot be hurt). */
+    /** A survival player on the kit's neutral ground, as the land tests make their outsiders. */
     private static ServerPlayer fighter(GameTestHelper helper, LandKit kit, int dx) {
-        ServerPlayer mock = helper.makeMockServerPlayerInLevel();
-        ServerPlayer real = helper.getLevel().getServer().getPlayerList().respawn(mock, false, Entity.RemovalReason.KILLED);
-        real.setGameMode(GameType.SURVIVAL);
-        real.teleportTo(kit.level, kit.border - 6 - dx, kit.y, kit.zc, java.util.Set.of(), 0, 0, true);
-        return real;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.teleportTo(kit.border - 6 - dx, kit.y, kit.zc);
+        return player;
     }
 
     private static int diamondsNear(ServerLevel level, ServerPlayer near) {
@@ -89,6 +88,9 @@ public final class CombatLogGameTest {
             logger.getInventory().add(new ItemStack(Items.DIAMOND, 7));
             Mannequin body = CombatLog.spawnBody(logger);
             helper.assertTrue(body != null && CombatLog.isBody(body) && CombatLog.bodyOf(logger.getUUID()) == body, "No body was left");
+            helper.assertTrue(body.blockPosition().equals(logger.blockPosition()), "The body is not where the player stood: " + body.blockPosition());
+            helper.assertTrue(net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
+                    .allowDamage(body, kit.level.damageSources().playerAttack(killer), 4.0F), "A rule refused a hit on the body");
             helper.assertTrue(diamonds(logger) == 7, "Leaving a body took the player's own items");
 
             body.hurtServer(kit.level, kit.level.damageSources().playerAttack(killer), 1000.0F);
@@ -121,7 +123,8 @@ public final class CombatLogGameTest {
             Mannequin body = CombatLog.spawnBody(logger);
             body.hurtServer(kit.level, kit.level.damageSources().playerAttack(hitter), 4.0F);
             float left = body.getHealth();
-            helper.assertTrue(left < 20.0F && body.isAlive(), "The test's hit did not land on the body: " + left);
+            helper.assertTrue(left < 20.0F && body.isAlive(), "The test's hit did not land on the body: " + left + " at " + body.blockPosition()
+                    + ", invulnerable " + body.isInvulnerable());
 
             helper.assertTrue(CombatLog.takeBodyBack(logger), "Logging back in did not take the body's place");
             helper.assertTrue(body.isRemoved(), "The body is still standing after the player came back");

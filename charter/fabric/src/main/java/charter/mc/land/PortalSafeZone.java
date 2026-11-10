@@ -72,9 +72,14 @@ public final class PortalSafeZone {
         Player attacker = FriendlyFire.playerBehind(cause);
         if (attacker == null || attacker == target) return false;
         if (SpawnRules.isOp(attacker)) return false;
-        boolean refused = inZone(target.level(), target.blockPosition()) || inZone(attacker.level(), attacker.blockPosition());
+        boolean refused = refusesHitAt(target.level(), target.blockPosition(), attacker.level(), attacker.blockPosition());
         if (refused && attacker instanceof ServerPlayer sp) Cues.actionBar(sp, Text.get("portal.refused"), ChatFormatting.RED);
         return refused;
+    }
+
+    /** The rule by place: a hit between players is refused when either one stands in a zone. */
+    public static boolean refusesHitAt(Level targetLevel, BlockPos target, Level attackerLevel, BlockPos attacker) {
+        return inZone(targetLevel, target) || inZone(attackerLevel, attacker);
     }
 
     /** Whether this block is within the safe radius of a Nether portal, in the Nether. */

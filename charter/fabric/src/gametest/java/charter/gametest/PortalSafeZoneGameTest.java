@@ -32,11 +32,10 @@ import net.minecraft.world.phys.Vec3;
 public final class PortalSafeZoneGameTest {
 
     private static ServerPlayer inNether(GameTestHelper helper, ServerLevel nether, BlockPos at) {
-        ServerPlayer mock = helper.makeMockServerPlayerInLevel();
-        ServerPlayer real = helper.getLevel().getServer().getPlayerList().respawn(mock, false, Entity.RemovalReason.KILLED);
-        real.setGameMode(GameType.SURVIVAL);
-        real.teleportTo(nether, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, java.util.Set.of(), 0, 0, true);
-        return real;
+        // A plain survival player; the use and break checks are asked with the Nether as the level, so where they stand is moot.
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        return player;
     }
 
     @GameTest(maxTicks = 100)
@@ -59,18 +58,17 @@ public final class PortalSafeZoneGameTest {
             helper.assertTrue(!PortalSafeZone.inZone(nether, portal.offset(10, 0, 0)), "10 blocks from the portal is in the zone");
             helper.assertTrue(!PortalSafeZone.inZone(helper.getLevel(), helper.absolutePos(BlockPos.ZERO)), "The overworld has a zone");
 
-            ServerPlayer inside = inNether(helper, nether, portal.offset(2, 0, 0));
-            ServerPlayer outside = inNether(helper, nether, portal.offset(11, 0, 0));
-            ServerPlayer farther = inNether(helper, nether, portal.offset(12, 0, 0));
-            var hit = nether.damageSources().playerAttack(outside);
-            helper.assertTrue(PortalSafeZone.refusesHit(inside, outside), "A hit into the zone landed");
-            helper.assertTrue(PortalSafeZone.refusesHit(outside, inside), "A hit out of the zone landed");
-            helper.assertTrue(!PortalSafeZone.refusesHit(farther, outside), "A hit far from the portal was refused");
-            var allow = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker();
-            helper.assertTrue(!allow.allowDamage(inside, hit, 2.0F), "The damage event let a player hurt a player at the portal");
+            // The hit rule by place (players in the Nether cannot be made in a gametest; the rule reads only where they stand).
+            BlockPos in = portal.offset(2, 0, 0);
+            BlockPos out = portal.offset(11, 0, 0);
+            BlockPos far = portal.offset(12, 0, 0);
+            helper.assertTrue(PortalSafeZone.refusesHitAt(nether, in, nether, out), "A hit into the zone landed");
+            helper.assertTrue(PortalSafeZone.refusesHitAt(nether, out, nether, in), "A hit out of the zone landed");
+            helper.assertTrue(!PortalSafeZone.refusesHitAt(nether, far, nether, out), "A hit far from the portal was refused");
+            // Mobs are never refused: only a player behind the hit counts.
+            ServerPlayer inside = inNether(helper, nether, in);
             var piglin = EntityTypes.ZOMBIFIED_PIGLIN.create(nether, EntitySpawnReason.COMMAND);
-            piglin.snapTo(inside.getX(), inside.getY(), inside.getZ(), 0, 0);
-            helper.assertTrue(allow.allowDamage(inside, nether.damageSources().mobAttack(piglin), 2.0F), "A mob could not hurt a player at the portal");
+            helper.assertTrue(!PortalSafeZone.refusesHit(inside, piglin), "A mob's hit was refused at the portal");
             piglin.discard();
 
             // Lava refused, flint and steel on the frame allowed, the frame not breakable.
@@ -92,7 +90,7 @@ public final class PortalSafeZoneGameTest {
 
             knobs.netherPortalSafeRadius = 0;
             helper.assertTrue(!PortalSafeZone.inZone(nether, portal.offset(2, 0, 0)), "Radius 0 did not turn the zone off");
-            helper.assertTrue(!PortalSafeZone.refusesHit(inside, outside), "Radius 0 still refused a hit");
+            helper.assertTrue(!PortalSafeZone.refusesHitAt(nether, in, nether, out), "Radius 0 still refused a hit");
             helper.succeed();
         } finally {
             knobs.netherPortalSafeRadius = was;
