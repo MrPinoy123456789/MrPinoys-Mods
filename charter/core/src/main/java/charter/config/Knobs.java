@@ -725,6 +725,26 @@ public final class Knobs {
     /** When wars may be declared: the 12 hours' notice ends before Saturday's window. */
     public String warDeclareFrom = "THU 00:00";
     public String warDeclareTo = "SAT 00:00";
+    /**
+     * Saturday beef wars (owner, 2026-11-10): one kingdom declares on another (Thursday to Friday, {@code warDeclareFrom}
+     * to {@code warDeclareTo}) for one of these Saturday slots; the defender accepts or backs down. Both stake the same
+     * from their treasury, and the last kingdom standing on the war hour field takes the pot.
+     */
+    public String[] beefSlots = {"SAT 12:00", "SAT 13:30", "SAT 15:00", "SAT 18:30"};
+    public int beefStakeSovereigns = 5000;
+    /** Backing down (or not answering in time) pays the attacker this percent of the stake, from what the treasury holds. */
+    public int beefBackDownPercent = 10;
+    public int beefMusterMinutes = 10;
+    public int beefFightMinutes = 30;
+    /** Mercenaries who may fight on each side. */
+    public int beefMercsPerSide = 2;
+    /** Days a member must have belonged to fight for their kingdom. */
+    public int beefMemberDays = 7;
+    /** Earned Renown to the winner, which counts on /renown top. */
+    public int beefRenown = 100;
+    public int beefTruceDays = 3;
+    /** Minutes before a fight that both kingdoms are told. */
+    public int[] beefWarnMinutes = {15, 5};
     /** Days an operator may start a war hour without forcing it. */
     public String[] battleDays = {"SAT"};
     /** The day of rest: no bounty claims, posts or clocks, no war rewards. Normal PvP stays. */

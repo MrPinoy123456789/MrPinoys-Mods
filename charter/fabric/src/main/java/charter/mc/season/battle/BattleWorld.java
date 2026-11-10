@@ -10,6 +10,7 @@ import charter.mc.cmd.Chat;
 import charter.mc.land.Protection;
 import charter.season.SeasonBook;
 import charter.season.battle.Battles;
+import charter.season.battle.Beefs;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -63,7 +64,10 @@ public final class BattleWorld {
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof ServerPlayer hurt && source.getEntity() instanceof ServerPlayer) HIT.put(hurt.getUUID(), System.currentTimeMillis());
         });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !beefRefuses(entity, source.getEntity()));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            // A beef war fighter is out on any death, at a player's hand or not.
+            if (entity instanceof ServerPlayer gone && CharterServer.running()) beefGone(gone);
             if (!(entity instanceof ServerPlayer dead) || !(source.getEntity() instanceof ServerPlayer killer)) return;
             if (!CharterServer.running()) return;
             CharterRuntime rt = CharterServer.runtime();
@@ -75,8 +79,13 @@ public final class BattleWorld {
                         .withStyle(ChatFormatting.GOLD), true);
             }
         });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            if (CharterServer.running()) beefGone(handler.player);
+        });
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
-            dispatcher.register(Commands.literal("battle").executes(BattleWorld::join));
+            dispatcher.register(Commands.literal("battle").executes(ctx -> join(ctx, null))
+                    .then(Commands.argument("kingdom", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                            .executes(ctx -> join(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kingdom")))));
             dispatcher.register(Commands.literal("charter")
                     .then(Commands.literal("admin")
                             .requires(CharterPerms::admin)
@@ -109,11 +118,58 @@ public final class BattleWorld {
         return Battles.onField(rt.state, Protection.dimension(p.level()), p.getX(), p.getZ());
     }
 
+    /** A beef war fighter died or logged out. */
+    static void beefGone(ServerPlayer player) {
+        CharterRuntime rt = CharterServer.runtime();
+        if (rt == null) return;
+        rt.engine.recordSystem(Beefs.gone(rt.state, rt.knobs, rt.clock.now(), new PlayerId(player.getUUID())));
+    }
+
+    /** No hits on or by a beef war's fighters during its muster. */
+    static boolean beefRefuses(net.minecraft.world.entity.Entity victim, net.minecraft.world.entity.Entity cause) {
+        if (!(victim instanceof ServerPlayer v) || !CharterServer.running()) return false;
+        CharterRuntime rt = CharterServer.runtime();
+        if (rt == null || Beefs.onField(rt.state).isEmpty()) return false;
+        PlayerId by = cause instanceof ServerPlayer p ? new PlayerId(p.getUUID()) : null;
+        return Beefs.refusesHit(rt.state, new PlayerId(v.getUUID()), by);
+    }
+
+    /**
+     * Once a second for a beef war: who stands on the field goes to the rules, and anyone else on it while a beef war
+     * holds the field is walked off it (operators in creative or spectator stay).
+     */
+    static void tendBeef(MinecraftServer server, CharterRuntime rt) {
+        if (!charter.season.WarWeek.on(rt.knobs)) return;
+        java.util.Set<PlayerId> standing = new java.util.LinkedHashSet<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!p.isSpectator() && onField(rt, p)) standing.add(new PlayerId(p.getUUID()));
+        }
+        rt.engine.recordSystem(Beefs.pass(rt.state, rt.knobs, rt.clock.now(), standing));
+        if (Beefs.onField(rt.state).isEmpty()) return;
+        SeasonBook.Battle field = Battles.of(rt.state);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p.isSpectator() || p.isCreative() || !onField(rt, p)) continue;
+            if (Beefs.mayStand(rt.state, new PlayerId(p.getUUID()))) continue;
+            double dx = p.getX() - field.x;
+            double dz = p.getZ() - field.z;
+            double d = Math.max(1, Math.sqrt(dx * dx + dz * dz));
+            double r = field.radius + 6;
+            int x = (int) Math.floor(field.x + dx / d * r);
+            int z = (int) Math.floor(field.z + dz / d * r);
+            ServerLevel level = (ServerLevel) p.level();
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (p.isPassenger()) p.stopRiding();
+            p.teleportTo(level, x + 0.5, y, z + 0.5, java.util.Set.of(), p.getYRot(), p.getXRot(), false);
+            p.sendSystemMessage(Component.literal(Text.get("beef.field_closed")).withStyle(ChatFormatting.RED), true);
+        }
+    }
+
     /** Once a second: members on the field have fought; the bar for everyone. Runs from tests too. */
     public static void tend(MinecraftServer server) {
         if (!CharterServer.running()) return;
         CharterRuntime rt = CharterServer.runtime();
         if (rt == null) return;
+        tendBeef(server, rt);
         SeasonBook.Battle b = Battles.of(rt.state);
         if (!b.running) {
             if (bar != null) {
@@ -156,14 +212,37 @@ public final class BattleWorld {
         return 1;
     }
 
-    /** /battle: to the kingdom's camp. Not out of a fight, and only for members while a war hour is on. */
-    private static int join(CommandContext<CommandSourceStack> ctx) {
+    /**
+     * /battle: to the kingdom's camp. Not out of a fight. A beef war's muster comes first (a mercenary names the side:
+     * /battle &lt;kingdom&gt;); else a war hour, for members.
+     */
+    private static int join(CommandContext<CommandSourceStack> ctx, String kingdom) {
         ServerPlayer p = ctx.getSource().getPlayer();
         if (p == null || !CharterServer.running()) return 0;
         CharterRuntime rt = rt();
-        if (!Battles.of(rt.state).running) return fail(ctx, Battles.NOT_RUNNING.text());
         Long hit = HIT.get(p.getUUID());
-        if (hit != null && System.currentTimeMillis() - hit < rt.knobs.battleCombatSeconds * 1000L) return fail(ctx, Text.get("battle.in_combat"));
+        boolean inCombat = hit != null && System.currentTimeMillis() - hit < rt.knobs.battleCombatSeconds * 1000L;
+        var beef = Beefs.onField(rt.state).orElse(null);
+        if (beef != null) {
+            PlayerId id = new PlayerId(p.getUUID());
+            OrgId merc = kingdom == null ? null : rt.state.orgNamed(kingdom.strip()).map(o -> o.id).orElse(null);
+            OrgId mine = charter.season.Seasons.kingdomOf(rt.state, id);
+            if (beef.attacker.equals(mine) || beef.defender.equals(mine) || merc != null) {
+                if (inCombat) return fail(ctx, Text.get("battle.in_combat"));
+                if (!Beefs.MUSTER.equals(beef.stage)) return fail(ctx, Text.get("beef.fight_on"));
+                var joined = Beefs.join(rt.state, rt.knobs, rt.clock.now(), id, merc);
+                if (joined.refused() != null) return fail(ctx, Chat.reason(joined.refused()));
+                SeasonBook.Battle field = Battles.of(rt.state);
+                SeasonBook.Camp camp = field.camps.get(joined.side().equals(beef.attacker) ? 0 : 1);
+                ServerLevel level = ctx.getSource().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(field.dimension)));
+                if (level == null) return fail(ctx, Battles.NO_FIELD.text());
+                if (p.isPassenger()) p.stopRiding();
+                p.teleportTo(level, camp.x() + 0.5, camp.y(), camp.z() + 0.5, java.util.Set.of(), p.getYRot(), p.getXRot(), false);
+                return ok(ctx, Text.get("beef.joined", "kingdom", rt.describe.org(joined.side())));
+            }
+        }
+        if (!Battles.of(rt.state).running) return fail(ctx, Battles.NOT_RUNNING.text());
+        if (inCombat) return fail(ctx, Text.get("battle.in_combat"));
         SeasonBook.Camp camp = Battles.campFor(rt.state, new PlayerId(p.getUUID()));
         if (camp == null) return fail(ctx, Battles.NO_KINGDOM.text());
         ServerLevel level = ctx.getSource().getServer().getLevel(ResourceKey.create(Registries.DIMENSION,

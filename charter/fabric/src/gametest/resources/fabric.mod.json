@@ -57,6 +57,7 @@
       "charter.gametest.WarTableGameTest",
       "charter.gametest.CrownMaceGameTest",
       "charter.gametest.BattleGameTest",
+      "charter.gametest.BeefWarGameTest",
       "charter.gametest.RaceNodeGameTest",
       "charter.gametest.HardeningGameTest",
       "charter.gametest.AdminMenuGameTest",

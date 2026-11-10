@@ -47,6 +47,195 @@ public final class WarWeekTest {
         saturdaysWindowRunsTheWar();
         declaringFollowsTheWeekAndTheSeason();
         sundayRestsTheBountiesAndTheRewards();
+        aBeefWarFromDeclarationToThePot();
+        backingDownPaysTheFeeFromWhatThereIs();
+        aNoShowForfeitsAndADrawGivesTheStakesBack();
+    }
+
+    /** Ashfall (Kris, Gil, Cy) and Brinewatch (Zed, Ann, Den) with a marked field, the week on, both treasuries set. */
+    private static final class Beef {
+        final SiegeTest.World w = SiegeTest.world();
+        final List<String> paid = new java.util.ArrayList<>();
+        final Set<PlayerId> standing = new java.util.LinkedHashSet<>();
+
+        Beef(long ashfallMarks, long brineMarks) {
+            var k = w.f.knobs;
+            k.weekScheduleEnabled = true;
+            k.beefMemberDays = 0;
+            k.turnoutMemberDays = 0;
+            charter.season.battle.Battles.setField(w.f.state, "minecraft:overworld", 1000, 1000, 100);
+            charter.season.battle.Battles.addCamp(w.f.state, 950, 64, 1000);
+            charter.season.battle.Battles.addCamp(w.f.state, 1050, 64, 1000);
+            w.f.state.season.rewards = new charter.season.SeasonRewards() {
+                public void valor(PlayerId player, int amount, String why) {
+                    paid.add("valor " + player.value() + " " + amount + " " + why);
+                }
+
+                public void renown(OrgId kingdom, int amount, String why) {
+                    paid.add("renown " + kingdom + " " + amount + " " + why);
+                }
+            };
+            w.f.port.balances.put(w.ashfall.toString(), ashfallMarks);
+            w.f.port.balances.put(w.brine.toString(), brineMarks);
+        }
+
+        long now() {
+            return w.f.clock.now();
+        }
+
+        void to(String spec) {
+            long wall = next(now(), spec);
+            if (wall > now()) w.f.clock.advance(wall - now());
+        }
+
+        List<HistoryEvent> pass() {
+            return charter.season.battle.Beefs.pass(w.f.state, w.f.knobs, now(), standing);
+        }
+
+        List<HistoryEvent> run(long millis) {
+            List<HistoryEvent> out = new java.util.ArrayList<>();
+            for (long t = 0; t < millis; t += Durations.MINUTE) {
+                w.f.clock.advance(Durations.MINUTE);
+                out.addAll(pass());
+            }
+            return out;
+        }
+
+        charter.engine.Outcome declare(int slot) {
+            return w.f.as(KRIS, new charter.season.actions.DeclareBeef(w.ashfall, w.brine, slot));
+        }
+
+        charter.engine.Outcome answer(boolean accept) {
+            return w.f.as(ZED, new charter.season.actions.AnswerBeef(w.brine, beef().id, accept));
+        }
+
+        SeasonBook.Beef beef() {
+            return w.f.state.season.beefs.getLast();
+        }
+
+        long marks(OrgId org) {
+            return w.f.port.balances.getOrDefault(org.toString(), 0L);
+        }
+
+        void join(PlayerId... players) {
+            for (PlayerId p : players) {
+                var j = charter.season.battle.Beefs.join(w.f.state, w.f.knobs, now(), p, null);
+                check("beef: " + p + " musters (" + j.refused() + ")", j.refused() == null);
+                standing.add(p);
+            }
+        }
+    }
+
+    static final long STAKE = 5000 * 64L;
+
+    private static void aBeefWarFromDeclarationToThePot() {
+        Beef t = new Beef(STAKE + 1000, STAKE);
+        t.to("WED 12:00");
+        eq("beef: Wednesday is too early", charter.season.battle.Beefs.CLOSED.key(), t.declare(0).reasonKey());
+        t.to("THU 10:00");
+        t.w.f.knobs.weekScheduleEnabled = false;
+        eq("beef: off without the war week", charter.season.battle.Beefs.OFF.key(), t.declare(0).reasonKey());
+        t.w.f.knobs.weekScheduleEnabled = true;
+        eq("beef: a slot that is not one", charter.season.battle.Beefs.NO_SLOT.key(), t.declare(9).reasonKey());
+        check("beef: Ashfall declares for Saturday 12:00", t.declare(0).done());
+        SeasonBook.Beef b = t.beef();
+        eq("beef: the fight is Saturday 12:00 Pacific", next(t.now(), "SAT 12:00"), b.slotAt);
+        eq("beef: the attacker's stake is held", 1000L, t.marks(t.w.ashfall));
+        eq("beef: no second beef on the same pair", charter.season.battle.Beefs.ALREADY.key(), t.declare(1).reasonKey());
+        check("beef: the defender accepts", t.answer(true).done());
+        eq("beef: both stakes are held", 0L, t.marks(t.w.brine));
+        t.to("SAT 11:44");
+        var soon = t.run(Durations.MINUTE);
+        check("beef: told 15 minutes before", any(soon, SeasonEvents.BeefSoon.class));
+        t.to("SAT 11:49");
+        var muster = t.run(Durations.MINUTE);
+        check("beef: the muster opens 10 minutes before", any(muster, SeasonEvents.BeefMuster.class) && "muster".equals(b.stage));
+        t.join(KRIS, SiegeTest.GIL, ZED);
+        check("beef: no hits in the muster", charter.season.battle.Beefs.refusesHit(t.w.f.state, ZED, KRIS));
+        check("beef: a stranger may not stand on the field", !charter.season.battle.Beefs.mayStand(t.w.f.state, SiegeTest.ANN)
+                && charter.season.battle.Beefs.mayStand(t.w.f.state, KRIS));
+        var started = t.run(Durations.minutes(10));
+        check("beef: the fight starts at 12:00", any(started, SeasonEvents.BeefStarted.class) && "fight".equals(b.stage));
+        check("beef: hits are allowed in the fight", !charter.season.battle.Beefs.refusesHit(t.w.f.state, ZED, KRIS));
+        t.paid.clear();
+        charter.season.battle.Beefs.gone(t.w.f.state, t.w.f.knobs, t.now(), KRIS);
+        eq("beef: one of Ashfall is out", 1, charter.season.battle.Beefs.left(b, t.w.ashfall));
+        var again = charter.season.battle.Beefs.join(t.w.f.state, t.w.f.knobs, t.now(), KRIS, null);
+        check("beef: no rejoining once the fight began", again.refused() != null);
+        var ended = charter.season.battle.Beefs.gone(t.w.f.state, t.w.f.knobs, t.now(), ZED);
+        check("beef: the last of Brinewatch is out and Ashfall wins", any(ended, SeasonEvents.BeefEnded.class)
+                && t.w.ashfall.equals(b.winner) && "won".equals(b.result));
+        eq("beef: the winner takes the pot", 1000L + 2 * STAKE, t.marks(t.w.ashfall));
+        check("beef: 100 earned Renown to the winner " + t.paid, t.paid.contains("renown " + t.w.ashfall + " 100 beef_won"));
+        check("beef: the turnout pays everyone who fought " + t.paid, t.paid.contains("valor " + ZED.value() + " 10 battle_fought")
+                && t.paid.contains("valor " + KRIS.value() + " 10 battle_won"));
+        eq("beef: Ashfall's members hold the War Drum", t.w.ashfall, charter.season.battle.Beefs.drumSide(t.w.f.state, SiegeTest.CY, t.now()));
+        eq("beef: until next Saturday", null, charter.season.battle.Beefs.drumSide(t.w.f.state, SiegeTest.CY, next(t.now() + Durations.HOUR, "SAT 00:01")));
+        check("beef: a truce of 3 days is kept", t.w.f.state.season.beefTruces.stream()
+                .anyMatch(x -> x.until == t.now() + Durations.days(3)));
+        t.to("THU 10:00");
+        eq("beef: after 3 days they may meet again", null,
+                charter.season.battle.Beefs.declareProblem(t.w.f.state, t.w.f.knobs, t.now(), t.w.ashfall, t.w.brine, 0));
+    }
+
+    private static void backingDownPaysTheFeeFromWhatThereIs() {
+        Beef t = new Beef(STAKE, 100);
+        t.to("THU 10:00");
+        check("beef: declared", t.declare(1).done());
+        var accept = t.answer(true);
+        eq("beef: a treasury short of the stake is told so", charter.season.battle.Beefs.NO_STAKE.key(), accept.reasonKey());
+        check("beef: backing down", t.answer(false).done());
+        eq("beef: the fee is what the treasury held, never below nothing", 0L, t.marks(t.w.brine));
+        eq("beef: the attacker gets its stake back and the fee", STAKE + 100, t.marks(t.w.ashfall));
+        check("beef: the Chronicle hears it", t.w.f.state.history.has(SeasonEvents.BeefBackedDown.class));
+
+        Beef s = new Beef(STAKE, STAKE);
+        s.to("THU 10:00");
+        check("beef: declared again", s.declare(2).done());
+        var silent = s.run(next(s.now(), "SAT 00:01") - s.now());
+        check("beef: no answer by Friday night is backing down", any(silent, SeasonEvents.BeefBackedDown.class));
+        eq("beef: and costs a tenth of the stake", STAKE + STAKE / 10, s.marks(s.w.ashfall));
+        eq("beef: paid by the silent defender", STAKE - STAKE / 10, s.marks(s.w.brine));
+
+        Beef poor = new Beef(100, STAKE);
+        poor.to("THU 10:00");
+        eq("beef: an attacker short of the stake is told so", charter.season.battle.Beefs.NO_STAKE.key(), poor.declare(0).reasonKey());
+    }
+
+    private static void aNoShowForfeitsAndADrawGivesTheStakesBack() {
+        Beef t = new Beef(STAKE, STAKE);
+        t.to("THU 10:00");
+        t.declare(0);
+        t.answer(true);
+        t.to("SAT 11:50");
+        t.run(Durations.MINUTE);
+        t.join(KRIS);
+        var start = t.run(Durations.minutes(10));
+        check("beef: nobody from Brinewatch came, Ashfall wins by forfeit", any(start, SeasonEvents.BeefEnded.class)
+                && "forfeit".equals(t.beef().result) && t.w.ashfall.equals(t.beef().winner));
+        eq("beef: the forfeit pays the pot", 2 * STAKE, t.marks(t.w.ashfall));
+
+        Beef d = new Beef(STAKE, STAKE);
+        d.to("THU 10:00");
+        d.declare(3);
+        d.answer(true);
+        d.to("SAT 18:20");
+        d.run(Durations.MINUTE);
+        d.join(KRIS, ZED);
+        d.run(Durations.minutes(9));
+        var limit = d.run(Durations.minutes(31));
+        check("beef: after 30 minutes with one each it is a draw", any(limit, SeasonEvents.BeefEnded.class) && "draw".equals(d.beef().result));
+        eq("beef: a draw gives the stakes back", STAKE, d.marks(d.w.ashfall));
+        eq("beef: to both", STAKE, d.marks(d.w.brine));
+
+        Beef v = new Beef(STAKE, STAKE);
+        v.to("THU 10:00");
+        v.declare(2);
+        v.answer(true);
+        v.to("SAT 14:50");
+        v.run(Durations.minutes(11));
+        check("beef: nobody came at all, it is void", "void".equals(v.beef().result));
+        eq("beef: a void gives the stakes back", STAKE, v.marks(v.w.ashfall));
     }
 
     /** Wall millis of a Pacific local time, "2027-01-15T15:00". */

@@ -253,6 +253,20 @@ public final class DefaultTemplates {
                 "The Crown Mace of season {season} is retired.", KINGDOM);
         t.put("SeasonEvents.CrownMaceKill", "On {when}, {holder} of {kingdom} felled {victim} with the Crown Mace.",
                 "{holder}'s Crown Mace fells {victim}.", REALM);
+        t.put("SeasonEvents.BeefDeclared", "On {when}, {attacker} declared a beef war on {defender}, to be fought on Saturday.",
+                "Beef! {attacker} calls out {defender} for Saturday.", REALM);
+        t.put("SeasonEvents.BeefAccepted", "On {when}, {defender} accepted the beef with {attacker}. They meet on the battlefield on Saturday.",
+                "{defender} accepts! {attacker} vs {defender}, Saturday.", REALM);
+        t.put("SeasonEvents.BeefBackedDown", "On {when}, {defender} backed down from {attacker}.",
+                "{defender} backed down from {attacker}.", REALM);
+        t.put("SeasonEvents.BeefSoon", "", "{attacker} vs {defender} in {minutes} minutes. /battle when the muster opens.", REALM);
+        t.put("SeasonEvents.BeefMuster", "On {when}, the muster for {attacker} against {defender} opened.",
+                "Muster! {attacker} vs {defender}: /battle to your camp. Fight in {minutes} minutes.", REALM);
+        t.put("SeasonEvents.BeefStarted", "On {when}, the beef war began: {attackers} of {attacker} against {defenders} of {defender}.",
+                "Fight! {attackers} vs {defenders}. One life each.", REALM);
+        t.put("SeasonEvents.BeefOut", "", "", QUIET);
+        t.put("SeasonEvents.BeefEnded", "On {when}, the beef war between {attacker} and {defender} ended{winner?. % took the pot}.",
+                "Beef war over. {winner?% wins!}", REALM);
         t.put("SeasonEvents.FinaleSoon", "On {when}, the heralds called the outpost finale.",
                 "Outpost finale soon! Hold a flag at the bell and it's yours all weekend.", REALM);
         t.put("SeasonEvents.FinaleStarted", "On {when}, the outpost finale began. Horns cost more and gates open fast.",

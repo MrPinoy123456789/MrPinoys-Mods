@@ -626,17 +626,42 @@ Owner approved 2026-11-10, built on `feature/war-week`. Off until `weekScheduleE
   window score `finalePlacePoints` (10, 6, 4, 2, 0), plus `finaleBellPoints` (2) per outpost held. Each outpost held
   pays its holder `finaleBellSovereigns` (100) once, reason `outpost_finale_bell`. The night's top three get
   `finaleRenown` (100, 50, 25) earned Renown, sources `finale_place_1` to `_3`. Valor comes from Pay the Turnout.
-- **Saturday, declared kingdom wars** (`warWindow` SAT 12:00-20:00, Saturday 20:00 to Sunday 04:00 UTC). A war is open
-  (capturable, its outpost unprotected) only inside the window once its notice is over. A war still open when the
-  window closes lapses (stake to the defenders, truce as usual); the 48 hours do not apply. Today's wars are still
-  outpost wars and a season still forbids them; the owner wants kingdom wars that have nothing to do with outposts
-  (2026-11-10), proposed separately and not built. This timing carries over to them.
-- **Declarations** from `warDeclareFrom` THU 00:00 to `warDeclareTo` SAT 00:00, so the 12 hours' notice ends by Saturday
-  12:00.
+- **Saturday, beef wars** (owner, 2026-11-10: "two sides having beef and fighting eachother last man standing in a
+  battlefield"). Nothing to do with outposts or keeps. See "Beef wars" below.
+- **Old outpost wars** still work as before when the week is off. With it on, their capture only runs in `warWindow`
+  (SAT 12:00-20:00) and they lapse when it closes; a season still forbids them.
+- **Declarations** (beef and outpost wars) from `warDeclareFrom` THU 00:00 to `warDeclareTo` SAT 00:00.
 - **The war hour** runs only on `battleDays` (SAT); `/charter admin battle start force [minutes]` runs one any day.
   Suggested start 17:00 Pacific.
 - **Sunday, the rest** (`restDay` SUN): no bounty claims or posts, and the bounty clocks (survival and the 7 day window)
   stand still. Pay the Turnout pays nothing. Normal PvP is untouched.
+
+### Beef wars (2026-11-10)
+
+Owner approved 2026-11-10, built on `feature/war-week`; on only with `weekScheduleEnabled`. Two kingdoms, one fight on
+the war hour field (`/charter admin battle field` and two `camp add`: the first camp is the attacker's, the second the
+defender's), last kingdom standing.
+
+- **Declare** (book: War, Beef wars, Declare a beef war; the declare war right). Thursday 00:00 to Saturday 00:00
+  Pacific, for one of `beefSlots` (SAT 12:00, 13:30, 15:00, 18:30). One fight per slot, one beef a week per attacker, at
+  most two per defender, none between the same two within `beefTruceDays` (3). The attacker's treasury must hold the
+  stake (`beefStakeSovereigns`, 5,000) and it goes into escrow at once; short, it is told "Your treasury needs 5,000
+  Sovereigns for the stake."
+- **Answer** by Saturday 00:00: Accept puts up the same stake (short: "Your treasury needs 5,000 Sovereigns to accept.
+  Backing down costs 500 Sovereigns."). Back down, or no answer, pays the attacker `beefBackDownPercent` (10) of the
+  stake from what the defender's treasury holds, never below nothing, and the attacker's stake comes back. The Chronicle
+  says who backed down.
+- **Muster** `beefMusterMinutes` (10) before the slot, warned at `beefWarnMinutes` (15, 5). `/battle` takes a member
+  of `beefMemberDays` (7) or more to their camp; a mercenary picks a side with `/battle <kingdom>`, at most
+  `beefMercsPerSide` (2) a side. No hits land on or by a fighter in the muster. Anyone else on the field is walked off it
+  (creative and spectator stay).
+- **Fight** at the slot: one life. A death (any death; items drop as normal), leaving the field or logging out is out,
+  with no way back in. The last side with a fighter on the field wins. After `beefFightMinutes` (30) the side with more
+  left wins; an even count is a draw.
+- **No-shows**: a side with nobody mustered loses by forfeit; nobody at all is void.
+- **Pay**: the winner's treasury takes the pot (both stakes, reason `beef_pot`), `beefRenown` (100) earned Renown
+  (source `beef_won`), and its members hold the War Drum node (`seasonHolderNode`) until the next Saturday 00:00. Pay the
+  Turnout pays every fighter (`battle_fought`, `battle_won`). A draw or a void gives both stakes back.
 
 ### The Bounty Board (2026-11-09)
 

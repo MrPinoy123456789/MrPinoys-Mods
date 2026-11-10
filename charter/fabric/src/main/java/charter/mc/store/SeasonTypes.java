@@ -19,6 +19,8 @@ public final class SeasonTypes {
 
     static void register() {
         Persistence.ACTIONS.register("season.horn", HornOutpost.class);
+        Persistence.ACTIONS.register("season.beef.declare", charter.season.actions.DeclareBeef.class);
+        Persistence.ACTIONS.register("season.beef.answer", charter.season.actions.AnswerBeef.class);
         Persistence.EVENTS.registerNested(SeasonEvents.class, HistoryEvent.class);
         Persistence.block(CoreBlocks.block("season", SeasonTypes::write, SeasonTypes::read));
     }

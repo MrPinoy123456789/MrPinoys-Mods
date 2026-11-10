@@ -67,7 +67,13 @@ public final class HolderNode {
     /** True when Charter grants this player the holder's node now. */
     public static boolean holds(CharterRuntime rt, PlayerId player) {
         String node = rt.knobs.seasonHolderNode;
-        return node != null && !node.isEmpty() && Seasons.holderSide(rt.state, rt.knobs, player) != null;
+        return node != null && !node.isEmpty() && side(rt, player) != null;
+    }
+
+    /** The side this player holds the node for: an outpost's holders, or the kingdom that won the last beef war. */
+    static OrgId side(CharterRuntime rt, PlayerId player) {
+        OrgId side = Seasons.holderSide(rt.state, rt.knobs, player);
+        return side != null ? side : charter.season.battle.Beefs.drumSide(rt.state, player, rt.clock.now());
     }
 
     /** Tells each online player who gained or lost the node since the last look. Nothing is said for a first look that finds none. */
@@ -78,7 +84,7 @@ public final class HolderNode {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             UUID uuid = player.getUUID();
             PlayerId id = new PlayerId(uuid);
-            OrgId now = on ? Seasons.holderSide(rt.state, rt.knobs, id) : null;
+            OrgId now = on ? side(rt, id) : null;
             boolean seen = HELD.containsKey(uuid);
             OrgId was = HELD.get(uuid);
             HELD.put(uuid, now);
@@ -91,10 +97,12 @@ public final class HolderNode {
     /** The line for a change from {@code was} to {@code now}, or null when there is nothing to say. */
     static String line(CharterRuntime rt, PlayerId player, OrgId was, OrgId now, boolean seen) {
         if (now != null) {
+            if (Seasons.holderSide(rt.state, rt.knobs, player) == null) return Text.get("season.node.gained_beef");
             boolean member = now.equals(Seasons.kingdomOf(rt.state, player));
             return Text.get(member ? "season.node.gained" : "season.node.gained_merc");
         }
         if (!seen || was == null) return null;
+        if (was.equals(rt.state.season.drumWinner) && rt.clock.now() >= rt.state.season.drumUntil) return Text.get("season.node.lost_beef");
         if (!rt.state.season.running) return Text.get("season.node.lost_season");
         if (!was.equals(Seasons.sideOf(rt.state, player))) return Text.get("season.node.lost_side");
         // Still the holders, but a broken flag hangs grey: the drum waits for the capture to end, it is not lost.

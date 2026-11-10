@@ -248,6 +248,48 @@ public final class SeasonBook {
     public final Map<PlayerId, Alerts> alerts = new LinkedHashMap<>();
     public long valorDay;
     public int day;
+    /**
+     * A Saturday beef war (owner, 2026-11-10): two kingdoms, one fight on the war hour field, last kingdom standing.
+     * {@code stage} is asked (waiting for the defender), set (accepted), muster, fight or done.
+     */
+    public static final class Beef {
+        public long id;
+        public OrgId attacker;
+        public OrgId defender;
+        public long declaredAt;
+        /** Wall time the fight starts; the muster opens {@code beefMusterMinutes} before. */
+        public long slotAt;
+        /** Wall time by which the defender must answer, or it counts as backing down. */
+        public long answerBy;
+        public String stage = "asked";
+        /** Marks each side stakes, and what is held now in escrow from each. */
+        public long stakeMarks;
+        public long heldAttacker;
+        public long heldDefender;
+        /** Everyone who mustered, and their side. */
+        public final Map<PlayerId, OrgId> fighters = new LinkedHashMap<>();
+        /** Fighters who died, left the field or logged out once the fight began. */
+        public final Set<PlayerId> out = new LinkedHashSet<>();
+        public final Set<Integer> warned = new LinkedHashSet<>();
+        public OrgId winner;
+        /** won, draw, forfeit, void or backed_down. */
+        public String result;
+    }
+
+    /** No beef between these two kingdoms until {@code until} (wall time). */
+    public static final class BeefTruce {
+        public OrgId a;
+        public OrgId b;
+        public long until;
+    }
+
+    public final List<Beef> beefs = new ArrayList<>();
+    public long nextBeefId = 1;
+    public final List<BeefTruce> beefTruces = new ArrayList<>();
+    /** The last beef's winner holds the War Drum node until {@code drumUntil} (wall time). */
+    public OrgId drumWinner;
+    public long drumUntil;
+
     /** The war week's finale: hours each kingdom has held in tonight's window, and which week each step last ran for. */
     public final Map<OrgId, Long> finaleMillis = new LinkedHashMap<>();
     public long finaleWarnedWeek;

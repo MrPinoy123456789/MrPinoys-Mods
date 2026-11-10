@@ -94,6 +94,35 @@ public final class SeasonEvents {
     public record CrownMaceKill(long at, int season, OrgId kingdom, PlayerId holder, PlayerId victim) implements HistoryEvent {
     }
 
+    /** Beef wars. {@code slotAt} is the fight's start, wall time; {@code stake} each side's, in Marks. */
+    public record BeefDeclared(long at, long beef, OrgId attacker, OrgId defender, long slotAt, long stake) implements HistoryEvent {
+    }
+
+    public record BeefAccepted(long at, long beef, OrgId attacker, OrgId defender, long slotAt, long stake) implements HistoryEvent {
+    }
+
+    /** The defender backed down, or did not answer in time ({@code silent}); {@code fee} Marks went to the attacker. */
+    public record BeefBackedDown(long at, long beef, OrgId attacker, OrgId defender, long fee, boolean silent) implements HistoryEvent {
+    }
+
+    public record BeefSoon(long at, long beef, OrgId attacker, OrgId defender, int minutes) implements HistoryEvent {
+    }
+
+    public record BeefMuster(long at, long beef, OrgId attacker, OrgId defender, int minutes) implements HistoryEvent {
+    }
+
+    public record BeefStarted(long at, long beef, OrgId attacker, OrgId defender, int attackers, int defenders) implements HistoryEvent {
+    }
+
+    /** A fighter is out: died, left the field or logged out. */
+    public record BeefOut(long at, long beef, PlayerId player, OrgId side, int left) implements HistoryEvent {
+    }
+
+    /** {@code result}: won, draw, forfeit or void. {@code pot} is what the winner took, in Marks. */
+    public record BeefEnded(long at, long beef, OrgId attacker, OrgId defender, OrgId winner, String result, int attackersLeft,
+            int defendersLeft, long pot) implements HistoryEvent {
+    }
+
     /** The war week: the outpost finale is about to start; {@code bellAt} is when its bell rings. */
     public record FinaleSoon(long at, long bellAt) implements HistoryEvent {
     }

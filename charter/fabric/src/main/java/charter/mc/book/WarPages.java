@@ -86,7 +86,8 @@ public final class WarPages {
         List<BookButton> buttons = new ArrayList<>();
         // Room is kept for The season, How war works and, while bounties are on, the Bounty Board.
         boolean bounties = rt.knobs.bountyEnabled;
-        for (Core target : targets.stream().limit(TARGETS_MAX - (bounties ? 3 : 2)).toList()) {
+        boolean beef = charter.season.WarWeek.on(rt.knobs);
+        for (Core target : targets.stream().limit(TARGETS_MAX - 2 - (bounties ? 1 : 0) - (beef ? 1 : 0)).toList()) {
             CoreId id = target.id;
             String label = Text.get("book.war.target", "org", BookDialogs.clip(rt.describe.org(rt.state.root(target.owner)), 10),
                     "n", Math.round(distance(player, target)), "dir", direction(player, target));
@@ -96,6 +97,8 @@ public final class WarPages {
         else if (targets.isEmpty()) status.add(Text.get("book.war.no_targets"));
         buttons.add(BookDialogs.act(player, Text.get("book.season.button"), null,
                 p -> SeasonPages.page(p, null, (q, n) -> page(q, n, parent))).icon(BookIcons.WAR));
+        if (beef) buttons.add(BookDialogs.act(player, Text.get("book.war.beef"), null,
+                p -> BeefPages.page(p, null, (q, n) -> page(q, n, parent))).icon(BookIcons.WAR));
         if (bounties) buttons.add(BookDialogs.act(player, Text.get("book.war.bounties"), null, p -> BountyPages.board(p, null)).icon(BookIcons.LEADER));
         buttons.add(BookDialogs.act(player, Text.get("book.war.how"), null, p -> rules(p, parent)).icon(BookIcons.WORDS));
         List<net.minecraft.network.chat.Component> text = new ArrayList<>();

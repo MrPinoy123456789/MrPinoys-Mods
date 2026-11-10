@@ -1,0 +1,38 @@
+package charter.season.actions;
+
+import charter.engine.Action;
+import charter.engine.ActionContext;
+import charter.engine.Outcome;
+import charter.engine.Reason;
+import charter.grant.Power;
+import charter.history.HistoryEvent;
+import charter.id.OrgId;
+import charter.season.battle.Beefs;
+
+import java.util.List;
+import java.util.Optional;
+
+/** A kingdom declares a Saturday beef war on another, for one of the fight times, and puts up its stake (Beefs). */
+public record DeclareBeef(OrgId org, OrgId target, int slot) implements Action {
+
+    @Override
+    public OrgId actingFor() {
+        return org;
+    }
+
+    @Override
+    public Optional<Power> power() {
+        return Optional.of(Power.DECLARE_WAR);
+    }
+
+    @Override
+    public Outcome check(ActionContext ctx) {
+        Reason problem = Beefs.declareProblem(ctx.state, ctx.knobs, ctx.now, org, target, slot);
+        return problem == null ? Outcome.OK : Outcome.refuse(problem);
+    }
+
+    @Override
+    public List<HistoryEvent> apply(ActionContext ctx) {
+        return Beefs.declare(ctx.state, ctx.knobs, ctx.now, org, target, slot);
+    }
+}
