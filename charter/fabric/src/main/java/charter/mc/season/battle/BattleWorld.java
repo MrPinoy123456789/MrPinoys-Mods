@@ -142,16 +142,17 @@ public final class BattleWorld {
         tendBeef(rt, server.getPlayerList().getPlayers());
     }
 
-    /** As above, for these players (the tests' mock players are not on the server's list). */
-    public static void tendBeef(CharterRuntime rt, java.util.Collection<ServerPlayer> players) {
-        if (!charter.season.WarWeek.on(rt.knobs)) return;
+    /** As above, for these players (the tests' mock players are not on the server's list). Returns how many it walked off. */
+    public static int tendBeef(CharterRuntime rt, java.util.Collection<ServerPlayer> players) {
+        if (!charter.season.WarWeek.on(rt.knobs)) return 0;
         java.util.Set<PlayerId> standing = new java.util.LinkedHashSet<>();
         for (ServerPlayer p : players) {
             if (!p.isSpectator() && onField(rt, p)) standing.add(new PlayerId(p.getUUID()));
         }
         rt.engine.recordSystem(Beefs.pass(rt.state, rt.knobs, rt.clock.now(), standing));
-        if (Beefs.onField(rt.state).isEmpty()) return;
+        if (Beefs.onField(rt.state).isEmpty()) return 0;
         SeasonBook.Battle field = Battles.of(rt.state);
+        int walked = 0;
         for (ServerPlayer p : players) {
             if (p.isSpectator() || p.isCreative() || !onField(rt, p)) continue;
             if (Beefs.mayStand(rt.state, new PlayerId(p.getUUID()))) continue;
@@ -172,9 +173,12 @@ public final class BattleWorld {
             level.getChunk(x >> 4, z >> 4);
             int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             if (p.isPassenger()) p.stopRiding();
-            p.teleportTo(level, x + 0.5, y, z + 0.5, java.util.Set.of(), p.getYRot(), p.getXRot(), false);
+            // The same level: the plain move, which lands at once.
+            p.teleportTo(x + 0.5, y, z + 0.5);
             p.sendSystemMessage(Component.literal(Text.get("beef.field_closed")).withStyle(ChatFormatting.RED), true);
+            walked++;
         }
+        return walked;
     }
 
     /**
