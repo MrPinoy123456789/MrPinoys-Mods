@@ -23,6 +23,8 @@ public enum Trigger {
     ON_BLOCK("on_block"),
     /** Once a second while the item is worn in a worn slot (see worn_slots); it carries no hit and no cooldown of its own. */
     WHILE_WORN("while_worn"),
+    /** Once a second while the item is in the main hand (the Crown Mace's glow); no hit and no cooldown of its own. */
+    WHILE_HELD("while_held"),
     /**
      * Every few ticks (HeldPowers.EVERY) while the wielder holds right click on this item: a spear's charge, a hold to
      * load or slam. No hit, no cooldown of its own; for trails and for rooting the wielder while they wind up.

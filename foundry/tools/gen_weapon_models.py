@@ -100,6 +100,12 @@ g.MATERIALS.update({
     "drumhead": dict(base="#e3cfa6", pattern="felt", noise=6, bevel=12),
     "goat_horn": dict(base="#d9cdb0", pattern="ringed", noise=7, bevel=22),
     "banner_red": dict(base="#a52a2a", pattern="felt", noise=7, bevel=14),
+    # the Crown Mace (2026-11-09), after the server's Discord icon
+    "royal_grip": dict(base="#8470be", pattern="leather", noise=6, bevel=20),
+    "royal_grip_dark": dict(base="#463870", pattern="leather", noise=6, bevel=16),
+    "crown_gold": dict(base="#e8b52c", pattern="engraved", noise=5, bevel=48),
+    "crown_gold_dark": dict(base="#a8701a", pattern="sheen", noise=5, bevel=30),
+    "emerald": dict(base="#28be50", pattern="sheen", noise=3, bevel=48),
 })
 
 
@@ -479,6 +485,34 @@ def quake_maul():
         box(10.0, 10.6, 12.4, 17.6, "rune_gold", 2.8), box(8.8, 10.0, 13.4, 14.0, "rune_gold", 2.8),
         box(10.6, 11.8, 15.8, 16.4, "rune_gold", 2.8), box(10.6, 11.8, 12.4, 13.0, "rune_gold", 2.8),
     ]
+
+
+def crown_mace():
+    """The season champion's mace, after the Discord icon: a gold pommel, a purple wrapped haft, a gold collar and a
+    vanilla mace's heavy gold head with a crown fused on top, its points standing up, a ruby on one face and an emerald
+    on the other."""
+    parts = [
+        box(7.3, 8.7, -3, 10.6, "royal_grip", 0.7),                                    # the haft
+        box(7.1, 8.9, -1.0, 0.0, "royal_grip_dark", 0.9), box(7.1, 8.9, 3.0, 4.0, "royal_grip_dark", 0.9),
+        box(7.1, 8.9, 7.0, 8.0, "royal_grip_dark", 0.9),                               # the wraps
+        box(6.7, 9.3, -4.0, -2.4, "crown_gold", 1.3),                                  # the pommel
+        box(7.3, 8.7, -4.6, -4.0, "crown_gold_dark", 0.7),
+        box(6.6, 9.4, 9.8, 11.0, "crown_gold_dark", 1.25),                             # the collar
+        box(5.0, 11.0, 11.0, 16.0, "crown_gold", 2.6),                                 # the head
+        box(4.7, 11.3, 11.0, 11.8, "crown_gold_dark", 2.9),                            # its rim
+        box(4.4, 11.6, 15.6, 16.6, "crown_gold_dark", 3.0),                            # the crown's band
+        g.part((6.0, 12.4, 10.55), (10.0, 14.8, 10.85), "ruby"),                        # a ruby on the front face
+        g.part((6.6, 12.9, 5.15), (9.4, 14.3, 5.45), "emerald"),                        # an emerald on the back
+    ]
+    # the crown's points along the front and back edges, and one on each side
+    for x0, x1, top in ((4.4, 5.8, 19.0), (7.3, 8.7, 19.6), (10.2, 11.6, 19.0)):
+        for z0, z1 in ((8.0 - 3.0, 8.0 - 2.0), (8.0 + 2.0, 8.0 + 3.0)):
+            parts.append(g.part((x0, 16.6, z0), (x1, top, z1), "crown_gold"))
+            parts.append(g.part((x0 + 0.3, top - 0.6, z0 - 0.1), (x1 - 0.3, top, z1 + 0.1), "crown_gold_dark"))
+    for x0, x1 in ((4.4, 5.4), (10.6, 11.6)):
+        parts.append(g.part((x0, 16.6, 7.2), (x1, 18.4, 8.8), "crown_gold"))
+    parts.append(g.part((7.6, 18.6, 7.6), (8.4, 19.4, 8.4), "ruby"))                   # a jewel on the top point
+    return parts
 
 
 def thornglaive():
@@ -893,7 +927,15 @@ def tide_net_icon():
 
 
 # Bedrock icons drawn by hand, where the model's detail is finer than 16 by 16 can show.
-HAND_DRAWN_ICONS = {"tide_net": tide_net_icon}
+def crown_mace_icon():
+    """The Crown Mace's icon is the server's own 16 by 16 pixel art (docs/art/crown-mace-icon-16.png on the design
+    branch, copied to tools/art), not one drawn from the model."""
+    return Image.open(os.path.join(HERE, "art", "crown_mace_icon_16.png")).convert("RGBA")
+
+
+HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon}
+# Items that share another's look, so their Bedrock icon is a copy of it: the retired Crown Mace is the same trophy.
+SAME_ICON = {"crown_mace_retired": "crown_mace"}
 
 
 def upright_model(name, parts, parent, display):
@@ -919,6 +961,7 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "glimmerlance": lambda: model("glimmerlance", glimmerlance(), "minecraft:item/spear_in_hand", 45),
            "arquebus": lambda: model("arquebus", arquebus(), "minecraft:item/crossbow", 45),
            "quake_maul": lambda: model("quake_maul", quake_maul(), "minecraft:item/handheld_mace"),
+           "crown_mace": lambda: model("crown_mace", crown_mace(), "minecraft:item/handheld_mace"),
            "thornglaive": lambda: model("thornglaive", thornglaive()),
            "sticky_shiv": lambda: model("sticky_shiv", sticky_shiv()),
            "windbreak": lambda: model("windbreak", windbreak(), "minecraft:item/crossbow", 45),
@@ -945,7 +988,9 @@ def main():
     os.makedirs(BEDROCK_ICONS, exist_ok=True)
     for name in SINGLES:
         (HAND_DRAWN_ICONS[name]() if name in HAND_DRAWN_ICONS else bedrock_icon(name)).save(os.path.join(BEDROCK_ICONS, name + ".png"))
-    print(len(SINGLES), "Bedrock icons in", os.path.normpath(BEDROCK_ICONS))
+    for name, like in SAME_ICON.items():
+        Image.open(os.path.join(BEDROCK_ICONS, like + ".png")).save(os.path.join(BEDROCK_ICONS, name + ".png"))
+    print(len(SINGLES) + len(SAME_ICON), "Bedrock icons in", os.path.normpath(BEDROCK_ICONS))
     for key, build in WEAPONS.items():
         for t in range(3):
             name = f"{key}_{t + 1}"

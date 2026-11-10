@@ -257,11 +257,24 @@ public final class MechanicHost implements MechanicRunner.Host {
                     == Boolean.parseBoolean(condition.param("value", "true"));
             case "bloomed" -> bloomed.contains(condition.param("name", "thorn"))
                     == Boolean.parseBoolean(condition.param("value", "true"));
+            case "kin_nearby" -> kinNearby(condition.decimalParam("radius", 12))
+                    == Boolean.parseBoolean(condition.param("value", "true"));
             case "hidden" -> (player.isInvisible() || player.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)
                     || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20)))
                     == Boolean.parseBoolean(condition.param("value", "true"));
             default -> false;
         };
+    }
+
+    /** True when another living player of the acting player's kingdom stands within {@code r} blocks. */
+    private boolean kinNearby(double r) {
+        var mine = kingdomOf.apply(player);
+        if (mine.isEmpty()) return false;
+        for (ServerPlayer p : player.level().getEntitiesOfClass(ServerPlayer.class, player.getBoundingBox().inflate(r),
+                p -> p != player && p.isAlive() && !p.isSpectator() && p.distanceToSqr(player) <= r * r)) {
+            if (foundry.core.mechanics.Combat.sameKingdom(mine, kingdomOf.apply(p))) return true;
+        }
+        return false;
     }
 
     private boolean hasPermission(int level, boolean onHit) {

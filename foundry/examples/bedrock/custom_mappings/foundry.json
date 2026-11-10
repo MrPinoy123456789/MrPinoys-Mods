@@ -625,6 +625,38 @@
         }
       }
     ],
+    "minecraft:mace": [
+      {
+        "type": "definition",
+        "model": "kingdoms:crown_mace",
+        "bedrock_identifier": "kingdoms:crown_mace",
+        "display_name": "Crown Mace",
+        "bedrock_options": {
+          "icon": "kingdoms:crown_mace",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:crown_mace_retired",
+        "bedrock_identifier": "kingdoms:crown_mace_retired",
+        "display_name": "Crown Mace (retired)",
+        "bedrock_options": {
+          "icon": "kingdoms:crown_mace_retired",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
     "minecraft:prismarine_crystals": [
       {
         "type": "definition",

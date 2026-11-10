@@ -26,9 +26,16 @@ final class FoundryItem extends SimplePolymerItem {
 
     private final String contentId;
     private final foundry.core.Ident ident;
+    /**
+     * A mace base is a real mace (the Crown Mace): vanilla's smash, its fall damage bonus, Density, its knockback ring
+     * and its damage type all come from vanilla's own MaceItem, which keeps no state of its own, so this item lends it
+     * each blow. Every other base swings as a plain item.
+     */
+    private final boolean mace;
 
     FoundryItem(Item.Properties properties, Item base, Identifier clientModel, foundry.core.Ident ident) {
         super(properties, base);
+        this.mace = base == net.minecraft.world.item.Items.MACE;
         this.clientModel = clientModel;
         this.ident = ident;
         this.contentId = ident.toString();
@@ -308,6 +315,9 @@ final class FoundryItem extends SimplePolymerItem {
     public float getAttackDamageBonus(net.minecraft.world.entity.Entity target, float damage,
                                       net.minecraft.world.damagesource.DamageSource source) {
         float bonus = super.getAttackDamageBonus(target, damage, source);
+        if (mace && smashes(source.getDirectEntity())) {
+            bonus += net.minecraft.world.item.Items.MACE.getAttackDamageBonus(target, damage, source);
+        }
         if (source.getDirectEntity() instanceof ServerPlayer sp && sp.getMainHandItem().getItem() == this && Gate.allowed(sp, def())) {
             var crash = Tidewater.crashOf(sp.getMainHandItem());
             if (crash != null) bonus += Tidewater.strike(sp, crash, target, source);
@@ -317,8 +327,32 @@ final class FoundryItem extends SimplePolymerItem {
 
     @Override
     public void hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        super.hurtEnemy(stack, target, attacker);
+        if (mace && smashes(attacker)) {
+            net.minecraft.world.item.Items.MACE.hurtEnemy(stack, target, attacker);
+        } else {
+            super.hurtEnemy(stack, target, attacker);
+        }
         if (attacker instanceof ServerPlayer sp && Gate.allowed(sp, def())) MechanicHost.fire(Trigger.ON_HIT_ENTITY, contentId, mechanics(), sp, target);
+    }
+
+    @Override
+    public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        if (mace && smashes(attacker)) {
+            net.minecraft.world.item.Items.MACE.postHurtEnemy(stack, target, attacker);
+        } else {
+            super.postHurtEnemy(stack, target, attacker);
+        }
+    }
+
+    @Override
+    public net.minecraft.world.damagesource.DamageSource getItemDamageSource(LivingEntity attacker) {
+        return mace && smashes(attacker) ? net.minecraft.world.item.Items.MACE.getItemDamageSource(attacker)
+                : super.getItemDamageSource(attacker);
+    }
+
+    /** A mace base smashes for whoever may wield it (a locked one swings plain); a mob holding it always may. */
+    private boolean smashes(net.minecraft.world.entity.Entity attacker) {
+        return !(attacker instanceof ServerPlayer sp) || Gate.allowed(sp, def());
     }
 
     @Override

@@ -83,6 +83,13 @@ final class FoundryItems {
                     .setAsset(net.minecraft.world.item.equipment.EquipmentAssets.ELYTRA)
                     .setDamageOnHurt(false).build());
         }
+        if (base == net.minecraft.world.item.Items.MACE) {
+            // A mace base is a real mace (FoundryItem lends it vanilla's smash): the mace's own 6 damage at 0.6 a second
+            // unless the definition says otherwise, and its tool rule, so a creative player's swing breaks no block.
+            // No weapon component, so a blow costs no durability.
+            props.attributes(net.minecraft.world.item.MaceItem.createAttributes());
+            props.component(DataComponents.TOOL, net.minecraft.world.item.MaceItem.createToolProperties());
+        }
         if (def.hasMeleeStats()) {
             // The base values are the player's own 1 damage and 4 swings a second, so the modifiers are the difference.
             props.attributes(ItemAttributeModifiers.builder()

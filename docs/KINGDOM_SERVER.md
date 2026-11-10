@@ -255,6 +255,25 @@ land rules and friendly fire judge it; area effects skip villagers and tamed pet
   `launch_bolt` speed up to 10. Runtime: `foundry.mc.Tidewater` (momentum, only for players holding a crash item) and
   `foundry.mc.ArmsRuntime` (flags, marks, wards, steals, the shockwave). A spear base item is a real spear.
 
+## The Crown Mace, Foundry's half (2026-11-09)
+
+The season trophy (design: `docs/2026-11-09-crown-mace.md` on `feature/crown-mace-design`). Charter mints, binds,
+names and retires it; Foundry makes the items. Two items, both on a `minecraft:mace` base and the same 3D model
+(`kingdoms:item/held/crown_mace`, from `gen_weapon_models.py`) and Bedrock icon (the server's 16 by 16 pixel art,
+`foundry/tools/art/crown_mace_icon_16.png`):
+
+| Item | What it does |
+|---|---|
+| `kingdoms:crown_mace` | A real mace: vanilla's 6 damage at 0.6 a second, its smash from a fall, Density, Breach and Wind Burst, plus Smite, Bane and Fire Aspect, as a vanilla mace takes them. Never wears out (no durability), so no Unbreaking or Mending. **Crown's Call**: sneak and right click; players of the holder's kingdom within 12 blocks, the holder included, get Speed I and Resistance I for 6 s; 90 s recharge. Refused, with no recharge spent, unless another member of the kingdom is within 12 blocks. **Royal Glow**: faint gold sparks round the holder once a second while it is in the main hand. |
+| `kingdoms:crown_mace_retired` | The same mace and look, no Crown's Call and no glow: a past season's trophy. |
+
+No lock and no keep on death: Charter decides who holds it and keeps it on them. Charter sets the stack's name, lore and
+custom data (`charter_crown`); Foundry only gives the item's default name and lore and never rewrites a stack's.
+
+A mace base is new: `FoundryItem` lends each blow to vanilla's `MaceItem` (which keeps no state), so any Foundry item on
+a mace base smashes as the vanilla one does. Two mechanic pieces came with it: the `while_held` trigger and the
+`kin_nearby` condition.
+
 ## Incendium items, the originals with their powers back (2026-11-08)
 
 The owner chose on 2026-11-08 that Incendium's items stay exactly as Incendium makes them. Incendium's clocks are off on
