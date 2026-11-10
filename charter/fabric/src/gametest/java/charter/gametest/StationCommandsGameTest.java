@@ -45,6 +45,13 @@ public final class StationCommandsGameTest {
             helper.assertTrue(Terminals.isTerminal(level, terminal), "The terminal was not registered");
             helper.assertTrue(level.getBlockState(terminal).is(Blocks.CHISELED_BOOKSHELF), "Adding a terminal changed the block");
             helper.assertTrue(run(console, "charter admin terminal add " + t) == 0, "A taken terminal spot did not answer 0");
+            helper.assertTrue(run(console, "charter admin terminal kind " + t) == 1, "An operator's terminal is not kind 1");
+            BlockPos keepSpot = terminal.above(2);
+            Terminals.add(Terminals.spot(level, keepSpot), "00000000-0000-0000-0000-00000000000b");
+            String k = keepSpot.getX() + " " + keepSpot.getY() + " " + keepSpot.getZ();
+            helper.assertTrue(run(console, "charter admin terminal kind " + k) == 2, "A keep's terminal is not kind 2");
+            Terminals.remove(Terminals.spot(level, keepSpot));
+            helper.assertTrue(run(console, "charter admin terminal kind " + k) == 0, "No terminal is not kind 0");
 
             helper.assertTrue(run(console, "charter admin guild board add " + b) == 1, "The console could not add a Guild board by position");
             helper.assertTrue(GuildBoards.isBoard(level, board), "The Guild board was not registered");
@@ -56,6 +63,18 @@ public final class StationCommandsGameTest {
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(board), Direction.UP, board, false);
             helper.assertTrue(GuildBoards.useBlock(player, level, InteractionHand.MAIN_HAND, hit) == InteractionResult.SUCCESS_SERVER,
                     "A Guild board on a chiseled bookshelf did not open");
+
+            var knobs = charter.mc.CharterServer.runtime().knobs;
+            boolean bountyWas = knobs.bountyEnabled;
+            try {
+                knobs.bountyEnabled = true;
+                helper.assertTrue(run(console, "charter bounty open " + player.getGameProfile().name()) == 1, "The console could not open the bounty board for an online player");
+                helper.assertTrue(run(console, "charter bounty open NobodyHere123") == 0, "Opening the board for an offline player did not answer 0");
+                knobs.bountyEnabled = false;
+                helper.assertTrue(run(console, "charter bounty open " + player.getGameProfile().name()) == 0, "The board opened while bounties were off");
+            } finally {
+                knobs.bountyEnabled = bountyWas;
+            }
 
             helper.assertTrue(run(console, "charter admin terminal remove " + t) == 1, "The console could not remove the terminal");
             helper.assertTrue(!Terminals.isTerminal(level, terminal), "The terminal is still registered");

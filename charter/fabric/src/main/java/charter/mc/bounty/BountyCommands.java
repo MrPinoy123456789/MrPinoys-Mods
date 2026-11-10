@@ -57,6 +57,13 @@ public final class BountyCommands {
                     .then(Commands.literal("track")
                             .then(Commands.argument("player", StringArgumentType.word()).suggests(BountyCommands::wanted)
                                     .executes(BountyCommands::track))));
+            // For the Bounty Board station block: the console opens the board's menu for the player who clicked.
+            dispatcher.register(Commands.literal("charter")
+                    .then(Commands.literal("bounty")
+                            .requires(charter.mc.CharterPerms::admin)
+                            .then(Commands.literal("open")
+                                    .then(Commands.argument("player", StringArgumentType.word()).suggests(BountyCommands::online)
+                                            .executes(BountyCommands::openFor)))));
             dispatcher.register(Commands.literal("charter")
                     .then(Commands.literal("admin")
                             .requires(charter.mc.CharterPerms::admin)
@@ -231,6 +238,17 @@ public final class BountyCommands {
                     "dimension", s.dimension())), false);
         }
         return all.size();
+    }
+
+    /** {@code charter bounty open <player>}: the Bounty Board's menu for an online player; 0 if they are offline or the board is closed. */
+    private static int openFor(CommandContext<CommandSourceStack> ctx) {
+        if (!CharterServer.running()) return fail(ctx, Text.get("teleport.not_running"));
+        if (!CharterServer.runtime().knobs.bountyEnabled) return fail(ctx, Text.get("bounty.shut"));
+        String name = StringArgumentType.getString(ctx, "player");
+        ServerPlayer player = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+        if (player == null) return fail(ctx, Text.get("bounty.open_offline", "player", name));
+        charter.mc.book.BountyPages.board(player, null);
+        return 1;
     }
 
     private static int fail(CommandContext<CommandSourceStack> ctx, String text) {

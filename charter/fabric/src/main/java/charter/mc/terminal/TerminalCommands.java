@@ -56,6 +56,9 @@ public final class TerminalCommands {
                                                 .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
                                                         .executes(TerminalCommands::removeAt)))
                                         .then(Commands.literal("list").executes(TerminalCommands::list))
+                                        .then(Commands.literal("kind")
+                                                .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                        .executes(TerminalCommands::kind)))
                                         .then(Commands.literal("clear").executes(TerminalCommands::clear))
                                         .then(Commands.literal("keeps").executes(TerminalCommands::keeps))))));
     }
@@ -154,6 +157,18 @@ public final class TerminalCommands {
         if (!Terminals.remove(spot)) return fail(ctx, Text.get("terminal.none_here"));
         ctx.getSource().sendSuccess(() -> Chat.good(Text.get("terminal.removed", "x", spot.x(), "y", spot.y(), "z", spot.z())), true);
         return 1;
+    }
+
+    /**
+     * {@code kind <x> <y> <z>}: 0 for no terminal there, 1 for an operator's terminal, 2 for a keep's own (which the keep
+     * lifts and moves as a lectern, so another mod should leave its block alone). For {@code execute store result}.
+     */
+    private static int kind(CommandContext<CommandSourceStack> ctx) {
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(ctx, "pos");
+        TerminalBook.Terminal t = Terminals.book().at(Terminals.spot(ctx.getSource().getLevel(), pos));
+        int kind = t == null ? 0 : t.core() == null ? 1 : 2;
+        ctx.getSource().sendSuccess(() -> Chat.line(Text.get("terminal.kind." + kind)), false);
+        return kind;
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {
