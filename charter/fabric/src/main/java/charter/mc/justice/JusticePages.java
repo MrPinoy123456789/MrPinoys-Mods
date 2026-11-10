@@ -212,7 +212,9 @@ public final class JusticePages {
                         .icon(BookIcons.WAR));
             }
         } else {
-            line = Text.get("book.justice.execute_refused");
+            // Nothing to pick (the cap changed while the page was open): back to the sentence page, never an empty list.
+            sentence(judge, prisoner, parent);
+            return;
         }
         BookDialogs.show(judge, BookDialogs.list(Text.get("book.justice.execute_title", "player", name),
                 List.of(BookDialogs.text(line)), buttons, BookDialogs.back(judge, p -> sentence(p, prisoner, parent))));

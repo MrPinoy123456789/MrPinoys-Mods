@@ -306,7 +306,7 @@ public final class JusticeCommands {
                 BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(w), rt.knobs);
                 if (!wait.ok() || wait.cut()) continue;
                 offered++;
-                row.append(Chat.act(judge, Chat.duration(w), Text.get("justice.link_execute_hover", "player", name),
+                row.append(Chat.act(judge, Text.get("justice.link_execute_wait", "time", Chat.duration(w)), Text.get("justice.link_execute_hover", "player", name),
                         p -> run(p, new Execute(me, prisoner, w, EXECUTION_BANISH),
                                 Text.get("justice.done_execute", "player", name)))).append(Component.literal(" "));
             }
