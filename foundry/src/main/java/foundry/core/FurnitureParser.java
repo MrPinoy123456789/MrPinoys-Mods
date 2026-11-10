@@ -64,13 +64,41 @@ public final class FurnitureParser {
             width = decimal(i, "width", 1.0, source, out);
             height = decimal(i, "height", 1.0, source, out);
         }
+        // what Bedrock players see in place of the display, which Geyser cannot draw
+        Ident bedrockBlock = ident(o, "bedrock_block", false, source, out);
+        Station station = null;
+        if (o.has("station")) {
+            if (!o.get("station").isJsonObject()) {
+                out.add(Problem.error(source, "station", "station must be an object.",
+                        "Use { \"on_place\": \"...\", \"on_break\": \"...\" } with commands the owning mod answers."));
+            } else {
+                JsonObject st = o.getAsJsonObject("station");
+                String onPlace = text(st, "on_place", source, out), onBreak = text(st, "on_break", source, out);
+                String onUse = text(st, "on_use", source, out), permission = text(st, "place_permission", source, out);
+                if (permission.isEmpty()) permission = Station.DEFAULT_PERMISSION;
+                if (Ident.parse(permission) == null) {
+                    out.add(Problem.error(source, "station.place_permission", "\"" + permission + "\" is not a permission node.",
+                            "Use a node such as " + Station.DEFAULT_PERMISSION + "."));
+                }
+                if (onPlace.isEmpty() && onUse.isEmpty()) {
+                    out.add(Problem.error(source, "station", "A station needs on_place (to register it with its mod) or on_use.",
+                            "Add the owning mod's command, such as \"on_place\": \"fortune admin machine add %x% %y% %z%\"."));
+                }
+                if (!onPlace.isEmpty() && onBreak.isEmpty()) {
+                    out.add(Problem.warning(source, "station.on_break", "A station registered on place is never unregistered.",
+                            "Add on_break with the mod's remove command, so a broken station stops answering."));
+                }
+                station = new Station(onPlace, onBreak, onUse, permission);
+            }
+        }
         range(scale, 0.1, 4.0, "scale", source, out);
         range(offsetY, -2.0, 2.0, "offset_y", source, out);
         range(hardness, 0.0, 50.0, "hardness", source, out);
         range(width, 0.1, 4.0, "interaction.width", source, out);
         range(height, 0.1, 4.0, "interaction.height", source, out);
         if (out.stream().anyMatch(Problem::blocking)) return new Result(null, out);
-        return new Result(new FurnitureDef(version, id, placedBy, block, item, scale, offsetY, solid, width, height, hardness), out);
+        return new Result(new FurnitureDef(version, id, placedBy, block, item, scale, offsetY, solid, width, height, hardness,
+                bedrockBlock, station), out);
     }
 
     /**
@@ -102,6 +130,10 @@ public final class FurnitureParser {
             if (d.block() != null && !blockExists.test(d.block())) {
                 problems.add(Problem.error(id, "display.block", d.block() + " is not a Minecraft block.",
                         "Pick a real block such as minecraft:crafting_table."));
+            }
+            if (d.bedrockBlock() != null && !blockExists.test(d.bedrockBlock())) {
+                problems.add(Problem.error(id, "bedrock_block", d.bedrockBlock() + " is not a Minecraft block.",
+                        "Pick a vanilla block Bedrock players will see, such as minecraft:lectern."));
             }
             if (d.item() != null && !itemExists.test(d.item()) && !items.containsKey(d.item())) {
                 problems.add(Problem.error(id, "display.item", d.item() + " is not a Minecraft or Foundry item.",
@@ -138,6 +170,17 @@ public final class FurnitureParser {
         } catch (RuntimeException e) {
             out.add(Problem.error(src, key, key + " must be a number.", "Use a number such as " + dflt + "."));
             return dflt;
+        }
+    }
+
+    /** An optional text field, empty when absent. */
+    private static String text(JsonObject o, String key, String src, List<Problem> out) {
+        if (!o.has(key) || o.get(key).isJsonNull()) return "";
+        try {
+            return o.get(key).getAsString().strip();
+        } catch (RuntimeException e) {
+            out.add(Problem.error(src, key, key + " must be text.", "Put the command in quotes."));
+            return "";
         }
     }
 

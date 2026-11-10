@@ -170,6 +170,7 @@ public final class FoundryMod implements ModInitializer {
         NetherMobs.register();
         CinderWarden.register();
         Hints.register();
+        Stations.register();
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof net.minecraft.server.level.ServerPlayer player && blocked) ShieldBlocks.blocked(player, source);
             if (entity instanceof net.minecraft.server.level.ServerPlayer player && taken > 0 && !blocked) {

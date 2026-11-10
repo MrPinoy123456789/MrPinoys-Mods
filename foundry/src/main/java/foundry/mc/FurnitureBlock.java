@@ -33,6 +33,10 @@ import org.joml.Vector3f;
  * stand-in block (barrier when solid, structure void when walk-through) with a display entity drawn over it; Polymer
  * creates that display from {@link #createElementHolder} when the block is placed or its chunk loads, so there is no
  * record to keep and nothing to rebuild by hand. See docs/FURNITURE_DECISION.md.
+ *
+ * <p>Bedrock players never get the display (Geyser cannot draw it on 26.3) and see the definition's
+ * {@code bedrock_block} instead of the stand-in, when it names one. A station piece (foundry.core.Station) tells its
+ * owning mod when it is placed, broken and clicked, through Stations.
  */
 public final class FurnitureBlock extends SimplePolymerBlock implements BlockWithElementHolder {
     public static final net.minecraft.world.level.block.state.properties.EnumProperty<Direction> FACING =
@@ -62,7 +66,50 @@ public final class FurnitureBlock extends SimplePolymerBlock implements BlockWit
 
     @Override
     public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
+        if (def.bedrockBlock() != null && bedrockViewer(context)) return bedrockState(state.getValue(FACING));
         return (def.solid() ? Blocks.BARRIER : Blocks.STRUCTURE_VOID).defaultBlockState();
+    }
+
+    /** The vanilla block Bedrock players see, turned the way this piece faces when that block can face. */
+    public BlockState bedrockState(Direction facing) {
+        BlockState shown = BuiltInRegistries.BLOCK.getValue(Identifier.parse(def.bedrockBlock().toString())).defaultBlockState();
+        if (shown.hasProperty(HorizontalDirectionalBlock.FACING)) shown = shown.setValue(HorizontalDirectionalBlock.FACING, facing);
+        return shown;
+    }
+
+    /** True when the packet goes to a Bedrock (Floodgate) player; false when nobody is known. */
+    private static boolean bedrockViewer(PacketContext context) {
+        if (context == null) return false;
+        var profile = context.get(PacketContext.GAME_PROFILE);
+        return profile != null && foundry.core.Floodgate.isBedrock(profile.id());
+    }
+
+    /** Only a player who may place a station may break one; anyone else makes no progress on it. */
+    @Override
+    protected float getDestroyProgress(BlockState state, net.minecraft.world.entity.player.Player player,
+            net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        if (def.station() != null && player instanceof ServerPlayer sp && !Stations.mayPlace(sp, def.station())) return 0f;
+        return super.getDestroyProgress(state, player, level, pos);
+    }
+
+    /** A station tells its owning mod it is gone, unless Foundry itself took it away (a refused placement). */
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        if (def.station() != null && !Stations.quiet() && !Stations.released(level, pos)) {
+            Stations.run(level, def.station().onBreak(), pos, state.getValue(FACING), null);
+        }
+    }
+
+    /** A station whose owner has no click of its own (on_use) runs its command for the player who clicked. */
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level,
+            BlockPos pos, net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (def.station() == null || def.station().onUse().isEmpty()) return super.useWithoutItem(state, level, pos, player, hit);
+        if (level instanceof ServerLevel server && player instanceof ServerPlayer sp) {
+            Stations.run(server, def.station().onUse(), pos, state.getValue(FACING), sp);
+        }
+        return net.minecraft.world.InteractionResult.SUCCESS;
     }
 
     /** Break particles and sound follow the visible block (or planks for an item display), not the stand-in. */
@@ -88,7 +135,14 @@ public final class FurnitureBlock extends SimplePolymerBlock implements BlockWit
 
     @Override
     public ElementHolder createElementHolder(ServerLevel level, BlockPos pos, BlockState state) {
-        ElementHolder holder = new ElementHolder();
+        ElementHolder holder = new ElementHolder() {
+            @Override
+            public boolean startWatching(net.minecraft.server.network.ServerGamePacketListenerImpl connection) {
+                // Geyser cannot translate item or block displays on 26.3; Bedrock players see bedrock_block instead
+                if (foundry.core.Floodgate.isBedrock(connection.getPlayer().getUUID())) return false;
+                return super.startWatching(connection);
+            }
+        };
         Direction facing = state.getValue(FACING);
         float s = (float) def.scale();
         Quaternionf rotation = new Quaternionf().rotationY((float) Math.toRadians(-facing.toYRot()));

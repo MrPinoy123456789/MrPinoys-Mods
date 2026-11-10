@@ -1812,6 +1812,27 @@ public final class CoreSuite {
                 "missing display is an error");
         check(foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 9")).def() == null,
                 "scale out of range is an error");
+        // station blocks (2026-11-10): the owner's commands, the Bedrock block, who may place it
+        check(ok.def().station() == null && ok.def().bedrockBlock() == null, "plain furniture is no station");
+        String stationJson = DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"bedrock_block\": \"minecraft:lectern\", "
+                + "\"station\": { \"on_place\": \"/charter admin terminal add %x% %y% %z%\", "
+                + "\"on_break\": \"charter admin terminal remove %x% %y% %z%\" }");
+        var station = foundry.core.FurnitureParser.parse("s", stationJson);
+        check(station.def() != null && station.def().station() != null && station.def().bedrockBlock().toString().equals("minecraft:lectern")
+                && station.def().station().placePermission().equals(foundry.core.Station.DEFAULT_PERMISSION)
+                && station.def().station().onUse().isEmpty() && station.problems().isEmpty(), "a station parses: " + station.problems());
+        check(foundry.core.Station.fill(station.def().station().onPlace(), java.util.Map.of("x", "1", "y", "-2", "z", "30"))
+                .equals("charter admin terminal add 1 -2 30"), "a station command is filled in, its slash dropped");
+        check(foundry.core.FurnitureParser.parse("s", DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"station\": {}")).def() == null,
+                "a station with nothing to run is an error");
+        check(foundry.core.FurnitureParser.parse("s", DESK.replace("\"scale\": 1.0",
+                "\"scale\": 1.0, \"station\": { \"on_place\": \"a b\" }")).problems().stream()
+                .anyMatch(p -> p.where().equals("station.on_break") && !p.blocking()), "a station never unregistered is a warning");
+        check(foundry.core.FurnitureParser.validate(java.util.List.of(new foundry.core.FurnitureParser.Sourced("s", station.def())),
+                java.util.Map.of(ItemParser.parse("i.json", GOOD.replace("t:sword", "t:deskitem")).def().id(),
+                        ItemParser.parse("i.json", GOOD.replace("t:sword", "t:deskitem")).def()),
+                b -> !b.toString().equals("minecraft:lectern"), i -> true, new java.util.ArrayList<>()).isEmpty(),
+                "a Bedrock block that does not exist drops the piece");
         var item = ItemParser.parse("i.json", GOOD.replace("t:sword", "t:deskitem")).def();
         var items = java.util.Map.of(item.id(), item);
         var problems = new java.util.ArrayList<Problem>();

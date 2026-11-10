@@ -106,6 +106,14 @@ g.MATERIALS.update({
     "crown_gold": dict(base="#e8b52c", pattern="engraved", noise=5, bevel=48),
     "crown_gold_dark": dict(base="#a8701a", pattern="sheen", noise=5, bevel=30),
     "emerald": dict(base="#28be50", pattern="sheen", noise=3, bevel=48),
+    # the station blocks (2026-11-10)
+    "dark_oak": dict(base="#4a3220", pattern="ringed", noise=7, bevel=20),
+    "parchment": dict(base="#e9dcb5", pattern="felt", noise=5, bevel=10),
+    "wax_red": dict(base="#b0202a", pattern="sheen", noise=4, bevel=40),
+    "ink": dict(base="#23232e", pattern="sheen", noise=3, bevel=44),
+    "quill": dict(base="#f2efe6", pattern="plain", noise=3, bevel=8),
+    "reel": dict(base="#f4f0e2", pattern="ringed", noise=3, bevel=20),
+    "cabinet_red": dict(base="#8e1d22", pattern="sheen", noise=5, bevel=26),
 })
 
 
@@ -773,6 +781,57 @@ def war_drum():
         parts.append(g.part((7.4, -2.4, z0), (8.6, -1.2, z1), "gold"))                 # a gold device on the banner
     return parts
 
+def fortune_machine():
+    """The Fortune machine as a block (2026-11-10): a gold cabinet with a red marquee, three white reels behind a dark
+    window showing a cherry, a crown and an emerald, a coin slot and tray below, and a red-knobbed lever on the right.
+    The front is the north face, as on every block."""
+    parts = [
+        g.part((2.0, 0.0, 3.0), (14.0, 12.5, 13.0), "crown_gold"),                       # the cabinet
+        g.part((1.6, 0.0, 2.6), (14.4, 1.2, 13.4), "crown_gold_dark"),                   # its foot
+        g.part((2.4, 12.5, 3.4), (13.6, 15.2, 12.6), "cabinet_red"),                     # the marquee
+        g.part((2.0, 15.2, 3.0), (14.0, 16.0, 13.0), "crown_gold"),                      # its cap
+        g.part((3.0, 6.0, 2.6), (13.0, 11.0, 3.0), "obsidian"),                          # the reel window
+    ]
+    for x0, face in ((3.6, "berry"), (6.7, "crown_gold"), (9.8, "emerald")):            # three reels and their faces
+        parts.append(g.part((x0, 6.6, 2.3), (x0 + 2.6, 10.4, 2.7), "reel"))
+        parts.append(g.part((x0 + 0.8, 8.0, 2.1), (x0 + 1.8, 9.0, 2.3), face))
+    parts += [
+        g.part((3.0, 11.5, 2.4), (13.0, 12.1, 3.0), "crown_gold_dark"),                  # a gold rail over the window
+        g.part((6.8, 4.4, 2.6), (9.2, 5.0, 3.0), "obsidian"),                            # the coin slot
+        g.part((4.0, 1.4, 2.2), (12.0, 3.0, 3.0), "iron_dark"),                          # the tray
+        g.part((5.0, 2.2, 2.0), (6.6, 2.6, 2.4), "crown_gold"),                          # a coin in it
+        # the lever on the right side
+        g.part((14.0, 6.0, 7.0), (15.0, 8.0, 9.0), "iron_dark"),
+        g.part((14.2, 7.0, 7.6), (14.8, 13.6, 8.4), "iron"),
+        g.part((13.9, 13.4, 7.2), (15.1, 14.8, 8.8), "berry"),
+    ]
+    return parts
+
+
+def charter_desk():
+    """The Charter desk (2026-11-10): a dark oak writing desk with a sloped top facing the reader, an unrolled charter
+    on it with a red wax seal, a raised back ledge holding an inkwell and a quill. The front is the north face."""
+    slope = ("x", -22.5, (8.0, 10.0, 8.0))
+    parts = [
+        g.part((2.5, 0.0, 3.0), (4.0, 8.0, 4.5), "dark_oak"),                            # front legs
+        g.part((12.0, 0.0, 3.0), (13.5, 8.0, 4.5), "dark_oak"),
+        g.part((2.5, 0.0, 11.5), (4.0, 10.0, 13.0), "dark_oak"),                         # back legs
+        g.part((12.0, 0.0, 11.5), (13.5, 10.0, 13.0), "dark_oak"),
+        g.part((2.6, 2.0, 4.0), (13.4, 2.8, 12.0), "drum_shell"),                        # the stretcher shelf
+        g.part((2.0, 7.0, 3.0), (14.0, 9.6, 13.0), "drum_shell"),                        # the body
+        g.part((1.5, 9.4, 2.5), (14.5, 10.4, 13.5), "dark_oak", rot=slope),              # the sloped top
+        g.part((3.5, 10.4, 4.0), (12.5, 10.7, 12.0), "parchment", rot=slope),            # the charter on it
+        g.part((3.2, 10.3, 3.6), (12.8, 10.9, 4.4), "parchment", rot=slope),             # its rolled bottom edge
+        g.part((9.0, 10.7, 5.0), (10.6, 11.0, 6.6), "wax_red", rot=slope),               # the seal
+        g.part((9.4, 10.2, 4.4), (10.2, 10.75, 5.2), "wax_red", rot=slope),               # its ribbon
+        g.part((1.5, 11.4, 12.4), (14.5, 12.4, 14.4), "dark_oak"),                       # the back ledge
+        g.part((10.8, 12.4, 12.7), (12.8, 14.0, 14.1), "ink"),                           # the inkwell
+        g.part((11.4, 14.0, 13.0), (12.2, 14.4, 13.8), "iron_dark"),                     # its neck
+        g.part((11.7, 13.8, 13.2), (12.1, 17.5, 13.6), "quill", rot=("z", 22.5, (11.9, 14.0, 13.4))),  # the quill
+    ]
+    return parts
+
+
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
            "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
 
@@ -822,7 +881,7 @@ MIRRORED_ICONS = {"glimmerlance", "arquebus", "windbreak", "brace_pike"}
 # A short blade drawn smaller than the long arms, as vanilla draws a dagger beside a sword, so it does not read as one.
 ICON_FIT = {"sticky_shiv": 12, "gutting_knife": 12}
 # An upright model (the War Drum) is drawn turned and from a little above, as its inventory pose shows it.
-ICON_VIEW = {"war_drum": (210, -15)}
+ICON_VIEW = {"war_drum": (210, -15), "fortune_machine": (330, -20), "charter_desk": (330, -20)}
 
 
 def palette(im, colours=14):
@@ -955,6 +1014,10 @@ def shield_model(name, parts):
             "elements": elements}, texture
 
 
+# A station block's model is shown at full size in the world (furniture draws it as an item display, FIXED), and as a
+# block anywhere else (the block parent's gui and hand poses).
+STATION_DISPLAY = {"fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]}}
+
 # The single tier PvP arms (tools/gen_arms.py) that have their own art: the item's model points here.
 SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambda: shield_model("stoneward", stoneward()),
            "tidebreaker": lambda: model("tidebreaker", tidebreaker(), "minecraft:item/handheld_mace"),
@@ -970,6 +1033,9 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "guardbreaker": lambda: model("guardbreaker", guardbreaker()),
            "brace_pike": lambda: model("brace_pike", brace_pike(), "minecraft:item/spear_in_hand", 45),
            "climbing_hook": lambda: model("climbing_hook", climbing_hook(), "minecraft:item/handheld_rod"),
+           # the station blocks: drawn whole in the block and as a block in the inventory and the hand
+           "fortune_machine": lambda: upright_model("fortune_machine", fortune_machine(), "minecraft:block/block", STATION_DISPLAY),
+           "charter_desk": lambda: upright_model("charter_desk", charter_desk(), "minecraft:block/block", STATION_DISPLAY),
            "war_drum": lambda: upright_model("war_drum", war_drum(), "minecraft:item/goat_horn",
                                              {"gui": {"rotation": [15, -30, 0], "translation": [0, 0.5, 0],
                                                       "scale": [0.9, 0.9, 0.9]}})}

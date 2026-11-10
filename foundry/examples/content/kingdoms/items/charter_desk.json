@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:charter_desk",
+  "display_name": "Charter Desk",
+  "lore": [
+    "Place it: a Charter terminal.",
+    "Right click opens the Charter menu.",
+    "Admins only."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:item/held/charter_desk",
+  "stack_size": 1,
+  "rarity": "rare"
+}

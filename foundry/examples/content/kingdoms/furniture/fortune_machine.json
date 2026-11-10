@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:fortune_machine",
+  "placed_by": "kingdoms:fortune_machine",
+  "display": {
+    "item": "kingdoms:fortune_machine"
+  },
+  "bedrock_block": "minecraft:gold_block",
+  "station": {
+    "on_place": "fortune admin machine add %x% %y% %z%",
+    "on_break": "fortune admin machine remove %x% %y% %z%"
+  },
+  "scale": 1.0,
+  "solid": true,
+  "hardness": 50.0
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:fortune_machine",
+  "display_name": "Fortune Machine",
+  "lore": [
+    "Place it and it's ready to spin.",
+    "Admins only."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:item/held/fortune_machine",
+  "stack_size": 1,
+  "rarity": "rare"
+}

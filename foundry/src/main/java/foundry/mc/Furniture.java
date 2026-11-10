@@ -76,7 +76,10 @@ public final class Furniture {
         return null;
     }
 
-    /** Places furniture from {@code useOn}. Returns true when placed (the caller then succeeds the interaction). */
+    /**
+     * Places furniture from {@code useOn}. Returns true when it handled the click: placed, or a station refused (no
+     * permission, or its mod's on_place command failed, in which case the block is taken back and the item kept).
+     */
     public static boolean place(UseOnContext use, FurnitureDef def) {
         FurnitureBlock block = BLOCKS.get(def.id());
         if (block == null || !(use.getLevel() instanceof ServerLevel level) || !(use.getPlayer() instanceof ServerPlayer player)) {
@@ -85,11 +88,22 @@ public final class Furniture {
         BlockPlaceContext context = new BlockPlaceContext(use);
         if (!context.canPlace()) return false;
         BlockPos pos = context.getClickedPos();
+        var station = def.station();
+        if (station != null && !Stations.mayPlace(player, station)) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Only admins can set this up.")
+                    .withStyle(net.minecraft.ChatFormatting.RED), true);
+            return true;
+        }
         BlockState state = block.getStateForPlacement(context);
         if (state == null || !state.canSurvive(level, pos) || !level.isInWorldBounds(pos)) return false;
         if (!level.isUnobstructed(state, pos, CollisionContext.of(player))) return false;
         if (!level.setBlock(pos, state, 11)) return false;
         block.setPlacedBy(level, pos, state, player, use.getItemInHand());
+        // a station registers with its mod; if the mod says no, the block goes and the item stays
+        if (station != null && !Stations.run(level, station.onPlace(), pos, state.getValue(FurnitureBlock.FACING), player)) {
+            Stations.quietly(() -> level.removeBlock(pos, false));
+            return true;
+        }
         level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(player, state));
         SoundType sound = state.getSoundType();
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0f) / 2.0f,
