@@ -201,7 +201,7 @@ final class GranaryTest {
     /** A raider granary has no upkeep drain, so its line is the raiders left, not a countdown (owner, 2026-10-29). */
     static void npcGranaryShowsRaidersLeft() throws Exception {
         Path dir = Files.createTempDirectory("charter-granary-npc");
-        Knobs knobs = new Knobs();
+        Knobs knobs = FullState.openKnobs();
         Clock.Manual clock = new Clock.Manual(1_800_000_000_000L);
         try (CharterRuntime rt = RuntimeTest.open(dir, knobs, clock, new RuntimeTest.FakeMessenger())) {
             Outcome out = rt.engine.run(new Actor.System(), new SpawnNpc("Gnashers", "{}",

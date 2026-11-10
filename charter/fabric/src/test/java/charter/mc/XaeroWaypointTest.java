@@ -23,7 +23,7 @@ final class XaeroWaypointTest {
                 XaeroWaypoint.text("A", 0, 0, 0, 99, "minecraft:overworld").contains(":0:0:0:15:false:"));
         check("an empty name becomes Pin",
                 XaeroWaypoint.text("  ", 0, 0, 0, 1, "minecraft:overworld").startsWith("xaero-waypoint:Pin:P:"));
-        Knobs knobs = new Knobs();
+        Knobs knobs = FullState.openKnobs();
         check("fair play starts off", !knobs.xaeroFairPlay && !knobs.xaeroFairPlayNetherCaves);
     }
 }
