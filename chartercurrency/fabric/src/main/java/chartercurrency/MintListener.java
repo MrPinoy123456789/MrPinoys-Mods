@@ -40,7 +40,7 @@ final class MintListener {
                 return InteractionResult.PASS;
             }
             BlockPos pos = hit.getBlockPos();
-            if (!level.getBlockState(pos).is(Blocks.SMITHING_TABLE) || !isMint(level, pos)) {
+            if (!isMint(level, pos)) {
                 return InteractionResult.PASS;
             }
             // Only the main hand acts; the off-hand pass is consumed so the table's own
@@ -51,11 +51,14 @@ final class MintListener {
     }
 
     /**
-     * A table an operator bound, or any smithing table in the chunk of a Bank
-     * ({@link BankStation}). Every Mint works the same; the tax follows the striker.
+     * A table an operator bound, a block bound by position while that block stands (another mod's Mint block), or
+     * any smithing table in the chunk of a Bank ({@link BankStation}). Every Mint works the same; the tax follows
+     * the striker.
      */
     boolean isMint(net.minecraft.world.level.Level level, BlockPos pos) {
-        return s.sites.isBound(level, pos) || (s.banks != null && s.banks.inChunkOf(level, pos));
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (s.sites.answers(level, pos, state)) return true;
+        return state.is(Blocks.SMITHING_TABLE) && s.banks != null && s.banks.inChunkOf(level, pos);
     }
 
     /** The ingot item a denomination is struck from, by denomination id. */

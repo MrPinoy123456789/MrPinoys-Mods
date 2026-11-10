@@ -17,6 +17,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
@@ -75,13 +76,31 @@ final class KingdomAdminCommands {
                                 .then(Commands.argument("kingdom", StringArgumentType.string()).suggests(kingdoms())
                                         .executes(ctx -> fine(ctx, true))))))
                 .then(Commands.literal("mint")
-                        .then(Commands.literal("bind").executes(ctx -> mintSite(ctx, true)))
-                        .then(Commands.literal("unbind").executes(ctx -> mintSite(ctx, false)))
+                        .then(Commands.literal("bind").executes(ctx -> mintSite(ctx, true))
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> mintAt(ctx, true))))
+                        .then(Commands.literal("unbind").executes(ctx -> mintSite(ctx, false))
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> mintAt(ctx, false))))
+                        .then(Commands.literal("rebind")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(this::mintRebind)))
                         .then(Commands.literal("list").executes(this::mintList)))
                 .then(Commands.literal("bank")
                         .then(Commands.literal("give")
                                 .executes(ctx -> bankGive(ctx, null))
                                 .then(player().executes(ctx -> bankGive(ctx, "player"))))
+                        .then(Commands.literal("add")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .then(player().executes(this::bankAddAt))))
+                        .then(Commands.literal("remove")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> s.station.removeAt(ctx.getSource().getLevel(),
+                                                BlockPosArgument.getBlockPos(ctx, "pos"), ctx.getSource()))))
+                        .then(Commands.literal("rebind")
+                                .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                        .executes(ctx -> s.station.rebindAt(ctx.getSource().getLevel(),
+                                                BlockPosArgument.getBlockPos(ctx, "pos"), ctx.getSource()))))
                         .then(Commands.literal("list").executes(this::bankList))
                         .then(Commands.literal("forget")
                                 .then(Commands.argument("kingdom", StringArgumentType.string()).suggests(kingdoms())
@@ -297,6 +316,70 @@ final class KingdomAdminCommands {
                 + pos.getX() + " " + pos.getY() + " " + pos.getZ() + "."), true);
         s.log.admin(op(ctx) + (bind ? " bound" : " unbound") + " a Mint at " + MintSites.key(player.level(), pos));
         return 1;
+    }
+
+    /**
+     * {@code mint bind <pos>} and {@code unbind <pos>}: the block at a position in the source's dimension, whatever it
+     * is, placing nothing. For another mod's Mint block, run from the console with {@code execute in <dim>}. A block
+     * bound this way is a Mint only while that same block stands.
+     */
+    private int mintAt(CommandContext<CommandSourceStack> ctx, boolean bind) {
+        net.minecraft.server.level.ServerLevel level = ctx.getSource().getLevel();
+        BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
+        String at = pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        if (bind && level.getBlockState(pos).isAir()) {
+            ctx.getSource().sendFailure(Messages.bad("Nothing stands at " + at + "."));
+            return 0;
+        }
+        boolean changed = bind ? s.sites.bindBlock(level, pos, MintSites.blockId(level.getBlockState(pos)))
+                : s.sites.unbind(level, pos);
+        if (!changed) {
+            ctx.getSource().sendFailure(Messages.bad(bind ? "The block at " + at + " is a Mint already."
+                    : "There is no Mint at " + at + "."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Messages.good((bind ? "Bound" : "Unbound") + " the Mint at " + at + "."), true);
+        s.log.admin(op(ctx) + (bind ? " bound" : " unbound") + " a Mint at " + MintSites.key(level, pos));
+        return 1;
+    }
+
+    /**
+     * {@code mint rebind <pos>}: another mod swapped a Mint's block in place. A bound Mint keeps its site and takes
+     * the block standing there now; a smithing table in a Bank's chunk (a Mint with no site) is bound on it, so the
+     * swapped block stays a Mint. Anything else is refused.
+     */
+    private int mintRebind(CommandContext<CommandSourceStack> ctx) {
+        net.minecraft.server.level.ServerLevel level = ctx.getSource().getLevel();
+        BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
+        String at = pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            ctx.getSource().sendFailure(Messages.bad("Nothing stands at " + at + "."));
+            return 0;
+        }
+        String id = MintSites.blockId(state);
+        String recorded = state.is(Blocks.SMITHING_TABLE) ? null : id;
+        boolean done = s.sites.rebind(level, pos, recorded);
+        if (!done && s.banks != null && s.banks.inChunkOf(level, pos)) {
+            done = recorded == null ? s.sites.bind(level, pos) : s.sites.bindBlock(level, pos, recorded);
+        }
+        if (!done) {
+            ctx.getSource().sendFailure(Messages.bad("There is no Mint at " + at + "."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Messages.good("The Mint at " + at + " is now " + id + "."), true);
+        s.log.admin(op(ctx) + " rebound the Mint at " + MintSites.key(level, pos) + " to " + id);
+        return 1;
+    }
+
+    private int bankAddAt(CommandContext<CommandSourceStack> ctx) {
+        String name = StringArgumentType.getString(ctx, "player");
+        ServerPlayer placer = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+        if (placer == null) {
+            ctx.getSource().sendFailure(Messages.bad(name + " is not online."));
+            return 0;
+        }
+        return s.station.addAt(ctx.getSource().getLevel(), BlockPosArgument.getBlockPos(ctx, "pos"), placer, ctx.getSource());
     }
 
     private int mintList(CommandContext<CommandSourceStack> ctx) {

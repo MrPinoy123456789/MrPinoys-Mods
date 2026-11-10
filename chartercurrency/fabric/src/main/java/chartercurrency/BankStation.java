@@ -127,7 +127,7 @@ final class BankStation {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
             BlockPos pos = hit.getBlockPos();
             if (banks.isBank(level, pos)) {
-                if (!level.getBlockState(pos).is(Blocks.VAULT)) {
+                if (!banks.stands(level, pos)) {
                     banks.remove(BankSites.key(level, pos));
                     return InteractionResult.PASS;
                 }
@@ -156,7 +156,15 @@ final class BankStation {
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
-            if (level.isClientSide() || !banks.remove(BankSites.key(level, pos))) return;
+            if (level.isClientSide()) return;
+            String site = BankSites.key(level, pos);
+            // A Bank registered by position is another mod's block, which drops its own item: forget it, drop nothing.
+            boolean byPosition = banks.blockOf(site).isPresent();
+            if (!banks.remove(site)) return;
+            if (byPosition) {
+                s.log.admin(player.getName().getString() + " broke the Bank block at " + site);
+                return;
+            }
             Block.popResource(level, pos, item());
             if (player instanceof ServerPlayer sp) {
                 sp.sendSystemMessage(Messages.body("The Bank is lifted. Set it down again on your kingdom's land."));
@@ -231,9 +239,9 @@ final class BankStation {
             } catch (NumberFormatException e) {
                 return;
             }
-            if (level.isLoaded(pos) && !level.getBlockState(pos).is(Blocks.VAULT)) {
+            if (level.isLoaded(pos) && !banks.stands(level, pos)) {
                 banks.remove(site);
-                s.log.admin("Forgot the Bank at " + site + ": its vault is gone");
+                s.log.admin("Forgot the Bank at " + site + ": its block is gone");
             } else if (level.isLoaded(pos)) {
                 showTheCoin(level, pos);
             }
@@ -242,6 +250,87 @@ final class BankStation {
     }
 
     // ---- placing ------------------------------------------------------------------
+
+    /**
+     * {@code chartercurrency bank add <pos> <player>}: makes the block at a position a Bank for the placer, with the
+     * same check as setting down the Bank item, placing nothing. For another mod's Bank block, run from the console.
+     * The placer is told the outcome, and so is the source.
+     */
+    int addAt(ServerLevel level, BlockPos pos, ServerPlayer placer, net.minecraft.commands.CommandSourceStack source) {
+        String at = pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        if (level.getBlockState(pos).isAir()) {
+            source.sendFailure(Messages.bad("Nothing stands at " + at + "."));
+            return 0;
+        }
+        if (banks.isBank(level, pos)) {
+            source.sendFailure(Messages.bad("There is a Bank at " + at + " already."));
+            return 0;
+        }
+        Banks.Placement placement;
+        try {
+            placement = decide(placer, level, pos);
+        } catch (RuntimeException e) {
+            CharterCurrencyMod.LOG.warn("Kingdom lookup failed while registering a Bank", e);
+            Component why = Messages.bad("The Bank cannot reach the kingdom records right now. Try again shortly.");
+            placer.sendSystemMessage(why);
+            source.sendFailure(why);
+            return 0;
+        }
+        if (!placement.allowed()) {
+            Component why = Messages.bad(refusal(placement));
+            placer.sendSystemMessage(why);
+            source.sendFailure(why);
+            return 0;
+        }
+        if (!banks.addBlock(level, pos, placement.kingdom(), MintSites.blockId(level.getBlockState(pos)))) {
+            source.sendFailure(Messages.bad("There is a Bank at " + at + " already."));
+            return 0;
+        }
+        if (level.getBlockState(pos).is(Blocks.VAULT)) tame(level, pos);
+        String where = placement.kingdom().map(k -> s.kingdoms.source().displayName(k) + "'s Bank").orElse("A Bank");
+        placer.sendSystemMessage(Messages.good(where + " stands here. Right-click it to open."));
+        placer.sendSystemMessage(Messages.body("Any smithing table in this chunk is now its Mint."));
+        if (source.getEntity() != placer) {
+            source.sendSuccess(() -> Messages.good(where + " registered at " + at + " for " + placer.getName().getString() + "."), true);
+        }
+        s.log.admin(placer.getName().getString() + " placed " + where + " at " + BankSites.key(level, pos)
+                + " (registered by " + source.getTextName() + ")");
+        return 1;
+    }
+
+    /**
+     * {@code chartercurrency bank rebind <pos>}: another mod swapped the Bank's block in place. The same Bank stays,
+     * and the block standing there now becomes its block. A vault is tamed again, as a placed Bank is.
+     */
+    int rebindAt(ServerLevel level, BlockPos pos, net.minecraft.commands.CommandSourceStack source) {
+        String at = pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.isAir()) {
+            source.sendFailure(Messages.bad("Nothing stands at " + at + "."));
+            return 0;
+        }
+        boolean vault = state.is(Blocks.VAULT);
+        if (!banks.rebind(level, pos, vault ? null : MintSites.blockId(state))) {
+            source.sendFailure(Messages.bad("There is no Bank at " + at + "."));
+            return 0;
+        }
+        if (vault) tame(level, pos);
+        source.sendSuccess(() -> Messages.good("The Bank at " + at + " is now " + MintSites.blockId(state) + "."), true);
+        s.log.admin(source.getTextName() + " rebound the Bank at " + BankSites.key(level, pos) + " to " + MintSites.blockId(state));
+        return 1;
+    }
+
+    /** {@code chartercurrency bank remove <pos>}: forgets the Bank at a position. The block stays, nothing drops. */
+    int removeAt(ServerLevel level, BlockPos pos, net.minecraft.commands.CommandSourceStack source) {
+        String site = BankSites.key(level, pos);
+        if (!banks.remove(site)) {
+            source.sendFailure(Messages.bad("There is no Bank at " + pos.getX() + " " + pos.getY() + " " + pos.getZ() + "."));
+            return 0;
+        }
+        source.sendSuccess(() -> Messages.good("Removed the Bank at " + coordinates(site) + ". The block stays."), true);
+        s.log.admin(source.getTextName() + " removed the Bank at " + site);
+        return 1;
+    }
 
     private Banks.Placement decide(ServerPlayer player, Level level, BlockPos target) {
         boolean op = TreasuryCommands.isOp(player.createCommandSourceStack());
@@ -483,8 +572,7 @@ final class BankStation {
         if (banks.isBank(level, pos)) {
             player.sendOverlayMessage(Messages.good("Bank: right-click to open. In the bank: ")
                     .append(ShopDisplay.coins(s.coin(), s.economy.getBalance(player.getUUID(), s.coin()))));
-        } else if (level.getBlockState(pos).is(Blocks.SMITHING_TABLE)
-                && (s.sites.isBound(level, pos) || banks.inChunkOf(level, pos))) {
+        } else if (mint.isMint(level, pos)) {
             player.sendOverlayMessage(Messages.good("Mint: right-click with gold ingots. ")
                     .append(Messages.body(mint.allowanceFor(player))));
         }

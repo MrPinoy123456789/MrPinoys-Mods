@@ -80,6 +80,23 @@ they run that governor's own door: `/charter vault withdraw` under Charter, else
 Bedrock players get the same chest menu through Geyser. Breaking a Bank
 drops it back as an item. SPEC section 8.0 has the rules.
 
+Another mod's block can be a Bank or a Mint (Foundry's strongbox and coin press). The
+console runs, in the block's dimension (`execute in <dim> run ...`):
+
+- `/chartercurrency bank add <x> <y> <z> <player>`: the block there becomes a Bank for
+  that online player, with the same check as setting down the Bank item (their
+  kingdom's Lord on its land, or an op). Nothing is placed; the player is told the outcome.
+- `/chartercurrency bank remove <x> <y> <z>`: forgets it. The block stays, nothing drops.
+- `/chartercurrency mint bind <x> <y> <z>` and `unbind <x> <y> <z>`: the same for a Mint.
+- `/chartercurrency bank rebind <x> <y> <z>` and `mint rebind <x> <y> <z>`: the block there
+  was swapped in place (Foundry's `/foundry station swap`). The same Bank or Mint stays and the
+  block now standing becomes its block; a vault is tamed again. A smithing table that was a
+  Mint only by the chunk rule is bound on its new block.
+
+Each returns 0 when refused, taken or empty. The block's id is recorded (`blocks` in
+`banks.json` and `mints.json`), and the site works only while that block stands. Breaking
+such a Bank forgets it and drops nothing; the other mod drops its own item.
+
 An op can also bind any smithing table as a Mint: look at it and run
 `/chartercurrency mint bind` (also `unbind`, `list`; sites are in `mints.json`).
 Right-clicking a bound table never opens the smithing screen:

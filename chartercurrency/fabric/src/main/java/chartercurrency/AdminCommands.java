@@ -88,7 +88,7 @@ public final class AdminCommands {
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury add|remove <kingdom> <Sovereigns> [marks]", "Adjust a treasury"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury pay|give <kingdom> <player> <Sovereigns> [marks]", "Spend a treasury"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency kingdom list|create|remove|set|lord", "Manual kingdoms (without Charter)"), false);
-                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency mint bind|unbind|list", "Mint blocks"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency mint bind|unbind [x y z]|list", "Mint blocks"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency stats", "Supply and activity"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency reload", "Reload configuration"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency shop edit", "Edit the shop in a menu"), false);
