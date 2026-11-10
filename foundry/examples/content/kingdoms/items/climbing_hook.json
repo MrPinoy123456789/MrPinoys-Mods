@@ -8,6 +8,7 @@
     "Craft: diamond, 2 iron, string, chain, membrane. At a crafting table."
   ],
   "base_item": "minecraft:fishing_rod",
+  "model": "kingdoms:item/held/climbing_hook",
   "stack_size": 1,
   "rarity": "uncommon",
   "handheld": true,

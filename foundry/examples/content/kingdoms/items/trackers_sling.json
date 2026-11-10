@@ -9,6 +9,7 @@
     "Craft: 2 string, leather and a glow ink sac. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:leather",
+  "model": "kingdoms:item/held/trackers_sling",
   "stack_size": 1,
   "rarity": "uncommon",
   "enchantable": {

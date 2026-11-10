@@ -9,6 +9,7 @@
     "Craft: diamond sword, flint, gapple, fermented spider eye. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/gutting_knife",
   "stack_size": 1,
   "rarity": "uncommon",
   "attack_damage": 4,

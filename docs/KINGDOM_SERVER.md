@@ -193,13 +193,12 @@ hit did (`only_hurt`).
   to whoever holds a season outpost (`seasonHolderNode`, see "Test: one outpost for the War Drum" below).
 - The War Drum reads kingdoms from Charter (`charter.api.CharterKingdoms.kingdomOf`, new on this branch, by reflection).
   With an older Charter jar it logs one warning and cheers the drummer alone, so ship the Charter jar with it.
-- Looks (art owed): no new art yet. Each borrows a vanilla look: the Windbreak a crossbow, the Brace Pike an iron spear,
-  the Guardbreaker an iron axe, the War Drum a goat horn and the Tide Net string, through one line models in
-  `assets/kingdoms/models/item/held/<name>.json` (`{"parent": "minecraft:item/crossbow"}` and so on); the Gutting Knife
-  (iron sword), Tracker's Sling (leather), Stoneward (shield) and Climbing Hook (fishing rod) are their base item. The
-  base items are inert on the client on purpose (breeze rod, iron sword, rabbit hide, prismarine shard), as a real
-  crossbow, goat horn or string would start a draw, a tune or a tripwire. Bedrock shows the base item until each gets a
-  16 by 16 icon and `gen_bedrock.py` maps it. Bolt models: a wind charge, cobblestone, a cobweb.
+- Looks (2026-11-09, `feature/missing-art`): every one has its own 3D art from `foundry/tools/gen_weapon_models.py`
+  (`SINGLES`), drawn in Java by that model everywhere, the inventory too, and a 16 by 16 Bedrock icon under
+  `examples/bedrock/icons/kingdoms/` that `gen_bedrock.py` maps. `gen_arms.py` lists them in `DRAWN`; `LOOKS` is empty.
+  The base items stay inert on the client on purpose (breeze rod, iron sword, rabbit hide, prismarine shard), as a
+  real crossbow, goat horn or string would start a draw, a tune or a tripwire. Bolt models: a wind charge,
+  cobblestone, a cobweb.
 - Engine pieces they brought (Foundry): `remove_effect` (an effect off the entity struck, only what the power hurt);
   `disable_shield` on `dash_strike` (ticks; only for a cut that landed or that a shield took, never one Charter refused);
   `from_above` on `parry` (blocks; other hits pass and the stance stays up); `wet_range` on `launch_bolt`; `same_kingdom`

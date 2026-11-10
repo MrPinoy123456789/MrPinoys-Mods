@@ -11,8 +11,8 @@ Yardstick: none does more than 12.8 damage a second (a netherite sword), countin
 its recharge; CoreSuite checks it. Every hit is credited to the wielder (magic unless the doc says physical), so
 Charter's land rules and friendly fire judge it. No fire, no explosions, no ownerless projectiles.
 
-Looks: a vanilla item's look for now (see LOOKS), from a one line model under assets/kingdoms/models/item/held whose
-parent is the vanilla model. Arms in DRAWN have their own 3D art from gen_weapon_models.py instead.
+Looks: arms in DRAWN have their own 3D art from gen_weapon_models.py. An arm can borrow a vanilla item's look for now
+(see LOOKS), from a one line model under assets/kingdoms/models/item/held whose parent is the vanilla model.
 
     python tools/gen_arms.py            rewrite the content
     python tools/gen_arms.py --check    regenerate in memory and compare with the committed content (exit 1 on drift)
@@ -33,15 +33,12 @@ NS = "kingdoms"
 # The vanilla model each weapon borrows, when its base item does not already look right. A base item is what Bedrock
 # players and a client without the pack see, so each base is an inert item that never acts on its own (a real crossbow,
 # goat horn or string would start a draw, a tune or a tripwire on the client).
-LOOKS = {
-    "windbreak": "minecraft:item/crossbow",
-    "brace_pike": "minecraft:item/iron_spear",
-    "guardbreaker": "minecraft:item/iron_axe",
-    "war_drum": "minecraft:item/goat_horn",
-}
+# Empty since 2026-11-09: every arm now has its own art (DRAWN).
+LOOKS = {}
 # Arms with their own 3D art, made by gen_weapon_models.py: the item points at that model and this script leaves it be.
 DRAWN = {"stoneward", "tide_net", "tidebreaker", "glimmerlance", "arquebus", "quake_maul", "thornglaive",
-         "sticky_shiv"}
+         "sticky_shiv", "windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike", "climbing_hook",
+         "war_drum"}
 
 MELEE_TAGS = ["minecraft:enchantable/melee_weapon", "excellentenchants:swords_axes"]
 MAGIC_TAGS = ["foundry:enchantable/magic"]

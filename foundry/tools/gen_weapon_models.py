@@ -81,6 +81,23 @@ g.MATERIALS.update({
     "crude_iron": dict(base="#8d9096", pattern="brushed", noise=14, bevel=22),
     "slime": dict(base="#7fd65a", pattern="sheen", noise=5, bevel=20, alpha=215),
     "string": dict(base="#e6e3d6", pattern="ringed", noise=5, bevel=12),
+    # the PvP arms' own art (2026-11-09), in place of the vanilla looks they borrowed
+    "obsidian": dict(base="#2c2142", pattern="brushed", noise=6, bevel=26),
+    "obsidian_glint": dict(base="#6b4fa8", pattern="sheen", noise=4, bevel=40),
+    "breeze": dict(base="#cfd2ec", pattern="ringed", noise=6, bevel=26),
+    "breeze_dark": dict(base="#8a8fc4", pattern="ringed", noise=6, bevel=22),
+    "wind": dict(base="#bfe6ff", pattern="sheen", noise=4, bevel=44, alpha=230),
+    "membrane": dict(base="#6f6a8a", pattern="plain", noise=4, bevel=0),
+    "diamond_blade": dict(base="#6fdcd0", pattern="brushed", noise=5, bevel=34),
+    "diamond_edge": dict(base="#d8fbf6", pattern="sheen", noise=3, bevel=40),
+    "flint": dict(base="#3a3a3e", pattern="brushed", noise=8, bevel=22),
+    "spider_eye": dict(base="#9b2f4a", pattern="sheen", noise=5, bevel=40),
+    "glow_teal": dict(base="#5ff0c8", pattern="sheen", noise=3, bevel=44),
+    "cobble": dict(base="#8a8a86", pattern="felt", noise=16, bevel=26),
+    "drum_shell": dict(base="#5e3a20", pattern="ringed", noise=8, bevel=24),
+    "drumhead": dict(base="#e3cfa6", pattern="felt", noise=6, bevel=12),
+    "goat_horn": dict(base="#d9cdb0", pattern="ringed", noise=7, bevel=22),
+    "banner_red": dict(base="#a52a2a", pattern="felt", noise=7, bevel=14),
 })
 
 
@@ -449,6 +466,208 @@ def sticky_shiv():
     return parts
 
 
+# ---- the PvP arms for anyone, and the War Drum (single tier, tools/gen_arms.py), once vanilla looks ----
+
+def windbreak():
+    """A gust crossbow, built like a crossbow (muzzle top left once turned): a walnut stock, a prod of breeze rods bent
+    back at the tips, a membrane string drawn to the nut, a wind charge loaded in the groove, a diamond set in the
+    stock."""
+    parts = [
+        box(6.6, 9.4, -3.0, 0.6, "stock_wood", 0.95),                                   # the butt
+        box(7.0, 9.0, 0.6, 14.6, "stock_wood", 0.7),                                    # the tiller
+        box(6.4, 9.6, -3.6, -2.8, "iron", 1.05),                                       # the butt plate
+        box(6.9, 9.1, 3.2, 4.4, "iron_dark", 0.85),                                    # the trigger housing
+        box(7.5, 8.5, 1.4, 3.2, "iron_dark", 0.3),                                     # the trigger
+        box(7.25, 8.75, 5.4, 6.6, "diamond_blade", 0.85),                              # the diamond in the stock
+        box(7.5, 8.5, 5.6, 6.4, "diamond_edge", 0.9),
+        box(6.8, 9.2, 13.6, 15.2, "iron", 0.9),                                        # the prod's seat
+        box(7.4, 8.6, 15.2, 16.4, "iron_dark", 0.6),                                   # the muzzle cap
+        box(7.3, 8.7, 9.0, 11.6, "wind", 0.95),                                        # the wind charge, loaded
+        box(7.6, 8.4, 11.6, 12.6, "wind", 0.8),
+        box(7.8, 8.3, 9.4, 10.2, "breeze_dark", 1.0),
+    ]
+    parts += mirrored(lambda at: [                                                     # the prod, breeze rods
+        box(*at(9.2, 11.2), 14.2, 15.2, "breeze", 0.55),
+        box(*at(11.2, 12.8), 13.6, 14.6, "breeze", 0.5),
+        box(*at(12.8, 14.0), 12.6, 13.8, "breeze", 0.45),
+        box(*at(14.0, 14.9), 11.2, 12.8, "breeze", 0.42),
+        box(*at(10.4, 10.8), 14.2, 15.2, "breeze_dark", 0.6),                          # the rods' bands
+        box(*at(12.2, 12.6), 13.6, 14.6, "breeze_dark", 0.55),
+        box(*at(14.0, 15.4), 10.2, 11.2, "breeze_dark", 0.5),                          # the tips
+        # the string, from each tip down to the nut
+        box(*at(12.8, 14.2), 9.8, 10.2, "membrane", 0.18),
+        box(*at(10.8, 12.8), 9.4, 9.8, "membrane", 0.18),
+        box(*at(8.9, 10.8), 9.0, 9.4, "membrane", 0.18)])
+    return parts
+
+
+def trackers_sling():
+    """A shepherd's sling: a finger loop, two braided cords parting into a V, and a leather cup holding a stone, stitched
+    in glow ink along its rim."""
+    parts = [
+        box(7.0, 9.0, -3.2, -2.6, "string", 0.35), box(7.0, 9.0, -1.0, -0.4, "string", 0.35),   # the finger loop
+        box(6.6, 7.2, -3.2, -0.4, "string", 0.35), box(8.8, 9.4, -3.2, -0.4, "string", 0.35),
+        box(7.3, 8.7, -0.6, 1.0, "leather", 0.45),                                     # the knot
+    ]
+    for n in range(8):                                                                 # the cords, a V up to the cup
+        y = 1.0 + n * 1.1
+        k = n / 7.0
+        parts += [box(7.3 - 3.4 * k, 7.9 - 3.4 * k, y, y + 1.2, "string", 0.22),
+                  box(8.1 + 3.4 * k, 8.7 + 3.4 * k, y, y + 1.2, "string", 0.22)]
+        if n % 2:
+            parts += [box(7.25 - 3.4 * k, 7.95 - 3.4 * k, y + 0.4, y + 0.7, "line", 0.25),   # the braid
+                      box(8.05 + 3.4 * k, 8.75 + 3.4 * k, y + 0.4, y + 0.7, "line", 0.25)]
+    parts += [
+        box(3.4, 12.6, 9.8, 11.0, "leather", 0.8),                                     # the cup
+        box(4.2, 11.8, 9.0, 9.8, "leather", 0.7),
+        box(5.4, 10.6, 8.4, 9.0, "leather", 0.55),
+        box(3.2, 12.8, 11.0, 11.4, "glow_teal", 0.85),                                 # the stitched rim
+        box(5.6, 10.4, 11.0, 15.4, "cobble", 1.1),                                     # the stone, sitting in it
+        box(6.4, 9.6, 15.4, 16.2, "cobble", 0.9),
+        box(4.8, 11.2, 11.4, 14.4, "cobble", 0.9),
+    ]
+    return parts
+
+def gutting_knife():
+    """A skinning knife, short: a bone grip on gold rivets, a fermented spider eye for a pommel, a flint bolster, and a
+    curved diamond blade with a pale edge and a gut hook cut into its spine."""
+    o = -3.0  # the butt sits at the usual y -3; the knife ends about y 11
+    parts = [
+        box(7.2, 8.8, o - 0.4, o + 1.0, "spider_eye", 0.8),                            # the pommel
+        box(7.35, 8.65, o + 1.0, o + 5.0, "bone_grip", 0.55),                           # the grip
+        box(7.7, 8.3, o + 1.8, o + 2.4, "gold", 0.6), box(7.7, 8.3, o + 3.6, o + 4.2, "gold", 0.6),  # rivets
+        box(6.6, 9.4, o + 5.0, o + 5.9, "flint", 0.65),                                # the bolster
+        box(7.0, 9.1, o + 5.9, o + 9.0, "diamond_blade", 0.28),                        # the blade, curving up
+        box(6.8, 9.0, o + 9.0, o + 11.2, "diamond_blade", 0.28),
+        box(6.9, 8.8, o + 11.2, o + 12.6, "diamond_blade", 0.26),
+        box(7.2, 8.4, o + 12.6, o + 13.6, "diamond_blade", 0.24),
+        box(7.6, 8.0, o + 13.6, o + 14.3, "diamond_blade", 0.2),
+        box(6.95, 7.5, o + 5.9, o + 9.0, "diamond_edge", 0.29),                        # the edge, bright
+        box(6.75, 7.3, o + 9.0, o + 11.2, "diamond_edge", 0.29),
+        box(6.85, 7.35, o + 11.2, o + 12.6, "diamond_edge", 0.27),
+        box(7.15, 7.6, o + 12.6, o + 13.6, "diamond_edge", 0.25),
+        box(8.7, 9.15, o + 5.9, o + 9.6, "iron_dark", 0.3),                            # the spine
+        box(8.6, 9.3, o + 10.6, o + 11.2, "iron_dark", 0.3),                           # the gut hook
+        box(9.0, 9.6, o + 9.6, o + 10.8, "iron_dark", 0.27),
+    ]
+    return parts
+
+
+def guardbreaker():
+    """A shield breaking war axe: a dark haft in iron bands, an obsidian head with a broad bearded blade edged in steel,
+    and a squared ram on the back for the charge, riveted."""
+    parts = [
+        box(7.25, 8.75, -3, 17.6, "haft_dark", 0.75),                                  # the haft
+        box(7.05, 8.95, -2.4, 2.4, "grip", 0.9),                                       # the grip
+        box(6.8, 9.2, -3.8, -2.4, "iron_dark", 1.05),                                  # the pommel
+        box(7.0, 9.0, 4.6, 5.4, "iron", 0.9), box(7.0, 9.0, 8.4, 9.2, "iron", 0.9),     # bands
+        box(6.6, 9.4, 11.6, 18.4, "iron_dark", 1.1),                                   # the socket
+        box(6.9, 9.1, 18.4, 19.2, "iron", 0.9),                                        # the cap
+        # the blade, to -x: obsidian, flaring into a beard below, a steel edge
+        box(4.6, 6.6, 12.4, 17.6, "obsidian", 0.6),
+        box(2.8, 4.6, 11.4, 18.4, "obsidian", 0.5),
+        box(1.6, 2.8, 10.4, 18.8, "obsidian", 0.42),
+        box(1.6, 2.6, 9.4, 10.4, "obsidian", 0.36),
+        box(0.6, 1.8, 9.6, 19.0, "steel", 0.38),
+        box(1.2, 2.6, 8.8, 9.6, "steel", 0.32),
+        box(3.4, 5.6, 14.2, 15.6, "obsidian_glint", 0.65),                            # a glint in the stone
+        # the ram, to +x: a squared block faced in iron
+        box(9.4, 11.6, 13.0, 17.0, "obsidian", 0.9),
+        box(11.6, 12.8, 12.6, 17.4, "iron", 1.05),
+        box(12.8, 13.2, 13.0, 17.0, "iron_dark", 0.95),
+    ]
+    for y in (13.4, 16.0):                                                             # rivets on the ram face
+        parts.append(box(11.9, 12.5, y, y + 0.6, "rivet", 1.12))
+    return parts
+
+
+def brace_pike():
+    """A boar spear for bracing, built like a vanilla spear (tip top left once turned): a long ash haft, a leather grip,
+    wide iron lugs below the head to stop a charge, a wind charge swirl at the socket and a broad steel leaf head."""
+    parts = [
+        box(7.5, 8.5, -3, 13.0, "haft", 0.5),                                          # the haft
+        box(7.25, 8.75, -3.6, -2.6, "iron_dark", 0.65),                                # the butt spike
+        box(7.3, 8.7, 0.8, 4.6, "grip", 0.62),                                         # the grip
+        box(7.35, 8.65, 7.2, 7.8, "iron", 0.6),                                        # a band
+        box(7.2, 8.8, 11.8, 13.4, "iron_dark", 0.7),                                   # the socket
+        box(4.2, 11.8, 12.4, 13.2, "iron", 0.45),                                      # the lugs, across
+        box(3.6, 4.4, 12.0, 13.6, "iron_dark", 0.5), box(11.6, 12.4, 12.0, 13.6, "iron_dark", 0.5),
+        box(6.9, 9.1, 11.0, 11.8, "wind", 0.85),                                       # the wind charge swirl
+        box(7.4, 8.6, 10.6, 11.0, "breeze_dark", 0.75),
+        box(7.0, 9.0, 13.4, 15.2, "steel", 0.4),                                       # the head, a broad leaf
+        box(6.6, 9.4, 14.2, 16.6, "steel", 0.36),
+        box(7.0, 9.0, 16.6, 18.2, "steel", 0.32),
+        box(7.5, 8.5, 18.2, 19.4, "steel", 0.26),
+        box(7.85, 8.15, 13.4, 19.0, "iron_dark", 0.42),                                # the midrib
+    ]
+    return parts
+
+
+def climbing_hook():
+    """A grappling hook: a coil of cord for a grip, a short iron chain, a ring, an iron shank and three claws with
+    diamond points, one each side and one out the front."""
+    parts = [box(7.2, 8.8, -3.4, 2.6, "rope", 0.75)]                                   # the coiled cord
+    for y in (-3.0, -1.6, -0.2, 1.2):
+        parts.append(box(6.95, 9.05, y, y + 0.6, "string", 0.9))
+    for i, y in enumerate((2.6, 4.0, 5.4, 6.8)):                                       # the chain, links turned in turn
+        if i % 2:
+            parts += [box(7.75, 8.25, y, y + 1.6, "iron_dark", 0.55)]
+        else:
+            parts += [box(7.3, 7.7, y, y + 1.6, "iron", 0.2), box(8.3, 8.7, y, y + 1.6, "iron", 0.2)]
+    parts += [
+        box(6.9, 9.1, 8.2, 8.8, "iron_light", 0.65),                                   # the ring
+        box(7.4, 8.6, 8.8, 16.8, "iron", 0.55),                                        # the shank
+        box(6.9, 9.1, 15.4, 16.8, "iron_dark", 0.8),                                   # the crown
+        box(4.4, 11.6, 15.6, 16.6, "iron", 0.45),                                      # the side arms
+        box(3.6, 4.6, 16.0, 18.4, "iron", 0.42), box(11.4, 12.4, 16.0, 18.4, "iron", 0.42),   # curving up
+        box(3.9, 4.5, 18.4, 19.6, "diamond_edge", 0.3), box(11.5, 12.1, 18.4, 19.6, "diamond_edge", 0.3),
+        box(7.5, 8.5, 16.8, 18.0, "iron", 0.4),                                        # the front claw
+        g.part((7.5, 15.8, 8.4), (8.5, 16.6, 12.6), "iron"),
+        g.part((7.5, 16.6, 11.6), (8.5, 18.4, 12.6), "iron"),
+        g.part((7.7, 18.4, 11.8), (8.3, 19.4, 12.4), "diamond_edge"),
+        box(7.65, 8.35, 18.0, 19.4, "diamond_edge", 0.3),
+    ]
+    return parts
+
+
+def war_drum():
+    """A war drum, standing on its side as it hangs from the belt: a dark walnut shell, rims of goat horn top and bottom,
+    a pale leather head, cords laced in a zigzag round the shell, a red war banner hanging below and a stick laid across."""
+    parts = [
+        g.part((3.0, 2.0, 4.0), (13.0, 11.0, 12.0), "drum_shell"),                    # the shell, eight sided
+        g.part((4.0, 2.0, 3.0), (12.0, 11.0, 13.0), "drum_shell"),
+        g.part((2.6, 10.6, 3.6), (13.4, 12.2, 12.4), "goat_horn"),                     # the rims
+        g.part((3.6, 10.6, 2.6), (12.4, 12.2, 13.4), "goat_horn"),
+        g.part((2.6, 0.8, 3.6), (13.4, 2.4, 12.4), "goat_horn"),
+        g.part((3.6, 0.8, 2.6), (12.4, 2.4, 13.4), "goat_horn"),
+        g.part((3.4, 12.2, 4.4), (12.6, 12.5, 11.6), "drumhead", only=["up", "north", "south", "east", "west"]),
+        g.part((4.4, 12.2, 3.4), (11.6, 12.5, 12.6), "drumhead", only=["up", "north", "south", "east", "west"]),
+        # the war banner, hanging below the drum on both faces
+        g.part((5.4, -3.0, 12.9), (10.6, 0.8, 13.5), "banner_red"),
+        g.part((5.4, -3.0, 2.5), (10.6, 0.8, 3.1), "banner_red"),
+        g.part((5.0, 0.4, 2.4), (11.0, 0.9, 13.6), "gold"),
+        # the stick, laid across the head, its knob of leather
+        g.part((2.0, 12.5, 7.4), (13.0, 13.3, 8.2), "pale_wood"),
+        g.part((12.6, 12.3, 7.0), (14.2, 13.7, 8.6), "leather"),
+    ]
+    # the lacing: cords running corner to corner between the rims, a zigzag, in small steps
+    for z0, z1 in ((13.0, 13.35), (2.65, 3.0)):
+        for xa, xb in ((4.2, 6.2), (8.0, 6.2), (8.0, 9.8), (11.8, 9.8)):
+            for n in range(6):
+                x = xa + (xb - xa) * n / 5.0
+                y = 2.4 + n * 1.37
+                parts.append(g.part((x - 0.35, y, z0), (x + 0.35, y + 1.37, z1), "rope"))
+    for x0, x1 in ((12.95, 13.3), (2.7, 3.05)):
+        for za, zb in ((4.2, 6.2), (8.0, 6.2), (8.0, 9.8), (11.8, 9.8)):
+            for n in range(6):
+                z = za + (zb - za) * n / 5.0
+                y = 2.4 + n * 1.37
+                parts.append(g.part((x0, y, z - 0.35), (x1, y + 1.37, z + 0.35), "rope"))
+    for z in (13.0, 2.6):
+        z0, z1 = (13.5, 13.7) if z > 8 else (2.3, 2.5)
+        parts.append(g.part((7.4, -2.4, z0), (8.6, -1.2, z1), "gold"))                 # a gold device on the banner
+    return parts
+
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
            "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
 
@@ -494,9 +713,11 @@ def icon(path):
 BEDROCK_ICONS = os.path.join(HERE, "..", "examples", "bedrock", "icons", "kingdoms")
 # Arms turned the other way onto the diagonal (a spear or crossbow, angle 45) come out tip top left; their Bedrock icon is
 # mirrored so every icon runs from the handle bottom left to the tip top right, the way Bedrock holds a handheld item.
-MIRRORED_ICONS = {"glimmerlance", "arquebus"}
+MIRRORED_ICONS = {"glimmerlance", "arquebus", "windbreak", "brace_pike"}
 # A short blade drawn smaller than the long arms, as vanilla draws a dagger beside a sword, so it does not read as one.
-ICON_FIT = {"sticky_shiv": 12}
+ICON_FIT = {"sticky_shiv": 12, "gutting_knife": 12}
+# An upright model (the War Drum) is drawn turned and from a little above, as its inventory pose shows it.
+ICON_VIEW = {"war_drum": (210, -15)}
 
 
 def palette(im, colours=14):
@@ -513,7 +734,8 @@ def bedrock_icon(name):
     snapped to the nearest of the weapon's own colours (an averaged pixel turns to mud at this size), and a one pixel
     dark rim around the shape so it reads on Bedrock's grey slot."""
     m = pm.load_model(os.path.join(MODELS, name + ".json"), pm.ASSETS)
-    im = pm.render(m, pm.ASSETS, 180, 0, size=256, scale=11.0).convert("RGBA")
+    yaw, pitch = ICON_VIEW.get(name, (180, 0))
+    im = pm.render(m, pm.ASSETS, yaw, pitch, size=256, scale=11.0).convert("RGBA")
     px = im.load()
     for y in range(im.height):
         for x in range(im.width):
@@ -553,6 +775,15 @@ def bedrock_icon(name):
     return out
 
 
+def upright_model(name, parts, parent, display):
+    """A model built as it stands (a drum, not a blade, so not turned onto the diagonal), with its own inventory pose."""
+    elements, texture = g.bake(name, parts, density=4)
+    return {"parent": parent,
+            "textures": {"0": f"kingdoms:item/held/{name}", "particle": f"kingdoms:item/held/{name}"},
+            "display": display,
+            "elements": elements}, texture
+
+
 def shield_model(name, parts):
     """A shield's model: the parts as they are, under the vanilla shield's poses."""
     elements, texture = g.bake(name, parts, density=4)
@@ -568,7 +799,16 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "arquebus": lambda: model("arquebus", arquebus(), "minecraft:item/crossbow", 45),
            "quake_maul": lambda: model("quake_maul", quake_maul(), "minecraft:item/handheld_mace"),
            "thornglaive": lambda: model("thornglaive", thornglaive()),
-           "sticky_shiv": lambda: model("sticky_shiv", sticky_shiv())}
+           "sticky_shiv": lambda: model("sticky_shiv", sticky_shiv()),
+           "windbreak": lambda: model("windbreak", windbreak(), "minecraft:item/crossbow", 45),
+           "trackers_sling": lambda: model("trackers_sling", trackers_sling()),
+           "gutting_knife": lambda: model("gutting_knife", gutting_knife()),
+           "guardbreaker": lambda: model("guardbreaker", guardbreaker()),
+           "brace_pike": lambda: model("brace_pike", brace_pike(), "minecraft:item/spear_in_hand", 45),
+           "climbing_hook": lambda: model("climbing_hook", climbing_hook(), "minecraft:item/handheld_rod"),
+           "war_drum": lambda: upright_model("war_drum", war_drum(), "minecraft:item/goat_horn",
+                                             {"gui": {"rotation": [15, -30, 0], "translation": [0, 0.5, 0],
+                                                      "scale": [0.9, 0.9, 0.9]}})}
 
 
 def main():
