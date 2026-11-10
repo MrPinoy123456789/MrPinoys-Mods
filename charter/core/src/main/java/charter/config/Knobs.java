@@ -88,6 +88,12 @@ public final class Knobs {
     public boolean keepClaims = false;
     /** Whether the game may generate structures (dungeons, villages) that overlap land a keep or outpost holds. Off keeps them out. */
     public boolean structuresInKingdoms = false;
+    /** Blocks around a Nether portal, in the Nether, where players cannot hurt each other or wreck the portal. 0 is off. */
+    public int netherPortalSafeRadius = 0;
+    /** Seconds a player hit by or hitting another player stays in combat (no teleports, a body if they log out). 0 is off. */
+    public int combatTagSeconds = 0;
+    /** Seconds the body of a player who logged out in combat stands and can be killed for its loot. */
+    public int combatBodySeconds = 30;
 
     // ---- food (S) ----
     public double drainPerMouthPerHour = 10;

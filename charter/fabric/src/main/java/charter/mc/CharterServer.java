@@ -49,6 +49,8 @@ public final class CharterServer {
         RaceCombatPassives.register();
         LocatorBar.register();
         FriendlyFire.register();
+        charter.mc.land.PortalSafeZone.register();
+        charter.mc.combat.CombatLog.register();
         AdminGodmode.register();
         CarryGuard.register();
         ServerLifecycleEvents.AFTER_SAVE.register((s, flush, force) -> save());

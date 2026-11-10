@@ -181,6 +181,7 @@ public final class Teleports {
         if (!CharterServer.running()) return Text.get("teleport.not_running");
         CharterRuntime rt = CharterServer.runtime();
         if (PENDING.containsKey(player.getUUID())) return Text.get("teleport.already_waiting");
+        if (charter.mc.combat.CombatLog.tagged(player)) return Text.get("teleport.in_combat");
         long wait = READY_AT.getOrDefault(player.getUUID(), 0L) - rt.clock.now();
         if (wait > 0) return Text.get("teleport.cooldown", "seconds", (wait + 999) / 1000);
         Object found = destination(player, kind, false);
@@ -237,6 +238,7 @@ public final class Teleports {
         if (!CharterServer.running()) return new Option(true, null);
         CharterRuntime rt = CharterServer.runtime();
         if (PENDING.containsKey(player.getUUID())) return new Option(true, Text.get("teleport.already_waiting.short"));
+        if (charter.mc.combat.CombatLog.tagged(player)) return new Option(true, Text.get("teleport.in_combat.short"));
         long wait = READY_AT.getOrDefault(player.getUUID(), 0L) - rt.clock.now();
         if (wait > 0) return new Option(true, Text.get("teleport.cooldown.short", "seconds", (wait + 999) / 1000));
         if (destination(player, kind, true) instanceof Refusal refusal) {

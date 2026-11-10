@@ -78,7 +78,9 @@
       "charter.gametest.LivingThingsProtectionGameTest",
       "charter.gametest.HintsGameTest",
       "charter.gametest.NewcomerShieldGameTest",
-      "charter.gametest.ReviewFixesGameTest"
+      "charter.gametest.ReviewFixesGameTest",
+      "charter.gametest.CombatLogGameTest",
+      "charter.gametest.PortalSafeZoneGameTest"
     ]
   },
   "mixins": [

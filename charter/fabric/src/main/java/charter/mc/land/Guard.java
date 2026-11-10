@@ -263,6 +263,8 @@ public final class Guard {
     }
 
     public static boolean isProtectedKind(Entity entity) {
-        return !(entity instanceof Player) && !(entity instanceof net.minecraft.world.entity.monster.Enemy);
+        // A combat logger's body is a player standing in for the fight, not a kingdom's thing to guard.
+        return !(entity instanceof Player) && !(entity instanceof net.minecraft.world.entity.monster.Enemy)
+                && !charter.mc.combat.CombatLog.isBody(entity);
     }
 }
