@@ -65,6 +65,20 @@ public final class ElytraRaces {
         return false;
     }
 
+    /**
+     * True when this player's race may fly elytras, by the same race list as {@link #mayGlide} (the elytra purge asks
+     * this to decide who keeps theirs). It also asks the permission nodes directly, since the cached race is only
+     * filled a moment after a player joins, and a Fairy must never lose an elytra to that gap.
+     */
+    public static boolean keepsElytras(ServerPlayer player) {
+        refresh();
+        if (races.contains("*")) return true;
+        String node = RaceTraitsRuntime.nodeOf(player.getUUID());
+        if (node != null && node.startsWith("race:") && races.contains(node.substring(5))) return true;
+        for (String race : races) if (Gate.hasNode(player, "race:" + race)) return true;
+        return false;
+    }
+
     /** A refused glide: a stop in the air starts the safe fall, and the player is told on the action bar. */
     public static void refused(ServerPlayer player) {
         if (player.isFallFlying()) {
