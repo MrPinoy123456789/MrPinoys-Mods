@@ -45,11 +45,11 @@ public final class AdminPages {
     }
 
     /** A page that can show what the last command said (null when it opens fresh). */
-    private interface Page {
+    interface Page {
         void open(ServerPlayer player, Result notice);
     }
 
-    private static CharterRuntime rt() {
+    static CharterRuntime rt() {
         return CharterServer.runtime();
     }
 
@@ -57,12 +57,12 @@ public final class AdminPages {
         return charter.mc.CharterPerms.admin(player);
     }
 
-    private static void denied(ServerPlayer player) {
+    static void denied(ServerPlayer player) {
         player.sendSystemMessage(Component.literal(Text.get("admin.menu.denied")).withStyle(ChatFormatting.RED));
     }
 
     /** A page button. A link outlives a demotion, so the player is checked again when it is pressed. */
-    private static BookButton go(ServerPlayer player, String label, String tooltip, Consumer<ServerPlayer> page) {
+    static BookButton go(ServerPlayer player, String label, String tooltip, Consumer<ServerPlayer> page) {
         return BookDialogs.act(player, label, tooltip, p -> {
             if (allowed(p)) page.accept(p);
             else denied(p);
@@ -70,7 +70,7 @@ public final class AdminPages {
     }
 
     /** A form's submit button: the operator check, then the values split and cleaned, then {@code run}. */
-    private static BookButton submit(ServerPlayer player, String label, List<BookInput> inputs,
+    static BookButton submit(ServerPlayer player, String label, List<BookInput> inputs,
                                        BiConsumer<ServerPlayer, List<String>> run) {
         return BookDialogs.submit(player, label, null, inputs, form -> {
             ServerPlayer p = form.player();
@@ -88,13 +88,13 @@ public final class AdminPages {
     }
 
     /** Runs a command for the player, then returns to a page with what it said; a long answer gets a page of its own. */
-    private static void ran(ServerPlayer player, String command, Page back) {
+    static void ran(ServerPlayer player, String command, Page back) {
         Result result = AdminCommandRunner.run(player, command);
         if (result.lines().size() > 2) result(player, result, back);
         else back.open(player, result);
     }
 
-    private static List<net.minecraft.network.chat.Component> with(Result notice, List<net.minecraft.network.chat.Component> body) {
+    static List<net.minecraft.network.chat.Component> with(Result notice, List<net.minecraft.network.chat.Component> body) {
         if (notice == null) return body;
         List<net.minecraft.network.chat.Component> out = new ArrayList<>();
         if (notice.lines().isEmpty()) {
@@ -117,7 +117,7 @@ public final class AdminPages {
                 BookDialogs.back(player, p -> back.open(p, null))));
     }
 
-    private static List<Organization> kingdoms() {
+    static List<Organization> kingdoms() {
         return rt().state.orgs().stream()
                 .filter(o -> o.isTopLevel() && !o.npc && o.exists())
                 .sorted(Comparator.comparing(o -> o.name().toLowerCase(Locale.ROOT)))
@@ -166,6 +166,7 @@ public final class AdminPages {
         buttons.add(go(player, Text.get("admin.tools.button.areas"), null, p -> ran(p, "charter admin areas", again)));
         buttons.add(go(player, Text.get("admin.keeps.button.supply"), null, p -> ran(p, "charter admin supply show", again)));
         buttons.add(go(player, Text.get("admin.keeps.button.granaries"), null, p -> ran(p, "charter admin granary list", again)));
+        buttons.addAll(AdminWorldPages.worldButtons(player));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.world.title"), with(notice, List.of()), buttons,
                 BookDialogs.back(player, p -> home(p, null))));
     }
@@ -184,6 +185,7 @@ public final class AdminPages {
             buttons.add(go(player, label, null, p -> kingdom(p, id, null)));
         }
         buttons.add(go(player, Text.get("admin.menu.button.create"), null, p -> createForm(p, null)));
+        buttons.add(AdminPeoplePages.raceButton(player));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.kingdoms.title"), with(notice, body), buttons,
                 BookDialogs.back(player, p -> home(p, null))));
     }
@@ -217,6 +219,7 @@ public final class AdminPages {
                 p -> ranks(p, id)));
         buttons.add(go(player, Text.get("admin.kingdom.button.lords"), null, p -> kingdomLords(p, id)));
         buttons.add(go(player, Text.get("admin.kingdom.button.settings"), null, p -> kingdomSettings(p, id, null)));
+        buttons.addAll(AdminPeoplePages.kingdomButtons(player, id));
         BookDialogs.show(player, BookDialogs.operatorList(name, with(notice, body), buttons,
                 BookDialogs.back(player, p -> kingdomList(p, null))));
     }
@@ -254,6 +257,7 @@ public final class AdminPages {
         buttons.add(go(player, Text.get("admin.kingdom.button.bonus"), null, p -> bonusForm(p, id)));
         if (org.isTopLevel()) buttons.add(go(player, Text.get("admin.kingdom.button.move"), null, p -> moveAsk(p, id)));
         if (org.isTopLevel() && !org.npc) buttons.add(go(player, Text.get("admin.kingdom.button.nexus"), null, p -> nexusAsk(p, id)));
+        if (org.isTopLevel() && !org.npc) buttons.add(AdminPeoplePages.lecternButton(player, id));
         buttons.add(go(player, Text.get("admin.kingdom.button.dissolve"), null, p -> dissolveAsk(p, id)));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.settings.title", "kingdom", name), with(notice, List.of()), buttons,
                 BookDialogs.back(player, p -> kingdom(p, id, null))));
@@ -277,13 +281,13 @@ public final class AdminPages {
     }
 
     /** Online players as a dropdown: the value is the UUID, so two players with one name are never confused. */
-    private static List<String> onlineIds(ServerPlayer player) {
+    static List<String> onlineIds(ServerPlayer player) {
         return player.level().getServer().getPlayerList().getPlayers().stream()
                 .sorted(Comparator.comparing(ServerPlayer::getPlainTextName, String.CASE_INSENSITIVE_ORDER))
                 .map(p -> p.getUUID().toString()).toList();
     }
 
-    private static List<String> onlineShown(ServerPlayer player, List<String> ids) {
+    static List<String> onlineShown(ServerPlayer player, List<String> ids) {
         List<String> out = new ArrayList<>();
         for (String id : ids) {
             ServerPlayer p = player.level().getServer().getPlayerList().getPlayer(java.util.UUID.fromString(id));
@@ -400,7 +404,7 @@ public final class AdminPages {
                 BookDialogs.back(player, p -> kingdom(p, id, null))));
     }
 
-    /** The kingdom's ranks, top first, who holds each and what each may do; read only (a Lord edits them in their book). */
+    /** The kingdom's ranks, top first, who holds each and what each may do, and a page per rank to change it. */
     static void ranks(ServerPlayer player, OrgId id) {
         var found = rt().state.org(id);
         if (found.isEmpty()) {
@@ -410,8 +414,9 @@ public final class AdminPages {
         OrgId kingdom = rt().state.root(id);
         List<net.minecraft.network.chat.Component> body = new ArrayList<>();
         for (String line : charter.mc.cmd.OpCommands.rankLines(rt(), kingdom)) body.add(BookDialogs.text(line));
-        List<BookButton> buttons = List.of(go(player, Text.get("admin.kingdom.button.members", "n", rt().state.members(id).size()), null,
-                p -> members(p, id, 0)));
+        List<BookButton> buttons = new ArrayList<>(List.of(go(player, Text.get("admin.kingdom.button.members", "n", rt().state.members(id).size()), null,
+                p -> members(p, id, 0))));
+        buttons.addAll(AdminPeoplePages.rankButtons(player, id));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.ranks.title", "kingdom", rt().describe.org(kingdom)), body, buttons,
                 BookDialogs.back(player, p -> kingdom(p, id, null))));
     }
@@ -488,6 +493,7 @@ public final class AdminPages {
         boolean building = rt().state.knownPlayer(id).map(r -> r.builderUntil > rt().clock.now()).orElse(false);
         buttons.add(building ? go(player, Text.get("admin.player.button.builder_end"), null, p -> ran(p, "charter admin builder " + ref + " 0", again))
                 : go(player, Text.get("admin.player.button.builder"), null, p -> builderForm(p, uuid)));
+        buttons.addAll(AdminPeoplePages.playerButtons(player, uuid, name, online));
         if (online != null) {
             buttons.add(go(player, Text.get("admin.player.button.book"), null, p -> ran(p, "charter admin give book " + ref, again)));
             if (AdminBook.allowed(online)) {
@@ -677,6 +683,7 @@ public final class AdminPages {
             }
         }
         if (body.isEmpty()) body.add(BookDialogs.text(Text.get("admin.keeps.none")));
+        buttons.add(AdminWorldPages.growButton(player));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.keeps.title"), with(notice, body), buttons,
                 BookDialogs.back(player, p -> world(p, null))));
     }
@@ -890,6 +897,7 @@ public final class AdminPages {
         buttons.add(go(player, Text.get("admin.tools.button.chronicle_list"), null, p -> ran(p, "charter admin realm-chronicle list", again)));
         buttons.add(go(player, Text.get("admin.tools.button.clock"), null, p -> ran(p, "charter admin time", again)));
         buttons.add(go(player, Text.get("admin.tools.button.vote"), null, AdminPages::voteForm));
+        buttons.addAll(AdminWorldPages.toolsButtons(player));
         buttons.add(go(player, Text.get("admin.tools.button.save"), null, p -> ran(p, "charter admin save", again)));
         buttons.add(go(player, Text.get("admin.tools.button.repair"), null, p -> ran(p, "charter admin repair", again)));
         buttons.add(go(player, Text.get("admin.menu.button.help"), null, p -> ran(p, "charter admin help", again)));
@@ -953,7 +961,7 @@ public final class AdminPages {
                 BookDialogs.back(player, p -> tools(p, null))));
     }
 
-    private static Result failed(String text) {
+    static Result failed(String text) {
         return new Result(false, List.of(Component.literal(text).withStyle(ChatFormatting.RED)));
     }
 }

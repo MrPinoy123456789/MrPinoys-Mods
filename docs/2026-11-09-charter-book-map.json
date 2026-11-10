@@ -1,0 +1,2795 @@
+[
+  {
+    "command": "/charter",
+    "guides": [
+      "handbook",
+      "lords",
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book",
+    "status": "book",
+    "note": "Same as using the book item: a member gets Home, a player in no kingdom gets the No kingdom yet page."
+  },
+  {
+    "command": "/charter book",
+    "guides": [
+      "handbook",
+      "admin"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Get a new Charter book",
+    "status": "n/a",
+    "note": "The command hands out the book itself. Once a player has one, More gives another copy (a newcomer has it on Home when there is room)."
+  },
+  {
+    "command": "/charter page",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom",
+    "status": "book",
+    "note": "devTools only. The faction page in chat; My kingdom shows the same facts."
+  },
+  {
+    "command": "/charter found <name> <commune|lordship>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Found your own",
+    "status": "n/a",
+    "note": "Off on this server (playerFounding). Founding is placing the crafted Nexus, a block path, so there is no button to add."
+  },
+  {
+    "command": "/charter invite <player>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Invite a player > Invite <player>",
+    "status": "book",
+    "note": "Needs the take-in-members power. Only online players in no kingdom are listed; past 8 it is a Player dropdown and Send invite. An offline player cannot be invited."
+  },
+  {
+    "command": "/charter borders",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Map and links > Show or hide borders",
+    "status": "book",
+    "note": "A player in no kingdom has it too (More > Map and links)."
+  },
+  {
+    "command": "/charter map",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Map and links > Land map in chat",
+    "status": "book",
+    "note": "Draws the map in chat, as the command does. Players cannot claim land by hand any more (outposts only), so there is no Claim this chunk."
+  },
+  {
+    "command": "/charter merc <race>",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Become a mercenary > <race> > Become a <race>",
+    "status": "book",
+    "note": "Players in no kingdom only. Admin and NPC kingdoms are not listed; someone who already has a race sees only that one."
+  },
+  {
+    "command": "/charter grant <player or office> <power>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Give a power > <group> > <power> > <office or member>",
+    "status": "book",
+    "note": "Groups: Members and offices, Money and food, Land and war, Justice. Past 8 choices it is a Give it to dropdown and Give the power. Always grants with scope any; Garrison and Make treaties are never offered, the food powers only with keep granaries."
+  },
+  {
+    "command": "/charter vote",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Needs you (<n>) > Vote: <about> > Yes / No / Abstain (or Vote for <name>)",
+    "status": "book",
+    "note": "Needs you shows only while something waits; with one thing waiting it opens that vote at once. An election can also be opened from My kingdom > Hold an election."
+  },
+  {
+    "command": "/charter nexus move",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Move Nexus or lectern > Move the Nexus here > Move it here",
+    "status": "book",
+    "note": "Needs a keep and the Place the Nexus power; stand inside the keep first."
+  },
+  {
+    "command": "/charter lectern move",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Move Nexus or lectern > Move the lectern here > Move it here",
+    "status": "book",
+    "note": "Needs a keep and the Place the Nexus power; stand in the core chunk. A Lord can also mine the lectern and set it down (the lectern lift)."
+  },
+  {
+    "command": "/charter vault",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Treasury",
+    "status": "book",
+    "note": "Needs the Spend coin power. Every member also sees the balance on My kingdom."
+  },
+  {
+    "command": "/charter vault deposit",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Right-click a Bank > Give all your coin to <kingdom> (or Give 1 Sovereign / Give 10 Sovereigns)",
+    "status": "block_menu",
+    "note": "The command only says where deposits are made; the Bank block takes them."
+  },
+  {
+    "command": "/charter vault withdraw <amount>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Treasury > Take 1 Sovereign / Take 10 Sovereigns / Take 64 Sovereigns, or Take another amount > How many Sovereigns > Take them",
+    "status": "book",
+    "note": "Needs the Spend coin power. Presets show only when the treasury holds that much; the slider covers any other whole amount."
+  },
+  {
+    "command": "/charter rank",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Ranks",
+    "status": "book",
+    "note": "Also /charter rank list. Every member sees the ladder and who holds each rank. My kingdom sits under More when Home is full."
+  },
+  {
+    "command": "/charter rank add <name>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Ranks > Add a rank > Add it",
+    "status": "book",
+    "note": "Needs Manage ranks. Name is a dropdown of common names or typed. Hidden once the ladder is full."
+  },
+  {
+    "command": "/charter rank rename <rank> <name>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Ranks > <rank> (<n>) > Rename > Rename",
+    "status": "book",
+    "note": "Needs Manage ranks. Works on the top and default ranks too."
+  },
+  {
+    "command": "/charter rank remove <rank>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Ranks > <rank> (<n>) > Remove > Remove <rank>",
+    "status": "book",
+    "note": "Middle ranks only; holders fall back to the default rank."
+  },
+  {
+    "command": "/charter rank up <rank> / down <rank>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Ranks > <rank> (<n>) > Move up / Move down",
+    "status": "book",
+    "note": "Middle ranks only, and only where there is room to move."
+  },
+  {
+    "command": "/charter rank set <player> <rank>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Ranks > Give a rank > Give the rank",
+    "status": "book",
+    "note": "A form: Member and Rank dropdowns. The Lord and the top rank are not offered."
+  },
+  {
+    "command": "/charter rank lordtitle <player> [title]",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Ranks > Your title (or Lords' titles > <player>: <shown>) > Choose a title > Take this title, or Clear the title",
+    "status": "book",
+    "note": "Your title for any seated Lord; Lords' titles needs a Lord who also manages ranks."
+  },
+  {
+    "command": "/charter rank power <rank> <power> on|off",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Ranks > <rank> (<n>) > What it may do > <group> > <power>: on / <power>: off",
+    "status": "book",
+    "note": "The ruler only; not on the top rank. Only powers the Lord can pass on are listed."
+  },
+  {
+    "command": "/charter lord",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace",
+    "status": "book",
+    "note": "Lords only. Lists who is muted or barred, then a button per citizen."
+  },
+  {
+    "command": "/charter lord mute <player> <time> <reason>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > <citizen> > Mute > 5 minutes / 10 minutes / 30 minutes / 1 hour > <reason> (or Another reason > Do it)",
+    "status": "book",
+    "note": "Online citizens only. Times are presets within the cap, not typed; five common reasons or a typed one."
+  },
+  {
+    "command": "/charter lord unmute <player>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > <citizen> (muted) > Unmute",
+    "status": "book",
+    "note": "Works for offline citizens too."
+  },
+  {
+    "command": "/charter lord suspend <player> <time> <reason>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > <citizen> > Bar from land > 1 hour / 3 hours / 6 hours / 12 hours > <reason> (or Another reason > Do it)",
+    "status": "book",
+    "note": "Online citizens only; presets within the cap."
+  },
+  {
+    "command": "/charter lord unsuspend <player>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > <citizen> (barred) > Lift the bar",
+    "status": "book",
+    "note": "Works for offline citizens too."
+  },
+  {
+    "command": "/charter lord kick <player> <reason>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > <citizen> > Kick > <reason> (or Another reason > Do it)",
+    "status": "book",
+    "note": "Online citizens only."
+  },
+  {
+    "command": "/charter cell mark <name>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > Justice > Cells > Mark a cell here",
+    "status": "book",
+    "note": "The book names the cell itself (Cell 1, Cell 2); a name cannot be chosen. A judge who is not a Lord finds Justice straight on the Leader's Desk."
+  },
+  {
+    "command": "/charter cell remove <name>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > Justice > Cells > Remove <cell>",
+    "status": "book",
+    "note": "A judge who is not a Lord finds Justice straight on the Leader's Desk."
+  },
+  {
+    "command": "/charter cell list",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > Justice > Cells",
+    "status": "book",
+    "note": "Each cell is a Remove button. A judge who is not a Lord finds Justice straight on the Leader's Desk."
+  },
+  {
+    "command": "/charter justice",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > Justice",
+    "status": "book",
+    "note": "Who is in custody or held. A judge who is not a Lord finds Justice straight on the Leader's Desk."
+  },
+  {
+    "command": "/charter justice sentence <player>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > Justice > Sentence <player> > <cell>, <time> / Labour, <time> / Execute <player> / Fine <n>",
+    "status": "book",
+    "note": "Also Charter book > Needs you > Sentence <player>. Holds are 1, 6 or 24 hours (cut to the caps); fines are 1 or 8 Sovereigns. Labour only when labour terms are on. A judge who is not a Lord finds Justice straight on the Leader's Desk."
+  },
+  {
+    "command": "/charter bail <player>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Keep the peace > Justice > Bail a member > Bail <player>",
+    "status": "book",
+    "note": "The Bail button shows only while one of your people is held by another faction. A judge who is not a Lord finds Justice straight on the Leader's Desk."
+  },
+  {
+    "command": "/charter chronicle",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Chronicle > Kingdom: newest",
+    "status": "book",
+    "note": "The Chronicle page also offers older volumes. My kingdom sits under More when Home is full."
+  },
+  {
+    "command": "/charter chronicle volume <n>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Chronicle > Kingdom: newest / Kingdom: volume <n>",
+    "status": "book",
+    "note": "Volumes 1 to 4 have buttons; an older one is typed."
+  },
+  {
+    "command": "/charter chronicle realm",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Chronicle > Realm: newest (a player in no kingdom: More > Realm Chronicle)",
+    "status": "book",
+    "note": "Members and players in no kingdom alike."
+  },
+  {
+    "command": "/charter chronicle realm volume <n>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Chronicle > Realm: newest / Realm: volume <n>",
+    "status": "book",
+    "note": "Volumes 1 to 4 have buttons; an older one is typed. A player in no kingdom has More > Realm Chronicle."
+  },
+  {
+    "command": "/charter discord",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Map and links > Discord",
+    "status": "book",
+    "note": "Only while the Discord bot is on."
+  },
+  {
+    "command": "/charter discord link",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Map and links > Discord > Get a link code",
+    "status": "book",
+    "note": "The code shows on the page (and in chat for Java)."
+  },
+  {
+    "command": "/charter discord unlink",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Map and links > Discord > Unlink Discord > Unlink",
+    "status": "book"
+  },
+  {
+    "command": "/charter discord notify on|off",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Map and links > Discord > Send me join requests / Stop join requests",
+    "status": "book"
+  },
+  {
+    "command": "/charter waypoint",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > More > Map and links > Pin my keep on the map",
+    "status": "book",
+    "note": "The pin goes to chat, where a map mod reads it."
+  },
+  {
+    "command": "/charter season",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > War > The season",
+    "status": "book",
+    "note": "The season table and your kingdom's outposts."
+  },
+  {
+    "command": "/charter season alerts on|off",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > War > The season > Turn horn alerts on / Turn horn alerts off",
+    "status": "book",
+    "note": "Discord DMs when a horn sounds at your outpost."
+  },
+  {
+    "command": "/charter season quiet <from> <to> | off",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > My kingdom > War > The season > Quiet hours > 22:00 to 8:00 UTC (23 to 7, 0 to 8, 1 to 9) / No quiet hours",
+    "status": "book",
+    "note": "Four presets; other hours are typed."
+  },
+  {
+    "command": "/home",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Go home",
+    "status": "book",
+    "note": "Travel buttons sit at the top of Home; a journey that cannot work now is greyed with its reason, one that never applies is hidden."
+  },
+  {
+    "command": "/keep",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Go to keep",
+    "status": "book",
+    "note": "Members only. Travel buttons sit at the top of Home; a journey that cannot work now is greyed with its reason, one that never applies is hidden."
+  },
+  {
+    "command": "/outpost",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Go to outpost",
+    "status": "book",
+    "note": "Members only. Travel buttons sit at the top of Home; a journey that cannot work now is greyed with its reason, one that never applies is hidden."
+  },
+  {
+    "command": "/spawn",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Go to spawn",
+    "status": "book",
+    "note": "The brief suggested n/a, but Home has this button for members and newcomers alike."
+  },
+  {
+    "command": "/hub",
+    "guides": [
+      "handbook",
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book > Go to hub",
+    "status": "book",
+    "note": "Travel buttons sit at the top of Home; a journey that cannot work now is greyed with its reason, one that never applies is hidden."
+  },
+  {
+    "command": "/warp",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "player",
+    "book": "Charter book",
+    "status": "book",
+    "note": "/warp moves nobody; it lists the journeys. Home's travel buttons are that list."
+  },
+  {
+    "command": "/balance",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > Your money",
+    "status": "block_menu",
+    "note": "Also /bal. The hover shows coin in the bank and carried; Valor is on the Charter book > Where I stand > My money > My Valor. The shop's Your Balances shows each currency the shop sells in."
+  },
+  {
+    "command": "/bank",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank",
+    "status": "block_menu",
+    "note": "The Bank block is the banking panel."
+  },
+  {
+    "command": "/bank all [denomination]",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > Bank all your coin",
+    "status": "block_menu",
+    "note": "No denomination choice."
+  },
+  {
+    "command": "/bank <sovereigns> [denomination]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > Bank 1 Sovereign / Bank 8 Sovereigns / Bank 64 Sovereigns",
+    "status": "block_menu",
+    "note": "Presets in the largest coin; another amount is typed."
+  },
+  {
+    "command": "/withdraw <sovereigns> [denomination]",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > Take out 1 Sovereign / Take out 8 Sovereigns / Take out 64 Sovereigns",
+    "status": "block_menu",
+    "note": "Presets only."
+  },
+  {
+    "command": "/pay <player> <sovereigns> [denomination]",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > Where I stand > My money (a player in no kingdom: More > My money) > Pay a player > Who, Sovereigns > Next > Pay <n> to <player>",
+    "status": "book",
+    "note": "Players online only."
+  },
+  {
+    "command": "/baltop [me | <currency> [page]]",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > Where I stand > My money (a player in no kingdom: More > My money) > Richest players / My place",
+    "status": "book",
+    "note": "The first page only."
+  },
+  {
+    "command": "/mint",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > The Mint",
+    "status": "block_menu",
+    "note": "Read only: the hover gives the rules and today's allowance. Looking at a Mint also shows the allowance on the action bar."
+  },
+  {
+    "command": "/shop",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > Open the shop",
+    "status": "block_menu",
+    "note": "Also right-click a Shopkeeper villager."
+  },
+  {
+    "command": "/buy <item> [confirm]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > Open the shop > <category> > <item>",
+    "status": "block_menu",
+    "note": "Also from a Shopkeeper villager."
+  },
+  {
+    "command": "/valor",
+    "guides": [
+      "handbook",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > Where I stand > My money (a player in no kingdom: More > My money) > My Valor",
+    "status": "book",
+    "note": "Shows your Valor and what pledging does."
+  },
+  {
+    "command": "/valor pledge <amount> [confirm]",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > Where I stand > My money (a player in no kingdom: More > My money) > My Valor > Pledge 10 Valor / Pledge 50 Valor / Pledge 100 Valor > Pledge <n>",
+    "status": "book",
+    "note": "Three presets; another amount is typed."
+  },
+  {
+    "command": "/treasury [kingdom]",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > <kingdom>'s treasury",
+    "status": "block_menu",
+    "note": "Hover shows what it holds, Mint tax and the last 3 moves. The balance alone is also on Charter book > My kingdom. No other kingdom can be picked."
+  },
+  {
+    "command": "/treasury deposit <sovereigns> [denomination]",
+    "guides": [
+      "handbook",
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > Give all your coin to <kingdom> / Give 1 Sovereign / Give 10 Sovereigns",
+    "status": "block_menu",
+    "note": "Presets only."
+  },
+  {
+    "command": "/treasury withdraw <sovereigns> [denomination]",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "lord",
+    "book": "Charter book > Leader's Desk > Treasury > Take 1 Sovereign / Take 10 Sovereigns / Take 64 Sovereigns, or Take another amount > Take them",
+    "status": "book",
+    "note": "Needs Spend coin. The Bank also has Take 1, 10 or 100 Sovereigns from the treasury for spenders."
+  },
+  {
+    "command": "/treasury ledger [coin|renown] [page]",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Right-click a Bank > The ledger",
+    "status": "block_menu",
+    "note": "Prints the coin ledger in chat; no renown or page choice."
+  },
+  {
+    "command": "/renown",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Renown",
+    "status": "book"
+  },
+  {
+    "command": "/renown catalog",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Renown > What Renown buys",
+    "status": "book"
+  },
+  {
+    "command": "/renown top",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Renown > Top kingdoms",
+    "status": "book"
+  },
+  {
+    "command": "/renown ledger",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "player",
+    "book": "Charter book > My kingdom > Renown > Renown ledger",
+    "status": "book",
+    "note": "The first page only."
+  },
+  {
+    "command": "/renown buy <key>",
+    "guides": [
+      "lords",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "lord",
+    "book": "Charter book > My kingdom > Renown > Spend Renown > <item> > Buy <item>",
+    "status": "book",
+    "note": "Shows on a Lord's book."
+  },
+  {
+    "command": "/charter admin",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book",
+    "status": "admin_book",
+    "note": "Bare /charter admin opens the same menu as the book item."
+  },
+  {
+    "command": "/charter admin help",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Every command (help)",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin kingdoms",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms",
+    "status": "admin_book",
+    "note": "The list; each kingdom's page shows its Lords, members and Nexus."
+  },
+  {
+    "command": "/charter admin keeps",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Keeps and land",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin goto <kingdom>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Go to the Nexus (I'll be back)",
+    "status": "admin_book",
+    "note": "Also World > Keeps and land > Go to <kingdom>."
+  },
+  {
+    "command": "/charter admin player <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>)",
+    "status": "admin_book",
+    "note": "Online players are listed; anyone else via Players > Find a player (online or not) > Find them."
+  },
+  {
+    "command": "/charter admin votes",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Votes (<n> open)",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin vote close <number>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Votes (<n> open) > <vote> > Count it now",
+    "status": "admin_book",
+    "note": "Also Server tools > Close a vote > Close it, by number."
+  },
+  {
+    "command": "/charter admin moderation",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > What Lords did",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin areas",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > List the land areas",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin time",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Show the siege clock",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction create <name> <x> <y> <z>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > New kingdom > Create",
+    "status": "admin_book",
+    "note": "Name and X Y Z typed; the coordinates start where you stand."
+  },
+  {
+    "command": "/charter admin faction createrace <name>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > New race (no kingdom) > Make the race",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction rename <kingdom> <name>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Rename it > Rename it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction move <kingdom> <x> <y> <z>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Move the keep here > Move the keep",
+    "status": "admin_book",
+    "note": "To where you stand only; no typed coordinates."
+  },
+  {
+    "command": "/charter admin faction nexus <kingdom> [<x> <y> <z>]",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Move its Nexus here > Move the Nexus",
+    "status": "admin_book",
+    "note": "To where you stand only."
+  },
+  {
+    "command": "/charter admin faction lectern <kingdom> [<x> <y> <z>]",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Move its lectern here > Move it here",
+    "status": "admin_book",
+    "note": "To the operator's feet only."
+  },
+  {
+    "command": "/charter admin faction grow [<kingdom>] [apply]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Keeps and land > Grow keeps > Grow them now > Grow them",
+    "status": "admin_book",
+    "note": "Every kingdom at once; one kingdom alone is typed."
+  },
+  {
+    "command": "/charter admin faction admin <kingdom> <true|false>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Make it an admin kingdom / Make it an ordinary kingdom",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction claims <kingdom> <bonus>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Claim bonus > Set the bonus",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction racename <kingdom> <name>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Name its race > Name it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction mixed <kingdom> <true|false>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Let in every race / One race only",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction ranks <kingdom>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Ranks (<n>)",
+    "status": "admin_book",
+    "note": "Each rank opens a page to change it (see faction title)."
+  },
+  {
+    "command": "/charter admin faction title <kingdom> ...",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Ranks (<n>) > Edit <rank> (Rename, Move up, Move down, Give to a member, Powers, Remove the rank) / Add a rank / A Lord's title",
+    "status": "admin_book",
+    "note": "Every /charter rank subcommand for any kingdom. A Lord edits their own ranks in the Charter book."
+  },
+  {
+    "command": "/charter admin faction spawn <name> <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "devTools only, typed by design: a testing tool, not something to press on the live server."
+  },
+  {
+    "command": "/charter admin dissolve <kingdom>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Settings > Dissolve > Dissolve it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction add <kingdom> <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Add a member > Add them",
+    "status": "admin_book",
+    "note": "Online players only there. Also Join requests (<n>) > Take in <player>, or Players > <player> > Kingdom and race > Put in a kingdom > Put them in."
+  },
+  {
+    "command": "/charter admin faction remove <kingdom> <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Kingdom and race > Take out of the kingdom > Take <player> out",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction reject <kingdom> <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Join requests (<n>) > Turn away <player>",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction leader <kingdom> <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Lords > Appoint a leader > Appoint",
+    "status": "admin_book",
+    "note": "Online players only there. Also Players > <player> > Kingdom and race > Make sole Lord, for a member."
+  },
+  {
+    "command": "/charter admin faction coleader <kingdom> <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Lords > Name a second Lord > Make them Lord too",
+    "status": "admin_book",
+    "note": "Also Players > <player> > Kingdom and race > Make second Lord."
+  },
+  {
+    "command": "/charter admin faction unlord <kingdom> <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Lords > Remove a Lord > Remove this Lord",
+    "status": "admin_book",
+    "note": "Also Players > <player> > Kingdom and race > Remove as Lord."
+  },
+  {
+    "command": "/charter admin faction race <player> <kingdom|none>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Kingdom and race > Set race > Set it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin faction joins [<kingdom>]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Latest joins",
+    "status": "admin_book",
+    "note": "Per kingdom; the all-kingdoms form has no button."
+  },
+  {
+    "command": "/charter admin faction howjoined <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > How they joined",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin guests <kingdom> list",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Guests (<n>) > List the guests",
+    "status": "admin_book",
+    "note": "The kingdom's own Lord or steward manages guests in Charter book > My kingdom > Guests."
+  },
+  {
+    "command": "/charter admin guests <kingdom> add <player> <role> [hour|day|week|forever]",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Guests (<n>) > Add a guest > Give the pass",
+    "status": "admin_book",
+    "note": "Players online only."
+  },
+  {
+    "command": "/charter admin guests <kingdom> remove <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Guests (<n>) > Remove <player> (<role>) > Remove the pass",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin shield <player> give|take",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Give newcomer shield / Take newcomer shield",
+    "status": "admin_book",
+    "note": "Players online only."
+  },
+  {
+    "command": "/charter admin builder <player> <minutes>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Give builder > Give builder",
+    "status": "admin_book",
+    "note": "15, 30, 60 or 120 minutes from a dropdown. While building, the button is End builder (0)."
+  },
+  {
+    "command": "/charter admin execute <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Justice > Execute",
+    "status": "admin_book",
+    "note": "Opens the execution form."
+  },
+  {
+    "command": "/charter admin execute <player> <method> <race|keep> [crime]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Justice > Execute > Next > Execute them",
+    "status": "admin_book",
+    "note": "Method and race dropdowns, crime typed."
+  },
+  {
+    "command": "/charter admin pardon <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Justice > Pardon",
+    "status": "admin_book",
+    "note": "Shows only while an execution wait runs."
+  },
+  {
+    "command": "/charter admin ledger grant <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Justice > Ledger access, 1 hour",
+    "status": "admin_book",
+    "note": "Offered only for a current Lord."
+  },
+  {
+    "command": "/charter admin ledger revoke <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Justice > Take back Ledger access",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin ledger status",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > What Lords did",
+    "status": "admin_book",
+    "note": "The moderation page says who has Ledger access."
+  },
+  {
+    "command": "/charter admin give nexus|banner|book [player]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Give an item > Give",
+    "status": "admin_book",
+    "note": "Item and online player from dropdowns: banner, book, adminbook (nexus only with devTools)."
+  },
+  {
+    "command": "/charter admin give book <player>",
+    "guides": [
+      "admin"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Give a Charter book",
+    "status": "admin_book",
+    "note": "Online players. Also Server tools > Give an item."
+  },
+  {
+    "command": "/charter admin announce <message>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Announce > Next > Send it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin pad add <kind> / remove / list / clear",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Pads and lecterns > Make a keep pad here / Remove the pad here / List the pads / Remove every pad",
+    "status": "admin_book",
+    "note": "Teleport pads."
+  },
+  {
+    "command": "/charter admin terminal add / here / remove / list / clear",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Pads and lecterns > Make this a terminal / Put a terminal here / Remove this terminal / List the terminals / Remove every terminal",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin terminal keeps",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Pads and lecterns > Terminal at every keep",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin primer-lecterns",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Pads and lecterns > Primer lectern at every keep",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin realm-chronicle here",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Place a realm chronicle here",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin realm-chronicle remove",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Remove the realm chronicle here",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin realm-chronicle list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > List the realm chronicles",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin guild board give",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Guild boards > Give me a board",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin guild board add",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Guild boards > Make this a board",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin guild board remove",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Guild boards > Remove this board",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin guild board list",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Guild boards > List the boards",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin guild ledger",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Guild boards > Escrow ledger",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin guild cancel <id>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Guild boards > Contracts (<n>) > #<id> <kingdom> vs <target> > Cancel it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin mapmarker add <id> <kind> <colour> <minutes> <label>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Map markers > Add a marker here > Add the marker",
+    "status": "admin_book",
+    "note": "Kind, colour and lifetime are picked; the id and label are typed."
+  },
+  {
+    "command": "/charter admin mapmarker remove <id> / list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Map markers > Remove <id>: <label>",
+    "status": "admin_book",
+    "note": "The page is the list."
+  },
+  {
+    "command": "/charter admin waypoint <label> [all]",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Pin a map waypoint > Send the pin",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin granary list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Granary links",
+    "status": "admin_book",
+    "note": "devTools only: the button runs a devTools command, so it probably fails while devTools is off."
+  },
+  {
+    "command": "/charter admin granary set <pos> / remove <pos>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "devTools only, typed by design: a testing tool, not something to press on the live server."
+  },
+  {
+    "command": "/charter admin season status",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season",
+    "status": "admin_book",
+    "note": "Also bare /charter admin season."
+  },
+  {
+    "command": "/charter admin season start",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season > Start a season > Start it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin season end",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season > End the season now > End it and pay out",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin season spot add <name>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season > Add a spot here > Add the spot",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin season spot remove <id>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season > Outpost spots (<n>) > Remove <name> > Remove it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin season spot list",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season > Outpost spots (<n>)",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin season banner here",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season > Champion banner here",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin season banner clear",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Outpost season > Clear the champion banner",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin npc spawn <stronghold|outpost>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Raider sites > Raise a stronghold here / Raise an outpost here",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin npc list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Raider sites",
+    "status": "admin_book",
+    "note": "The page lists the first 12 sites."
+  },
+  {
+    "command": "/charter admin npc clear <id>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Raider sites > Take one down > Take it down",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin npc respawn",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Raider sites > Run the respawn scheduler",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin npc clearruins <x> <z>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > World > Raider sites > Clear ruins here",
+    "status": "admin_book",
+    "note": "Where you stand only."
+  },
+  {
+    "command": "/charter admin save",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Save the state now",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin repair",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Run the repairs",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter admin camp raise-now",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "devTools only, typed by design: a testing tool, not something to press on the live server."
+  },
+  {
+    "command": "/charter admin time advance <duration>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "devTools only, typed by design: a testing tool, not something to press on the live server."
+  },
+  {
+    "command": "/charter admin time scale <factor>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "devTools only, typed by design: a testing tool, not something to press on the live server."
+  },
+  {
+    "command": "/charter admin age <player> <days>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "devTools only, typed by design: a testing tool, not something to press on the live server."
+  },
+  {
+    "command": "/charter hints <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Hints",
+    "status": "admin_book"
+  },
+  {
+    "command": "/charter hints reset <player> [id]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "charter",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Hints > Reset every hint > Reset them / Reset <id>",
+    "status": "admin_book"
+  },
+  {
+    "command": "/chartercurrency balance <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Coin and Valor",
+    "status": "admin_book",
+    "note": "Shows coin and Valor. The player page's Bank and gold button runs money, the coin summary."
+  },
+  {
+    "command": "/chartercurrency money <player>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Bank and gold",
+    "status": "admin_book"
+  },
+  {
+    "command": "/chartercurrency set <player> <amount> coin",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Coin and Valor > Set coin > Next > Do it",
+    "status": "admin_book",
+    "note": "Whole Sovereigns."
+  },
+  {
+    "command": "/chartercurrency add <player> <amount> coin",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Coin and Valor > Add coin > Next > Do it",
+    "status": "admin_book",
+    "note": "Whole Sovereigns."
+  },
+  {
+    "command": "/chartercurrency remove <player> <amount> coin",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Coin and Valor > Take coin > Next > Do it",
+    "status": "admin_book",
+    "note": "Whole Sovereigns."
+  },
+  {
+    "command": "/chartercurrency fine <player> <sovereigns> [kingdom]",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Coin and Valor > Fine > Next > Do it",
+    "status": "admin_book",
+    "note": "The fine goes to the player's own kingdom; naming another kingdom is typed."
+  },
+  {
+    "command": "/chartercurrency earn <player> <source> [level] [run]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "For other mods to call when a player earns Valor; nothing for an operator to press."
+  },
+  {
+    "command": "/chartercurrency renown add|remove <kingdom|commons> <amount>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Treasury and Renown > Add Renown / Take Renown > Next > Do it",
+    "status": "admin_book",
+    "note": "Kingdoms only; the Commons is typed."
+  },
+  {
+    "command": "/valor admin pledge <player> <amount>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Players > <name> (<kingdom>) > Coin and Valor > Credit a Valor pledge > Next > Do it",
+    "status": "admin_book",
+    "note": "Run by shop listings."
+  },
+  {
+    "command": "/chartercurrency treasury add|remove <kingdom> <amount>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Treasury and Renown > Add coin / Take coin > Next > Do it",
+    "status": "admin_book",
+    "note": "Whole Sovereigns."
+  },
+  {
+    "command": "/chartercurrency treasury pay <kingdom> <player> <amount>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Treasury and Renown > Pay a player > Next > Do it",
+    "status": "admin_book",
+    "note": "Players online only."
+  },
+  {
+    "command": "/chartercurrency treasury give <kingdom> <player> <amount>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Kingdoms > <kingdom> > Treasury and Renown > Pay out as coin > Next > Do it",
+    "status": "admin_book",
+    "note": "Players online only."
+  },
+  {
+    "command": "/chartercurrency bank give [player] / list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > World > Banks and mints > Give me a Bank / List the Banks",
+    "status": "admin_book",
+    "note": "To the operator only; another player is typed."
+  },
+  {
+    "command": "/chartercurrency bank forget <kingdom>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > World > Banks and mints > Forget a kingdom's Bank > Forget it",
+    "status": "admin_book"
+  },
+  {
+    "command": "/chartercurrency mint bind|unbind|list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > World > Banks and mints > Bind this mint / Unbind this mint / List the mints",
+    "status": "admin_book"
+  },
+  {
+    "command": "/chartercurrency shop edit",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Shop Editor",
+    "status": "admin_book",
+    "note": "Opens Charter Currency's own Shop Editor menu."
+  },
+  {
+    "command": "/chartercurrency shop list",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Shop listings",
+    "status": "admin_book",
+    "note": "Also the Shop Editor itself."
+  },
+  {
+    "command": "/chartercurrency shop reload",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Reload the shop file",
+    "status": "admin_book",
+    "note": "Reload from disk; also in the Shop Editor."
+  },
+  {
+    "command": "/chartercurrency shop add <key> <item> <quantity> <price> <currency>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Shop Editor > New listing",
+    "status": "admin_book",
+    "note": "The held stack is the item and its size the quantity."
+  },
+  {
+    "command": "/chartercurrency shop remove <key>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Shop Editor > <listing>",
+    "status": "admin_book",
+    "note": "In the Shop Editor, which the Admin Book now opens. (Delete this listing)"
+  },
+  {
+    "command": "/chartercurrency shop setprice <key> <price> coin",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Shop Editor > <listing> (right-click) > price nudges",
+    "status": "admin_book",
+    "note": "In the Shop Editor, which the Admin Book now opens. (the currency price buttons)"
+  },
+  {
+    "command": "/chartercurrency shop setquantity <key> <quantity>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Shop Editor > <listing> (right-click) > Quantity",
+    "status": "admin_book"
+  },
+  {
+    "command": "/chartercurrency shop enable|disable <key>",
+    "guides": [
+      "admin",
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Shop Editor > <listing> (shift-click), or On sale / Hidden",
+    "status": "admin_book",
+    "note": "In the Shop Editor, which the Admin Book now opens. (On sale / Hidden)"
+  },
+  {
+    "command": "/chartercurrency shop restock / examples",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Restock the shop > Restock / Add Valor examples > Add them",
+    "status": "admin_book"
+  },
+  {
+    "command": "/shopnpc spawn / remove",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > World > Banks and mints > Shopkeeper here / Remove this shopkeeper",
+    "status": "admin_book",
+    "note": "Shopkeeper villagers."
+  },
+  {
+    "command": "/chartercurrency stats [history [days]]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Economy stats",
+    "status": "admin_book",
+    "note": "Today only; history is typed."
+  },
+  {
+    "command": "/chartercurrency reload",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "Admin Book > Server tools > Reload currency config",
+    "status": "admin_book"
+  },
+  {
+    "command": "/chartercurrency kingdom ...",
+    "guides": [
+      "mod"
+    ],
+    "mod": "currency",
+    "audience": "admin",
+    "book": "",
+    "status": "n/a",
+    "note": "Unused with Charter installed: Charter is the kingdom source."
+  },
+  {
+    "command": "/trinketview [on|off]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry status",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry list",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry validate",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry reload",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry give <player> <id> [count]",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry rename <old> <new>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry pack status / build",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry primer [player]",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry primer lectern <race>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry worn list [player]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/foundry hints <player> / hints reset <player> [hint]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "foundry",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon exit",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin wild place [level] [offering]",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin wild list / tp <id> / remove <id>",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin hollow open [level] [pos]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin hollow enter <id> [player] / close <id>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin list",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin diagnostics",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin purge <slot>",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin build [seed] [keystoneLevel] [ominous]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin untimed [keystoneLevel] [ominous] [theme]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin cellreport <slot>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin compass <player> set <level> [progress]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin haul <player> set <amount>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin resetroom <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin resetkey <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin baserestore <player> [confirm]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin context <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin validate [seed]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin modules / module <id> on|off",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin theme list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin manifest reload / list",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin experiment <theme> [affixes] [loot] / clear",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin bias ...",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin plan <seed> / plansurvey <count>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin coverage / stamptest / gentemplates [room]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin glyph require <item>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/dungeon admin exportdata / exportstarter / exportworkspace",
+    "guides": [
+      "mod"
+    ],
+    "mod": "dungeons",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon",
+    "guides": [
+      "mod",
+      "handbook"
+    ],
+    "mod": "lemon",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon <text>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "player",
+    "book": "",
+    "status": "n/a",
+    "note": "Free text typed to Lemon; cannot be a button. Lemon is out of scope."
+  },
+  {
+    "command": "/lemon quiet / on",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon report <text>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "player",
+    "book": "",
+    "status": "n/a",
+    "note": "Free text typed to Lemon; cannot be a button. Lemon is out of scope."
+  },
+  {
+    "command": "/lemon say|ask|reply <player> <text>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon think <player> [text]",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon summon <player> / quiet <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon mode <player> guide|llm",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon tour <player> <text>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/lemon context <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "lemon",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/spin (/daily)",
+    "guides": [
+      "mod",
+      "handbook"
+    ],
+    "mod": "fortune",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/fortune",
+    "guides": [
+      "mod"
+    ],
+    "mod": "fortune",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/fortune odds",
+    "guides": [
+      "mod",
+      "handbook"
+    ],
+    "mod": "fortune",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/fortune later",
+    "guides": [
+      "mod"
+    ],
+    "mod": "fortune",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/fortune admin machine here / add / remove / list",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "fortune",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/fortune admin ticket give <player> [count]",
+    "guides": [
+      "mod",
+      "admin"
+    ],
+    "mod": "fortune",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/fortune admin reset <player>",
+    "guides": [
+      "mod"
+    ],
+    "mod": "fortune",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/fortune admin stats / reload",
+    "guides": [
+      "mod"
+    ],
+    "mod": "fortune",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/enchants [page]",
+    "guides": [
+      "mod",
+      "handbook"
+    ],
+    "mod": "enchants",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/enchants info <name>",
+    "guides": [
+      "mod",
+      "handbook"
+    ],
+    "mod": "enchants",
+    "audience": "player",
+    "book": "",
+    "status": "other_mod"
+  },
+  {
+    "command": "/spark tps",
+    "guides": [
+      "admin"
+    ],
+    "mod": "spark",
+    "audience": "admin",
+    "book": "",
+    "status": "other_mod"
+  }
+]

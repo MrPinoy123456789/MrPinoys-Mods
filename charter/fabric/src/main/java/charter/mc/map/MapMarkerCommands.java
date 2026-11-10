@@ -31,7 +31,7 @@ import java.util.Map;
 public final class MapMarkerCommands {
 
     /** Colour names the command knows, besides six hex digits. */
-    static final Map<String, Integer> COLOURS = new LinkedHashMap<>();
+    public static final Map<String, Integer> COLOURS = new LinkedHashMap<>();
 
     static {
         COLOURS.put("gold", 0xFFAA00);

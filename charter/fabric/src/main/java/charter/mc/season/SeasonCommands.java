@@ -138,7 +138,7 @@ public final class SeasonCommands {
                     "holder", holder, "state", state));
         }
         if (book.running) lines.add(Text.get("season.cmd.status", "season", book.number, "day", book.day,
-                "ends", java.time.Instant.ofEpochMilli(book.endsAt).toString(), "table", Seasons.table(rt.state)));
+                "ends", endsIn(book.endsAt, rt.clock.now()), "table", Seasons.table(rt.state)));
         ctx.getSource().sendSuccess(() -> Chat.good(String.join("\n", lines)), false);
         return 1;
     }
@@ -215,6 +215,11 @@ public final class SeasonCommands {
                                 .then(Commands.argument("to", IntegerArgumentType.integer(0, 23)).executes(SeasonCommands::quiet))));
     }
 
+    /** When the season ends, as a player reads it: "in 4 days 2 hours", or "at the next count" once the time is up. */
+    public static String endsIn(long endsAt, long now) {
+        long left = endsAt - now;
+        return left <= 0 ? Text.get("season.cmd.ends_soon") : Text.get("season.cmd.ends_in", "time", Chat.duration(left));
+    }
     /** The table, and the outposts your kingdom holds (their places are yours to know). */
     private static int mine(CommandContext<CommandSourceStack> ctx) {
         CharterRuntime rt = rt();
@@ -222,7 +227,7 @@ public final class SeasonCommands {
         if (!book.running) return fail(ctx, Text.get("season.cmd.none"));
         List<String> lines = new ArrayList<>();
         lines.add(Text.get("season.cmd.status", "season", book.number, "day", book.day,
-                "ends", java.time.Instant.ofEpochMilli(book.endsAt).toString(), "table", Seasons.table(rt.state)));
+                "ends", endsIn(book.endsAt, rt.clock.now()), "table", Seasons.table(rt.state)));
         ServerPlayer player = ctx.getSource().getPlayer();
         OrgId side = player == null ? null : Seasons.sideOf(rt.state, new PlayerId(player.getUUID()));
         if (side != null) {

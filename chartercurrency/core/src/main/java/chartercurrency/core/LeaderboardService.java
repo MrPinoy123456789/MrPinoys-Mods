@@ -26,6 +26,8 @@ public final class LeaderboardService {
 
     private final EconomyService economy;
     private final Function<UUID, String> nameLookup;
+    /** Players kept off every board (for example a staff kingdom); asked on each call, so it follows changes live. */
+    private volatile java.util.function.Predicate<UUID> hidden = player -> false;
 
     /**
      * @param nameLookup last-seen username for a UUID, used only for the tie-break
@@ -34,6 +36,14 @@ public final class LeaderboardService {
     public LeaderboardService(EconomyService economy, Function<UUID, String> nameLookup) {
         this.economy = economy;
         this.nameLookup = nameLookup;
+    }
+
+    /**
+     * Keeps these players off {@code /baltop}, the {@code /balance} rank and the login snapshot. Their money is
+     * untouched; they simply do not rank, and nobody below them is pushed down by them.
+     */
+    public void hideWhen(java.util.function.Predicate<UUID> rule) {
+        this.hidden = rule == null ? player -> false : rule;
     }
 
     /** One ranked row. {@code rank} is 1-based. */
@@ -72,7 +82,7 @@ public final class LeaderboardService {
 
     /** How many players hold any of this currency. */
     public int participants(Currency currency) {
-        return economy.balances(currency).size();
+        return ranked(currency).size();
     }
 
     /**
@@ -88,6 +98,8 @@ public final class LeaderboardService {
     private List<Rank> ranked(Currency currency) {
         Map<UUID, Long> balances = economy.balances(currency);
         List<Map.Entry<UUID, Long>> entries = new ArrayList<>(balances.entrySet());
+        java.util.function.Predicate<UUID> hide = hidden;
+        entries.removeIf(e -> safeHidden(hide, e.getKey()));
         entries.sort(Comparator
                 .comparingLong((Map.Entry<UUID, Long> e) -> e.getValue()).reversed()
                 .thenComparing(e -> displayName(e.getKey()), String.CASE_INSENSITIVE_ORDER)
@@ -99,6 +111,15 @@ public final class LeaderboardService {
             out.add(new Rank(position++, e.getKey(), e.getValue()));
         }
         return out;
+    }
+
+    /** A rule that throws (a kingdom source mid reload, say) hides nobody rather than breaking the board. */
+    private static boolean safeHidden(java.util.function.Predicate<UUID> rule, UUID player) {
+        try {
+            return rule.test(player);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private String displayName(UUID player) {

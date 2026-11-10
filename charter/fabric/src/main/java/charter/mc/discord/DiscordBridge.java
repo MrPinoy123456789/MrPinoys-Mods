@@ -272,6 +272,41 @@ public final class DiscordBridge {
         return 1;
     }
 
+    // ---- for the Charter book (each answers the same as its command, and does nothing while Discord is off) ----
+
+    public static boolean linked(PlayerId player) {
+        return on() && links.discordOf(player).isPresent();
+    }
+
+    /** Whether join-request messages reach this player on Discord. */
+    public static boolean notified(PlayerId player) {
+        return on() && gate != null && !gate.isMuted(player);
+    }
+
+    /** A fresh one-use link code, or null while Discord is off. */
+    public static String newCode(PlayerId player) {
+        if (!on()) return null;
+        return links.issue(player, System.currentTimeMillis());
+    }
+
+    public static int codeMinutes() {
+        return config.linkCodeMinutes;
+    }
+
+    /** Returns false when there was no account to unlink. */
+    public static boolean unlinkPlayer(PlayerId player) {
+        if (!on()) return false;
+        boolean had = links.unlink(player);
+        if (had) saveLinks();
+        return had;
+    }
+
+    public static void setNotified(PlayerId player, boolean on) {
+        if (!on() || gate == null) return;
+        gate.setMuted(player, !on);
+        gate.save(linksDir, CharterMod.LOG::warn);
+    }
+
     // ---- in game ----
 
     private static int status(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

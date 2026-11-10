@@ -12,9 +12,10 @@ import java.util.List;
 
 /**
  * "More": the pages a player seldom needs, so Home stays short. A member's More holds borders, the glossary (with
- * the calendar on it), the Primer, a new book and leaving (War and the Chronicle live on My kingdom); it also holds
+ * the calendar on it), Map and links (borders, the land map, the keep waypoint,
+ * Discord), the Primer, a new book and leaving (War and the Chronicle live on My kingdom); it also holds
  * Where I stand and My kingdom when Home had no room for them ({@link MemberPages#layout}). That is eight at most, so
- * it is never paged. A newcomer's More holds the Realm Chronicle and the glossary.
+ * it is never paged. A newcomer's More holds the Realm Chronicle, the glossary, Map and links and My money.
  * The glossary replaces every hover: a word is explained in a screen, never in a tooltip.
  */
 public final class MorePages {
@@ -36,10 +37,8 @@ public final class MorePages {
         List<BookButton> buttons = new ArrayList<>();
         if (!layout.standOnHome()) buttons.add(BookDialogs.act(player, Text.get("book.button.stand"), null, p -> StandPages.page(p, null)).icon(BookIcons.STAND));
         if (!layout.factionOnHome()) buttons.add(BookDialogs.act(player, Text.get("book.button.faction"), null, p -> MemberPages.faction(p, null)).icon(BookIcons.FACTION));
-        buttons.add(BookDialogs.act(player, Text.get("book.button.borders"), null, p -> {
-            boolean on = charter.mc.land.Signals.toggleBorders(p.getUUID());
-            page(p, BookResult.ok(Text.get(on ? "book.borders.on" : "book.borders.off")));
-        }).icon(BookIcons.BORDERS));
+        // Borders, the land map, the keep waypoint and Discord share one page, so More stays at eight.
+        buttons.add(LinkPages.button(player, MorePages::page));
         buttons.add(BookDialogs.act(player, Text.get("book.button.words"), null, p -> glossary(p, MorePages::page)).icon(BookIcons.WORDS));
         buttons.add(charter.mc.hints.PrimerPage.button(player, MorePages::page));
         buttons.add(newBook(player, MorePages::page));
@@ -58,10 +57,13 @@ public final class MorePages {
     }
 
     /** A newcomer's More. With no room on their Home, the new book button is here instead. */
-    static void newcomer(ServerPlayer player, String notice) {
+    public static void newcomer(ServerPlayer player, String notice) {
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(BookDialogs.act(player, Text.get("book.button.realm"), null, MemberPages::realmChronicle).icon(BookIcons.CHRONICLE));
         buttons.add(BookDialogs.act(player, Text.get("book.button.words"), null, p -> glossary(p, NewcomerPages::more)).icon(BookIcons.WORDS));
+        buttons.add(LinkPages.button(player, MorePages::newcomer));
+        BookButton money = MoneyPages.button(player, MorePages::newcomer);
+        if (money != null) buttons.add(money);
         if (!NewcomerPages.primerOnHome(player)) buttons.add(charter.mc.hints.PrimerPage.button(player, MorePages::newcomer));
         if (!NewcomerPages.bookOnHome(player)) buttons.add(newBook(player, MorePages::newcomer));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.more.title"), BookDialogs.withNotice(notice, List.of()), buttons,

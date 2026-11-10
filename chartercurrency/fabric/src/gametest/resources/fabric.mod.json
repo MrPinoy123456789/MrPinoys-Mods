@@ -8,6 +8,7 @@
   "environment": "server",
   "entrypoints": {
     "fabric-gametest": [
+      "chartercurrency.BankPresetGameTest",
       "chartercurrency.CoinGameTest",
       "chartercurrency.AdminCoinGameTest",
       "chartercurrency.CoinIconGameTest",

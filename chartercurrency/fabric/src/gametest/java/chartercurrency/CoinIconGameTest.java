@@ -87,14 +87,15 @@ public final class CoinIconGameTest {
         boolean switched = CoinStacks.models;
         s.kingdoms.use(new OneLord(player.getUUID()), "gametest");
         try {
-            // Your money, the three Take out buttons, the two Give buttons and the three treasury Take buttons.
-            int[] coins = {4, 5, 6, 12, 13, 15, 16, 17};
+            // Your money, the three Bank buttons, the three Take out buttons, the two Give buttons and the three
+            // treasury Take buttons.
+            int[] coins = {2, 3, 4, 6, 7, 8, 12, 13, 15, 16, 17};
 
             CoinStacks.models = true;
             SimpleGui on = s.station.menu(player);
             assertLook(helper, on, 0, Items.GOLD_NUGGET, SOVEREIGN);
             for (int slot : coins) assertLook(helper, on, slot, Items.GOLD_NUGGET, SOVEREIGN);
-            helper.assertTrue(on.getGuiElement(6).getItemStack().getCount() == 64, "The look lost the Take 64 button's count");
+            helper.assertTrue(on.getGuiElement(8).getItemStack().getCount() == 64, "The look lost the Take 64 button's count");
 
             CoinStacks.models = false;
             SimpleGui off = s.station.menu(player);

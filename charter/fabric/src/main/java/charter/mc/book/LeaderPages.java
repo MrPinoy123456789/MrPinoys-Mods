@@ -166,7 +166,8 @@ public final class LeaderPages {
             buttons.add(go(player, Text.get("book.leader.justice"), p -> JusticePages.home(p, null)).icon(BookIcons.JUSTICE));
         }
         if (hasKeep(org) && holds(player, org, Power.PLACE_CORE)) {
-            buttons.add(go(player, Text.get("book.leader.nexus"), p -> nexus(p, null)).icon(BookIcons.KEEP));
+            // The Nexus and the keep lectern share one button, so the Desk keeps its six.
+            buttons.add(go(player, Text.get("book.leader.move"), LeaderPages::moves).icon(BookIcons.KEEP));
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.title"),
                 BookDialogs.withNotice(notice, List.of(BookDialogs.text(Text.get("book.leader.intro")))), buttons,
@@ -460,6 +461,32 @@ public final class LeaderPages {
         List<Component> body = List.of(BookDialogs.text(Text.get("book.leader.nexus_intro")),
                 BookDialogs.text(Text.get(insideKeep(player, org) ? "book.leader.nexus_inside" : "book.leader.nexus_outside")));
         BookDialogs.show(player, BookDialogs.confirm(Text.get("book.leader.nexus"), BookDialogs.withNotice(notice, body), yes, no));
+    }
+
+    /** What to move to where the Lord stands: the Nexus, or the keep lectern. Each asks before it moves. */
+    public static void moves(ServerPlayer player) {
+        if (org(player) == null) return;
+        List<BookButton> buttons = List.of(
+                go(player, Text.get("book.leader.nexus"), p -> nexus(p, null)).icon(BookIcons.KEEP),
+                go(player, Text.get("book.leader.lectern"), p -> lectern(p, null)).icon(BookIcons.CHRONICLE));
+        BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.move"),
+                List.of(BookDialogs.text(Text.get("book.leader.move_intro"))), buttons,
+                BookDialogs.back(player, p -> desk(p, null))));
+    }
+
+    // ---- Move the keep lectern ----
+
+    /** The keep lectern to where the Lord stands, as {@code /charter lectern move}: same confirm shape as the Nexus. */
+    public static void lectern(ServerPlayer player, String notice) {
+        OrgId org = org(player);
+        if (org == null) return;
+        BookButton yes = BookDialogs.act(player, Text.get("book.leader.lectern_yes"), null, p -> {
+            String problem = charter.mc.land.LecternMove.move(p);
+            desk(p, BookResult.of(problem, Text.get("lectern_move.done")));
+        });
+        BookButton no = BookDialogs.back(player, p -> desk(p, null));
+        List<Component> body = List.of(BookDialogs.text(Text.get("book.leader.lectern_intro")));
+        BookDialogs.show(player, BookDialogs.confirm(Text.get("book.leader.lectern"), BookDialogs.withNotice(notice, body), yes, no));
     }
 
     /** Whether the player stands on the chunks of their nation's keep right now. */
