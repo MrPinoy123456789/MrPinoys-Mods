@@ -4,7 +4,7 @@ import charter.mc.CharterServer;
 import charter.mc.FriendlyFire;
 import charter.mc.Text;
 import charter.mc.book.Cues;
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -61,7 +61,7 @@ public final class PortalSafeZone {
             if (!(player instanceof ServerPlayer sp) || !frame(state)) return true;
             return !refused(sp, level, pos);
         });
-        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, from, to) -> {
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> {
             if (inZone(to, player.blockPosition())) Cues.actionBar(player, Text.get("portal.safe_zone"), ChatFormatting.GREEN);
         });
     }
