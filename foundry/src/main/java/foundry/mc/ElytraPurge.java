@@ -260,10 +260,20 @@ public final class ElytraPurge {
         int total = removed.total();
         if (total > 0) {
             fromPlayers += total;
-            String text = "Elytras are Fairy only now. " + total + " taken from you.";
-            player.sendSystemMessage(Component.literal(text));
-            player.sendSystemMessage(Component.literal(text), true);
+            player.sendSystemMessage(Component.literal(chatLine(total)));
+            player.sendSystemMessage(Component.literal(actionBar(total)), true);
         }
+    }
+
+    /** What a player is told in chat (owner's words, 2026-11-10). Java and Bedrock alike; not from a lang file. */
+    public static String chatLine(int taken) {
+        return "Elytras weren't meant to turn up in the Nether, and how they'll work is still being decided. We took "
+                + taken + (taken == 1 ? " elytra" : " elytras") + " from you.";
+    }
+
+    /** The action bar line beside it. */
+    public static String actionBar(int taken) {
+        return "Elytras removed: " + taken;
     }
 
     /**
