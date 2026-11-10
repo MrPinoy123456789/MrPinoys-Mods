@@ -17,7 +17,8 @@ import java.util.List;
 /**
  * A Saturday beef war on the war hour field (owner, 2026-11-10): /battle takes each side to its camp in the muster, no
  * hits land in the muster, a stranger is walked off the field, and the last kingdom standing wins. One tick, so the
- * war week knob is never seen by another test.
+ * war week knob is never seen by another test. Mock players are not on the server's player list, so the field's tick is
+ * given them by hand.
  */
 public final class BeefWarGameTest {
 
@@ -69,14 +70,14 @@ public final class BeefWarGameTest {
                 helper.assertTrue(blue.isAlive(), "A hit landed in the muster");
 
                 stranger.teleportTo(kit.level, mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
-                BattleWorld.tend(kit.server);
+                BattleWorld.tendBeef(rt, List.of(red, blue, stranger));
                 helper.assertTrue(!Battles.onField(rt.state, charter.mc.land.Protection.dimension(kit.level), stranger.getX(), stranger.getZ()),
                         "A stranger stayed on the beef war's field: at " + stranger.blockPosition() + " mid " + mid + " level " + stranger.level().dimension()
                                 + " mayStand " + Beefs.mayStand(rt.state, new PlayerId(stranger.getUUID())) + " beef " + Beefs.onField(rt.state).map(x -> x.stage)
                                 + " mode " + stranger.gameMode.getGameModeForPlayer());
 
                 b.slotAt = rt.clock.now() - 1;
-                BattleWorld.tend(kit.server);
+                BattleWorld.tendBeef(rt, List.of(red, blue, stranger));
                 helper.assertTrue(Beefs.FIGHT.equals(b.stage), "The fight did not start: " + b.stage);
                 blue.hurtServer(kit.level, kit.level.damageSources().playerAttack(red), 1000f);
                 helper.assertTrue(!blue.isAlive(), "Blue did not die in the fight");

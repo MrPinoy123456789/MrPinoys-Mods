@@ -139,15 +139,20 @@ public final class BattleWorld {
      * holds the field is walked off it (operators in creative or spectator stay).
      */
     static void tendBeef(MinecraftServer server, CharterRuntime rt) {
+        tendBeef(rt, server.getPlayerList().getPlayers());
+    }
+
+    /** As above, for these players (the tests' mock players are not on the server's list). */
+    public static void tendBeef(CharterRuntime rt, java.util.Collection<ServerPlayer> players) {
         if (!charter.season.WarWeek.on(rt.knobs)) return;
         java.util.Set<PlayerId> standing = new java.util.LinkedHashSet<>();
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+        for (ServerPlayer p : players) {
             if (!p.isSpectator() && onField(rt, p)) standing.add(new PlayerId(p.getUUID()));
         }
         rt.engine.recordSystem(Beefs.pass(rt.state, rt.knobs, rt.clock.now(), standing));
         if (Beefs.onField(rt.state).isEmpty()) return;
         SeasonBook.Battle field = Battles.of(rt.state);
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+        for (ServerPlayer p : players) {
             if (p.isSpectator() || p.isCreative() || !onField(rt, p)) continue;
             if (Beefs.mayStand(rt.state, new PlayerId(p.getUUID()))) continue;
             double dx = p.getX() - field.x;
