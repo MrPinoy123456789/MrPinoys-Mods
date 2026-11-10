@@ -36,7 +36,8 @@ block for real with vanilla's shield numbers; `target "hit"` is the attacker, wi
 `on_kill` (the wielder killed something with the item in the main hand, by a blow or one of its powers; it runs at the
 end of that tick, and `target "hit"` is the one slain, for a sound or particles where it fell), `while_worn` (once a
 second while worn: in a `worn_slots` trinket slot, or in its armour slot when the base item is vanilla armour such as
-`minecraft:netherite_helmet`, which also makes the item real armour with vanilla's numbers for that piece).
+`minecraft:netherite_helmet`, which also makes the item real armour with vanilla's numbers for that piece),
+`while_held` (once a second while the item is in the main hand; the Crown Mace's glow).
 
 Actions:
 - `play_sound`: `sound` (id), optional `volume` (0 to 10), `pitch` (0.5 to 2), `target`.
@@ -84,7 +85,8 @@ Actions:
 Conditions: `has_permission`: `level` (0 to 4 command level), optional `target`. `is_sneaking`: optional `value`
 (true by default; false means "not sneaking"). `in_water`: in water or rain. `on_foot`: not riding and not in water.
 `health_below`: `fraction` (0.05 to 1 of the wielder's most health; 0.5 is half), optional `value` (false means "at or
-above it").
+above it"). `kin_nearby`: `radius` (1 to 32), optional `value`: another living player of the wielder's own kingdom
+(Charter) is that close; never true for a player in no kingdom or without Charter. A refused mechanic costs no recharge.
 
 Mechanic fields besides trigger, conditions, actions: `cooldown_ticks`, `chance`, `name` (a label; when the power is on
 cooldown the player sees "<name> is recharging: 42s" on the action bar), `tag` (on_bolt_hit only), `charge_ticks`

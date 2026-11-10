@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:crown_mace_retired",
+  "display_name": "Crown Mace (retired)",
+  "lore": [
+    "A past season's crown.",
+    "Its call has gone quiet."
+  ],
+  "base_item": "minecraft:mace",
+  "model": "kingdoms:item/held/crown_mace",
+  "stack_size": 1,
+  "rarity": "epic",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/mace",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/fire_aspect"
+    ]
+  },
+  "handheld": true
+}

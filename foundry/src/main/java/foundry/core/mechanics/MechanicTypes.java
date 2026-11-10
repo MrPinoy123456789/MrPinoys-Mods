@@ -123,7 +123,7 @@ public final class MechanicTypes {
                 // only what this power has already hurt in this run (a shot a shield stopped pushes nobody)
                 Param.bool("only_hurt"));
         action("particle_shape", Param.name("shape"), Param.optId("particle"), Param.colour("colour"),
-                Param.integer("count", false, 1, 200), Param.decimal("radius", false, 0.1, 8), Param.decimal("height", false, -2, 4),
+                Param.integer("count", false, 1, 200), Param.decimal("radius", false, 0.1, 16), Param.decimal("height", false, -2, 4),
                 Param.decimal("size", false, 0.2, 4), Param.target());
         action("spawn_particles", Param.id("particle"), Param.integer("count", false, 1, 100),
                 Param.decimal("spread", false, 0, 5), Param.decimal("speed", false, 0, 2), Param.target());
@@ -226,6 +226,9 @@ public final class MechanicTypes {
         condition("bloomed", Param.name("name"), Param.bool("value"));
         // the acting player is invisible, or made a Fae wing dash within dash_ticks (an ambush)
         condition("hidden", Param.integer("dash_ticks", false, 0, 200), Param.bool("value"));
+        // another living player of the acting player's own kingdom (Charter membership) is within radius blocks; never
+        // true for a player in no kingdom, or without Charter (the Crown Mace's Crown's Call is a rally, not a duel tool)
+        condition("kin_nearby", Param.decimal("radius", true, 1, 32), Param.bool("value"));
     }
 
     private static void action(String name, Param... p) {

@@ -40,6 +40,11 @@ final class WornItems {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.isFallFlying()) checkWings(player);
             if (!pulse) continue;
+            // while_held: the item in the main hand, on the same once a second pulse
+            if (!player.isSpectator() && player.getMainHandItem().getItem() instanceof FoundryItem held && held.def() != null
+                    && held.def().mechanics().stream().anyMatch(m -> m.trigger() == Trigger.WHILE_HELD)) {
+                held.fire(Trigger.WHILE_HELD, player, null);
+            }
             for (ItemStack stack : of(player)) {
                 if (stack.getItem() instanceof FoundryItem item && item.def() != null && item.def().worn()) {
                     item.fire(Trigger.WHILE_WORN, player, null);

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:crown_mace",
+  "display_name": "Crown Mace",
+  "lore": [
+    "The season champion's mace.",
+    "Sneak and right click: Crown's Call.",
+    "Your kingdom within 12 blocks gets Speed and Resistance for 6s. 90s recharge.",
+    "Needs someone of your kingdom near. A rally, not a duel."
+  ],
+  "base_item": "minecraft:mace",
+  "model": "kingdoms:item/held/crown_mace",
+  "stack_size": 1,
+  "rarity": "epic",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/mace",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/fire_aspect"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "name": "Crown's Call",
+      "trigger": "on_use",
+      "cooldown_ticks": 1800,
+      "conditions": [
+        { "type": "is_sneaking", "value": true },
+        { "type": "kin_nearby", "radius": 12, "value": true }
+      ],
+      "actions": [
+        { "type": "play_sound", "sound": "minecraft:block.bell.use", "volume": 2.0, "pitch": 0.7 },
+        { "type": "play_sound", "sound": "minecraft:item.goat_horn.sound.1", "volume": 1.5, "pitch": 1.2 },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:speed",
+          "duration": 120,
+          "amplifier": 0,
+          "target": "area",
+          "radius": 12,
+          "same_kingdom": true,
+          "exclude": ["villagers", "tamed"]
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:resistance",
+          "duration": 120,
+          "amplifier": 0,
+          "target": "area",
+          "radius": 12,
+          "same_kingdom": true,
+          "exclude": ["villagers", "tamed"]
+        },
+        { "type": "particle_shape", "shape": "ring", "count": 64, "radius": 12.0, "colour": "#FFC83A", "size": 1.4 },
+        { "type": "particle_shape", "shape": "burst", "count": 24, "radius": 1.2, "colour": "#FFE27A", "size": 1.0 }
+      ]
+    },
+    {
+      "trigger": "on_use",
+      "conditions": [
+        { "type": "is_sneaking", "value": true },
+        { "type": "kin_nearby", "radius": 12, "value": false }
+      ],
+      "actions": [
+        { "type": "send_message", "message": "Nobody from your kingdom is near enough to rally." }
+      ]
+    },
+    {
+      "name": "Royal Glow",
+      "trigger": "while_held",
+      "actions": [
+        { "type": "particle_shape", "shape": "spiral", "count": 6, "radius": 0.6, "height": 0.3, "colour": "#FFC83A", "size": 0.6 },
+        { "type": "spawn_particles", "particle": "minecraft:wax_on", "count": 2, "spread": 0.35, "speed": 0.0 }
+      ]
+    }
+  ]
+}
