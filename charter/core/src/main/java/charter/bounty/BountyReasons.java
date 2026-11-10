@@ -9,6 +9,7 @@ public final class BountyReasons {
     }
 
     public static final Reason SHUT = new Reason("bounty_shut", "The bounty board is closed.");
+    public static final Reason REST_DAY = new Reason("bounty_rest_day", "Sunday is a day of rest. The board opens again tomorrow.");
     public static final Reason NOT_YOU = new Reason("bounty_not_you", "Only a player can post a bounty, for themselves.");
     public static final Reason NO_COIN = new Reason("bounty_no_coin", "There is no bank on this server, so bounties are off.");
     public static final Reason SELF = new Reason("bounty_self", "You can't put a bounty on yourself.");

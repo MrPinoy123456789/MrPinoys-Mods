@@ -45,6 +45,7 @@ public record PostBounty(PlayerId by, PlayerId target, long marks) implements Ac
     @Override
     public Outcome check(ActionContext ctx) {
         if (!ctx.knobs.bountyEnabled) return Outcome.refuse(BountyReasons.SHUT);
+        if (charter.season.WarWeek.restDay(ctx.knobs, ctx.now)) return Outcome.refuse(BountyReasons.REST_DAY);
         PlayerId player = ctx.player();
         if (player == null || !player.equals(by)) return Outcome.refuse(BountyReasons.NOT_YOU);
         // With no provider a charge is waived, so escrow would hold coin nobody paid.

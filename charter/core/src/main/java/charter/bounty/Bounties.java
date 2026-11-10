@@ -75,7 +75,7 @@ public final class Bounties {
 
     /** Wall milliseconds left before this bounty runs out. */
     public static long windowLeft(Bounty b, Knobs knobs, long wall) {
-        return Math.max(0, b.postedAt + Durations.days(knobs.bountyWindowDays) - wall);
+        return Math.max(0, b.postedAt + Durations.days(knobs.bountyWindowDays) + b.restMillis - wall);
     }
 
     /** Active milliseconds the target still needs to survive this bounty. */
@@ -113,6 +113,8 @@ public final class Bounties {
      */
     public static List<HistoryEvent> kill(CharterState state, Knobs knobs, long wall, PlayerId killer, PlayerId victim) {
         if (!knobs.bountyEnabled || killer == null || killer.equals(victim)) return List.of();
+        // The war week's rest day: nobody collects a head (normal PvP goes on).
+        if (charter.season.WarWeek.restDay(knobs, wall)) return List.of();
         BountyBook book = state.bounties;
         Bounty b = book.on(victim).orElse(null);
         if (b == null) return List.of();
@@ -145,7 +147,16 @@ public final class Bounties {
         }
         if (book.open.isEmpty()) return events;
         long need = Durations.minutes(knobs.bountySurviveMinutes);
+        boolean rest = charter.season.WarWeek.restDay(knobs, wall);
         for (Bounty b : List.copyOf(book.open)) {
+            if (rest) {
+                // The rest day stops both clocks: the target's survival and the bounty's window.
+                if (dt > 0) {
+                    b.restMillis += dt;
+                    book.touched();
+                }
+                continue;
+            }
             if (knobs.bountyEnabled && dt > 0 && active.contains(b.target)) {
                 b.activeMillis += dt;
                 book.touched();

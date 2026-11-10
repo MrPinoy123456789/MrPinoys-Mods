@@ -49,6 +49,9 @@ public final class Seasons {
     public static final String STAKE_FORFEIT_REASON = "outpost_horn_stake_forfeit";
     public static final String HOLD_REASON = "outpost_hold";
     public static final String PRIZE_REASON = "season_prize";
+    public static final String BELL_REASON = "outpost_finale_bell";
+    /** The bell waits this long at most for assaults in overtime. */
+    public static final long BELL_OVERTIME_MILLIS = 30 * 60_000L;
 
     public static final String WILDS_NAME = "The Wilds";
     /** Charter Currency earn sources the Valor goes through: one for caps, one per season place. */
@@ -336,6 +339,7 @@ public final class Seasons {
 
     /** The next daily count after {@code now}: today's at the count hour, or tomorrow's once it has passed. */
     public static long nextCount(long now, Knobs knobs) {
+        if (WarWeek.on(knobs)) return WarWeek.nextCount(knobs, now);
         ZonedDateTime t = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC);
         ZonedDateTime count = t.toLocalDate().atStartOfDay(ZoneOffset.UTC).plusHours(knobs.seasonCountHourUtc);
         if (!count.isAfter(t)) count = count.plusDays(1);
@@ -461,7 +465,7 @@ public final class Seasons {
                 if (t.doneMillis >= turnMillis(knobs, t)) events.addAll(complete(state, knobs, s, now));
                 else if (now - t.movedAt >= STALL_MILLIS) events.addAll(fade(state, s, now));
             } else if (s.holder != null && dt > 0) {
-                hold(state, knobs, s.holder, dt);
+                hold(state, knobs, s.holder, dt, now);
             }
         }
         for (SeasonBook.Assault a : List.copyOf(book.assaults)) {
@@ -473,15 +477,110 @@ public final class Seasons {
             boolean turning = book.standingOn(a.spot).map(s -> s.turn != null && s.turn.assault == a.id).orElse(false);
             if (now >= a.closesAt && !turning) events.addAll(close(state, knobs, a, now));
         }
+        if (WarWeek.on(knobs)) events.addAll(finale(state, knobs, now));
         if (now >= book.nextCountAt) events.addAll(count(state, knobs, now, rng));
         return events;
+    }
+
+    // ---- the finale (the war week) ----
+
+    /** Calls the finale, opens it, and rings the bell once its window has closed and no assault is still running. */
+    private static List<HistoryEvent> finale(CharterState state, Knobs knobs, long now) {
+        SeasonBook book = state.season;
+        List<HistoryEvent> events = new ArrayList<>();
+        long week = WarWeek.weekOf(knobs, now);
+        if (WarWeek.finaleSoon(knobs, now) && book.finaleWarnedWeek != week) {
+            book.finaleWarnedWeek = week;
+            book.touched();
+            events.add(new SeasonEvents.FinaleSoon(now, WarWeek.bellAt(knobs, now)));
+        }
+        if (WarWeek.finale(knobs, now) && book.finaleStartedWeek != week) {
+            book.finaleStartedWeek = week;
+            book.finaleMillis.clear();
+            book.touched();
+            events.add(new SeasonEvents.FinaleStarted(now, WarWeek.bellAt(knobs, now)));
+        }
+        if (book.finaleStartedWeek != 0 && book.finaleBellWeek != book.finaleStartedWeek && !WarWeek.finale(knobs, now)) {
+            boolean overtime = !book.assaults.isEmpty();
+            long rang = WarWeek.next(knobs, Math.max(0, now - Durations.DAY), WarWeek.window(knobs.finaleWindow)[1]);
+            if (!overtime || now - rang >= BELL_OVERTIME_MILLIS) events.addAll(bell(state, knobs, now));
+        }
+        return events;
+    }
+
+    /**
+     * The bell: the finale's places by hours held in the window, points for each outpost held, a purse for each, and
+     * earned Renown to the night's top three. Whoever holds an outpost now keeps it, frozen, until the week starts again.
+     */
+    static List<HistoryEvent> bell(CharterState state, Knobs knobs, long now) {
+        SeasonBook book = state.season;
+        book.finaleBellWeek = book.finaleStartedWeek;
+        Map<OrgId, Integer> night = new LinkedHashMap<>();
+        List<Map.Entry<OrgId, Long>> held = new ArrayList<>(book.finaleMillis.entrySet());
+        held.removeIf(e -> e.getValue() <= 0);
+        held.sort(Comparator.comparingLong(e -> -e.getValue()));
+        int place = 0;
+        long lastMillis = -1;
+        int lastPoints = 0;
+        for (int i = 0; i < held.size(); i++) {
+            long ms = held.get(i).getValue();
+            int points;
+            if (ms == lastMillis) points = lastPoints;
+            else {
+                place = i;
+                points = place < knobs.finalePlacePoints.length ? knobs.finalePlacePoints[place] : 0;
+            }
+            lastMillis = ms;
+            lastPoints = points;
+            night.merge(held.get(i).getKey(), points, Integer::sum);
+        }
+        StringBuilder holders = new StringBuilder();
+        for (SeasonBook.Standing s : book.standing) {
+            if (s.holder == null) continue;
+            night.merge(s.holder, Math.max(0, knobs.finaleBellPoints), Integer::sum);
+            long purse = Math.max(0, knobs.finaleBellSovereigns) * 64L;
+            if (purse > 0 && !(state.payment instanceof charter.api.NoPayment)) state.payment.credit(s.holder.toString(), purse, BELL_REASON);
+            if (holders.length() > 0) holders.append(", ");
+            holders.append(nameOf(book, s.spot)).append(": ").append(nameOf(state, s.holder));
+        }
+        List<OrgId> ranked = new ArrayList<>(night.keySet());
+        ranked.removeIf(k -> night.get(k) <= 0);
+        ranked.sort(Comparator.comparingInt(k -> -night.get(k)));
+        StringBuilder standings = new StringBuilder();
+        for (int i = 0; i < ranked.size(); i++) {
+            OrgId k = ranked.get(i);
+            int points = night.get(k);
+            SeasonBook.Entry entry = book.entry(k);
+            entry.points += points;
+            entry.reachedAt = now;
+            if (i < 3 && state.org(k).isPresent()) {
+                int renown = at(knobs.finaleRenown, i);
+                if (renown > 0) book.rewards.earnedRenown(k, renown, "finale_place_" + (i + 1));
+            }
+            if (standings.length() > 0) standings.append(", ");
+            standings.append(nameOf(state, k)).append(" +").append(points);
+        }
+        book.finaleMillis.clear();
+        book.touched();
+        return List.of(new SeasonEvents.FinaleBell(now, book.number, standings.length() == 0 ? "nobody held an outpost" : standings.toString(),
+                holders.length() == 0 ? "none" : holders.toString(), table(state)));
     }
 
     /**
      * The holder earns the time: hours for the day's places, and coin by the minute. The coin is paid in one credit for
      * each full hour accrued (and the rest on {@link #payOut}), so the treasury's ledger and the saves are not flooded.
      */
-    private static void hold(CharterState state, Knobs knobs, OrgId holder, long dt) {
+    private static void hold(CharterState state, Knobs knobs, OrgId holder, long dt, long now) {
+        if (WarWeek.on(knobs)) {
+            // The finale counts its own hours and pays no coin; a frozen outpost earns nothing. The pass covers the
+            // minutes just gone, so it is read where they began.
+            long from = now - dt;
+            if (WarWeek.finale(knobs, from)) {
+                state.season.finaleMillis.merge(holder, dt, Long::sum);
+                return;
+            }
+            if (!WarWeek.outpostGame(knobs, from)) return;
+        }
         SeasonBook.Day day = state.season.today.computeIfAbsent(holder, k -> new SeasonBook.Day());
         day.heldMillis += dt;
         day.coinDebt += dt * (knobs.outpostHourlySovereigns * 64.0) / Durations.HOUR;
@@ -538,6 +637,8 @@ public final class Seasons {
         if (!book.running) return CapResult.no(SeasonReasons.SHUT);
         if (side == null) return CapResult.no(SeasonReasons.NO_SIDE);
         if (!s.awake) return CapResult.no(SeasonReasons.ASLEEP);
+        // Frozen (the war week's rest): only the holders may still snap back a flag left turning.
+        if (WarWeek.frozen(knobs, now) && !(side.equals(s.holder) && s.turn != null)) return CapResult.no(SeasonReasons.FROZEN);
         String name = nameOf(book, s.spot);
         String region = book.spot(s.spot).map(p -> region(p.chunk)).orElse("the wilds");
         List<HistoryEvent> events = new ArrayList<>();
@@ -633,6 +734,7 @@ public final class Seasons {
         if (!book.running) return SeasonReasons.SHUT;
         if (!knobs.outpostCaptureByBreak) return SeasonReasons.NO_BREAK;
         if (side == null) return SeasonReasons.NO_SIDE;
+        if (WarWeek.frozen(knobs, now) && !(side.equals(s.holder) && s.turn != null)) return SeasonReasons.FROZEN;
         // A grey flag (a capture running): never for the capturers, always for the holders (they snap it back), for anyone
         // at a neutral outpost, and at a held one only through the gate rules below.
         if (s.turn != null) {
@@ -753,7 +855,8 @@ public final class Seasons {
         if (!book.assaults.remove(a)) return List.of();
         payTurnout(state, knobs, a, now, voided);
         settleStake(state, a, a.capped);
-        book.standingOn(a.spot).ifPresent(s -> s.hornLockUntil = now + Durations.minutes(knobs.outpostHornLockMinutes));
+        int lock = WarWeek.on(knobs) && WarWeek.finale(knobs, now) ? knobs.finaleHornLockMinutes : knobs.outpostHornLockMinutes;
+        book.standingOn(a.spot).ifPresent(s -> s.hornLockUntil = now + Durations.minutes(lock));
         book.touched();
         return List.of(new SeasonEvents.AssaultClosed(now, a.id, a.spot, nameOf(book, a.spot), a.attacker, a.defender, a.capped));
     }
@@ -809,6 +912,19 @@ public final class Seasons {
         SeasonBook book = state.season;
         List<HistoryEvent> events = new ArrayList<>();
         payAll(state);
+        long at = book.nextCountAt > 0 ? book.nextCountAt : now;
+        if (WarWeek.on(knobs) && !WarWeek.scoringCount(knobs, at)) {
+            // A count outside the outpost game: nothing was held for hours, so nothing is told. Monday's reshuffles.
+            book.nextCountAt = nextCount(now, knobs);
+            if (now >= book.endsAt) {
+                events.addAll(end(state, knobs, now));
+                return events;
+            }
+            book.today.clear();
+            if (knobs.seasonDailyNeutral && WarWeek.reshuffleCount(knobs, at)) events.addAll(reshuffle(state, knobs, now, rng));
+            book.touched();
+            return events;
+        }
         List<Map.Entry<OrgId, SeasonBook.Day>> days = new ArrayList<>(book.today.entrySet());
         days.removeIf(e -> e.getValue().heldMillis <= 0);
         days.sort(Comparator.comparingLong(e -> -e.getValue().heldMillis));
@@ -841,7 +957,7 @@ public final class Seasons {
             return events;
         }
         book.day++;
-        if (knobs.seasonDailyNeutral) {
+        if (knobs.seasonDailyNeutral && (!WarWeek.on(knobs) || WarWeek.reshuffleCount(knobs, at))) {
             events.addAll(reshuffle(state, knobs, now, rng));
         } else {
             // Every outpost stays where it stands, with its holder: only the day's tally starts again.

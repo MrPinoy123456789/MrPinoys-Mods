@@ -607,6 +607,36 @@ is paid, the losers too. Declared wars are left out for now.
 - **Guards:** a fight where only one side turned up pays nobody. The daily soft cap on `battle_fought` and
   `battle_won` is set in the live `earn.json` (the master's call; 40 proposed). No coin moves (0 Sovereigns).
 
+### The war week (2026-11-10)
+
+Owner approved 2026-11-10, built on `feature/war-week`. Off until `weekScheduleEnabled` is true. Times are local to
+`scheduleZone` (America/Los_Angeles), so summer time moves with it; UTC below is winter time.
+
+- **Monday to Thursday, the outpost game** (`outpostWeekStart` MON 13:00 to `outpostWeekEnd` FRI 13:00). Horns,
+  captures, the day's hours and the hourly coin run as before. The daily count is at `seasonCountLocal` (13:00 Pacific)
+  instead of `seasonCountHourUtc`. The Tuesday to Friday counts score; Monday's starts the week (and reshuffles when
+  `seasonDailyNeutral` is on); Friday's scores but keeps the outposts for the finale.
+- **Frozen** the rest of the week: no horns ("Outposts rest until the next fight"), no captures, no hours, no coin.
+  Holders keep their flags, and with them the War Drum node, until Monday. A holder can still snap back a turning flag.
+- **Friday, the outpost finale** (`finaleWindow` FRI 15:00-20:00, Friday 23:00 to Saturday 04:00 UTC). The Chronicle
+  calls it `finaleWarnMinutes` (30) before. Horns stake `finaleHornStakeSovereigns` (20), the gate opens after
+  `finaleAssaultNoticeMinutes` (5), and an outpost locks `finaleHornLockMinutes` (20) after an assault. No horn whose
+  gate would open after the bell.
+- **The bell** at 20:00, once no assault is still running (at most 30 minutes of overtime). Places by hours held in the
+  window score `finalePlacePoints` (10, 6, 4, 2, 0), plus `finaleBellPoints` (2) per outpost held. Each outpost held
+  pays its holder `finaleBellSovereigns` (100) once, reason `outpost_finale_bell`. The night's top three get
+  `finaleRenown` (100, 50, 25) earned Renown, sources `finale_place_1` to `_3`. Valor comes from Pay the Turnout.
+- **Saturday, declared kingdom wars** (`warWindow` SAT 12:00-20:00, Saturday 20:00 to Sunday 04:00 UTC). A war is open
+  (capturable, its outpost unprotected) only inside the window once its notice is over. A war still open when the
+  window closes lapses (stake to the defenders, truce as usual); the 48 hours do not apply.
+- **Declarations** from `warDeclareFrom` THU 00:00 to `warDeclareTo` SAT 00:00, so the 12 hours' notice ends by Saturday
+  12:00. With `weekWarsDuringSeason` (true), kingdoms may plant outposts and declare during a season; set
+  `seasonConvertPlanted` false with it so a season's start keeps them. Season outposts are never a war's target.
+- **The war hour** runs only on `battleDays` (SAT); `/charter admin battle start force [minutes]` runs one any day.
+  Suggested start 17:00 Pacific.
+- **Sunday, the rest** (`restDay` SUN): no bounty claims or posts, and the bounty clocks (survival and the 7 day window)
+  stand still. Pay the Turnout pays nothing. Normal PvP is untouched.
+
 ### The Bounty Board (2026-11-09)
 
 Bounties are off until `bountyEnabled` is true (`docs/2026-11-08-bounty-system.md` has the rules). Built on

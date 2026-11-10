@@ -15,4 +15,6 @@ public final class Bounty {
     public long postedAt;
     /** Wall milliseconds the target has spent online, active and outside the spawn safe zone since the post. */
     public long activeMillis;
+    /** Wall milliseconds of the war week's rest day since the post: the window waits them out. */
+    public long restMillis;
 }

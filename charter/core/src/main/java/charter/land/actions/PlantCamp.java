@@ -37,7 +37,9 @@ public record PlantCamp(OrgId org, ChunkKey center) implements Action {
         // The raiders never plant camps in this version (NPC strongholds, N6).
         if (ctx.state.org(org).map(o -> o.npc).orElse(false)) return Outcome.refuse(NPC_NO_CAMPS);
         // While an outpost season runs, outposts are the season's (outpost season, build spec).
-        if (ctx.state.season.running) return Outcome.refuse(charter.season.SeasonReasons.NO_PLANTING);
+        if (ctx.state.season.running && !(charter.season.WarWeek.on(ctx.knobs) && ctx.knobs.weekWarsDuringSeason)) {
+            return Outcome.refuse(charter.season.SeasonReasons.NO_PLANTING);
+        }
         var problem = new LandGraph(ctx.state, ctx.knobs).campProblem(center);
         if (problem.isPresent()) return Outcome.refuse(problem.get());
         var holder = ctx.state.wars.windowHolder(center, ctx.state.siegeClock.now());

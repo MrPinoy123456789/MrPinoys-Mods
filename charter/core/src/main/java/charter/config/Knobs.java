@@ -689,6 +689,52 @@ public final class Knobs {
     /** Seconds after a hit from another player in which /battle will not carry you away. */
     public int battleCombatSeconds = 10;
 
+    // ---- the war week (owner, 2026-11-10; see WarWeek) ----
+    /**
+     * The war week. Off changes nothing. On: Monday to Thursday the outpost game, Friday the outpost finale, Saturday
+     * declared kingdom wars, Sunday a rest from war rewards. Times are local to {@code scheduleZone}.
+     */
+    public boolean weekScheduleEnabled = false;
+    public String scheduleZone = "America/Los_Angeles";
+    /** With the week on, the daily count follows this local time instead of {@code seasonCountHourUtc}. */
+    public String seasonCountLocal = "13:00";
+    /**
+     * The outpost game: horns, captures, the day's hours and the hourly coin run only from the start to the end. The
+     * count at the start reshuffles (with {@code seasonDailyNeutral}); the one at the end scores but keeps the outposts
+     * for the finale. Outside it and the finale, the outposts stand still and their holders keep them.
+     */
+    public String outpostWeekStart = "MON 13:00";
+    public String outpostWeekEnd = "FRI 13:00";
+    /** The finale: one evening of faster, dearer horns, scored on the hours held in it and on who holds what at the bell. */
+    public String finaleWindow = "FRI 15:00-20:00";
+    /** Minutes before the finale that the Chronicle calls it. */
+    public int finaleWarnMinutes = 30;
+    public int finaleHornStakeSovereigns = 20;
+    public int finaleAssaultNoticeMinutes = 5;
+    public int finaleHornLockMinutes = 20;
+    /** Season points for the finale's places by hours held in the window, first place first: double a day. */
+    public int[] finalePlacePoints = {10, 6, 4, 2, 0};
+    /** Season points for each outpost a kingdom holds at the bell. */
+    public int finaleBellPoints = 2;
+    /** Sovereigns paid once to the holder's treasury for each outpost held at the bell. */
+    public int finaleBellSovereigns = 100;
+    /** Earned Renown to the night's top three by finale points (source finale_place_N). */
+    public int[] finaleRenown = {100, 50, 25};
+    /** Saturday's window: a declared war's capture clock runs only in it, and a war still open when it closes lapses. */
+    public String warWindow = "SAT 12:00-20:00";
+    /** When wars may be declared: the 12 hours' notice ends before Saturday's window. */
+    public String warDeclareFrom = "THU 00:00";
+    public String warDeclareTo = "SAT 00:00";
+    /**
+     * With the week on, kingdoms may plant outposts and declare wars while a season runs: Saturday's wars are fought over
+     * planted outposts, never the season's. Set {@code seasonConvertPlanted} false with it.
+     */
+    public boolean weekWarsDuringSeason = true;
+    /** Days an operator may start a war hour without forcing it. */
+    public String[] battleDays = {"SAT"};
+    /** The day of rest: no bounty claims, posts or clocks, no war rewards. Normal PvP stays. */
+    public String restDay = "SUN";
+
     /**
      * No nether portal links into an outpost plot while a season runs (review 2026-11-08, finding 5). A trip from the
      * Nether never builds a frame in a plot or within 16 blocks of one, and never comes out of a portal already standing
@@ -798,6 +844,8 @@ public final class Knobs {
         if (outpostRingBlocks < 1 || outpostBuildLockBlocks < outpostRingBlocks) out.add("outpostRingBlocks must be at least 1 and outpostBuildLockBlocks at least as big.");
         if (seasonPlacePoints == null || seasonRenown == null || seasonCoinSovereigns == null || seasonMemberValor == null) out.add("season point and prize lists cannot be null.");
         if (bountyCapPercent < 1 || bountyCapPercent > 100) out.add("bountyCapPercent must be 1 to 100.");
+        String week = charter.season.WarWeek.problem(this);
+        if (week != null) out.add(week);
         if (bountyFeePercent < 0 || bountyFeePercent > 100) out.add("bountyFeePercent must be 0 to 100.");
         if (bountySurviveMinutes < 1) out.add("bountySurviveMinutes must be at least 1.");
         if (bountyWindowDays < 1) out.add("bountyWindowDays must be at least 1.");

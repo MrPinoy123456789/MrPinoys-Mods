@@ -12,6 +12,7 @@ import charter.id.PlayerId;
 import charter.season.SeasonBook;
 import charter.season.SeasonEvents;
 import charter.season.SeasonReasons;
+import charter.season.WarWeek;
 import charter.season.Seasons;
 import charter.time.Durations;
 
@@ -56,30 +57,49 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         SeasonBook.Spot where = book.spot(spot).orElse(null);
         if (s == null || where == null) return SeasonReasons.NO_OUTPOST;
         if (!s.awake) return SeasonReasons.ASLEEP;
+        if (WarWeek.frozen(knobs, now)) return SeasonReasons.FROZEN;
         if (s.holder == null) return SeasonReasons.NEUTRAL;
         if (s.holder.equals(side)) return SeasonReasons.YOURS;
         if (book.assaultOn(spot).isPresent()) return SeasonReasons.BUSY;
         if (book.assaultAgainst(s.holder).isPresent()) return SeasonReasons.DEFENDER_BUSY;
         if (now < s.hornLockUntil) return SeasonReasons.LOCKED;
-        if (now >= book.nextCountAt - Durations.minutes(knobs.outpostQuietMinutesBeforeCount)) return SeasonReasons.QUIET;
+        if (finale(knobs, now)) {
+            if (now + Durations.minutes(knobs.finaleAssaultNoticeMinutes) >= WarWeek.bellAt(knobs, now)) return SeasonReasons.FINALE_LATE;
+        } else if (now >= book.nextCountAt - Durations.minutes(knobs.outpostQuietMinutesBeforeCount)) return SeasonReasons.QUIET;
         if (at == null || !at.dimension().equals(where.chunk.dimension())) return SeasonReasons.TOO_FAR;
         int d = Math.max(Math.abs(at.x() - where.chunk.x()), Math.abs(at.z() - where.chunk.z()));
         if (d <= knobs.seasonPlotRadius) return SeasonReasons.INSIDE;
         if (d > knobs.seasonPlotRadius + knobs.outpostHornReachChunks) return SeasonReasons.TOO_FAR;
-        long stake = stake(state, knobs);
+        long stake = stake(state, knobs, now);
         if (stake > 0 && state.payment.balanceOfPlayer(player.value()) < stake) return SeasonReasons.NO_STAKE;
         return null;
     }
 
-    private static long stake(charter.state.CharterState state, charter.config.Knobs knobs) {
-        return state.payment instanceof charter.api.NoPayment ? 0 : knobs.outpostHornStakeSovereigns * 64L;
+    private static long stake(charter.state.CharterState state, charter.config.Knobs knobs, long now) {
+        int sovereigns = finale(knobs, now) ? knobs.finaleHornStakeSovereigns : knobs.outpostHornStakeSovereigns;
+        return state.payment instanceof charter.api.NoPayment ? 0 : sovereigns * 64L;
+    }
+
+    /** Sovereigns a horn stakes now: dearer in the war week's finale. */
+    public static int stakeSovereigns(charter.config.Knobs knobs, long now) {
+        return finale(knobs, now) ? knobs.finaleHornStakeSovereigns : knobs.outpostHornStakeSovereigns;
+    }
+
+    /** Minutes from a horn now to its gate: faster in the war week's finale. */
+    public static int noticeMinutes(charter.config.Knobs knobs, long now) {
+        return finale(knobs, now) ? knobs.finaleAssaultNoticeMinutes : knobs.outpostAssaultNoticeMinutes;
+    }
+
+    /** The war week's finale is on: dearer horns, a faster gate, a shorter lock. */
+    static boolean finale(charter.config.Knobs knobs, long now) {
+        return WarWeek.on(knobs) && WarWeek.finale(knobs, now);
     }
 
     @Override
     public List<HistoryEvent> apply(ActionContext ctx) {
         var book = ctx.state.season;
         SeasonBook.Standing s = book.standingOn(spot).orElseThrow();
-        long stake = stake(ctx.state, ctx.knobs);
+        long stake = stake(ctx.state, ctx.knobs, ctx.now);
         if (stake > 0 && !ctx.state.payment.chargePlayer(player.value(), stake, Seasons.STAKE_REASON)) {
             throw new IllegalStateException("The horn stake was refused after the check passed");
         }
@@ -91,7 +111,7 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         a.blower = player;
         a.stakeMarks = stake;
         a.hornAt = ctx.now;
-        a.opensAt = ctx.now + Durations.minutes(ctx.knobs.outpostAssaultNoticeMinutes);
+        a.opensAt = ctx.now + Durations.minutes(noticeMinutes(ctx.knobs, ctx.now));
         a.closesAt = a.opensAt + Durations.minutes(ctx.knobs.outpostAssaultWindowMinutes);
         a.opened = a.opensAt <= ctx.now;
         book.assaults.add(a);

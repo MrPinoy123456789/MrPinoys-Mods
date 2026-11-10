@@ -42,7 +42,7 @@ import java.util.UUID;
  *   /battle                                          to your kingdom's camp (only while a war hour is on)
  *   /charter admin battle field &lt;radius&gt;            the field: a circle round where you stand
  *   /charter admin battle camp add | clear           where kingdoms arrive
- *   /charter admin battle start [minutes] | end | status
+ *   /charter admin battle start [force] [minutes] | end | status
  * </pre>
  */
 public final class BattleWorld {
@@ -95,9 +95,13 @@ public final class BattleWorld {
                         .then(Commands.literal("add").executes(BattleWorld::campAdd))
                         .then(Commands.literal("clear").executes(BattleWorld::campClear)))
                 .then(Commands.literal("start")
-                        .executes(ctx -> start(ctx, 0))
+                        .executes(ctx -> start(ctx, 0, false))
+                        .then(Commands.literal("force")
+                                .executes(ctx -> start(ctx, 0, true))
+                                .then(Commands.argument("minutes", IntegerArgumentType.integer(5, 600))
+                                        .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes"), true))))
                         .then(Commands.argument("minutes", IntegerArgumentType.integer(5, 600))
-                                .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes")))))
+                                .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes"), false))))
                 .then(Commands.literal("end").executes(BattleWorld::end));
     }
 
@@ -206,9 +210,10 @@ public final class BattleWorld {
         return ok(ctx, Text.get("battle.camp.cleared"));
     }
 
-    private static int start(CommandContext<CommandSourceStack> ctx, int minutes) {
+    private static int start(CommandContext<CommandSourceStack> ctx, int minutes, boolean force) {
         CharterRuntime rt = rt();
         var problem = Battles.startProblem(rt.state);
+        if (problem == null && !force && !charter.season.WarWeek.battleDay(rt.knobs, rt.clock.now())) problem = Battles.NOT_TODAY;
         if (problem != null) return fail(ctx, problem.text());
         rt.engine.recordSystem(Battles.start(rt.state, rt.knobs, rt.clock.now(), minutes));
         tend(ctx.getSource().getServer());

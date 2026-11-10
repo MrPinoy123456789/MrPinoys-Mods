@@ -25,6 +25,10 @@ public final class WarBook {
         public long declaredAt;
         public long opensAt;
         public long expiresAt;
+        /** The war week: the wall time this goal lapses, when the first war window after its notice closes. 0 off the week. */
+        public long lapsesAtWall;
+        /** The WarOpened line was told. */
+        public boolean announced;
         /** True from the moment capture may begin. */
         public boolean opened;
         /** Siege milliseconds the attackers have held the outpost's chunk with no defender in it. */

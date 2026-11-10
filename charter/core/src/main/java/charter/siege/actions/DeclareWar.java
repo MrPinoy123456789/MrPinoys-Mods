@@ -40,6 +40,7 @@ public record DeclareWar(OrgId org, CoreId outpost, CoreId from) implements Acti
     public static final Reason ALREADY_NAMED = new Reason("war_already_named", "A war already names that outpost.");
     public static final Reason TOO_MANY = new Reason("war_too_many", "Your nation already has all the wars it may hold at once.");
     public static final Reason NO_STAKE = new Reason("war_no_stake", "Declaring war puts up part of the other outpost's deposit and your treasury holds less.");
+    public static final Reason DECLARE_CLOSED = new Reason("war_declare_closed", "Wars are declared Thursday to Friday and fought on Saturday.");
     public static final Reason TRUCE = new Reason("war_truce", "There was a war between your nations too recently. The truce has not run out.");
 
     @Override
@@ -54,7 +55,9 @@ public record DeclareWar(OrgId org, CoreId outpost, CoreId from) implements Acti
 
     @Override
     public Outcome check(ActionContext ctx) {
-        if (ctx.state.season.running) return Outcome.refuse(charter.season.SeasonReasons.NO_WARS);
+        boolean week = charter.season.WarWeek.on(ctx.knobs);
+        if (ctx.state.season.running && !(week && ctx.knobs.weekWarsDuringSeason)) return Outcome.refuse(charter.season.SeasonReasons.NO_WARS);
+        if (week && !charter.season.WarWeek.declareOpen(ctx.knobs, ctx.now)) return Outcome.refuse(DECLARE_CLOSED);
         var attacker = ctx.state.org(org);
         if (attacker.isEmpty() || !attacker.get().isTopLevel()) return Outcome.refuse(NOT_A_NATION);
         Core target = ctx.state.core(outpost).orElse(null);
@@ -119,6 +122,12 @@ public record DeclareWar(OrgId org, CoreId outpost, CoreId from) implements Acti
         goal.declaredAt = now;
         goal.opensAt = now + Durations.hours(ctx.knobs.warGoalNoticeHours);
         goal.expiresAt = now + Durations.hours(ctx.knobs.warGoalHours);
+        if (charter.season.WarWeek.on(ctx.knobs)) {
+            // The war week: the war runs until the first war window after its notice closes, however long that is.
+            long opensWall = ctx.now + Durations.hours(ctx.knobs.warGoalNoticeHours);
+            goal.lapsesAtWall = charter.season.WarWeek.warWindowCloses(ctx.knobs, opensWall);
+            goal.expiresAt = Long.MAX_VALUE / 4;
+        }
         ctx.state.wars.goals.add(goal);
         return List.of(new SiegeEvents.WarDeclared(ctx.now, now, goal.id, org, defender, outpost, goal.opensAt));
     }

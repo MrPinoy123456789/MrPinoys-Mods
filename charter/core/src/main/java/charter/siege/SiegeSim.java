@@ -210,12 +210,23 @@ public final class SiegeSim {
                 end(goal, true, wall, now, events);
                 continue;
             }
-            if (now >= goal.expiresAt) {
+            boolean week = charter.season.WarWeek.on(knobs);
+            // A war declared before the week was switched on keeps its own end.
+            if (week && goal.lapsesAtWall > 0 ? wall >= goal.lapsesAtWall : now >= goal.expiresAt) {
                 end(goal, true, wall, now, events);
                 continue;
             }
-            if (!goal.opened && now >= goal.opensAt) {
+            if (week) {
+                // The war week: the goal is open (capturable, its claims unprotected) only inside Saturday's window.
+                boolean open = now >= goal.opensAt && charter.season.WarWeek.warWindow(knobs, wall);
+                if (open && !goal.announced) {
+                    goal.announced = true;
+                    events.add(new SiegeEvents.WarOpened(wall, now, goal.id, goal.attacker, goal.defender, goal.outpost));
+                }
+                goal.opened = open;
+            } else if (!goal.opened && now >= goal.opensAt) {
                 goal.opened = true;
+                goal.announced = true;
                 events.add(new SiegeEvents.WarOpened(wall, now, goal.id, goal.attacker, goal.defender, goal.outpost));
             }
             if (!goal.opened) continue;

@@ -36,4 +36,6 @@ public final class SeasonReasons {
     public static final Reason FEW_SPOTS = new Reason("season_few_spots", "There are not enough spots for the outposts a day stands.");
     public static final Reason NO_PLANTING = new Reason("season_no_planting", "Outposts belong to the season now. Take one instead of planting one.");
     public static final Reason NO_WARS = new Reason("season_no_wars", "Outposts are fought over in the season. Blow a horn instead of declaring war.");
+    public static final Reason FROZEN = new Reason("season_frozen", "Outposts rest until the next fight. Monday to Thursday, or Friday's finale.");
+    public static final Reason FINALE_LATE = new Reason("season_finale_late", "Too close to the bell. The gate would open after it.");
 }

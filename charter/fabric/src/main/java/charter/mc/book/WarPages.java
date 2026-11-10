@@ -133,20 +133,36 @@ public final class WarPages {
         String site = rt.describe.core(goal.outpost);
         String attacker = rt.describe.org(goal.attacker);
         if (!goal.opened) {
-            return Text.get("book.war.against_waiting", "org", attacker, "site", site, "time", Chat.duration(goal.opensAt - now));
+            return Text.get("book.war.against_waiting", "org", attacker, "site", site, "time", Chat.duration(waiting(rt, goal, now)));
         }
         return Text.get("book.war.against_open", "org", attacker, "site", site, "minutes", rt.knobs.outpostCaptureMinutes,
-                "time", Chat.duration(goal.expiresAt - now));
+                "time", Chat.duration(left(rt, goal, now)));
     }
 
     private static String by(CharterRuntime rt, WarBook.Goal goal, long now) {
         String site = rt.describe.core(goal.outpost);
         String defender = rt.describe.org(goal.defender);
         if (!goal.opened) {
-            return Text.get("book.war.by_waiting", "org", defender, "site", site, "time", Chat.duration(goal.opensAt - now));
+            return Text.get("book.war.by_waiting", "org", defender, "site", site, "time", Chat.duration(waiting(rt, goal, now)));
         }
         return Text.get("book.war.by_open", "org", defender, "site", site, "minutes", rt.knobs.outpostCaptureMinutes,
-                "time", Chat.duration(goal.expiresAt - now));
+                "time", Chat.duration(left(rt, goal, now)));
+    }
+
+    /** Until capture may begin: the notice, and with the war week on, Saturday's window too. */
+    static long waiting(CharterRuntime rt, WarBook.Goal goal, long now) {
+        long notice = Math.max(0, goal.opensAt - now);
+        if (!charter.season.WarWeek.on(rt.knobs)) return notice;
+        long wall = rt.clock.now() + notice;
+        int[] w = charter.season.WarWeek.window(rt.knobs.warWindow);
+        long opens = charter.season.WarWeek.warWindow(rt.knobs, wall) || w == null ? wall : charter.season.WarWeek.next(rt.knobs, wall, w[0]);
+        return Math.max(0, opens - rt.clock.now());
+    }
+
+    /** Until the war ends: its length, or with the war week on, until Saturday's window closes. */
+    static long left(CharterRuntime rt, WarBook.Goal goal, long now) {
+        if (charter.season.WarWeek.on(rt.knobs) && goal.lapsesAtWall > 0) return Math.max(0, goal.lapsesAtWall - rt.clock.now());
+        return goal.expiresAt - now;
     }
 
     /** What declaring means, in plain words, then the question. */

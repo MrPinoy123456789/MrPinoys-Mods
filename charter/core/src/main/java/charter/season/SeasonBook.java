@@ -248,6 +248,11 @@ public final class SeasonBook {
     public final Map<PlayerId, Alerts> alerts = new LinkedHashMap<>();
     public long valorDay;
     public int day;
+    /** The war week's finale: hours each kingdom has held in tonight's window, and which week each step last ran for. */
+    public final Map<OrgId, Long> finaleMillis = new LinkedHashMap<>();
+    public long finaleWarnedWeek;
+    public long finaleStartedWeek;
+    public long finaleBellWeek;
     /**
      * The kingdom that won the last season with a winner, its season number, and the members it had when it won: they
      * carry the title, and its banner stands at spawn, until the next season ends. Null when none has.

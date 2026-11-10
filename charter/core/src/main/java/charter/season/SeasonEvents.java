@@ -94,6 +94,17 @@ public final class SeasonEvents {
     public record CrownMaceKill(long at, int season, OrgId kingdom, PlayerId holder, PlayerId victim) implements HistoryEvent {
     }
 
+    /** The war week: the outpost finale is about to start; {@code bellAt} is when its bell rings. */
+    public record FinaleSoon(long at, long bellAt) implements HistoryEvent {
+    }
+
+    public record FinaleStarted(long at, long bellAt) implements HistoryEvent {
+    }
+
+    /** The finale's bell. {@code standings}, {@code holders} and {@code table} are already in words. */
+    public record FinaleBell(long at, int season, String standings, String holders, String table) implements HistoryEvent {
+    }
+
     /** A war hour began: {@code minutes} long, on the field the operator marked. */
     public record BattleStarted(long at, int battle, int minutes) implements HistoryEvent {
     }

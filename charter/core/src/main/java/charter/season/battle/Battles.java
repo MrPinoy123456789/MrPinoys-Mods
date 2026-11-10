@@ -29,6 +29,7 @@ public final class Battles {
     public static final Reason NO_CAMPS = new Reason("battle_no_camps", "The field has no camps. Stand where a kingdom arrives and use battle camp add.");
     public static final Reason RUNNING = new Reason("battle_running", "A war hour is already on.");
     public static final Reason NOT_RUNNING = new Reason("battle_not_running", "No war hour is on right now.");
+    public static final Reason NOT_TODAY = new Reason("battle_not_today", "War hours are on Saturdays in the war week. Use battle start force to run one anyway.");
     public static final Reason NO_KINGDOM = new Reason("battle_no_kingdom", "Only a kingdom's members fight in the war hour.");
 
     private Battles() {

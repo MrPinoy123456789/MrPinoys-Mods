@@ -46,6 +46,8 @@ public final class Turnout {
                            int valorFought, int valorWon, String renownWhy) {
         Set<OrgId> sides = new LinkedHashSet<>(fought.values());
         if (sides.size() < 2) return Paid.NOTHING;
+        // The war week's rest day pays no war rewards.
+        if (WarWeek.restDay(knobs, now)) return Paid.NOTHING;
         SeasonRewards rewards = state.season.rewards;
         Map<PlayerId, Integer> valor = new LinkedHashMap<>();
         Map<OrgId, Integer> counted = new LinkedHashMap<>();

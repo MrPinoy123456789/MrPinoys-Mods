@@ -927,8 +927,8 @@ public final class SeasonWorld {
         if (armed == null || now - armed > ARM_MILLIS) {
             ARMED.put(player.getUUID(), now);
             player.sendSystemMessage(Component.literal(Text.get("season.horn.confirm", "name", name,
-                    "stake", charter.api.Coin.words(rt.knobs.outpostHornStakeSovereigns * 64L),
-                    "minutes", rt.knobs.outpostAssaultNoticeMinutes)).withStyle(ChatFormatting.GOLD));
+                    "stake", charter.api.Coin.words(HornOutpost.stakeSovereigns(rt.knobs, now) * 64L),
+                    "minutes", HornOutpost.noticeMinutes(rt.knobs, now))).withStyle(ChatFormatting.GOLD));
             return InteractionResult.FAIL;
         }
         ARMED.remove(player.getUUID());
@@ -938,7 +938,7 @@ public final class SeasonWorld {
             return InteractionResult.FAIL;
         }
         player.sendSystemMessage(Component.literal(Text.get("season.horn.blown", "name", name,
-                "minutes", rt.knobs.outpostAssaultNoticeMinutes)).withStyle(ChatFormatting.GOLD));
+                "minutes", HornOutpost.noticeMinutes(rt.knobs, now))).withStyle(ChatFormatting.GOLD));
         return InteractionResult.PASS;
     }
 

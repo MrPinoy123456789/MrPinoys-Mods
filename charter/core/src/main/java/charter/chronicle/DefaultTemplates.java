@@ -253,6 +253,12 @@ public final class DefaultTemplates {
                 "The Crown Mace of season {season} is retired.", KINGDOM);
         t.put("SeasonEvents.CrownMaceKill", "On {when}, {holder} of {kingdom} felled {victim} with the Crown Mace.",
                 "{holder}'s Crown Mace fells {victim}.", REALM);
+        t.put("SeasonEvents.FinaleSoon", "On {when}, the heralds called the outpost finale: half an hour to the first horn.",
+                "Outpost finale in 30 minutes! Whoever holds a flag at the bell keeps it all weekend.", REALM);
+        t.put("SeasonEvents.FinaleStarted", "On {when}, the outpost finale began. Horns cost double and gates open fast.",
+                "The outpost finale is on! Horns cost double, gates open in 5 minutes.", REALM);
+        t.put("SeasonEvents.FinaleBell", "On {when}, the finale bell rang: {standings}. The flags stay with {holders} until Monday. The season so far: {table}.",
+                "The bell! {standings}. Flags held: {holders}.", REALM);
         t.put("SeasonEvents.BattleStarted", "On {when}, the war horns blew for war hour {battle}. The kingdoms have {minutes} minutes on the field.",
                 "War hour! Type /battle to join the fight. {minutes} minutes.", REALM);
         t.put("SeasonEvents.BattleEnded", "On {when}, war hour {battle} ended. {winner?% held the field. }The tally: {table}.",
