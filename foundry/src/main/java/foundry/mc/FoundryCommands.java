@@ -71,6 +71,10 @@ final class FoundryCommands {
                         .executes(ctx -> help(ctx.getSource()))
                         .then(Commands.literal("help").executes(ctx -> help(ctx.getSource())))
                         .then(Commands.literal("status").executes(ctx -> status(ctx.getSource())))
+                        .then(Commands.literal("purge").then(Commands.literal("elytra")
+                                .then(Commands.literal("start").executes(ctx -> purgeReply(ctx.getSource(), ElytraPurge.start(ctx.getSource().getServer()))))
+                                .then(Commands.literal("status").executes(ctx -> purgeReply(ctx.getSource(), ElytraPurge.status())))
+                                .then(Commands.literal("stop").executes(ctx -> purgeReply(ctx.getSource(), ElytraPurge.stop())))))
                         .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
                         .then(Commands.literal("validate").executes(ctx -> validate(ctx.getSource())))
                         .then(Commands.literal("worn").then(Commands.literal("list")
@@ -179,7 +183,7 @@ final class FoundryCommands {
     private static int help(CommandSourceStack src) {
         src.sendSuccess(() -> Component.literal(
                 "Foundry: /foundry status, list, validate, reload, pack status, pack build, rename <old> <new>,"
-                        + " give <player> <id> [count]"), false);
+                        + " give <player> <id> [count], purge elytra start|status|stop"), false);
         return 1;
     }
 
@@ -189,6 +193,11 @@ final class FoundryCommands {
         src.sendSuccess(() -> Component.literal("Foundry: " + FoundryItems.all().size() + " items registered, "
                 + set.recipes().size() + " recipes, "
                 + errors + " errors, " + (set.problems().size() - errors) + " warnings at last load."), false);
+        return 1;
+    }
+
+    private static int purgeReply(net.minecraft.commands.CommandSourceStack src, String text) {
+        src.sendSuccess(() -> Component.literal(text), true);
         return 1;
     }
 
