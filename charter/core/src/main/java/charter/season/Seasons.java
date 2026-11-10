@@ -184,6 +184,28 @@ public final class Seasons {
                 && Math.abs(chunk.z() - center.z()) <= radius;
     }
 
+    /**
+     * Whether a nether portal at this block may not be built or come out of: it is inside a standing outpost's plot, or
+     * within {@code reach} blocks of one. The game builds a new frame up to 16 blocks from the spot it asks about, so
+     * building asks with a reach of 16 and an existing portal with 0. Only while a season runs, and only with
+     * {@code seasonNoPortalsInPlots}.
+     */
+    public static boolean portalBarred(CharterState state, Knobs knobs, String dimension, int x, int z, int reach) {
+        SeasonBook book = state.season;
+        if (!knobs.seasonEnabled || !knobs.seasonNoPortalsInPlots || !book.running) return false;
+        int r = knobs.seasonPlotRadius;
+        for (SeasonBook.Standing s : book.standing) {
+            ChunkKey c = book.spot(s.spot).map(p -> p.chunk).orElse(null);
+            if (c == null || !c.dimension().equals(dimension)) continue;
+            int minX = (c.x() - r) * 16 - reach;
+            int maxX = (c.x() + r) * 16 + 15 + reach;
+            int minZ = (c.z() - r) * 16 - reach;
+            int maxZ = (c.z() + r) * 16 + 15 + reach;
+            if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) return true;
+        }
+        return false;
+    }
+
     /** One outer side of a plot: the chunk, and which side of it (0 west, 1 east, 2 north, 3 south). */
     public record Edge(ChunkKey chunk, int side) {
     }

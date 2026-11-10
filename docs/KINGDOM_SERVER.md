@@ -484,7 +484,11 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   ends. Nothing stands until a season has a winner.
 - **`/outpost` in a season** goes to the flag of an outpost your side holds, never a neutral one, and costs no food. One
   under a horn against your kingdom comes first, so the defenders' click goes where the fight is.
-- **Not built yet:** the War Table at spawn and blocking portals into a plot.
+- **No portal links into a plot** (built on `feature/outpost-portal-block`, `seasonNoPortalsInPlots`, on by default).
+  While a season runs, a trip from the Nether never builds a new portal frame inside an outpost plot or within 16
+  blocks of one, and never comes out of a portal already standing inside one (a ruined portal the spot was put on,
+  say). With nowhere else to come out, the trip does not happen, as at spawn. False lets portals work as in vanilla.
+- **Not built yet:** the War Table at spawn.
 - **The flag is broken to be taken** (owner, 2026-11-09, `outpostCaptureByBreak`, on by default). The flag is a banner
   the server places on the block the operator stood on at `spot add`. A neutral flag is a plain white banner: any
   kingdom's member, or a mercenary on an outpost contract, breaks it once the outpost is awake, and it stands again at
