@@ -190,7 +190,7 @@ final class PledgeCommands {
 
     private void record(UUID id, String name, String kingdom, long amount, String via) {
         s.flushMoney.run();
-        s.log.tx(name + " pledged " + amount + " Valor to " + kingdom + " as Renown (" + via + ")",
+        s.log.tx(name + " pledged " + amount + " Valor to " + chartercurrency.core.KingdomNames.traced(s.kingdoms.source(), kingdom) + " as Renown (" + via + ")",
                 Analytics.Event.of(Analytics.VALOR_PLEDGE).player(id, name).kingdom(kingdom)
                         .currency("valor").amount(amount).balanceAfter(s.economy.getBalance(id, s.valor()))
                         .put("renownAfter", s.treasury.renown(kingdom)).put("via", via));

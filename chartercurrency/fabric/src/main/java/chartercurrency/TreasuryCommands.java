@@ -5,6 +5,7 @@ import chartercurrency.core.Analytics;
 import chartercurrency.core.Currency;
 import chartercurrency.core.CurrencyRegistry;
 import chartercurrency.core.Denomination;
+import chartercurrency.core.KingdomNames;
 import chartercurrency.core.KingdomSource;
 import chartercurrency.core.Treasury;
 import chartercurrency.core.Wallet;
@@ -115,15 +116,9 @@ final class TreasuryCommands {
         }
     }
 
-    /** Match a typed kingdom id or display name against what the source knows. */
+    /** Match a typed kingdom name or id (any case, quotes allowed) against what the source knows. */
     Optional<String> resolveOrg(String typed) {
-        for (String id : kingdomSource().kingdomIds()) {
-            if (id.equalsIgnoreCase(typed)
-                    || kingdomSource().displayName(id).equalsIgnoreCase(typed)) {
-                return Optional.of(id);
-            }
-        }
-        return Optional.empty();
+        return KingdomNames.resolve(kingdomSource(), typed, false);
     }
 
     // ---- /treasury ----------------------------------------------------------
@@ -134,7 +129,7 @@ final class TreasuryCommands {
                 : StringArgumentType.getString(ctx, kingdomArg));
         if (org.isEmpty()) return 0;
         Currency coin = s.coin();
-        String name = kingdomSource().displayName(org.get());
+        String name = KingdomNames.name(kingdomSource(), org.get());
 
         source.sendSuccess(Messages::rule, false);
         source.sendSuccess(() -> Messages.title(name.toUpperCase(Locale.ROOT) + " TREASURY"), false);
@@ -219,12 +214,12 @@ final class TreasuryCommands {
         if (plan.change() > 0) CoinOps.give(player, coin, plan.changeCoins());
 
         source.sendSuccess(() -> Messages.good("Deposited ").append(Messages.priced(coin, credited))
-                .append(Messages.good(" into the " + kingdomSource().displayName(org.get()) + " treasury.")), false);
+                .append(Messages.good(" into the " + KingdomNames.name(kingdomSource(), org.get()) + " treasury.")), false);
         if (plan.change() > 0) {
             source.sendSuccess(() -> Messages.body("Change: " + coin.describe(plan.change())), false);
         }
         s.log.tx(player.getName().getString() + " deposited " + credited + " Marks into the "
-                + org.get() + " treasury (balance " + s.treasury.balance(org.get()) + ")",
+                + KingdomNames.traced(kingdomSource(), org.get()) + " treasury (balance " + s.treasury.balance(org.get()) + ")",
                 Analytics.Event.of(Analytics.TREASURY_DEPOSIT).player(player.getUUID(), player.getName().getString())
                         .kingdom(org.get()).currency(Analytics.COIN).amount(credited)
                         .balanceAfter(s.treasury.balance(org.get())).put("change", plan.change()));
@@ -317,11 +312,11 @@ final class TreasuryCommands {
         s.flushMoney.run();
         long taken = marks;
         source.sendSuccess(() -> Messages.good("Took ").append(Messages.priced(coin, taken))
-                .append(Messages.good(" from the " + kingdomSource().displayName(org.get()) + " treasury.")), false);
+                .append(Messages.good(" from the " + KingdomNames.name(kingdomSource(), org.get()) + " treasury.")), false);
         source.sendSuccess(() -> Messages.body("Treasury now: ")
                 .append(Messages.priced(coin, s.treasury.balance(org.get()))), false);
         s.log.tx(player.getName().getString() + " withdrew " + marks + " Marks from the "
-                + org.get() + " treasury (balance " + s.treasury.balance(org.get()) + ")",
+                + KingdomNames.traced(kingdomSource(), org.get()) + " treasury (balance " + s.treasury.balance(org.get()) + ")",
                 Analytics.Event.of(Analytics.TREASURY_WITHDRAW).player(player.getUUID(), player.getName().getString())
                         .kingdom(org.get()).currency(Analytics.COIN).amount(marks)
                         .balanceAfter(s.treasury.balance(org.get())));
@@ -330,7 +325,7 @@ final class TreasuryCommands {
 
     /** Why a withdrawal was refused, in words that say where to go instead. */
     private String withdrawRefusal(String org, ServerPlayer player, long marks) {
-        String name = kingdomSource().displayName(org);
+        String name = KingdomNames.name(kingdomSource(), org);
         if (kingdomSource().governsSpending()) {
             return name + " spends its treasury through Charter: take coin at your kingdom's Bank, or from the"
                     + " treasury page of your Charter book. Both check your spend right, your limit and the vote.";
@@ -349,7 +344,7 @@ final class TreasuryCommands {
         CommandSourceStack source = ctx.getSource();
         String filter = null;
         int page = 1;
-        String kingdom = null;
+        StringBuilder kingdom = new StringBuilder();
         for (String token : options.trim().split("\\s+")) {
             if (token.isEmpty()) continue;
             if (token.equalsIgnoreCase("coin") || token.equalsIgnoreCase("renown")) {
@@ -357,10 +352,12 @@ final class TreasuryCommands {
             } else if (token.chars().allMatch(Character::isDigit)) {
                 page = Math.max(1, Integer.parseInt(token));
             } else {
-                kingdom = token;
+                // The other words are the kingdom, so a name with a space works with or without quotes.
+                if (kingdom.length() > 0) kingdom.append(' ');
+                kingdom.append(token);
             }
         }
-        return showLedger(source, filter, page, kingdom);
+        return showLedger(source, filter, page, kingdom.length() == 0 ? null : kingdom.toString());
     }
 
     /** The ledger page for the player's own kingdom, or a named one for ops. */
@@ -373,7 +370,7 @@ final class TreasuryCommands {
         int pages = Math.max(1, (entries.size() + PER_PAGE - 1) / PER_PAGE);
         page = Math.min(page, pages);
         int from = (page - 1) * PER_PAGE;
-        String title = kingdomSource().displayName(org.get()).toUpperCase(Locale.ROOT) + " LEDGER";
+        String title = KingdomNames.name(kingdomSource(), org.get()).toUpperCase(Locale.ROOT) + " LEDGER";
         int shownPage = page;
         source.sendSuccess(Messages::rule, false);
         source.sendSuccess(() -> Messages.title(title), false);
@@ -397,6 +394,6 @@ final class TreasuryCommands {
     }
 
     private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> kingdoms() {
-        return (ctx, builder) -> SharedSuggestionProvider.suggest(kingdomSource().kingdomIds(), builder);
+        return KingdomArgs.names(this::kingdomSource, false);
     }
 }

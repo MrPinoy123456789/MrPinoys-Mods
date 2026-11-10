@@ -5,6 +5,7 @@ import chartercurrency.core.CoinInput;
 import chartercurrency.core.Currency;
 import chartercurrency.core.CurrencyRegistry;
 import chartercurrency.core.Denomination;
+import chartercurrency.core.KingdomNames;
 import chartercurrency.core.ManualKingdomSource;
 import chartercurrency.core.Wallet;
 import com.mojang.brigadier.CommandDispatcher;
@@ -62,7 +63,10 @@ final class KingdomAdminCommands {
                                                 .executes(ctx -> kingdomCreate(ctx, "name")))))
                         .then(Commands.literal("remove")
                                 .then(Commands.argument("id", StringArgumentType.word())
-                                        .suggests(kingdoms())
+                                        // The stand-in's own ids, a bare word; only offered when kingdoms are manual.
+                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
+                                                s.kingdoms.manualActive() ? s.kingdoms.manual().kingdomIds()
+                                                        : java.util.List.<String>of(), b))
                                         .executes(this::kingdomRemove))))
                 .then(Commands.literal("money").then(player().executes(this::money)))
                 .then(Commands.literal("fine")
@@ -142,16 +146,23 @@ final class KingdomAdminCommands {
         });
     }
 
+    /** Kingdom names, quoted where needed; never the org: codes (owner, 2026-11-10). */
     private SuggestionProvider<CommandSourceStack> kingdoms() {
-        return (ctx, b) -> SharedSuggestionProvider.suggest(s.kingdoms.source().kingdomIds(), b);
+        return KingdomArgs.names(s.kingdoms::source, false);
     }
 
     private SuggestionProvider<CommandSourceStack> kingdomsAndNone() {
-        return (ctx, b) -> {
-            java.util.List<String> all = new java.util.ArrayList<>(s.kingdoms.source().kingdomIds());
-            all.add("none");
-            return SharedSuggestionProvider.suggest(all, b);
-        };
+        return KingdomArgs.names(s.kingdoms::source, false, "none");
+    }
+
+    /** A kingdom's name for a reply. */
+    private String name(String id) {
+        return KingdomNames.name(s.kingdoms.source(), id);
+    }
+
+    /** A kingdom for a log line: its name with the id in brackets for tracing. */
+    private String traced(String id) {
+        return KingdomNames.traced(s.kingdoms.source(), id);
     }
 
     private String op(CommandContext<CommandSourceStack> ctx) {
@@ -190,7 +201,8 @@ final class KingdomAdminCommands {
             String lord = lords.isEmpty() ? "vacant" : String.join(" and ", lords.stream().map(s.names::nameOf).toList());
             String members = s.kingdoms.manualActive()
                     ? String.valueOf(s.kingdoms.manual().memberCount(id)) : "n/a";
-            source.sendSuccess(() -> Messages.body(id + "  " + src.displayName(id) + "  Lord: " + lord
+            String label = s.kingdoms.manualActive() ? name(id) + " (" + id + ")" : name(id);
+            source.sendSuccess(() -> Messages.body(label + "  Lord: " + lord
                     + "  members: " + members + "  treasury: " + s.coin().describe(s.treasury.balance(id))), false);
         }
         source.sendSuccess(Messages::rule, false);
@@ -203,7 +215,8 @@ final class KingdomAdminCommands {
         Optional<UUID> id = uuidOf(ctx, "player");
         if (id.isEmpty()) return 0;
         String kingdom = StringArgumentType.getString(ctx, "kingdom");
-        String target = kingdom.equalsIgnoreCase("none") ? null : kingdom;
+        String target = kingdom.equalsIgnoreCase("none") ? null
+                : KingdomNames.resolve(s.kingdoms.manual(), kingdom, false).orElse(kingdom);
         if (!s.kingdoms.manual().setMember(id.get(), target)) {
             source.sendFailure(Messages.bad("No kingdom called '" + kingdom + "'."));
             return 0;
@@ -211,7 +224,7 @@ final class KingdomAdminCommands {
         String who = s.names.nameOf(id.get());
         source.sendSuccess(() -> Messages.good(who + " is now "
                 + (target == null ? "in no kingdom." : "in " + s.kingdoms.manual().displayName(target) + ".")), true);
-        s.log.admin(op(ctx) + " set " + who + " to kingdom " + (target == null ? "none" : target));
+        s.log.admin(op(ctx) + " set " + who + " to kingdom " + (target == null ? "none" : traced(target)));
         return 1;
     }
 
@@ -220,15 +233,16 @@ final class KingdomAdminCommands {
         if (!manualOnly(source)) return 0;
         Optional<UUID> id = uuidOf(ctx, "player");
         if (id.isEmpty()) return 0;
-        String kingdom = StringArgumentType.getString(ctx, "kingdom");
+        String typed = StringArgumentType.getString(ctx, "kingdom");
+        String kingdom = KingdomNames.resolve(s.kingdoms.manual(), typed, false).orElse(typed);
         if (!s.kingdoms.manual().setLord(kingdom, id.get())) {
-            source.sendFailure(Messages.bad("No kingdom called '" + kingdom + "'."));
+            source.sendFailure(Messages.bad("No kingdom called '" + typed + "'."));
             return 0;
         }
         String who = s.names.nameOf(id.get());
         source.sendSuccess(() -> Messages.good(who + " is now Lord of "
                 + s.kingdoms.manual().displayName(kingdom) + "."), true);
-        s.log.admin(op(ctx) + " made " + who + " Lord of " + kingdom);
+        s.log.admin(op(ctx) + " made " + who + " Lord of " + traced(kingdom));
         return 1;
     }
 
@@ -333,7 +347,7 @@ final class KingdomAdminCommands {
         var banks = s.banks.snapshot();
         source.sendSuccess(() -> Messages.title("BANKS (" + banks.size() + ")"), false);
         banks.forEach((site, kingdom) -> source.sendSuccess(() -> Messages.body("  "
-                + (kingdom.isEmpty() ? "nobody's" : s.kingdoms.source().displayName(kingdom))
+                + (kingdom.isEmpty() ? "nobody's" : name(kingdom))
                 + ": " + BankStation.coordinates(site)), false));
         return 1;
     }
@@ -344,12 +358,12 @@ final class KingdomAdminCommands {
         if (org.isEmpty()) return 0;
         Optional<String> site = s.banks.siteOf(org.get());
         if (site.isEmpty() || !s.banks.remove(site.get())) {
-            ctx.getSource().sendFailure(Messages.bad(s.kingdoms.source().displayName(org.get()) + " has no Bank."));
+            ctx.getSource().sendFailure(Messages.bad(name(org.get()) + " has no Bank."));
             return 0;
         }
-        ctx.getSource().sendSuccess(() -> Messages.good("Forgot " + s.kingdoms.source().displayName(org.get())
+        ctx.getSource().sendSuccess(() -> Messages.good("Forgot " + name(org.get())
                 + "'s Bank at " + BankStation.coordinates(site.get()) + ". The vault block, if any, is now plain."), true);
-        s.log.admin(op(ctx) + " forgot the Bank at " + site.get());
+        s.log.admin(op(ctx) + " forgot " + traced(org.get()) + "'s Bank at " + site.get());
         return 1;
     }
 
@@ -357,7 +371,7 @@ final class KingdomAdminCommands {
 
     private Optional<String> orgArg(CommandContext<CommandSourceStack> ctx) {
         String typed = StringArgumentType.getString(ctx, "kingdom");
-        Optional<String> id = treasuryCommands.resolveOrg(typed);
+        Optional<String> id = KingdomNames.resolve(s.kingdoms.source(), typed, false);
         if (id.isEmpty()) ctx.getSource().sendFailure(Messages.bad("No kingdom called '" + typed + "'."));
         return id;
     }
@@ -377,10 +391,10 @@ final class KingdomAdminCommands {
             return 0;
         }
         source.sendSuccess(() -> Messages.good((add ? "Added " : "Removed ")
-                + s.coin().describe(amount) + (add ? " to " : " from ") + org.get()
+                + s.coin().describe(amount) + (add ? " to " : " from ") + name(org.get())
                 + ". Balance " + s.coin().describe(s.treasury.balance(org.get())) + "."), true);
         s.log.admin(op(ctx) + (add ? " added " : " removed ") + amount + " Marks "
-                + (add ? "to" : "from") + " the " + org.get() + " treasury",
+                + (add ? "to" : "from") + " the " + traced(org.get()) + " treasury",
                 Analytics.Event.of(Analytics.TREASURY_ADMIN).kingdom(org.get()).currency(Analytics.COIN)
                         .amount(amount).balanceAfter(s.treasury.balance(org.get()))
                         .put("delta", add ? amount : -amount).put("by", op(ctx)));
@@ -412,14 +426,14 @@ final class KingdomAdminCommands {
                 source.sendFailure(Messages.bad("Could not credit " + who + ". Nothing was changed."));
                 return 0;
             }
-            source.sendSuccess(() -> Messages.good("Paid " + coin.describe(marks) + " from " + org.get()
+            source.sendSuccess(() -> Messages.good("Paid " + coin.describe(marks) + " from " + name(org.get())
                     + " to " + who + "'s bank."), true);
             ServerPlayer online = source.getServer().getPlayerList().getPlayer(target.get());
             if (online != null) {
                 online.sendSystemMessage(Messages.good("Received ").append(Messages.priced(coin, marks))
-                        .append(Messages.good(" from the " + s.kingdoms.source().displayName(org.get()) + " treasury.")));
+                        .append(Messages.good(" from the " + name(org.get()) + " treasury.")));
             }
-            s.log.admin(op(ctx) + " paid " + marks + " Marks from the " + org.get() + " treasury to " + who,
+            s.log.admin(op(ctx) + " paid " + marks + " Marks from the " + traced(org.get()) + " treasury to " + who,
                     Analytics.Event.of(Analytics.TREASURY_PAY).player(target.get(), who).kingdom(org.get())
                             .currency(Analytics.COIN).amount(marks).balanceAfter(s.treasury.balance(org.get()))
                             .put("to", "bank").put("playerBalanceAfter", s.economy.getBalance(target.get(), coin))
@@ -449,10 +463,10 @@ final class KingdomAdminCommands {
         CoinOps.give(online, coin, needed);
         s.flushMoney.run();
         online.sendSystemMessage(Messages.good("Received ").append(Messages.priced(coin, marks))
-                .append(Messages.good(" from the " + s.kingdoms.source().displayName(org.get()) + " treasury.")));
-        source.sendSuccess(() -> Messages.good("Handed " + coin.describe(marks) + " from " + org.get()
+                .append(Messages.good(" from the " + name(org.get()) + " treasury.")));
+        source.sendSuccess(() -> Messages.good("Handed " + coin.describe(marks) + " from " + name(org.get())
                 + " to " + who + "."), true);
-        s.log.admin(op(ctx) + " gave " + marks + " Marks of coin from the " + org.get() + " treasury to " + who,
+        s.log.admin(op(ctx) + " gave " + marks + " Marks of coin from the " + traced(org.get()) + " treasury to " + who,
                 Analytics.Event.of(Analytics.TREASURY_GIVE).player(target.get(), who).kingdom(org.get())
                         .currency(Analytics.COIN).amount(marks).balanceAfter(s.treasury.balance(org.get()))
                         .put("to", "inventory").put("by", op(ctx)));
@@ -488,18 +502,18 @@ final class KingdomAdminCommands {
         }
         if (org.isPresent() && !s.treasury.credit(org.get(), marks, "fine", op(ctx), "from " + who)) {
             s.economy.deposit(target.get(), coin, marks);
-            source.sendFailure(Messages.bad("The " + org.get() + " treasury could not take it. " + who + " was refunded."));
+            source.sendFailure(Messages.bad("The " + name(org.get()) + " treasury could not take it. " + who + " was refunded."));
             return 0;
         }
-        String where = org.map(o -> " to " + s.kingdoms.source().displayName(o)).orElse("");
+        String where = org.map(o -> " to " + name(o)).orElse("");
         source.sendSuccess(() -> Messages.good("Fined " + who + " " + coin.describe(marks) + where + ". "
                 + who + " has " + coin.describe(s.economy.getBalance(target.get(), coin)) + " left."), true);
         ServerPlayer online = source.getServer().getPlayerList().getPlayer(target.get());
         if (online != null) {
             online.sendSystemMessage(Messages.bad("You were fined ").append(Messages.priced(coin, marks))
-                    .append(Messages.bad(org.isPresent() ? ", paid to " + s.kingdoms.source().displayName(org.get()) + "." : ".")));
+                    .append(Messages.bad(org.isPresent() ? ", paid to " + name(org.get()) + "." : ".")));
         }
-        s.log.admin(op(ctx) + " fined " + who + " " + marks + " Marks" + org.map(o -> " to the " + o + " treasury").orElse(""),
+        s.log.admin(op(ctx) + " fined " + who + " " + marks + " Marks" + org.map(o -> " to the " + traced(o) + " treasury").orElse(""),
                 Analytics.Event.of(Analytics.ADMIN_BALANCE).player(target.get(), who).currency(Analytics.COIN)
                         .amount(marks).balanceAfter(s.economy.getBalance(target.get(), coin))
                         .put("op", "fine").put("delta", -marks).put("to", org.orElse("destroyed")).put("by", op(ctx)));

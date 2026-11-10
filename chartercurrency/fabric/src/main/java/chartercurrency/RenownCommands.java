@@ -2,6 +2,7 @@ package chartercurrency;
 
 import chartercurrency.core.Analytics;
 import chartercurrency.core.EarnService;
+import chartercurrency.core.KingdomNames;
 import chartercurrency.core.KingdomSource;
 import chartercurrency.core.Treasury;
 import chartercurrency.core.Wallet;
@@ -85,11 +86,7 @@ final class RenownCommands {
 
     private com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> renownTarget(boolean add) {
         return Commands.argument("kingdom", StringArgumentType.string())
-                .suggests((c, b) -> {
-                    List<String> ids = new ArrayList<>(s.kingdoms.source().kingdomIds());
-                    ids.add(Treasury.COMMONS);
-                    return SharedSuggestionProvider.suggest(ids, b);
-                })
+                .suggests(KingdomArgs.names(this::src, true))
                 .then(Commands.argument("amount", LongArgumentType.longArg(1))
                         .executes(ctx -> adjust(ctx, add)));
     }
@@ -182,8 +179,7 @@ final class RenownCommands {
     private int adjust(CommandContext<CommandSourceStack> ctx, boolean add) {
         CommandSourceStack source = ctx.getSource();
         String typed = StringArgumentType.getString(ctx, "kingdom");
-        Optional<String> org = typed.equalsIgnoreCase(Treasury.COMMONS) ? Optional.of(Treasury.COMMONS)
-                : treasuryCommands.resolveOrg(typed);
+        Optional<String> org = KingdomNames.resolve(src(), typed, true);
         if (org.isEmpty()) {
             source.sendFailure(Messages.bad("No kingdom called '" + typed + "'."));
             return 0;
@@ -195,10 +191,10 @@ final class RenownCommands {
             return 0;
         }
         source.sendSuccess(() -> Messages.good((add ? "Added " : "Removed ") + Wallet.format(amount)
-                + " Renown " + (add ? "to " : "from ") + org.get() + ". Now "
+                + " Renown " + (add ? "to " : "from ") + KingdomNames.name(src(), org.get()) + ". Now "
                 + Wallet.format(s.treasury.renown(org.get())) + "."), true);
         s.log.admin(source.getTextName() + (add ? " added " : " removed ") + amount + " Renown "
-                + (add ? "to " : "from ") + org.get(),
+                + (add ? "to " : "from ") + KingdomNames.traced(src(), org.get()),
                 Analytics.Event.of(Analytics.RENOWN_ADMIN).kingdom(org.get()).currency("renown")
                         .amount(amount).balanceAfter(s.treasury.renown(org.get()))
                         .put("delta", add ? amount : -amount).put("by", source.getTextName()));
@@ -226,7 +222,7 @@ final class RenownCommands {
                     + Wallet.format(s.treasury.renown(Treasury.COMMONS)) + " so far). Valor stays yours."), false);
         } else {
             String id = org;
-            source.sendSuccess(() -> Messages.title(src().displayName(id).toUpperCase(Locale.ROOT) + " RENOWN"), false);
+            source.sendSuccess(() -> Messages.title(KingdomNames.name(src(), id).toUpperCase(Locale.ROOT) + " RENOWN"), false);
             source.sendSuccess(() -> Messages.body("Balance: " + Wallet.format(s.treasury.renown(id))
                     + "   Earned in all: " + Wallet.format(s.treasury.renownLifetime(id))), false);
             List<String> bought = new ArrayList<>();
@@ -286,7 +282,7 @@ final class RenownCommands {
             String id = ids.get(i);
             int rank = i + 1;
             source.sendSuccess(() -> Messages.body(String.format("%2d. %s  %s", rank,
-                    src().displayName(id), Wallet.format(s.treasury.renownLifetime(id)))), false);
+                    KingdomNames.name(src(), id), Wallet.format(s.treasury.renownLifetime(id)))), false);
         }
         source.sendSuccess(Messages::rule, false);
         return 1;
@@ -294,13 +290,14 @@ final class RenownCommands {
 
     private int ledger(CommandContext<CommandSourceStack> ctx) {
         int page = 1;
-        String kingdom = null;
+        StringBuilder kingdom = new StringBuilder();
         for (String t : StringArgumentType.getString(ctx, "options").trim().split("\\s+")) {
             if (t.isEmpty()) continue;
             if (t.chars().allMatch(Character::isDigit)) page = Math.max(1, Integer.parseInt(t));
-            else kingdom = t;
+            else kingdom.append(kingdom.length() > 0 ? " " : "").append(t);
         }
-        return treasuryCommands.showLedger(ctx.getSource(), "renown", page, kingdom);
+        return treasuryCommands.showLedger(ctx.getSource(), "renown", page,
+                kingdom.length() == 0 ? null : kingdom.toString());
     }
 
     // ---- /renown buy --------------------------------------------------------
@@ -309,12 +306,13 @@ final class RenownCommands {
         CommandSourceStack source = ctx.getSource();
         ServerPlayer player = source.getPlayerOrException();
         boolean confirmed = false;
-        String kingdomArg = null;
+        StringBuilder kingdomWords = new StringBuilder();
         for (String t : options.trim().split("\\s+")) {
             if (t.isEmpty()) continue;
             if (t.equalsIgnoreCase("confirm")) confirmed = true;
-            else kingdomArg = t;
+            else kingdomWords.append(kingdomWords.length() > 0 ? " " : "").append(t);
         }
+        String kingdomArg = kingdomWords.length() == 0 ? null : kingdomWords.toString();
         boolean op = TreasuryCommands.isOp(source);
 
         String key = StringArgumentType.getString(ctx, "key");
@@ -333,8 +331,7 @@ final class RenownCommands {
                 source.sendFailure(Messages.bad("Only ops can name a kingdom here."));
                 return 0;
             }
-            Optional<String> found = kingdomArg.equalsIgnoreCase(Treasury.COMMONS)
-                    ? Optional.of(Treasury.COMMONS) : treasuryCommands.resolveOrg(kingdomArg);
+            Optional<String> found = KingdomNames.resolve(src(), kingdomArg, true);
             if (found.isEmpty()) {
                 source.sendFailure(Messages.bad("No kingdom called '" + kingdomArg + "'."));
                 return 0;
@@ -365,7 +362,7 @@ final class RenownCommands {
             }
         }
         if (!allowed) {
-            source.sendFailure(Messages.bad("Only the Lord of " + src().displayName(org)
+            source.sendFailure(Messages.bad("Only the Lord of " + KingdomNames.name(src(), org)
                     + " can spend its Renown."));
             return 0;
         }
@@ -373,7 +370,7 @@ final class RenownCommands {
         if (!confirmed) {
             long balance = s.treasury.renown(org);
             source.sendSuccess(() -> Messages.good("Buy " + entry.name() + " for "
-                    + Wallet.format(entry.cost()) + " Renown? " + src().displayName(org)
+                    + Wallet.format(entry.cost()) + " Renown? " + KingdomNames.name(src(), org)
                     + " has " + Wallet.format(balance) + "."), false);
             String command = "/renown buy " + entry.key() + " confirm" + (kingdomArg != null ? " " + kingdomArg : "");
             source.sendSuccess(() -> Component.literal("[ Confirm purchase ]")
@@ -409,7 +406,7 @@ final class RenownCommands {
         source.sendSuccess(() -> Messages.good("Bought " + entry.name() + " for " + Wallet.format(entry.cost())
                 + " Renown."), false);
         s.log.tx(player.getName().getString() + " bought " + entry.key() + " for " + entry.cost()
-                + " Renown for " + org,
+                + " Renown for " + KingdomNames.traced(src(), org),
                 Analytics.Event.of(Analytics.RENOWN_BUY).player(player.getUUID(), player.getName().getString())
                         .kingdom(org).currency("renown").amount(entry.cost())
                         .balanceAfter(s.treasury.renown(org)).put("item", entry.key()));
@@ -423,7 +420,7 @@ final class RenownCommands {
      * {@code renown add}.
      */
     private void runCommands(MinecraftServer server, Treasury.CatalogEntry entry, String org, String buyer) {
-        String name = src().displayName(org);
+        String name = KingdomNames.name(src(), org);
         for (String raw : entry.commands()) {
             String cmd = raw.replace("%kingdom_name%", name).replace("%kingdom%", org).replace("%buyer%", buyer);
             if (cmd.startsWith("/")) cmd = cmd.substring(1);

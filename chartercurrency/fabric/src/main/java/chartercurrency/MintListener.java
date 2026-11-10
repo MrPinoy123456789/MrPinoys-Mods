@@ -214,7 +214,7 @@ final class MintListener {
                 + " Marks, " + plan.ingotsUsed() + " ingots); to player " + plan.coinsToPlayer()
                 + (banked > 0 ? " (" + banked + " banked, pockets full)" : "")
                 + ", tax " + plan.marksToKingdom() + " Marks to "
-                + (kingdom == null ? "nobody (destroyed)" : kingdom),
+                + (kingdom == null ? "nobody (destroyed)" : chartercurrency.core.KingdomNames.traced(s.kingdoms.source(), kingdom)),
                 Analytics.Event.of(Analytics.STRIKE).player(player.getUUID(), actor).kingdom(kingdom)
                         .currency(Analytics.COIN).amount(plan.marksStruck())
                         .balanceAfter(s.economy.getBalance(player.getUUID(), coin))

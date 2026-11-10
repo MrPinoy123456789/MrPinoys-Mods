@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -75,6 +76,7 @@ public final class EconomyTest {
         security();
         denominations();
         kingdomSource();
+        kingdomNames();
         mintPlanner();
         mintTax();
         banks();
@@ -763,6 +765,54 @@ public final class EconomyTest {
     }
 
     // ---- kingdom source -----------------------------------------------------
+
+    /** Operators see and type kingdom names, never Charter's org: codes (owner, 2026-11-10). */
+    private static void kingdomNames() {
+        section("Kingdom names for operators");
+        KingdomSource src = new KingdomSource() {
+            final java.util.Map<String, String> names = new java.util.LinkedHashMap<>();
+            {
+                names.put("org:43484152-1", "Faeloria");
+                names.put("org:43484152-2", "Fae Loria");
+                names.put("org:43484152-3", "Twin");
+                names.put("org:43484152-4", "twin");
+                names.put("org:43484152-5", "");
+            }
+            public Optional<String> kingdomOf(UUID player) { return Optional.empty(); }
+            public Optional<UUID> lordOf(String id) { return Optional.empty(); }
+            public String displayName(String id) { return names.getOrDefault(id, id); }
+            public java.util.Collection<String> kingdomIds() { return names.keySet(); }
+        };
+        check("a reply shows the name", KingdomNames.name(src, "org:43484152-1").equals("Faeloria"));
+        check("the Commons is named", KingdomNames.name(src, Treasury.COMMONS).equals("Commons"));
+        check("a blank name falls back to the id", KingdomNames.name(src, "org:43484152-5").equals("org:43484152-5"));
+        check("a log line keeps the id in brackets",
+                KingdomNames.traced(src, "org:43484152-1").equals("Faeloria (org:43484152-1)"));
+        check("a log line with no name is the bare id",
+                KingdomNames.traced(src, "org:43484152-5").equals("org:43484152-5"));
+        List<String> offered = KingdomNames.suggestions(src, false);
+        check("suggestions are names", offered.contains("Faeloria"));
+        check("a name with a space is offered quoted", offered.contains("\"Fae Loria\""));
+        check("a shared name is offered as the id so it picks one",
+                offered.contains("\"org:43484152-3\"") && offered.contains("\"org:43484152-4\"") && !offered.contains("Twin"));
+        check("no org: code is offered for a named kingdom",
+                offered.stream().filter(o -> o.contains("org:")).count() == 3);
+        check("Commons only when asked", !offered.contains("Commons") && KingdomNames.suggestions(src, true).contains("Commons"));
+        check("typed text filters names, quote or not",
+                KingdomNames.matching(offered, "fae").containsAll(List.of("Faeloria", "\"Fae Loria\""))
+                        && KingdomNames.matching(offered, "\"Fae ").equals(List.of("\"Fae Loria\"")));
+        check("a name resolves, any case", KingdomNames.resolve(src, "faeloria", false).equals(Optional.of("org:43484152-1")));
+        check("a quoted name resolves", KingdomNames.resolve(src, "\"Fae Loria\"", false).equals(Optional.of("org:43484152-2"))
+                && KingdomNames.resolve(src, "Fae Loria", false).equals(Optional.of("org:43484152-2")));
+        check("an id still resolves", KingdomNames.resolve(src, "ORG:43484152-1", false).equals(Optional.of("org:43484152-1")));
+        check("commons resolves only when allowed", KingdomNames.resolve(src, "Commons", true).equals(Optional.of(Treasury.COMMONS))
+                && KingdomNames.resolve(src, "Commons", false).isEmpty());
+        check("an unknown name does not resolve", KingdomNames.resolve(src, "Nowhere", false).isEmpty());
+        check("quoting follows the bare word rule", KingdomNames.quoteIfNeeded("Azurius").equals("Azurius")
+                && KingdomNames.quoteIfNeeded("King's Rest").equals("\"King's Rest\"")
+                && KingdomNames.quoteIfNeeded("a\"b").equals("\"a\\\"b\""));
+        check("unquote undoes quoting", KingdomNames.unquote(KingdomNames.quoteIfNeeded("a\"b")).equals("a\"b"));
+    }
 
     private static void kingdomSource() {
         section("Kingdom source (manual stand-in)");
