@@ -32,6 +32,11 @@ import net.minecraft.world.phys.Vec3;
  * own bounds, so it never touches a neighbouring test and never starts the real purge.
  */
 public class ElytraPurgeGameTest {
+    /**
+     * Purge ids for this run: negative (the real purge is 1) and new each run, since chunk marks are saved with the
+     * test world (a far End chunk kept the last run's mark, which is the persistence working).
+     */
+    private static final int RUN = -1000 - (int) (System.nanoTime() & 0x3FFFFFF) * 16;
     private static ServerPlayer player(GameTestHelper helper, String race) {
         var player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
@@ -120,7 +125,7 @@ public class ElytraPurgeGameTest {
             player.getInventory().setItem(5, new ItemStack(Items.ELYTRA, 2));
             player.getInventory().setItem(6, shulkerWith(elytra(), new ItemStack(Items.DIRT, 7)));
             var bundle = new ItemStack(Items.BUNDLE);
-            bundle.set(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY.copyWithContents(Stream.of(elytra(), new ItemStack(Items.STICK))));
+            bundle.set(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY.copyWithContents(Stream.of(elytra()))); // an elytra fills a bundle
             player.getInventory().setItem(7, bundle);
             var removed = ElytraPurge.purgePlayer(player);
             helper.assertValueEqual(removed.total(), 6, race + ": elytras taken");
@@ -132,8 +137,8 @@ public class ElytraPurgeGameTest {
             }
             var box = player.getInventory().getItem(6).get(DataComponents.CONTAINER);
             helper.assertValueEqual(box.itemCopies().filter(s -> s.is(Items.DIRT)).mapToInt(ItemStack::getCount).sum(), 7, "the shulker's dirt");
-            var sticks = player.getInventory().getItem(7).get(DataComponents.BUNDLE_CONTENTS);
-            helper.assertValueEqual(sticks.size(), 1, "the bundle keeps its stick");
+            helper.assertTrue(player.getInventory().getItem(7).is(Items.BUNDLE), "the bundle itself stays");
+            helper.assertTrue(player.getInventory().getItem(7).get(DataComponents.BUNDLE_CONTENTS).isEmpty(), "the bundle is emptied");
         }
         helper.succeed();
     }
@@ -161,11 +166,12 @@ public class ElytraPurgeGameTest {
         helper.setBlock(chest, Blocks.CHEST);
         helper.setBlock(barrel, Blocks.BARREL);
         helper.setBlock(hopper, Blocks.HOPPER);
-        container(helper, chest).setItem(0, new ItemStack(Items.ELYTRA, 2));
+        container(helper, chest).setItem(0, elytra());
+        container(helper, chest).setItem(2, elytra()); // elytras do not stack; a chest would cap a stack of 2
         container(helper, chest).setItem(1, new ItemStack(Items.STONE, 10));
         container(helper, barrel).setItem(4, elytra());
         container(helper, hopper).setItem(2, elytra());
-        int removed = purge(helper, -104);
+        int removed = purge(helper, RUN - 4);
         helper.assertValueEqual(removed, 4, "elytras taken from the containers");
         for (var pos : new BlockPos[] {chest, barrel, hopper}) {
             helper.assertValueEqual(elytrasIn(container(helper, pos)), 0L, "elytras left at " + pos);
@@ -184,7 +190,7 @@ public class ElytraPurgeGameTest {
         container(helper, chest).setItem(0, shulkerWith(elytra(), shulkerWith(elytra(), new ItemStack(Items.APPLE)), new ItemStack(Items.BREAD)));
         container(helper, placed).setItem(0, shulkerWith(elytra()));
         container(helper, placed).setItem(1, elytra());
-        int removed = purge(helper, -105);
+        int removed = purge(helper, RUN - 5);
         helper.assertValueEqual(removed, 4, "elytras taken from the shulkers");
         helper.assertValueEqual(elytrasIn(container(helper, chest)), 0L, "elytras left in the chest's shulkers");
         helper.assertValueEqual(elytrasIn(container(helper, placed)), 0L, "elytras left in the placed shulker");
@@ -217,7 +223,7 @@ public class ElytraPurgeGameTest {
         var dropped = new ItemEntity(level, at.x, at.y, at.z, elytra());
         dropped.setPickUpDelay(32767);
         level.addFreshEntity(dropped);
-        int removed = purge(helper, -106);
+        int removed = purge(helper, RUN - 6);
         helper.assertValueEqual(removed, 5, "elytras taken from the entities");
         helper.assertFalse(stand.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the armour stand kept its elytra");
         helper.assertValueEqual(elytrasIn(bag), 0L, "elytras left in the donkey's bag");
@@ -237,6 +243,9 @@ public class ElytraPurgeGameTest {
         LevelChunk chunk = end.getChunkAt(pos);
         end.waitForEntities(chunk.getPos(), 0);
         end.setBlockAndUpdate(pos.below(), Blocks.END_STONE.defaultBlockState());
+        // the End is saved between runs: clear what an earlier run left in this corner
+        for (var old : end.getEntities((net.minecraft.world.entity.Entity) null, new AABB(pos).inflate(3),
+                e -> e instanceof ItemFrame || e instanceof ItemEntity)) old.discard();
         var frame = new ItemFrame(end, pos, Direction.UP);
         frame.setItem(elytra());
         end.addFreshEntity(frame);
@@ -244,7 +253,7 @@ public class ElytraPurgeGameTest {
         dropped.setPickUpDelay(32767);
         dropped.setNoGravity(true);
         end.addFreshEntity(dropped);
-        int removed = ElytraPurge.purgeChunk(end, chunk, -107, new AABB(pos).inflate(3));
+        int removed = ElytraPurge.purgeChunk(end, chunk, RUN - 7, new AABB(pos).inflate(3));
         helper.assertValueEqual(removed, 1, "elytras taken in the End (only the dropped one)");
         helper.assertTrue(frame.getItem().is(Items.ELYTRA), "the End item frame lost its elytra");
         helper.assertTrue(dropped.isRemoved(), "the dropped elytra in the End is still there");
@@ -258,10 +267,10 @@ public class ElytraPurgeGameTest {
         var chest = new BlockPos(1, 1, 1);
         helper.setBlock(chest, Blocks.CHEST);
         container(helper, chest).setItem(0, elytra());
-        int first = purge(helper, -108);
+        int first = purge(helper, RUN - 8);
         helper.assertValueEqual(first, 1, "elytras taken on the first load");
         container(helper, chest).setItem(0, elytra());
-        int second = purge(helper, -108);
+        int second = purge(helper, RUN - 8);
         helper.assertValueEqual(second, -1, "the second load was not skipped");
         helper.assertValueEqual(elytrasIn(container(helper, chest)), 1L, "the elytra put in after the purge");
         container(helper, chest).setItem(0, ItemStack.EMPTY);
