@@ -48,7 +48,45 @@ public final class SeasonCommands {
                         .then(Commands.literal("list").executes(SeasonCommands::listSpots)))
                 .then(Commands.literal("banner")
                         .then(Commands.literal("here").executes(SeasonCommands::bannerHere))
-                        .then(Commands.literal("clear").executes(SeasonCommands::bannerClear)));
+                        .then(Commands.literal("clear").executes(SeasonCommands::bannerClear)))
+                .then(Commands.literal("table")
+                        .executes(SeasonCommands::tableStatus)
+                        .then(Commands.literal("set")
+                                .executes(ctx -> setTable(ctx, 0))
+                                .then(Commands.argument("scale", IntegerArgumentType.integer(16, 8192))
+                                        .executes(ctx -> setTable(ctx, IntegerArgumentType.getInteger(ctx, "scale")))))
+                        .then(Commands.literal("clear").executes(SeasonCommands::clearTable)));
+    }
+
+    /** Builds the War Table with its middle on the block the operator stands in; a scale of 0 picks one that fits. */
+    private static int setTable(CommandContext<CommandSourceStack> ctx, int scale) {
+        CharterRuntime rt = rt();
+        var source = ctx.getSource();
+        if (rt.state.season.spots.isEmpty()) return fail(ctx, Text.get("admin.season.table.no_spots"));
+        int use = scale > 0 ? scale : WarTable.fittingScale(rt.state.season);
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(source.getPosition());
+        String problem = WarTable.set(source.getServer(), source.getLevel(), at, use);
+        if (problem != null) return fail(ctx, problem);
+        SeasonBook.WarTable t = rt.state.season.warTable;
+        int side = t.half * 2 + 1;
+        // Step the operator out of the plate, south of the sign, facing north.
+        ServerPlayer player = source.getPlayer();
+        if (player != null) {
+            player.teleportTo(source.getLevel(), t.x + 0.5, t.y, t.z + t.half + 4.5, java.util.Set.of(), 180f, 0f, false);
+        }
+        return ok(ctx, Text.get("admin.season.table.set", "side", side, "scale", use, "x", t.x, "y", t.y, "z", t.z));
+    }
+
+    private static int clearTable(CommandContext<CommandSourceStack> ctx) {
+        if (!WarTable.clear(ctx.getSource().getServer())) return fail(ctx, Text.get("admin.season.table.none"));
+        return ok(ctx, Text.get("admin.season.table.cleared"));
+    }
+
+    private static int tableStatus(CommandContext<CommandSourceStack> ctx) {
+        SeasonBook.WarTable t = rt().state.season.warTable;
+        if (t == null) return fail(ctx, Text.get("admin.season.table.none"));
+        return ok(ctx, Text.get("admin.season.table.status", "x", t.x, "y", t.y, "z", t.z, "side", t.half * 2 + 1,
+                "scale", t.scale, "banners", t.marks.size()));
     }
 
     private static CharterRuntime rt() {

@@ -484,7 +484,15 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   ends. Nothing stands until a season has a winner.
 - **`/outpost` in a season** goes to the flag of an outpost your side holds, never a neutral one, and costs no food. One
   under a horn against your kingdom comes first, so the defenders' click goes where the fight is.
-- **Not built yet:** the War Table at spawn and blocking portals into a plot.
+- **The War Table** (built on `feature/outpost-war-table`, on the live line as `feature/war-table-live`). Stand where it goes in spawn and type
+  `/charter admin season table set [scale]` (blocks per cell; left out, the smallest that fits). It maps the overworld
+  spot pool, north up (a lodestone on the north edge), at most 33 by 33 cells, gold where the table itself stands. Cells
+  take the colour of the land the generator puts there, read without loading a chunk. One banner per held outpost, in
+  its holder's colour on matching concrete; neutral outposts never show. Banners change within a second of a capture or
+  the reshuffle. Nobody breaks, builds on or blows up the table, operators included: `table clear` takes it down and
+  puts the ground back, and `table` alone shows where it is. Re-run `set` after adding spots outside the mapped area
+  (they sit on the edge until then). Plain blocks, so Bedrock reads it too. Sign (owner, 2026-11-09): "WAR TABLE / Each banner: an / outpost that / pays the kingdom".
+- **Not built yet:** blocking portals into a plot.
 - **The flag is broken to be taken** (owner, 2026-11-09, `outpostCaptureByBreak`, on by default). The flag is a banner
   the server places on the block the operator stood on at `spot add`. A neutral flag is a plain white banner: any
   kingdom's member, or a mercenary on an outpost contract, breaks it once the outpost is awake, and it stands again at
