@@ -200,18 +200,22 @@ final class TreasuryCommands {
             source.sendFailure(Messages.bad(error[0] == null ? "Could not deposit that." : error[0]));
             return 0;
         }
-        // Coins first, treasury second; the same order as /bank.
+        // Coins out and change in, the player saved, then the treasury; the same order as /bank (review N3).
         if (!CoinOps.remove(player, coin, plan)) {
             source.sendFailure(Messages.bad("Could not deposit that. Nothing was changed."));
             return 0;
         }
+        if (plan.change() > 0) CoinOps.give(player, coin, plan.changeCoins());
+        s.saveInventory(player);
         long credited = plan.credited();
         if (!s.treasury.credit(org.get(), credited, "deposit", player.getName().getString(), "")) {
+            if (plan.change() > 0) CoinOps.takeBack(player, coin, plan.changeCoins());
             CoinOps.give(player, coin, plan.take());
+            s.saveInventory(player);
             source.sendFailure(Messages.bad("Could not deposit that. Nothing was changed."));
             return 0;
         }
-        if (plan.change() > 0) CoinOps.give(player, coin, plan.changeCoins());
+        s.flushMoney.run();
 
         source.sendSuccess(() -> Messages.good("Deposited ").append(Messages.priced(coin, credited))
                 .append(Messages.good(" into the " + KingdomNames.name(kingdomSource(), org.get()) + " treasury.")), false);

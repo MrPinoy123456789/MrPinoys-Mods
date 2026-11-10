@@ -58,12 +58,16 @@ final class CoinBankClick {
 
         ItemStack taken = stack.copy();
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        // The emptied hand reaches disk before the balance does (review N3).
+        s.saveInventory(player);
         TxResult result = s.economy.deposit(player.getUUID(), coin, marks);
         if (!result.ok()) {
             player.setItemInHand(InteractionHand.MAIN_HAND, taken);
+            s.saveInventory(player);
             player.sendSystemMessage(Messages.bad("Could not bank that. Nothing was changed."));
             return;
         }
+        s.flushMoney.run();
 
         Chime.purchased(player);
         player.sendSystemMessage(Messages.good("Banked ")

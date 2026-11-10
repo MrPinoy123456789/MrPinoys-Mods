@@ -141,6 +141,8 @@ public final class CharterCurrencyMod implements ModInitializer {
             // purchase and forgot the count (review N3).
             playersFile.flushNow();
         };
+        services.savePlayer = player -> ((chartercurrency.mixin.PlayerListSaver) player.level().getServer()
+                .getPlayerList()).chartercurrency$save(player);
         MintListener mintListener = new MintListener(services);
         mintListener.register();
         banksFile = new JsonStateFile<>(configDir, "banks.json", BankSites.File.class);

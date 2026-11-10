@@ -108,6 +108,18 @@ final class CoinOps {
         return Wallet.fitsAll(ItemBank.emptySlots(player), room, need, maxStack);
     }
 
+    /** Removes change handed out before a refused deposit; logs what could not be found. */
+    static void takeBack(ServerPlayer player, Currency coin, int[] counts) {
+        List<Denomination> denominations = coin.denominations();
+        for (int i = 0; i < counts.length; i++) {
+            if (counts[i] <= 0) continue;
+            if (!ItemBank.removeExactly(player, match(denominations.get(i)), counts[i])) {
+                CharterCurrencyMod.LOG.warn("Could not take back {} {} change from {} after a refused deposit",
+                        counts[i], denominations.get(i).id(), player.getName().getString());
+            }
+        }
+    }
+
     /** Give coins; whatever cannot fit is dropped at the player's feet, never deleted. */
     static long give(ServerPlayer player, Currency coin, int[] counts) {
         long dropped = 0;

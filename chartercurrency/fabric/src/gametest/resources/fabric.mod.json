@@ -16,7 +16,8 @@
       "chartercurrency.ShopCommandGameTest",
       "chartercurrency.ShopDialogPermissionGameTest",
       "chartercurrency.SafetyFixesGameTest",
-      "chartercurrency.KingdomNamesGameTest"
+      "chartercurrency.KingdomNamesGameTest",
+      "chartercurrency.DepositSaveGameTest"
     ]
   },
   "depends": {

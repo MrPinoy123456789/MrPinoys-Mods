@@ -5,7 +5,8 @@
   "mixins": [
     "CustomClickMixin",
     "RecipeMeltMixin",
-    "CreativeSlotMixin"
+    "CreativeSlotMixin",
+    "PlayerListSaver"
   ],
   "injectors": {
     "defaultRequire": 1

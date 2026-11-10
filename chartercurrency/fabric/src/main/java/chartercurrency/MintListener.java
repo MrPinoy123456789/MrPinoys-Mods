@@ -167,24 +167,31 @@ final class MintListener {
         }
 
         String actor = player.getName().getString();
-        long paid = s.mint.commit(player.getUUID(), plan, kingdom, actor, today);
 
         // Ten coins an ingot outgrows a pocket fast: what fits is handed over, the rest
         // goes straight into the bank rather than onto the floor.
+        ItemStack sample = CoinStacks.make(d, coin, 1);
+        long fits = Math.min(plan.coinsToPlayer(), ItemBank.freeCapacity(player, sample));
+        long rest = plan.coinsToPlayer() - fits;
+        long dropped = fits > 0 ? ItemBank.give(player, sample, fits) : 0;
+
+        // Ingots out and coins in reach disk before the tax, the day count or the bank (review N3):
+        // a hard crash now can lose the strike, never hand the ingots back with the money kept.
+        s.saveInventory(player);
+        long paid = s.mint.commit(player.getUUID(), plan, kingdom, actor, today);
         long banked = 0;
-        if (plan.coinsToPlayer() > 0) {
-            ItemStack sample = CoinStacks.make(d, coin, 1);
-            long fits = Math.min(plan.coinsToPlayer(), ItemBank.freeCapacity(player, sample));
-            long rest = plan.coinsToPlayer() - fits;
-            if (rest > 0 && s.economy.deposit(player.getUUID(), coin, rest * d.value()).ok()) {
+        if (rest > 0) {
+            if (s.economy.deposit(player.getUUID(), coin, rest * d.value()).ok()) {
                 banked = rest;
             } else {
-                fits = plan.coinsToPlayer();
+                // The bank refused: the rest goes to the player too, dropped at their feet if it must.
+                dropped += ItemBank.give(player, sample, rest);
+                s.saveInventory(player);
             }
-            long dropped = fits > 0 ? ItemBank.give(player, sample, fits) : 0;
-            if (dropped > 0) {
-                CharterCurrencyMod.LOG.warn("Mint coins for {} overflowed capacity by {}", actor, dropped);
-            }
+        }
+        s.flushMoney.run();
+        if (dropped > 0) {
+            CharterCurrencyMod.LOG.warn("Mint coins for {} overflowed capacity by {}", actor, dropped);
         }
         Chime.purchased(player);
 

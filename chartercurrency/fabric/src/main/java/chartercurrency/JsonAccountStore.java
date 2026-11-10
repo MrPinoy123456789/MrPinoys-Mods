@@ -38,10 +38,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p><b>The crash window.</b> Debouncing means up to 15 seconds of transactions can be
  * lost to a hard crash. That is the deliberate trade: the alternative, a synchronous
  * fsync per transaction, puts disk latency inside the tick loop. It is not symmetric.
- * Inventories are saved by the game on its own schedule, not with this file, so a
- * deposit that reached this file before a hard crash can come back as both the coins
- * and the balance (review 2026-11-08, N3, still open). Anything that hands out goods
- * calls {@code Services.flushMoney} so that direction loses money instead.
+ * Inventories are saved by the game on its own schedule, not with this file, so every
+ * deposit saves the player's file first ({@code Services.saveInventory}) and flushes
+ * this file after (review 2026-11-08, N3). Anything that hands out goods calls
+ * {@code Services.flushMoney} after it. Either way a hard crash loses money, never mints it.
  * {@link #flushNow()} on clean shutdown makes the ordinary case lossless.
  */
 public final class JsonAccountStore implements AccountStore {

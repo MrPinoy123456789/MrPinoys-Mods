@@ -40,9 +40,29 @@ final class Services {
     /**
      * Writes balances, treasuries and player records (Mint and shop limit counts) to disk now. Called after anything that hands out goods
      * (withdraw, shop delivery, treasury give, a stake), because the 15 second debounce is only
-     * safe when the money moved before the goods (EC-6). Never null.
+     * safe when the money moved before the goods (EC-6), and at the end of every deposit, after
+     * {@link #saveInventory} (N3). Never null.
      */
     volatile Runnable flushMoney = () -> { };
+    /**
+     * Writes one player's file (their inventory) to disk now, through the game's own save. Tests swap it to watch
+     * the order. Never null.
+     */
+    volatile java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> savePlayer = player -> { };
+
+    /**
+     * Call after a deposit has taken the coins (or ingots) out of the inventory and before it credits a bank or a
+     * treasury (review N3). The accounts file is written from its own timer, so a credit made first could reach
+     * disk before the inventory did, and a hard crash would hand back the coins and keep the balance. Saving the
+     * player first means a crash can only lose the deposit.
+     */
+    void saveInventory(net.minecraft.server.level.ServerPlayer player) {
+        try {
+            savePlayer.accept(player);
+        } catch (RuntimeException e) {
+            CharterCurrencyMod.LOG.error("Could not save {} before a deposit", player.getName().getString(), e);
+        }
+    }
     volatile java.util.List<Treasury.CatalogEntry> catalog = java.util.List.of();
 
     Services(EconomySettings settings, CurrencyRegistry currencies, EconomyService economy,

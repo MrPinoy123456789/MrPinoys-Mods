@@ -340,6 +340,9 @@ one off a player: `lp user <name> meta removesuffix 10`.
 All state files are written atomically (temp file and rename, no fsync) on a 15 second
 debounce and at clean shutdown. Money files and player records are also written at once
 after anything that hands out goods (withdraw, a shop sale, a treasury give, a stake).
+A deposit (`/bank`, right-click banking, `/treasury deposit`, a Mint strike) saves the
+player's own file first, then credits, then writes the money files, so a hard crash can
+lose a deposit but never hand back the coins with the balance kept.
 
 ## Building
 

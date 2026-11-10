@@ -221,11 +221,10 @@ public final class EconomyCommands {
     // ---- /bank --------------------------------------------------------------
 
     /**
-     * Coin to bank: coins first, balance second.
+     * Coin to bank: coins out, change in, the player's file saved, then the balance.
      *
-     * <p>Not crash safe yet: the balance can reach disk before the game saves the
-     * inventory, so a hard crash can keep both the coins and the balance (review N3,
-     * still open).
+     * <p>Crash safe in the direction that matters: the inventory is on disk before the
+     * credit is, so a hard crash can lose a deposit but never keep both (review N3).
      */
     private int deposit(CommandContext<CommandSourceStack> ctx, boolean all, String wordArg)
             throws CommandSyntaxException {
@@ -318,16 +317,8 @@ public final class EconomyCommands {
             removed.add(new int[] {i, plan.take()[i]});
         }
 
-        long credited = plan.credited();
-        TxResult result = economy.deposit(player.getUUID(), coin, credited);
-        if (!result.ok()) {
-            // The bank refused after the coins were gone. Hand them straight back.
-            giveBack(player, denominations, removed);
-            source.sendFailure(Messages.bad("Could not bank that. Nothing was changed."));
-            return 0;
-        }
-
-        // Change comes back as coins. giveOrDrop: nothing is ever deleted.
+        // Change comes back as coins before the save, so the file holds the final inventory.
+        // giveOrDrop: nothing is ever deleted.
         if (plan.change() > 0) {
             for (int i = 0; i < plan.changeCoins().length; i++) {
                 if (plan.changeCoins()[i] <= 0) continue;
@@ -339,6 +330,20 @@ public final class EconomyCommands {
                 }
             }
         }
+
+        // The inventory reaches disk before the balance does (review N3).
+        if (services != null) services.saveInventory(player);
+        long credited = plan.credited();
+        TxResult result = economy.deposit(player.getUUID(), coin, credited);
+        if (!result.ok()) {
+            // The bank refused after the coins were gone. Take the change back, hand the coins back.
+            takeBack(player, denominations, plan.changeCoins());
+            giveBack(player, denominations, removed);
+            if (services != null) services.saveInventory(player);
+            source.sendFailure(Messages.bad("Could not bank that. Nothing was changed."));
+            return 0;
+        }
+        if (services != null) services.flushMoney.run();
 
         source.sendSuccess(() -> Messages.good("Deposited ")
                 .append(Messages.priced(coin, credited))
@@ -362,6 +367,17 @@ public final class EconomyCommands {
         if (ItemBank.count(player, stack -> CoinStacks.isPlainNugget(stack, coin)) > 0) {
             source.sendSuccess(() -> Messages.body(
                     "Plain nuggets are not coin and were left alone."), false);
+        }
+    }
+
+    /** Removes change handed out before a refused deposit. */
+    private void takeBack(ServerPlayer player, List<Denomination> denominations, int[] change) {
+        for (int i = 0; i < change.length; i++) {
+            if (change[i] <= 0) continue;
+            if (!ItemBank.removeExactly(player, coinMatch(denominations.get(i)), change[i])) {
+                CharterCurrencyMod.LOG.warn("Could not take back {} {} change from {} after a refused deposit",
+                        change[i], denominations.get(i).id(), player.getName().getString());
+            }
         }
     }
 
