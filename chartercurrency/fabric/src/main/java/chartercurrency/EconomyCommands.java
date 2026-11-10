@@ -223,9 +223,9 @@ public final class EconomyCommands {
     /**
      * Coin to bank: coins first, balance second.
      *
-     * <p>If the server dies between the two the player has lost coins, which is bad but
-     * is not money created from nothing. Only one of those failure modes is worth
-     * farming.
+     * <p>Not crash safe yet: the balance can reach disk before the game saves the
+     * inventory, so a hard crash can keep both the coins and the balance (review N3,
+     * still open).
      */
     private int deposit(CommandContext<CommandSourceStack> ctx, boolean all, String wordArg)
             throws CommandSyntaxException {

@@ -248,10 +248,13 @@ final class ShopMenu {
         Shop.PurchaseResult last = null;
         int cap = entry.hasCommand() ? 1 : BULK_CAP;
         for (int i = 0; i < cap; i++) {
-            last = ShopPurchase.attempt(economy, log, player, entry, false);
+            last = ShopPurchase.attempt(economy, log, player, entry, false, false);
             if (!last.ok()) break;
             bought++;
         }
+        // One write for the whole loop rather than one per lot (review N5).
+        Services current = Services.current;
+        if (current != null) current.flushMoney.run();
 
         if (bought == 0) {
             // Nothing purchased -- reuse the exact wording a single failed /buy

@@ -14,7 +14,8 @@
       "chartercurrency.MintAndShopGameTest",
       "chartercurrency.EarnAndChargeGameTest",
       "chartercurrency.ShopCommandGameTest",
-      "chartercurrency.ShopDialogPermissionGameTest"
+      "chartercurrency.ShopDialogPermissionGameTest",
+      "chartercurrency.SafetyFixesGameTest"
     ]
   },
   "depends": {

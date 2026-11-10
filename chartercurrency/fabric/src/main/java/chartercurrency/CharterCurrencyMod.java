@@ -137,6 +137,9 @@ public final class CharterCurrencyMod implements ModInitializer {
         services.flushMoney = () -> {
             store.flushNow();
             treasuryFile.flushNow();
+            // Mint day counts and shop limit counts live here; without it a crash kept the
+            // purchase and forgot the count (review N3).
+            playersFile.flushNow();
         };
         MintListener mintListener = new MintListener(services);
         mintListener.register();

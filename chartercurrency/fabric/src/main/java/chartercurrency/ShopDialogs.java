@@ -66,6 +66,7 @@ public final class ShopDialogs {
     private static final String CTX_BULK = "ctx_bulk";
     private static final String CTX_CATEGORY = "ctx_category";
     private static final String CTX_PAGE = "ctx_page";
+    static final String CTX_TOKEN = "ctx_token";
 
     // Input keys. These are what the player actually edits.
     private static final String IN_KEY = "key";
@@ -78,6 +79,14 @@ public final class ShopDialogs {
     /** Pending one-shot {@link #askText} callbacks, one slot per player. */
     private static final Map<java.util.UUID, java.util.function.Consumer<String>> pending =
             new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The token of the one confirm dialog each player may still answer. A Buy is honoured
+     * only with the latest token, and only once, so a double tap or a resent packet cannot
+     * buy a second time (review N6).
+     */
+    private static final Map<java.util.UUID, Long> buyTokens = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.security.SecureRandom TOKENS = new java.security.SecureRandom();
 
     private ShopDialogs() {}
 
@@ -142,6 +151,8 @@ public final class ShopDialogs {
         context.putBoolean(CTX_BULK, bulk);
         context.putString(CTX_CATEGORY, category);
         context.putInt(CTX_PAGE, page);
+        long token = issueBuyToken(player.getUUID());
+        context.putLong(CTX_TOKEN, token);
 
         Dialog dialog = new ConfirmationDialog(
                 DialogKit.common("Confirm purchase", body, List.of()),
@@ -153,7 +164,24 @@ public final class ShopDialogs {
         DialogKit.show(player, dialog);
     }
 
+    /** A fresh token for the confirm dialog about to be shown; any older one stops working. */
+    static long issueBuyToken(java.util.UUID player) {
+        long token = TOKENS.nextLong();
+        buyTokens.put(player, token);
+        return token;
+    }
+
+    /** True once for the token of the latest confirm dialog shown to this player. */
+    static boolean takeBuyToken(java.util.UUID player, CompoundTag tag) {
+        Long expected = buyTokens.get(player);
+        if (expected == null) return false;
+        if (tag.getLongOr(CTX_TOKEN, 0L) != expected) return false;
+        return buyTokens.remove(player, expected);
+    }
+
     private static void handleBuy(ServerPlayer player, CompoundTag tag) {
+        // A second Buy from the same dialog, or one from no dialog at all, does nothing.
+        if (!takeBuyToken(player.getUUID(), tag)) return;
         Optional<ShopEntry> found = catalog.find(tag.getStringOr(CTX_TARGET, ""));
         if (found.isEmpty()) {
             player.sendSystemMessage(Messages.bad("That listing is gone. Nothing was bought."));

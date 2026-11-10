@@ -26,8 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * {@code config/chartercurrency/accounts.json}.
  *
- * <p><b>Atomic writes.</b> Serialize to a temp file, fsync, then {@code ATOMIC_MOVE}
- * over the original. A crash mid-write leaves the previous file intact rather than a
+ * <p><b>Atomic writes.</b> Serialize to a temp file, then {@code ATOMIC_MOVE}
+ * over the original. There is no fsync: the OS may still hold the bytes after a power cut. A crash mid-write leaves the previous file intact rather than a
  * truncated one -- and a truncated accounts file is not a corrupted save, it is every
  * player on the server losing their money at once.
  *
@@ -37,11 +37,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p><b>The crash window.</b> Debouncing means up to 15 seconds of transactions can be
  * lost to a hard crash. That is the deliberate trade: the alternative, a synchronous
- * fsync per transaction, puts disk latency inside the tick loop. Losing 15 seconds of
- * deposits is recoverable and symmetric -- the cobblestone was already removed from
- * the inventory, so a crash costs a player money rather than minting it. An economy
- * that fails toward *less* currency cannot be farmed, which is the property that
- * actually matters. {@link #flushNow()} on clean shutdown makes the ordinary case lossless.
+ * fsync per transaction, puts disk latency inside the tick loop. It is not symmetric.
+ * Inventories are saved by the game on its own schedule, not with this file, so a
+ * deposit that reached this file before a hard crash can come back as both the coins
+ * and the balance (review 2026-11-08, N3, still open). Anything that hands out goods
+ * calls {@code Services.flushMoney} so that direction loses money instead.
+ * {@link #flushNow()} on clean shutdown makes the ordinary case lossless.
  */
 public final class JsonAccountStore implements AccountStore {
 

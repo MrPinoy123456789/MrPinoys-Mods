@@ -28,8 +28,9 @@ import java.util.OptionalLong;
 /**
  * {@code /treasury} and {@code /mint}: the player-facing side of kingdom coin.
  *
- * <p>Anyone in the kingdom can deposit; only the Lord (and ops) can withdraw, decided by
- * {@link Treasury#mayWithdraw}. Every movement is in the ledger, so the treasury can be
+ * <p>Anyone in the kingdom can deposit; withdrawing is decided by
+ * {@link Treasury#mayWithdraw}. Under Charter only ops may use {@code /treasury withdraw};
+ * everyone else spends through Charter's vault, which applies its own limits. Every movement is in the ledger, so the treasury can be
  * spent but never quietly. This class moves coin; the rights belong to Charter.
  */
 final class TreasuryCommands {

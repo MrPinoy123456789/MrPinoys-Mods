@@ -4,7 +4,8 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "CustomClickMixin",
-    "RecipeMeltMixin"
+    "RecipeMeltMixin",
+    "CreativeSlotMixin"
   ],
   "injectors": {
     "defaultRequire": 1

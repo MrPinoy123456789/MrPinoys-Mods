@@ -45,6 +45,17 @@ final class ShopPurchase {
 
     static Shop.PurchaseResult attempt(EconomyService economy, TransactionLog log,
                                        ServerPlayer player, ShopEntry entry, boolean announce) {
+        return attempt(economy, log, player, entry, announce, true);
+    }
+
+    /**
+     * One purchase. With {@code flush} false the money files are not written here: a bulk
+     * buy calls this up to 64 times in one tick and flushes once at the end (review N5).
+     * The goods and the money still move in the same tick, so the crash window is unchanged.
+     */
+    static Shop.PurchaseResult attempt(EconomyService economy, TransactionLog log,
+                                       ServerPlayer player, ShopEntry entry, boolean announce,
+                                       boolean flush) {
         Optional<Item> maybeItem = entry.hasItem() ? itemOf(entry) : Optional.empty();
         if (entry.hasItem() && maybeItem.isEmpty()) {
             // Startup already warned about this; say something useful rather than
@@ -87,13 +98,13 @@ final class ShopPurchase {
                 current == null ? null : current.shopLimits, today, node -> holds(player, node));
 
         if (result.ok()) {
-            if (current != null) current.flushMoney.run();
+            if (flush && current != null) current.flushMoney.run();
             String ran = entry.hasCommand() ? " (ran: " + expanded(entry, player) + ")" : "";
             log.tx(name + " purchased " + entry.quantity()
                     + " " + entry.key() + " for " + entry.describePrice() + ran, purchaseEvent(player, entry));
             grantOnboarding(player);
         } else if (result.status() == Shop.PurchaseStatus.COMMAND_FAILED) {
-            if (current != null) current.flushMoney.run();
+            if (flush && current != null) current.flushMoney.run();
             log.tx(name + " was refunded " + entry.describePrice() + " for " + entry.key()
                     + ": the command failed (" + expanded(entry, player) + ")", refundEvent(player, entry));
         }

@@ -1,7 +1,7 @@
 # Charter Currency
 
 The currency system for the Kingdoms server: Coin, Valor and Renown. Server-side
-Fabric mod for Minecraft 26.2; vanilla clients install nothing. The build brief is
+Fabric mod for Minecraft 26.3; vanilla clients install nothing. The build brief is
 [SPEC.md](SPEC.md). This README is the operator guide and grows with each milestone;
 it currently covers milestones 1 to 3 (the fork, Coin and Valor).
 
@@ -119,7 +119,7 @@ destroyed. If the kingdom lookup fails, the strike is refused and nothing is tak
 |---|---|---|
 | `/treasury [kingdom]` | Members, ops | Balance and recent movements |
 | `/treasury deposit <amount\|all> [denomination]` | Members | Same rules as `/bank` |
-| `/treasury withdraw <amount> [denomination] [kingdom]` | The Lord, ops | Same rules as `/withdraw` |
+| `/treasury withdraw <amount> [denomination] [kingdom]` | Ops under Charter (members spend through Charter's vault); the Lord without Charter | Same rules as `/withdraw` |
 | `/treasury ledger [coin\|renown] [page] [kingdom]` | Members, ops | Full history |
 
 The kingdom name is optional and for ops (who belong to no kingdom). Treasuries are
@@ -311,8 +311,8 @@ one off a player: `lp user <name> meta removesuffix 10`.
    starter has 104 listings on eight shelves (`core/ShopStarter`, SPEC 7.1). A server
    with an older `shop.json` gets the new stock with `/chartercurrency shop restock`:
    it adds what is missing and reprices only listings still at the first starter
-   price, so prices you set are kept. Nothing gold is ever sold (it would loop
-   through the Mint).
+   price, so prices you set are kept. The only gold sold is the gold ingot at
+   10 Sovereigns, the same as it strikes, so buying gold to mint gains nothing.
    `/chartercurrency reload` applies settings, earn, the Renown catalogue and the shop;
    `currencies.json` needs a restart.
 6. `/chartercurrency stats` shows the coin supply (banked plus treasuries), minting,
@@ -337,7 +337,9 @@ one off a player: `lp user <name> meta removesuffix 10`.
 | `analytics/events-YYYY-MM-DD.jsonl` | The same movements as JSON lines, one file a day (`analytics.enabled` in `settings.json`, default on) |
 | `analytics/snapshots.jsonl` | One JSON line a day: supply, top ten, concentration, the day's flows, Valor, treasuries, shop sales. `/chartercurrency stats history [days]` shows them |
 
-All state files are written atomically on a 15 second debounce and at clean shutdown.
+All state files are written atomically (temp file and rename, no fsync) on a 15 second
+debounce and at clean shutdown. Money files and player records are also written at once
+after anything that hands out goods (withdraw, a shop sale, a treasury give, a stake).
 
 ## Building
 

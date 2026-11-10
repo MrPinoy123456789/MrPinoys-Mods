@@ -38,7 +38,7 @@ final class Services {
     BankSites banks;
     BankStation station;
     /**
-     * Writes balances and treasuries to disk now. Called after anything that hands out goods
+     * Writes balances, treasuries and player records (Mint and shop limit counts) to disk now. Called after anything that hands out goods
      * (withdraw, shop delivery, treasury give, a stake), because the 15 second debounce is only
      * safe when the money moved before the goods (EC-6). Never null.
      */
