@@ -60,6 +60,7 @@ public final class BeefWarGameTest {
                 var cmds = kit.server.getCommands();
                 cmds.performPrefixedCommand(red.createCommandSourceStack(), "battle");
                 cmds.performPrefixedCommand(blue.createCommandSourceStack(), "battle");
+                helper.assertTrue(BattleWorld.drawBorder(rt, List.of(red)) > 0, "The battlefield's edge sent no particles in the muster");
                 SeasonBook.Camp redCamp = book.battle.camps.get(0);
                 helper.assertTrue(Math.abs(red.getX() - (redCamp.x() + 0.5)) < 0.01, "/battle did not take the attackers to the first camp");
                 helper.assertTrue(b.fighters.size() == 2, "Both did not muster: " + b.fighters);
@@ -82,6 +83,10 @@ public final class BeefWarGameTest {
                 blue.hurtServer(kit.level, kit.level.damageSources().playerAttack(red), 1000f);
                 helper.assertTrue(!blue.isAlive(), "Blue did not die in the fight");
                 helper.assertTrue(Beefs.DONE.equals(b.stage) && reds.equals(b.winner), "The last kingdom standing did not win: " + b.result);
+                boolean idleWas = rt.knobs.battleBorderIdle;
+                rt.knobs.battleBorderIdle = false;
+                helper.assertTrue(BattleWorld.drawBorder(rt, List.of(red)) == 0, "The idle battlefield's edge glows");
+                rt.knobs.battleBorderIdle = idleWas;
                 helper.assertTrue(reds.equals(Beefs.drumSide(rt.state, new PlayerId(red.getUUID()), rt.clock.now())), "The winners do not hold the War Drum");
                 helper.succeed();
             } finally {

@@ -10,7 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * A glowing line along the border of every keep within {@link #RANGE} blocks of a player, shown to everyone with no item
  * in hand. It is end rod particles on the ground edge of the plot, a dot every two blocks, so it needs no blocks and a
- * Bedrock player sees it through Geyser. The {@code keepBorderGlow} knob turns it on.
+ * Bedrock player sees it through Geyser. The {@code keepBorderGlow} knob turns it on. {@link #circle} draws the same line
+ * round the war hour's battlefield.
  */
 public final class KeepBorders {
 
@@ -50,10 +51,31 @@ public final class KeepBorders {
         }
     }
 
-    private static void dot(ServerLevel level, ServerPlayer player, double x, double y, double z, double px, double pz) {
+    /**
+     * The same glowing line round a circle (the war hour's battlefield): a dot every {@link #STEP} blocks of its edge,
+     * only the part within {@link #RANGE} blocks of the player. Returns the dots sent.
+     */
+    public static int circle(ServerPlayer player, double cx, double cz, double radius) {
+        ServerLevel level = player.level();
+        double px = player.getX();
+        double pz = player.getZ();
+        double from = Math.sqrt((px - cx) * (px - cx) + (pz - cz) * (pz - cz));
+        if (radius <= 0 || Math.abs(from - radius) > RANGE) return 0;
+        double y = player.getY() + 0.6;
+        int points = (int) Math.ceil(2 * Math.PI * radius / STEP);
+        int sent = 0;
+        for (int i = 0; i < points; i++) {
+            double a = 2 * Math.PI * i / points;
+            if (dot(level, player, cx + Math.cos(a) * radius, y, cz + Math.sin(a) * radius, px, pz)) sent++;
+        }
+        return sent;
+    }
+
+    private static boolean dot(ServerLevel level, ServerPlayer player, double x, double y, double z, double px, double pz) {
         double dx = x - px;
         double dz = z - pz;
-        if (dx * dx + dz * dz > (double) RANGE * RANGE) return;
+        if (dx * dx + dz * dz > (double) RANGE * RANGE) return false;
         level.sendParticles(player, ParticleTypes.END_ROD, true, true, x, y, z, 1, 0, 0, 0, 0);
+        return true;
     }
 }

@@ -686,6 +686,11 @@ public final class Knobs {
      * {amount} and {source} are filled in. Empty pays it through {@code seasonRenownCommand} instead.
      */
     public String turnoutRenownCommand = "chartercurrency renown earn \"{kingdom}\" {amount} {source}";
+    /**
+     * The battlefield's edge glows (the kingdom border's line) while a war hour or a beef war holds it. True shows it
+     * all the time.
+     */
+    public boolean battleBorderIdle = false;
     /** Seconds after a hit from another player in which /battle will not carry you away. */
     public int battleCombatSeconds = 10;
 

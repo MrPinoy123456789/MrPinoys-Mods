@@ -177,12 +177,30 @@ public final class BattleWorld {
         }
     }
 
+    /**
+     * The battlefield's edge as the kingdom border's glowing line ({@code KeepBorders.circle}), to players near it, while a
+     * war hour or a beef war holds the field, and always with {@code battleBorderIdle}. Returns the dots sent.
+     */
+    public static int drawBorder(CharterRuntime rt, java.util.Collection<ServerPlayer> players) {
+        SeasonBook.Battle field = Battles.of(rt.state);
+        if (field.dimension == null || field.radius <= 0) return 0;
+        boolean busy = field.running || Beefs.onField(rt.state).isPresent();
+        if (!busy && !rt.knobs.battleBorderIdle) return 0;
+        int sent = 0;
+        for (ServerPlayer p : players) {
+            if (!field.dimension.equals(Protection.dimension(p.level()))) continue;
+            sent += charter.mc.land.KeepBorders.circle(p, field.x + 0.5, field.z + 0.5, field.radius);
+        }
+        return sent;
+    }
+
     /** Once a second: members on the field have fought; the bar for everyone. Runs from tests too. */
     public static void tend(MinecraftServer server) {
         if (!CharterServer.running()) return;
         CharterRuntime rt = CharterServer.runtime();
         if (rt == null) return;
         tendBeef(server, rt);
+        drawBorder(rt, server.getPlayerList().getPlayers());
         SeasonBook.Battle b = Battles.of(rt.state);
         if (!b.running) {
             if (bar != null) {
