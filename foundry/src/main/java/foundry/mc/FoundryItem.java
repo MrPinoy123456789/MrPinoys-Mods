@@ -65,8 +65,16 @@ final class FoundryItem extends SimplePolymerItem {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getPlayer() instanceof ServerPlayer sp) Swings.suppress(sp);
-        if (context.getPlayer() instanceof ServerPlayer locked && !Gate.check(locked, def())) return InteractionResult.FAIL;
         var furniture = Furniture.forItem(ident);
+        // A click on a chest, a door or a lectern belongs to the block. It reaches the item only when the block let it
+        // through (a sneak, a lectern with no book): then the weapon does what vanilla does, and no power fires. Noted,
+        // so the item use a client sends after it is left alone too.
+        if (furniture == null && context.getPlayer() instanceof ServerPlayer sp
+                && UseGuard.interactiveBlock(context.getLevel(), context.getClickedPos(), context.getLevel().getBlockState(context.getClickedPos()))) {
+            UseGuard.interacted(sp);
+            return super.useOn(context);
+        }
+        if (context.getPlayer() instanceof ServerPlayer locked && !Gate.check(locked, def())) return InteractionResult.FAIL;
         if (furniture != null && Furniture.place(context, furniture)) return InteractionResult.SUCCESS;
         // A Bedrock player's right click on a block reaches the server only as a click on that block: Geyser sends no
         // separate use, so a staff aimed at the ground or a wall did nothing. Java clients send the use as well, after
@@ -135,10 +143,16 @@ final class FoundryItem extends SimplePolymerItem {
         if (player instanceof ServerPlayer sp) {
             // Right click makes the server swing the arm; that swing is not a left click.
             Swings.suppress(sp);
-            if (!Gate.check(sp, def())) return InteractionResult.FAIL;
-            if (foundry.core.Floodgate.isBedrock(sp.getUUID())) {
+            boolean bedrock = foundry.core.Floodgate.isBedrock(sp.getUUID());
+            if (bedrock) {
                 Long at = USED_ON.remove(sp.getUUID());
                 if (at != null && at == sp.level().getServer().getTickCount()) return InteractionResult.CONSUME;
+            }
+            // A right click meant for a chest, a door, a villager or a boat in reach is theirs: no power, no hold, no
+            // cast, and it does not count as a press (UseGuard).
+            if (UseGuard.meantForTarget(sp)) return super.use(level, player, hand);
+            if (!Gate.check(sp, def())) return InteractionResult.FAIL;
+            if (bedrock) {
                 InteractionResult used = bedrockUse(sp, hand);
                 return used != null && !(used == InteractionResult.SUCCESS && shield(player, hand)) ? used : super.use(level, player, hand);
             }

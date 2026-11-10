@@ -24,6 +24,8 @@
     "PortalShapeWater",
     "SafeArrows",
     "SafeProjectiles",
+    "UseTaken",
+    "UseTakenEntity",
     "ZombieDoors"
   ],
   "injectors": {

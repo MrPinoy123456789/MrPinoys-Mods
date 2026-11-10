@@ -1,0 +1,20 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:lectern",
+    "minecraft:ender_chest",
+    "minecraft:straw_bed",
+    "minecraft:lever",
+    "minecraft:bell",
+    "minecraft:note_block",
+    "minecraft:decorated_pot",
+    "minecraft:enchanting_table",
+    "minecraft:smithing_table",
+    "minecraft:stonecutter",
+    "minecraft:loom",
+    "minecraft:grindstone",
+    "minecraft:cartography_table",
+    "minecraft:brewing_stand",
+    "minecraft:crafting_table"
+  ]
+}
