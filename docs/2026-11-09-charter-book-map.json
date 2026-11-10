@@ -68,9 +68,9 @@
     ],
     "mod": "charter",
     "audience": "player",
-    "book": "Charter book > More > Show or hide borders",
+    "book": "Charter book > More > Map and links > Show or hide borders",
     "status": "book",
-    "note": "Members only; a newcomer's More has no borders button."
+    "note": "A player in no kingdom has it too (More > Map and links)."
   },
   {
     "command": "/charter map",
@@ -128,7 +128,7 @@
     ],
     "mod": "charter",
     "audience": "lord",
-    "book": "Charter book > Leader's Desk > Move the Nexus here > Move it here",
+    "book": "Charter book > Leader's Desk > Move Nexus or lectern > Move the Nexus here > Move it here",
     "status": "book",
     "note": "Needs a keep and the Place the Nexus power; stand inside the keep first."
   },
@@ -142,7 +142,7 @@
     "audience": "lord",
     "book": "Charter book > Leader's Desk > Move Nexus or lectern > Move the lectern here > Move it here",
     "status": "book",
-    "note": "Not on the Leader's Desk. In the world a Lord can mine the keep lectern and set it down again inside the core chunk (the lectern lift), but no button does it."
+    "note": "Needs a keep and the Place the Nexus power; stand in the core chunk. A Lord can also mine the lectern and set it down (the lectern lift)."
   },
   {
     "command": "/charter vault",
@@ -424,9 +424,9 @@
     ],
     "mod": "charter",
     "audience": "player",
-    "book": "Charter book > My kingdom > Chronicle",
+    "book": "Charter book > My kingdom > Chronicle > Kingdom: newest",
     "status": "book",
-    "note": "Opens volume 1, the newest. My kingdom sits under More when Home is full."
+    "note": "The Chronicle page also offers older volumes. My kingdom sits under More when Home is full."
   },
   {
     "command": "/charter chronicle volume <n>",
@@ -448,9 +448,9 @@
     ],
     "mod": "charter",
     "audience": "player",
-    "book": "Charter book > More > Realm Chronicle",
+    "book": "Charter book > My kingdom > Chronicle > Realm: newest (a player in no kingdom: More > Realm Chronicle)",
     "status": "book",
-    "note": "Partial: newcomers only. A member's book has no Realm Chronicle button; they can read it at a Realm Chronicle lectern an operator placed. Newest volume only."
+    "note": "Members and players in no kingdom alike."
   },
   {
     "command": "/charter chronicle realm volume <n>",
@@ -530,7 +530,7 @@
     "audience": "player",
     "book": "Charter book > My kingdom > War > The season",
     "status": "book",
-    "note": "The season table and the kingdom's outposts. No season page in the book."
+    "note": "The season table and your kingdom's outposts."
   },
   {
     "command": "/charter season alerts on|off",
@@ -641,7 +641,7 @@
     "audience": "player",
     "book": "Right-click a Bank > Your money",
     "status": "block_menu",
-    "note": "Also /bal. The hover shows coin in the bank and carried, not Valor. The shop's Your Balances shows each currency the shop sells in."
+    "note": "Also /bal. The hover shows coin in the bank and carried; Valor is on the Charter book > Where I stand > My money > My Valor. The shop's Your Balances shows each currency the shop sells in."
   },
   {
     "command": "/bank",
@@ -675,7 +675,7 @@
     "audience": "player",
     "book": "Right-click a Bank > Bank 1 Sovereign / Bank 8 Sovereigns / Bank 64 Sovereigns",
     "status": "block_menu",
-    "note": "The Bank menu only banks everything; no amount."
+    "note": "Presets in the largest coin; another amount is typed."
   },
   {
     "command": "/withdraw <sovereigns> [denomination]",
@@ -758,7 +758,7 @@
     "audience": "player",
     "book": "Charter book > Where I stand > My money (a player in no kingdom: More > My money) > My Valor",
     "status": "book",
-    "note": "No Valor overview in any menu; the shop's Your Balances lists Valor only if a listing is priced in it."
+    "note": "Shows your Valor and what pledging does."
   },
   {
     "command": "/valor pledge <amount> [confirm]",
@@ -1134,7 +1134,7 @@
     "audience": "admin",
     "book": "Admin Book > Kingdoms > <kingdom> > Ranks (<n>)",
     "status": "admin_book",
-    "note": "Read only."
+    "note": "Each rank opens a page to change it (see faction title)."
   },
   {
     "command": "/charter admin faction title <kingdom> ...",
@@ -1146,7 +1146,7 @@
     "audience": "admin",
     "book": "Admin Book > Kingdoms > <kingdom> > Ranks (<n>) > Edit <rank> (Rename, Move up, Move down, Give to a member, Powers, Remove the rank) / Add a rank / A Lord's title",
     "status": "admin_book",
-    "note": "Every /charter rank subcommand for any kingdom. The Admin Book ranks page is read only; a Lord edits ranks in the Charter book."
+    "note": "Every /charter rank subcommand for any kingdom. A Lord edits their own ranks in the Charter book."
   },
   {
     "command": "/charter admin faction spawn <name> <player>",
@@ -1861,7 +1861,7 @@
     "audience": "admin",
     "book": "Admin Book > Players > <name> (<kingdom>) > Coin and Valor",
     "status": "admin_book",
-    "note": "Players > <player> > Bank and gold runs money, not balance; balance also shows Valor."
+    "note": "Shows coin and Valor. The player page's Bank and gold button runs money, the coin summary."
   },
   {
     "command": "/chartercurrency money <player>",
@@ -2043,7 +2043,7 @@
     "audience": "admin",
     "book": "Admin Book > Server tools > Shop listings",
     "status": "admin_book",
-    "note": "The Shop Editor menu (opened only by typing /chartercurrency shop edit) does this; one Admin Book button opening it would cover it."
+    "note": "Also the Shop Editor itself."
   },
   {
     "command": "/chartercurrency shop reload",
@@ -2055,7 +2055,7 @@
     "audience": "admin",
     "book": "Admin Book > Server tools > Reload the shop file",
     "status": "admin_book",
-    "note": "The Shop Editor menu (opened only by typing /chartercurrency shop edit) does this; one Admin Book button opening it would cover it. (Reload from disk)"
+    "note": "Reload from disk; also in the Shop Editor."
   },
   {
     "command": "/chartercurrency shop add <key> <item> <quantity> <price> <currency>",
@@ -2077,7 +2077,7 @@
     "audience": "admin",
     "book": "Admin Book > Server tools > Shop Editor > <listing>",
     "status": "admin_book",
-    "note": "The Shop Editor menu (opened only by typing /chartercurrency shop edit) does this; one Admin Book button opening it would cover it. (Delete this listing)"
+    "note": "In the Shop Editor, which the Admin Book now opens. (Delete this listing)"
   },
   {
     "command": "/chartercurrency shop setprice <key> <price> coin",
@@ -2089,7 +2089,7 @@
     "audience": "admin",
     "book": "Admin Book > Server tools > Shop Editor > <listing> (right-click) > price nudges",
     "status": "admin_book",
-    "note": "The Shop Editor menu (opened only by typing /chartercurrency shop edit) does this; one Admin Book button opening it would cover it. (the currency price buttons)"
+    "note": "In the Shop Editor, which the Admin Book now opens. (the currency price buttons)"
   },
   {
     "command": "/chartercurrency shop setquantity <key> <quantity>",
@@ -2111,7 +2111,7 @@
     "audience": "admin",
     "book": "Admin Book > Server tools > Shop Editor > <listing> (shift-click), or On sale / Hidden",
     "status": "admin_book",
-    "note": "The Shop Editor menu (opened only by typing /chartercurrency shop edit) does this; one Admin Book button opening it would cover it. (On sale / Hidden)"
+    "note": "In the Shop Editor, which the Admin Book now opens. (On sale / Hidden)"
   },
   {
     "command": "/chartercurrency shop restock / examples",

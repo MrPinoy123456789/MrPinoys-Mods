@@ -170,6 +170,14 @@ public final class BookCoverageGameTest {
                 w.open("Guests", () -> GuestPages.list(p, null));
                 w.open("War", () -> WarPages.page(p, null));
                 w.press(Text.get("book.war.how"));
+                // Book gaps, 2026-11-09: the season, Map and links, and the Chronicle page.
+                w.open("War", () -> WarPages.page(p, null));
+                w.press(Text.get("book.season.button"));
+                w.press(Text.get("book.season.quiet_button"));
+                w.open("More", () -> MorePages.page(p, null));
+                w.press(Text.get("book.links.button"));
+                w.open("My kingdom", () -> MemberPages.faction(p, null));
+                w.press(Text.get("book.button.chronicle"));
                 w.open("More", () -> MorePages.page(p, null));
                 w.pressIf(Text.get("book.button.calendar"));
                 w.open("the words", () -> MorePages.glossary(p, MorePages::page));
@@ -208,6 +216,8 @@ public final class BookCoverageGameTest {
             w.open("Treasury", () -> LeaderPages.treasury(lord, null));
             w.press(Text.get("book.leader.take_other"));
             w.open("Move the Nexus", () -> LeaderPages.nexus(lord, null));
+            w.open("Move Nexus or lectern", () -> LeaderPages.moves(lord));
+            w.press(Text.get("book.leader.lectern"));
 
             w.open("Ranks", () -> RankPages.ranks(lord, null));
             w.open("the top rank", () -> RankPages.rank(lord, charter.org.Ranks.TOP, null));
@@ -262,6 +272,8 @@ public final class BookCoverageGameTest {
             w.open("Found your own", () -> NewcomerPages.found(alone, null));
             w.open("the newcomer More", () -> NewcomerPages.more(alone, null));
             w.pressIf(Text.get("book.button.calendar"));
+            w.open("the newcomer More", () -> NewcomerPages.more(alone, null));
+            w.press(Text.get("book.links.button"));
             w.open("the words", () -> MorePages.glossary(alone, NewcomerPages::more));
             w.pressFirst();
             w.open("the Primer", () -> PrimerPage.open(alone, null, NewcomerPages::more));
