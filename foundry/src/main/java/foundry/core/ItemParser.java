@@ -71,6 +71,24 @@ public final class ItemParser {
                 }
             }
         }
+        // "enchantments": ["minecraft:power"]: taken by book at an anvil by id alone, without the enchantment's item tag
+        List<String> enchantments = new ArrayList<>();
+        if (o.has("enchantments")) {
+            if (!o.get("enchantments").isJsonArray()) {
+                problems.add(Problem.error(source, "enchantments", "enchantments must be a list of enchantment ids.",
+                        "Use [\"minecraft:power\", \"minecraft:flame\"]."));
+            } else {
+                for (JsonElement t : o.getAsJsonArray("enchantments")) {
+                    String ench = t.isJsonPrimitive() ? t.getAsString() : null;
+                    if (ench == null || Ident.parse(ench) == null) {
+                        problems.add(Problem.error(source, "enchantments", "\"" + (ench == null ? t : ench) + "\" is not an enchantment id.",
+                                "Use an id such as minecraft:power."));
+                    } else {
+                        enchantments.add(ench);
+                    }
+                }
+            }
+        }
         if (model != null && texture != null) {
             problems.add(Problem.error(source, "texture", "An item cannot have both model and texture.",
                     "Keep texture to let Foundry build a flat model, or keep model to use your own."));
@@ -165,7 +183,7 @@ public final class ItemParser {
         if (problems.stream().anyMatch(Problem::blocking)) return new Result(null, problems);
         return new Result(new ItemDef(version, id, name, List.copyOf(lore), base, model, texture, stack, durability, glint, rarity, attackDamage, attackSpeed,
                 requirePermission, lockedMessage, keepOnDeath, handheld, List.copyOf(mechanics), List.copyOf(wornSlots), glider, wornModel,
-                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool),
+                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool, List.copyOf(enchantments)),
                 problems);
     }
 

@@ -447,6 +447,135 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
+    // ---- Arquebus enchantments (owner, 2026-11-09) ----
+
+    private static net.minecraft.core.Holder<Enchantment> ench(GameTestHelper helper, String id) {
+        return helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(id)));
+    }
+
+    /** A gunner whose gun carries these enchantments, as "id", level pairs. */
+    private static ServerPlayer enchantedGunner(GameTestHelper helper, double x, double z, int powder, Object... levels) {
+        var p = gunner(helper, x, z, powder);
+        for (int i = 0; i < levels.length; i += 2) p.getMainHandItem().enchant(ench(helper, (String) levels[i]), (Integer) levels[i + 1]);
+        return p;
+    }
+
+    /**
+     * The gun takes Breach, Power, Punch, Quick Charge and Flame by book at an anvil, and none of their tag mates:
+     * no Infinity, Multishot, Piercing, Density, Wind Burst or durability enchantments. Bows and crossbows are untouched.
+     */
+    @GameTest(maxTicks = 20)
+    public void theArquebusTakesItsFiveBooks(GameTestHelper helper) {
+        var gun = new ItemStack(item("kingdoms:arquebus"));
+        for (String id : java.util.List.of("minecraft:breach", "minecraft:power", "minecraft:punch", "minecraft:quick_charge",
+                "minecraft:flame")) {
+            helper.assertTrue(ench(helper, id).value().canEnchant(gun) && ench(helper, id).value().isSupportedItem(gun), "takes " + id);
+        }
+        for (String id : java.util.List.of("minecraft:infinity", "minecraft:multishot", "minecraft:piercing", "minecraft:density",
+                "minecraft:wind_burst", "minecraft:unbreaking", "minecraft:mending", "minecraft:sharpness", "minecraft:smite")) {
+            helper.assertFalse(ench(helper, id).value().canEnchant(gun) || ench(helper, id).value().isSupportedItem(gun), "refuses " + id);
+        }
+        helper.assertTrue(ench(helper, "minecraft:multishot").value().canEnchant(new ItemStack(Items.CROSSBOW)), "a crossbow still takes Multishot");
+        helper.assertFalse(ench(helper, "minecraft:breach").value().canEnchant(new ItemStack(Items.BOW)), "and a bow still refuses Breach");
+        helper.assertFalse(ench(helper, "minecraft:power").value().canEnchant(new ItemStack(item("kingdoms:windbreak"))),
+                "the other ranged arms take none of them");
+        // a real anvil: a Power book goes on, an Infinity book does not
+        var p = gunner(helper, 1.5, 1.5, 0);
+        var anvil = new net.minecraft.world.inventory.AnvilMenu(0, p.getInventory(),
+                net.minecraft.world.inventory.ContainerLevelAccess.create(helper.getLevel(), p.blockPosition()));
+        anvil.getSlot(0).set(gun.copy());
+        anvil.getSlot(1).set(net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                new net.minecraft.world.item.enchantment.EnchantmentInstance(ench(helper, "minecraft:power"), 5)));
+        anvil.createResult();
+        var out = anvil.getSlot(2).getItem();
+        helper.assertTrue(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(ench(helper, "minecraft:power"), out) == 5,
+                "a Power V book goes on at the anvil");
+        anvil.getSlot(1).set(net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                new net.minecraft.world.item.enchantment.EnchantmentInstance(ench(helper, "minecraft:infinity"), 1)));
+        anvil.createResult();
+        helper.assertTrue(anvil.getSlot(2).getItem().isEmpty(), "an Infinity book does not");
+        helper.succeed();
+    }
+
+    /** Power keeps full damage 2 blocks further a level (34 at Power V), and adds what GunEnchants says to each shot. */
+    @GameTest(maxTicks = 20)
+    public void powerKeepsFullDamageFurtherOut(GameTestHelper helper) {
+        var p = enchantedGunner(helper, 1.5, 1.5, 0, "minecraft:power", 5);
+        float extra = (float) (foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * 5);
+        Mob target = golem(helper, 1.5, 2, 6.5);
+        float before = target.getHealth();
+        foundry.mc.MechanicHost.strike("shot", p, target);
+        helper.assertTrue(Math.abs(before - target.getHealth() - 10f - extra) < 0.01f, "up close, did " + (before - target.getHealth()));
+        target.damageCooldownTime = 0;
+        target.snapTo(p.getX(), p.getY(), p.getZ() + 30, 0f, 0f);
+        before = target.getHealth();
+        foundry.mc.MechanicHost.strike("shot", p, target);
+        float at30 = before - target.getHealth();
+        target.damageCooldownTime = 0;
+        target.snapTo(p.getX(), p.getY(), p.getZ() + 36, 0f, 0f);
+        before = target.getHealth();
+        foundry.mc.MechanicHost.strike("shot", p, target);
+        float at36 = before - target.getHealth();
+        target.discard();
+        helper.assertTrue(Math.abs(at30 - 10f - extra) < 0.01f, "full damage at 30 blocks with Power V, did " + at30);
+        helper.assertTrue(Math.abs(at36 - 6f - extra) < 0.01f, "falls off past 34, did " + at36);
+        helper.succeed();
+    }
+
+    /** Flame sets what a shot hurt alight; Punch knocks it further; neither touches a plain gun. */
+    @GameTest(maxTicks = 20)
+    public void flameAndPunchOnAShot(GameTestHelper helper) {
+        var plain = gunner(helper, 1.5, 1.5, 0);
+        var hot = enchantedGunner(helper, 5.5, 1.5, 0, "minecraft:flame", 1, "minecraft:punch", 2);
+        Mob a = still(helper, EntityTypes.ZOMBIE, 1.5, 2, 4.5);
+        Mob b = still(helper, EntityTypes.ZOMBIE, 5.5, 2, 4.5);
+        a.setDeltaMovement(Vec3.ZERO);
+        b.setDeltaMovement(Vec3.ZERO);
+        foundry.mc.MechanicHost.strike("shot", plain, a);
+        foundry.mc.MechanicHost.strike("shot", hot, b);
+        helper.assertTrue(a.getRemainingFireTicks() <= 0, "a plain shot burns nothing");
+        helper.assertTrue(b.getRemainingFireTicks() >= 80, "a Flame shot sets it alight, " + b.getRemainingFireTicks() + " ticks");
+        double plainKnock = a.getDeltaMovement().horizontalDistance(), punchKnock = b.getDeltaMovement().horizontalDistance();
+        helper.assertTrue(punchKnock > plainKnock + 0.5, "Punch II knocks further: " + punchKnock + " against " + plainKnock);
+        helper.succeed();
+    }
+
+    /** Breach lets more of the armoured half of a shot through. */
+    @GameTest(maxTicks = 20)
+    public void breachCutsArmourOnAShot(GameTestHelper helper) {
+        var plain = gunner(helper, 1.5, 1.5, 0);
+        var breach = enchantedGunner(helper, 5.5, 1.5, 0, "minecraft:breach", 4);
+        float[] did = new float[2];
+        int i = 0;
+        for (var p : java.util.List.of(plain, breach)) {
+            Mob target = golem(helper, p == plain ? 1.5 : 5.5, 2, 6.5);
+            target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(20);
+            target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS).setBaseValue(8);
+            float before = target.getHealth();
+            foundry.mc.MechanicHost.strike("shot", p, target);
+            did[i++] = before - target.getHealth();
+        }
+        helper.assertTrue(did[1] > did[0] + 1f, "Breach IV does more through diamond armour: " + did[1] + " against " + did[0]);
+        helper.succeed();
+    }
+
+    /** Quick Charge III loads in 22 ticks instead of 25, through the real right click. */
+    @GameTest(maxTicks = 40)
+    public void quickChargeLoadsSooner(GameTestHelper helper) {
+        var plain = gunner(helper, 1.5, 1.5, 1);
+        var quick = enchantedGunner(helper, 5.5, 1.5, 1, "minecraft:quick_charge", 3);
+        for (var p : java.util.List.of(plain, quick)) item("kingdoms:arquebus").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        helper.runAfterDelay(23, () -> {
+            for (var p : java.util.List.of(plain, quick)) {
+                if (p.isUsingItem()) p.getMainHandItem().getItem().releaseUsing(p.getMainHandItem(), helper.getLevel(), p, 0);
+            }
+            helper.assertTrue(foundry.mc.ArmsRuntime.flagOn(quick, "kingdoms:arquebus", "loaded"), "Quick Charge III is loaded by 23 ticks");
+            helper.assertFalse(foundry.mc.ArmsRuntime.flagOn(plain, "kingdoms:arquebus", "loaded"), "a plain gun is not");
+            helper.succeed();
+        });
+    }
+
     // ---- Quake Maul ----
 
     private static ServerPlayer dwarf(GameTestHelper helper, double x, double z) {
@@ -568,7 +697,7 @@ public final class RaceArmsGameTest {
     /**
      * The maces and the spear take the server's ExcellentEnchants weapon set (Venom here, from the copy under
      * data/excellentenchants) by anvil and book, as the other melee arms do; the table keeps it for swords. Ranged and
-     * shield items do not, and the Arquebus waits for the owner.
+     * shield items do not, and the Arquebus takes only its five gun enchantments (theArquebusTakesItsFiveBooks).
      */
     @GameTest(maxTicks = 20)
     public void theMacesAndSpearTakeExcellentEnchants(GameTestHelper helper) {

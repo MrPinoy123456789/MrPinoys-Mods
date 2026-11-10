@@ -9,6 +9,8 @@
     "Loud: everyone within 48 blocks hears the shot.",
     "Loaded, sneak and right click: Steady Aim. You slow down,",
     "  and that shot does 13. A raised shield stops a shot.",
+    "Books at an anvil: Breach, Power, Punch, Quick Charge, Flame.",
+    "  Power: full damage 2 blocks further a level.",
     "Craft: crossbow, netherite, 2 iron blocks, 2 powder, flint. At a crafting table."
   ],
   "base_item": "minecraft:breeze_rod",
@@ -17,6 +19,13 @@
   "rarity": "rare",
   "attack_damage": 3,
   "attack_speed": 1.0,
+  "enchantments": [
+    "minecraft:breach",
+    "minecraft:power",
+    "minecraft:punch",
+    "minecraft:quick_charge",
+    "minecraft:flame"
+  ],
   "handheld": true,
   "require_permission": "race:aurelia",
   "locked_message": "Only the Humans of Aurelia can wield this.",

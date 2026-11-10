@@ -336,7 +336,12 @@ def arquebus():
               "Half of each shot goes through armour.",
               "Loud: everyone within 48 blocks hears the shot.",
               "Loaded, sneak and right click: Steady Aim. You slow down,",
-              "  and that shot does 13. A raised shield stops a shot."],
+              "  and that shot does 13. A raised shield stops a shot.",
+              "Books at an anvil: Breach, Power, Punch, Quick Charge, Flame.",
+              "  Power: full damage 2 blocks further a level."],
+        # bow, crossbow and mace enchantments by id (owner, 2026-11-09), not by their tags: no Infinity, no Multishot.
+        # What each does on a shot is in foundry.core.GunEnchants, capped at the 12.8 yardstick.
+        enchantments=["minecraft:breach", "minecraft:power", "minecraft:punch", "minecraft:quick_charge", "minecraft:flame"],
         mechanics=[
             {"name": "Load", "trigger": "on_use", "charge_ticks": 25,
              "conditions": [dry, flag("loaded", False), {"type": "has_item", "item": "minecraft:gunpowder"}],
@@ -556,6 +561,8 @@ def main():
         if w.get("enchantable"):
             value, tags = w["enchantable"]
             item["enchantable"] = {"value": value, "as": tags}
+        if w.get("enchantments"):
+            item["enchantments"] = w["enchantments"]
         item["handheld"] = True
         if w.get("race"):
             node, people = w["race"]

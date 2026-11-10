@@ -121,7 +121,7 @@ final class FoundryItem extends SimplePolymerItem {
 
     /** Starts a cast of the charged mechanic at {@code armed}: it fires by itself after its full charge (Charging.tick). */
     private InteractionResult cast(ServerPlayer sp, int armed, InteractionHand hand) {
-        var m = mechanics().get(armed);
+        var m = GunPowers.quickened(sp, contentId, mechanics().get(armed));
         Charging.cast(sp, new Charging.Cast(contentId, armed, sp.level().getServer().getTickCount() + m.chargeTicks(), hand));
         // the charge meter is the answer to the tap: it fills while the cast counts down
         Charging.startMeter(sp, contentId, armed);
@@ -178,7 +178,7 @@ final class FoundryItem extends SimplePolymerItem {
             if (armed >= 0) {
                 if (!Charging.drawSettled(sp, contentId)) return cast(sp, armed, hand);
                 Charging.begin(sp, new Charging.Hold(contentId, armed, sp.level().getServer().getTickCount(),
-                        list.get(armed).chargeTicks()));
+                        GunPowers.quickened(sp, contentId, list.get(armed)).chargeTicks()));
                 sp.startUsingItem(hand);
                 Charging.startMeter(sp, contentId, armed);
                 return InteractionResult.CONSUME;
@@ -269,7 +269,7 @@ final class FoundryItem extends SimplePolymerItem {
         long held = sp.level().getServer().getTickCount() - hold.startTick();
         var list = mechanics();
         if (hold.index() < 0 || hold.index() >= list.size()) return false;
-        var m = list.get(hold.index());
+        var m = GunPowers.quickened(sp, contentId, list.get(hold.index()));
         if (held < m.releaseTicks()) {
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("Hold longer"), true);
             return false;

@@ -34,6 +34,7 @@
       }
     },
     "handheld": { "type": "boolean", "default": false, "description": "With a texture, hold the item like a tool or sword (by the grip, angled) instead of flat like a gem." },
-    "keep_on_death": { "type": "boolean", "default": false, "description": "The stack stays with its owner after a death instead of dropping." }
+    "keep_on_death": { "type": "boolean", "default": false, "description": "The stack stays with its owner after a death instead of dropping." },
+    "enchantments": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$" }, "description": "Enchantments the item takes by book at an anvil, by id, without joining their item tags (so their tag mates stay off)." }
   }
 }

@@ -40,7 +40,8 @@ public record ItemDef(
         Ident heldModel,
         int enchantability,
         List<String> enchantableAs,
-        Tool tool) {
+        Tool tool,
+        List<String> enchantments) {
 
     /**
      * How the item mines, as a vanilla tool of that kind and tier would (the war pick mines as a stone, iron or diamond
@@ -48,6 +49,26 @@ public record ItemDef(
      * {@link #TOOL_TIERS}.
      */
     public record Tool(String kind, String tier) {}
+
+    /** As the full record, taking no enchantment by its own id ({@code enchantments}, see {@link #takes(String)}). */
+    public ItemDef(int schemaVersion, Ident id, String displayName, List<String> lore, Ident baseItem, Ident model, Ident texture,
+                   int stackSize, int durability, boolean glint, String rarity, double attackDamage, double attackSpeed,
+                   String requirePermission, String lockedMessage, boolean keepOnDeath, boolean handheld,
+                   List<foundry.core.mechanics.MechanicDef> mechanics, List<String> wornSlots, boolean glider, Ident wornModel,
+                   Ident replacedBy, Ident heldModel, int enchantability, List<String> enchantableAs, Tool tool) {
+        this(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint, rarity, attackDamage,
+                attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, mechanics, wornSlots, glider, wornModel,
+                replacedBy, heldModel, enchantability, enchantableAs, tool, List.of());
+    }
+
+    /**
+     * True when the item takes this enchantment (an id such as {@code minecraft:power}) by its own list, whatever the
+     * enchantment's item tag says. The Arquebus takes Power this way without joining the bow tag, which would bring
+     * Infinity and every other bow enchantment with it.
+     */
+    public boolean takes(String enchantment) {
+        return enchantments != null && enchantments.contains(enchantment);
+    }
 
     public static final List<String> TOOL_KINDS = List.of("pickaxe", "axe", "shovel", "hoe");
     public static final List<String> TOOL_TIERS = List.of("wood", "stone", "copper", "iron", "gold", "diamond", "netherite");
@@ -86,7 +107,7 @@ public record ItemDef(
     public ItemDef withMechanics(List<foundry.core.mechanics.MechanicDef> replacement) {
         return new ItemDef(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint,
                 rarity, attackDamage, attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, replacement,
-                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool);
+                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments);
     }
 
     /** True when the item is locked to holders of a permission node. */

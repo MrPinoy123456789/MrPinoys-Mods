@@ -137,7 +137,7 @@ public final class Charging {
             if (player == null || !player.isAlive()) continue;
             if (player.getItemInHand(cast.hand()).getItem() instanceof FoundryItem item && item.contentId().equals(cast.contentId())) {
                 // "Ready" goes first: a line the mechanic sends takes the bar, the ability line waits a moment (READY_UNTIL)
-                var m = mechanic(cast.contentId(), cast.index());
+                var m = mechanic(player, cast.contentId(), cast.index());
                 if (m != null && m.minChargeTicks() <= 0) {
                     send(player, ChargeMeter.line(m.name(), m.chargeTicks(), m.chargeTicks()), true);
                     READY_UNTIL.put(player.getUUID(), now + READY_TICKS);
@@ -179,7 +179,7 @@ public final class Charging {
         for (var e : CASTS.entrySet()) {
             ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
             Cast c = e.getValue();
-            var m = mechanic(c.contentId(), c.index());
+            var m = mechanic(player, c.contentId(), c.index());
             if (player == null || m == null) continue;
             // the item left the hand: the meter goes now, the cast fizzles when it is due unless the item is back
             if (!(player.getItemInHand(c.hand()).getItem() instanceof FoundryItem item) || !item.contentId().equals(c.contentId())) {
@@ -232,14 +232,15 @@ public final class Charging {
         return s == null ? null : s.text();
     }
 
-    private static foundry.core.mechanics.MechanicDef mechanic(String contentId, int index) {
+    /** The charged mechanic as this player's item runs it (Quick Charge shortens a gun's load, GunPowers). */
+    private static foundry.core.mechanics.MechanicDef mechanic(ServerPlayer player, String contentId, int index) {
         var def = FoundryMod.loaded().items().get(foundry.core.Ident.parse(contentId));
         if (def == null || index < 0 || index >= def.mechanics().size()) return null;
-        return def.mechanics().get(index);
+        return player == null ? def.mechanics().get(index) : GunPowers.quickened(player, contentId, def.mechanics().get(index));
     }
 
     private static void meter(ServerPlayer player, String contentId, int index, long held) {
-        var m = mechanic(contentId, index);
+        var m = mechanic(player, contentId, index);
         if (m == null) return;
         if (m.minChargeTicks() <= 0) {
             long now = player.level().getServer().getTickCount();

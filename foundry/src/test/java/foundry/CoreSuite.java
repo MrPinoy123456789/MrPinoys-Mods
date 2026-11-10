@@ -1365,6 +1365,12 @@ public final class CoreSuite {
             for (var m : def.mechanics()) {
                 if (m.trigger() == foundry.core.mechanics.Trigger.ON_USE && m.charged()) load = Math.max(load, m.chargeTicks());
             }
+            // a gun is measured fully enchanted (owner, 2026-11-09): Quick Charge III's shorter load, Power V on each shot
+            if (load > 0 && def.takes(foundry.core.GunEnchants.QUICK_CHARGE)) {
+                load = foundry.core.GunEnchants.charge(load, foundry.core.GunEnchants.QUICK_CHARGE_MAX);
+            }
+            double powerShot = def.takes(foundry.core.GunEnchants.POWER)
+                    ? foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * foundry.core.GunEnchants.POWER_MAX : 0;
             for (var m : def.mechanics()) {
                 double hit = 0;
                 for (var a : m.actions()) if (a.type().equals("damage")) hit += a.decimalParam("amount", 0);
@@ -1394,7 +1400,7 @@ public final class CoreSuite {
                         double shot = 0;
                         for (var h : def.mechanics()) {
                             if (h.trigger() != foundry.core.mechanics.Trigger.ON_BOLT_HIT || !h.tag().equals(a.param("tag", ""))) continue;
-                            for (var d : h.actions()) if (d.type().equals("damage")) shot += d.decimalParam("amount", 0);
+                            for (var d : h.actions()) if (d.type().equals("damage")) shot += d.decimalParam("amount", 0) + powerShot;
                         }
                         check(load > 0, name + " must load before each left click shot");
                         shots = Math.max(shots, shot * 20.0 / (load + 5));
@@ -1417,6 +1423,19 @@ public final class CoreSuite {
             }
             double total = melee * def.attackSpeed() + perSecond;
             check(total <= 12.8 + 0.01, name + " does " + total + " damage a second, at most the 12.8 yardstick");
+            if (name.equals("arquebus")) {
+                // fully enchanted it stays under the cap, and it takes the five enchantments and nothing else by id
+                double full = 3 + (13 + foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * foundry.core.GunEnchants.POWER_MAX) * 20.0
+                        / (foundry.core.GunEnchants.charge(25, foundry.core.GunEnchants.QUICK_CHARGE_MAX) + 5);
+                check(Math.abs(total - full) < 0.01 && foundry.core.GunEnchants.charge(25, 3) == 22
+                        && foundry.core.GunEnchants.charge(2, 3) == 1, "the Arquebus at Power V, Quick Charge III does "
+                        + total + " a second");
+                check(def.enchantments().equals(java.util.List.of("minecraft:breach", "minecraft:power", "minecraft:punch",
+                        "minecraft:quick_charge", "minecraft:flame")), "the Arquebus takes Breach, Power, Punch, Quick Charge, Flame");
+                check(def.enchantableAs().isEmpty(), "the Arquebus joins no enchantment tag (no Infinity, no Multishot)");
+            } else {
+                check(def.enchantments().isEmpty(), name + " takes no enchantment by id");
+            }
             var recipe = set.recipes().get(Ident.parse("kingdoms:" + name));
             check(recipe != null && recipe.result().toString().equals("kingdoms:" + name), name + " has a recipe");
             check(recipe.ingredients().stream().noneMatch(i -> i.startsWith("kingdoms:")), name + " is made from plain materials");
@@ -1871,6 +1890,8 @@ public final class CoreSuite {
             {"lore", "\"lore\": [{\"text\": \"hi\"}]"},
             {"value", "\"enchantable\": {\"value\": \"high\"}"},
             {"enchantable", "\"enchantable\": {\"value\": 10, \"as\": [{\"x\": 1}]}"},
+            {"enchantments", "\"enchantments\": \"minecraft:power\""},
+            {"enchantments", "\"enchantments\": [{\"id\": \"minecraft:power\"}]"},
             {"glint", "\"glint\": {\"on\": true}"},
             {"keep_on_death", "\"keep_on_death\": \"yes\""},
             {"tool", "\"tool\": {\"kind\": {\"a\": 1}, \"tier\": \"iron\"}"},

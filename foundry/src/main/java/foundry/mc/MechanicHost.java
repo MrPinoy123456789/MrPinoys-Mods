@@ -357,6 +357,15 @@ public final class MechanicHost implements MechanicRunner.Host {
         return lookup.get(key).map(h -> net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(h, held)).orElse(0);
     }
 
+    /**
+     * The level of a bow or crossbow enchantment the held gun takes by its own list (GunPowers), on a bolt's hit only:
+     * Power, Punch and Flame act on shots, never on a melee blow or another power of the item.
+     */
+    private int gun(String enchantment) {
+        if (current == null || current.trigger() != Trigger.ON_BOLT_HIT) return 0;
+        return GunPowers.level(player, contentId, enchantment);
+    }
+
     /** Quickcast: one tick off a left click mechanic's cooldown for each level. */
     @Override
     public int cooldownCut(MechanicDef m) {
@@ -417,11 +426,15 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "damage" -> {
                 // Spellpower: one more damage for each level on what the weapon strikes (magic weapons only take it)
                 float amount = (float) action.decimalParam("amount", 1) + (hit != null ? level(SPELLPOWER) : 0);
+                // a gun's Power (GunEnchants): a little more on a shot, and full damage further out
+                int power = gun(foundry.core.GunEnchants.POWER);
+                float powerDamage = (float) (foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * power);
                 // a shot falls off: past far_from blocks from the caster it does far_amount
-                if (action.params().containsKey("far_from") && target != player
-                        && target.distanceTo(player) > action.decimalParam("far_from", 96)) {
+                if (action.params().containsKey("far_from") && target != player && target.distanceTo(player)
+                        > action.decimalParam("far_from", 96) + foundry.core.GunEnchants.POWER_REACH_PER_LEVEL * power) {
                     amount = (float) action.decimalParam("far_amount", amount);
                 }
+                amount += powerDamage;
                 if ("area".equals(action.param("target", "self"))) {
                     for (LivingEntity e : around(action)) harm(level, e, amount);
                     return;
@@ -439,10 +452,16 @@ public final class MechanicHost implements MechanicRunner.Host {
                         target.damageCooldownTime = 0;
                         target.hurtServer(level, level.damageSources().indirectMagic(player, player), through);
                     }
+                    // a gun's Flame sets what the shot hurt alight; entities only, never a block
+                    if (gun(foundry.core.GunEnchants.FLAME) > 0 && target.isAlive()) {
+                        target.igniteForSeconds(foundry.core.GunEnchants.FLAME_SECONDS);
+                    }
                 }
             }
             case "knockback" -> {
                 double strength = action.decimalParam("strength", 0.5), lift = action.decimalParam("lift", 0.2);
+                // a gun's Punch knocks a shot's target further
+                strength += foundry.core.GunEnchants.PUNCH_PER_LEVEL * gun(foundry.core.GunEnchants.PUNCH);
                 List<LivingEntity> who = "area".equals(action.param("target", "self")) ? around(action)
                         : target == player ? List.of() : List.of(target);
                 boolean yank = Boolean.parseBoolean(action.param("yank", "false"));
