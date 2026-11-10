@@ -52,7 +52,8 @@ public final class JusticePages {
     /** The sentence lengths offered; core cuts each to its cap and to what is left of the week. */
     private static final long[] HOLDS = {Durations.hours(1), Durations.hours(6), Durations.hours(24)};
     private static final long[] FINES = {64, 512};
-    private static final long EXECUTION_WAIT = Durations.minutes(5);
+    /** The waits a Lord can pick for an execution, each still capped by core (24 hours by default). */
+    private static final long[] EXECUTION_WAITS = {Durations.minutes(5), Durations.hours(1), Durations.hours(6), Durations.hours(24)};
     private static final long EXECUTION_BANISH = Durations.hours(24);
 
     private JusticePages() {
@@ -171,9 +172,8 @@ public final class JusticePages {
                 }
             }
         }
-        BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(EXECUTION_WAIT), rt.knobs);
         BasisCaps.Checked banish = BasisCaps.check(Basis.CUSTODY, new Term.Banishment(root, EXECUTION_BANISH), rt.knobs);
-        if (wait.ok() && banish.ok()) {
+        if (banish.ok() && !executionWaits(rt).isEmpty()) {
             buttons.add(go(judge, Text.get("book.justice.execute", "player", BookDialogs.clip(name, 14)), p -> executeConfirm(p, prisoner, parent)).icon(BookIcons.WAR));
         }
         if (charter.mc.Treasury.available(rt)) {
@@ -200,16 +200,34 @@ public final class JusticePages {
         }
         CharterRuntime rt = rt();
         String name = rt.describe.player(prisoner);
-        BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(EXECUTION_WAIT), rt.knobs);
         BasisCaps.Checked banish = BasisCaps.check(Basis.CUSTODY, new Term.Banishment(rt.state.root(me), EXECUTION_BANISH), rt.knobs);
-        String line = wait.ok() && banish.ok()
-                ? Text.get("justice.row_execute", "wait", Chat.duration(wait.term().durationMillis()),
-                        "banish", Chat.duration(banish.term().durationMillis()))
-                : Text.get("book.justice.execute_refused");
-        BookButton yes = go(judge, Text.get("book.justice.execute", "player", BookDialogs.clip(name, 14)), p -> run(p,
-                new Execute(me, prisoner, EXECUTION_WAIT, EXECUTION_BANISH), Text.get("justice.done_execute", "player", name), l -> home(p, l)));
-        BookDialogs.show(judge, BookDialogs.confirm(Text.get("book.justice.execute_title", "player", name),
-                List.of(BookDialogs.text(line)), yes, BookDialogs.back(judge, p -> sentence(p, prisoner, parent))));
+        List<Long> waits = executionWaits(rt);
+        List<BookButton> buttons = new ArrayList<>();
+        String line;
+        if (banish.ok() && !waits.isEmpty()) {
+            line = Text.get("book.justice.execute_info", "banish", Chat.duration(banish.term().durationMillis()));
+            for (long w : waits) {
+                buttons.add(go(judge, Text.get("book.justice.execute_wait", "time", span(w)), p -> run(p,
+                        new Execute(me, prisoner, w, EXECUTION_BANISH), Text.get("justice.done_execute", "player", name), l -> home(p, l)))
+                        .icon(BookIcons.WAR));
+            }
+        } else {
+            // Nothing to pick (the cap changed while the page was open): back to the sentence page, never an empty list.
+            sentence(judge, prisoner, parent);
+            return;
+        }
+        BookDialogs.show(judge, BookDialogs.list(Text.get("book.justice.execute_title", "player", name),
+                List.of(BookDialogs.text(line)), buttons, BookDialogs.back(judge, p -> sentence(p, prisoner, parent))));
+    }
+
+    /** The execution waits core allows as they are; a wait it would cut is left off rather than shown shorter. */
+    private static List<Long> executionWaits(CharterRuntime rt) {
+        List<Long> out = new ArrayList<>();
+        for (long w : EXECUTION_WAITS) {
+            BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(w), rt.knobs);
+            if (wait.ok() && !wait.cut()) out.add(w);
+        }
+        return out;
     }
 
     /** A sentence length short enough for a label: "1 hour", "6 hours", otherwise the usual wording. */

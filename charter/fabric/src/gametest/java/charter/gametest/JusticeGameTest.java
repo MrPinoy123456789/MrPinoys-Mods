@@ -227,7 +227,7 @@ public final class JusticeGameTest {
             r.lead(r.lord, r.prisoner);
             r.check(r.rt.state.contracts.custodyOf(r.prisonerId).isPresent(), "The Lord's lead did not take a player into custody");
             r.check(r.rt.state.history.has(ContractEvents.Arrested.class), "The arrest was not recorded");
-            r.check(CharterCommands.tokens().newest(r.lord.getUUID(), Text.get("justice.link_execute")).isPresent(),
+            r.check(CharterCommands.tokens().newest(r.lord.getUUID(), Text.get("justice.link_execute_wait", "time", Chat.duration(Durations.minutes(5)))).isPresent(),
                     "The officer was not shown the sentencing page after the arrest");
 
             // Held a second time is refused.
@@ -492,7 +492,7 @@ public final class JusticeGameTest {
             r.prisoner.experienceLevel = 5;
             r.arrest(r.prisoner, 5, 6);
             JusticeCommands.sentencePage(r.lord, r.rt, r.prisonerId);
-            r.click(r.lord, Text.get("justice.link_execute"));
+            r.click(r.lord, Text.get("justice.link_execute_wait", "time", Chat.duration(Durations.minutes(5))));
 
             r.check(r.latest(r.prisonerId).term(Term.RespawnDelay.class) != null, "The execution was not imposed");
             if (r.prisoner.isAlive()) Executions.carryOut(r.prisonerId); // surfaces an exception the history listener would swallow

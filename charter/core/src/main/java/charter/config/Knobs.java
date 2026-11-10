@@ -401,7 +401,8 @@ public final class Knobs {
     // ---- justice and contracts ----
     public int confinementMinMinutes = 60;
     public int confinementMaxHours = 24;
-    public int executionRespawnDelayMaxMinutes = 60;
+    /** The longest an executed player waits to respawn: 24 hours (owner, 2026-11-09; it was 60 minutes). */
+    public int executionRespawnDelayMaxMinutes = 24 * 60;
     public int banishmentMaxHours = 24;
     /** The longest a Lord may mute one of their own citizens. */
     public int lordMuteMaxMinutes = 60;

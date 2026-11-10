@@ -256,8 +256,11 @@ public final class ContractTest {
                 BasisCaps.check(Basis.CUSTODY, new Term.Access(null, H), k).refusal().key());
         eq("caps: banishment is cut to a day", Durations.DAY,
                 BasisCaps.check(Basis.CUSTODY, new Term.Banishment(null, Durations.days(9)), k).term().durationMillis());
-        eq("caps: a respawn delay is cut to an hour", H,
-                BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(Durations.hours(5)), k).term().durationMillis());
+        eq("caps: a respawn delay is cut to a day", Durations.DAY,
+                BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(Durations.hours(30)), k).term().durationMillis());
+        BasisCaps.Checked fullDay = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(Durations.DAY), k);
+        check("caps: a respawn delay of a whole day stands as it is", fullDay.ok() && !fullDay.cut()
+                && fullDay.term().durationMillis() == Durations.DAY);
         eq("caps: a bond is refused while the knob is off", ContractReasons.BOND_OFF.key(),
                 BasisCaps.check(Basis.CUSTODY, new Term.Tether(H, null), k).refusal().key());
         eq("caps: a zero fine means nothing", ContractReasons.BAD_TERM.key(),
@@ -354,18 +357,18 @@ public final class ContractTest {
         // execution
         w.arrest(KRIS, w.ashfall, ROB, ch(0, 0));
         Outcome hanged = w.f.as(KRIS, new Execute(w.ashfall, ROB, Durations.hours(3), Durations.days(5)));
-        check("execute: accepted, with the terms cut", hanged.done());
+        check("execute: accepted, with the banishment cut", hanged.done());
         Contract c = w.latest();
-        eq("execute: respawn delay cut to an hour", H, c.term(Term.RespawnDelay.class).durationMillis());
+        eq("execute: a 3 hour wait is under the day cap and stands", 3 * H, c.term(Term.RespawnDelay.class).durationMillis());
         eq("execute: banishment cut to a day", Durations.DAY, c.term(Term.Banishment.class).durationMillis());
         check("execute: recorded", w.f.state.history.has(ContractEvents.Executed.class));
         long now = w.f.engine.now();
-        eq("execute: the prisoner waits an hour to respawn", H, Justice.respawnDelayLeft(w.f.state, w.f.knobs, ROB, now));
+        eq("execute: the prisoner waits 3 hours to respawn", 3 * H, Justice.respawnDelayLeft(w.f.state, w.f.knobs, ROB, now));
         check("execute: banished from Ashfall's land", Justice.banished(w.f.state, w.f.knobs, ROB, w.ashfall, now));
         check("execute: not from Brinewatch's", !Justice.banished(w.f.state, w.f.knobs, ROB, w.brine, now));
         check("execute: not held in a cell", Justice.holding(w.f.state, w.f.knobs, ROB, now).isEmpty());
-        w.wall(H + Durations.MINUTE * 2);
-        eq("execute: the wait is over after an hour", 0L, Justice.respawnDelayLeft(w.f.state, w.f.knobs, ROB, w.f.engine.now()));
+        w.wall(3 * H + Durations.MINUTE * 2);
+        eq("execute: the wait is over after 3 hours", 0L, Justice.respawnDelayLeft(w.f.state, w.f.knobs, ROB, w.f.engine.now()));
         check("execute: still banished", Justice.banished(w.f.state, w.f.knobs, ROB, w.ashfall, w.f.engine.now()));
         w.wall(Durations.DAY);
         check("execute: banishment ends after a day", !Justice.banished(w.f.state, w.f.knobs, ROB, w.ashfall, w.f.engine.now()));
