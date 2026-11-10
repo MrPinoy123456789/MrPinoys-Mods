@@ -157,7 +157,13 @@ public final class BattleWorld {
             if (Beefs.mayStand(rt.state, new PlayerId(p.getUUID()))) continue;
             double dx = p.getX() - field.x;
             double dz = p.getZ() - field.z;
-            double d = Math.max(1, Math.sqrt(dx * dx + dz * dz));
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d < 1) {
+                // Standing on the middle: there is no way out to follow, so east.
+                dx = 1;
+                dz = 0;
+                d = 1;
+            }
             double r = field.radius + 6;
             int x = (int) Math.floor(field.x + dx / d * r);
             int z = (int) Math.floor(field.z + dz / d * r);
