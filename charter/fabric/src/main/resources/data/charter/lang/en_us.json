@@ -1926,5 +1926,10 @@
   "book.renown.buy": "Spend Renown",
   "book.renown.buy_intro": "Pick one. You see the cost before anything is spent.",
   "book.renown.buy_ask": "Buy {item}?",
-  "book.renown.buy_yes": "Buy {item}"
+  "book.renown.buy_yes": "Buy {item}",
+  "book.leader.move": "Move Nexus or lectern",
+  "book.leader.move_intro": "Moves it to where you stand. The keep and its land stay put.",
+  "book.leader.lectern": "Move the lectern here",
+  "book.leader.lectern_yes": "Move it here",
+  "book.leader.lectern_intro": "The keep lectern moves to where you stand. Stand in your keep's core chunk. The keep and its Nexus stay put."
 }

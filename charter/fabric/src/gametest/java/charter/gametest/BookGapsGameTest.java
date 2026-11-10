@@ -157,4 +157,27 @@ public final class BookGapsGameTest {
             helper.succeed();
         }
     }
+
+    @GameTest(maxTicks = 200)
+    public void theLeadersDeskMovesTheKeepLectern(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Lectern");
+            OrgId org = kit.orgOf(lord);
+            kit.keep(lord);
+            strict(() -> {
+                LeaderPages.desk(lord, null);
+                press(helper, lord, Text.get("book.leader.move"));
+                helper.assertTrue(labels(lord).contains(Text.get("book.leader.nexus")), "The move page lost the Nexus: " + labels(lord));
+                press(helper, lord, Text.get("book.leader.lectern"));
+                helper.assertTrue(shown(lord).kind() == BookScreen.Kind.CONFIRM, "Moving the lectern did not ask first");
+                press(helper, lord, Text.get("book.leader.lectern_yes"));
+                helper.assertTrue(shown(lord).title().equals(Text.get("book.leader.title")), "The move did not return to the desk");
+                // Whatever the answer (moved, or the reason it could not), it is the line on top, never silence.
+                helper.assertTrue(!shown(lord).bodyText().isEmpty() && !body(lord).equals(Text.get("book.leader.intro")),
+                        "The desk says nothing about the move: " + body(lord));
+            });
+            helper.assertTrue(kit.rt.state.org(org).isPresent(), "The kingdom went missing");
+            helper.succeed();
+        }
+    }
 }
