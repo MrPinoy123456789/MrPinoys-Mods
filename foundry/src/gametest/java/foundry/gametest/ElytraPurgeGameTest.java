@@ -143,6 +143,17 @@ public class ElytraPurgeGameTest {
         helper.succeed();
     }
 
+    /** The owner's words, one chat line, with 1 elytra and N elytras right. */
+    @GameTest(maxTicks = 20)
+    public void thePlayerIsToldWhy(GameTestHelper helper) {
+        helper.assertValueEqual(ElytraPurge.chatLine(1), "Elytras weren't meant to turn up in the Nether, and how they'll work"
+                + " is still being decided. We took 1 elytra from you.", "the chat line for one");
+        helper.assertTrue(ElytraPurge.chatLine(3).endsWith("We took 3 elytras from you."), "the chat line for three");
+        helper.assertTrue(ElytraPurge.chatLine(3).lines().count() == 1, "the chat line is one line");
+        helper.assertValueEqual(ElytraPurge.actionBar(2), "Elytras removed: 2", "the action bar");
+        helper.succeed();
+    }
+
     /** A non-Fairy's ender chest is emptied of elytras too. */
     @GameTest(maxTicks = 20)
     public void aNonFairysEnderChestIsCleared(GameTestHelper helper) {
