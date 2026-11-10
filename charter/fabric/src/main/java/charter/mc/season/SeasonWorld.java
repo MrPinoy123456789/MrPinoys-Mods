@@ -789,7 +789,10 @@ public final class SeasonWorld {
                 double share = turnShare(rt, s, now);
                 long left = Math.max(0, Math.round((1 - share) * Seasons.turnMillis(rt.knobs, s.turn)));
                 boolean paused = book.inputs.inPlot(s, s.turn.by).isEmpty();
-                bar.setName(sided(rt, paused ? "season.bar.capture_paused" : "season.bar.capturing", s.turn.by, "name", name, "time", clock(left)));
+                // Past the window, a running capture is the attackers' last try (owner, 2026-11-09).
+                boolean last = assault != null && s.turn.assault == assault.id && now >= assault.closesAt;
+                String key = paused ? "season.bar.capture_paused" : last ? "season.bar.capturing_last" : "season.bar.capturing";
+                bar.setName(sided(rt, key, s.turn.by, "name", name, "time", clock(left)));
                 bar.setColor(paused ? BossEvent.BossBarColor.WHITE : sideBarColour(rt, s.turn.by));
                 bar.setProgress((float) share);
             } else if (s.turn != null) {
@@ -806,6 +809,11 @@ public final class SeasonWorld {
                 bar.setName(Component.literal(Text.get("season.bar.notice", "name", name, "time", clock(left))));
                 bar.setColor(BossEvent.BossBarColor.RED);
                 bar.setProgress((float) Math.max(0, Math.min(1, left / (rt.knobs.outpostAssaultNoticeMinutes * 60_000.0 + 1))));
+            } else if (assault != null && now < assault.closesAt) {
+                long left = Math.max(0, assault.closesAt - now);
+                bar.setName(sided(rt, "season.bar.window", assault.attacker, "name", name, "time", clock(left)));
+                bar.setColor(BossEvent.BossBarColor.RED);
+                bar.setProgress((float) Math.max(0, Math.min(1, left / (rt.knobs.outpostAssaultWindowMinutes * 60_000.0 + 1))));
             } else {
                 bar.setName(Component.literal(Text.get("season.bar.held", "name", name, "holder", holder)));
                 bar.setColor(s.holder == null ? BossEvent.BossBarColor.WHITE : BossEvent.BossBarColor.BLUE);

@@ -1796,6 +1796,8 @@
   "season.bar.turning": "{name}: turning to {side}",
   "season.bar.capturing": "{name}: {side} capturing, {time} left",
   "season.bar.capture_paused": "{name}: capture paused, {time} left",
+  "season.bar.capturing_last": "{name}: {side} capturing, last chance, {time} left",
+  "season.bar.window": "{name}: gate open for {side}, {time} left",
   "season.bar.notice": "{name}: the gate opens in {time}",
   "season.bar.garrison": "Garrison: {left} left",
   "season.garrison.broken": "The garrison is broken. Take the flag.",

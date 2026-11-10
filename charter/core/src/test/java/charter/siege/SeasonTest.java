@@ -64,6 +64,7 @@ public final class SeasonTest {
         breakingTheFlagTakesIt();
         aBrokenFlagMustBeHeld();
         theHoldersBreakTheGreyFlagBack();
+        aSnapBackInOvertimeEndsTheAssault();
         anotherSideBreaksTheGreyFlagAndStartsAgain();
         aCaptureNobodyHoldsFades();
         theWheelFillsWithTheCapture();
@@ -669,6 +670,36 @@ public final class SeasonTest {
         eq("grey: held out, Brinewatch took it", s.w.brine, o.holder);
         check("grey: the assault closed", s.book.assaultOn(o.spot).isEmpty() && any(done, SeasonEvents.AssaultClosed.class));
         eq("grey: a held cap pays full Valor", List.of("valor " + ZED.value() + " 10 outpost_cap"), s.paid);
+    }
+
+    /**
+     * Owner, 2026-11-09: a capture running when the window ends is the attackers' last attempt. It goes on past the window
+     * until it is finished or snapped back; a snap back then ends the assault, and the attackers cannot break again.
+     */
+    private static void aSnapBackInOvertimeEndsTheAssault() {
+        Stage s = new Stage();
+        s.w.f.knobs.seasonBreakHoldSeconds = 300;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        s.pass(Durations.minutes(70));
+        check("overtime: the horn is blown", s.horn(ZED, o, s.hornAt(o, 2)).done());
+        s.pass(Durations.minutes(10));
+        SeasonBook.Assault a = s.book.assaultOn(o.spot).orElseThrow();
+        s.pass(Durations.minutes(9));
+        check("overtime: broken in the last minute", breakAs(s, o, s.w.brine, ZED).refused() == null && o.turn != null);
+        s.stand(o, s.w.brine, ZED);
+        s.pass(Durations.minutes(2));
+        check("overtime: past the window, still capturing", s.now >= a.closesAt && o.turn != null && s.book.assaultOn(o.spot).isPresent());
+        var back = breakAs(s, o, s.w.ashfall, GIL);
+        check("overtime: the holders snap it back", back.refused() == null && o.turn == null && s.w.ashfall.equals(o.holder));
+        eq("overtime: no second try after the window", SeasonReasons.GATE_SHUT, breakAs(s, o, s.w.brine, ZED).refused());
+        var closed = s.pass(Durations.MINUTE);
+        check("overtime: the assault is over", s.book.assaultOn(o.spot).isEmpty() && any(closed, SeasonEvents.AssaultClosed.class));
+        eq("overtime: the outpost stays with its holders", s.w.ashfall, o.holder);
     }
 
     /**
