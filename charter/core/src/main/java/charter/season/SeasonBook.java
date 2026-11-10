@@ -184,6 +184,32 @@ public final class SeasonBook {
 
     /** Every Crown Mace minted, oldest first. At most one is not retired. */
     public final List<CrownMace> maces = new ArrayList<>();
+     * The war hour (owner, 2026-11-09): an operator starts it, kingdoms meet on one marked field and fight; kills are
+     * counted per kingdom and the most wins glory and Valor. Rules in {@link charter.season.battle.Battles}.
+     */
+    public static final class Battle {
+        /** The field: a circle of {@code radius} blocks round x, z in this dimension. Null dimension: no field set. */
+        public String dimension;
+        public int x;
+        public int z;
+        public int radius;
+        /** Where each kingdom arrives by /battle. Kingdoms are dealt to them in the order they first join. */
+        public final List<Camp> camps = new ArrayList<>();
+        public boolean running;
+        public int number;
+        public long startedAt;
+        public long endsAt;
+        public final Map<OrgId, Integer> sides = new LinkedHashMap<>();
+        public final Map<OrgId, Integer> kills = new LinkedHashMap<>();
+        public final Map<PlayerId, Integer> playerKills = new LinkedHashMap<>();
+        /** Members seen on the field while it ran, with their kingdom: they are paid for turning up. */
+        public final Map<PlayerId, OrgId> fought = new LinkedHashMap<>();
+    }
+
+    public record Camp(int x, int y, int z) {
+    }
+
+    public Battle battle = new Battle();
 
     /** Null until an operator sets a War Table. */
     public WarTable warTable;

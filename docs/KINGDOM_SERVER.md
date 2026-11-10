@@ -564,6 +564,25 @@ the Foundry content and the Bedrock pack ship together.
 - **Knobs:** `crownMaceEnabled` (false), `crownMaceItem` (`kingdoms:crown_mace`), `crownMaceRetiredItem`
   (`kingdoms:crown_mace_retired`). With the Foundry item missing, the mace stays owed and the log says so once.
 - **Not built yet:** the Stash and Take buttons in the book (War, The season), after `feature/charter-book-gaps` merges.
+### The war hour (2026-11-09)
+
+Built on `feature/war-hours`. The owner's design: a time for the kingdoms to meet on one big field and battle,
+separate from the outpost season. Only an operator starts one; there is no schedule.
+
+- **Set up once.** Stand in the middle of the field: `/charter admin battle field <radius>` (16 to 1024 blocks, a
+  circle). Then stand where a kingdom should arrive and `/charter admin battle camp add`, once per camp. Kingdoms are
+  dealt camps in the order they first join, round the list. `camp clear` starts the camps over. Pick unclaimed open
+  ground; claims and spawn rules still apply on the field.
+- **Run it.** `/charter admin battle start [minutes]` (default `battleMinutes`, 60). The Chronicle tells the realm and
+  every online player sees a red bar with the time left and who leads. `/charter admin battle end` stops it early;
+  `/charter admin battle` shows the field and the tally.
+- **Players.** `/battle` takes a kingdom member to their kingdom's camp while a war hour is on. Not within
+  `battleCombatSeconds` (10) of a hit from another player, so it is no escape. A death is a normal death: drops stay.
+- **Score.** A kill of another kingdom's member, both on the field, scores one for the killer's kingdom. A kill inside
+  the family scores nothing. The most kills at the end wins; a tie or no kills names nobody.
+- **Prizes.** Valor to every member seen on the field (`battleValorFought`, 5, source `battle_fought`), and more to the
+  winners (`battleValorWon`, 10, source `battle_won`). The live `earn.json` needs both sources (base 0, perLevel 1,
+  Renown multiplier 0). No land or coin moves.
 
 ### Test: one outpost for the War Drum
 

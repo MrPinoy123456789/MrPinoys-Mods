@@ -78,6 +78,7 @@ public final class SeasonTest {
         aCaptureBarTakesTheNearestHue();
         aPlotsEdgeIsItsOuterSides();
         theCrownMaceStaysWithItsHolder();
+        theWarHourCountsKillsAndPays();
     }
 
     /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
@@ -260,6 +261,48 @@ public final class SeasonTest {
         s.start();
         ended = s.pass(s.book.endsAt - s.now + Durations.DAY);
         check("crown: no winner, no live mace", CrownMaces.live(st).isEmpty() && s.book.maces.size() == 2);
+    /** The war hour (owner, 2026-11-09): an operator starts it, kills on the field score, the most wins Valor. */
+    private static void theWarHourCountsKillsAndPays() {
+        Stage s = new Stage();
+        var st = s.w.f.state;
+        var k = s.w.f.knobs;
+        String ow = "minecraft:overworld";
+        eq("battle: no field, no start", charter.season.battle.Battles.NO_FIELD, charter.season.battle.Battles.startProblem(st));
+        charter.season.battle.Battles.setField(st, ow, 1000, 1000, 100);
+        eq("battle: no camps, no start", charter.season.battle.Battles.NO_CAMPS, charter.season.battle.Battles.startProblem(st));
+        charter.season.battle.Battles.addCamp(st, 950, 64, 1000);
+        charter.season.battle.Battles.addCamp(st, 1050, 64, 1000);
+        check("battle: no camp before it starts", charter.season.battle.Battles.campFor(st, KRIS) == null);
+        var started = charter.season.battle.Battles.start(st, k, s.now, 30);
+        check("battle: started", st.season.battle.running && started.getFirst() instanceof SeasonEvents.BattleStarted);
+        eq("battle: one at a time", charter.season.battle.Battles.RUNNING, charter.season.battle.Battles.startProblem(st));
+        var kris = charter.season.battle.Battles.campFor(st, KRIS);
+        var zed = charter.season.battle.Battles.campFor(st, ZED);
+        check("battle: each kingdom its own camp", kris != null && zed != null && !kris.equals(zed));
+        eq("battle: the same camp for a kingdom", kris, charter.season.battle.Battles.campFor(st, GIL));
+        check("battle: on the field", charter.season.battle.Battles.onField(st, ow, 1010, 990)
+                && !charter.season.battle.Battles.onField(st, ow, 1200, 1000) && !charter.season.battle.Battles.onField(st, "minecraft:the_nether", 1000, 1000));
+        charter.season.battle.Battles.seen(st, CY);
+        eq("battle: a kill scores", s.w.ashfall, charter.season.battle.Battles.killed(st, KRIS, ZED));
+        charter.season.battle.Battles.killed(st, GIL, ZED);
+        eq("battle: Brinewatch strikes back", s.w.brine, charter.season.battle.Battles.killed(st, ZED, KRIS));
+        eq("battle: a kill in the family scores nothing", null, charter.season.battle.Battles.killed(st, KRIS, GIL));
+        eq("battle: Ashfall leads", s.w.ashfall, charter.season.battle.Battles.leader(st));
+        s.paid.clear();
+        var ended = charter.season.battle.Battles.pass(st, k, s.now + Durations.minutes(30));
+        check("battle: over at the time", !st.season.battle.running && ended.getFirst() instanceof SeasonEvents.BattleEnded e
+                && s.w.ashfall.equals(e.winner()) && e.kills() == 2);
+        check("battle: everyone who fought gets Valor", s.paid.contains("valor " + CY.value() + " " + k.battleValorFought + " battle_fought")
+                && s.paid.contains("valor " + ZED.value() + " " + k.battleValorFought + " battle_fought"));
+        check("battle: the winners get more", s.paid.contains("valor " + KRIS.value() + " " + k.battleValorWon + " battle_won")
+                && s.paid.contains("valor " + CY.value() + " " + k.battleValorWon + " battle_won")
+                && s.paid.stream().noneMatch(p -> p.equals("valor " + ZED.value() + " " + k.battleValorWon + " battle_won")));
+        check("battle: no kill after the end", charter.season.battle.Battles.killed(st, KRIS, ZED) == null);
+        charter.season.battle.Battles.start(st, k, s.now, 0);
+        charter.season.battle.Battles.killed(st, KRIS, ZED);
+        charter.season.battle.Battles.killed(st, ZED, KRIS);
+        var draw = charter.season.battle.Battles.end(st, k, s.now);
+        check("battle: a draw names nobody", draw.getFirst() instanceof SeasonEvents.BattleEnded e && e.winner() == null);
     }
 
     private static void spotRules() {

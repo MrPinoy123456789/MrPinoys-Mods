@@ -646,6 +646,14 @@ public final class Knobs {
     public String crownMaceItem = "kingdoms:crown_mace";
     /** The Foundry item a retired Crown Mace becomes: the same look, no powers. */
     public String crownMaceRetiredItem = "kingdoms:crown_mace_retired";
+    /** How long a war hour lasts when an operator starts one without saying (owner, 2026-11-09). */
+    public int battleMinutes = 60;
+    /** Valor to every member who stood on the field during a war hour (source battle_fought). */
+    public int battleValorFought = 5;
+    /** Valor on top to the winning kingdom's members who stood on the field (source battle_won). */
+    public int battleValorWon = 10;
+    /** Seconds after a hit from another player in which /battle will not carry you away. */
+    public int battleCombatSeconds = 10;
     /**
      * Guards a neutral outpost's garrison has in all (owner, 2026-11-09: "they seem infinite"). At most eight stand at
      * once; each one killed counts down, and none spawns once it reaches 0. It fills again only when the outpost goes
