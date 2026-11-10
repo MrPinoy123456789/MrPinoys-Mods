@@ -492,7 +492,10 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   the reshuffle. Nobody breaks, builds on or blows up the table, operators included: `table clear` takes it down and
   puts the ground back, and `table` alone shows where it is. Re-run `set` after adding spots outside the mapped area
   (they sit on the edge until then). Plain blocks, so Bedrock reads it too. Sign (owner, 2026-11-09): "WAR TABLE / Each banner: an / outpost that / pays the kingdom".
-- **Not built yet:** blocking portals into a plot.
+- **No portal links into a plot** (built on `feature/outpost-portal-block`, `seasonNoPortalsInPlots`, on by default).
+  While a season runs, a trip from the Nether never builds a new portal frame inside an outpost plot or within 16
+  blocks of one, and never comes out of a portal already standing inside one (a ruined portal the spot was put on,
+  say). With nowhere else to come out, the trip does not happen, as at spawn. False lets portals work as in vanilla.
 - **The flag is broken to be taken** (owner, 2026-11-09, `outpostCaptureByBreak`, on by default). The flag is a banner
   the server places on the block the operator stood on at `spot add`. A neutral flag is a plain white banner: any
   kingdom's member, or a mercenary on an outpost contract, breaks it once the outpost is awake, and it stands again at
@@ -564,6 +567,7 @@ the Foundry content and the Bedrock pack ship together.
 - **Knobs:** `crownMaceEnabled` (false), `crownMaceItem` (`kingdoms:crown_mace`), `crownMaceRetiredItem`
   (`kingdoms:crown_mace_retired`). With the Foundry item missing, the mace stays owed and the log says so once.
 - **Not built yet:** the Stash and Take buttons in the book (War, The season), after `feature/charter-book-gaps` merges.
+
 ### The war hour (2026-11-09)
 
 Built on `feature/war-hours`. The owner's design: a time for the kingdoms to meet on one big field and battle,

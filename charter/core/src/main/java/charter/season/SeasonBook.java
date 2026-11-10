@@ -184,6 +184,8 @@ public final class SeasonBook {
 
     /** Every Crown Mace minted, oldest first. At most one is not retired. */
     public final List<CrownMace> maces = new ArrayList<>();
+
+    /**
      * The war hour (owner, 2026-11-09): an operator starts it, kingdoms meet on one marked field and fight; kills are
      * counted per kingdom and the most wins glory and Valor. Rules in {@link charter.season.battle.Battles}.
      */

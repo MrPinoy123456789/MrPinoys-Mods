@@ -654,6 +654,13 @@ public final class Knobs {
     public int battleValorWon = 10;
     /** Seconds after a hit from another player in which /battle will not carry you away. */
     public int battleCombatSeconds = 10;
+
+    /**
+     * No nether portal links into an outpost plot while a season runs (review 2026-11-08, finding 5). A trip from the
+     * Nether never builds a frame in a plot or within 16 blocks of one, and never comes out of a portal already standing
+     * inside one; with nowhere else to go, the trip does not happen. False lets portals work as in vanilla.
+     */
+    public boolean seasonNoPortalsInPlots = true;
     /**
      * Guards a neutral outpost's garrison has in all (owner, 2026-11-09: "they seem infinite"). At most eight stand at
      * once; each one killed counts down, and none spawns once it reaches 0. It fills again only when the outpost goes

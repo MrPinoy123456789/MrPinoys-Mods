@@ -212,6 +212,13 @@ public final class SeasonWorld {
 
     // ---- where things are ----
 
+    /** Behind the portal mixin: a nether portal may not be built ({@code reach} 16) or come out of ({@code reach} 0) here. */
+    public static boolean portalBarred(Level level, BlockPos pos, int reach) {
+        if (!charter.mc.CharterServer.running()) return false;
+        CharterRuntime rt = rt();
+        return rt != null && Seasons.portalBarred(rt.state, rt.knobs, Protection.dimension(level), pos.getX(), pos.getZ(), reach);
+    }
+
     /** The standing outpost whose plot holds this position, or null. */
     public static SeasonBook.Standing plotAt(CharterRuntime rt, Level level, BlockPos pos) {
         SeasonBook book = rt.state.season;

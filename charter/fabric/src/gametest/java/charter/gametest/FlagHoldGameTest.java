@@ -18,6 +18,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.core.Direction;
 
 import java.util.Random;
 
@@ -179,5 +181,83 @@ public final class FlagHoldGameTest {
             }
         }
         helper.succeed();
+    }
+    /**
+     * Review 2026-11-08, finding 5: while a season runs no nether portal links into an outpost plot. The game builds no
+     * frame there, and a portal already standing inside is never found. With the knob off both work, so the mixin is
+     * what stopped them.
+     */
+    @GameTest(maxTicks = 100)
+    public void noPortalLinksIntoAPlot(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            CharterRuntime rt = kit.rt;
+            SeasonBook book = rt.state.season;
+            helper.assertTrue(!book.running, "A season is already running in the test world");
+            boolean enabledWas = rt.knobs.seasonEnabled;
+            int outpostsWas = rt.knobs.seasonOutposts;
+            int padWas = rt.knobs.seasonFlagPadBlocks;
+            boolean portalsWas = rt.knobs.seasonNoPortalsInPlots;
+            var spotsWas = new java.util.ArrayList<>(book.spots);
+            rt.knobs.seasonEnabled = true;
+            rt.knobs.seasonOutposts = 1;
+            rt.knobs.seasonFlagPadBlocks = 0;
+            rt.knobs.seasonNoPortalsInPlots = true;
+            BlockPos built = null;
+            try {
+                book.spots.clear();
+                SeasonBook.Spot spot = new SeasonBook.Spot();
+                spot.id = 9_700 + kit.rx;
+                spot.chunk = new ChunkKey(Protection.dimension(kit.level), kit.rx + 1, kit.rz);
+                spot.name = "Portal Ruin " + kit.rx;
+                spot.stood = true;
+                spot.x = spot.chunk.x() * 16 + 5;
+                spot.y = kit.y;
+                spot.z = spot.chunk.z() * 16 + 5;
+                book.spots.add(spot);
+                rt.engine.recordSystem(Seasons.start(rt.state, rt.knobs, rt.clock.now(), new Random(3), false));
+                helper.assertTrue(book.running && book.standing.size() == 1, "The season did not start with one outpost");
+                book.nextCountAt = rt.clock.now() + Durations.DAY;
+                BlockPos at = new BlockPos(spot.x + 2, kit.y + 1, spot.z + 2);
+                var forcer = kit.level.getPortalForcer();
+                var border = kit.level.getWorldBorder();
+
+                helper.assertTrue(forcer.createPortal(at, Direction.Axis.X).isEmpty(), "A nether portal was built in an outpost plot");
+
+                // With the rule off a frame goes up, which shows the rule is what stopped it.
+                rt.knobs.seasonNoPortalsInPlots = false;
+                var frame = forcer.createPortal(at, Direction.Axis.X);
+                helper.assertTrue(frame.isPresent(), "No portal could be built with the rule off, so the test proves nothing");
+                built = frame.get().minCorner;
+                helper.assertTrue(forcer.findClosestPortalPosition(at, false, border).isPresent(),
+                        "The new portal is not found with the rule off, so the test proves nothing");
+
+                // With the rule on, the portal standing in the plot is never used.
+                rt.knobs.seasonNoPortalsInPlots = true;
+                helper.assertTrue(forcer.findClosestPortalPosition(at, false, border).isEmpty(),
+                        "A portal inside an outpost plot was used");
+                helper.succeed();
+            } finally {
+                if (built != null) {
+                    for (BlockPos p : BlockPos.betweenClosed(built.offset(-2, -2, -2), built.offset(6, 6, 6))) {
+                        var st = kit.level.getBlockState(p);
+                        if (st.is(Blocks.NETHER_PORTAL) || st.is(Blocks.OBSIDIAN)) kit.level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                    }
+                }
+                if (book.running) {
+                    rt.engine.recordSystem(Seasons.end(rt.state, rt.knobs, rt.clock.now()));
+                    SeasonWorld.tend(kit.server);
+                }
+                book.spots.clear();
+                book.spots.addAll(spotsWas);
+                book.table.clear();
+                book.champion = null;
+                book.championSeason = 0;
+                book.champions.clear();
+                rt.knobs.seasonEnabled = enabledWas;
+                rt.knobs.seasonOutposts = outpostsWas;
+                rt.knobs.seasonFlagPadBlocks = padWas;
+                rt.knobs.seasonNoPortalsInPlots = portalsWas;
+            }
+        }
     }
 }

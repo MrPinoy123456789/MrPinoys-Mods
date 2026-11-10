@@ -92,6 +92,8 @@ public final class SeasonEvents {
 
     /** A live Crown Mace felled a player. */
     public record CrownMaceKill(long at, int season, OrgId kingdom, PlayerId holder, PlayerId victim) implements HistoryEvent {
+    }
+
     /** A war hour began: {@code minutes} long, on the field the operator marked. */
     public record BattleStarted(long at, int battle, int minutes) implements HistoryEvent {
     }

@@ -79,6 +79,7 @@ public final class SeasonTest {
         aPlotsEdgeIsItsOuterSides();
         theCrownMaceStaysWithItsHolder();
         theWarHourCountsKillsAndPays();
+        noPortalLinksIntoAPlot();
     }
 
     /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
@@ -261,6 +262,8 @@ public final class SeasonTest {
         s.start();
         ended = s.pass(s.book.endsAt - s.now + Durations.DAY);
         check("crown: no winner, no live mace", CrownMaces.live(st).isEmpty() && s.book.maces.size() == 2);
+    }
+
     /** The war hour (owner, 2026-11-09): an operator starts it, kills on the field score, the most wins Valor. */
     private static void theWarHourCountsKillsAndPays() {
         Stage s = new Stage();
@@ -303,6 +306,32 @@ public final class SeasonTest {
         charter.season.battle.Battles.killed(st, ZED, KRIS);
         var draw = charter.season.battle.Battles.end(st, k, s.now);
         check("battle: a draw names nobody", draw.getFirst() instanceof SeasonEvents.BattleEnded e && e.winner() == null);
+    }
+
+    /** Review 2026-11-08, finding 5: no nether portal is built in or near a plot, and none inside one is used. */
+    private static void noPortalLinksIntoAPlot() {
+        Stage s = new Stage();
+        s.spots(40, 0);
+        var st = s.w.f.state;
+        var k = s.w.f.knobs;
+        String ow = "minecraft:overworld";
+        check("portal: nothing barred before the season", !Seasons.portalBarred(st, k, ow, 40 * 16, 0, 16));
+        s.start();
+        int r = k.seasonPlotRadius;
+        int west = (40 - r) * 16;
+        int east = (40 + r) * 16 + 15;
+        check("portal: the flag chunk is barred", Seasons.portalBarred(st, k, ow, 40 * 16 + 8, 8, 0));
+        check("portal: the plot's west edge is barred", Seasons.portalBarred(st, k, ow, west, 8, 0));
+        check("portal: one block outside, an old portal is fine", !Seasons.portalBarred(st, k, ow, west - 1, 8, 0));
+        check("portal: but no new frame within 16", Seasons.portalBarred(st, k, ow, west - 16, 8, 16));
+        check("portal: 17 out, a new frame is fine", !Seasons.portalBarred(st, k, ow, west - 17, 8, 16));
+        check("portal: east edge plus 16 is barred", Seasons.portalBarred(st, k, ow, east + 16, 8, 16));
+        check("portal: the Nether at the same spot is not", !Seasons.portalBarred(st, k, "minecraft:the_nether", 40 * 16 + 8, 8, 16));
+        k.seasonNoPortalsInPlots = false;
+        check("portal: the knob off lets it be", !Seasons.portalBarred(st, k, ow, 40 * 16 + 8, 8, 16));
+        k.seasonNoPortalsInPlots = true;
+        Seasons.end(st, k, s.now);
+        check("portal: nothing barred after the season", !Seasons.portalBarred(st, k, ow, 40 * 16 + 8, 8, 16));
     }
 
     private static void spotRules() {

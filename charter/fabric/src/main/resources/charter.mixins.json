@@ -28,6 +28,7 @@
     "SpawnEnderpearlMixin",
     "SpawnLightningMixin",
     "SpawnPortalForcerMixin",
+    "OutpostPortalForcerMixin",
     "SpawnItemStackMixin",
     "SpawnHangingEntityMixin",
     "SpawnMobGriefingMixin",
