@@ -71,8 +71,12 @@ public final class BeefWarGameTest {
                 helper.assertTrue(blue.isAlive(), "A hit landed in the muster");
 
                 stranger.teleportTo(kit.level, mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5, java.util.Set.of(), 0, 0, false);
+                String seen = "spectator " + stranger.isSpectator() + " creative " + stranger.isCreative() + " onField "
+                        + BattleWorld.onField(rt, stranger) + " mayStand " + Beefs.mayStand(rt.state, new PlayerId(stranger.getUUID()))
+                        + " at " + stranger.getX() + "," + stranger.getZ() + " field " + book.battle.x + "," + book.battle.z + " r " + book.battle.radius
+                        + " dim " + book.battle.dimension + " / " + charter.mc.land.Protection.dimension(stranger.level());
                 int walked = BattleWorld.tendBeef(rt, List.of(red, blue, stranger));
-                helper.assertTrue(walked == 1, "The field walked off " + walked + " players, not the stranger alone");
+                helper.assertTrue(walked == 1, "The field walked off " + walked + " players, not the stranger alone: " + seen);
                 helper.assertTrue(!Battles.onField(rt.state, charter.mc.land.Protection.dimension(kit.level), stranger.getX(), stranger.getZ()),
                         "A stranger stayed on the beef war's field: at " + stranger.blockPosition() + " mid " + mid + " level " + stranger.level().dimension()
                                 + " mayStand " + Beefs.mayStand(rt.state, new PlayerId(stranger.getUUID())) + " beef " + Beefs.onField(rt.state).map(x -> x.stage)

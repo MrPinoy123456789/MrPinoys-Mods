@@ -114,7 +114,7 @@ public final class BattleWorld {
                 .then(Commands.literal("end").executes(BattleWorld::end));
     }
 
-    static boolean onField(CharterRuntime rt, ServerPlayer p) {
+    public static boolean onField(CharterRuntime rt, ServerPlayer p) {
         return Battles.onField(rt.state, Protection.dimension(p.level()), p.getX(), p.getZ());
     }
 
