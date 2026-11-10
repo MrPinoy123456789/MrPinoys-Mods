@@ -543,6 +543,21 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   blocks above it and would cut into a roof or a ruin's walls. The plot is still The Wilds' land: nobody builds, breaks
   or opens anything in the 3 by 3 chunks while an outpost stands there, the village's doors and chests included.
 
+### The Bounty Board (2026-11-09)
+
+Bounties are off until `bountyEnabled` is true (`docs/2026-11-08-bounty-system.md` has the rules). Built on
+`feature/bounty-board-menu`: an operator gets a board with `/charter admin bounty board give` and places it at spawn;
+only operators place or break one (`board add`, `remove` and `list` for a lectern already standing). Right-clicking it
+opens Wanted, a dialog on Java and a form on Bedrock:
+
+- every open bounty with its amount, survival time and days left; its page has "Compass (I'll be back)", a Hunter's
+  Compass exactly as `/bounty track` gives;
+- "Post a bounty": pick an online player or type a name, see the most you can post and the fee, pick an amount and
+  confirm. Nothing is paid before "Dead or alive (post it)"; it is the same `PostBounty` as `/bounty post`;
+- with `bountyEnabled` false the board says it is closed.
+
+The Charter book button follows after `feature/charter-book-gaps` merges.
+
 ### Test: one outpost for the War Drum
 
 The owner's test (2026-11-09): an admin puts one outpost inside a structure (a ruin, a village), kingdoms fight over
