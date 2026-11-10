@@ -14,7 +14,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -86,7 +85,7 @@ public final class CombatLogGameTest {
             ServerPlayer logger = fighter(helper, kit, 0);
             ServerPlayer killer = fighter(helper, kit, 2);
             logger.getInventory().add(new ItemStack(Items.DIAMOND, 7));
-            Mannequin body = CombatLog.spawnBody(logger);
+            Mannequin body = CombatLog.spawnBody(logger, false);
             helper.assertTrue(body != null && CombatLog.isBody(body) && CombatLog.bodyOf(logger.getUUID()) == body, "No body was left");
             helper.assertTrue(body.blockPosition().equals(logger.blockPosition()), "The body is not where the player stood: " + body.blockPosition());
             helper.assertTrue(net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
@@ -120,11 +119,14 @@ public final class CombatLogGameTest {
             ServerPlayer logger = fighter(helper, kit, 0);
             ServerPlayer hitter = fighter(helper, kit, 2);
             logger.getInventory().add(new ItemStack(Items.DIAMOND, 3));
-            Mannequin body = CombatLog.spawnBody(logger);
-            body.hurtServer(kit.level, kit.level.damageSources().playerAttack(hitter), 4.0F);
+            Mannequin body = CombatLog.spawnBody(logger, false);
+            var src = kit.level.damageSources().playerAttack(hitter);
+            boolean allowed = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(body, src, 4.0F);
+            boolean landed = body.hurtServer(kit.level, src, 4.0F);
             float left = body.getHealth();
-            helper.assertTrue(left < 20.0F && body.isAlive(), "The test's hit did not land on the body: " + left + " at " + body.blockPosition()
-                    + ", invulnerable " + body.isInvulnerable());
+            helper.assertTrue(left < 20.0F && body.isAlive(), "The test's hit did not land on the body: health " + left + ", hurt " + landed
+                    + ", allowed " + allowed + ", max " + body.getMaxHealth() + ", armour " + body.getArmorValue()
+                    + ", absorption " + body.getAbsorptionAmount() + ", invulnerable " + body.isInvulnerable());
 
             helper.assertTrue(CombatLog.takeBodyBack(logger), "Logging back in did not take the body's place");
             helper.assertTrue(body.isRemoved(), "The body is still standing after the player came back");
@@ -145,14 +147,12 @@ public final class CombatLogGameTest {
         var knobs = CharterServer.runtime().knobs;
         int was = knobs.combatTagSeconds;
         knobs.combatTagSeconds = 15;
-        GameRules rules = helper.getLevel().getGameRules();
-        boolean keepWas = rules.get(GameRules.KEEP_INVENTORY);
         try (LandKit kit = new LandKit(helper)) {
-            rules.set(GameRules.KEEP_INVENTORY, true, kit.server);
             ServerPlayer logger = fighter(helper, kit, 0);
             ServerPlayer killer = fighter(helper, kit, 2);
             logger.getInventory().add(new ItemStack(Items.DIAMOND, 5));
-            Mannequin body = CombatLog.spawnBody(logger);
+            // As spawn, a keep inventory race or the game rule would say; the shared world's rule is not touched.
+            Mannequin body = CombatLog.spawnBody(logger, true);
             body.hurtServer(kit.level, kit.level.damageSources().playerAttack(killer), 1000.0F);
             helper.assertTrue(diamondsNear(kit.level, logger) == 0, "A body on keep inventory ground dropped items");
             CombatLog.Debt debt = CombatLog.debtOf(logger.getUUID());
@@ -161,7 +161,6 @@ public final class CombatLogGameTest {
             helper.assertTrue(diamonds(logger) == 5, "Keep inventory ground lost the player's items: " + diamonds(logger));
             helper.succeed();
         } finally {
-            rules.set(GameRules.KEEP_INVENTORY, keepWas, helper.getLevel().getServer());
             knobs.combatTagSeconds = was;
         }
     }

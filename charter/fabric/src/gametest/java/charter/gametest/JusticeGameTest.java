@@ -468,7 +468,8 @@ public final class JusticeGameTest {
             r.standAt(r.prisoner, wall);
             Jail.enforce(r.prisoner);
             r.check(sentence.state() != ContractState.RESISTED, "Walking out of a cell turned to lava was called an escape");
-            r.check(!r.rt.state.history.has(ContractEvents.Escaped.class), "An escape was recorded from a cell turned to lava");
+            r.check(r.rt.state.history.of(ContractEvents.Escaped.class).stream().noneMatch(e -> e.prisoner().equals(r.prisonerId)),
+                    "An escape was recorded from a cell turned to lava");
             r.kit.level.setBlock(lava, Blocks.AIR.defaultBlockState(), 2);
             helper.succeed();
         }

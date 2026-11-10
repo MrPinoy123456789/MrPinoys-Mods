@@ -219,6 +219,11 @@ public final class CombatLog {
 
     /** Leaves the body. Public for gametests, which cannot disconnect a mock player cleanly. */
     public static Mannequin spawnBody(ServerPlayer player) {
+        return spawnBody(player, keepsItems(player));
+    }
+
+    /** As {@link #spawnBody(ServerPlayer)}, told whether a death here keeps the items (gametests share one world's rules). */
+    public static Mannequin spawnBody(ServerPlayer player, boolean keeps) {
         ServerLevel level = player.level();
         Mannequin body = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.TRIGGERED);
         if (body == null) return null;
@@ -230,7 +235,6 @@ public final class CombatLog {
         body.addTag(BODY_TAG);
         for (EquipmentSlot slot : EquipmentSlot.values()) body.setItemSlot(slot, player.getItemBySlot(slot).copy());
         body.setHealth(Math.min(body.getMaxHealth(), Math.max(1.0F, player.getHealth())));
-        boolean keeps = keepsItems(player);
         List<ItemStack> items = new ArrayList<>();
         if (!keeps) {
             Container inv = player.getInventory();
