@@ -1795,6 +1795,8 @@
   "shield.cmd.taken": "{player} no longer has the newcomer shield.",
   "shield.not_new": "The ribbon is for brand new players. You're no rookie: Hard it is.",
   "motion.season.horn": "blow a horn at an outpost",
+  "motion.season.beef.declare": "declare a beef war",
+  "motion.season.beef.answer": "answer a beef war",
   "season.node.gained": "Your kingdom holds the outpost: the War Drum answers you.",
   "season.node.gained_merc": "Your employer holds the outpost: the War Drum answers you.",
   "season.node.lost": "The outpost fell: your War Drum is silent.",
