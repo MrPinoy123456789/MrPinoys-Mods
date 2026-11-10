@@ -635,6 +635,17 @@ public final class Knobs {
      * outpost at the break, the first rule.
      */
     public int seasonBreakHoldSeconds = 60;
+
+    /**
+     * The Crown Mace (owner, 2026-11-09): a season won mints one for the winner's ruler, kept on its holder, never
+     * dropped, handed on and recalled by the ruler, retired as a trophy when the next season ends. Off mints none and
+     * leaves maces already made as they are.
+     */
+    public boolean crownMaceEnabled = false;
+    /** The Foundry item a live Crown Mace is made of. Missing from the registry, the mace stays owed and is logged. */
+    public String crownMaceItem = "kingdoms:crown_mace";
+    /** The Foundry item a retired Crown Mace becomes: the same look, no powers. */
+    public String crownMaceRetiredItem = "kingdoms:crown_mace_retired";
     /**
      * Guards a neutral outpost's garrison has in all (owner, 2026-11-09: "they seem infinite"). At most eight stand at
      * once; each one killed counts down, and none spawns once it reaches 0. It fills again only when the outpost goes

@@ -18,7 +18,7 @@ import static charter.Check.eq;
  */
 public final class CoinTest {
 
-    private static final Pattern UNIT = Pattern.compile("\\b(Marks?|Crowns?)\\b");
+    private static final Pattern UNIT = Pattern.compile("\\b(Marks?|Crowns?)\\b(?! Mace|'s Call)");
 
     private CoinTest() {
     }

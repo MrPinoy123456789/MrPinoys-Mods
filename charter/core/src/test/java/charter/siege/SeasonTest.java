@@ -7,6 +7,7 @@ import charter.id.PlayerId;
 import charter.land.Core;
 import charter.land.actions.PlantCamp;
 import charter.season.SeasonBook;
+import charter.season.crown.CrownMaces;
 import charter.season.SeasonEvents;
 import charter.season.SeasonInputs;
 import charter.season.SeasonReasons;
@@ -38,6 +39,7 @@ import static charter.siege.SiegeTest.ANN;
 import static charter.siege.SiegeTest.GIL;
 import static charter.siege.SiegeTest.KRIS;
 import static charter.siege.SiegeTest.ZED;
+import static charter.siege.SiegeTest.CY;
 
 /** The outpost season: spots, the neutral cap and the turn, the horn and the gate, pay by the hour, the count and the prizes. */
 public final class SeasonTest {
@@ -75,6 +77,7 @@ public final class SeasonTest {
         noGarrisonAtTotalZero();
         aCaptureBarTakesTheNearestHue();
         aPlotsEdgeIsItsOuterSides();
+        theCrownMaceStaysWithItsHolder();
     }
 
     /** Ashfall (Kris, Gil, Cy) holds a keep at 0,0; Brinewatch (Zed, Ann, Den) has no keep. The season knobs are on. */
@@ -182,6 +185,81 @@ public final class SeasonTest {
 
     static boolean any(List<HistoryEvent> events, Class<?> kind) {
         return events.stream().anyMatch(kind::isInstance);
+    }
+
+    /** The Crown Mace (owner, 2026-11-09): minted for the winner's ruler, handed on, recalled, stashed, retired. */
+    private static void theCrownMaceStaysWithItsHolder() {
+        Stage s = new Stage(1);
+        var st = s.w.f.state;
+        s.w.f.knobs.seasonDays = 1;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        s.take(s.first(), s.w.ashfall, KRIS);
+        s.leave(s.first());
+        var ended = s.pass(s.book.endsAt - s.now + Durations.DAY);
+        check("crown: off by default, none minted", s.book.maces.isEmpty() && !any(ended, SeasonEvents.CrownMaceWon.class));
+
+        s.w.f.knobs.crownMaceEnabled = true;
+        s.start();
+        s.pass(Durations.MINUTE);
+        s.take(s.first(), s.w.ashfall, KRIS);
+        s.leave(s.first());
+        ended = s.pass(s.book.endsAt - s.now + Durations.DAY);
+        check("crown: the winner gets one", any(ended, SeasonEvents.CrownMaceWon.class) && s.book.maces.size() == 1);
+        SeasonBook.CrownMace m = s.book.maces.getFirst();
+        PlayerId ruler = CrownMaces.ruler(st, s.w.ashfall);
+        eq("crown: Kris rules Ashfall", KRIS, ruler);
+        check("crown: owed to the ruler", KRIS.equals(m.holder) && m.owed && !m.retired && m.season == s.book.number);
+        eq("crown: delivered once", m, CrownMaces.deliver(st, KRIS).orElse(null));
+        check("crown: not twice", CrownMaces.deliver(st, KRIS).isEmpty());
+        int mark = m.mark;
+        eq("crown: the ruler's copy is real", CrownMaces.Seen.KEEP, CrownMaces.seen(st, m.season, mark, KRIS));
+        eq("crown: on anyone else it is taken", CrownMaces.Seen.TAKE_AWAY, CrownMaces.seen(st, m.season, mark, ZED));
+
+        eq("crown: an outsider cannot hand it out", CrownMaces.NOT_RULER, CrownMaces.give(st, ZED, false, GIL, s.now).refused());
+        eq("crown: never outside the kingdom", CrownMaces.NOT_MEMBER, CrownMaces.give(st, KRIS, false, ZED, s.now).refused());
+        var given = CrownMaces.give(st, KRIS, false, GIL, s.now);
+        check("crown: handed to Gil", given.refused() == null && GIL.equals(m.holder) && m.owed && given.event() instanceof SeasonEvents.CrownMaceGiven);
+        eq("crown: Kris's old copy is stale", CrownMaces.Seen.TAKE_AWAY, CrownMaces.seen(st, m.season, mark, KRIS));
+        CrownMaces.deliver(st, GIL);
+        eq("crown: a member cannot hand it on", CrownMaces.NOT_RULER, CrownMaces.give(st, GIL, false, CY, s.now).refused());
+
+        CrownMaces.died(st, GIL);
+        check("crown: a death owes a fresh copy", m.owed && CrownMaces.seen(st, m.season, m.mark - 1, GIL) == CrownMaces.Seen.TAKE_AWAY);
+        CrownMaces.deliver(st, GIL);
+
+        check("crown: Gil stashes it", CrownMaces.stash(st, GIL).refused() == null && m.stashed && !m.owed);
+        eq("crown: no copy while stashed", CrownMaces.Seen.TAKE_AWAY, CrownMaces.seen(st, m.season, m.mark, GIL));
+        eq("crown: not twice", CrownMaces.ALREADY_STASHED, CrownMaces.stash(st, GIL).refused());
+        eq("crown: only the holder stashes", CrownMaces.NOT_HOLDER, CrownMaces.stash(st, KRIS).refused());
+        check("crown: and takes it out", CrownMaces.take(st, GIL).refused() == null && !m.stashed && m.owed);
+        CrownMaces.deliver(st, GIL);
+
+        var back = CrownMaces.recall(st, KRIS, false, s.now);
+        check("crown: the ruler recalls it", back.refused() == null && KRIS.equals(m.holder) && m.owed
+                && back.event() instanceof SeasonEvents.CrownMaceRecalled);
+        CrownMaces.give(st, KRIS, false, GIL, s.now);
+        eq("crown: Gil leaves Ashfall", null, s.w.f.as(GIL, new charter.org.actions.Leave(GIL)).reasonKey());
+        var kept = CrownMaces.keepUp(st, s.now);
+        check("crown: a holder who left loses it to the ruler", KRIS.equals(m.holder) && m.owed && any(kept, SeasonEvents.CrownMaceRecalled.class));
+
+        // The next season, won again: the old mace retires and a new one is minted.
+        s.start();
+        s.pass(Durations.MINUTE);
+        s.take(s.first(), s.w.ashfall, KRIS);
+        s.leave(s.first());
+        CrownMaces.deliver(st, KRIS);
+        int oldMark = m.mark;
+        ended = s.pass(s.book.endsAt - s.now + Durations.DAY);
+        check("crown: the old one retires", m.retired && any(ended, SeasonEvents.CrownMaceRetired.class));
+        eq("crown: a retired copy is made a trophy", CrownMaces.Seen.MAKE_RETIRED, CrownMaces.seen(st, m.season, oldMark, KRIS));
+        check("crown: two maces, one live", s.book.maces.size() == 2 && CrownMaces.live(st).orElseThrow() != m);
+
+        // A season nobody wins retires the live one and mints none.
+        s.start();
+        ended = s.pass(s.book.endsAt - s.now + Durations.DAY);
+        check("crown: no winner, no live mace", CrownMaces.live(st).isEmpty() && s.book.maces.size() == 2);
     }
 
     private static void spotRules() {

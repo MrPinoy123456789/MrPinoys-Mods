@@ -832,6 +832,7 @@ public final class Seasons {
             }
         }
         crown(state, ranked.isEmpty() ? null : ranked.get(0));
+        if (knobs.crownMaceEnabled) events.addAll(charter.season.crown.CrownMaces.seasonWon(state, ranked.isEmpty() ? null : ranked.get(0), book.number, now));
         events.add(new SeasonEvents.SeasonEnded(now, book.number, ranked.size() > 0 ? ranked.get(0) : null,
                 ranked.size() > 1 ? ranked.get(1) : null, ranked.size() > 2 ? ranked.get(2) : null, table(state)));
         book.running = false;

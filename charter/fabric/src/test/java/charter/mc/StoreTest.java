@@ -695,6 +695,13 @@ final class StoreTest {
         book.champions.add(f.bob);
         book.bannerSpot = new charter.season.SeasonBook.BannerSpot("minecraft:overworld", 1, 70, -3);
         book.bannerShown = f.ironhold;
+        charter.season.SeasonBook.CrownMace mace = new charter.season.SeasonBook.CrownMace();
+        mace.season = 2;
+        mace.kingdom = f.ironhold;
+        mace.holder = f.bob;
+        mace.mark = 4;
+        mace.stashed = true;
+        book.maces.add(mace);
 
         Path dir = Files.createTempDirectory("charter-season");
         store(dir).save(f.state, f.clock.now());
@@ -706,10 +713,15 @@ final class StoreTest {
         check("season: the assault reads back", back.season.held() == 640 && back.season.assaults.getFirst().early.contains(f.cara));
         check("season: the champion and the banner spot read back", f.ironhold.equals(back.season.champion) && back.season.champions.contains(f.bob)
                 && back.season.bannerSpot.equals(book.bannerSpot) && f.ironhold.equals(back.season.bannerShown));
+        var maceBack = back.season.maces.getFirst();
+        check("season: the Crown Mace reads back", maceBack.season == 2 && f.ironhold.equals(maceBack.kingdom) && f.bob.equals(maceBack.holder)
+                && maceBack.mark == 4 && maceBack.stashed && !maceBack.retired);
         check("season: the ports are the host's, not the save's", back.season.inputs != null && back.season.rewards != null);
 
         CharterStore.Loaded old = edited(f, root -> root.remove("season"));
         check("season: an old save has no season", !old.state().season.running && old.state().season.spots.isEmpty());
+        CharterStore.Loaded noMaces = edited(f, root -> root.getAsJsonObject("season").remove("maces"));
+        check("season: a save from before the Crown Mace has none", noMaces.state().season.maces.isEmpty());
         check("season: the garrison count reads back", back.season.standing.getFirst().garrisonKilled == 5);
         CharterStore.Loaded before = edited(f, root -> {
             for (var e : root.getAsJsonObject("season").getAsJsonArray("standing")) {

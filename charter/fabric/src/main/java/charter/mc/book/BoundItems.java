@@ -65,9 +65,9 @@ public final class BoundItems {
         return stack != null && !stack.isEmpty() && lifted(stack);
     }
 
-    /** A lifted Nexus or a lifted keep lectern. */
+    /** A lifted Nexus, a lifted keep lectern, or a live Crown Mace (warfare, 2026-11-09: kept on its holder). */
     private static boolean lifted(ItemStack stack) {
-        return NexusLift.isLiftedItem(stack) || LecternLift.isLiftedItem(stack);
+        return NexusLift.isLiftedItem(stack) || LecternLift.isLiftedItem(stack) || charter.mc.season.crown.CrownMaceWorld.isLive(stack);
     }
 
     /** Entities a right-click puts the held item into. */

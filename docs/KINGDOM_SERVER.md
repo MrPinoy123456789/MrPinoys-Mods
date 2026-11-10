@@ -543,6 +543,28 @@ then nothing happens until an operator starts a season. Charter and Charter Curr
   blocks above it and would cut into a roof or a ruin's walls. The plot is still The Wilds' land: nobody builds, breaks
   or opens anything in the 3 by 3 chunks while an outpost stands there, the village's doors and chests included.
 
+### The Crown Mace (2026-11-09, off by default)
+
+Built on `feature/crown-mace` (Charter) and `feature/crown-mace-item` (Foundry, the item, Crown's Call, the glow and
+the art). Design: `docs/2026-11-09-crown-mace.md`. Off until `crownMaceEnabled` is true in `charter.json`; both jars,
+the Foundry content and the Bedrock pack ship together.
+
+- **Won.** A season with a winner mints one Crown Mace for that kingdom, owed to its ruler (the first seat of its
+  deciding office). An offline ruler gets it the moment they join. With no ruler (a Commune, an empty seat) it waits
+  and goes to the first seat holder. The Chronicle tells the realm.
+- **Kept on its holder** (owner, 2026-11-09). A live mace is a bound item: no chest, ender chest, frame, bundle, hopper
+  or drop. A death takes the copy and gives the holder a fresh one. Any other copy (a creative clone, an old copy after
+  a hand over) is taken away within a second, wherever it turns up on a player.
+- **Commands.** `/charter crownmace` shows who carries it. The ruler: `give <player>` to an online member, and
+  `recall` to take it back from anyone. The holder: `stash` puts it away, `take` brings it back. A holder who leaves the
+  kingdom loses it to the ruler.
+- **Retired.** When the next season ends, the old mace becomes "Crown Mace of Season N (retired)", the Foundry item
+  `crownMaceRetiredItem` with no powers. It is not bound: keep it, frame it, chest it. A kingdom that falls retires its
+  mace too.
+- **Knobs:** `crownMaceEnabled` (false), `crownMaceItem` (`kingdoms:crown_mace`), `crownMaceRetiredItem`
+  (`kingdoms:crown_mace_retired`). With the Foundry item missing, the mace stays owed and the log says so once.
+- **Not built yet:** the Stash and Take buttons in the book (War, The season), after `feature/charter-book-gaps` merges.
+
 ### Test: one outpost for the War Drum
 
 The owner's test (2026-11-09): an admin puts one outpost inside a structure (a ruin, a village), kingdoms fight over

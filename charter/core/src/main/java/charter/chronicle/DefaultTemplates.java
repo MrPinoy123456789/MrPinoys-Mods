@@ -243,6 +243,16 @@ public final class DefaultTemplates {
                 "Day {day}: {standings}.", REALM);
         t.put("SeasonEvents.SeasonEnded", "On {when}, season {season} of the outposts ended. {first} takes it. The table: {table}.",
                 "Season {season} goes to {first}!", REALM);
+        t.put("SeasonEvents.CrownMaceWon", "On {when}, the Crown Mace of season {season} was forged for {kingdom}{holder?, and put in the hands of %}.",
+                "{kingdom} won the Crown Mace of season {season}!", REALM);
+        t.put("SeasonEvents.CrownMaceGiven", "On {when}, {by} handed the Crown Mace of {kingdom} to {to}.",
+                "{to} now carries the Crown Mace of {kingdom}.", REALM);
+        t.put("SeasonEvents.CrownMaceRecalled", "On {when}, {by} took the Crown Mace of {kingdom} back from {from}.",
+                "{by} took back the Crown Mace of {kingdom}.", KINGDOM);
+        t.put("SeasonEvents.CrownMaceRetired", "On {when}, the Crown Mace of season {season} went dark. {kingdom} keeps it as a trophy.",
+                "The Crown Mace of season {season} is retired.", KINGDOM);
+        t.put("SeasonEvents.CrownMaceKill", "On {when}, {holder} of {kingdom} felled {victim} with the Crown Mace.",
+                "{holder}'s Crown Mace fells {victim}.", REALM);
 
         // ---- the Mercenary Guild (GuildEvents): every coin that moves is told, in Sovereigns ----
         t.put("GuildEvents.ContractPosted", "On {when}, {kingdom} posted a contract at the Mercenary Guild: {marks#coin} for {slots#sellsword} against {target}. Coin up front, loyalty extra.",

@@ -54,6 +54,7 @@
       "charter.gametest.GarrisonGameTest",
       "charter.gametest.BountyGameTest",
       "charter.gametest.WarTableGameTest",
+      "charter.gametest.CrownMaceGameTest",
       "charter.gametest.RaceNodeGameTest",
       "charter.gametest.HardeningGameTest",
       "charter.gametest.AdminMenuGameTest",

@@ -163,6 +163,28 @@ public final class SeasonBook {
     public record Mark(int i, int j, String dye) {
     }
 
+    /**
+     * A Crown Mace, one minted for each won season (owner, 2026-11-09; rules in {@link charter.season.crown.CrownMaces}).
+     * Only the copy whose custom data carries this mace's {@code mark} is the real one; every hand over, recall, stash
+     * and death bumps it, so any other copy, wherever it turns up, is stale and is taken away.
+     */
+    public static final class CrownMace {
+        public int season;
+        public OrgId kingdom;
+        /** Who carries it: the ruler at first, then whoever the ruler hands it to. Null while the kingdom has no ruler. */
+        public PlayerId holder;
+        public int mark;
+        /** The holder put it away (the command or the book): it is in no inventory until they take it out. */
+        public boolean stashed;
+        /** The holder is due a fresh copy the next time the server sees them. */
+        public boolean owed;
+        /** An old season's mace, or one whose kingdom fell: a plain trophy, free to go anywhere. */
+        public boolean retired;
+    }
+
+    /** Every Crown Mace minted, oldest first. At most one is not retired. */
+    public final List<CrownMace> maces = new ArrayList<>();
+
     /** Null until an operator sets a War Table. */
     public WarTable warTable;
 

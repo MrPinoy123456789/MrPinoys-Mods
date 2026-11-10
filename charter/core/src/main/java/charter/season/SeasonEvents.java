@@ -75,4 +75,22 @@ public final class SeasonEvents {
 
     public record SeasonEnded(long at, int season, OrgId first, OrgId second, OrgId third, String table) implements HistoryEvent {
     }
+
+    /** A season's winner was given its Crown Mace, for {@code holder} (null when the kingdom has no ruler yet). */
+    public record CrownMaceWon(long at, int season, OrgId kingdom, PlayerId holder) implements HistoryEvent {
+    }
+
+    public record CrownMaceGiven(long at, int season, OrgId kingdom, PlayerId by, PlayerId to) implements HistoryEvent {
+    }
+
+    public record CrownMaceRecalled(long at, int season, OrgId kingdom, PlayerId by, PlayerId from) implements HistoryEvent {
+    }
+
+    /** An old mace went dark: its season was beaten, or its kingdom fell. */
+    public record CrownMaceRetired(long at, int season, OrgId kingdom) implements HistoryEvent {
+    }
+
+    /** A live Crown Mace felled a player. */
+    public record CrownMaceKill(long at, int season, OrgId kingdom, PlayerId holder, PlayerId victim) implements HistoryEvent {
+    }
 }

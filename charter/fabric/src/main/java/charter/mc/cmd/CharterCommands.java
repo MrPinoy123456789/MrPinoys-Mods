@@ -110,6 +110,7 @@ public final class CharterCommands {
                         .then(Commands.literal("borders").executes(CharterCommands::borders))
                         .then(Commands.literal("book").executes(CharterCommands::book))
                         .then(charter.mc.season.SeasonCommands.player())
+                        .then(charter.mc.season.crown.CrownMaceCommands.player())
                         .then(Commands.literal("nexus").then(Commands.literal("move").executes(CharterCommands::moveNexus)))
                         .then(Commands.literal("merc")
                                 .then(Commands.argument("race", StringArgumentType.string())
