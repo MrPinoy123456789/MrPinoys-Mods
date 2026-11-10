@@ -111,16 +111,7 @@ public final class Jail {
         // A cell that has turned dangerous since it was marked (lava poured in, a fire lit) no longer holds anyone: the
         // prisoner is neither sent back into it nor charged with escape for walking out (review 2026-11-08, H5).
         long time = player.level().getGameTime();
-        if (track.cell != cell || time - track.hazardCheckedAt >= 100) {
-            ServerLevel cellLevel = levelOf(cell.dimension);
-            String was = track.cell == cell ? track.hazard : null;
-            track.hazard = cellLevel == null ? null : Cells.hazard(cellLevel, cell);
-            track.hazardCheckedAt = time;
-            if (track.hazard != null && was == null) {
-                charter.mc.CharterMod.LOG.warn("Cell {} is unsafe ({}); it holds nobody until it is made safe", cell.name, track.hazard);
-                player.sendSystemMessage(red(Text.get("jail.cell_unsafe")), true);
-            }
-        }
+        if (track.cell != cell || time - track.hazardCheckedAt >= 100) checkHazard(player, cell, track);
         track.cell = cell;
         track.keep = term.keep();
         if (track.hazard != null) return;
@@ -138,11 +129,37 @@ public final class Jail {
             player.sendSystemMessage(red(Text.get("jail.returned")), true);
             return;
         }
+        // Look again before calling it an escape: the cell may have turned dangerous since the last look, up to 5
+        // seconds ago, and a prisoner walking out of lava is not escaping.
+        checkHazard(player, cell, track);
+        if (track.hazard != null) return;
         PlayerId id = new PlayerId(player.getUUID());
         if (rt.engine.run(new Actor.Player(id), new Escape(id)).done()) {
             TRACKS.remove(player.getUUID());
             player.sendSystemMessage(Component.literal(Text.get("jail.escaped")).withStyle(ChatFormatting.GREEN));
         }
+    }
+
+    /** Looks at the cell for hazards now, and tells the prisoner the moment it turns unsafe. */
+    private static void checkHazard(ServerPlayer player, CellBook.Cell cell, Track track) {
+        ServerLevel cellLevel = levelOf(cell.dimension);
+        String was = track.cell == cell ? track.hazard : null;
+        track.hazard = cellLevel == null ? null : Cells.hazard(cellLevel, cell);
+        track.hazardCheckedAt = player.level().getGameTime();
+        if (track.hazard != null && was == null) {
+            charter.mc.CharterMod.LOG.warn("Cell {} is unsafe ({}); it holds nobody until it is made safe", cell.name, track.hazard);
+            player.sendSystemMessage(red(Text.get("jail.cell_unsafe")), true);
+        }
+    }
+
+    /**
+     * A confined prisoner hurt by the world (lava, fire, a cactus, no player behind it) has the cell looked at on the
+     * spot, not up to 5 seconds later, so they learn it no longer holds them while there is still time to walk out.
+     */
+    public static void hurtByTheWorld(ServerPlayer player) {
+        Track track = TRACKS.get(player.getUUID());
+        if (track == null || track.cell == null || track.hazard != null) return;
+        checkHazard(player, track.cell, track);
     }
 
     private static void tethered(ServerPlayer player, CharterRuntime rt, Contract contract, Track track) {

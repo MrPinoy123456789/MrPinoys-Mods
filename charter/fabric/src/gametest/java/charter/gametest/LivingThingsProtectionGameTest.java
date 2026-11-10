@@ -150,6 +150,10 @@ public final class LivingThingsProtectionGameTest {
             helper.assertTrue(Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(egg, null), 0f), "A dispenser egg was refused");
             helper.assertTrue(Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(snowball, null), 0f), "A dispenser snowball was refused");
             helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(snowball, null), 3f), "A snowball that dealt damage passed");
+            // A stranger's snowball deals nothing but still pushes, so it is judged as their hit; the Lord's own passes.
+            helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(snowball, stranger), 0f), "A stranger's snowball pushed a keep chicken");
+            helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(egg, stranger), 0f), "A stranger's egg pushed a keep chicken");
+            helper.assertTrue(Hazards.livingMayBeHurt(kit.level, inside, damage.thrown(snowball, lord), 0f), "The Lord's own snowball was refused");
             helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.fireball(fireball, null), 5f), "A dispenser fire charge passed");
             helper.assertTrue(!Hazards.livingMayBeHurt(kit.level, inside, damage.playerAttack(stranger), 0f), "A hit with no projectile passed on its amount");
             helper.succeed();

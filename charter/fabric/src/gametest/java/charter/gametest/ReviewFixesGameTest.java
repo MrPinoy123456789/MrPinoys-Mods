@@ -120,6 +120,25 @@ public final class ReviewFixesGameTest {
             BlockHitResult wildHit = new BlockHitResult(Vec3.atCenterOf(b), Direction.UP, b, false);
             helper.assertTrue(UseBlockCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND, wildHit) == InteractionResult.PASS,
                     "A stranger could not open a double chest in the wild");
+
+            // A hopper under the wild half takes nothing from either half, and puts nothing in; one under a wild double chest works.
+            kit.level.setBlock(mine.below(), Blocks.HOPPER.defaultBlockState(), 2);
+            kit.level.setBlock(b.below(), Blocks.HOPPER.defaultBlockState(), 2);
+            var hopper = (net.minecraft.world.Container) kit.level.getBlockEntity(mine.below());
+            var wildHopper = (net.minecraft.world.Container) kit.level.getBlockEntity(b.below());
+            var straddling = new net.minecraft.world.CompoundContainer((net.minecraft.world.Container) kit.level.getBlockEntity(mine),
+                    (net.minecraft.world.Container) kit.level.getBlockEntity(theirs));
+            var wild = new net.minecraft.world.CompoundContainer((net.minecraft.world.Container) kit.level.getBlockEntity(b),
+                    (net.minecraft.world.Container) kit.level.getBlockEntity(a));
+            ItemStack bread = new ItemStack(Items.BREAD);
+            helper.assertTrue(charter.mc.land.HopperGate.offer(straddling, hopper, bread, null) == bread,
+                    "A hopper under the wild half drained a double chest whose other half is the kingdom's");
+            helper.assertTrue(charter.mc.land.HopperGate.offer(hopper, straddling, bread, Direction.UP) == bread,
+                    "A hopper pushed into a double chest across the border");
+            helper.assertTrue(charter.mc.land.HopperGate.offer(wild, wildHopper, bread, null) == null,
+                    "A hopper under a double chest in the wild was stopped");
+            kit.level.setBlock(mine.below(), Blocks.AIR.defaultBlockState(), 2);
+            kit.level.setBlock(b.below(), Blocks.AIR.defaultBlockState(), 2);
             for (BlockPos p : java.util.List.of(theirs, mine, a, b)) kit.level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
             helper.succeed();
         }

@@ -59,6 +59,10 @@ public final class JusticeMod {
             Jail.forgetAll();
         });
         ServerTickEvents.END_SERVER_TICK.register(JusticeMod::onTick);
+        // An unsafe cell is seen on the first hurt, not at the next 5 second look (review 2026-11-08 gap).
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (entity instanceof ServerPlayer player && source.getEntity() == null) Jail.hurtByTheWorld(player);
+        });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (!(player instanceof ServerPlayer officer) || !(entity instanceof ServerPlayer target)) return InteractionResult.PASS;
             if (!officer.getItemInHand(hand).is(Items.LEAD) || !CharterServer.running()) return InteractionResult.PASS;
