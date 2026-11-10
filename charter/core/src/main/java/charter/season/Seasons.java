@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -468,6 +469,7 @@ public final class Seasons {
                 a.opened = true;
                 events.add(new SeasonEvents.GateOpened(now, a.id, a.spot, nameOf(book, a.spot), a.attacker, a.defender, a.closesAt));
             }
+            if (a.opened && dt > 0) book.standingOn(a.spot).ifPresent(s -> present(book, a, s, dt));
             boolean turning = book.standingOn(a.spot).map(s -> s.turn != null && s.turn.assault == a.id).orElse(false);
             if (now >= a.closesAt && !turning) events.addAll(close(state, knobs, a, now));
         }
@@ -703,7 +705,10 @@ public final class Seasons {
             // Mercenaries on an outpost contract with the capturers are paid from its escrow for being there.
             events.addAll(charter.guild.Guild.outpostCap(state, knobs, t.by, players, now));
         }
-        if (t.assault != 0) book.assaults.stream().filter(a -> a.id == t.assault).findFirst().ifPresent(a -> events.addAll(close(state, knobs, a, now)));
+        if (t.assault != 0) book.assaults.stream().filter(a -> a.id == t.assault).findFirst().ifPresent(a -> {
+            a.taken = true;
+            events.addAll(close(state, knobs, a, now));
+        });
         book.touched();
         return events;
     }
@@ -736,12 +741,46 @@ public final class Seasons {
 
     /** The window closed (or the turn it opened finished): the stake is settled and nobody may horn here for a while. */
     private static List<HistoryEvent> close(CharterState state, Knobs knobs, SeasonBook.Assault a, long now) {
+        return close(state, knobs, a, now, false);
+    }
+
+    /**
+     * As {@link #close}; {@code voided} for an assault cut short by the reshuffle or the season's end, which nobody won.
+     * Either way the turnout is paid: the attackers won if they took the outpost, else the defenders.
+     */
+    private static List<HistoryEvent> close(CharterState state, Knobs knobs, SeasonBook.Assault a, long now, boolean voided) {
         SeasonBook book = state.season;
         if (!book.assaults.remove(a)) return List.of();
+        payTurnout(state, knobs, a, now, voided);
         settleStake(state, a, a.capped);
         book.standingOn(a.spot).ifPresent(s -> s.hornLockUntil = now + Durations.minutes(knobs.outpostHornLockMinutes));
         book.touched();
         return List.of(new SeasonEvents.AssaultClosed(now, a.id, a.spot, nameOf(book, a.spot), a.attacker, a.defender, a.capped));
+    }
+
+    /** Players of either side standing in the plot of an open assault: their time counts toward the turnout. */
+    private static void present(SeasonBook book, SeasonBook.Assault a, SeasonBook.Standing s, long dt) {
+        for (OrgId side : List.of(a.attacker, a.defender)) {
+            for (PlayerId p : book.inputs.inPlot(s, side)) {
+                OrgId was = a.presentSide.get(p);
+                if (was != null && !was.equals(side)) continue;
+                a.presentSide.put(p, side);
+                a.presentMillis.merge(p, dt, Long::sum);
+            }
+        }
+        book.touched();
+    }
+
+    /** Pay the Turnout for an assault: everyone who stood in the plot long enough, the winners more. */
+    static Turnout.Paid payTurnout(CharterState state, Knobs knobs, SeasonBook.Assault a, long now, boolean voided) {
+        long need = Durations.seconds(Math.max(0, knobs.turnoutMinSeconds));
+        Map<PlayerId, OrgId> fought = new LinkedHashMap<>();
+        for (Map.Entry<PlayerId, Long> e : a.presentMillis.entrySet()) {
+            OrgId side = a.presentSide.get(e.getKey());
+            if (side != null && e.getValue() >= need) fought.put(e.getKey(), side);
+        }
+        OrgId winner = voided ? null : a.taken ? a.attacker : a.defender;
+        return Turnout.pay(state, knobs, now, fought, winner, knobs.assaultValorFought, knobs.assaultValorWon, Turnout.RENOWN_ASSAULT);
     }
 
     /** The stake goes back to the blower on a cap (their kingdom's treasury if their wallet refuses), else to the defenders. */
@@ -759,7 +798,7 @@ public final class Seasons {
 
     private static List<HistoryEvent> closeAll(CharterState state, Knobs knobs, long now) {
         List<HistoryEvent> events = new ArrayList<>();
-        for (SeasonBook.Assault a : List.copyOf(state.season.assaults)) events.addAll(close(state, knobs, a, now));
+        for (SeasonBook.Assault a : List.copyOf(state.season.assaults)) events.addAll(close(state, knobs, a, now, true));
         return events;
     }
 

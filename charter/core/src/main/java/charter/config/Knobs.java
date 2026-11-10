@@ -648,10 +648,32 @@ public final class Knobs {
     public String crownMaceRetiredItem = "kingdoms:crown_mace_retired";
     /** How long a war hour lasts when an operator starts one without saying (owner, 2026-11-09). */
     public int battleMinutes = 60;
-    /** Valor to every member who stood on the field during a war hour (source battle_fought). */
-    public int battleValorFought = 5;
+    /** Valor to every member who stood on the field during a war hour (source battle_fought), the losers too (Pay the Turnout). */
+    public int battleValorFought = 10;
     /** Valor on top to the winning kingdom's members who stood on the field (source battle_won). */
     public int battleValorWon = 10;
+    /**
+     * Pay the Turnout (owner, 2026-11-10), for outpost assaults: Valor to every player of either side who stood in the
+     * plot at least {@code turnoutMinSeconds} after the gate opened (source battle_fought), and more to the side that won
+     * (source battle_won): the attackers if they took it, the defenders if they kept it. The cap Valor stays on top.
+     */
+    public int assaultValorFought = 10;
+    public int assaultValorWon = 10;
+    public int turnoutMinSeconds = 120;
+    /**
+     * Renown to each kingdom that turned up to a war hour or an assault: so much per member who counts, at most the cap,
+     * and more for a win. A member counts after {@code turnoutMemberDays} in the kingdom; mercenaries never do. Nothing at
+     * all is paid unless both sides turned up.
+     */
+    public int turnoutRenownEach = 5;
+    public int turnoutRenownCap = 50;
+    public int turnoutRenownWon = 25;
+    public int turnoutMemberDays = 7;
+    /**
+     * The console command for turnout Renown: earned Renown in Charter Currency, so it counts on /renown top. {kingdom},
+     * {amount} and {source} are filled in. Empty pays it through {@code seasonRenownCommand} instead.
+     */
+    public String turnoutRenownCommand = "chartercurrency renown earn \"{kingdom}\" {amount} {source}";
     /** Seconds after a hit from another player in which /battle will not carry you away. */
     public int battleCombatSeconds = 10;
 
@@ -758,6 +780,8 @@ public final class Knobs {
         if (outpostCapSeconds < 1 || outpostTurnMinutes < 1) out.add("outpostCapSeconds and outpostTurnMinutes must be at least 1.");
         if (outpostAssaultNoticeMinutes < 0 || outpostAssaultWindowMinutes < 1) out.add("the outpost notice cannot be negative and the window must be at least 1.");
         if (outpostQuietMinutesBeforeCount < 0 || outpostHornLockMinutes < 0) out.add("outpost quiet and lock minutes cannot be negative.");
+        if (assaultValorFought < 0 || assaultValorWon < 0 || turnoutMinSeconds < 0 || turnoutRenownEach < 0 || turnoutRenownCap < 0
+                || turnoutRenownWon < 0 || turnoutMemberDays < 0) out.add("turnout amounts cannot be negative.");
         if (outpostHornStakeSovereigns < 0 || outpostHourlySovereigns < 0 || outpostCapValor < 0 || outpostCapValorDaily < 0) out.add("outpost amounts cannot be negative.");
         if (outpostRingBlocks < 1 || outpostBuildLockBlocks < outpostRingBlocks) out.add("outpostRingBlocks must be at least 1 and outpostBuildLockBlocks at least as big.");
         if (seasonPlacePoints == null || seasonRenown == null || seasonCoinSovereigns == null || seasonMemberValor == null) out.add("season point and prize lists cannot be null.");

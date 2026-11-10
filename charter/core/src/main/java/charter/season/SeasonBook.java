@@ -120,6 +120,11 @@ public final class SeasonBook {
         public boolean capped;
         /** Attackers who were inside the plot before the gate opened: they may not cap in this assault. */
         public Set<PlayerId> early = new LinkedHashSet<>();
+        /** True once the attackers took the outpost in this assault: they won it. */
+        public boolean taken;
+        /** Pay the Turnout: milliseconds each player stood in the plot since the gate opened, and the side they stood for. */
+        public Map<PlayerId, Long> presentMillis = new LinkedHashMap<>();
+        public Map<PlayerId, OrgId> presentSide = new LinkedHashMap<>();
     }
 
     /** The day's tally for one kingdom: milliseconds held, and Marks accrued but not yet paid. */

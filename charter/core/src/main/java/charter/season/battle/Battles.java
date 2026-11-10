@@ -8,6 +8,7 @@ import charter.id.PlayerId;
 import charter.org.Ranks;
 import charter.season.SeasonBook;
 import charter.season.SeasonEvents;
+import charter.season.Turnout;
 import charter.state.CharterState;
 import charter.time.Durations;
 
@@ -155,18 +156,13 @@ public final class Battles {
         return List.of();
     }
 
-    /** The war hour ends now: the winner named, Valor to everyone who fought and more to the winners. */
+    /** The war hour ends now: the winner named, the turnout paid (Valor and Renown to everyone who fought, more to the winners). */
     public static List<HistoryEvent> end(CharterState state, Knobs knobs, long now) {
         SeasonBook.Battle b = of(state);
         if (!b.running) return List.of();
         b.running = false;
         OrgId winner = leader(state);
-        for (Map.Entry<PlayerId, OrgId> e : b.fought.entrySet()) {
-            if (knobs.battleValorFought > 0) state.season.rewards.valor(e.getKey(), knobs.battleValorFought, "battle_fought");
-            if (winner != null && winner.equals(e.getValue()) && knobs.battleValorWon > 0) {
-                state.season.rewards.valor(e.getKey(), knobs.battleValorWon, "battle_won");
-            }
-        }
+        Turnout.pay(state, knobs, now, b.fought, winner, knobs.battleValorFought, knobs.battleValorWon, Turnout.RENOWN_BATTLE);
         state.season.touched();
         return List.of(new SeasonEvents.BattleEnded(now, b.number, winner, winner == null ? 0 : b.kills.get(winner), table(state)));
     }

@@ -13,6 +13,11 @@ public interface SeasonRewards {
 
     void renown(OrgId kingdom, int amount, String why);
 
+    /** Renown won by play, which counts on /renown top (Pay the Turnout). A host without its own path pays it as {@link #renown}. */
+    default void earnedRenown(OrgId kingdom, int amount, String why) {
+        renown(kingdom, amount, why);
+    }
+
     SeasonRewards NONE = new SeasonRewards() {
         @Override
         public void valor(PlayerId player, int amount, String why) {

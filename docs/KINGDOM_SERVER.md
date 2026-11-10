@@ -584,9 +584,28 @@ separate from the outpost season. Only an operator starts one; there is no sched
   `battleCombatSeconds` (10) of a hit from another player, so it is no escape. A death is a normal death: drops stay.
 - **Score.** A kill of another kingdom's member, both on the field, scores one for the killer's kingdom. A kill inside
   the family scores nothing. The most kills at the end wins; a tie or no kills names nobody.
-- **Prizes.** Valor to every member seen on the field (`battleValorFought`, 5, source `battle_fought`), and more to the
+- **Prizes.** Valor to every member seen on the field (`battleValorFought`, 10, source `battle_fought`), and more to the
   winners (`battleValorWon`, 10, source `battle_won`). The live `earn.json` needs both sources (base 0, perLevel 1,
-  Renown multiplier 0). No land or coin moves.
+  Renown multiplier 0). No land or coin moves. Renown to each kingdom too: see Pay the Turnout below.
+
+### Pay the Turnout (2026-11-10)
+
+Owner approved 2026-11-10, built on `feature/pay-the-turnout`. Everyone who turns up to a war hour or an outpost assault
+is paid, the losers too. Declared wars are left out for now.
+
+- **Turned up:** a war hour, seen on the field (as above). An assault, at least `turnoutMinSeconds` (120) in the plot,
+  counted from the gate opening to the assault's end, for either side (members and contracted mercenaries).
+- **Valor:** 10 to everyone who turned up (`battleValorFought`, `assaultValorFought`, source `battle_fought`), 10 more to
+  the winners (`battleValorWon`, `assaultValorWon`, source `battle_won`). An assault's winners are the attackers if they
+  took the outpost, else the defenders. A capture's `outpost_cap` Valor still comes on top. An assault cut short by the
+  reshuffle or the season's end pays the turnout with no win.
+- **Renown:** each kingdom gets `turnoutRenownEach` (5) per member who turned up, at most `turnoutRenownCap` (50), and
+  `turnoutRenownWon` (25) more for a win. A member counts after `turnoutMemberDays` (7) in the kingdom. Mercenaries get
+  the Valor, never Renown. It goes through `turnoutRenownCommand`
+  (`chartercurrency renown earn "{kingdom}" {amount} {source}`, sources `battle_turnout` and `assault_turnout`), earned
+  Renown that counts on `/renown top`. That command is Charter Currency's; empty falls back to `seasonRenownCommand`.
+- **Guards:** a fight where only one side turned up pays nobody. The daily soft cap on `battle_fought` and
+  `battle_won` is set in the live `earn.json` (the master's call; 40 proposed). No coin moves (0 Sovereigns).
 
 ### The Bounty Board (2026-11-09)
 

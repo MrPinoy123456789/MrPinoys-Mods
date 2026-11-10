@@ -172,6 +172,17 @@ public final class SeasonWorld {
                 run(server, rt.knobs.seasonRenownCommand.replace("{kingdom}", kingdom.toString()).replace("{amount}", String.valueOf(amount))
                         .replace("{source}", why).replace("{player}", ""));
             }
+
+            @Override
+            public void earnedRenown(OrgId kingdom, int amount, String why) {
+                String command = rt.knobs.turnoutRenownCommand;
+                if (command == null || command.isBlank()) {
+                    renown(kingdom, amount, why);
+                    return;
+                }
+                run(server, command.replace("{kingdom}", kingdom.toString()).replace("{amount}", String.valueOf(amount))
+                        .replace("{source}", why).replace("{player}", ""));
+            }
         };
     }
 

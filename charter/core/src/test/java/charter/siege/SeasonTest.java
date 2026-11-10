@@ -40,6 +40,7 @@ import static charter.siege.SiegeTest.GIL;
 import static charter.siege.SiegeTest.KRIS;
 import static charter.siege.SiegeTest.ZED;
 import static charter.siege.SiegeTest.CY;
+import static charter.siege.SiegeTest.DEN;
 
 /** The outpost season: spots, the neutral cap and the turn, the horn and the gate, pay by the hour, the count and the prizes. */
 public final class SeasonTest {
@@ -79,6 +80,9 @@ public final class SeasonTest {
         aPlotsEdgeIsItsOuterSides();
         theCrownMaceStaysWithItsHolder();
         theWarHourCountsKillsAndPays();
+        theWarHourPaysTheTurnout();
+        anAssaultPaysTheTurnoutToTheDefenders();
+        anAssaultPaysTheTurnoutToTheAttackers();
         noPortalLinksIntoAPlot();
     }
 
@@ -431,6 +435,132 @@ public final class SeasonTest {
         eq("season: only kingdom members", SeasonReasons.NO_SIDE.key(), s.horn(stranger, o, s.hornAt(o, 2)).reasonKey());
         s.now = s.book.nextCountAt - Durations.minutes(39);
         eq("season: quiet before the count", SeasonReasons.QUIET.key(), s.horn(ZED, o, s.hornAt(o, 2)).reasonKey());
+    }
+
+    /** Pay the Turnout (owner, 2026-11-10): both sides of a war hour are paid, the losers too, and the kingdoms Renown. */
+    private static void theWarHourPaysTheTurnout() {
+        Stage s = new Stage();
+        var st = s.w.f.state;
+        var k = s.w.f.knobs;
+        k.turnoutMemberDays = 0;
+        charter.season.battle.Battles.setField(st, "minecraft:overworld", 1000, 1000, 100);
+        charter.season.battle.Battles.addCamp(st, 950, 64, 1000);
+        charter.season.battle.Battles.addCamp(st, 1050, 64, 1000);
+        eq("turnout: show up Valor is 10", 10, k.battleValorFought);
+
+        charter.season.battle.Battles.start(st, k, s.now, 30);
+        charter.season.battle.Battles.seen(st, KRIS);
+        s.paid.clear();
+        charter.season.battle.Battles.end(st, k, s.now);
+        check("turnout: one kingdom alone is paid nothing", s.paid.isEmpty());
+
+        charter.season.battle.Battles.start(st, k, s.now, 30);
+        charter.season.battle.Battles.killed(st, KRIS, ZED);
+        charter.season.battle.Battles.killed(st, GIL, ZED);
+        charter.season.battle.Battles.killed(st, ZED, KRIS);
+        charter.season.battle.Battles.seen(st, CY);
+        s.paid.clear();
+        charter.season.battle.Battles.end(st, k, s.now);
+        check("turnout: the losers get the show up Valor", s.paid.contains("valor " + ZED.value() + " 10 battle_fought")
+                && s.paid.stream().noneMatch(p -> p.startsWith("valor " + ZED.value() + " ") && p.endsWith("battle_won")));
+        check("turnout: the winners get 20", s.paid.contains("valor " + CY.value() + " 10 battle_fought")
+                && s.paid.contains("valor " + CY.value() + " 10 battle_won"));
+        check("turnout: Renown 5 a member, 25 more for the win " + s.paid,
+                s.paid.contains("renown " + s.w.ashfall + " 40 battle_turnout") && s.paid.contains("renown " + s.w.brine + " 5 battle_turnout"));
+
+        k.turnoutRenownCap = 10;
+        charter.season.battle.Battles.start(st, k, s.now, 30);
+        charter.season.battle.Battles.killed(st, KRIS, ZED);
+        charter.season.battle.Battles.seen(st, GIL);
+        charter.season.battle.Battles.seen(st, CY);
+        s.paid.clear();
+        charter.season.battle.Battles.end(st, k, s.now);
+        check("turnout: the member Renown stops at the cap, the win on top " + s.paid, s.paid.contains("renown " + s.w.ashfall + " 35 battle_turnout"));
+        k.turnoutRenownCap = 50;
+
+        k.turnoutMemberDays = 7;
+        charter.season.battle.Battles.start(st, k, s.now, 30);
+        charter.season.battle.Battles.killed(st, KRIS, ZED);
+        s.paid.clear();
+        charter.season.battle.Battles.end(st, k, s.now);
+        check("turnout: members under 7 days bring no Renown, still Valor " + s.paid,
+                s.paid.stream().noneMatch(p -> p.startsWith("renown")) && s.paid.contains("valor " + KRIS.value() + " 10 battle_fought"));
+        var later = charter.season.battle.Battles.start(st, k, s.now + Durations.days(8), 30);
+        check("turnout: a later war hour starts", !later.isEmpty());
+        charter.season.battle.Battles.killed(st, KRIS, ZED);
+        s.paid.clear();
+        charter.season.battle.Battles.end(st, k, s.now + Durations.days(8));
+        check("turnout: after 7 days they count " + s.paid, s.paid.contains("renown " + s.w.ashfall + " 30 battle_turnout"));
+
+        PlayerId merc = charter.Fixture.player("Sellsword");
+        s.w.f.seen(merc);
+        k.turnoutMemberDays = 0;
+        Map<PlayerId, OrgId> fought = new java.util.LinkedHashMap<>();
+        fought.put(KRIS, s.w.ashfall);
+        fought.put(merc, s.w.ashfall);
+        fought.put(ZED, s.w.brine);
+        s.paid.clear();
+        var paid = charter.season.Turnout.pay(st, k, s.now, fought, null, 10, 10, "test");
+        eq("turnout: a mercenary brings no Renown", 5, paid.renown().get(s.w.ashfall));
+        eq("turnout: but gets the Valor", 10, paid.valor().get(merc));
+        check("turnout: a fight nobody won pays no win", s.paid.stream().noneMatch(p -> p.endsWith("battle_won")));
+    }
+
+    /** Both sides stood in the plot through the window and the defenders kept it: they are paid the win. */
+    private static void anAssaultPaysTheTurnoutToTheDefenders() {
+        Stage s = new Stage();
+        s.w.f.knobs.turnoutMemberDays = 0;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        s.pass(Durations.minutes(70));
+        check("turnout: the horn is blown", s.horn(ZED, o, s.hornAt(o, 2)).done());
+        s.pass(Durations.minutes(10));
+        check("turnout: the gate is open", s.book.assaultOn(o.spot).orElseThrow().opened);
+        s.stand(o, s.w.ashfall, KRIS, GIL);
+        s.stand(o, s.w.brine, ZED, DEN);
+        s.pass(Durations.MINUTE);
+        s.stand(o, s.w.brine, ZED);
+        s.paid.clear();
+        var closed = s.pass(Durations.minutes(10));
+        check("turnout: the window closed with Ashfall holding", any(closed, SeasonEvents.AssaultClosed.class) && s.w.ashfall.equals(o.holder));
+        check("turnout: the defenders get 20 " + s.paid, s.paid.contains("valor " + KRIS.value() + " 10 battle_fought")
+                && s.paid.contains("valor " + KRIS.value() + " 10 battle_won") && s.paid.contains("valor " + GIL.value() + " 10 battle_won"));
+        check("turnout: the attackers who stayed get 10", s.paid.contains("valor " + ZED.value() + " 10 battle_fought")
+                && s.paid.stream().noneMatch(p -> p.equals("valor " + ZED.value() + " 10 battle_won")));
+        check("turnout: a minute in the plot is not turning up", s.paid.stream().noneMatch(p -> p.startsWith("valor " + DEN.value() + " ")));
+        check("turnout: Renown to both kingdoms " + s.paid, s.paid.contains("renown " + s.w.ashfall + " 35 assault_turnout")
+                && s.paid.contains("renown " + s.w.brine + " 5 assault_turnout"));
+    }
+
+    /** The attackers took it with the defenders there: they are paid the win on top of the cap Valor. */
+    private static void anAssaultPaysTheTurnoutToTheAttackers() {
+        Stage s = new Stage();
+        s.w.f.knobs.turnoutMemberDays = 0;
+        s.spots(40, 0);
+        s.start();
+        s.pass(Durations.MINUTE);
+        SeasonBook.Standing o = s.first();
+        s.take(o, s.w.ashfall, KRIS);
+        s.leave(o);
+        s.pass(Durations.minutes(70));
+        check("turnout: the horn is blown", s.horn(ZED, o, s.hornAt(o, 2)).done());
+        s.pass(Durations.minutes(10));
+        s.stand(o, s.w.ashfall, KRIS);
+        s.stand(o, s.w.brine, ZED);
+        check("turnout: the attackers cap", s.cap(o, s.w.brine, ZED).refused() == null);
+        s.paid.clear();
+        s.pass(Durations.minutes(s.w.f.knobs.outpostTurnMinutes + 1));
+        eq("turnout: Brinewatch took it", s.w.brine, o.holder);
+        check("turnout: the attackers get cap Valor and 20 " + s.paid, s.paid.contains("valor " + ZED.value() + " 10 outpost_cap")
+                && s.paid.contains("valor " + ZED.value() + " 10 battle_fought") && s.paid.contains("valor " + ZED.value() + " 10 battle_won"));
+        check("turnout: the defenders get 10", s.paid.contains("valor " + KRIS.value() + " 10 battle_fought")
+                && s.paid.stream().noneMatch(p -> p.equals("valor " + KRIS.value() + " 10 battle_won")));
+        check("turnout: Renown, the winners more " + s.paid, s.paid.contains("renown " + s.w.brine + " 30 assault_turnout")
+                && s.paid.contains("renown " + s.w.ashfall + " 5 assault_turnout"));
     }
 
     private static void theAssaultFromHornToCapture() {
