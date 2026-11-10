@@ -64,7 +64,7 @@ import net.minecraft.world.phys.AABB;
  * stored around the world. {@code /foundry purge elytra start|status|stop}.
  *
  * <ul>
- *   <li>Players: a Fairy ({@link ElytraRaces#keepsElytras}, the glide rule's race list) keeps everything. Anyone else
+ *   <li>Players: a Fairy ({@link ElytraRaces#keepsElytras}, the purgeKeepRaces list in elytra.json) keeps everything. Anyone else
  *       loses every elytra in their inventory, armour, offhand, crafting grid, cursor and ender chest, and inside the
  *       shulker boxes and bundles they carry. Online players are done at start; the rest a second after they next join. Each UUID is done once (Bedrock players have their Floodgate UUID).
  *   <li>The world: each chunk is done the first time it is loaded after the start, then marked (a chunk attachment
