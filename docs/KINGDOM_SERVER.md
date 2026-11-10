@@ -580,6 +580,8 @@ separate from the outpost season. Only an operator starts one; there is no sched
 - **Run it.** `/charter admin battle start [minutes]` (default `battleMinutes`, 60). The Chronicle tells the realm and
   every online player sees a red bar with the time left and who leads. `/charter admin battle end` stops it early;
   `/charter admin battle` shows the field and the tally.
+- **The edge** glows like a kingdom border (end rod dots every 2 blocks, within 40 blocks of a player, Bedrock too)
+  while a war hour or a beef war holds the field; `battleBorderIdle` (false) shows it all the time.
 - **Players.** `/battle` takes a kingdom member to their kingdom's camp while a war hour is on. Not within
   `battleCombatSeconds` (10) of a hit from another player, so it is no escape. A death is a normal death: drops stay.
 - **Score.** A kill of another kingdom's member, both on the field, scores one for the killer's kingdom. A kill inside
