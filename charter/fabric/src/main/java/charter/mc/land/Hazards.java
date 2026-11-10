@@ -44,6 +44,7 @@ public final class Hazards {
         for (BlockPos pos : positions) {
             // The mod's objects, and the block under one: a banner or an outpost's flag pops off when its ground goes.
             if (Protection.fixtureAt(level, pos) != null || Protection.fixtureAt(level, pos.above()) != null) continue;
+            if (charter.mc.season.WarTable.covers(level, pos)) continue;
             if (claimsSafe && Protection.claimed(level, pos)) continue;
             if (SpawnRules.sparesFromExplosion(level, pos, owner)) continue;
             if (Protection.guarded(level, pos) && !(owner != null && Protection.mayAct(owner, level, pos))) continue;
@@ -137,6 +138,7 @@ public final class Hazards {
         if (extending && SpawnRules.crossesBorder(level, piston, piston.relative(facing))) return false;
         for (BlockPos pos : touched) {
             if (Protection.fixtureAt(level, pos) != null || Protection.fixtureAt(level, pos.above()) != null) return false;
+            if (charter.mc.season.WarTable.covers(level, pos)) return false;
             if (Protection.crossesIntoGuarded(level, piston, pos)) return false;
         }
         return true;

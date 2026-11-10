@@ -136,6 +136,36 @@ public final class SeasonBook {
         public long reachedAt;
     }
 
+    /**
+     * The War Table at spawn: a block plate mapping the spot pool's area, with a banner per held outpost. Built and
+     * cleared by an operator; it outlives every season. Cell (i, j) shows the world at centre + (i, j) * scale.
+     */
+    public static final class WarTable {
+        public String dimension;
+        /** The block under the plate's middle cell. */
+        public int x;
+        public int y;
+        public int z;
+        /** World blocks per cell. */
+        public int scale;
+        /** Cells each side of the middle: the plate is 2 * half + 1 cells wide. */
+        public int half;
+        /** The world spot the middle cell shows. */
+        public int centreX;
+        public int centreZ;
+        /** What the plate replaced, put back by a clear. */
+        public charter.npc.NpcBook.Snapshot snapshot;
+        /** The banners standing now. */
+        public List<Mark> marks = new ArrayList<>();
+    }
+
+    /** One banner on the War Table: its cell and its dye name. */
+    public record Mark(int i, int j, String dye) {
+    }
+
+    /** Null until an operator sets a War Table. */
+    public WarTable warTable;
+
     public boolean running;
     public int number;
     public long startedAt;
