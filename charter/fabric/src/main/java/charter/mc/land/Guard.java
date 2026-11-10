@@ -69,6 +69,9 @@ public final class Guard {
             // A Guild board opens for everyone too, for the same reason: it stands in the spawn.
             InteractionResult guildBoard = charter.mc.guild.GuildBoards.useBlock((ServerPlayer) player, level, hand, hit);
             if (guildBoard != null) return guildBoard;
+            // So does a Bounty Board, which stands in the spawn as well.
+            InteractionResult bountyBoard = charter.mc.bounty.BountyBoards.useBlock((ServerPlayer) player, level, hand, hit);
+            if (bountyBoard != null) return bountyBoard;
             // A Charter terminal opens the menu for everyone, ahead of every rule below (drifters and the spawn included).
             InteractionResult terminal = charter.mc.terminal.Terminals.useBlock((ServerPlayer) player, level, hand, hit);
             if (terminal != null) return terminal;

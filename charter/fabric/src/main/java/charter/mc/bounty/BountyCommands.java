@@ -63,6 +63,11 @@ public final class BountyCommands {
                             .then(Commands.literal("bounty")
                                     .requires(charter.mc.CharterPerms::admin)
                                     .then(Commands.literal("list").executes(BountyCommands::ledger))
+                                    .then(Commands.literal("board")
+                                            .then(Commands.literal("give").executes(BountyCommands::boardGive))
+                                            .then(Commands.literal("add").executes(BountyCommands::boardAdd))
+                                            .then(Commands.literal("remove").executes(BountyCommands::boardRemove))
+                                            .then(Commands.literal("list").executes(BountyCommands::boardList)))
                                     .then(Commands.literal("cancel")
                                             .then(Commands.argument("player", StringArgumentType.word()).suggests(BountyCommands::wanted)
                                                     .executes(BountyCommands::cancel))))));
@@ -178,6 +183,54 @@ public final class BountyCommands {
         if (outcome instanceof Outcome.Refused(var reason)) return fail(ctx, Chat.reason(reason));
         ctx.getSource().sendSuccess(() -> Chat.good(Text.get("bounty.ledger.cancelled", "player", who.name())), true);
         return 1;
+    }
+
+    // ---- the board ----
+
+    private static int boardGive(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        BookMod.giveOrDrop(player, BountyBoards.item());
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("bounty.board.given")), true);
+        return 1;
+    }
+
+    private static net.minecraft.core.BlockPos lookedAt(ServerPlayer player) {
+        var hit = player.pick(6.0, 0.0F, false);
+        return hit instanceof net.minecraft.world.phys.BlockHitResult block && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                ? block.getBlockPos() : null;
+    }
+
+    private static int boardAdd(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        var pos = lookedAt(player);
+        if (pos == null || !player.level().getBlockState(pos).is(net.minecraft.world.level.block.Blocks.LECTERN)) {
+            return fail(ctx, Text.get("bounty.board.look_at"));
+        }
+        var spot = charter.mc.terminal.Terminals.spot(player.level(), pos);
+        if (!BountyBoards.add(spot)) return fail(ctx, Text.get("bounty.board.taken"));
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("bounty.board.placed", "x", spot.x(), "y", spot.y(), "z", spot.z())), true);
+        return 1;
+    }
+
+    private static int boardRemove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        var pos = lookedAt(player);
+        if (pos == null || !BountyBoards.remove(charter.mc.terminal.Terminals.spot(player.level(), pos))) {
+            return fail(ctx, Text.get("bounty.board.none_here"));
+        }
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("bounty.board.removed")), true);
+        return 1;
+    }
+
+    private static int boardList(CommandContext<CommandSourceStack> ctx) {
+        var all = BountyBoards.book().all();
+        ctx.getSource().sendSuccess(() -> Chat.header(Text.get("bounty.board.list_head", "count", all.size())), false);
+        for (var t : all) {
+            var s = t.spot();
+            ctx.getSource().sendSuccess(() -> Chat.line(Text.get("bounty.board.list_line", "x", s.x(), "y", s.y(), "z", s.z(),
+                    "dimension", s.dimension())), false);
+        }
+        return all.size();
     }
 
     private static int fail(CommandContext<CommandSourceStack> ctx, String text) {

@@ -76,6 +76,7 @@ public final class BountyBoard {
             if (ticks % COMPASS_EVERY_TICKS == 0) compasses(server);
         });
         BountyCommands.register();
+        BountyBoards.register();
     }
 
     // ---- the kill ----
