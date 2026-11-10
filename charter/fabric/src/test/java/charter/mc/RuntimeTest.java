@@ -98,7 +98,7 @@ final class RuntimeTest {
 
     static void aVoteRunsAndSurvivesARestart() throws Exception {
         Path dir = Files.createTempDirectory("charter-runtime");
-        Knobs knobs = new Knobs();
+        Knobs knobs = FullState.openKnobs();
         Clock.Manual clock = new Clock.Manual(1_800_000_000_000L);
         FakeMessenger messenger = new FakeMessenger();
         PlayerId alice = FullState.player(1), bob = FullState.player(2);
@@ -162,7 +162,7 @@ final class RuntimeTest {
         FakeMessenger messenger = new FakeMessenger();
         PlayerId lord = FullState.player(1), guest = FullState.player(2), away = FullState.player(3);
         messenger.online.add(guest);
-        CharterRuntime rt = open(dir, new Knobs(), clock, messenger);
+        CharterRuntime rt = open(dir, FullState.openKnobs(), clock, messenger);
         rt.state.touch(lord, "Lord", clock.now());
         rt.state.touch(guest, "Gil", clock.now());
         rt.state.touch(away, "Ava", clock.now());
@@ -199,7 +199,7 @@ final class RuntimeTest {
         messenger.online.add(bob);
 
         List<String> logged = new ArrayList<>();
-        CharterRuntime rt = CharterRuntime.open(dir, new Knobs(), clock, messenger, logged::add, s -> { });
+        CharterRuntime rt = CharterRuntime.open(dir, FullState.openKnobs(), clock, messenger, logged::add, s -> { });
         rt.state.touch(lord, "Lord", clock.now());
         rt.state.touch(bob, "Bob", clock.now());
         rt.state.touch(carol, "Carol", clock.now());

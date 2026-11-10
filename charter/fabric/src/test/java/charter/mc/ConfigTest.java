@@ -123,26 +123,26 @@ final class ConfigTest {
     static void oneBadValueCostsOnlyThatKnob() throws Exception {
         Path dir = Files.createTempDirectory("charter-config");
         Path file = dir.resolve(CharterConfig.FILE_NAME);
-        String mixed = "{ \"timeScale\": 0, \"granaryMaxChests\": \"lots\", \"devTools\": false, \"keepClaims\": false,"
-                + " \"playerFounding\": false, \"keepRadiusChunks\": 4 }";
+        String mixed = "{ \"timeScale\": 0, \"granaryMaxChests\": \"lots\", \"devTools\": true, \"keepClaims\": true,"
+                + " \"playerFounding\": true, \"keepRadiusChunks\": 4 }";
         Files.writeString(file, mixed);
         List<String> warn = new ArrayList<>();
         Knobs knobs = CharterConfig.readOrCreate(dir, s -> { }, warn::add);
         check("config: a knob below its floor falls back to its own default", knobs.timeScale == 1.0);
         check("config: a knob of the wrong type falls back to its own default", knobs.granaryMaxChests == 8);
         check("config: every good value in the same file is still used",
-                !knobs.devTools && !knobs.keepClaims && !knobs.playerFounding && knobs.keepRadiusChunks == 4);
+                knobs.devTools && knobs.keepClaims && knobs.playerFounding && knobs.keepRadiusChunks == 4);
         check("config: each fallen back knob is named in the log",
                 warn.stream().anyMatch(s -> s.contains("timeScale")) && warn.stream().anyMatch(s -> s.contains("granaryMaxChests")));
         check("config: the fallen back knobs leave a usable set", knobs.problems().isEmpty());
         check("config: a file with one bad value is not overwritten", Files.readString(file).equals(mixed));
 
         // A rule over two knobs, broken by the second one it names, still costs only those knobs.
-        String pair = "{ \"confinementMaxHours\": 0, \"devTools\": false, \"devtools\": true }";
+        String pair = "{ \"confinementMaxHours\": 0, \"devTools\": true, \"devtools\": false }";
         Files.writeString(file, pair);
         List<String> warned = new ArrayList<>();
         Knobs paired = CharterConfig.readOrCreate(dir, s -> { }, warned::add);
-        check("config: a two knob rule broken by its second knob keeps every other value", !paired.devTools && paired.problems().isEmpty());
+        check("config: a two knob rule broken by its second knob keeps every other value", paired.devTools && paired.problems().isEmpty());
         check("config: a two knob rule names the knob that was wrong", warned.stream().anyMatch(s -> s.contains("confinementMaxHours")));
         check("config: a key that names no knob is reported", warned.stream().anyMatch(s -> s.contains("devtools") && s.contains("not a knob")));
     }

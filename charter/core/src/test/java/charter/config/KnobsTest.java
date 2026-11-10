@@ -21,6 +21,12 @@ public final class KnobsTest {
         eq("knobs: ten nourishment an hour per mouth", 10.0, k.drainPerMouthPerHour);
         eq("knobs: confinement is capped at a day", 24, k.confinementMaxHours);
         eq("knobs: the bond is off by default", false, k.labourTerms);
+        // Owner, 2026-11-09: a server with a missing or broken file must not open dev tools, founding or keep claims.
+        eq("knobs: dev tools are off by default", false, k.devTools);
+        eq("knobs: player founding is off by default", false, k.playerFounding);
+        eq("knobs: keep claims are off by default", false, k.keepClaims);
+        Knobs t = Knobs.test();
+        check("knobs: the test profile turns dev tools, founding and keep claims on", t.devTools && t.playerFounding && t.keepClaims);
     }
 
     static void unusableValuesAreNamed() {

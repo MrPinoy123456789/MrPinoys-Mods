@@ -51,6 +51,10 @@ public final class Fixture {
 
     private static Knobs testKnobs() {
         Knobs k = new Knobs();
+        // The rules tests were written with founding and keep claims open; the shipped defaults have them off.
+        k.playerFounding = true;
+        k.devTools = true;
+        k.keepClaims = true;
         k.keepPriceMarks = 64;
         k.outpostDepositMarks = 8;
         k.outpostDepositStepMarks = 4;

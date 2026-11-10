@@ -135,7 +135,7 @@ final class DiscordTest {
 
     /** A Lordship with its Lord and one plain member, and two players with no faction. */
     private static final class World {
-        final Knobs knobs = new Knobs();
+        final Knobs knobs = FullState.openKnobs();
         final CharterState state = new CharterState();
         final Clock.Manual clock = new Clock.Manual(1_800_000_000_000L);
         final ActionEngine engine = new ActionEngine(state, knobs, clock);

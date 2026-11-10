@@ -54,8 +54,17 @@ final class FullState {
     static final String OW = "minecraft:overworld";
 
     final Clock.Manual clock = new Clock.Manual(1_800_000_000_000L);
-    final Knobs knobs = new Knobs();
+    final Knobs knobs = openKnobs();
     final CharterState state;
+
+    /** Founding and keep claims open, as the store tests were written; the shipped defaults have them off. */
+    static Knobs openKnobs() {
+        Knobs k = new Knobs();
+        k.playerFounding = true;
+        k.devTools = true;
+        k.keepClaims = true;
+        return k;
+    }
     final ActionEngine engine;
 
     final PlayerId alice = player(1), bob = player(2), cara = player(3), dan = player(4), eve = player(5);
