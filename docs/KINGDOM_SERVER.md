@@ -566,7 +566,7 @@ the Foundry content and the Bedrock pack ship together.
   mace too.
 - **Knobs:** `crownMaceEnabled` (false), `crownMaceItem` (`kingdoms:crown_mace`), `crownMaceRetiredItem`
   (`kingdoms:crown_mace_retired`). With the Foundry item missing, the mace stays owed and the log says so once.
-- **Not built yet:** the Stash and Take buttons in the book (War, The season), after `feature/charter-book-gaps` merges.
+- **In the book:** War, The season shows the holder "Put the Crown Mace away" or "Take out the Crown Mace" (built on `feature/book-war-buttons`).
 
 ### The war hour (2026-11-09)
 
@@ -593,7 +593,7 @@ separate from the outpost season. Only an operator starts one; there is no sched
 Bounties are off until `bountyEnabled` is true (`docs/2026-11-08-bounty-system.md` has the rules). Built on
 `feature/bounty-board-menu`: an operator gets a board with `/charter admin bounty board give` and places it at spawn;
 only operators place or break one (`board add`, `remove` and `list` for a lectern already standing). Right-clicking it
-opens Wanted, a dialog on Java and a form on Bedrock:
+opens Wanted, a dialog on Java and a form on Bedrock. While bounties are on, the book's War page has a Bounty Board button that opens the same Wanted from anywhere (built on `feature/book-war-buttons`):
 
 - every open bounty with its amount, survival time and days left; its page has "Compass (I'll be back)", a Hunter's
   Compass exactly as `/bounty track` gives;

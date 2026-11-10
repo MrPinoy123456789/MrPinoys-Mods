@@ -4,6 +4,7 @@ import charter.id.PlayerId;
 import charter.mc.CharterServer;
 import charter.mc.Text;
 import charter.season.SeasonBook;
+import charter.season.crown.CrownMaces;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -14,7 +15,8 @@ import java.util.function.BiConsumer;
 /**
  * The outpost season, from War: the table and your kingdom's outposts ({@code /charter season}), the horn alerts
  * switch ({@code /charter season alerts on|off}) and quiet hours as presets ({@code /charter season quiet}), since
- * typing two hours is the hard part on Bedrock. Every press runs the typed command, so the book and chat agree.
+ * typing two hours is the hard part on Bedrock. The Crown Mace's holder also gets Stash or Take
+ * ({@code /charter crownmace stash|take}). Every press runs the typed command, so the book and chat agree.
  */
 public final class SeasonPages {
 
@@ -44,8 +46,22 @@ public final class SeasonPages {
         buttons.add(BookDialogs.act(player, Text.get(on ? "book.season.alerts_off_button" : "book.season.alerts_on_button"), null,
                 p -> again(p, "charter season alerts " + (on ? "off" : "on"), parent)).icon(BookIcons.NEEDS));
         buttons.add(BookDialogs.act(player, Text.get("book.season.quiet_button"), null, p -> quiet(p, parent)).icon(BookIcons.WORDS));
+        SeasonBook.CrownMace mace = mace(player);
+        if (mace != null) {
+            String command = mace.stashed ? "charter crownmace take" : "charter crownmace stash";
+            buttons.add(BookDialogs.act(player, Text.get(mace.stashed ? "book.season.mace_take" : "book.season.mace_stash"), null,
+                    p -> again(p, command, parent)).icon(BookIcons.WAR));
+        }
         BookDialogs.show(player, BookDialogs.list(Text.get("book.season.title"), BookDialogs.withNotice(notice, body), buttons,
                 BookDialogs.back(player, p -> parent.accept(p, null))));
+    }
+
+    /** The live Crown Mace when this player holds it (stashed or not) and the mace is on; else null. */
+    static SeasonBook.CrownMace mace(ServerPlayer player) {
+        var rt = CharterServer.runtime();
+        if (!rt.knobs.crownMaceEnabled) return null;
+        PlayerId me = new PlayerId(player.getUUID());
+        return CrownMaces.live(rt.state).filter(m -> me.equals(m.holder)).orElse(null);
     }
 
     private static void again(ServerPlayer player, String command, BiConsumer<ServerPlayer, String> parent) {
