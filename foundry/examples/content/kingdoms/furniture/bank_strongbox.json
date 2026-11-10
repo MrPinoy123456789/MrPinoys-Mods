@@ -7,7 +7,7 @@
   },
   "bedrock_block": "minecraft:vault",
   "station": {
-    "on_place": "chartercurrency bank add %x% %y% %z% %player%",
+    "on_place": "chartercurrency bank add %x% %y% %z% %uuid%",
     "on_break": "chartercurrency bank remove %x% %y% %z%",
     "place_permission": "*",
     "swap_from": "minecraft:vault",

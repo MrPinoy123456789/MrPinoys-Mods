@@ -174,7 +174,8 @@ public final class Stations {
                 "x", Integer.toString(pos.getX()), "y", Integer.toString(pos.getY()), "z", Integer.toString(pos.getZ()),
                 "dim", level.dimension().identifier().toString(),
                 "facing", facing == null ? "north" : facing.getSerializedName(),
-                "player", player == null ? "" : player.getGameProfile().name()));
+                "player", player == null ? "" : player.getGameProfile().name(),
+                "uuid", player == null ? "" : player.getUUID().toString()));
         int[] result = {0, 0};   // ran, value (0 on a failure)
         CommandSourceStack source = level.getServer().createCommandSourceStack()
                 .withLevel(level)
