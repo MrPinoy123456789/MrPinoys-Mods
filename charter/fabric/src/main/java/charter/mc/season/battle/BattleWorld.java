@@ -157,6 +157,8 @@ public final class BattleWorld {
             int x = (int) Math.floor(field.x + dx / d * r);
             int z = (int) Math.floor(field.z + dz / d * r);
             ServerLevel level = (ServerLevel) p.level();
+            // Load the chunk first: an unloaded one reads as empty, the wrong height, and the move may not land.
+            level.getChunk(x >> 4, z >> 4);
             int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             if (p.isPassenger()) p.stopRiding();
             p.teleportTo(level, x + 0.5, y, z + 0.5, java.util.Set.of(), p.getYRot(), p.getXRot(), false);
