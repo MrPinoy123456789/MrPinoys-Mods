@@ -388,7 +388,9 @@ public final class MemberPages {
             }
         }
         buttons.add(go(player, Text.get("book.button.war"), p -> WarPages.page(p, null, MemberPages::faction)).icon(BookIcons.WAR));
-        buttons.add(go(player, Text.get("book.button.chronicle"), MemberPages::chronicle).icon(BookIcons.CHRONICLE));
+        buttons.add(go(player, Text.get("book.button.chronicle"), p -> ChroniclePages.page(p, MemberPages::faction)).icon(BookIcons.CHRONICLE));
+        BookButton renown = RenownPages.button(player, MemberPages::faction);
+        if (renown != null) buttons.add(renown);
         BookDialogs.show(player, BookDialogs.list(v.orgName(), lines(notice, body), buttons,
                 BookDialogs.back(player, p -> {
                     // Back goes where the button was: Home, or More when Home had no room for it.

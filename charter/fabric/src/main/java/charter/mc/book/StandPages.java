@@ -58,6 +58,8 @@ public final class StandPages {
         List<BookButton> buttons = new ArrayList<>();
         if (mayCut) buttons.add(BookDialogs.act(player, Text.get("book.stand.see_may"), null, p -> MemberPages.rights(p, null)));
         if (decidesCut) buttons.add(BookDialogs.act(player, Text.get("book.stand.see_decides"), null, p -> MemberPages.freedoms(p, null)));
+        BookButton money = MoneyPages.button(player, StandPages::page);
+        if (money != null) buttons.add(money);
         BookDialogs.show(player, BookDialogs.list(Text.get("book.stand.title"), BookDialogs.withNotice(notice, body), buttons,
                 BookDialogs.back(player, p -> {
                     // Back goes where the button was: Home, or More when Home had no room for it.
