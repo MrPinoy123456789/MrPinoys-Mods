@@ -275,6 +275,13 @@ public final class CombatLog {
         }
         if (body.experience > 0) ExperienceOrb.award(level, at, body.experience);
         Player killer = FriendlyFire.playerBehind(source.getEntity());
+        // The bounty is paid now, by id, so a hunter who logs off before the logger comes back still gets it. The login
+        // death cannot pay it twice: the claim closes the bounty.
+        if (killer != null && CharterServer.running()) {
+            var rt = CharterServer.runtime();
+            rt.engine.recordSystem(charter.bounty.Bounties.kill(rt.state, rt.knobs, rt.clock.now(),
+                    new charter.id.PlayerId(killer.getUUID()), new charter.id.PlayerId(body.player)));
+        }
         debts.put(body.player.toString(), new Debt(!body.keeps, killer == null ? null : killer.getUUID().toString()));
         save(level.getServer());
         tellNear(level, at, Text.get("combat.body_killed", "player", body.name));
