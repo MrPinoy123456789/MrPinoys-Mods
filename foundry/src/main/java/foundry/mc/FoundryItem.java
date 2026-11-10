@@ -26,9 +26,12 @@ final class FoundryItem extends SimplePolymerItem {
 
     private final String contentId;
     private final foundry.core.Ident ident;
+    /** Built on a vanilla mace, so a blow from a fall can smash (ElytraSmash judges it as it judges the mace). */
+    private final boolean maceBase;
 
     FoundryItem(Item.Properties properties, Item base, Identifier clientModel, foundry.core.Ident ident) {
         super(properties, base);
+        this.maceBase = base == net.minecraft.world.item.Items.MACE;
         this.clientModel = clientModel;
         this.ident = ident;
         this.contentId = ident.toString();
@@ -38,6 +41,11 @@ final class FoundryItem extends SimplePolymerItem {
     private List<MechanicDef> mechanics() {
         var def = FoundryMod.loaded().items().get(ident);
         return def == null ? List.of() : def.mechanics();
+    }
+
+    /** True when this item's base is a vanilla mace. */
+    boolean maceBase() {
+        return maceBase;
     }
 
     /** The content id this item was registered for. */

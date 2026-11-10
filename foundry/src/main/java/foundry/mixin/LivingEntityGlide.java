@@ -36,6 +36,19 @@ abstract class LivingEntityGlide {
         }
     }
 
+    /**
+     * Elytras fly for the Fairies only (ElytraRaces): for any other player, a glide that vanilla would allow is refused
+     * here, which stops it through vanilla's own path, at the start or mid-air.
+     */
+    @Inject(method = "canGlide", at = @At("RETURN"), cancellable = true)
+    private void foundry$elytraForSomeRaces(CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() && (Object) this instanceof net.minecraft.server.level.ServerPlayer player
+                && !foundry.mc.ElytraRaces.mayGlide(player)) {
+            foundry.mc.ElytraRaces.refused(player);
+            cir.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "updateFallFlying", at = @At("HEAD"), cancellable = true)
     private void foundry$raceGlideTick(CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;

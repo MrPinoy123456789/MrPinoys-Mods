@@ -255,6 +255,37 @@ land rules and friendly fire judge it; area effects skip villagers and tamed pet
   `launch_bolt` speed up to 10. Runtime: `foundry.mc.Tidewater` (momentum, only for players holding a crash item) and
   `foundry.mc.ArmsRuntime` (flags, marks, wards, steals, the shockwave). A spear base item is a real spear.
 
+## Elytras fly for the Fairies only (2026-11-09)
+
+Owner: "just deactivate elytras for now", then "it should only work for fairies", and "everyone can loot the elytra,
+they just don't work". Every race may loot, carry, wear, trade and store an elytra; loot, drops, trades and crafting are
+unchanged. Only the glide is refused for anyone but a Fairy (`race:everdelle`), with "Only Fairies can fly these." on
+the action bar (at most every 3 s, never in chat). Race wings are not elytras and keep their own rules.
+
+The refusal goes through vanilla's own glide check (`LivingEntityGlide`, `foundry.mc.ElytraRaces`): a start is turned
+down with vanilla's stop, which sends the client the glide flag on and off, so a Java client, and a Bedrock one through
+Geyser, drops the glide rather than looping. A glide already under way (the race changed, or another race put one on in
+the air) stops at the next glide tick, and the player gets a short Slow Falling, renewed until they land, so the stop
+never kills them. Not yet checked on a real Bedrock device.
+
+Knob: `config/foundry/elytra.json` (written with the defaults on first use):
+`{"elytraRaces": ["everdelle"], "message": "Only Fairies can fly these."}`. Race ids are the part after `race:`.
+`[]` refuses everyone, `["*"]` lets everyone fly. The file is read again within 5 seconds of a change, with no restart.
+
+## Elytra height is no mace smash (2026-11-09)
+
+The exploit: glide high on an elytra, swap it for a chestplate in the air and dive for a mace smash. Now, once a player
+has glided on an elytra (any glider that is not a race's own wings, which have their own rule), nothing of that time in
+the air counts toward a smash until they touch the ground, water or a ladder again, or mount something. The blow is a
+plain mace blow: no smash bonus, no Density, no Wind Burst bounce and no critical hit from the fall. The fall itself is
+given back after the blow, so the landing hurts as much as it would have. After landing, a jump, a fall from a ledge or
+a wind charge smashes as before.
+
+Only blows that can smash are judged: the vanilla mace and any Foundry item on a mace base. A sword's critical hit keeps
+its fall. The Tidebreaker (swimming momentum) and the Quake Maul (the Slam) never read the fall, so they are unchanged.
+A Wind Burst bounce never touches the ground, so it cannot clear the mark. Riptide is not a glide and is untouched. All
+server side (`foundry.mc.ElytraSmash`, the `PlayerMaceDive` mixin), so Bedrock through Geyser is judged the same.
+
 ## Incendium items, the originals with their powers back (2026-11-08)
 
 The owner chose on 2026-11-08 that Incendium's items stay exactly as Incendium makes them. Incendium's clocks are off on

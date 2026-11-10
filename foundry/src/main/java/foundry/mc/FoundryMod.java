@@ -201,6 +201,8 @@ public final class FoundryMod implements ModInitializer {
             RecipeUnlocks.tick(server);
             RaceTraitsRuntime.tick(server);
             FairyFlight.tick(server);
+            ElytraSmash.tick(server);
+            ElytraRaces.tick(server);
             Tidewater.tick(server);
             ArmsRuntime.tick(server);
             Hints.tick(server);
@@ -239,6 +241,8 @@ public final class FoundryMod implements ModInitializer {
             WallScrabble.clear();
             RaceTraitsRuntime.clear();
             FairyFlight.clear();
+            ElytraSmash.clear();
+            ElytraRaces.clear();
             Tidewater.clear();
             ArmsRuntime.clear();
             Hints.clear();
