@@ -16,8 +16,9 @@ import java.util.Map;
  * <p>{@code swapFrom} is the vanilla block an existing station of this kind stands on (a lectern terminal, a vault
  * Bank): {@code /foundry station swap} turns that block into this one in place and back, keeping the owner's
  * registration, since the spot does not move. {@code swapCheck} runs first and refuses the swap unless its result is
- * {@code swapCheckExpect} (any result above zero when that is 0); Charter answers 1 for an operator's terminal and 2
- * for a keep terminal, which stays a lectern for now. {@code onSwap} runs after each swap, for an owner that remembers
+ * {@code swapCheckExpect} (any result above zero when that is {@link #ANY_POSITIVE}); Charter's terminal kind answers
+ * 0 for no terminal, 1 for an operator's terminal and 2 for a keep terminal, which stays a lectern for now, so the desk
+ * expects 1 and the Guild board 0. {@code onSwap} runs after each swap, for an owner that remembers
  * the block (Currency's rebind). Empty when unused.
  */
 public record Station(String onPlace, String onBreak, String onUse, String placePermission, String swapFrom,
@@ -25,12 +26,15 @@ public record Station(String onPlace, String onBreak, String onUse, String place
 
     /** A station with no swap. */
     public Station(String onPlace, String onBreak, String onUse, String placePermission) {
-        this(onPlace, onBreak, onUse, placePermission, "", "", 0, "");
+        this(onPlace, onBreak, onUse, placePermission, "", "", ANY_POSITIVE, "");
     }
+
+    /** A swap_check_expect meaning any result above zero (the JSON names no value). */
+    public static final int ANY_POSITIVE = Integer.MIN_VALUE;
 
     /** True when a swap_check result lets the swap go ahead. */
     public boolean swapAllowed(int result) {
-        return swapCheckExpect == 0 ? result > 0 : result == swapCheckExpect;
+        return swapCheckExpect == ANY_POSITIVE ? result > 0 : result == swapCheckExpect;
     }
 
     /** True when an existing vanilla station can be swapped into this block. */

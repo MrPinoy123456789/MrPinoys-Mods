@@ -188,7 +188,13 @@ public final class StationGameTest {
                 && helper.getLevel().getBlockState(pos).getValue(HorizontalDirectionalBlock.FACING) == Direction.WEST, "and back");
         helper.getLevel().setBlock(pos, lectern.setValue(net.minecraft.world.level.block.LecternBlock.HAS_BOOK, true), 3);
         helper.assertTrue(foundry.mc.Stations.swap(admin, pos, "kingdoms:charter_desk") != null, "a lectern with a book is refused");
+        // a Guild board swap asks Charter too: a keep terminal's lectern is never a board to swap
+        helper.getLevel().setBlock(pos, lectern, 3);
+        StationStubs.KEEP.add(pos);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, "kingdoms:guild_board") != null, "naming the board does not get round it");
+        StationStubs.KEEP.remove(pos);
         StationStubs.LISTED.remove(pos);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, "kingdoms:guild_board") == null, "a lectern that is no terminal swaps to a board");
         helper.succeed();
     }
 

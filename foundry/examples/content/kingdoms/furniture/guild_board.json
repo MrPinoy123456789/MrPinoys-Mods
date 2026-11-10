@@ -9,7 +9,9 @@
   "station": {
     "on_place": "charter admin guild board add %x% %y% %z%",
     "on_break": "charter admin guild board remove %x% %y% %z%",
-    "swap_from": "minecraft:lectern"
+    "swap_from": "minecraft:lectern",
+    "swap_check": "charter admin terminal kind %x% %y% %z%",
+    "swap_check_expect": 0
   },
   "scale": 1.0,
   "solid": true,
