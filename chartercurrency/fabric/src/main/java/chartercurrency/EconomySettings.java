@@ -42,6 +42,12 @@ public final class EconomySettings {
     /** Ticks to wait after join before sending it, so it lands after the join spam. */
     public int loginDelayTicks = 40;
 
+    /**
+     * Kingdoms whose members never appear on the wealth boards ({@code /baltop}, the {@code /balance} rank, the login
+     * snapshot), by kingdom id or name, any case. For a staff kingdom, say. Empty by default.
+     */
+    public List<String> hideKingdoms = new ArrayList<>();
+
     /** Whether {@code /balance} includes each currency's rank. */
     public boolean showRankOnBalance = true;
 
@@ -180,6 +186,13 @@ public final class EconomySettings {
                         integer(boards, "loginDelayTicks", settings.loginDelayTicks));
                 settings.showRankOnBalance =
                         bool(boards, "showRankOnBalance", settings.showRankOnBalance);
+                JsonArray hide = boards.getAsJsonArray("hideKingdoms");
+                if (hide != null) {
+                    for (JsonElement e : hide) {
+                        String k = e.getAsString().trim();
+                        if (!k.isEmpty()) settings.hideKingdoms.add(k);
+                    }
+                }
             }
             JsonObject logging = root.getAsJsonObject("logging");
             if (logging != null) {
@@ -277,6 +290,9 @@ public final class EconomySettings {
         boards.addProperty("loginTopCount", loginTopCount);
         boards.addProperty("loginDelayTicks", loginDelayTicks);
         boards.addProperty("showRankOnBalance", showRankOnBalance);
+        JsonArray hideList = new JsonArray();
+        for (String k : hideKingdoms) hideList.add(k);
+        boards.add("hideKingdoms", hideList);
 
         JsonObject logging = new JsonObject();
         logging.addProperty("transactionFile", transactionLogFile);
