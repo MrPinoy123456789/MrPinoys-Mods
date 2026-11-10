@@ -40,6 +40,7 @@ final class AdminWorldPages {
         out.add(go(player, Text.get("admin.guild.button"), null, p -> guild(p, null)));
         out.add(go(player, Text.get("admin.markers.button"), null, p -> markers(p, null)));
         out.add(go(player, Text.get("admin.fixtures.button"), null, p -> fixtures(p, null)));
+        out.addAll(AdminCurrencyPages.worldButtons(player));
         return out;
     }
 
@@ -54,13 +55,14 @@ final class AdminWorldPages {
                 BookDialogs.back(player, p -> then.open(p, null))));
     }
 
-    /** The buttons Server tools gains: a map waypoint, and nothing else yet. */
+    /** The buttons Server tools gains: a map waypoint, and Charter Currency's tools when it is here. */
     static List<BookButton> toolsButtons(ServerPlayer player) {
         Page tools = AdminPages::tools;
         List<BookButton> out = new ArrayList<>();
         if (BookCommands.has(player.level().getServer(), "charter admin waypoint")) {
             out.add(go(player, Text.get("admin.waypoint.button"), null, AdminWorldPages::waypointForm));
         }
+        out.addAll(AdminCurrencyPages.toolsButtons(player));
         return out;
     }
 

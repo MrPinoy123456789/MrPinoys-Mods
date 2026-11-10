@@ -67,6 +67,8 @@ import java.util.UUID;
 final class BankStation {
 
     static final String MARKER = "bank";
+    /** The amounts the Bank menu banks and takes out in one press, in the largest coin. */
+    static final int[] BANK_PRESETS = {1, 8, 64};
 
     private static final ResourceKey<LootTable> NO_LOOT = ResourceKey.create(Registries.LOOT_TABLE,
             Identifier.fromNamespaceAndPath(CharterCurrencyMod.MOD_ID, "bank/no_loot"));
@@ -320,15 +322,28 @@ final class BankStation {
                         dim("The shop spends what is in the bank."),
                         dim("Show me the money!")))
                 .build());
-        gui.setSlot(2, new GuiElementBuilder(Items.HOPPER)
+        gui.setSlot(1, new GuiElementBuilder(Items.HOPPER)
                 .setName(Component.literal("Bank all your coin").withStyle(ChatFormatting.GREEN))
                 .setLore(List.of(dim("Every coin you carry goes in your bank.")))
                 .setCallback((i, t, a, g) -> run(gui, player, "bank all"))
                 .build());
-        int[] amounts = {1, 8, 64};
+        int[] amounts = BANK_PRESETS;
+        // In: bank a set amount, for players who keep some coin in their pockets (and cannot type /bank on Bedrock).
         for (int n = 0; n < amounts.length; n++) {
             int count = amounts[n];
-            gui.setSlot(4 + n, new GuiElementBuilder(CoinStacks.icon(top))
+            gui.setSlot(2 + n, new GuiElementBuilder(CoinStacks.icon(top))
+                    .setCount(count)
+                    .setName(Component.literal("Bank " + top.describe(count)).withStyle(ChatFormatting.GREEN))
+                    .setLore(List.of(dim(carried >= (long) count * top.value()
+                            ? "From your pockets into your bank."
+                            : "You do not carry that much.")))
+                    .setCallback((i, t, a, g) -> run(gui, player, "bank " + count + " " + top.id()))
+                    .build());
+        }
+        // Out: take a set amount.
+        for (int n = 0; n < amounts.length; n++) {
+            int count = amounts[n];
+            gui.setSlot(6 + n, new GuiElementBuilder(CoinStacks.icon(top))
                     .setCount(count)
                     .setName(Component.literal("Take out " + top.describe(count)).withStyle(ChatFormatting.YELLOW))
                     .setLore(List.of(dim(banked >= (long) count * top.value()

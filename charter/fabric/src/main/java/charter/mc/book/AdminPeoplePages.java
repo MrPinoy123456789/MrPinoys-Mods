@@ -54,6 +54,7 @@ final class AdminPeoplePages {
         Organization org = org(id);
         if (org == null || !org.isTopLevel()) return out;
         out.add(go(player, Text.get("admin.guests.button", "n", rt().state.guests.passes(id).size()), null, p -> guests(p, id, null)));
+        out.addAll(AdminCurrencyPages.kingdomButtons(player, id));
         return out;
     }
 
@@ -296,6 +297,7 @@ final class AdminPeoplePages {
             out.add(go(player, Text.get("admin.shield.take"), null, p -> ran(p, "charter admin shield " + uuid + " take", again)));
         }
         out.add(go(player, Text.get("admin.hints.button"), null, p -> hints(p, uuid, null)));
+        out.addAll(AdminCurrencyPages.playerButtons(player, uuid));
         return out;
     }
 
