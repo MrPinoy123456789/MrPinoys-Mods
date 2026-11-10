@@ -64,7 +64,8 @@ public final class JusticeCommands {
     /** The sentence lengths the page offers; core cuts each to its cap and to what is left of the week. */
     private static final long[] HOLDS = {Durations.hours(1), Durations.hours(6), Durations.hours(24)};
     private static final long[] FINES = {64, 512};
-    private static final long EXECUTION_WAIT = Durations.minutes(5);
+    /** The waits a Lord can pick for an execution, each still capped by core (24 hours by default). */
+    private static final long[] EXECUTION_WAITS = {Durations.minutes(5), Durations.hours(1), Durations.hours(6), Durations.hours(24)};
     private static final long EXECUTION_BANISH = Durations.hours(24);
 
     private JusticeCommands() {
@@ -296,15 +297,20 @@ public final class JusticeCommands {
                 judge.sendSystemMessage(row);
             }
         }
-        // Execution: the wait, then banishment, both as capped by core.
-        BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(EXECUTION_WAIT), rt.knobs);
+        // Execution: a wait the Lord picks, then banishment, both as capped by core. A wait core would cut is not offered.
         BasisCaps.Checked banish = BasisCaps.check(Basis.CUSTODY, new Term.Banishment(root, EXECUTION_BANISH), rt.knobs);
-        if (wait.ok() && banish.ok()) {
-            judge.sendSystemMessage(Chat.line(Text.get("justice.row_execute", "wait", Chat.duration(wait.term().durationMillis()),
-                    "banish", Chat.duration(banish.term().durationMillis())) + " ")
-                    .append(Chat.act(judge, Text.get("justice.link_execute"), Text.get("justice.link_execute_hover", "player", name),
-                            p -> run(p, new Execute(me, prisoner, EXECUTION_WAIT, EXECUTION_BANISH),
-                                    Text.get("justice.done_execute", "player", name)))));
+        if (banish.ok()) {
+            MutableComponent row = Chat.line(Text.get("justice.row_execute_pick", "banish", Chat.duration(banish.term().durationMillis())) + " ");
+            int offered = 0;
+            for (long w : EXECUTION_WAITS) {
+                BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(w), rt.knobs);
+                if (!wait.ok() || wait.cut()) continue;
+                offered++;
+                row.append(Chat.act(judge, Chat.duration(w), Text.get("justice.link_execute_hover", "player", name),
+                        p -> run(p, new Execute(me, prisoner, w, EXECUTION_BANISH),
+                                Text.get("justice.done_execute", "player", name)))).append(Component.literal(" "));
+            }
+            if (offered > 0) judge.sendSystemMessage(row);
         }
         // Fines (Marks in code, Sovereigns on screen), charged to the prisoner's kingdom through the payment port when a provider is installed.
         if (!charter.mc.Treasury.available(rt)) return;
