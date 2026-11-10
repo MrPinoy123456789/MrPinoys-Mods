@@ -725,11 +725,6 @@ public final class Knobs {
     /** When wars may be declared: the 12 hours' notice ends before Saturday's window. */
     public String warDeclareFrom = "THU 00:00";
     public String warDeclareTo = "SAT 00:00";
-    /**
-     * With the week on, kingdoms may plant outposts and declare wars while a season runs: Saturday's wars are fought over
-     * planted outposts, never the season's. Set {@code seasonConvertPlanted} false with it.
-     */
-    public boolean weekWarsDuringSeason = true;
     /** Days an operator may start a war hour without forcing it. */
     public String[] battleDays = {"SAT"};
     /** The day of rest: no bounty claims, posts or clocks, no war rewards. Normal PvP stays. */

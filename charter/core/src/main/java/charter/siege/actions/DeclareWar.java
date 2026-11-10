@@ -55,9 +55,8 @@ public record DeclareWar(OrgId org, CoreId outpost, CoreId from) implements Acti
 
     @Override
     public Outcome check(ActionContext ctx) {
-        boolean week = charter.season.WarWeek.on(ctx.knobs);
-        if (ctx.state.season.running && !(week && ctx.knobs.weekWarsDuringSeason)) return Outcome.refuse(charter.season.SeasonReasons.NO_WARS);
-        if (week && !charter.season.WarWeek.declareOpen(ctx.knobs, ctx.now)) return Outcome.refuse(DECLARE_CLOSED);
+        if (ctx.state.season.running) return Outcome.refuse(charter.season.SeasonReasons.NO_WARS);
+        if (charter.season.WarWeek.on(ctx.knobs) && !charter.season.WarWeek.declareOpen(ctx.knobs, ctx.now)) return Outcome.refuse(DECLARE_CLOSED);
         var attacker = ctx.state.org(org);
         if (attacker.isEmpty() || !attacker.get().isTopLevel()) return Outcome.refuse(NOT_A_NATION);
         Core target = ctx.state.core(outpost).orElse(null);

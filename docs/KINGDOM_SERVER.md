@@ -628,10 +628,11 @@ Owner approved 2026-11-10, built on `feature/war-week`. Off until `weekScheduleE
   `finaleRenown` (100, 50, 25) earned Renown, sources `finale_place_1` to `_3`. Valor comes from Pay the Turnout.
 - **Saturday, declared kingdom wars** (`warWindow` SAT 12:00-20:00, Saturday 20:00 to Sunday 04:00 UTC). A war is open
   (capturable, its outpost unprotected) only inside the window once its notice is over. A war still open when the
-  window closes lapses (stake to the defenders, truce as usual); the 48 hours do not apply.
+  window closes lapses (stake to the defenders, truce as usual); the 48 hours do not apply. Today's wars are still
+  outpost wars and a season still forbids them; the owner wants kingdom wars that have nothing to do with outposts
+  (2026-11-10), proposed separately and not built. This timing carries over to them.
 - **Declarations** from `warDeclareFrom` THU 00:00 to `warDeclareTo` SAT 00:00, so the 12 hours' notice ends by Saturday
-  12:00. With `weekWarsDuringSeason` (true), kingdoms may plant outposts and declare during a season; set
-  `seasonConvertPlanted` false with it so a season's start keeps them. Season outposts are never a war's target.
+  12:00.
 - **The war hour** runs only on `battleDays` (SAT); `/charter admin battle start force [minutes]` runs one any day.
   Suggested start 17:00 Pacific.
 - **Sunday, the rest** (`restDay` SUN): no bounty claims or posts, and the bounty clocks (survival and the 7 day window)

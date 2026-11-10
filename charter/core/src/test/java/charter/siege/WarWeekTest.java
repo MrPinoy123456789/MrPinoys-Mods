@@ -242,16 +242,14 @@ public final class WarWeekTest {
     }
 
     private static void declaringFollowsTheWeekAndTheSeason() {
-        Pair p = new Pair(true);
-        p.to("THU 01:00");
-        check("week: with the week on, a season lets kingdoms plant (done above) and declare", p.declare().done());
-        Pair q = new Pair(true);
+        Pair q = new Pair(false);
         q.to("SAT 00:30");
         eq("week: Saturday is too late to declare", DeclareWar.DECLARE_CLOSED.key(), q.declare().reasonKey());
-        q.w.f.knobs.weekWarsDuringSeason = false;
-        eq("week: without weekWarsDuringSeason the season still forbids wars", SeasonReasons.NO_WARS.key(), q.declare().reasonKey());
-        q.w.f.knobs.weekScheduleEnabled = false;
-        eq("week: off, the season forbids wars as before", SeasonReasons.NO_WARS.key(), q.declare().reasonKey());
+        q.w.f.state.season.running = true;
+        q.w.f.state.season.endsAt = Long.MAX_VALUE / 4;
+        q.w.f.state.season.nextCountAt = Long.MAX_VALUE / 4;
+        q.to("THU 01:00");
+        eq("week: a season still forbids outpost wars", SeasonReasons.NO_WARS.key(), q.declare().reasonKey());
     }
 
     private static void sundayRestsTheBountiesAndTheRewards() {
