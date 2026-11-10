@@ -21,18 +21,36 @@ import net.minecraft.network.chat.Component;
  * commands without Charter, Charter Currency or Fortune:
  * charter admin terminal add|remove x y z, charter admin guild board add|remove x y z,
  * fortune admin machine add|remove x y z, chartercurrency bank add x y z player | remove x y z, and
- * chartercurrency mint bind|unbind x y z. Each records what it was asked as "label add|remove x, y, z"; add
- * refuses a spot that is already listed, as the real ones do.
+ * chartercurrency mint bind|unbind x y z, the rebind x y z of both (which keeps a listed spot and refuses any other),
+ * and charter bounty open player. Each records what it was asked as "label add|remove x, y, z" ("bounty open name");
+ * add refuses a spot that is already listed, as the real ones do.
  */
 public final class StationStubs implements ModInitializer {
     static final Set<BlockPos> LISTED = ConcurrentHashMap.newKeySet();
     static final List<String> CALLS = new CopyOnWriteArrayList<>();
+    /** Listed spots that are keep terminals: terminal kind answers 2 for them, 1 for another listed spot, 0 else. */
+    static final Set<BlockPos> KEEP = ConcurrentHashMap.newKeySet();
 
     @Override
     public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> {
+            dispatcher.register(Commands.literal("charter").then(Commands.literal("bounty").then(Commands.literal("open")
+                    .then(Commands.argument("player", StringArgumentType.word()).executes(ctx -> {
+                        CALLS.add("bounty open " + StringArgumentType.getString(ctx, "player"));
+                        return 1;
+                    })))));
+            dispatcher.register(Commands.literal("chartercurrency")
+                    .then(Commands.literal("bank").then(Commands.literal("rebind").then(rebind("currency bank rebind"))))
+                    .then(Commands.literal("mint").then(Commands.literal("rebind").then(rebind("currency mint rebind")))));
             dispatcher.register(Commands.literal("charter").then(Commands.literal("admin")
-                    .then(pair(Commands.literal("terminal"), "charter terminal", "add", "remove", false))
+                    .then(pair(Commands.literal("terminal"), "charter terminal", "add", "remove", false)
+                            .then(Commands.literal("kind").then(Commands.argument("x", IntegerArgumentType.integer())
+                                    .then(Commands.argument("y", IntegerArgumentType.integer())
+                                    .then(Commands.argument("z", IntegerArgumentType.integer()).executes(ctx -> {
+                                        BlockPos pos = new BlockPos(IntegerArgumentType.getInteger(ctx, "x"),
+                                                IntegerArgumentType.getInteger(ctx, "y"), IntegerArgumentType.getInteger(ctx, "z"));
+                                        return KEEP.contains(pos) ? 2 : LISTED.contains(pos) ? 1 : 0;
+                                    }))))))
                     .then(Commands.literal("guild").then(pair(Commands.literal("board"), "charter guild board", "add", "remove", false)))));
             dispatcher.register(Commands.literal("fortune").then(Commands.literal("admin")
                     .then(pair(Commands.literal("machine"), "fortune machine", "add", "remove", false))));
@@ -49,6 +67,17 @@ public final class StationStubs implements ModInitializer {
                 ? xyz(Commands.argument("player", StringArgumentType.word()).executes(ctx -> run(ctx, label + " add", true)))
                 : xyzRun(label + " add", true);
         return node.then(Commands.literal(add).then(adding)).then(Commands.literal(remove).then(xyzRun(label + " remove", false)));
+    }
+
+    /** rebind x y z: keeps a listed spot (1), refuses one that is not listed (0). */
+    private static ArgumentBuilder<CommandSourceStack, ?> rebind(String name) {
+        return Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
+                .then(Commands.argument("z", IntegerArgumentType.integer()).executes(ctx -> {
+                    BlockPos pos = new BlockPos(IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "y"),
+                            IntegerArgumentType.getInteger(ctx, "z"));
+                    CALLS.add(name + " " + pos.toShortString());
+                    return LISTED.contains(pos) ? 1 : 0;
+                })));
     }
 
     private static ArgumentBuilder<CommandSourceStack, ?> xyzRun(String name, boolean add) {

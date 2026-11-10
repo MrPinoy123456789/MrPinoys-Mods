@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -58,6 +59,69 @@ public final class Stations {
         });
     }
 
+    /**
+     * Turns the vanilla station at {@code pos} (a lectern terminal, a vault Bank) into its station block, facing the same
+     * way, and keeps the owner's registration (the spot does not move; on_swap tells an owner that remembers the block).
+     * {@code id} picks the station when more than one swaps from that block (a lectern: the desk or the Guild board).
+     * Returns null when swapped, or the reason it was not.
+     */
+    public static String swap(ServerPlayer player, BlockPos pos, String id) {
+        ServerLevel level = player.level();
+        BlockState old = level.getBlockState(pos);
+        String from = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(old.getBlock()).toString();
+        java.util.List<FurnitureBlock> fits = new java.util.ArrayList<>();
+        for (FurnitureBlock b : Furniture.all().values()) {
+            var st = b.definition().station();
+            if (st == null || !st.swapFrom().equals(from)) continue;
+            if (id == null || b.definition().id().toString().equals(id)) fits.add(b);
+        }
+        if (fits.isEmpty()) return id == null ? "No station swaps from " + from + "." : id + " does not swap from " + from + ".";
+        if (fits.size() > 1) {
+            return "Say which: " + String.join(", ", fits.stream().map(b -> b.definition().id().toString()).sorted().toList()) + ".";
+        }
+        FurnitureBlock block = fits.get(0);
+        Station st = block.definition().station();
+        if (old.getBlock() instanceof net.minecraft.world.level.block.LecternBlock && old.getValue(net.minecraft.world.level.block.LecternBlock.HAS_BOOK)) {
+            return "Take the book off the lectern first.";
+        }
+        Direction facing = old.hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING)
+                ? old.getValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING) : player.getDirection().getOpposite();
+        if (!st.swapCheck().isEmpty()) {
+            Integer answer = result(level, st.swapCheck(), pos, facing, player);
+            if (answer == null || !st.swapAllowed(answer)) return "Its mod says this one stays as it is.";
+        }
+        BlockState now = block.defaultBlockState().setValue(FurnitureBlock.FACING, facing);
+        level.setBlock(pos, now, 3);
+        if (!run(level, st.onSwap(), pos, facing, player)) {
+            quietly(() -> level.setBlock(pos, old, 3));
+            return "Its mod would not take the new block, so it was put back.";
+        }
+        return null;
+    }
+
+    /** Turns a swapped station block back into its vanilla block, keeping the registration. Null when done, or why not. */
+    public static String unswap(ServerPlayer player, BlockPos pos) {
+        ServerLevel level = player.level();
+        BlockState now = level.getBlockState(pos);
+        if (!(now.getBlock() instanceof FurnitureBlock block) || block.definition().station() == null
+                || !block.definition().station().swappable()) {
+            return "That is not a station block that swaps back.";
+        }
+        Station st = block.definition().station();
+        Direction facing = now.getValue(FurnitureBlock.FACING);
+        BlockState old = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(Identifier.parse(st.swapFrom())).defaultBlockState();
+        if (old.hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING)) {
+            old = old.setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, facing);
+        }
+        BlockState back = old;
+        quietly(() -> level.setBlock(pos, back, 3));
+        if (!run(level, st.onSwap(), pos, facing, player)) {
+            level.setBlock(pos, now, 3);
+            return "Its mod would not take the old block, so it was put back.";
+        }
+        return null;
+    }
+
     /** Set while Foundry itself takes a station block away (a refused placement), so its on_break is not run. */
     private static boolean quiet;
 
@@ -96,28 +160,37 @@ public final class Stations {
      * later (inside another command), which cannot be judged here. An empty template is a success.
      */
     static boolean run(ServerLevel level, String template, BlockPos pos, Direction facing, ServerPlayer player) {
-        if (template == null || template.isBlank()) return true;
+        Integer value = result(level, template, pos, facing, player);
+        return value == null || value > 0;
+    }
+
+    /**
+     * Runs one station command and gives its result: the command's value on success, 0 on failure, or null when the
+     * server queued it to run later (inside another command), so no result is known. An empty template gives 1.
+     */
+    static Integer result(ServerLevel level, String template, BlockPos pos, Direction facing, ServerPlayer player) {
+        if (template == null || template.isBlank()) return 1;
         String command = Station.fill(template, Map.of(
                 "x", Integer.toString(pos.getX()), "y", Integer.toString(pos.getY()), "z", Integer.toString(pos.getZ()),
                 "dim", level.dimension().identifier().toString(),
                 "facing", facing == null ? "north" : facing.getSerializedName(),
                 "player", player == null ? "" : player.getGameProfile().name()));
-        boolean[] result = {false, false};   // ran, succeeded
+        int[] result = {0, 0};   // ran, value (0 on a failure)
         CommandSourceStack source = level.getServer().createCommandSourceStack()
                 .withLevel(level)
                 .withPosition(Vec3.atCenterOf(pos))
                 .withCallback((success, value) -> {
-                    result[0] = true;
-                    result[1] = success && value > 0;
+                    result[0] = 1;
+                    result[1] = success ? value : 0;
                 });
         if (player != null) source = source.withSource(new ToPlayer(player));
         else source = source.withSuppressedOutput();
         level.getServer().getCommands().performPrefixedCommand(source, command);
-        if (!result[0]) {
+        if (result[0] == 0) {
             FoundryMod.LOG.debug("Foundry: station command queued, taken as done: {}", command);
-            return true;
+            return null;
         }
-        if (!result[1]) FoundryMod.LOG.info("Foundry: station command refused at {}: {}", pos.toShortString(), command);
+        if (result[1] <= 0) FoundryMod.LOG.info("Foundry: station command refused at {}: {}", pos.toShortString(), command);
         return result[1];
     }
 

@@ -20,6 +20,51 @@ import net.minecraft.world.item.ItemStack;
 final class FoundryCommands {
     private FoundryCommands() {}
 
+    /** The block the player looks at within 6 blocks, or null. */
+    private static net.minecraft.core.BlockPos looked(net.minecraft.server.level.ServerPlayer player) {
+        var hit = player.pick(6.0, 0f, false);
+        return hit instanceof net.minecraft.world.phys.BlockHitResult b && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                ? b.getBlockPos() : null;
+    }
+
+    /** /foundry station swap [id]: the station looked at becomes its new block, keeping its registration. */
+    private static int swap(net.minecraft.commands.CommandSourceStack src, String id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = src.getPlayerOrException();
+        var pos = looked(player);
+        if (pos == null) {
+            src.sendFailure(Component.literal("Foundry: look at the station to swap."));
+            return 0;
+        }
+        // Run once this command has finished: a command run from inside another is only queued, and the swap needs the
+        // owners' answers (Charter's terminal kind, Currency's rebind) at once, in the same tick.
+        String station = id == null ? null : id.strip();
+        var server = player.level().getServer();
+        server.schedule(new net.minecraft.server.TickTask(server.getTickCount(), () -> {
+            String why = Stations.swap(player, pos, station);
+            player.sendSystemMessage(Component.literal(why == null
+                    ? "Foundry: swapped. It still answers as before. /foundry station unswap puts it back."
+                    : "Foundry: " + why).withStyle(why == null ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED));
+        }));
+        return 1;
+    }
+
+    /** /foundry station unswap: the station block looked at goes back to its old vanilla block, keeping its registration. */
+    private static int unswap(net.minecraft.commands.CommandSourceStack src) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player = src.getPlayerOrException();
+        var pos = looked(player);
+        if (pos == null) {
+            src.sendFailure(Component.literal("Foundry: look at the station block."));
+            return 0;
+        }
+        var server = player.level().getServer();
+        server.schedule(new net.minecraft.server.TickTask(server.getTickCount(), () -> {
+            String why = Stations.unswap(player, pos);
+            player.sendSystemMessage(Component.literal(why == null ? "Foundry: put back. It still answers as before." : "Foundry: " + why)
+                    .withStyle(why == null ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED));
+        }));
+        return 1;
+    }
+
     static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("foundry").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -64,6 +109,13 @@ final class FoundryCommands {
                                                 .executes(ctx -> rename(ctx.getSource(),
                                                         IdentifierArgument.getId(ctx, "old").toString(),
                                                         IdentifierArgument.getId(ctx, "new").toString())))))
+                        .then(Commands.literal("station")
+                                .then(Commands.literal("swap")
+                                        .executes(ctx -> swap(ctx.getSource(), null))
+                                        .then(Commands.argument("station", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                                .executes(ctx -> swap(ctx.getSource(),
+                                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "station")))))
+                                .then(Commands.literal("unswap").executes(ctx -> unswap(ctx.getSource()))))
                         .then(Commands.literal("give")
                                 .then(Commands.argument("target", EntityArgument.player())
                                         .then(Commands.argument("id", IdentifierArgument.id())

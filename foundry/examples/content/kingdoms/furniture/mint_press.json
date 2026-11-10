@@ -8,7 +8,9 @@
   "bedrock_block": "minecraft:smithing_table",
   "station": {
     "on_place": "chartercurrency mint bind %x% %y% %z%",
-    "on_break": "chartercurrency mint unbind %x% %y% %z%"
+    "on_break": "chartercurrency mint unbind %x% %y% %z%",
+    "swap_from": "minecraft:smithing_table",
+    "on_swap": "chartercurrency mint rebind %x% %y% %z%"
   },
   "scale": 1.0,
   "solid": true,

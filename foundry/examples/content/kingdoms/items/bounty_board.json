@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:bounty_board",
+  "display_name": "Bounty Board",
+  "lore": [
+    "Place it: a Bounty Board.",
+    "Right click to see bounties or post one.",
+    "Admins only."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:item/held/bounty_board",
+  "stack_size": 1,
+  "rarity": "rare"
+}

@@ -12,8 +12,31 @@ import java.util.Map;
  * {@code placePermission} (ops by default) may place one; {@link #ANYONE} lets anyone try, and the owner's on_place
  * decides (a Bank: only the land's Lord). Breaking one always takes {@link #DEFAULT_PERMISSION}. Empty strings mean no
  * command.
+ *
+ * <p>{@code swapFrom} is the vanilla block an existing station of this kind stands on (a lectern terminal, a vault
+ * Bank): {@code /foundry station swap} turns that block into this one in place and back, keeping the owner's
+ * registration, since the spot does not move. {@code swapCheck} runs first and refuses the swap unless its result is
+ * {@code swapCheckExpect} (any result above zero when that is 0); Charter answers 1 for an operator's terminal and 2
+ * for a keep terminal, which stays a lectern for now. {@code onSwap} runs after each swap, for an owner that remembers
+ * the block (Currency's rebind). Empty when unused.
  */
-public record Station(String onPlace, String onBreak, String onUse, String placePermission) {
+public record Station(String onPlace, String onBreak, String onUse, String placePermission, String swapFrom,
+                      String swapCheck, int swapCheckExpect, String onSwap) {
+
+    /** A station with no swap. */
+    public Station(String onPlace, String onBreak, String onUse, String placePermission) {
+        this(onPlace, onBreak, onUse, placePermission, "", "", 0, "");
+    }
+
+    /** True when a swap_check result lets the swap go ahead. */
+    public boolean swapAllowed(int result) {
+        return swapCheckExpect == 0 ? result > 0 : result == swapCheckExpect;
+    }
+
+    /** True when an existing vanilla station can be swapped into this block. */
+    public boolean swappable() {
+        return !swapFrom.isEmpty();
+    }
 
     /** The node that lets a player place stations when the JSON names none. Ops have it. */
     public static final String DEFAULT_PERMISSION = "foundry:place_station";

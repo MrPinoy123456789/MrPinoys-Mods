@@ -88,7 +88,18 @@ public final class FurnitureParser {
                     out.add(Problem.warning(source, "station.on_break", "A station registered on place is never unregistered.",
                             "Add on_break with the mod's remove command, so a broken station stops answering."));
                 }
-                station = new Station(onPlace, onBreak, onUse, permission);
+                String swapFrom = text(st, "swap_from", source, out);
+                String swapCheck = text(st, "swap_check", source, out), onSwap = text(st, "on_swap", source, out);
+                if (!swapFrom.isEmpty() && Ident.parse(swapFrom) == null) {
+                    out.add(Problem.error(source, "station.swap_from", "\"" + swapFrom + "\" is not a block id.",
+                            "Name the vanilla block existing stations stand on, such as minecraft:lectern."));
+                }
+                if (swapFrom.isEmpty() && !(swapCheck.isEmpty() && onSwap.isEmpty())) {
+                    out.add(Problem.warning(source, "station.swap_from", "swap_check and on_swap do nothing without swap_from.",
+                            "Add swap_from, or remove them."));
+                }
+                int expect = st.has("swap_check_expect") ? number(st, "swap_check_expect", 0, source, out) : 0;
+                station = new Station(onPlace, onBreak, onUse, permission, swapFrom, swapCheck, expect, onSwap);
             }
         }
         range(scale, 0.1, 4.0, "scale", source, out);
@@ -130,6 +141,10 @@ public final class FurnitureParser {
             if (d.block() != null && !blockExists.test(d.block())) {
                 problems.add(Problem.error(id, "display.block", d.block() + " is not a Minecraft block.",
                         "Pick a real block such as minecraft:crafting_table."));
+            }
+            if (d.station() != null && d.station().swappable() && !blockExists.test(Ident.parse(d.station().swapFrom()))) {
+                problems.add(Problem.error(id, "station.swap_from", d.station().swapFrom() + " is not a Minecraft block.",
+                        "Name the vanilla block existing stations stand on, such as minecraft:lectern."));
             }
             if (d.bedrockBlock() != null && !blockExists.test(d.bedrockBlock())) {
                 problems.add(Problem.error(id, "bedrock_block", d.bedrockBlock() + " is not a Minecraft block.",

@@ -8,7 +8,8 @@
   "bedrock_block": "minecraft:chiseled_bookshelf",
   "station": {
     "on_place": "charter admin guild board add %x% %y% %z%",
-    "on_break": "charter admin guild board remove %x% %y% %z%"
+    "on_break": "charter admin guild board remove %x% %y% %z%",
+    "swap_from": "minecraft:lectern"
   },
   "scale": 1.0,
   "solid": true,

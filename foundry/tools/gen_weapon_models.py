@@ -118,6 +118,9 @@ g.MATERIALS.update({
     "shingle": dict(base="#3b2a1e", pattern="brushed", noise=8, bevel=22),
     "strongbox": dict(base="#4f555e", pattern="brushed", noise=7, bevel=30),
     "press_stone": dict(base="#7d7d78", pattern="felt", noise=14, bevel=24),
+    "weathered": dict(base="#7a6a55", pattern="ringed", noise=12, bevel=16),
+    "poster": dict(base="#d9c79a", pattern="felt", noise=8, bevel=8),
+    "poster_ink": dict(base="#3a2a20", pattern="plain", noise=4, bevel=0),
 })
 
 
@@ -907,6 +910,30 @@ def mint_press():
     return parts
 
 
+def bounty_board():
+    """The Bounty Board (2026-11-10): a weathered plank board on two posts, three wanted posters with blank faces and a
+    row of ink under each, nailed at the corners, a red X struck through one (that bounty is paid). The front is north."""
+    parts = [
+        g.part((1.5, 0.0, 7.2), (3.0, 14.0, 8.8), "weathered"),                          # the posts
+        g.part((13.0, 0.0, 7.2), (14.5, 14.0, 8.8), "weathered"),
+        g.part((2.0, 4.0, 7.4), (14.0, 14.5, 8.4), "weathered"),                         # the planks
+        g.part((2.0, 9.0, 7.3), (14.0, 9.3, 7.4), "poster_ink"),                         # a plank seam
+        g.part((1.0, 14.5, 7.0), (15.0, 15.5, 9.0), "dark_oak"),                         # the cap rail
+    ]
+    for x0, y0 in ((3.0, 8.6), (8.6, 9.2), (5.6, 4.6)):                                  # three posters
+        parts += [
+            g.part((x0, y0, 7.1), (x0 + 4.2, y0 + 4.6, 7.3), "poster"),
+            g.part((x0 + 1.3, y0 + 2.2, 7.0), (x0 + 2.9, y0 + 3.8, 7.1), "weathered"),    # the blank face
+            g.part((x0 + 0.8, y0 + 0.8, 7.0), (x0 + 3.4, y0 + 1.3, 7.1), "poster_ink"),   # the line under it
+            g.part((x0 + 0.2, y0 + 4.0, 6.9), (x0 + 0.6, y0 + 4.4, 7.1), "iron"),         # nails
+            g.part((x0 + 3.6, y0 + 4.0, 6.9), (x0 + 4.0, y0 + 4.4, 7.1), "iron"),
+        ]
+    # the red X over the lower poster
+    parts.append(g.part((6.0, 6.6, 6.9), (9.4, 7.1, 7.0), "wax_red", rot=("z", 45.0, (7.7, 6.85, 6.95))))
+    parts.append(g.part((6.0, 6.6, 6.9), (9.4, 7.1, 7.0), "wax_red", rot=("z", -45.0, (7.7, 6.85, 6.95))))
+    return parts
+
+
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
            "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
 
@@ -957,7 +984,7 @@ MIRRORED_ICONS = {"glimmerlance", "arquebus", "windbreak", "brace_pike"}
 ICON_FIT = {"sticky_shiv": 12, "gutting_knife": 12}
 # An upright model (the War Drum) is drawn turned and from a little above, as its inventory pose shows it.
 ICON_VIEW = {"war_drum": (210, -15), "fortune_machine": (330, -20), "charter_desk": (330, -20), "guild_board": (330, -20),
-             "bank_strongbox": (330, -20), "mint_press": (330, -20)}
+             "bank_strongbox": (330, -20), "mint_press": (330, -20), "bounty_board": (330, -20)}
 
 
 def palette(im, colours=14):
@@ -1190,6 +1217,7 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "guild_board": lambda: upright_model("guild_board", guild_board(), "minecraft:block/block", STATION_DISPLAY),
            "bank_strongbox": lambda: upright_model("bank_strongbox", bank_strongbox(), "minecraft:block/block", STATION_DISPLAY),
            "mint_press": lambda: upright_model("mint_press", mint_press(), "minecraft:block/block", STATION_DISPLAY),
+           "bounty_board": lambda: upright_model("bounty_board", bounty_board(), "minecraft:block/block", STATION_DISPLAY),
            "war_drum": lambda: upright_model("war_drum", war_drum(), "minecraft:item/goat_horn",
                                              {"gui": {"rotation": [15, -30, 0], "translation": [0, 0.5, 0],
                                                       "scale": [0.9, 0.9, 0.9]}})}

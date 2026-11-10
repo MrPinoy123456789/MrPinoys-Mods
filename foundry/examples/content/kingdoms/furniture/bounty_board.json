@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:bounty_board",
+  "placed_by": "kingdoms:bounty_board",
+  "display": {
+    "item": "kingdoms:bounty_board"
+  },
+  "bedrock_block": "minecraft:fletching_table",
+  "station": {
+    "on_use": "charter bounty open %player%"
+  },
+  "scale": 1.0,
+  "solid": true,
+  "hardness": 50.0
+}

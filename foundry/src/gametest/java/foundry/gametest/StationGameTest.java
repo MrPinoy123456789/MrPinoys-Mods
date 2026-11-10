@@ -146,6 +146,84 @@ public final class StationGameTest {
         helper.succeed();
     }
 
+    /** A gold-block Fortune machine swaps into its block and back in place, never unlisted or listed again. */
+    @GameTest
+    public void aFortuneMachineSwapsInPlaceAndBack(GameTestHelper helper) {
+        var admin = admin(helper, "kingdoms:fortune_machine", true);
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+        StationStubs.LISTED.add(pos);
+        int calls = StationStubs.CALLS.size();
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, null) == null, "the gold block swaps");
+        helper.assertTrue(BuiltInRegistries.BLOCK.getKey(helper.getLevel().getBlockState(pos).getBlock()).toString()
+                .equals("kingdoms:fortune_machine"), "into the machine block");
+        helper.assertTrue(foundry.mc.Stations.unswap(admin, pos) == null, "and back");
+        helper.assertTrue(helper.getLevel().getBlockState(pos).is(Blocks.GOLD_BLOCK), "to the gold block");
+        helper.assertValueEqual(StationStubs.CALLS.size(), calls, "Fortune was never told to add or remove it");
+        helper.assertTrue(StationStubs.LISTED.contains(pos), "so it is still a machine");
+        StationStubs.LISTED.remove(pos);
+        helper.succeed();
+    }
+
+    /** A lectern could be a terminal or a Guild board, so the op names which; it keeps its facing, and refuses a book. */
+    @GameTest
+    public void aLecternSwapNamesItsStationAndKeepsItsFacing(GameTestHelper helper) {
+        var admin = admin(helper, "kingdoms:charter_desk", true);
+        var pos = helper.absolutePos(new BlockPos(3, 1, 1));
+        var lectern = Blocks.LECTERN.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.WEST);
+        helper.getLevel().setBlock(pos, lectern, 3);
+        String why = foundry.mc.Stations.swap(admin, pos, null);
+        helper.assertTrue(why != null && why.startsWith("Say which"), "an unnamed lectern swap asks which: " + why);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, "kingdoms:charter_desk") != null,
+                "a lectern Charter has no terminal at stays a lectern");
+        StationStubs.LISTED.add(pos);
+        StationStubs.KEEP.add(pos);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, "kingdoms:charter_desk") != null, "so does a keep terminal");
+        StationStubs.KEEP.remove(pos);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, "kingdoms:charter_desk") == null, "an operator's terminal swaps");
+        var state = helper.getLevel().getBlockState(pos);
+        helper.assertTrue(state.getBlock() instanceof FurnitureBlock && state.getValue(FurnitureBlock.FACING) == Direction.WEST,
+                "into a desk facing the same way");
+        helper.assertTrue(foundry.mc.Stations.unswap(admin, pos) == null
+                && helper.getLevel().getBlockState(pos).getValue(HorizontalDirectionalBlock.FACING) == Direction.WEST, "and back");
+        helper.getLevel().setBlock(pos, lectern.setValue(net.minecraft.world.level.block.LecternBlock.HAS_BOOK, true), 3);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, "kingdoms:charter_desk") != null, "a lectern with a book is refused");
+        StationStubs.LISTED.remove(pos);
+        helper.succeed();
+    }
+
+    /** A Bank swap tells Currency (rebind); if Currency has no Bank there, the vault is put back. */
+    @GameTest
+    public void aBankSwapRebindsOrIsPutBack(GameTestHelper helper) {
+        var admin = admin(helper, "kingdoms:bank_strongbox", true);
+        var pos = helper.absolutePos(new BlockPos(1, 1, 3));
+        helper.getLevel().setBlock(pos, Blocks.VAULT.defaultBlockState(), 3);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, null) != null, "a vault Currency has no Bank at is refused");
+        helper.assertTrue(helper.getLevel().getBlockState(pos).is(Blocks.VAULT), "and stays a vault");
+        StationStubs.LISTED.add(pos);
+        helper.assertTrue(foundry.mc.Stations.swap(admin, pos, null) == null, "a Bank vault swaps");
+        helper.assertTrue(StationStubs.CALLS.contains("currency bank rebind " + pos.toShortString()), "and Currency is told");
+        helper.assertTrue(foundry.mc.Stations.unswap(admin, pos) == null && helper.getLevel().getBlockState(pos).is(Blocks.VAULT),
+                "and it goes back to a vault");
+        StationStubs.LISTED.remove(pos);
+        helper.succeed();
+    }
+
+    /** The Bounty Board has no registration: a click opens Charter's bounty menu for whoever clicked. */
+    @GameTest
+    public void aBountyBoardClickOpensTheBountyMenu(GameTestHelper helper) {
+        var admin = admin(helper, "kingdoms:bounty_board", true);
+        var rel = new BlockPos(3, 1, 3);
+        var pos = helper.absolutePos(rel);
+        place(helper, admin, rel);
+        var state = helper.getLevel().getBlockState(pos);
+        helper.assertTrue(state.getBlock() instanceof FurnitureBlock, "the board is placed");
+        state.useWithoutItem(helper.getLevel(), admin, new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false));
+        helper.assertTrue(StationStubs.CALLS.contains("bounty open " + admin.getGameProfile().name()), "Charter opens the menu: "
+                + StationStubs.CALLS);
+        helper.succeed();
+    }
+
     @GameTest
     public void bedrockPlayersSeeTheVanillaBlockTheJsonNames(GameTestHelper helper) {
         var desk = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse("kingdoms:charter_desk"));
