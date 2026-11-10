@@ -143,6 +143,29 @@ public class ElytraPurgeGameTest {
         helper.succeed();
     }
 
+    /**
+     * The glide held open (elytraRaces ["*"], owner 2026-11-10) does not stop the purge: its own keep list
+     * (purgeKeepRaces, default everdelle) decides. A non-Fairy may glide yet loses the elytra; a Fairy keeps theirs.
+     */
+    @GameTest(maxTicks = 20)
+    public void theOpenGlideStillPurgesNonFairies(GameTestHelper helper) {
+        try {
+            foundry.mc.ElytraRaces.pinForTest(List.of("*"), List.of("everdelle"));
+            var dwarf = player(helper, "race:azrak");
+            var fairy = player(helper, "race:everdelle");
+            dwarf.setItemSlot(EquipmentSlot.CHEST, elytra());
+            fairy.setItemSlot(EquipmentSlot.CHEST, elytra());
+            helper.assertTrue(foundry.mc.ElytraRaces.mayGlide(dwarf), "a Dwarf may glide while the glide rule is held");
+            helper.assertValueEqual(ElytraPurge.purgePlayer(dwarf).total(), 1, "elytras taken from the Dwarf");
+            helper.assertFalse(dwarf.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the Dwarf kept the elytra");
+            helper.assertValueEqual(ElytraPurge.purgePlayer(fairy).total(), 0, "elytras taken from the Fairy");
+            helper.assertTrue(fairy.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the Fairy lost the elytra");
+        } finally {
+            foundry.mc.ElytraRaces.pinForTest(null, null);
+        }
+        helper.succeed();
+    }
+
     /** The owner's words, one chat line, with 1 elytra and N elytras right. */
     @GameTest(maxTicks = 20)
     public void thePlayerIsToldWhy(GameTestHelper helper) {

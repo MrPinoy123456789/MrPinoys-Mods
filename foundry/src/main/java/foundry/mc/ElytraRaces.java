@@ -31,11 +31,14 @@ import net.minecraft.world.entity.LivingEntity;
  *
  * <p>Knob: {@code config/foundry/elytra.json}, {@code {"elytraRaces": ["everdelle"], "message": "Only Fairies can fly
  * these."}}. Race ids are the part after {@code race:} in a race node. An empty list refuses every race; {@code ["*"]}
- * lets everyone fly. Read when the server starts and again whenever the file changes (checked every few seconds), so
+ * lets everyone fly. {@code "purgeKeepRaces"} (default {@code ["everdelle"]}) is a separate list, used only by the elytra
+ * purge: the races that keep their elytras when it runs, whatever {@code elytraRaces} says (owner, 2026-11-10: the
+ * Fairy-only glide is held with {@code ["*"]}, but the purge still takes non-Fairies' elytras). Read when the server starts and again whenever the file changes (checked every few seconds), so
  * opening it up needs no build and no restart.
  */
 public final class ElytraRaces {
     public static final List<String> DEFAULT_RACES = List.of("everdelle");
+    public static final List<String> DEFAULT_PURGE_KEEP = List.of("everdelle");
     public static final String DEFAULT_MESSAGE = "Only Fairies can fly these.";
     /** How long each Slow Falling lasts, and how often it is renewed until the player lands. */
     static final int SAFE_TICKS = 40;
@@ -43,7 +46,10 @@ public final class ElytraRaces {
     static final int MESSAGE_EVERY = 60;
 
     private static Set<String> races = new HashSet<>(DEFAULT_RACES);
+    private static Set<String> purgeKeep = new HashSet<>(DEFAULT_PURGE_KEEP);
     private static String message = DEFAULT_MESSAGE;
+    /** True while a test has set the lists; the file is not read until it lets go. */
+    private static boolean pinned;
     private static long checkedAt;
     private static long fileStamp = Long.MIN_VALUE;
     /** Players whose glide was stopped in the air, kept falling slowly until they land. */
@@ -66,17 +72,35 @@ public final class ElytraRaces {
     }
 
     /**
-     * True when this player's race may fly elytras, by the same race list as {@link #mayGlide} (the elytra purge asks
-     * this to decide who keeps theirs). It also asks the permission nodes directly, since the cached race is only
-     * filled a moment after a player joins, and a Fairy must never lose an elytra to that gap.
+     * True when this player keeps their elytras in the purge: their race is on {@code purgeKeepRaces}, which is
+     * independent of the glide list. It also asks the permission nodes directly, since the cached race is only filled
+     * a moment after a player joins, and a Fairy must never lose an elytra to that gap.
      */
     public static boolean keepsElytras(ServerPlayer player) {
         refresh();
-        if (races.contains("*")) return true;
+        if (purgeKeep.contains("*")) return true;
         String node = RaceTraitsRuntime.nodeOf(player.getUUID());
-        if (node != null && node.startsWith("race:") && races.contains(node.substring(5))) return true;
-        for (String race : races) if (Gate.hasNode(player, "race:" + race)) return true;
+        if (node != null && node.startsWith("race:") && purgeKeep.contains(node.substring(5))) return true;
+        for (String race : purgeKeep) if (Gate.hasNode(player, "race:" + race)) return true;
         return false;
+    }
+
+    /**
+     * For a test: sets both lists now and stops the file being read; {@code null, null} restores the defaults and
+     * reads the file again on the next check.
+     */
+    public static void pinForTest(List<String> glide, List<String> keep) {
+        if (glide == null) {
+            races = new HashSet<>(DEFAULT_RACES);
+            purgeKeep = new HashSet<>(DEFAULT_PURGE_KEEP);
+            pinned = false;
+            checkedAt = 0;
+            fileStamp = Long.MIN_VALUE;
+            return;
+        }
+        races = new HashSet<>(glide);
+        purgeKeep = new HashSet<>(keep);
+        pinned = true;
     }
 
     /** A refused glide: a stop in the air starts the safe fall, and the player is told on the action bar. */
@@ -118,6 +142,7 @@ public final class ElytraRaces {
 
     /** Reads config/foundry/elytra.json when it is new or changed, at most every 5 seconds. */
     private static void refresh() {
+        if (pinned) return;
         long now = System.currentTimeMillis();
         if (now - checkedAt < 5000) return;
         checkedAt = now;
@@ -139,8 +164,16 @@ public final class ElytraRaces {
                 next.addAll(DEFAULT_RACES);
             }
             races = next;
+            Set<String> keep = new HashSet<>();
+            if (json.has("purgeKeepRaces")) {
+                for (var e : json.getAsJsonArray("purgeKeepRaces")) keep.add(e.getAsString().replaceFirst("^race:", ""));
+            } else {
+                keep.addAll(DEFAULT_PURGE_KEEP);
+            }
+            purgeKeep = keep;
             message = json.has("message") ? json.get("message").getAsString() : DEFAULT_MESSAGE;
-            FoundryMod.LOG.info("Foundry: elytras fly for {}.", races.isEmpty() ? "nobody" : races);
+            FoundryMod.LOG.info("Foundry: elytras fly for {}; the elytra purge spares {}.", races.isEmpty() ? "nobody" : races,
+                    purgeKeep.isEmpty() ? "nobody" : purgeKeep);
         } catch (Exception e) {
             FoundryMod.LOG.warn("Foundry: could not read {} ({}); elytras fly for {}.", file, e.toString(), races);
         }
@@ -152,6 +185,9 @@ public final class ElytraRaces {
         JsonArray list = new JsonArray();
         DEFAULT_RACES.forEach(list::add);
         json.add("elytraRaces", list);
+        JsonArray keep = new JsonArray();
+        DEFAULT_PURGE_KEEP.forEach(keep::add);
+        json.add("purgeKeepRaces", keep);
         json.addProperty("message", DEFAULT_MESSAGE);
         Files.writeString(file, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(json) + "\n");
     }
