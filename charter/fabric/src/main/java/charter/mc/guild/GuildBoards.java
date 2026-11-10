@@ -143,7 +143,8 @@ public final class GuildBoards {
         if (isItem(player.getItemInHand(hand))) return place(player, level, hand, hit);
         if (player.isSecondaryUseActive() && !player.getItemInHand(hand).isEmpty()) return null;
         BlockPos pos = hit.getBlockPos();
-        if (!isBoard(level, pos) || !level.getBlockState(pos).is(Blocks.LECTERN)) return null;
+        // Any block at a registered spot answers: a lectern placed with the board item, or another mod's station block.
+        if (!isBoard(level, pos)) return null;
         // The off hand's half of the same click is answered quietly, so no rule after this one speaks up.
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS_SERVER;
         long now = player.level().getServer().getTickCount();

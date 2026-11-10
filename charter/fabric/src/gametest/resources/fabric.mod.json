@@ -81,7 +81,8 @@
       "charter.gametest.NewcomerShieldGameTest",
       "charter.gametest.ReviewFixesGameTest",
       "charter.gametest.CombatLogGameTest",
-      "charter.gametest.PortalSafeZoneGameTest"
+      "charter.gametest.PortalSafeZoneGameTest",
+      "charter.gametest.StationCommandsGameTest"
     ]
   },
   "mixins": [

@@ -48,9 +48,13 @@ public final class TerminalCommands {
                                 .requires(charter.mc.CharterPerms::admin)
                                 .then(Commands.literal("terminal")
                                         .requires(charter.mc.CharterPerms::admin)
-                                        .then(Commands.literal("add").executes(TerminalCommands::add))
+                                        .then(Commands.literal("add").executes(TerminalCommands::add)
+                                                .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                        .executes(TerminalCommands::addAt)))
                                         .then(Commands.literal("here").executes(TerminalCommands::here))
-                                        .then(Commands.literal("remove").executes(TerminalCommands::remove))
+                                        .then(Commands.literal("remove").executes(TerminalCommands::remove)
+                                                .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                        .executes(TerminalCommands::removeAt)))
                                         .then(Commands.literal("list").executes(TerminalCommands::list))
                                         .then(Commands.literal("clear").executes(TerminalCommands::clear))
                                         .then(Commands.literal("keeps").executes(TerminalCommands::keeps))))));
@@ -126,6 +130,29 @@ public final class TerminalCommands {
         if (!Terminals.remove(spot)) return fail(ctx, Text.get("terminal.none_here"));
         TerminalBook.Spot gone = spot;
         ctx.getSource().sendSuccess(() -> Chat.good(Text.get("terminal.removed", "x", gone.x(), "y", gone.y(), "z", gone.z())), true);
+        return 1;
+    }
+
+    /**
+     * {@code add <x> <y> <z>}: registers the block there, in the source's dimension, as a terminal. Places nothing and
+     * needs no player, so another mod's block can register itself from the console ({@code execute in <dim> run ...}).
+     */
+    private static int addAt(CommandContext<CommandSourceStack> ctx) {
+        if (!CharterServer.running()) return fail(ctx, Text.get("teleport.not_running"));
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(ctx, "pos");
+        TerminalBook.Spot spot = Terminals.spot(ctx.getSource().getLevel(), pos);
+        if (!Terminals.add(spot, null)) return fail(ctx, Text.get("terminal.taken", "x", spot.x(), "y", spot.y(), "z", spot.z()));
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("terminal.added", "x", spot.x(), "y", spot.y(), "z", spot.z())), true);
+        return 1;
+    }
+
+    /** {@code remove <x> <y> <z>}: unregisters the terminal there, in the source's dimension. The block stays. */
+    private static int removeAt(CommandContext<CommandSourceStack> ctx) {
+        if (!CharterServer.running()) return fail(ctx, Text.get("teleport.not_running"));
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(ctx, "pos");
+        TerminalBook.Spot spot = Terminals.spot(ctx.getSource().getLevel(), pos);
+        if (!Terminals.remove(spot)) return fail(ctx, Text.get("terminal.none_here"));
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("terminal.removed", "x", spot.x(), "y", spot.y(), "z", spot.z())), true);
         return 1;
     }
 

@@ -52,8 +52,12 @@ final class GuildCommands {
                                         .requires(charter.mc.CharterPerms::admin)
                                         .then(Commands.literal("board")
                                                 .then(Commands.literal("give").executes(GuildCommands::give))
-                                                .then(Commands.literal("add").executes(GuildCommands::add))
-                                                .then(Commands.literal("remove").executes(GuildCommands::remove))
+                                                .then(Commands.literal("add").executes(GuildCommands::add)
+                                                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                                .executes(GuildCommands::addAt)))
+                                                .then(Commands.literal("remove").executes(GuildCommands::remove)
+                                                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                                .executes(GuildCommands::removeAt)))
                                                 .then(Commands.literal("list").executes(GuildCommands::list)))
                                         .then(Commands.literal("ledger").executes(GuildCommands::ledger))
                                         .then(Commands.literal("cancel")
@@ -88,6 +92,26 @@ final class GuildCommands {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         BlockPos pos = lookedAt(player);
         if (pos == null || !GuildBoards.remove(Terminals.spot(player.level(), pos))) return fail(ctx, Text.get("guild.board.none_here"));
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("guild.board.removed")), true);
+        return 1;
+    }
+
+    /**
+     * {@code board add <x> <y> <z>}: registers the block there, in the source's dimension, as a Guild board, whatever
+     * block it is. Places nothing and needs no player, for another mod's station block run from the console.
+     */
+    private static int addAt(CommandContext<CommandSourceStack> ctx) {
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(ctx, "pos");
+        TerminalBook.Spot spot = Terminals.spot(ctx.getSource().getLevel(), pos);
+        if (!GuildBoards.add(spot)) return fail(ctx, Text.get("guild.board.taken"));
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("guild.board.placed", "x", spot.x(), "y", spot.y(), "z", spot.z())), true);
+        return 1;
+    }
+
+    /** {@code board remove <x> <y> <z>}: unregisters the Guild board there. The block stays. */
+    private static int removeAt(CommandContext<CommandSourceStack> ctx) {
+        BlockPos pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(ctx, "pos");
+        if (!GuildBoards.remove(Terminals.spot(ctx.getSource().getLevel(), pos))) return fail(ctx, Text.get("guild.board.none_here"));
         ctx.getSource().sendSuccess(() -> Chat.good(Text.get("guild.board.removed")), true);
         return 1;
     }
