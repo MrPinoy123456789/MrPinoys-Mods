@@ -134,4 +134,30 @@ public final class BountyBoardGameTest {
             }
         }
     }
+
+    /** The War page carries the Bounty Board while bounties are on, so a hunter far from spawn can read Wanted. */
+    @GameTest(maxTicks = 200)
+    public void theWarPageOpensTheBountyBoard(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            CharterRuntime rt = kit.rt;
+            boolean enabled = rt.knobs.bountyEnabled;
+            try {
+                ServerPlayer lord = kit.faction("Hunters");
+                String label = Text.get("book.war.bounties");
+                rt.knobs.bountyEnabled = true;
+                charter.mc.book.WarPages.page(lord, null);
+                helper.assertTrue(BookDialogs.buttons(screen(helper, lord)).stream().anyMatch(b -> b.label().equals(label)),
+                        "War has no Bounty Board button while bounties are on");
+                press(helper, lord, label);
+                helper.assertTrue(screen(helper, lord).title().equals(Text.get("bounty.menu.title")), "The button did not open Wanted");
+                rt.knobs.bountyEnabled = false;
+                charter.mc.book.WarPages.page(lord, null);
+                helper.assertTrue(BookDialogs.buttons(screen(helper, lord)).stream().noneMatch(b -> b.label().equals(label)),
+                        "War shows the Bounty Board while bounties are off");
+                helper.succeed();
+            } finally {
+                rt.knobs.bountyEnabled = enabled;
+            }
+        }
+    }
 }

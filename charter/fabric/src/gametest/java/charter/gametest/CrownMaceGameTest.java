@@ -4,6 +4,10 @@ import charter.engine.Actor;
 import charter.id.OrgId;
 import charter.id.PlayerId;
 import charter.mc.CharterRuntime;
+import charter.mc.Text;
+import charter.mc.book.BookButton;
+import charter.mc.book.BookDialogs;
+import charter.mc.book.SeasonPages;
 import charter.mc.book.BoundItems;
 import charter.mc.season.crown.CrownMaceWorld;
 import charter.org.actions.AddMember;
@@ -24,6 +28,16 @@ import java.util.List;
  * one, a copy on an outsider taken away, and the retired trophy.
  */
 public final class CrownMaceGameTest {
+
+    private static List<String> labels(ServerPlayer p) {
+        return BookDialogs.buttons(BookDialogs.LAST.get(p.getUUID())).stream().map(BookButton::label).toList();
+    }
+
+    private static void press(GameTestHelper helper, ServerPlayer p, String label) {
+        BookButton b = BookDialogs.buttons(BookDialogs.LAST.get(p.getUUID())).stream().filter(x -> x.label().equals(label)).findFirst().orElse(null);
+        helper.assertTrue(b != null, "No [" + label + "] on the page: " + labels(p));
+        b.run().accept(p);
+    }
 
     private static PlayerId id(ServerPlayer p) {
         return new PlayerId(p.getUUID());
@@ -99,6 +113,20 @@ public final class CrownMaceGameTest {
                 helper.assertTrue(CrownMaces.take(rt.state, id(gil)).refused() == null, "Gil could not take it out");
                 CrownMaceWorld.look(rt, gil);
                 helper.assertTrue(maces(gil).size() == 1, "The mace did not come back out");
+
+                // The same from the book's season page: the holder gets Put away, then Take out; nobody else sees either.
+                String away = Text.get("book.season.mace_stash");
+                String out = Text.get("book.season.mace_take");
+                SeasonPages.page(lord, null, (q, n) -> { });
+                helper.assertTrue(labels(lord).stream().noneMatch(l -> l.equals(away) || l.equals(out)), "The ruler sees mace buttons without holding it");
+                SeasonPages.page(gil, null, (q, n) -> { });
+                press(helper, gil, away);
+                helper.assertTrue(CrownMaces.live(rt.state).orElseThrow().stashed, "Put away in the book did not stash the mace");
+                helper.assertTrue(labels(gil).contains(out), "The season page did not offer Take out: " + labels(gil));
+                press(helper, gil, out);
+                helper.assertTrue(!CrownMaces.live(rt.state).orElseThrow().stashed, "Take out in the book did not bring it back");
+                CrownMaceWorld.look(rt, gil);
+                helper.assertTrue(maces(gil).size() == 1, "The mace is not back in the pack after the book");
 
                 // The next season won by nobody: the mace goes dark and stays with Gil as a trophy.
                 rt.engine.recordSystem(CrownMaces.seasonWon(rt.state, null, season + 1, now));
