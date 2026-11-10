@@ -374,7 +374,15 @@ final class KingdomAdminCommands {
 
     private int bankAddAt(CommandContext<CommandSourceStack> ctx) {
         String name = StringArgumentType.getString(ctx, "player");
+        // A name, or a UUID (safe for any name a Floodgate prefix makes).
         ServerPlayer placer = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+        if (placer == null) {
+            try {
+                placer = ctx.getSource().getServer().getPlayerList().getPlayer(UUID.fromString(name));
+            } catch (IllegalArgumentException notAUuid) {
+                placer = null;
+            }
+        }
         if (placer == null) {
             ctx.getSource().sendFailure(Messages.bad(name + " is not online."));
             return 0;

@@ -105,13 +105,13 @@ public final class StationSitesGameTest {
         try {
             String add = in(helper, at) + "bank add " + xyz(at) + " ";
             helper.assertTrue(console(helper, add + "Nobody_Here") == 0, "A Bank was registered for nobody");
-            helper.assertTrue(console(helper, add + lord.getName().getString()) == 1, "The Lord's Bank was refused");
+            helper.assertTrue(console(helper, add + lord.getUUID()) == 1, "The Lord's Bank was refused");
             helper.assertTrue(helper.getLevel().getBlockState(at).is(Blocks.LODESTONE), "Registering a Bank changed the block");
             helper.assertTrue(s.banks.kingdomOf(helper.getLevel(), at).equals(Optional.of(KINGDOM)), "The Bank is not the kingdom's");
             helper.assertTrue(s.banks.blockOf(site).equals(Optional.of("minecraft:lodestone")), "The block was not recorded");
             helper.assertTrue(s.banks.inChunkOf(helper.getLevel(), table), "A smithing table beside it is not a Mint");
-            helper.assertTrue(console(helper, add + lord.getName().getString()) == 0, "The same block was registered twice");
-            helper.assertTrue(console(helper, in(helper, table) + "bank add " + xyz(table) + " " + other.getName().getString()) == 0,
+            helper.assertTrue(console(helper, add + lord.getUUID()) == 0, "The same block was registered twice");
+            helper.assertTrue(console(helper, in(helper, table) + "bank add " + xyz(table) + " " + other.getUUID()) == 0,
                     "A second Bank was allowed for the kingdom");
 
             int before = lord.containerMenu.containerId;
@@ -144,19 +144,19 @@ public final class StationSitesGameTest {
             helper.assertTrue(drops.isEmpty(), "Breaking a registered Bank block dropped " + drops);
 
             // A swapped block is no Bank: the click passes and the site is forgotten.
-            helper.assertTrue(console(helper, add + lord.getName().getString()) == 1, "The Bank could not be registered again");
+            helper.assertTrue(console(helper, add + lord.getUUID()) == 1, "The Bank could not be registered again");
             helper.getLevel().setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
             helper.assertTrue(click(helper, lord, at) == InteractionResult.PASS, "A swapped block still answered as the Bank");
             helper.assertTrue(!s.banks.isBank(helper.getLevel(), at), "The swapped block's Bank was not forgotten");
 
             // Remove keeps the block and says 0 when there is nothing.
             helper.getLevel().setBlockAndUpdate(at, Blocks.LODESTONE.defaultBlockState());
-            helper.assertTrue(console(helper, add + lord.getName().getString()) == 1, "The Bank could not be registered a third time");
+            helper.assertTrue(console(helper, add + lord.getUUID()) == 1, "The Bank could not be registered a third time");
             helper.assertTrue(console(helper, in(helper, at) + "bank remove " + xyz(at)) == 1, "The console could not remove the Bank");
             helper.assertTrue(helper.getLevel().getBlockState(at).is(Blocks.LODESTONE), "Removing the Bank took the block");
             helper.assertTrue(console(helper, in(helper, at) + "bank remove " + xyz(at)) == 0, "A Bank that is not there was removed");
             helper.getLevel().setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
-            helper.assertTrue(console(helper, add + lord.getName().getString()) == 0, "Air was made a Bank");
+            helper.assertTrue(console(helper, add + lord.getUUID()) == 0, "Air was made a Bank");
         } finally {
             s.sites.unbind(helper.getLevel(), table);
             s.banks.remove(site);
