@@ -1024,6 +1024,28 @@ public final class CoreSuite {
             String excellent = tags.get("data/excellentenchants/tags/item/swords_axes.json");
             check(excellent != null && excellent.contains("kingdoms:azurius_trident_1") && !excellent.contains("wand")
                     && !excellent.contains("staff"), "the melee weapons, and only they, take Excellent Enchants' weapon enchantments");
+            check(excellent.contains("kingdoms:quake_maul") && excellent.contains("kingdoms:tidebreaker")
+                    && excellent.contains("kingdoms:glimmerlance") && excellent.contains("kingdoms:gutting_knife"),
+                    "the two maces and the Glimmerlance take them too");
+            for (String out : java.util.List.of("kingdoms:arquebus", "kingdoms:windbreak", "kingdoms:trackers_sling", "kingdoms:tide_net",
+                    "kingdoms:stoneward", "kingdoms:war_drum", "kingdoms:climbing_hook")) {
+                check(!excellent.contains("\"" + out + "\""), out + " takes no Excellent Enchants weapon enchantment");
+            }
+            check(!tags.containsKey("data/excellentenchants/tags/item/bow_crossbow.json")
+                            && !tags.containsKey("data/minecraft/tags/item/enchantable/bow.json"),
+                    "no Foundry item joins the bow enchantments: Ghast and Ender Bow swap an arrow, and Foundry bolts are not arrows");
+            // Incendium's one enchantment, Poison Protection, is for armour; no Foundry item is armour
+            for (String armour : java.util.List.of("armor", "head_armor", "chest_armor", "leg_armor", "foot_armor", "equippable")) {
+                check(!tags.containsKey("data/minecraft/tags/item/enchantable/" + armour + ".json"),
+                        "no Foundry item joins enchantable/" + armour + ", so none takes Incendium's Poison Protection");
+            }
+            check(!tags.keySet().stream().anyMatch(k -> k.startsWith("data/incendium/")), "no Foundry item joins an Incendium tag");
+            Path venomCopy = Path.of("src/gametest/resources/data/excellentenchants/enchantment/venom.json");
+            Path venomReal = Path.of("../excellentenchants/src/main/resources/data/excellentenchants/enchantment/venom.json");
+            if (Files.isRegularFile(venomReal)) {
+                check(Files.readString(venomCopy).replace("\r", "").equals(Files.readString(venomReal).replace("\r", "")),
+                        "the gametests' Venom is the same as ExcellentEnchants' own");
+            }
             String picks = tags.get("data/minecraft/tags/item/pickaxes.json");
             check(picks != null && picks.contains("kingdoms:azrak_pick_1") && picks.contains("kingdoms:azrak_pick_3")
                     && !picks.contains("oathblade") && !picks.contains("trident"), "the War Picks, and only they, count as pickaxes for enchanting");

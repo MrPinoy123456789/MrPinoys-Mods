@@ -560,6 +560,34 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
+    // ---- ExcellentEnchants ----
+
+    private static final ResourceKey<Enchantment> VENOM = ResourceKey.create(Registries.ENCHANTMENT,
+            Identifier.fromNamespaceAndPath("excellentenchants", "venom"));
+
+    /**
+     * The maces and the spear take the server's ExcellentEnchants weapon set (Venom here, from the copy under
+     * data/excellentenchants) by anvil and book, as the other melee arms do; the table keeps it for swords. Ranged and
+     * shield items do not, and the Arquebus waits for the owner.
+     */
+    @GameTest(maxTicks = 20)
+    public void theMacesAndSpearTakeExcellentEnchants(GameTestHelper helper) {
+        var venom = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(VENOM).value();
+        for (String id : java.util.List.of("kingdoms:quake_maul", "kingdoms:tidebreaker", "kingdoms:glimmerlance",
+                "kingdoms:gutting_knife", "kingdoms:thornglaive")) {
+            helper.assertTrue(takes(helper, new ItemStack(item(id)), VENOM), id + " takes Venom");
+        }
+        for (String id : java.util.List.of("kingdoms:quake_maul", "kingdoms:tidebreaker", "kingdoms:glimmerlance")) {
+            helper.assertFalse(venom.isPrimaryItem(new ItemStack(item(id))), id + " gets Venom from a book, not the table");
+        }
+        helper.assertTrue(venom.isPrimaryItem(new ItemStack(item("kingdoms:thornglaive"))), "a sword gets it at the table too");
+        for (String id : java.util.List.of("kingdoms:arquebus", "kingdoms:windbreak", "kingdoms:trackers_sling",
+                "kingdoms:tide_net", "kingdoms:stoneward")) {
+            helper.assertFalse(takes(helper, new ItemStack(item(id)), VENOM), id + " does not take Venom");
+        }
+        helper.succeed();
+    }
+
     // ---- Thornglaive ----
 
     private static ServerPlayer fae(GameTestHelper helper, double x, double z) {

@@ -48,7 +48,12 @@ MAGIC_TAGS = ["foundry:enchantable/magic"]
 # Every item tag the mace is in that an enchantment reads (26.3): Density, Breach and Wind Burst (mace), Smite and Bane
 # (weapon), Fire Aspect, and Unbreaking, Mending and Vanishing (durability). Not melee_weapon, so no Sharpness or Looting.
 # A spear's (26.3): melee_weapon brings Sharpness, Smite, Bane, Knockback, Fire Aspect and Looting; lunge and durability
-SPEAR_TAGS = ["minecraft:enchantable/melee_weapon", "minecraft:enchantable/lunge", "minecraft:enchantable/durability"]
+# The server's ExcellentEnchants weapon set (Thunder, Venom, Wither, Ice Aspect, Wisdom, Decapitator, Thrifty) reads
+# excellentenchants:swords_axes, and its effects read the enchantment off the weapon that dealt the hit (a spear's jab
+# and charge included), so a spear takes them too. By anvil and book only: the table offers them to minecraft:swords.
+EXCELLENT_WEAPON = "excellentenchants:swords_axes"
+SPEAR_TAGS = ["minecraft:enchantable/melee_weapon", "minecraft:enchantable/lunge", "minecraft:enchantable/durability",
+              EXCELLENT_WEAPON]
 # A sword's (26.3 has no enchantable/sword tag; Sweeping Edge reads enchantable/sweeping), and the server's ExcellentEnchants
 # minecraft:swords too: a sweep (Player.isSweepAttack) only comes from an item in it
 SWORD_TAGS = ["minecraft:swords", "minecraft:enchantable/melee_weapon", "minecraft:enchantable/sweeping", "minecraft:enchantable/durability",
@@ -57,7 +62,8 @@ MACE_TAGS = ["minecraft:enchantable/mace", "minecraft:enchantable/weapon", "mine
              "minecraft:enchantable/durability"]
 # The same without durability, for a mace that never wears out (no weapon component, so a hit costs it nothing): Unbreaking
 # and Mending would do nothing on it, so they are not offered (nor Vanishing, which rides the same tag)
-UNWORN_MACE_TAGS = [t for t in MACE_TAGS if t != "minecraft:enchantable/durability"]
+# The ExcellentEnchants weapon set fits a mace too: none of it is about wear, and every one fires on the blow and the Slam.
+UNWORN_MACE_TAGS = [t for t in MACE_TAGS if t != "minecraft:enchantable/durability"] + [EXCELLENT_WEAPON]
 
 
 def only_hurt(a):

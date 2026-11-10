@@ -22,7 +22,8 @@
     "as": [
       "minecraft:enchantable/mace",
       "minecraft:enchantable/weapon",
-      "minecraft:enchantable/fire_aspect"
+      "minecraft:enchantable/fire_aspect",
+      "excellentenchants:swords_axes"
     ]
   },
   "handheld": true,
