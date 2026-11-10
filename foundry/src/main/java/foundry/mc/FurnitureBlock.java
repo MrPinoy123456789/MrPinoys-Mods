@@ -38,7 +38,7 @@ import org.joml.Vector3f;
  * {@code bedrock_block} instead of the stand-in, when it names one. A station piece (foundry.core.Station) tells its
  * owning mod when it is placed, broken and clicked, through Stations.
  */
-public final class FurnitureBlock extends SimplePolymerBlock implements BlockWithElementHolder {
+public class FurnitureBlock extends SimplePolymerBlock implements BlockWithElementHolder {
     public static final net.minecraft.world.level.block.state.properties.EnumProperty<Direction> FACING =
             HorizontalDirectionalBlock.FACING;
 

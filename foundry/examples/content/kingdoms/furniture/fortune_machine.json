@@ -5,7 +5,7 @@
   "display": {
     "item": "kingdoms:fortune_machine"
   },
-  "bedrock_block": "minecraft:gold_block",
+  "block_model": "kingdoms:block/fortune_machine",
   "station": {
     "on_place": "fortune admin machine add %x% %y% %z%",
     "on_break": "fortune admin machine remove %x% %y% %z%",

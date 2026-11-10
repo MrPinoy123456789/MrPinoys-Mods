@@ -8,6 +8,9 @@ Items with their own 3D model and no flat texture (the single tier arms) are map
 bedrock/icons/<namespace>/<path>.png (drawn by gen_weapon_models.py); that folder is Bedrock's alone, so Java is unchanged.
 It also maps SKINS: vanilla items another mod stamps with an item_model that Foundry's pack serves (the Charter
 Currency coins), so Bedrock shows them too.
+  custom_mappings/foundry_blocks.json  Geyser custom block mappings (format 1) for furniture drawn as real blocks
+    (block_model): each overrides the spare vanilla states Polymer hands that piece (bedrock/block_states.json, which a
+    gametest checks against the real allocation), with Bedrock geometry made from the Java block model
 Copy the first into config/Geyser-Fabric/custom_mappings and the second into config/Geyser-Fabric/packs, set
 enable-custom-content to true in Geyser's config.yml, and restart. Bedrock players then see the same icons, and a
 handheld item is held like a tool. Re-run after adding or changing a textured item.
@@ -67,6 +70,70 @@ def texture_file(item):
     return os.path.join(BASE, "assets", ns, "textures", path + ".png")
 
 
+def bedrock_geometry(identifier, model, size):
+    """A Java block model (axis aligned cuboids, uv in 0 to 16 over a square texture of {@code size} pixels) as Bedrock
+    block geometry: one bone, a cube per element. Bedrock's x runs the other way from Java's, so x is mirrored about the
+    block's centre (as Blockbench converts); up and down uvs are read from the far corner, as Bedrock draws them."""
+    scale = size / 16.0
+    cubes = []
+    for e in model["elements"]:
+        if e.get("rotation") and e["rotation"].get("angle", 0):
+            raise ValueError(identifier + ": a rotated element cannot be converted yet")
+        f, t = e["from"], e["to"]
+        uv = {}
+        for face, fd in e["faces"].items():
+            if fd.get("rotation"):
+                raise ValueError(identifier + ": a rotated face uv cannot be converted yet")
+            u1, v1, u2, v2 = (round(c * scale, 4) for c in fd["uv"])
+            if face in ("up", "down"):
+                uv[face] = {"uv": [u2, v2], "uv_size": [round(u1 - u2, 4), round(v1 - v2, 4)]}
+            else:
+                uv[face] = {"uv": [u1, v1], "uv_size": [round(u2 - u1, 4), round(v2 - v1, 4)]}
+        cubes.append({"origin": [round(8 - t[0], 4), round(f[1], 4), round(f[2] - 8, 4)],
+                      "size": [round(t[0] - f[0], 4), round(t[1] - f[1], 4), round(t[2] - f[2], 4)], "uv": uv})
+    return {"format_version": "1.16.0", "minecraft:geometry": [{
+        "description": {"identifier": identifier, "texture_width": size, "texture_height": size},
+        "bones": [{"name": "root", "pivot": [0, 0, 0], "cubes": cubes}]}]}
+
+
+def selftest_geometry():
+    """One marked cube: where its origin, size and uvs must land."""
+    geo = bedrock_geometry("geometry.t", {"elements": [{"from": [1, 2, 3], "to": [5, 7, 11], "faces": {
+        "north": {"uv": [0, 0, 4, 5]}, "up": {"uv": [4, 0, 8, 8]}}}]}, 32)
+    cube = geo["minecraft:geometry"][0]["bones"][0]["cubes"][0]
+    assert cube["origin"] == [3, 2, -5] and cube["size"] == [4, 5, 8], cube
+    assert cube["uv"]["north"] == {"uv": [0, 0], "uv_size": [8, 10]}, cube["uv"]["north"]
+    assert cube["uv"]["up"] == {"uv": [16, 16], "uv_size": [-8, -16]}, cube["uv"]["up"]
+
+
+# Java y rotation of each facing's model (the model's front is its north face) and Bedrock's turn for the same facing:
+# Java turns clockwise seen from above, Bedrock's rotation the other way.
+FACING_Y = {"north": 0, "east": 90, "south": 180, "west": 270}
+
+
+def blocks():
+    """Furniture drawn as a real block: (furniture definition, its spare states by facing)."""
+    path = os.path.join(OUT, "block_states.json")
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf8") as f:
+        states = json.load(f)
+    out = []
+    root = os.path.join(BASE, "content")
+    for ns in sorted(os.listdir(root)):
+        folder = os.path.join(root, ns, "furniture")
+        if not os.path.isdir(folder):
+            continue
+        for name in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, name), encoding="utf8") as f:
+                d = json.load(f)
+            if d.get("block_model"):
+                if d["id"] not in states:
+                    raise SystemExit(d["id"] + " has a block_model but no states in bedrock/block_states.json")
+                out.append((d, states[d["id"]]))
+    return out
+
+
 def creative_category(item):
     """Where Bedrock files the item: weapons and tools under equipment, furniture under construction, the rest items."""
     if item.get("handheld"):
@@ -122,7 +189,46 @@ def main():
             "components": {"minecraft:max_stack_size": skin["stack_size"]},
         })
 
+    # furniture drawn as real blocks: geometry and a terrain texture in the pack, and Geyser's block mapping
+    selftest_geometry()
+    block_mappings = {}
+    terrain = {}
+    for d, states in blocks():
+        ns, path = d["id"].split(":")
+        key = f"{ns}_{path}"
+        mns, mpath = d["block_model"].split(":")
+        with open(os.path.join(BASE, "assets", mns, "models", mpath + ".json"), encoding="utf8") as f:
+            model = json.load(f)
+        tns, tpath = model["textures"]["0"].split(":")
+        tex = os.path.join(BASE, "assets", tns, "textures", tpath + ".png")
+        with open(tex, "rb") as f:
+            files[f"textures/blocks/{key}.png"] = f.read()
+        from PIL import Image
+        size = Image.open(tex).width
+        files[f"models/blocks/{key}.geo.json"] = json.dumps(bedrock_geometry("geometry." + key, model, size), indent=1).encode("utf8")
+        terrain[key] = {"textures": f"textures/blocks/{key}"}
+        by_block = {}
+        for facing, state in states.items():
+            java_block, props = state.split("[", 1)
+            by_block.setdefault(java_block, {})[props.rstrip("]")] = {
+                "transformation": {"rotation": [0, (360 - FACING_Y[facing]) % 360, 0]}}
+        for java_block, overrides in by_block.items():
+            if java_block in block_mappings:
+                raise SystemExit(java_block + " already carries a custom block; Geyser maps one per Java block")
+            block_mappings[java_block] = {
+                "name": key, "display_name": d.get("display_name", path.replace("_", " ").title()),
+                "geometry": "geometry." + key,
+                "material_instances": {"*": {"texture": key, "render_method": "alpha_test"}},
+                "only_override_states": True, "state_overrides": overrides}
+
     os.makedirs(os.path.join(OUT, "custom_mappings"), exist_ok=True)
+    blocks_file = os.path.join(OUT, "custom_mappings", "foundry_blocks.json")
+    if block_mappings:
+        with open(blocks_file, "w", encoding="utf8", newline="\n") as f:
+            json.dump({"format_version": 1, "blocks": block_mappings}, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+    elif os.path.isfile(blocks_file):
+        os.remove(blocks_file)
     with open(os.path.join(OUT, "custom_mappings", "foundry.json"), "w", encoding="utf8", newline="\n") as f:
         json.dump({"format_version": 2, "items": mappings}, f, indent=2, ensure_ascii=False)
         f.write("\n")
@@ -130,7 +236,7 @@ def main():
     item_texture = {"resource_pack_name": PACK_NAME, "texture_name": "atlas.items", "texture_data": pack_textures}
     # A Bedrock client keeps a pack it has downloaded and only fetches it again when the version changes. The version
     # comes from the pack's own content, so adding or changing a texture changes it and players get the new icons.
-    crc = zlib.crc32(json.dumps(item_texture, sort_keys=True).encode("utf8"))
+    crc = zlib.crc32(json.dumps([item_texture, terrain], sort_keys=True).encode("utf8"))
     for name, data in sorted(files.items()):
         crc = zlib.crc32(name.encode("utf8") + data, crc)
     version = [1, (crc >> 16) & 0xFFFF, crc & 0xFFFF]
@@ -144,10 +250,13 @@ def main():
     with zipfile.ZipFile(pack, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps(manifest, indent=2))
         z.writestr("textures/item_texture.json", json.dumps(item_texture, indent=2))
+        if terrain:
+            z.writestr("textures/terrain_texture.json", json.dumps(
+                {"resource_pack_name": PACK_NAME, "texture_name": "atlas.terrain", "texture_data": terrain}, indent=2))
         for name, data in sorted(files.items()):
             z.writestr(name, data)
     count = sum(len(v) for v in mappings.values())
-    print(f"wrote {count} item mappings and a pack with {len(files)} textures to {OUT}")
+    print(f"wrote {count} item mappings, {len(block_mappings)} block mappings and a pack with {len(files)} files to {OUT}")
 
 
 if __name__ == "__main__":

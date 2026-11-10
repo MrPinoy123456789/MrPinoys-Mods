@@ -1,0 +1,8 @@
+{
+  "kingdoms:fortune_machine": {
+    "north": "minecraft:note_block[instrument=harp,note=0,powered=true]",
+    "east": "minecraft:note_block[instrument=harp,note=1,powered=true]",
+    "south": "minecraft:note_block[instrument=harp,note=1,powered=false]",
+    "west": "minecraft:note_block[instrument=harp,note=2,powered=true]"
+  }
+}

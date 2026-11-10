@@ -25,6 +25,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "examples", "assets", "kingdoms")
 MODELS = os.path.join(ASSETS, "models", "item", "held")
 TEXTURES = os.path.join(ASSETS, "textures", "item", "held")
+# Station pieces drawn as real textured blocks on both editions (furniture block_model), and where their block model goes
+BLOCK_MODELS = ["fortune_machine"]
+BLOCK_MODELS_DIR = os.path.join(ASSETS, "models", "block")
+BLOCK_TEXTURES = os.path.join(ASSETS, "textures", "block")
 
 g.MATERIALS.update({
     "haft": dict(base="#5a3a22", pattern="ringed", noise=8, bevel=20),
@@ -792,25 +796,27 @@ def fortune_machine():
     """The Fortune machine as a block (2026-11-10): a gold cabinet with a red marquee, three white reels behind a dark
     window showing a cherry, a crown and an emerald, a coin slot and tray below, and a red-knobbed lever on the right.
     The front is the north face, as on every block."""
+    # A real block on both editions (option B, 2026-11-10): the client treats it as a full opaque cube, so the cabinet
+    # fills the whole block (any face left open would show through to the next block) and the details stand proud.
     parts = [
-        g.part((2.0, 0.0, 3.0), (14.0, 12.5, 13.0), "crown_gold"),                       # the cabinet
-        g.part((1.6, 0.0, 2.6), (14.4, 1.2, 13.4), "crown_gold_dark"),                   # its foot
-        g.part((2.4, 12.5, 3.4), (13.6, 15.2, 12.6), "cabinet_red"),                     # the marquee
-        g.part((2.0, 15.2, 3.0), (14.0, 16.0, 13.0), "crown_gold"),                      # its cap
-        g.part((3.0, 6.0, 2.6), (13.0, 11.0, 3.0), "obsidian"),                          # the reel window
+        g.part((0.0, 0.0, 0.0), (16.0, 1.2, 16.0), "crown_gold_dark"),                   # the foot
+        g.part((0.0, 1.2, 0.0), (16.0, 12.5, 16.0), "crown_gold"),                       # the cabinet
+        g.part((0.0, 12.5, 0.0), (16.0, 15.2, 16.0), "cabinet_red"),                     # the marquee
+        g.part((0.0, 15.2, 0.0), (16.0, 16.0, 16.0), "crown_gold"),                      # its cap
+        g.part((2.0, 6.0, -0.4), (14.0, 11.0, 0.0), "obsidian"),                         # the reel window
     ]
-    for x0, face in ((3.6, "berry"), (6.7, "crown_gold"), (9.8, "emerald")):            # three reels and their faces
-        parts.append(g.part((x0, 6.6, 2.3), (x0 + 2.6, 10.4, 2.7), "reel"))
-        parts.append(g.part((x0 + 0.8, 8.0, 2.1), (x0 + 1.8, 9.0, 2.3), face))
+    for x0, face in ((2.8, "berry"), (6.7, "crown_gold"), (10.6, "emerald")):           # three reels and their faces
+        parts.append(g.part((x0, 6.6, -0.7), (x0 + 2.6, 10.4, -0.4), "reel"))
+        parts.append(g.part((x0 + 0.8, 8.0, -0.9), (x0 + 1.8, 9.0, -0.7), face))
     parts += [
-        g.part((3.0, 11.5, 2.4), (13.0, 12.1, 3.0), "crown_gold_dark"),                  # a gold rail over the window
-        g.part((6.8, 4.4, 2.6), (9.2, 5.0, 3.0), "obsidian"),                            # the coin slot
-        g.part((4.0, 1.4, 2.2), (12.0, 3.0, 3.0), "iron_dark"),                          # the tray
-        g.part((5.0, 2.2, 2.0), (6.6, 2.6, 2.4), "crown_gold"),                          # a coin in it
-        # the lever on the right side
-        g.part((14.0, 6.0, 7.0), (15.0, 8.0, 9.0), "iron_dark"),
-        g.part((14.2, 7.0, 7.6), (14.8, 13.6, 8.4), "iron"),
-        g.part((13.9, 13.4, 7.2), (15.1, 14.8, 8.8), "berry"),
+        g.part((2.0, 11.3, -0.6), (14.0, 11.9, 0.0), "crown_gold_dark"),                 # a gold rail over the window
+        g.part((6.8, 4.4, -0.3), (9.2, 5.0, 0.0), "obsidian"),                           # the coin slot
+        g.part((3.0, 1.6, -1.2), (13.0, 3.0, 0.0), "iron_dark"),                         # the tray
+        g.part((4.4, 3.0, -1.0), (6.0, 3.4, -0.4), "crown_gold"),                        # a coin in it
+        # the lever on the right side, standing off the cabinet
+        g.part((16.0, 6.0, 7.0), (17.0, 8.0, 9.0), "iron_dark"),
+        g.part((16.2, 7.0, 7.6), (16.8, 13.6, 8.4), "iron"),
+        g.part((15.9, 13.4, 7.2), (17.1, 14.8, 8.8), "berry"),
     ]
     return parts
 
@@ -1233,6 +1239,19 @@ def main():
             f.write("\n")
         tex.save(os.path.join(TEXTURES, name + ".png"))
         print(name, len(m["elements"]), "elements,", f"{tex.width}x{tex.height}")
+    # Pieces drawn as real blocks (furniture block_model): the same model as a block model, its texture in the block folder
+    for name in BLOCK_MODELS:
+        with open(os.path.join(MODELS, name + ".json"), encoding="utf8") as f:
+            m = json.load(f)
+        block = {"parent": "minecraft:block/block",
+                 "textures": {"0": f"kingdoms:block/{name}", "particle": f"kingdoms:block/{name}"},
+                 "elements": m["elements"]}
+        os.makedirs(BLOCK_MODELS_DIR, exist_ok=True)
+        os.makedirs(BLOCK_TEXTURES, exist_ok=True)
+        with open(os.path.join(BLOCK_MODELS_DIR, name + ".json"), "w", encoding="utf8", newline="\n") as f:
+            json.dump(block, f, indent=1)
+            f.write("\n")
+        Image.open(os.path.join(TEXTURES, name + ".png")).save(os.path.join(BLOCK_TEXTURES, name + ".png"))
     os.makedirs(BEDROCK_ICONS, exist_ok=True)
     for name in SINGLES:
         (HAND_DRAWN_ICONS[name]() if name in HAND_DRAWN_ICONS else bedrock_icon(name)).save(os.path.join(BEDROCK_ICONS, name + ".png"))

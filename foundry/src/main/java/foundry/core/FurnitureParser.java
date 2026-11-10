@@ -66,6 +66,12 @@ public final class FurnitureParser {
         }
         // what Bedrock players see in place of the display, which Geyser cannot draw
         Ident bedrockBlock = ident(o, "bedrock_block", false, source, out);
+        // or a real textured block on a spare vanilla state, for both editions (Geyser maps the state)
+        Ident blockModel = ident(o, "block_model", false, source, out);
+        if (blockModel != null && bedrockBlock != null) {
+            out.add(Problem.warning(source, "bedrock_block", "bedrock_block is not used with block_model.",
+                    "Bedrock players see the block_model through Geyser's mapping; remove bedrock_block."));
+        }
         Station station = null;
         if (o.has("station")) {
             if (!o.get("station").isJsonObject()) {
@@ -109,7 +115,7 @@ public final class FurnitureParser {
         range(height, 0.1, 4.0, "interaction.height", source, out);
         if (out.stream().anyMatch(Problem::blocking)) return new Result(null, out);
         return new Result(new FurnitureDef(version, id, placedBy, block, item, scale, offsetY, solid, width, height, hardness,
-                bedrockBlock, station), out);
+                bedrockBlock, station, blockModel), out);
     }
 
     /**

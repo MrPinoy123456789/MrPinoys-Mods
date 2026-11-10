@@ -1,0 +1,55 @@
+{
+  "format_version": 1,
+  "blocks": {
+    "minecraft:note_block": {
+      "name": "kingdoms_fortune_machine",
+      "display_name": "Fortune Machine",
+      "geometry": "geometry.kingdoms_fortune_machine",
+      "material_instances": {
+        "*": {
+          "texture": "kingdoms_fortune_machine",
+          "render_method": "alpha_test"
+        }
+      },
+      "only_override_states": true,
+      "state_overrides": {
+        "instrument=harp,note=0,powered=true": {
+          "transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "instrument=harp,note=1,powered=true": {
+          "transformation": {
+            "rotation": [
+              0,
+              270,
+              0
+            ]
+          }
+        },
+        "instrument=harp,note=1,powered=false": {
+          "transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          }
+        },
+        "instrument=harp,note=2,powered=true": {
+          "transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          }
+        }
+      }
+    }
+  }
+}

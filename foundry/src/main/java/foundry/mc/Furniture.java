@@ -36,10 +36,12 @@ public final class Furniture {
         BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
                 .setId(ResourceKey.create(Registries.BLOCK, id))
                 .strength((float) def.hardness())
-                .sound(SoundType.WOOD)
-                .noOcclusion();
+                .sound(SoundType.WOOD);
+        // a display piece lets light through; a textured block is an opaque cube on the client, so it is one here too
+        if (def.blockModel() == null) props.noOcclusion();
         if (!def.solid()) props.noCollision();
-        BLOCKS.put(def.id(), Registry.register(BuiltInRegistries.BLOCK, id, new FurnitureBlock(props, def)));
+        FurnitureBlock block = def.blockModel() != null ? new TexturedFurnitureBlock(props, def) : new FurnitureBlock(props, def);
+        BLOCKS.put(def.id(), Registry.register(BuiltInRegistries.BLOCK, id, block));
     }
 
     public static FurnitureBlock block(Ident id) {
