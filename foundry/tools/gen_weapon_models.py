@@ -926,6 +926,81 @@ def tide_net_icon():
     return out
 
 
+def war_drum_icon():
+    """The War Drum's Bedrock icon, drawn by hand: from the model at 16 by 16 the shell, lacing and head blur into one
+    brown block. Here it stands seen a little from above: a pale leather head ringed in goat horn, a walnut shell
+    lit from the left with a cord zigzag round it, a horn rim at the foot, the red war banner hanging below with its
+    gold bar and device, and the stick laid across the head, its leather knob top right."""
+    shell, shell_lit, shell_dark = g.rgb("#5e3a20"), g.rgb("#7c4e2b"), g.rgb("#3c2414")
+    head, head_shade = g.rgb("#eadabb"), g.rgb("#cdb48a")
+    horn, horn_dark = g.rgb("#d9cdb0"), g.rgb("#a99a78")
+    rope, rope_dark = g.rgb("#c8b285"), g.rgb("#8f7a52")
+    red, red_dark, gold = g.rgb("#b8312c"), g.rgb("#7e1f1c"), g.rgb("#e0ad38")
+    wood, knob = g.rgb("#8a6a40"), g.rgb("#5a3520")
+    out = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = out.load()
+
+    def put(x, y, c):
+        if 0 <= x < 16 and 0 <= y < 16:
+            px[x, y] = c + (255,)
+
+    cx = 7.5
+    # the shell, x 2 to 13, from under the head to the foot rim, lit from the left
+    for y in range(4, 12):
+        for x in range(2, 14):
+            t = (x + 0.5 - 2) / 12
+            put(x, y, shell_lit if 0.12 < t < 0.42 else shell_dark if t < 0.1 or t > 0.84 else shell)
+    # the foot rim: the lower half of an ellipse in horn
+    for y in range(10, 14):
+        for x in range(2, 14):
+            if ((x + 0.5 - cx) / 6.0) ** 2 + ((y + 0.5 - 11.2) / 1.6) ** 2 <= 1 and y >= 11:
+                put(x, y, horn if x < 10 else horn_dark)
+    # the cord zigzag round the shell
+    pts = [(3, 5), (5, 10), (7, 5), (9, 10), (11, 5), (12, 8)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(abs(x1 - x0), abs(y1 - y0))
+        for i in range(n + 1):
+            x, y = round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n)
+            put(x, y, rope if x < 10 else rope_dark)
+    # the head: a horn ring, the pale leather inside it, shaded toward the front edge
+    for y in range(0, 7):
+        for x in range(1, 15):
+            e = ((x + 0.5 - cx) / 6.0) ** 2 + ((y + 0.5 - 3.4) / 2.3) ** 2
+            if e <= 1:
+                inner = ((x + 0.5 - cx) / 4.8) ** 2 + ((y + 0.5 - 3.3) / 1.5) ** 2
+                if inner <= 1:
+                    put(x, y, head_shade if y >= 4 else head)
+                else:
+                    put(x, y, horn if y <= 3 else horn_dark)
+    # the war banner below: a gold bar, red cloth with a swallowtail, a gold device
+    for x in range(5, 11):
+        put(x, 12, gold)
+    for y in range(13, 16):
+        for x in range(5, 11):
+            if y == 15 and x in (7, 8):
+                continue
+            put(x, y, red_dark if x in (5, 10) else red)
+    put(7, 13, gold)
+    put(8, 13, gold)
+    put(7, 14, gold)
+    # the stick laid across the head, its leather knob top right
+    for x0, y0, x1, y1 in ((1, 5, 12, 1),):
+        n = max(abs(x1 - x0), abs(y1 - y0))
+        for i in range(n + 1):
+            put(round(x0 + (x1 - x0) * i / n), round(y0 + (y1 - y0) * i / n), wood)
+    for x, y in ((13, 0), (14, 0), (13, 1), (14, 1)):
+        put(x, y, knob)
+    # a dark rim round the outside so it reads on Bedrock's grey slot
+    shape = {(x, y) for y in range(16) for x in range(16) if px[x, y][3]}
+    for y in range(16):
+        for x in range(16):
+            if (x, y) in shape:
+                continue
+            if any((x + dx, y + dy) in shape for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                px[x, y] = (26, 28, 32, 255)
+    return out
+
+
 # Bedrock icons drawn by hand, where the model's detail is finer than 16 by 16 can show.
 def crown_mace_icon():
     """The Crown Mace's icon is the server's own 16 by 16 pixel art (docs/art/crown-mace-icon-16.png on the design
@@ -933,7 +1008,7 @@ def crown_mace_icon():
     return Image.open(os.path.join(HERE, "art", "crown_mace_icon_16.png")).convert("RGBA")
 
 
-HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon}
+HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon, "war_drum": war_drum_icon}
 # Items that share another's look, so their Bedrock icon is a copy of it: the retired Crown Mace is the same trophy.
 SAME_ICON = {"crown_mace_retired": "crown_mace"}
 
