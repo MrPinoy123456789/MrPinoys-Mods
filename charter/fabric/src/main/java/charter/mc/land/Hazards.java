@@ -156,11 +156,13 @@ public final class Hazards {
 
     /**
      * The damage event's question for a living thing. A projectile that deals nothing (an egg, a snowball, an ender
-     * pearl) passes: there is nothing to refuse, and an egg's chick comes from the hit itself, so a farm goes on working.
-     * This is for living things only. A frame or painting breaks at any amount, so {@link #thingMayBeHurt} never looks at it.
+     * pearl) still knocks its target back, so one a player throws is judged like any other hit: a stranger cannot push a
+     * kingdom's animals around with snowballs. One with no player behind it (a dispenser's egg) passes, and an egg's
+     * chick comes from the impact, not the hurt, so a farm goes on working. This is for living things only. A frame or
+     * painting breaks at any amount, so {@link #thingMayBeHurt} never looks at it.
      */
     public static boolean livingMayBeHurt(Level level, Entity living, DamageSource source, float amount) {
-        if (amount <= 0 && source.getDirectEntity() instanceof Projectile) return true;
+        if (amount <= 0 && source.getDirectEntity() instanceof Projectile && !(source.getEntity() instanceof Player)) return true;
         return thingMayBeHurt(level, living, source);
     }
 

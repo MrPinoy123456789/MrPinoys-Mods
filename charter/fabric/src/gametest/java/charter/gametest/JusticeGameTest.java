@@ -425,6 +425,64 @@ public final class JusticeGameTest {
         }
     }
 
+    /** Review gap after H5: lava poured into a cell between two 5 second looks is seen on the first hurt. */
+    @GameTest(maxTicks = 200)
+    public void aCellTurnedToLavaIsSeenOnTheFirstHurt(GameTestHelper helper) {
+        try (Rig r = new Rig(helper)) {
+            BlockPos stand = r.room(2, 2);
+            CellBook.Cell cell = r.markCell("Pit", stand);
+            r.arrest(r.prisoner, 8, 0);
+            JusticeCommands.sentencePage(r.lord, r.rt, r.prisonerId);
+            r.click(r.lord, Chat.duration(Durations.hours(1)));
+            r.check(Jail.inside(cell, r.prisoner), "The prisoner was not moved into the cell");
+            Jail.enforce(r.prisoner);
+
+            BlockPos lava = lavaSpot(cell, stand);
+            r.kit.level.setBlock(lava, Blocks.LAVA.defaultBlockState(), 2);
+            Jail.hurtByTheWorld(r.prisoner);
+            r.stand(r.prisoner, 40, 3);
+            Jail.enforce(r.prisoner);
+            r.check(!Jail.inside(cell, r.prisoner), "A prisoner was put back into a cell full of lava");
+            r.kit.level.setBlock(lava, Blocks.AIR.defaultBlockState(), 2);
+            helper.succeed();
+        }
+    }
+
+    /** Review gap after H5: walking out of a cell that turned dangerous since the last look is not an escape. */
+    @GameTest(maxTicks = 200)
+    public void walkingOutOfACellTurnedToLavaIsNotAnEscape(GameTestHelper helper) {
+        try (Rig r = new Rig(helper)) {
+            BlockPos stand = r.room(2, 2);
+            CellBook.Cell cell = r.markCell("Pyre", stand);
+            r.arrest(r.prisoner, 8, 0);
+            JusticeCommands.sentencePage(r.lord, r.rt, r.prisonerId);
+            r.click(r.lord, Chat.duration(Durations.hours(1)));
+            Contract sentence = r.latest(r.prisonerId);
+            r.check(Jail.inside(cell, r.prisoner), "The prisoner was not moved into the cell");
+            Jail.enforce(r.prisoner);
+
+            BlockPos wall = stand.offset(2, 0, 0);
+            r.check(r.lord.gameMode.destroyBlock(wall), "The Lord could not open the cell");
+            BlockPos lava = lavaSpot(cell, stand);
+            r.kit.level.setBlock(lava, Blocks.LAVA.defaultBlockState(), 2);
+            r.standAt(r.prisoner, wall);
+            Jail.enforce(r.prisoner);
+            r.check(sentence.state() != ContractState.RESISTED, "Walking out of a cell turned to lava was called an escape");
+            r.check(!r.rt.state.history.has(ContractEvents.Escaped.class), "An escape was recorded from a cell turned to lava");
+            r.kit.level.setBlock(lava, Blocks.AIR.defaultBlockState(), 2);
+            helper.succeed();
+        }
+    }
+
+    /** A block of the cell that is not where the prisoner stands. */
+    private static BlockPos lavaSpot(CellBook.Cell cell, BlockPos stand) {
+        for (CellBook.Pos p : cell.blocks) {
+            BlockPos pos = new BlockPos(p.x(), p.y(), p.z());
+            if (!pos.equals(stand) && !pos.equals(stand.above())) return pos;
+        }
+        return new BlockPos(cell.blocks.iterator().next().x(), cell.blocks.iterator().next().y(), cell.blocks.iterator().next().z());
+    }
+
     // ---- notices to a prisoner who is away ----
 
     @GameTest(maxTicks = 100)
