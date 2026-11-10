@@ -28,7 +28,14 @@ import java.util.Optional;
  */
 final class MintListener {
 
+    /** How long a player has to click again and strike past today's full rate. */
+    static final long ASK_WINDOW_MS = 10_000;
+
     private final Services s;
+    /** Until when a player's click again strikes past the full rate, by player. */
+    private final java.util.Map<java.util.UUID, Long> askedUntil = new java.util.HashMap<>();
+    /** The day a player said yes to the reduced rate; no more asking until midnight. */
+    private final java.util.Map<java.util.UUID, Long> agreedOn = new java.util.HashMap<>();
 
     MintListener(Services services) {
         this.s = services;
@@ -128,6 +135,34 @@ final class MintListener {
                 + " after " + until + " more. Full rate again at midnight.";
     }
 
+    /** True while a player's click again would strike past the full rate; the look-at line leaves the ask showing. */
+    boolean asking(ServerPlayer player) {
+        Long until = askedUntil.get(player.getUUID());
+        return until != null && System.currentTimeMillis() <= until;
+    }
+
+    /**
+     * The full rate is used: says what the kept ingots would pay, in chat and on the action bar, and opens the
+     * window in which a second click strikes them.
+     */
+    private void askPast(ServerPlayer player, Denomination d, int kept, long today, long now) {
+        Mint.Plan rest = s.mint.preview(player.getUUID(), d.id(), d.value(), kept, today);
+        String name = d.plural();
+        String line;
+        if (rest.struck()) {
+            line = "Full rate used for today. The next " + rest.ingotsUsed() + " ingots pay " + rest.coinsStruck()
+                    + " " + name + " instead of " + (long) rest.ingotsUsed() * Mint.COINS_PER_STRIKE
+                    + ". Click again within 10 s to strike them.";
+        } else {
+            int cost = Mint.ingotsPerStrike(s.mint.state(player.getUUID(), today).ingotsToday, s.settings.mint);
+            line = "Full rate used for today. " + Mint.COINS_PER_STRIKE + " " + name + " cost " + cost
+                    + " ingots now. Full rate again at midnight.";
+        }
+        player.sendSystemMessage(Messages.bad(line));
+        player.sendOverlayMessage(Messages.bad(line));
+        if (rest.struck()) askedUntil.put(player.getUUID(), now + ASK_WINDOW_MS);
+    }
+
     private void strike(ServerPlayer player, Denomination d, boolean everyStack) {
         Item ingot = ingotFor(d).orElseThrow();
         Currency coin = s.coin();
@@ -150,6 +185,27 @@ final class MintListener {
         }
 
         long today = s.settings.today();
+
+        // Stop and ask (owner, 2026-11-10): a strike stops at the full rate limit and keeps the rest of the ingots.
+        // A second click within ASK_WINDOW_MS strikes past it at the reduced rate, and then nothing asks again today.
+        java.util.UUID id = player.getUUID();
+        long now = System.currentTimeMillis();
+        long fullLeft = Math.max(0, s.settings.mint.softCapIngots() - s.mint.state(id, today).ingotsToday);
+        int kept = 0;
+        if (ingots > fullLeft && agreedOn.getOrDefault(id, Long.MIN_VALUE) != today) {
+            Long until = askedUntil.remove(id);
+            if (until != null && now <= until) {
+                agreedOn.put(id, today);
+            } else {
+                kept = (int) (ingots - fullLeft);
+                ingots = (int) fullLeft;
+            }
+        }
+        if (ingots == 0) {
+            askPast(player, d, kept, today, now);
+            return;
+        }
+
         Mint.Plan plan = s.mint.preview(player.getUUID(), d.id(), d.value(), ingots, today);
         if (!plan.struck()) {
             Mint.State st = s.mint.state(player.getUUID(), today);
@@ -219,6 +275,7 @@ final class MintListener {
             player.sendSystemMessage(Messages.body(
                     "You are in no kingdom, so the taxed coin is not kept by anyone."));
         }
+        if (kept > 0) askPast(player, d, kept, today, now);
 
         s.log.tx(actor + " struck " + plan.coinsStruck() + " " + d.id() + " (" + plan.marksStruck()
                 + " Marks, " + plan.ingotsUsed() + " ingots); to player " + plan.coinsToPlayer()

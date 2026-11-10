@@ -109,6 +109,13 @@ Right-clicking a bound table never opens the smithing screen:
   Marks and Iron Crowns still circulate as change, from withdrawals and payouts;
 - an empty hand, or anything else, shows today's rate. `/mint` shows it anywhere.
 
+A strike stops at the full rate limit (owner, 2026-11-10, "stop and ask"). It strikes only
+what is left at full rate and keeps the other ingots, then says in chat and on the action
+bar, in red, what they would pay: "Full rate used for today. The next 64 ingots pay 320
+Sovereigns instead of 640. Click again within 10 s to strike them." A second click within
+10 s strikes past the limit at the reduced rate, and nothing asks again until midnight.
+The window and the yes are kept in memory, so a restart asks once more.
+
 The soft cap is counted in gold ingots per player per day (owner, 2026-11-03: gold may
 be farmed, since it is the only thing farmed into money and has other sinks). One gold
 ingot strikes 10 Sovereigns (`Mint.COINS_PER_STRIKE`, fixed in code). The first 320

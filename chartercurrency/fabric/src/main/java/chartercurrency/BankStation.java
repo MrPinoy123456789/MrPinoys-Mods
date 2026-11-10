@@ -572,7 +572,7 @@ final class BankStation {
         if (banks.isBank(level, pos)) {
             player.sendOverlayMessage(Messages.good("Bank: right-click to open. In the bank: ")
                     .append(ShopDisplay.coins(s.coin(), s.economy.getBalance(player.getUUID(), s.coin()))));
-        } else if (mint.isMint(level, pos)) {
+        } else if (mint.isMint(level, pos) && !mint.asking(player)) {
             player.sendOverlayMessage(Messages.good("Mint: right-click with gold ingots. ")
                     .append(Messages.body(mint.allowanceFor(player))));
         }
