@@ -138,12 +138,18 @@ public final class IncendiumGameTest {
             // the Greatsword's attributes are in force, but a stick is in hand: the swap trick
             last.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.copy());
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
+            // zombies burn in the daylight of the test world, and a burn leaves them briefly hit-proof, which would eat this
+            // stick's blow; clear that first so the test is about the swap, not the sun
+            first.clearFire();
+            first.damageCooldownTime = 0;
             player.attack(first);
             helper.assertTrue(player.entityTags().contains("foundry_test_sacrificed"), "a swap off the Greatsword dodged its price");
             player.removeTag("foundry_test_sacrificed");
             // really holding it: Incendium's own advancement pays, so Foundry stays out
             last.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.copy());
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.copy());
+            second.clearFire();
+            second.damageCooldownTime = 0;
             player.attack(second);
             helper.assertFalse(player.entityTags().contains("foundry_test_sacrificed"), "Foundry charged a real Greatsword hit too");
             first.discard();
