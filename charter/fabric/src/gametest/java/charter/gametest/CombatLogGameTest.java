@@ -87,6 +87,7 @@ public final class CombatLogGameTest {
             logger.getInventory().add(new ItemStack(Items.DIAMOND, 7));
             Mannequin body = CombatLog.spawnBody(logger, false);
             helper.assertTrue(body != null && CombatLog.isBody(body) && CombatLog.bodyOf(logger.getUUID()) == body, "No body was left");
+            helper.assertTrue(!body.isRemoved() && body.isAlive(), "The body was removed as it entered the world");
             helper.assertTrue(body.blockPosition().equals(logger.blockPosition()), "The body is not where the player stood: " + body.blockPosition());
             helper.assertTrue(net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
                     .allowDamage(body, kit.level.damageSources().playerAttack(killer), 4.0F), "A rule refused a hit on the body");

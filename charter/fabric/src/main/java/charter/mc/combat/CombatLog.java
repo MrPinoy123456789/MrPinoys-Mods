@@ -244,9 +244,13 @@ public final class CombatLog {
             }
         }
         int experience = keeps ? 0 : Math.min(player.experienceLevel * 7, 100);
-        level.addFreshEntity(body);
         int seconds = Math.max(1, CharterServer.runtime().knobs.combatBodySeconds);
+        // Listed before it enters the world: the load event discards any body that is not listed (one a crash left).
         BODIES.put(player.getUUID(), new Body(player.getUUID(), name, body, items, experience, keeps, ticks + seconds * 20));
+        if (!level.addFreshEntity(body)) {
+            BODIES.remove(player.getUUID());
+            return null;
+        }
         tellNear(level, body.position(), Text.get("combat.body_left", "player", name));
         CharterMod.LOG.info("[Combat] {} logged out in a fight; their body stands at {} for {} s", name,
                 body.blockPosition().toShortString(), seconds);
