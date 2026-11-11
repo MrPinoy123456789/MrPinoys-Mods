@@ -155,6 +155,8 @@ public final class FoundryMod implements ModInitializer {
         FoundryDatapack.init(set);
         FoundryCommands.register();
         ElytraPurge.register();
+        Farming.register();
+        Scythe.register();
         WornDisplays.registerCommand();
         Swings.register();
         ArmourCloak.register();

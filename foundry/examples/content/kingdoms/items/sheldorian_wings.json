@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_wings",
+  "display_name": "Dragonfly Wings",
+  "lore": [
+    "Four glassy wings on every Shel'dorian's back.",
+    "They do not glide; they lift a second jump."
+  ],
+  "base_item": "minecraft:green_dye",
+  "texture": "kingdoms:item/sheldorian_wings",
+  "worn_model": "kingdoms:item/worn/sheldorian_wings",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

@@ -169,5 +169,45 @@
       "every": 40,
       "colour": "#6FAF3A"
     }
+  },
+  "race:sheldorian": {
+    "scale": 0.85,
+    "fall_damage": 0.5,
+    "jump_drift": 0.15,
+    "wing_dash": {
+      "charges": 3,
+      "refill": 30,
+      "gap": 8,
+      "up": 0.8,
+      "forward": 1.2,
+      "max_speed": 1.3,
+      "ceiling": 12,
+      "hit_drop": 20
+    },
+    "sense": {
+      "name": "Harvest sense",
+      "blocks": [
+        "minecraft:wheat[age=7]",
+        "minecraft:carrots[age=7]",
+        "minecraft:potatoes[age=7]",
+        "minecraft:beetroots[age=3]",
+        "minecraft:nether_wart[age=3]",
+        "minecraft:sweet_berry_bush[age=3]",
+        "minecraft:cocoa[age=2]",
+        "minecraft:bee_nest[honey_level=5]",
+        "minecraft:beehive[honey_level=5]"
+      ],
+      "radius": 12,
+      "every": 40,
+      "colour": "#D8B23A"
+    },
+    "farming": {
+      "grow_radius": 6,
+      "grow_every": 40,
+      "harvest_chance": 0.25,
+      "breed_share": 0.5,
+      "baby_share": 0.25,
+      "hearty": 0.25
+    }
   }
 }

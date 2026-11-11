@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_scythe_3",
+  "display_name": "Harvest Scythe III",
+  "lore": [
+    "A full swing sweeps, like a sword.",
+    "Right click a crop: harvests and replants every ripe crop in a 5 by 5.",
+    "Right click dirt or grass: tills a 5 by 5. 1 durability a block.",
+    "Fully upgraded."
+  ],
+  "base_item": "minecraft:iron_hoe",
+  "texture": "kingdoms:item/sheldorian_scythe_3",
+  "held_model": "kingdoms:item/held/sheldorian_scythe_3",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "epic",
+  "attack_damage": 8,
+  "attack_speed": 1.3,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes",
+      "minecraft:swords"
+    ]
+  },
+  "handheld": true,
+  "durability": 1800,
+  "require_permission": "race:sheldorian",
+  "locked_message": "Only the Shel'dorian can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.sweep",
+          "volume": 0.6,
+          "pitch": 0.9
+        }
+      ]
+    }
+  ]
+}

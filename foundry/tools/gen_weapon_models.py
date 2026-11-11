@@ -104,6 +104,9 @@ g.MATERIALS.update({
     "drumhead": dict(base="#e3cfa6", pattern="felt", noise=6, bevel=12),
     "goat_horn": dict(base="#d9cdb0", pattern="ringed", noise=7, bevel=22),
     "banner_red": dict(base="#a52a2a", pattern="felt", noise=7, bevel=14),
+    # the Shel'dorian scythe (2026-11-10)
+    "straw": dict(base="#d8b23a", pattern="ringed", noise=8, bevel=14),
+    "straw_dark": dict(base="#a8842a", pattern="ringed", noise=8, bevel=12),
     # the Crown Mace (2026-11-09), after the server's Discord icon
     "royal_grip": dict(base="#8470be", pattern="leather", noise=6, bevel=20),
     "royal_grip_dark": dict(base="#463870", pattern="leather", noise=6, bevel=16),
@@ -278,6 +281,34 @@ def snaghook(t):
         parts += [box(8.9, 9.25, 10.4, 14.6, "steel" if t == 2 else "iron_dark", 0.3), box(5.7, 6.5, 11.3, 12.1, trim, 0.4)]
     if t == 2:
         parts += [box(7.4, 8.6, 11.0, 12.4, "rune_gold", 0.5), box(4.8, 5.9, 11.8, 12.8, "gold", 0.4)]
+    return parts
+
+
+def scythe(t):
+    """A farmer's scythe: a long pale haft with a hand peg, a wheat sheaf bound under the head, and a long curved blade
+    sweeping off to the left. Iron, then diamond, then netherite edged with gold."""
+    blade = ["crude_iron", "diamond_blade", "netherite"][t]
+    edge = ["steel", "diamond_edge", "gold"][t]
+    haft = ["pale_wood", "haft", "haft_dark"][t]
+    parts = [
+        box(7.4, 8.6, -4.0, 16.0, haft, 0.7),                      # the haft
+        box(8.6, 10.6, 5.0, 5.9, haft, 0.6),                       # the hand peg
+        box(7.2, 8.8, -4.6, -3.6, "straw_dark", 0.9),              # the butt cap
+        box(7.1, 8.9, 12.6, 14.2, "straw", 1.1),                   # the sheaf bound under the head
+        box(6.6, 7.2, 11.4, 13.4, "straw", 0.5), box(8.8, 9.4, 11.4, 13.4, "straw", 0.5),
+        box(7.0, 9.0, 14.2, 14.7, "straw_dark", 1.2),              # its binding
+        box(6.9, 9.1, 15.4, 17.2, blade, 0.6),                     # the collar at the head
+        box(3.6, 6.9, 15.8, 17.8, blade, 0.42),                    # the blade, running left a long way
+        box(0.4, 3.6, 15.4, 17.6, blade, 0.4),
+        box(-2.6, 0.4, 14.8, 17.0, blade, 0.38),
+        box(-4.6, -2.6, 13.8, 16.2, blade, 0.36),
+        box(-5.8, -4.6, 12.4, 14.8, blade, 0.32),                  # curling down at the tip
+        box(-4.6, 6.9, 15.0, 15.6, edge, 0.46),                    # the bright cutting edge underneath
+    ]
+    if t >= 1:
+        parts += [box(9.1, 9.5, 15.6, 17.0, edge, 0.5)]           # a tang behind the collar
+    if t == 2:
+        parts += [box(7.4, 8.6, 15.8, 16.8, "rune_gold", 0.7), box(7.2, 8.8, 2.0, 2.6, "gold", 0.9)]
     return parts
 
 
@@ -941,7 +972,8 @@ def bounty_board():
 
 
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
-           "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook}
+           "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook,
+           "sheldorian_scythe": scythe}
 
 
 def model(name, parts, parent="minecraft:item/handheld", angle=-45):
@@ -957,7 +989,7 @@ def model(name, parts, parent="minecraft:item/handheld", angle=-45):
 
 ICONS = os.path.join(ASSETS, "textures", "item")
 # Weapons whose flat icon is drawn here from the model; the older ones are gen_icons.py's pixel art.
-DRAWN_FROM_MODEL = {"goblin_snaghook"}
+DRAWN_FROM_MODEL = {"goblin_snaghook", "sheldorian_scythe"}
 
 
 def icon(path):

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_hat",
+  "display_name": "Straw Sun Hat",
+  "lore": [
+    "Wide, woven and always a little sunburnt.",
+    "Worn by the Shel'dorian; it sits on top of a helmet."
+  ],
+  "base_item": "minecraft:wheat",
+  "texture": "kingdoms:item/sheldorian_hat",
+  "worn_model": "kingdoms:item/worn/sheldorian_hat",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

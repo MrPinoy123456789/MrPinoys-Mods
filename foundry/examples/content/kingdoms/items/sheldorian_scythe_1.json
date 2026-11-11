@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_scythe_1",
+  "display_name": "Harvest Scythe",
+  "lore": [
+    "A full swing sweeps, like a sword.",
+    "Right click a crop: harvests and replants every ripe crop in a 3 by 3.",
+    "Right click dirt or grass: tills a 3 by 3. 1 durability a block.",
+    "Craft: an iron hoe, an iron ingot, wheat and a hay bale. Fits the 2 by 2 grid.",
+    "Upgrade: 2 diamonds and 2 golden carrots, crafted with this at a crafting table."
+  ],
+  "base_item": "minecraft:iron_hoe",
+  "texture": "kingdoms:item/sheldorian_scythe_1",
+  "held_model": "kingdoms:item/held/sheldorian_scythe_1",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "uncommon",
+  "attack_damage": 6,
+  "attack_speed": 1.3,
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes",
+      "minecraft:swords"
+    ]
+  },
+  "handheld": true,
+  "durability": 400,
+  "require_permission": "race:sheldorian",
+  "locked_message": "Only the Shel'dorian can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.sweep",
+          "volume": 0.6,
+          "pitch": 0.9
+        }
+      ]
+    }
+  ]
+}

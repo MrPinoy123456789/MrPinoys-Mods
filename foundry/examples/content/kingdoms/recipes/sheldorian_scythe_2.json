@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_scythe_2",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:sheldorian_scythe_1",
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:golden_carrot",
+    "minecraft:golden_carrot"
+  ],
+  "result": "kingdoms:sheldorian_scythe_2"
+}

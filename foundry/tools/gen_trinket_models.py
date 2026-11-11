@@ -105,6 +105,12 @@ MATERIALS = {
     "bone_white": dict(base="#ddd5bd", pattern="ringed", noise=6, bevel=16),
     "brass": dict(base="#b5a642", pattern="sheen", noise=6, bevel=36),
     "mug": dict(base="#9a6a3c", pattern="sheen", noise=7, bevel=30),
+    # the Shel'dorian sun hat (2026-11-10)
+    "straw": dict(base="#d8b23a", pattern="ringed", noise=9, bevel=16),
+    "straw_worn": dict(base="#c39a2e", pattern="ringed", noise=9, bevel=14),
+    "straw_dark": dict(base="#9c7a24", pattern="ringed", noise=8, bevel=12),
+    "band_red": dict(base="#a5312a", pattern="leather", noise=6, bevel=18),
+    "wheat_ear": dict(base="#e4c357", pattern="ringed", noise=10, bevel=10),
 }
 
 
@@ -613,6 +619,85 @@ def bombadil_cap():
     for p in parts:
         p["name"] = "hat"
     return parts
+
+
+def sheldorian_hat():
+    """The Shel'dorian's straw sun hat, in the head's model space: a wide flat brim of woven straw (its rim a darker
+    straw, dipping a little all round), a low round crown, a red band, and a tuft of wheat ears tucked into the band on
+    the wearer's left. Every part is named "hat", so the helmet versions lift the whole hat onto the helmet's top."""
+    y = 14.4
+    parts = [
+        part((-3.0, y - 0.6, -3.0), (19.0, y + 0.2, 19.0), "straw"),                                  # the brim
+        part((-3.0, y - 0.9, -5.4), (19.0, y - 0.3, -3.0), "straw_dark", rot=("x", 22.5, (8, y - 0.6, -3.0))),
+        part((-3.0, y - 0.9, 19.0), (19.0, y - 0.3, 21.4), "straw_dark", rot=("x", -22.5, (8, y - 0.6, 19.0))),
+        part((-5.4, y - 0.9, -3.0), (-3.0, y - 0.3, 19.0), "straw_dark", rot=("z", -22.5, (-3.0, y - 0.6, 8))),
+        part((19.0, y - 0.9, -3.0), (21.4, y - 0.3, 19.0), "straw_dark", rot=("z", 22.5, (19.0, y - 0.6, 8))),
+        part((1.4, y + 0.2, 1.4), (14.6, y + 2.0, 14.6), "band_red"),                                 # the band
+        part((1.8, y + 2.0, 1.8), (14.2, y + 4.6, 14.2), "straw_worn"),                               # the crown
+        part((3.0, y + 4.6, 3.0), (13.0, y + 5.6, 13.0), "straw"),
+        # the wheat tuft in the band, leaning out and back
+        part((0.6, y + 0.8, 4.0), (1.6, y + 6.8, 5.0), "wheat_ear", rot=("z", 22.5, (1.1, y + 0.8, 4.5))),
+        part((0.6, y + 0.8, 5.4), (1.6, y + 6.0, 6.4), "wheat_ear", rot=("x", -22.5, (1.1, y + 0.8, 5.9))),
+        part((0.6, y + 0.8, 2.6), (1.6, y + 5.6, 3.6), "wheat_ear", rot=("x", 22.5, (1.1, y + 0.8, 3.1))),
+    ]
+    for p in parts:
+        p["name"] = "hat"
+    return parts
+
+
+def paint_hat_icon():
+    """The sun hat's 16 by 16 icon: a wide straw brim, a low crown and a red band, with a wheat ear standing up."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(0, 11), (15, 11), (15, 12), (13, 14), (2, 14), (0, 12)], fill=(216, 178, 58, 255))
+    d.line([(1, 13), (14, 13)], fill=(156, 122, 36, 255))
+    d.rectangle((4, 6, 11, 10), fill=(195, 154, 46, 255))
+    d.rectangle((5, 5, 10, 6), fill=(216, 178, 58, 255))
+    d.rectangle((4, 9, 11, 10), fill=(165, 49, 42, 255))
+    d.line([(3, 9), (2, 2)], fill=(228, 195, 87, 255))
+    d.point([(2, 2), (3, 3), (1, 4), (3, 5)], fill=(240, 214, 120, 255))
+    return img
+
+
+def paint_dragonfly_wings():
+    """The Shel'dorian's wings: long narrow dragonfly wings, see through pale green with a fine gold vein net and a
+    gold leading edge, a dark spot near each tip. On the same plates and layout as the fairy wings, 128 by 128."""
+    size = 128
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    rng = random.Random("dragonfly-wings")
+
+    def wing(box, base, angle_deg, length, width):
+        x0, y0, x1, y1 = box
+        ang = math.radians(angle_deg)
+        ux, uy = math.cos(ang), -math.sin(ang)
+        vx, vy = -uy, ux
+        for py in range(y0, y1):
+            for px in range(x0, x1):
+                rx, ry = px + 0.5 - base[0], py + 0.5 - base[1]
+                along, across = rx * ux + ry * uy, rx * vx + ry * vy
+                t = along / length
+                if t < 0 or t > 1:
+                    continue
+                # long and narrow, widest a third of the way out, a rounded tip
+                half = width * (math.sin(math.pi * min(1.0, t * 1.4)) if t < 0.36 else math.cos((t - 0.36) / 0.64 * math.pi / 2) ** 0.6) + 0.5
+                d = abs(across)
+                if d > half:
+                    continue
+                c = mix(rgb("#bdf3cf"), rgb("#e8fff0"), t)
+                a = 120
+                if (int(along) % 4 == 0 or int(across + 40) % 3 == 0) and half - d > 0.8:
+                    c, a = mix(rgb("#d8b23a"), c, 0.35), 200   # the vein net
+                if across < 0 and half - d < 1.1:
+                    c, a = rgb("#c9a034"), 255                 # the gold leading edge
+                elif half - d < 0.8:
+                    c, a = rgb("#7fae6a"), 220                 # the rim
+                if 0.82 < t < 0.9 and d < half * 0.7:
+                    c, a = rgb("#3a4a2a"), 230                 # the spot near the tip
+                img.putpixel((px, py), tint(c, rng.randint(-4, 4)) + (a,))
+
+    wing((0, 0, 64, 80), (4, 76), 62, 80, 9.0)
+    wing((64, 0, 112, 48), (68, 4), -48, 52, 6.5)
+    return img
 
 
 FEATHER_W, FEATHER_H = 80, 128   # the feather's texels, beside the baked hat in a texture twice the bake's size
@@ -1210,7 +1295,7 @@ def paint_sack_icon():
     return img
 
 
-BACK_ITEMS = {"forgeman_pauldron", "kingdom_cape", "fairy_wings", "aurelia_banner", "fae_wings"}
+BACK_ITEMS = {"forgeman_pauldron", "kingdom_cape", "fairy_wings", "aurelia_banner", "fae_wings", "sheldorian_wings"}
 
 
 def mirror_front_to_back(el):
@@ -1264,7 +1349,7 @@ def helmet_shell(texture_key, tinted, grow=0.0):
 def write_wing_halves():
     """Each pair of wings as two models, the wearer's left pair and right pair, so each side can flap on its own
     (WornDisplays serves them as two displays turning about the spine). Same plates and texture, split at x = 8."""
-    for wings in ("fairy_wings", "fae_wings"):
+    for wings in ("fairy_wings", "fae_wings", "sheldorian_wings"):
         write_halves(wings)
 
 
@@ -1362,6 +1447,8 @@ def main():
     ears = paint_goblin_ears()
     built["goblin_ears"] = (goblin_ears(), ears)
     built["goblin_sack"] = bake("goblin_sack", goblin_sack())
+    built["sheldorian_hat"] = bake("sheldorian_hat", sheldorian_hat(), density=2)
+    built["sheldorian_wings"] = (wings_model(), paint_dragonfly_wings())
     for name, (elements, texture) in built.items():
         if name in BACK_ITEMS:
             elements = [mirror_front_to_back(e) for e in elements]
@@ -1385,7 +1472,10 @@ def main():
     write_helmets({"antler_circlet": built["antler_circlet"][0], "dwarf_beard": built["dwarf_beard"][0],
                    "merfolk_fins": built["merfolk_fins"][0], "merfolk_fins_dusk": built["merfolk_fins_dusk"][0],
                    "bombadil_cap": built["bombadil_cap"][0],
-                   "goblin_ears": built["goblin_ears"][0]})
+                   "goblin_ears": built["goblin_ears"][0], "sheldorian_hat": built["sheldorian_hat"][0]})
+    paint_hat_icon().save(os.path.join(ASSETS, "textures", "item", "sheldorian_hat.png"))
+    paint_dragonfly_wings().crop((0, 0, 112, 80)).resize((22, 16), Image.LANCZOS).crop((3, 0, 19, 16)).save(
+        os.path.join(ASSETS, "textures", "item", "sheldorian_wings.png"))
     paint_ears_icon(ears).save(os.path.join(ASSETS, "textures", "item", "goblin_ears.png"))
     paint_sack_icon().save(os.path.join(ASSETS, "textures", "item", "goblin_sack.png"))
     paint_cap_icon().save(os.path.join(ASSETS, "textures", "item", "bombadil_cap.png"))

@@ -841,6 +841,21 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:sheldorian_wings",
+        "bedrock_identifier": "kingdoms:sheldorian_wings",
+        "display_name": "Dragonfly Wings",
+        "bedrock_options": {
+          "icon": "kingdoms:sheldorian_wings",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:blaze_rod": [
@@ -1122,6 +1137,70 @@
         "display_name": "Tide Net",
         "bedrock_options": {
           "icon": "kingdoms:tide_net",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:wheat": [
+      {
+        "type": "definition",
+        "model": "kingdoms:sheldorian_hat",
+        "bedrock_identifier": "kingdoms:sheldorian_hat",
+        "display_name": "Straw Sun Hat",
+        "bedrock_options": {
+          "icon": "kingdoms:sheldorian_hat",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:iron_hoe": [
+      {
+        "type": "definition",
+        "model": "kingdoms:sheldorian_scythe_1",
+        "bedrock_identifier": "kingdoms:sheldorian_scythe_1",
+        "display_name": "Harvest Scythe",
+        "bedrock_options": {
+          "icon": "kingdoms:sheldorian_scythe_1",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:sheldorian_scythe_2",
+        "bedrock_identifier": "kingdoms:sheldorian_scythe_2",
+        "display_name": "Harvest Scythe II",
+        "bedrock_options": {
+          "icon": "kingdoms:sheldorian_scythe_2",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:sheldorian_scythe_3",
+        "bedrock_identifier": "kingdoms:sheldorian_scythe_3",
+        "display_name": "Harvest Scythe III",
+        "bedrock_options": {
+          "icon": "kingdoms:sheldorian_scythe_3",
           "display_handheld": true,
           "allow_offhand": true,
           "creative_category": "equipment"

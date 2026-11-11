@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_scythe_3",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:sheldorian_scythe_2",
+    "minecraft:netherite_ingot",
+    "minecraft:torchflower",
+    "minecraft:pitcher_pod"
+  ],
+  "result": "kingdoms:sheldorian_scythe_3"
+}

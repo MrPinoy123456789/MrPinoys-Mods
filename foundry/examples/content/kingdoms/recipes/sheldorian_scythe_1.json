@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_scythe_1",
+  "type": "shapeless",
+  "unlock_permission": "race:sheldorian",
+  "ingredients": [
+    "minecraft:iron_hoe",
+    "minecraft:iron_ingot",
+    "minecraft:wheat",
+    "minecraft:hay_block"
+  ],
+  "result": "kingdoms:sheldorian_scythe_1"
+}

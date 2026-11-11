@@ -55,7 +55,12 @@ public record RaceTraits(Map<String, Trait> races) {
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                         Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
-                        double furnaceExp) {
+                        double furnaceExp, Farming farming) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale, double furnaceExp) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, furnaceExp, null);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                      Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale) {
             this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, 0);
@@ -163,6 +168,13 @@ public record RaceTraits(Map<String, Trait> races) {
     /** The Goblins' pickings: unopened chests underground and in the ruins, none of them the Humans' surface loot. */
     public static final List<String> BURGLE = List.of("#loot:minecraft:chests/simple_dungeon", "#loot:minecraft:chests/desert_pyramid",
             "#loot:minecraft:chests/jungle_temple", "#loot:minecraft:chests/pillager_outpost", "#loot:minecraft:chests/igloo_chest");
+    /** The Shel'dorian's Harvest sense: what is ready to pick. */
+    public static final List<String> HARVEST = List.of("minecraft:wheat[age=7]", "minecraft:carrots[age=7]",
+            "minecraft:potatoes[age=7]", "minecraft:beetroots[age=3]", "minecraft:nether_wart[age=3]",
+            "minecraft:sweet_berry_bush[age=3]", "minecraft:cocoa[age=2]", "minecraft:bee_nest[honey_level=5]",
+            "minecraft:beehive[honey_level=5]");
+    /** The Shel'dorian's farming passives (2026-11-10). */
+    public static final Farming SHELDORIAN_FARMING = new Farming(6, 40, 0.25, 0.5, 0.25, 0.25);
     public static final List<String> NESTS = List.of("minecraft:bee_nest", "minecraft:beehive", "minecraft:turtle_egg",
             "minecraft:sniffer_egg", "minecraft:frogspawn");
 
@@ -189,6 +201,9 @@ public record RaceTraits(Map<String, Trait> races) {
                 new Sense("Kindred sense", NESTS, 12, 40, 0x6FAF3A)));
         r.put("race:goblin", new Trait(new Stride(0.1, Ground.ANYWHERE), null, 0, 0, new Sense("Burgle sense", BURGLE, 10, 40, 0xB5A642), 0,
                 null, null, null, Scrabble.DEFAULT, true, SMALL));
+        // the Shel'dorian (no kingdom, 2026-11-10): the Fae's wing dash, a little small, and farming
+        r.put("race:sheldorian", new Trait(null, null, 0.5, 0.15, new Sense("Harvest sense", HARVEST, 12, 40, 0xD8B23A), 0,
+                null, Dash.DEFAULT, null, null, false, 0.85, 0, SHELDORIAN_FARMING));
         return new RaceTraits(Map.copyOf(r));
     }
 
@@ -341,8 +356,20 @@ public record RaceTraits(Map<String, Trait> races) {
         if (scale < 0.1 || scale > 2) problems.add(where + " scale must be 0.1 to 2");
         double furnaceExp = o.has("furnace_exp") ? o.get("furnace_exp").getAsDouble() : 0;
         if (furnaceExp < 0 || furnaceExp > 2) problems.add(where + " furnace_exp must be 0 to 2");
+        Farming farming = null;
+        if (o.has("farming")) {
+            JsonObject fa = o.getAsJsonObject("farming");
+            int radius = fa.has("grow_radius") ? fa.get("grow_radius").getAsInt() : 0;
+            int every = fa.has("grow_every") ? fa.get("grow_every").getAsInt() : 40;
+            if (radius < 0 || radius > 16 || every < 10) problems.add(where + " farming: grow_radius 0 to 16, grow_every 10 ticks or more");
+            double hearty = fa.has("hearty") ? fa.get("hearty").getAsDouble() : 0;
+            if (hearty < 0 || hearty > 1) problems.add(where + " farming: hearty must be from 0 to 1");
+            farming = new Farming(Math.max(0, Math.min(16, radius)), Math.max(10, every), share(fa, "harvest_chance", where + " farming", problems),
+                    share(fa, "breed_share", where + " farming", problems), share(fa, "baby_share", where + " farming", problems),
+                    Math.max(0, Math.min(1, hearty)));
+        }
         return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut,
-                Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)));
+                Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)), farming);
     }
 
     /**
@@ -364,6 +391,20 @@ public record RaceTraits(Map<String, Trait> races) {
         }
         return v;
     }
+
+    /**
+     * A farming race's passives (the Shel'dorian, 2026-11-10), {@code "farming": {...}} in race_traits.json; every
+     * part is optional and 0 turns it off.
+     * <ul>
+     *   <li>{@code grow_radius}, {@code grow_every}: Green Thumb, one random crop within the radius grows a stage every
+     *       so many ticks;
+     *   <li>{@code harvest_chance}: Harvest Hands, the chance a ripe crop broken by hand (no Fortune) gives one more;
+     *   <li>{@code breed_share}, {@code baby_share}: Herder, the share of the breeding wait and of a baby's growing up
+     *       taken off for animals they breed;
+     *   <li>{@code hearty}: the extra share of saturation from crop foods.
+     * </ul>
+     */
+    public record Farming(int growRadius, int growEvery, double harvestChance, double breedShare, double babyShare, double hearty) {}
 
     /** A block id with optional block state values, as in {@code minecraft:cocoa[age=2]}. */
     public record BlockMatch(String id, Map<String, String> state) {

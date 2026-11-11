@@ -86,6 +86,7 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         Map<String, WornPlacement> items = new LinkedHashMap<>();
         items.put("kingdoms:fairy_wings", new WornPlacement(1.2f, 0.34f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
         items.put("kingdoms:fae_wings", new WornPlacement(1.2f, 0.34f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
+        items.put("kingdoms:sheldorian_wings", new WornPlacement(1.2f, 0.34f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
         // the dorsal fin's root is the spine itself (model z 8), so it sits at the back's surface, not out behind it
         items.put("kingdoms:dorsal_fin", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false));
         items.put("kingdoms:goblin_sack", new WornPlacement(1.2f, 0.14f, 0f, 1.3f, false, 0f, 0f, 0f, false, false, true, false, true));
@@ -116,6 +117,9 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         races.put("race:mossbeard_s_muddle", List.of(new RaceLook("kingdoms:bombadil_cap", "head/hat", false, false)));
         races.put("race:goblin", List.of(new RaceLook("kingdoms:goblin_ears", "head/hat", false, false),
                 new RaceLook("kingdoms:goblin_sack", "chest/cape", false, false)));
+        // the Shel'dorian (no kingdom, node race:sheldorian): a straw sun hat and dragonfly wings that lift a second jump
+        races.put("race:sheldorian", List.of(new RaceLook("kingdoms:sheldorian_hat", "head/hat", false, false),
+                new RaceLook("kingdoms:sheldorian_wings", "chest/cape", false, true, FAE_DOUBLE_JUMP, 0)));
         return Map.copyOf(races);
     }
 

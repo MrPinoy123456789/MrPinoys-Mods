@@ -412,7 +412,27 @@ def goblin(t):
     )
 
 
-WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle, goblin]
+def sheldorian(t):
+    reach = ["3 by 3", "3 by 3", "5 by 5"][t]
+    return dict(
+        key="sheldorian_scythe", name="Harvest Scythe", base="minecraft:iron_hoe", damage=[6, 7, 8][t], speed=1.3,
+        tier_durability=[400, 900, 1800],
+        # the swords tag gives it a sword's sweep and Sweeping Edge
+        extra_tags=["minecraft:swords"],
+        lore=["A full swing sweeps, like a sword.",
+              f"Right click a crop: harvests and replants every ripe crop in a {reach}.",
+              f"Right click dirt or grass: tills a {reach}. 1 durability a block."],
+        mechanics=[
+            {"trigger": "on_hit_entity", "actions": [sound("minecraft:entity.player.attack.sweep", 0.6, 0.9)]},
+        ],
+        upgrade=[None,
+                 ["minecraft:diamond", "minecraft:diamond", "minecraft:golden_carrot", "minecraft:golden_carrot"],
+                 ["minecraft:netherite_ingot", "minecraft:torchflower", "minecraft:pitcher_pod"]],
+        upgrade_text=[None, "2 diamonds and 2 golden carrots", "a netherite ingot, a torchflower and a pitcher pod"],
+    )
+
+
+WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle, goblin, sheldorian]
 DEFAULT_NS = "kingdoms"
 # The Fairies' wand used to be demo:fairy_wand, demo:fairy_wand_2 and demo:fairy_wand_3. Those ids stay as placeholders
 # that turn into the new wand in a player's inventory (replaced_by), so nobody loses one.
@@ -422,7 +442,8 @@ NUMERALS = ["", " II", " III"]
 # Each weapon belongs to one kingdom: only its members hold the race node Charter grants.
 GATES = {"azrak_pick": ("azrak", "Dwarves of Azrak"), "aurelia_oathblade": ("aurelia", "Humans of Aurelia"),
          "azurius_trident": ("azurius", "Merfolk of Azurius"), "faeloria_staff": ("faeloria", "Fae of Faeloria"),
-         "everdelle_wand": ("everdelle", "Fairies of Everdelle"), "goblin_snaghook": ("goblin", "Goblins")}
+         "everdelle_wand": ("everdelle", "Fairies of Everdelle"), "goblin_snaghook": ("goblin", "Goblins"),
+         "sheldorian_scythe": ("sheldorian", "Shel'dorian")}
 
 # The rank 1 recipe of each weapon: a cheap starter, so a player who loses one can make another. Only players of the race
 # get it in their recipe book (unlock_permission); 4 items or fewer, so it fits the inventory's 2 by 2 grid.
@@ -439,6 +460,8 @@ STARTERS = {
                        "a stick, an iron ingot, a feather and any small flower"),
     "goblin_snaghook": (["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:string", "minecraft:bone"],
                         "2 iron ingots, a string and a bone"),
+    "sheldorian_scythe": (["minecraft:iron_hoe", "minecraft:iron_ingot", "minecraft:wheat", "minecraft:hay_block"],
+                          "an iron hoe, an iron ingot, wheat and a hay bale"),
 }
 
 
@@ -502,6 +525,8 @@ def main():
             item["handheld"] = True
             if "tool" in w:
                 item["tool"] = w["tool"]
+            if "tier_durability" in w:
+                item["durability"] = w["tier_durability"][t]
             item["require_permission"] = "race:" + node
             item["locked_message"] = "Only the " + people + " can wield this."
             item["keep_on_death"] = True
