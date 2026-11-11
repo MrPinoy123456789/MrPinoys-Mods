@@ -43,6 +43,8 @@ public final class CombatFlight {
         if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
         fought(victim);
         fought(attacker);
+        // a Glamoured Fae who strikes a player is seen (the staff's cloak is an escape, not an ambush)
+        ArmourCloak.attacked(attacker);
         slow(victim);
         slow(attacker);
     }

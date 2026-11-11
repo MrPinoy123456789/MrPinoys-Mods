@@ -256,6 +256,7 @@ public final class FoundryMod implements ModInitializer {
             ElytraRaces.clear();
             RocketBan.clear();
             CombatFlight.clear();
+            ArmourCloak.clear();
             Tidewater.clear();
             ArmsRuntime.clear();
             Hints.clear();

@@ -283,7 +283,7 @@ def faeloria(t):
         lore=[f"Left click: Thorn Bolt, {thorn} damage and {secs(venom)}s of poison.",
               f"Right click: hold for a second, then let go (on Bedrock: tap once and keep it in hand). Bramble Burst bursts where it lands. {secs(burst_cd)}s recharge.",
               f"  Every enemy within {reach:g} blocks takes {burst} damage, is poisoned and rooted for {secs(root)}s. The Fae are spared.",
-              f"Sneak and right click: Glamour, invisible (armour too) and swift for {secs(glam)}s. {secs(glam_cd)}s recharge."],
+              f"Sneak and right click: Glamour, unseen (gear too) and swift for {secs(glam)}s. Hitting a player ends it. {secs(glam_cd)}s recharge."],
         mechanics=[
             {"name": "Thorn Bolt", "trigger": "on_swing", "cooldown_ticks": 16,
              "actions": [sound("minecraft:block.sweet_berry_bush.pick_berries", 1.0, 1.4),

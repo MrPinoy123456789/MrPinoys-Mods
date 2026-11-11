@@ -576,6 +576,68 @@ public final class WeaponsGameTest {
         helper.succeed();
     }
 
+    /**
+     * Glamour hides everything (owner, 2026-11-11, "armour and weapon still show"): other players are sent empty gear for
+     * all six slots, the race looks vanish, and the caster keeps their real gear and their own view. Hitting a player ends
+     * it; taking a hit does not; milk does.
+     */
+    @GameTest(maxTicks = 40)
+    public void glamourHidesAllSixSlotsAndBreaksOnAPlayerHit(GameTestHelper helper) {
+        var fae = holder(helper, "kingdoms:faeloria_staff_1");
+        TestPerms.grant(fae, "race:faeloria");
+        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
+        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(net.minecraft.world.item.Items.IRON_BOOTS));
+        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(net.minecraft.world.item.Items.SHIELD));
+        fae.setShiftKeyDown(true);
+        item("kingdoms:faeloria_staff_1").use(helper.getLevel(), fae, InteractionHand.MAIN_HAND);
+        helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "Glamour did not cloak");
+        var sent = foundry.mc.ArmourCloak.equipment(fae, true);
+        helper.assertValueEqual(sent.size(), 6, "slots sent");
+        helper.assertTrue(sent.stream().allMatch(p -> p.getSecond().isEmpty()), "a slot still shows to others: " + sent);
+        helper.assertTrue(sent.stream().map(com.mojang.datafixers.util.Pair::getFirst).toList().containsAll(java.util.List.of(
+                net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.entity.EquipmentSlot.OFFHAND)), "the hands are not hidden");
+        helper.assertTrue(fae.getMainHandItem().is(item("kingdoms:faeloria_staff_1")) && fae.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD)
+                && fae.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.IRON_HELMET),
+                "the caster's real gear changed");
+        var real = foundry.mc.ArmourCloak.equipment(fae, false);
+        helper.assertTrue(real.stream().filter(p -> !p.getSecond().isEmpty()).count() == 6, "the real gear sent back is not all six: " + real);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(fae.isInvisible(), "the caster is not invisible");
+            var look = foundry.core.WornPlacement.defaults().find("kingdoms:antler_circlet", "head/hat");
+            if (look.isPresent()) {
+                var m = foundry.mc.WornDisplays.transformFor(fae, look.get());
+                helper.assertTrue(m.getScale(new org.joml.Vector3f()).length() < 1e-6, "the antlers still show while invisible");
+            }
+            // taking a player's hit does not break it; dealing one does
+            var foe = holder(helper, "kingdoms:faeloria_staff_1");
+            var level = helper.getLevel();
+            foundry.mc.CombatFlight.hurt(fae, level.damageSources().playerAttack(foe));
+            helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae) && fae.hasEffect(MobEffects.INVISIBILITY), "taking a hit broke the Glamour");
+            foundry.mc.CombatFlight.hurt(foe, level.damageSources().playerAttack(fae));
+            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "hitting a player did not break the Glamour");
+            helper.assertFalse(fae.hasEffect(MobEffects.INVISIBILITY) || fae.isInvisible(), "the Glamoured Fae stayed invisible after a hit");
+            // cast again, then milk: the cloak ends on the next tick
+            fae.setShiftKeyDown(true);
+            foundry.mc.ArmourCloak.hide(fae, 200);
+            fae.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 200));
+            fae.removeAllEffects();
+            fae.setInvisible(false);
+        });
+        helper.runAfterDelay(6, () -> {
+            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "the cloak outlasted the milk");
+            // a short cloak ends with its time
+            fae.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 200));
+            foundry.mc.ArmourCloak.hide(fae, 5);
+        });
+        helper.runAfterDelay(9, () -> helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "the cloak ended early"));
+        helper.runAfterDelay(16, () -> {
+            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "the cloak outlasted its time");
+            helper.succeed();
+        });
+    }
+
     @GameTest(maxTicks = 120)
     public void theStaffHoldIsDecidedAtTheStartNotWhenYouLetGo(GameTestHelper helper) {
         var player = holder(helper, "kingdoms:faeloria_staff_1");
