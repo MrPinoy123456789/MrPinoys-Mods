@@ -75,10 +75,44 @@ public final class PackFiles {
                         + def.texture() + "\"}}\n");
             }
             Ident threeD = def.wornModel() != null ? def.wornModel() : def.heldModel();
-            out.put(clientItemPath(def.id()), threeD == null
+            String item = threeD == null
                     ? "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + modelId + "\"}}\n"
-                    : withWornModel(modelId, threeD));
+                    : withWornModel(modelId, threeD);
+            if (SHIELD.equals(def.baseItem().toString())) {
+                Ident raised = blockingModel(modelId);
+                out.put(modelPath(raised), blockingModelJson(modelId));
+                item = raisedWhenUsing(item, raised);
+            }
+            out.put(clientItemPath(def.id()), item);
         }
         return out;
+    }
+
+    static final String SHIELD = "minecraft:shield";
+
+    /**
+     * Vanilla's shield_blocking hand poses (26.3). A custom shield model only has the lowered poses it gets from
+     * minecraft:item/shield, so without these it never lifts when the player blocks.
+     */
+    static final String BLOCKING_DISPLAY = "{\"thirdperson_righthand\":{\"rotation\":[45,155,0],\"translation\":[-3.49,11,-2],\"scale\":[1,1,1]},"
+            + "\"thirdperson_lefthand\":{\"rotation\":[45,155,0],\"translation\":[11.51,7,2.5],\"scale\":[1,1,1]},"
+            + "\"firstperson_righthand\":{\"rotation\":[0,180,-5],\"translation\":[-15,3.25,-11],\"scale\":[1.25,1.25,1.25]},"
+            + "\"firstperson_lefthand\":{\"rotation\":[0,180,-5],\"translation\":[5,5,-11],\"scale\":[1.25,1.25,1.25]}}";
+
+    /** {@code kingdoms:item/held/stoneward} to {@code kingdoms:item/held/stoneward_blocking}. */
+    public static Ident blockingModel(Ident model) {
+        return new Ident(model.namespace(), model.path() + "_blocking");
+    }
+
+    /** The raised shield: the item's own model with the blocking hand poses on top. */
+    static String blockingModelJson(Ident model) {
+        return "{\"parent\":\"" + model + "\",\"display\":" + BLOCKING_DISPLAY + "}\n";
+    }
+
+    /** Wraps a client item definition so it draws the raised model while the item is in use (blocking). */
+    static String raisedWhenUsing(String itemDefinition, Ident raised) {
+        String inner = itemDefinition.substring("{\"model\":".length(), itemDefinition.length() - "}\n".length());
+        return "{\"model\":{\"type\":\"minecraft:condition\",\"property\":\"minecraft:using_item\",\"on_true\":{\"type\":\"minecraft:model\",\"model\":\""
+                + raised + "\"},\"on_false\":" + inner + "}}\n";
     }
 }

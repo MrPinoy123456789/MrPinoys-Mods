@@ -1877,6 +1877,30 @@ public final class CoreSuite {
         var plainSet = Validator.validate(java.util.List.of(new Validator.Sourced("p.json", plain.def())), java.util.List.of(), i -> true, p -> false, p -> null, java.util.List.of());
         check(PackFiles.generate(plainSet).isEmpty(), "an item with no custom look generates nothing");
 
+        // A shield with its own model lifts when blocking: a using_item switch to a generated raised model.
+        var shield = ItemParser.parse("ward.json", GOOD.replace("t:sword", "t:ward").replace("minecraft:diamond_sword", "minecraft:shield")
+                .replace("\"durability\": 500", "\"durability\": 336, \"model\": \"t:item/held/ward\""));
+        var shieldSet = Validator.validate(java.util.List.of(new Validator.Sourced("ward.json", shield.def())), java.util.List.of(), i -> true,
+                p -> p.equals("t/models/item/held/ward.json"), p -> "{\"parent\":\"minecraft:item/shield\"}", java.util.List.of());
+        var shieldFiles = PackFiles.generate(shieldSet);
+        check(!shieldSet.hasErrors() && shieldFiles.keySet().equals(java.util.Set.of("t/items/ward.json", "t/models/item/held/ward_blocking.json")),
+                "a modelled shield generates its client item and a raised model, got " + shieldFiles.keySet() + " " + shieldSet.problems());
+        var shieldItem = com.google.gson.JsonParser.parseString(shieldFiles.get("t/items/ward.json")).getAsJsonObject().getAsJsonObject("model");
+        check(shieldItem.get("type").getAsString().equals("minecraft:condition") && shieldItem.get("property").getAsString().equals("minecraft:using_item")
+                && shieldItem.getAsJsonObject("on_true").get("model").getAsString().equals("t:item/held/ward_blocking")
+                && shieldItem.getAsJsonObject("on_false").get("model").getAsString().equals("t:item/held/ward"),
+                "the shield switches to the raised model while in use, got " + shieldItem);
+        var raised = com.google.gson.JsonParser.parseString(shieldFiles.get("t/models/item/held/ward_blocking.json")).getAsJsonObject();
+        check(raised.get("parent").getAsString().equals("t:item/held/ward")
+                && raised.getAsJsonObject("display").getAsJsonObject("thirdperson_righthand").getAsJsonArray("rotation").get(0).getAsInt() == 45
+                && raised.getAsJsonObject("display").has("firstperson_lefthand"),
+                "the raised model is the shield's own model with the blocking hand poses, got " + raised);
+        var swordModel = ItemParser.parse("s.json", GOOD.replace("\"durability\": 500", "\"durability\": 500, \"model\": \"t:item/held/s\""));
+        var swordSet = Validator.validate(java.util.List.of(new Validator.Sourced("s.json", swordModel.def())), java.util.List.of(), i -> true,
+                p -> true, p -> "{}", java.util.List.of());
+        check(PackFiles.generate(swordSet).equals(java.util.Map.of("t/items/sword.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"t:item/held/s\"}}\n")),
+                "a modelled non-shield is unchanged, got " + PackFiles.generate(swordSet));
+
         // A hand-written model must have every non-vanilla texture it names on disk.
         String modelDef = GOOD.replace("t:sword", "t:staff").replace("\"stack_size\": 1, \"durability\": 500",
                 "\"model\": \"t:item/staff\"");

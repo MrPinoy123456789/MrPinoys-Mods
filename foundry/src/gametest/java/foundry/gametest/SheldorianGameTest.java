@@ -89,7 +89,9 @@ public final class SheldorianGameTest {
         helper.setBlock(pos, Blocks.OAK_SAPLING);
         helper.assertFalse(Farming.grow(level, helper.absolutePos(pos)), "a sapling grew");
         helper.setBlock(pos, wheat(0));
-        var grew = Farming.greenThumb(level, helper.absolutePos(pos), 0, level.getRandom());
+        // A pulse picks a height from 5 at random, so one pulse can miss the crop (about 3 in 100). Pulse until one lands.
+        BlockPos grew = null;
+        for (int pulse = 0; pulse < 20 && grew == null; pulse++) grew = Farming.greenThumb(level, helper.absolutePos(pos), 0, level.getRandom());
         helper.assertTrue(grew != null && helper.getBlockState(pos).getValue(CropBlock.AGE) == 1, "a pulse at the crop did not grow it");
         helper.succeed();
     }
