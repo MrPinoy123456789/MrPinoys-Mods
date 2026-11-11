@@ -28,13 +28,12 @@ public final class GogglesGameTest {
         return p;
     }
 
-    /** The goggles go in the helmet slot and are drawn with their own equipment asset. */
+    /** The goggles go in the helmet slot and have no equipment asset, so clients draw their 3D model on the head. */
     @GameTest(maxTicks = 20)
     public void theGogglesAreAHelmet(GameTestHelper helper) {
         var eq = goggles().get(DataComponents.EQUIPPABLE);
         helper.assertTrue(eq != null && eq.slot() == EquipmentSlot.HEAD, "the goggles do not go in the helmet slot");
-        helper.assertTrue(eq.assetId().isPresent() && eq.assetId().get().identifier().toString().equals(Goggles.ASSET),
-                "the goggles are not drawn with their own asset: " + eq.assetId());
+        helper.assertTrue(eq.assetId().isEmpty(), "the goggles have an equipment asset, so their 3D model would not show: " + eq.assetId());
         helper.succeed();
     }
 

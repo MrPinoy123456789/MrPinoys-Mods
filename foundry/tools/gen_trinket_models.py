@@ -111,6 +111,12 @@ MATERIALS = {
     "straw_dark": dict(base="#9c7a24", pattern="ringed", noise=8, bevel=12),
     "band_red": dict(base="#a5312a", pattern="leather", noise=6, bevel=18),
     "wheat_ear": dict(base="#e4c357", pattern="ringed", noise=10, bevel=10),
+    # the Safety Goggles (2026-11-11, owner: "they should look like steam punk goggles")
+    "goggle_brass": dict(base="#c49a3e", pattern="sheen", noise=6, bevel=40),
+    "goggle_brass_dark": dict(base="#8a6424", pattern="brushed", noise=6, bevel=30),
+    "goggle_copper": dict(base="#b8693e", pattern="brushed", noise=7, bevel=34),
+    "goggle_glass": dict(base="#e07a24", pattern="gem", noise=4, bevel=40),
+    "goggle_leather": dict(base="#4a2e1c", pattern="leather", noise=9, bevel=20),
 }
 
 
@@ -642,6 +648,49 @@ def sheldorian_hat():
     ]
     for p in parts:
         p["name"] = "hat"
+    return parts
+
+
+def safety_goggles():
+    """Steampunk goggles in the head's model space (face north, the wearer's right +x, the head 1.6 to 14.4): two round
+    brass lens cups with green glass and copper rims over the eyes, a brass bridge between, a jeweller's loupe flipped
+    up on the wearer's left, a dark leather strap round the head at eye height, and a brass gear at each temple. Every
+    part is named "goggles"."""
+    cy = 8.4                            # the lens cups, round, over the eyes
+    parts = []
+    for cx in (4.8, 11.2):
+        parts += [
+            # a round brass cup, standing 2 off the face: two crossed boxes make the round
+            part((cx - 2.2, cy - 1.5, -0.4), (cx + 2.2, cy + 1.5, 1.6), "goggle_brass"),
+            part((cx - 1.5, cy - 2.2, -0.4), (cx + 1.5, cy + 2.2, 1.6), "goggle_brass"),
+            # the copper rim, a ring standing out in front of the cup
+            part((cx - 1.9, cy - 1.9, -1.0), (cx + 1.9, cy - 1.3, -0.4), "goggle_copper"),
+            part((cx - 1.9, cy + 1.3, -1.0), (cx + 1.9, cy + 1.9, -0.4), "goggle_copper"),
+            part((cx - 1.9, cy - 1.3, -1.0), (cx - 1.3, cy + 1.3, -0.4), "goggle_copper"),
+            part((cx + 1.3, cy - 1.3, -1.0), (cx + 1.9, cy + 1.3, -0.4), "goggle_copper"),
+            # the green glass inside the ring
+            part((cx - 1.3, cy - 1.3, -0.7), (cx + 1.3, cy + 1.3, -0.4), "goggle_glass", only=["north"]),
+        ]
+    parts += [
+        part((6.8, 7.8, 0.4), (9.2, 9.0, 1.6), "goggle_brass_dark"),                       # the bridge
+        # the loupe, a small lens on a hinge, flipped up on the wearer's left
+        part((12.0, 10.6, -1.4), (14.2, 12.8, 0.2), "goggle_brass"),
+        part((12.4, 11.0, -1.6), (13.8, 12.4, -1.4), "goggle_glass", only=["north"]),
+        part((12.8, 10.2, -0.4), (13.4, 10.8, 0.4), "goggle_brass_dark"),                   # its hinge
+        # the strap, round the sides and back of the head at eye height
+        part((1.2, 7.4, 1.6), (1.6, 9.4, 14.8), "goggle_leather"),
+        part((14.4, 7.4, 1.6), (14.8, 9.4, 14.8), "goggle_leather"),
+        part((1.2, 7.4, 14.4), (14.8, 9.4, 14.8), "goggle_leather"),
+        part((1.2, 7.4, 1.0), (2.4, 9.4, 1.6), "goggle_leather"),                           # from the cups to the sides
+        part((13.6, 7.4, 1.0), (14.8, 9.4, 1.6), "goggle_leather"),
+        # a brass gear at each temple, a hub on it
+        part((0.7, 6.9, 3.4), (1.2, 9.9, 6.4), "goggle_brass"),
+        part((0.4, 7.9, 4.4), (0.7, 8.9, 5.4), "goggle_copper"),
+        part((14.8, 6.9, 3.4), (15.3, 9.9, 6.4), "goggle_brass"),
+        part((15.3, 7.9, 4.4), (15.6, 8.9, 5.4), "goggle_copper"),
+    ]
+    for p in parts:
+        p["name"] = "goggles"
     return parts
 
 
@@ -1321,12 +1370,15 @@ def mirror_front_to_back(el):
 # helmet material. The vanilla armour textures are added to the items atlas by assets/minecraft/atlases/items.json
 # (Polymer merges atlas files), so nothing of Mojang's is copied into the pack.
 HELMET_MATERIALS = ["leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle_scute", "copper", "safety_goggles"]
-# A shell that is not a vanilla helmet: its texture (the Safety Goggles, tools/gen_goggles.py)
-SHELL_TEXTURE = {"safety_goggles": "kingdoms:entity/equipment/humanoid/safety_goggles"}
+# Not a vanilla helmet: the Safety Goggles are a 3D head item, so a look on them is the look plus the goggles' own
+# elements (their texture as #1), with nothing lifted or moved out (they hug the head). Filled in by main().
+GOGGLES = {"elements": None}
 
 
 def shell_texture(mat):
-    return SHELL_TEXTURE.get(mat, f"minecraft:entity/equipment/humanoid/{mat}")
+    if mat == "safety_goggles":
+        return "kingdoms:item/worn/safety_goggles"
+    return f"minecraft:entity/equipment/humanoid/{mat}"
 HELMETS = os.path.join(ASSETS, "items")
 ATLAS = os.path.join(HERE, "..", "examples", "assets", "minecraft", "atlases", "items.json")
 
@@ -1380,6 +1432,8 @@ def write_helmets(head_items):
     os.makedirs(HELMETS, exist_ok=True)
     sources = []
     for mat in HELMET_MATERIALS:
+        if mat == "safety_goggles":
+            continue  # its texture is an item texture, already in the items atlas
         sources.append({"type": "minecraft:single", "resource": shell_texture(mat)})
         if mat == "leather":
             sources.append({"type": "minecraft:single", "resource": "minecraft:entity/equipment/humanoid/leather_overlay"})
@@ -1396,6 +1450,20 @@ def write_helmets(head_items):
 def write_helmet(head, head_elements, mat):
     """One "head item on a helmet" model (the vanilla helmet shell with the head item on top) and its client item."""
     textures = {"0": f"kingdoms:item/worn/{head}", "1": shell_texture(mat), "particle": shell_texture(mat)}
+    if mat == "safety_goggles":
+        shell = json.loads(json.dumps(GOGGLES["elements"]))
+        for el in shell:
+            for face in el["faces"].values():
+                face["texture"] = "#1"
+        model = {"textures": textures, "elements": shell + json.loads(json.dumps(head_elements)), "display": DISPLAY}
+        name = f"{head}_on_{mat}"
+        with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
+            json.dump(model, f, indent=2)
+            f.write("\n")
+        with open(os.path.join(HELMETS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
+            json.dump({"model": {"type": "minecraft:model", "model": f"kingdoms:item/worn/{name}"}}, f, indent=2)
+            f.write("\n")
+        return
     elements = [helmet_shell("#1", mat == "leather")]
     if mat == "leather":
         # the undyed overlay (the leather helmet's trim), a hair outside the dyed shell so the two never flicker
@@ -1454,6 +1522,8 @@ def main():
     built["goblin_sack"] = bake("goblin_sack", goblin_sack())
     built["sheldorian_hat"] = bake("sheldorian_hat", sheldorian_hat(), density=2)
     built["sheldorian_wings"] = (wings_model(), paint_dragonfly_wings())
+    built["safety_goggles"] = bake("safety_goggles", safety_goggles(), density=6)
+    GOGGLES["elements"] = built["safety_goggles"][0]
     for name, (elements, texture) in built.items():
         if name in BACK_ITEMS:
             elements = [mirror_front_to_back(e) for e in elements]

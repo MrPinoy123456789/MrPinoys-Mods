@@ -34,15 +34,20 @@ public final class HeadVisual {
     /** The item to serve on the head, or null when it cannot be drawn as a head item. */
     public static ItemStack combine(ItemStack realHead, ItemStack trinket) {
         if (realHead.isEmpty()) return marked(trinket.copyWithCount(1));
-        Equippable eq = realHead.get(DataComponents.EQUIPPABLE);
-        if (eq == null || eq.slot() != EquipmentSlot.HEAD || eq.assetId().isEmpty()) return null;
-        Identifier asset = eq.assetId().get().identifier();
-        // a vanilla helmet, or the Safety Goggles (a look on them is the look on the goggles' own shell)
-        boolean goggles = asset.toString().equals(Goggles.ASSET);
-        if (!goggles && (!"minecraft".equals(asset.getNamespace()) || !MATERIALS.contains(asset.getPath()))) return null;
+        // the Safety Goggles (a 3D head item): a look on them is the look plus the goggles' own model
+        String shell;
+        if (realHead.getItem() instanceof FoundryItem g && Goggles.ID.equals(g.contentId())) {
+            shell = "safety_goggles";
+        } else {
+            Equippable eq = realHead.get(DataComponents.EQUIPPABLE);
+            if (eq == null || eq.slot() != EquipmentSlot.HEAD || eq.assetId().isEmpty()) return null;
+            Identifier asset = eq.assetId().get().identifier();
+            if (!"minecraft".equals(asset.getNamespace()) || !MATERIALS.contains(asset.getPath())) return null;
+            shell = asset.getPath();
+        }
         if (!(trinket.getItem() instanceof FoundryItem item) || item.def() == null) return null;
         var id = item.def().id();
-        Identifier model = Identifier.fromNamespaceAndPath(id.namespace(), id.path() + "_on_" + asset.getPath());
+        Identifier model = Identifier.fromNamespaceAndPath(id.namespace(), id.path() + "_on_" + shell);
         // only when the pack has that combined model, so a trinket without one never shows a missing model
         if (!Files.isRegularFile(FoundryMod.assetsRoot().resolve(model.getNamespace()).resolve("items").resolve(model.getPath() + ".json"))) {
             return null;

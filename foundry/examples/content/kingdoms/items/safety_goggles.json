@@ -11,5 +11,6 @@
   "texture": "kingdoms:item/safety_goggles",
   "stack_size": 1,
   "durability": 200,
-  "rarity": "common"
+  "rarity": "common",
+  "worn_model": "kingdoms:item/worn/safety_goggles"
 }

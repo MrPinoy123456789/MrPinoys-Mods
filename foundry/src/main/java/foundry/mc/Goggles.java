@@ -20,14 +20,12 @@ import net.minecraft.world.item.ItemStack;
  * Underground, on the surface and in the Nether alike.
  *
  * <p>Knobs: {@code config/foundry/goggles.json}, {@code {"radius": 8, "every": 40, "ignoreWithin": 2.0}}, read when it
- * changes (checked every few seconds), so it needs no restart. The look: the item's equipment asset
- * ({@code kingdoms:safety_goggles}) draws the goggles on the head as a helmet layer; race looks that sit on a helmet sit
- * on the goggles the same way (HeadVisual).
+ * changes (checked every few seconds), so it needs no restart. The look: steampunk goggles, a 3D head item (no
+ * equipment asset, so every client draws the model on the head); race looks that sit on a helmet sit on the goggles
+ * the same way (HeadVisual).
  */
 public final class Goggles {
     public static final String ID = "kingdoms:safety_goggles";
-    /** The equipment asset the goggles are drawn with on the head. */
-    public static final String ASSET = "kingdoms:safety_goggles";
     static final int COLOUR = 0xFF5A1F;
 
     private static int radius = 8;

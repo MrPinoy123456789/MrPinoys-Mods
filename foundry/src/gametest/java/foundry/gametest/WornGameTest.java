@@ -347,7 +347,7 @@ public final class WornGameTest {
                     def.id() + " worn model file is missing");
             checked++;
         }
-        helper.assertTrue(checked == 26, "Expected twenty six items with a worn model but checked " + checked);
+        helper.assertTrue(checked == 27, "Expected twenty seven items with a worn model but checked " + checked);
         helper.succeed();
     }
 

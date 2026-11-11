@@ -75,11 +75,10 @@ final class FoundryItems {
             if (def.enchantability() > 0) props.enchantable(def.enchantability());
         }
         if (def.id().toString().equals(Goggles.ID)) {
-            // the Safety Goggles: worn in the helmet slot (a leather helmet base), drawn on the head with their own asset
+            // the Safety Goggles: worn in the helmet slot (a leather helmet base) with no equipment asset, so every client
+            // draws their 3D model on the head as it draws any head item (steampunk brass and leather)
             props.component(DataComponents.EQUIPPABLE, net.minecraft.world.item.equipment.Equippable.builder(net.minecraft.world.entity.EquipmentSlot.HEAD)
                     .setEquipSound(net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER)
-                    .setAsset(net.minecraft.resources.ResourceKey.create(net.minecraft.world.item.equipment.EquipmentAssets.ROOT_ID,
-                            Identifier.parse(Goggles.ASSET)))
                     .build());
         }
         if (!def.wornSlots().isEmpty() && WornItems.trinkets()) TrinketsHook.equippable(props, def.wornSlots());
