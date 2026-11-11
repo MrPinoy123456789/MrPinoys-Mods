@@ -422,6 +422,10 @@ public final class MechanicHost implements MechanicRunner.Host {
                             }
                         } else if (!onlyHurt || hurt.contains(target)) {
                             target.addEffect(instance);
+                            // invisibility from one of our weapons hides the whole player, gear and race looks too
+                            if (effect.is(net.minecraft.world.effect.MobEffects.INVISIBILITY) && target instanceof ServerPlayer p) {
+                                ArmourCloak.hide(p, ticks);
+                            }
                         }
                     });
             case "damage" -> {

@@ -28,7 +28,12 @@ import java.util.UUID;
  * shows the gear for one tick at most. It lasts its normal time and survives the caster relogging. It ends at once, and
  * everyone watching is sent the real gear back, when the time runs out, the caster is no longer invisible (milk, a
  * removed effect, the Thornglaive's ambush), they die, or they hit another player (a staff only escape: an attack is
- * seen). Taking a hit does not end it. Only the staff's Glamour cloaks; a potion of invisibility is vanilla's.
+ * seen). Taking a hit does not end it.
+ *
+ * <p>Every invisibility one of our weapons gives a player cloaks them (the staff's Glamour, the Shiv's Smoke Bomb, and any
+ * later one): an apply_effect of invisibility on a player calls {@link #hide}. A potion of invisibility is vanilla's.
+ * While cloaked, the race look that rides the head slot (WornDisplays) sends nothing, so the two never fight over the
+ * helmet (the flicker players saw); when the cloak ends the gear and that look are sent back.
  */
 public final class ArmourCloak {
     /** Every slot a player shows: the four armour slots and both hands. */
@@ -64,9 +69,25 @@ public final class ArmourCloak {
         end(attacker);
     }
 
-    /** Ends the cloak now and sends the real gear back to everyone watching. */
+    /** Ends the cloak now and sends the real gear back to everyone watching, then the race look on the head. */
     public static void end(ServerPlayer player) {
-        if (UNTIL.remove(player.getUUID()) != null) send(player, false);
+        if (UNTIL.remove(player.getUUID()) != null) {
+            send(player, false);
+            WornDisplays.resendHead(player);
+        }
+    }
+
+    /** Times other players were sent this player's real gear while the cloak was on (for tests; must stay 0). */
+    private static final Map<UUID, Integer> LEAKS = new HashMap<>();
+
+    /** For tests: real gear sends for this player while cloaked, since the count was last reset. */
+    public static int leaks(UUID player) {
+        return LEAKS.getOrDefault(player, 0);
+    }
+
+    /** For tests: start the leak count again. */
+    public static void resetLeaks(UUID player) {
+        LEAKS.remove(player);
     }
 
     private static void tick(MinecraftServer server) {
@@ -97,6 +118,7 @@ public final class ArmourCloak {
     }
 
     private static void send(ServerPlayer player, boolean hidden) {
+        if (!hidden && hidden(player)) LEAKS.merge(player.getUUID(), 1, Integer::sum);
         if (player.level() instanceof ServerLevel level) {
             // to everyone tracking the player, never the player themself: their own view is untouched
             level.getChunkSource().sendToTrackingPlayers(player, new ClientboundSetEquipmentPacket(player.getId(), equipment(player, hidden)));
@@ -105,5 +127,6 @@ public final class ArmourCloak {
 
     static void clear() {
         UNTIL.clear();
+        LEAKS.clear();
     }
 }

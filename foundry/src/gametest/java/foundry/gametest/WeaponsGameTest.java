@@ -638,6 +638,58 @@ public final class WeaponsGameTest {
         });
     }
 
+    /**
+     * No flicker (owner, 2026-11-11, "the helm keep flickering due to the racial appearance"): while a Fae with the
+     * antlers over a helmet is Glamoured, over more than two 2 s refresh cycles nothing sends their gear or the head look
+     * to anyone; once the Glamour ends (milk), the head look is sent again.
+     */
+    @GameTest(maxTicks = 200)
+    public void aCloakedPlayersHeadLookSendsNothingOverSeveralRefreshes(GameTestHelper helper) {
+        var fae = holder(helper, "kingdoms:faeloria_staff_1");
+        TestPerms.grant(fae, "race:faeloria");
+        fae.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        fae.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        int[] before = new int[1];
+        helper.runAfterDelay(30, () -> {
+            helper.assertValueEqual(foundry.mc.WornDisplays.modeOf(fae.getUUID(), 0), "head_slot", "the antlers ride the head slot");
+            fae.setShiftKeyDown(true);
+            item("kingdoms:faeloria_staff_1").use(helper.getLevel(), fae, InteractionHand.MAIN_HAND);
+            helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "Glamour did not cloak");
+            foundry.mc.ArmourCloak.resetLeaks(fae.getUUID());
+            before[0] = foundry.mc.WornDisplays.headSends(fae.getUUID());
+        });
+        helper.runAfterDelay(30 + 100, () -> {
+            helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "the Glamour ended early");
+            helper.assertValueEqual(foundry.mc.WornDisplays.headSends(fae.getUUID()), before[0], "head look refreshes while cloaked");
+            helper.assertValueEqual(foundry.mc.WornDisplays.headLeaks(fae.getUUID()), 0, "head looks sent while cloaked");
+            helper.assertValueEqual(foundry.mc.ArmourCloak.leaks(fae.getUUID()), 0, "real gear sent while cloaked");
+            fae.removeAllEffects();
+            fae.setInvisible(false);
+        });
+        helper.runAfterDelay(30 + 103, () -> {
+            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "the Glamour outlasted the milk");
+            helper.assertTrue(foundry.mc.WornDisplays.headSends(fae.getUUID()) > before[0], "the head look was not sent back");
+            helper.succeed();
+        });
+    }
+
+    /** Every invisibility our weapons give cloaks the player: the Goblins' Smoke Bomb too, not only the Glamour. */
+    @GameTest(maxTicks = 20)
+    public void theShivsSmokeBombCloaksToo(GameTestHelper helper) {
+        var goblin = holder(helper, "kingdoms:faeloria_staff_1");
+        TestPerms.grant(goblin, "race:goblin");
+        goblin.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item("kingdoms:sticky_shiv")));
+        goblin.setShiftKeyDown(true);
+        item("kingdoms:sticky_shiv").use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
+        helper.assertTrue(goblin.hasEffect(MobEffects.INVISIBILITY), "the Smoke Bomb gave no invisibility");
+        helper.assertTrue(foundry.mc.ArmourCloak.hidden(goblin), "the Smoke Bomb's invisibility did not cloak");
+        // a potion's invisibility is vanilla's: no cloak
+        var drinker = holder(helper, "kingdoms:faeloria_staff_1");
+        drinker.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 200));
+        helper.assertFalse(foundry.mc.ArmourCloak.hidden(drinker), "a potion's invisibility cloaked");
+        helper.succeed();
+    }
+
     @GameTest(maxTicks = 120)
     public void theStaffHoldIsDecidedAtTheStartNotWhenYouLetGo(GameTestHelper helper) {
         var player = holder(helper, "kingdoms:faeloria_staff_1");

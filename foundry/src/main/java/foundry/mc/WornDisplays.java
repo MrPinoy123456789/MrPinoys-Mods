@@ -86,8 +86,15 @@ public final class WornDisplays {
         @Override
         protected void startWatchingExtraPackets(ServerGamePacketListenerImpl connection,
                                                  Consumer<Packet<ClientGamePacketListener>> out) {
-            if (headStack != null) out.accept(equipment(headStack));
+            // a cloaked player (ArmourCloak) shows nothing: a new viewer gets an empty head, never the look
+            if (headStack != null) out.accept(equipment(ArmourCloak.hidden(owner) ? ItemStack.EMPTY : countHead(headStack)));
             else if (ride) out.accept(new ClientboundSetPassengersPacket(owner));
+        }
+
+        /** Counts a head look going out while its wearer is cloaked (a leak; tests check it stays 0). */
+        private ItemStack countHead(ItemStack head) {
+            if (ArmourCloak.hidden(owner)) HEAD_LEAKS.merge(owner.getUUID(), 1, Integer::sum);
+            return head;
         }
 
         private Packet<ClientGamePacketListener> equipment(ItemStack head) {
@@ -100,17 +107,20 @@ public final class WornDisplays {
 
         /** Sends the head item again to everyone watching (vanilla's own helmet updates can replace it). */
         void resendHead() {
-            if (headStack == null) return;
+            // while cloaked the cloak owns the head slot; the look comes back when it ends (ArmourCloak.end)
+            if (headStack == null || ArmourCloak.hidden(owner)) return;
+            HEAD_SENDS.merge(owner.getUUID(), 1, Integer::sum);
             for (ServerGamePacketListenerImpl c : new ArrayList<>(getWatchingPlayers())) {
-                if (c.isAcceptingMessages()) c.send(equipment(headStack));
+                if (c.isAcceptingMessages()) c.send(equipment(countHead(headStack)));
             }
         }
 
         /** Gives every viewer the player's real helmet back (before a head slot holder goes away). */
         void restoreHead() {
             if (headStack == null) return;
+            ItemStack real = ArmourCloak.hidden(owner) ? ItemStack.EMPTY : owner.getItemBySlot(EquipmentSlot.HEAD);
             for (ServerGamePacketListenerImpl c : new ArrayList<>(getWatchingPlayers())) {
-                if (c.isAcceptingMessages()) c.send(equipment(owner.getItemBySlot(EquipmentSlot.HEAD)));
+                if (c.isAcceptingMessages()) c.send(equipment(real));
             }
         }
 
@@ -135,6 +145,25 @@ public final class WornDisplays {
     }
 
     private static final Map<UUID, Shown> SHOWN = new HashMap<>();
+    /** Head looks sent while their wearer was cloaked (must stay 0), and head looks sent at all, per wearer (tests). */
+    private static final Map<UUID, Integer> HEAD_LEAKS = new HashMap<>();
+    private static final Map<UUID, Integer> HEAD_SENDS = new HashMap<>();
+
+    /** For tests: head looks sent for this player while cloaked. */
+    public static int headLeaks(UUID player) {
+        return HEAD_LEAKS.getOrDefault(player, 0);
+    }
+
+    /** For tests: head look resends for this player (the 2 s refresh and the cloak's end). */
+    public static int headSends(UUID player) {
+        return HEAD_SENDS.getOrDefault(player, 0);
+    }
+
+    /** Sends the race look on the head again now (the cloak ended). */
+    public static void resendHead(ServerPlayer player) {
+        Shown shown = SHOWN.get(player.getUUID());
+        if (shown != null) shown.parts.forEach(part -> part.holder.resendHead());
+    }
     private static volatile WornPlacement.Table table = WornPlacement.defaults();
     private static long fileStamp = Long.MIN_VALUE;
     private static int tableVersion;
@@ -720,7 +749,7 @@ public final class WornDisplays {
         // a wing half turns about the spine, which is the model's centre line (x 8), so here, before any scale
         if (hinge != 0f) m.rotateY((float) Math.toRadians(hinge));
         m.rotateXYZ((float) Math.toRadians(p.rx()), (float) Math.toRadians(p.ry()), (float) Math.toRadians(p.rz()));
-        boolean shown = !player.isInvisible() && !player.isSleeping();
+        boolean shown = !player.isInvisible() && !player.isSleeping() && !ArmourCloak.hidden(player);
         float scale = shown ? (p.fixedSize() ? p.scale() / size : p.scale()) : 0f;
         m.scale(scale);
         return m;
