@@ -68,6 +68,11 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ### Throne challenges (`feature/throne-challenge`, off `feature/charter-renown-hooks` 58f22896)
 
+**Staged 2026-11-11 by the master** in `/staged-20261114` (d7c27b99, sha256 6ba752a6...), replacing 58f22896. Build
+new Charter work on d7c27b99. Owner picks: keep shields (the staged charter.json sets `throneKeepItems` to the code
+default plus `kingdoms:sheldorian_scythe_*`, `minecraft:shield`, the three wards and `kingdoms:stoneward`; the code
+default itself has no shields), a forfeit releases the lock, and leaving the rebels does not.
+
 Owner approved Mossman's plan on 2026-11-11 (first case: Wild challenging her kingdom's ruler), as a rule plus a
 staff process, and asked for the allies and the item lock ("if they know the rules, they'll stack their echest
 before splitting").
@@ -93,8 +98,7 @@ before splitting").
   Ally members `/battle` into their side's camp and count as its fighters (beefMemberDays applies). During the fight
   nobody may hurt a fighter of their own side. Mercs stay capped per side. Refusals: an unknown ally, an ally that is a
   side, one ally for both sides.
-- Shields are not kept by default (not on the owner's list); add `minecraft:shield` and the Foundry wards to the knob
-  to keep them.
+- Shields: not in the code default; the owner chose to keep them, set in the staged live config.
 - Tests: `ThroneGameTest` (lock and release with a save and reload, the ender chest, old and placed chests, a keep
   over a stash, a new half beside an old chest,
   an ally in a staff beef war, the refusals, the beef settling the challenge).
