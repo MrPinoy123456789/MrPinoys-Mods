@@ -139,6 +139,35 @@ public final class Justice {
         return events;
     }
 
+    /**
+     * Whether this kingdom could put the player in a cell now, before anyone is downed: nobody holds them, the kingdom's
+     * cooldown on them is over and their week has time left. Null when it could, else the reason.
+     */
+    public static charter.engine.Reason mayHold(CharterState state, Knobs knobs, OrgId faction, PlayerId prisoner, long now) {
+        OrgId root = state.root(faction);
+        boolean custody = state.contracts.custodyOf(prisoner).map(c -> custodyLive(c, knobs, now)).orElse(false);
+        if (custody || holding(state, knobs, prisoner, now).isPresent()) return ContractReasons.ALREADY_HELD;
+        if (state.contracts.punishments.coolingDown(root, prisoner, now, knobs)) return ContractReasons.COOLDOWN;
+        if (state.contracts.punishments.remaining(prisoner, now, knobs) <= 0) return ContractReasons.WEEKLY_CAP;
+        return null;
+    }
+
+    /** The kingdom that has named this player a fugitive and still wants them, or null. */
+    public static OrgId fugitiveOf(CharterState state, PlayerId player, long now) {
+        var record = state.knownPlayer(player).orElse(null);
+        if (record == null || record.fugitiveOf == null || now >= record.fugitiveUntil) return null;
+        return state.org(record.fugitiveOf).isPresent() ? record.fugitiveOf : null;
+    }
+
+    /** The player this kingdom has named a fugitive and still wants, or null: a kingdom hunts one at a time. */
+    public static PlayerId fugitiveOfKingdom(CharterState state, OrgId kingdom, long now) {
+        OrgId root = state.root(kingdom);
+        for (var record : state.allPlayers()) {
+            if (record.fugitiveOf != null && now < record.fugitiveUntil && state.root(record.fugitiveOf).equals(root)) return record.id;
+        }
+        return null;
+    }
+
     // ---- sentencing ----
 
     /** The terms after every cap, or the reason to refuse. */
@@ -158,12 +187,25 @@ public final class Justice {
      * nothing, so an action's check and apply agree.
      */
     public static Plan plan(ActionContext ctx, OrgId faction, PlayerId prisoner, List<Term> asked) {
+        return plan(ctx, faction, prisoner, asked, true);
+    }
+
+    /**
+     * The same checks for a capture delivered to a cell, which comes with no arrest before it: the captor walked the
+     * prisoner in, so no custody is asked for. Every cap, the cooldown and the weekly total still apply.
+     */
+    public static Plan planCapture(ActionContext ctx, OrgId faction, PlayerId prisoner, List<Term> asked) {
+        if (holding(ctx.state, ctx.knobs, prisoner, ctx.now).isPresent()) return Plan.refuse(ContractReasons.ALREADY_HELD);
+        return plan(ctx, faction, prisoner, asked, false);
+    }
+
+    private static Plan plan(ActionContext ctx, OrgId faction, PlayerId prisoner, List<Term> asked, boolean needCustody) {
         CharterState state = ctx.state;
         Knobs knobs = ctx.knobs;
         OrgId root = state.root(faction);
         if (asked.isEmpty()) return Plan.refuse(ContractReasons.NO_TERMS);
         Optional<Custody> custody = state.contracts.custodyOf(prisoner);
-        if (custody.isEmpty() || !state.root(custody.get().faction()).equals(root) || !custodyLive(custody.get(), knobs, ctx.now)) {
+        if (needCustody && (custody.isEmpty() || !state.root(custody.get().faction()).equals(root) || !custodyLive(custody.get(), knobs, ctx.now))) {
             return Plan.refuse(ContractReasons.NO_CUSTODY);
         }
         if (state.contracts.punishments.coolingDown(root, prisoner, ctx.now, knobs)) return Plan.refuse(ContractReasons.COOLDOWN);

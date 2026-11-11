@@ -46,14 +46,21 @@ public final class CellBook {
         public final String dimension;
         public final Pos spawn;
         public final List<Pos> blocks;
+        /** A cell built outside the keep's land (capture, 2026-11-11): its walls are open ground, so breaking one frees. */
+        public final boolean outside;
         private final Set<Pos> lookup;
 
         public Cell(CoreId keep, String name, String dimension, Pos spawn, List<Pos> blocks) {
+            this(keep, name, dimension, spawn, blocks, false);
+        }
+
+        public Cell(CoreId keep, String name, String dimension, Pos spawn, List<Pos> blocks, boolean outside) {
             this.keep = keep;
             this.name = name;
             this.dimension = dimension;
             this.spawn = spawn;
             this.blocks = List.copyOf(blocks);
+            this.outside = outside;
             this.lookup = new HashSet<>(blocks);
         }
 
@@ -130,6 +137,7 @@ public final class CellBook {
                 JsonArray blocks = new JsonArray();
                 for (Pos p : c.blocks) blocks.add(xyz(p));
                 o.add("blocks", blocks);
+                if (c.outside) o.addProperty("outside", true);
                 out.add(o);
             }
             JsonObject root = new JsonObject();
@@ -150,7 +158,8 @@ public final class CellBook {
                 }
                 List<Pos> blocks = new ArrayList<>();
                 for (JsonElement p : o.getAsJsonArray("blocks")) blocks.add(pos(p));
-                book.add(new Cell(keep, name, o.get("dimension").getAsString(), pos(o.get("spawn")), blocks));
+                boolean outside = o.has("outside") && o.get("outside").getAsBoolean();
+                book.add(new Cell(keep, name, o.get("dimension").getAsString(), pos(o.get("spawn")), blocks, outside));
             }
         });
     }

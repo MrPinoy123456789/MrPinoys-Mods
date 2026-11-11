@@ -76,6 +76,17 @@ public final class Jail {
         return custodyOf(rt(), id).isPresent() || holding(rt(), id).isPresent();
     }
 
+    /** The contract holding this player in a cell or on a tether now, if any. */
+    public static Optional<Contract> holding(PlayerId id) {
+        return CharterServer.running() ? holding(rt(), id) : Optional.empty();
+    }
+
+    /** Puts a player in this cell now: a capture delivered as the prisoner logged out. */
+    public static void putInCell(ServerPlayer player, CellBook.Cell cell) {
+        toCell(player, cell);
+        TRACKS.remove(player.getUUID());
+    }
+
     static Optional<Contract> holding(CharterRuntime rt, PlayerId id) {
         return Justice.holding(rt.state, rt.knobs, id, rt.clock.now());
     }
@@ -122,7 +133,11 @@ public final class Jail {
         boolean jumped = track.lastIn == null
                 || !Protection.dimension(player.level()).equals(cell.dimension)
                 || track.lastIn.distanceTo(player.position()) > rt.knobs.teleportDetectBlocks
-                || !onKeepLand(player, term.keep());
+                || (!cell.outside && !onKeepLand(player, term.keep()));
+        // A cell outside the keep holds only while it is whole: out through a broken wall is an escape, out of a whole
+        // cell (a glitch, a pushing mob) is put back.
+        ServerLevel cellLevel = cell.outside ? levelOf(cell.dimension) : null;
+        if (!jumped && cell.outside && (cellLevel == null || !Cells.breached(cellLevel, cell))) jumped = true;
         if (jumped) {
             toCell(player, cell);
             track.lastIn = player.position();
@@ -203,6 +218,11 @@ public final class Jail {
     /** A sentence ended with the prisoner still in the cell: they walk out through the keep's gate. */
     private static void leaveCell(ServerPlayer player, CharterRuntime rt, Track track) {
         if (!inside(track.cell, player)) return;
+        if (track.cell.outside) {
+            // Out on open ground there is no keep to walk through: the walls are theirs to break now.
+            player.sendSystemMessage(Component.literal(Text.get("jail.freed_outside")).withStyle(ChatFormatting.GREEN));
+            return;
+        }
         Vec3 gate = gate(rt, track.keep);
         ServerLevel level = levelOf(track.cell.dimension);
         if (gate == null || level == null) return;

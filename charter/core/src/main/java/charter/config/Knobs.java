@@ -95,6 +95,26 @@ public final class Knobs {
     /** Seconds the body of a player who logged out in combat stands and can be killed for its loot. */
     public int combatBodySeconds = 30;
 
+    // ---- capture (docs/2026-11-10-capture-and-cells.md, owner picks 2026-11-11) ----
+    /** A kill that could end in a cell downs the player instead: hit to finish, sneak and hit to capture. Off by default. */
+    public boolean captureEnabled = false;
+    /** Seconds a downed player sits before bleeding out, a death credited to whoever downed them. */
+    public int downSeconds = 30;
+    /** Blocks a carried prisoner may be from the captor before being pulled back. */
+    public int captureLeashBlocks = 5;
+    /** Blocks past which a carried prisoner is put beside the captor at once. */
+    public int captureSnapBlocks = 16;
+    /** Minutes the captor has to walk the prisoner into a cell before they go free. */
+    public int captureCarryMinutes = 10;
+    /** Minutes of the sentence a delivery gives; a judge can change it within the confinement limits. */
+    public int captureSentenceMinutes = 60;
+    /** Prisoners one cell takes from captures. */
+    public int cellCapacity = 2;
+    /** Blocks from one of the kingdom's keeps that a cell outside the keep may be. 0 keeps cells inside keeps only. */
+    public int cellRangeBlocks = 512;
+    /** Days a mercenary named a fugitive by a kingdom stays wanted by it. */
+    public int fugitiveDays = 3;
+
     // ---- food (S) ----
     public double drainPerMouthPerHour = 10;
     public int minMouthsPerKeep = 3;
@@ -837,6 +857,14 @@ public final class Knobs {
         if (guildOutpostCapSharePercent < 1) out.add("guildOutpostCapSharePercent must be at least 1.");
         if (guildCapturePresencePercent < 1 || guildCapturePresencePercent > 100) out.add("guildCapturePresencePercent must be 1 to 100.");
         if (guildActiveContractsPerMerc < 1) out.add("guildActiveContractsPerMerc must be at least 1.");
+        if (downSeconds < 1) out.add("downSeconds must be at least 1.");
+        if (captureLeashBlocks < 2) out.add("captureLeashBlocks must be at least 2.");
+        if (captureSnapBlocks <= captureLeashBlocks) out.add("captureSnapBlocks must be more than captureLeashBlocks.");
+        if (captureCarryMinutes < 1) out.add("captureCarryMinutes must be at least 1.");
+        if (captureSentenceMinutes < 1) out.add("captureSentenceMinutes must be at least 1.");
+        if (cellCapacity < 1) out.add("cellCapacity must be at least 1.");
+        if (cellRangeBlocks < 0) out.add("cellRangeBlocks cannot be negative.");
+        if (fugitiveDays < 1) out.add("fugitiveDays must be at least 1.");
         if (raidNoticeMinutes < 0) out.add("raidNoticeMinutes cannot be negative.");
         if (raidWindowMinutes < 1) out.add("raidWindowMinutes must be at least 1.");
         if (raidMaxSlots < 0 || raidMaxCoinMarks < 0 || raidMaxPowerItems < 0) out.add("raid caps cannot be negative.");

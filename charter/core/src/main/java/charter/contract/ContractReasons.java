@@ -21,6 +21,11 @@ public final class ContractReasons {
     public static final Reason WEEKLY_CAP = new Reason("weekly_cap", "That player has already served the most punishment allowed this week.");
     public static final Reason NO_CELL = new Reason("no_cell", "Confinement needs a cell in one of your keeps.");
     public static final Reason ONE_HOLD = new Reason("one_hold", "A sentence can hold a player in only one place.");
+    public static final Reason NOT_MERCENARY = new Reason("not_mercenary", "Only a mercenary can be named a fugitive.");
+    public static final Reason ALREADY_WANTED = new Reason("already_wanted", "Another kingdom already hunts that player.");
+    public static final Reason ONE_FUGITIVE = new Reason("one_fugitive", "Your kingdom already hunts a fugitive. Clear them first.");
+    public static final Reason NOT_WANTED = new Reason("not_wanted", "Your kingdom is not hunting that player.");
+    public static final Reason CAPTURE_OFF = new Reason("capture_off", "Captures are off on this server.");
     public static final Reason NOT_HELD = new Reason("not_held", "That player is not being held.");
     public static final Reason NO_SUCH_CONTRACT = new Reason("no_such_contract", "There is no such contract.");
     public static final Reason NOT_LIVE = new Reason("not_live", "That contract is not running.");

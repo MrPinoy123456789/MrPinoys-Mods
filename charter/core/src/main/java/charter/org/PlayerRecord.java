@@ -41,6 +41,10 @@ public final class PlayerRecord {
     public charter.id.OrgId formerKingdom;
     /** Personal Honour from contracts honoured at the Mercenary Guild. It is never any kingdom's Renown. */
     public long honour;
+    /** The kingdom that named this mercenary a fugitive; null when nobody has. Its members may capture them anywhere. */
+    public charter.id.OrgId fugitiveOf;
+    /** Wall time until which the fugitive naming stands; 0 or in the past means not wanted. */
+    public long fugitiveUntil;
 
     public PlayerRecord(PlayerId id, String name, long lastSeen) {
         this.id = id;

@@ -84,7 +84,13 @@ public final class JusticeCommands {
                                 .executes(ctx -> page(ctx, JusticeCommands::justicePage))
                                 .then(Commands.literal("sentence").then(Commands.argument("player", StringArgumentType.string())
                                         .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
-                                        .executes(JusticeCommands::sentence))))
+                                        .executes(JusticeCommands::sentence)))
+                                .then(Commands.literal("fugitive").then(Commands.argument("player", StringArgumentType.string())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                        .executes(ctx -> fugitive(ctx, true))))
+                                .then(Commands.literal("unfugitive").then(Commands.argument("player", StringArgumentType.string())
+                                        .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                        .executes(ctx -> fugitive(ctx, false)))))
                         .then(Commands.literal("bail").then(Commands.argument("player", StringArgumentType.string())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
                                 .executes(JusticeCommands::bail)))
@@ -230,6 +236,27 @@ public final class JusticeCommands {
         }
         return run(player, new charter.contract.actions.Bail(rt.state.root(mine.get()), target.get()),
                 Text.get("justice.bailed", "player", rt.describe.player(target.get()))) ? 1 : 0;
+    }
+
+    /** Names a mercenary the kingdom's fugitive, or stops hunting them: {@code /charter justice fugitive|unfugitive <player>}. */
+    private static int fugitive(CommandContext<CommandSourceStack> ctx, boolean name) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!CharterServer.running()) return 0;
+        CharterRuntime rt = CharterServer.runtime();
+        String typed = StringArgumentType.getString(ctx, "player");
+        Optional<PlayerId> target = find(rt, ctx.getSource(), typed);
+        Optional<OrgId> mine = orgOf(rt, player);
+        if (target.isEmpty() || mine.isEmpty()) {
+            player.sendSystemMessage(Chat.bad(Text.get(mine.isEmpty() ? "page.no_org" : "invite.no_player", "name", typed)));
+            return 0;
+        }
+        OrgId root = rt.state.root(mine.get());
+        String who = rt.describe.player(target.get());
+        return (name
+                ? run(player, new charter.contract.actions.NameFugitive(root, target.get()),
+                        Text.get("justice.fugitive_named", "player", who, "days", rt.knobs.fugitiveDays))
+                : run(player, new charter.contract.actions.ClearFugitive(root, target.get()),
+                        Text.get("justice.fugitive_cleared", "player", who))) ? 1 : 0;
     }
 
     private static Optional<PlayerId> find(CharterRuntime rt, CommandSourceStack source, String name) {

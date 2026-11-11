@@ -81,6 +81,7 @@
       "charter.gametest.NewcomerShieldGameTest",
       "charter.gametest.ReviewFixesGameTest",
       "charter.gametest.CombatLogGameTest",
+      "charter.gametest.CaptureGameTest",
       "charter.gametest.PortalSafeZoneGameTest",
       "charter.gametest.StationCommandsGameTest"
     ]

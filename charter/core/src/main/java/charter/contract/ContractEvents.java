@@ -22,6 +22,26 @@ public final class ContractEvents {
     public record Arrested(long at, OrgId faction, PlayerId prisoner, PlayerId officer) implements HistoryEvent {
     }
 
+    /** A downed player was taken prisoner, to be walked to a cell (capture, owner 2026-11-11). */
+    public record Captured(long at, OrgId faction, PlayerId prisoner, PlayerId captor) implements HistoryEvent {
+    }
+
+    /** A captured player was walked into one of the kingdom's cells. The sentence that follows is its own Imposed. */
+    public record Delivered(long at, OrgId faction, PlayerId prisoner, PlayerId captor, String cell) implements HistoryEvent {
+    }
+
+    /** A carried prisoner got away: the time ran out, the captor fell or left, or the rope snapped. */
+    public record CaptureLost(long at, OrgId faction, PlayerId prisoner, String why) implements HistoryEvent {
+    }
+
+    /** A kingdom named a mercenary a fugitive: its members may capture them anywhere until {@code until}. */
+    public record FugitiveNamed(long at, OrgId faction, PlayerId player, long until) implements HistoryEvent {
+    }
+
+    /** A kingdom stopped wanting its fugitive, or the naming ran out. */
+    public record FugitiveCleared(long at, OrgId faction, PlayerId player) implements HistoryEvent {
+    }
+
     /** Custody ran out with no sentence. */
     public record CustodyLapsed(long at, OrgId faction, PlayerId prisoner) implements HistoryEvent {
     }

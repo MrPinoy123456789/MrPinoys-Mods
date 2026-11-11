@@ -107,6 +107,7 @@ public final class JusticePages {
         }
         buttons.add(go(player, Text.get("book.justice.cells"), p -> cells(p, null)).icon(BookIcons.KEEP));
         if (!bailable(root).isEmpty()) buttons.add(go(player, Text.get("book.justice.bail"), p -> bail(p, null)).icon(BookIcons.treasury()));
+        if (rt.knobs.captureEnabled) buttons.add(go(player, Text.get("book.justice.fugitives"), p -> fugitives(p, null)).icon(BookIcons.JUSTICE));
         List<Component> body = new ArrayList<>();
         body.add(BookDialogs.text(Text.get(buttons.size() > 1 ? "book.justice.intro" : "book.justice.nobody")));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.leader.justice"), BookDialogs.withNotice(notice, body), buttons,
@@ -294,6 +295,42 @@ public final class JusticePages {
         BookDialogs.show(judge, BookDialogs.list(Text.get("book.justice.bail"),
                 BookDialogs.withNotice(notice, List.of(BookDialogs.text(Text.get(buttons.isEmpty() ? "book.justice.bail_none" : "book.justice.bail_intro")))),
                 buttons, BookDialogs.back(judge, p -> home(p, null))));
+    }
+
+    // ---- fugitives: a mercenary the kingdom may capture anywhere ----
+
+    /** The kingdom's fugitive, if any, and the mercenaries online it could name. One at a time. */
+    static void fugitives(ServerPlayer judge, String notice) {
+        OrgId root = root(judge);
+        if (root == null) {
+            LeaderPages.desk(judge, null);
+            return;
+        }
+        CharterRuntime rt = rt();
+        long now = rt.clock.now();
+        List<BookButton> buttons = new ArrayList<>();
+        PlayerId hunted = Justice.fugitiveOfKingdom(rt.state, root, now);
+        if (hunted != null) {
+            String name = rt.describe.player(hunted);
+            buttons.add(go(judge, Text.get("book.justice.fugitive_clear", "player", BookDialogs.clip(name, 14)), p -> run(p,
+                    new charter.contract.actions.ClearFugitive(root, hunted), Text.get("justice.fugitive_cleared", "player", name),
+                    l -> fugitives(p, l))));
+        } else {
+            for (ServerPlayer online : CharterServer.server().getPlayerList().getPlayers()) {
+                PlayerId who = id(online);
+                if (online == judge || !charter.guild.Guild.mercenary(rt.state, who) || Justice.fugitiveOf(rt.state, who, now) != null) continue;
+                String name = online.getName().getString();
+                buttons.add(go(judge, Text.get("book.justice.fugitive_name", "player", BookDialogs.clip(name, 16)), p -> run(p,
+                        new charter.contract.actions.NameFugitive(root, who),
+                        Text.get("justice.fugitive_named", "player", name, "days", rt.knobs.fugitiveDays), l -> fugitives(p, l))).icon(BookIcons.JUSTICE));
+                if (buttons.size() >= 12) break;
+            }
+        }
+        String intro = hunted != null ? Text.get("book.justice.fugitive_hunting", "player", rt.describe.player(hunted),
+                "time", span(rt.state.knownPlayer(hunted).map(r -> r.fugitiveUntil - now).orElse(0L)))
+                : Text.get(buttons.isEmpty() ? "book.justice.fugitive_none" : "book.justice.fugitive_intro", "days", rt.knobs.fugitiveDays);
+        BookDialogs.show(judge, BookDialogs.list(Text.get("book.justice.fugitives"),
+                BookDialogs.withNotice(notice, List.of(BookDialogs.text(intro))), buttons, BookDialogs.back(judge, p -> home(p, null))));
     }
 
     // ---- cells: named for you, never typed ----

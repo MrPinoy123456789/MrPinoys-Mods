@@ -172,6 +172,16 @@ public final class DefaultTemplates {
         // ---- contracts and justice (ContractEvents) ----
         t.put("ContractEvents.Arrested", "On {when}, {officer} of {faction} arrested {prisoner} on their land.",
                 "{officer} of {faction} arrested {prisoner}.", KINGDOM);
+        t.put("ContractEvents.Captured", "On {when}, {captor} of {faction} took {prisoner} prisoner in the field.",
+                "{captor} of {faction} took {prisoner} prisoner.", KINGDOM);
+        t.put("ContractEvents.Delivered", "On {when}, {captor} of {faction} locked {prisoner} in {cell}.",
+                "{captor} locked {prisoner} in {cell}.", KINGDOM);
+        t.put("ContractEvents.CaptureLost", "On {when}, {prisoner} got away from {faction} before reaching a cell.",
+                "{prisoner} got away from {faction}.", KINGDOM);
+        t.put("ContractEvents.FugitiveNamed", "On {when}, {faction} named {player} a fugitive.",
+                "{faction} named {player} a fugitive.", KINGDOM);
+        t.put("ContractEvents.FugitiveCleared", "On {when}, {faction} stopped hunting {player}.",
+                "{faction} stopped hunting {player}.", KINGDOM);
         t.put("ContractEvents.CustodyLapsed", "On {when}, {faction} let {prisoner} go, for no sentence was passed.",
                 "{faction} let {prisoner} go. No sentence was passed.", KINGDOM);
         t.put("ContractEvents.Imposed", "On {when}, {imposer} set {terms} on {subject}, by right of {basis}{cut?, though the terms were cut down to the limit}{outsider?, and jailing a stranger was an act of war}.",

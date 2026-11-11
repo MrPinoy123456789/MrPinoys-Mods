@@ -178,6 +178,8 @@ public final class CoreBlocks {
             if (p.mutedUntil > 0) o.addProperty("mutedUntil", p.mutedUntil);
             if (p.suspendedUntil > 0) o.addProperty("suspendedUntil", p.suspendedUntil);
             if (p.suspendedFrom != null) o.add("suspendedFrom", gson.toJsonTree(p.suspendedFrom));
+            if (p.fugitiveUntil > 0) o.addProperty("fugitiveUntil", p.fugitiveUntil);
+            if (p.fugitiveOf != null) o.add("fugitiveOf", gson.toJsonTree(p.fugitiveOf));
             if (p.ledgerUntil > 0) o.addProperty("ledgerUntil", p.ledgerUntil);
             if (p.firstSeen > 0) o.addProperty("firstSeen", p.firstSeen);
             if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
@@ -205,6 +207,8 @@ public final class CoreBlocks {
             p.mutedUntil = num(o, "mutedUntil");
             p.suspendedUntil = num(o, "suspendedUntil");
             p.suspendedFrom = get(o, "suspendedFrom", OrgId.class, gson);
+            p.fugitiveUntil = num(o, "fugitiveUntil");
+            p.fugitiveOf = get(o, "fugitiveOf", OrgId.class, gson);
             p.ledgerUntil = num(o, "ledgerUntil");
             p.firstSeen = num(o, "firstSeen");
             p.mercSince = num(o, "mercSince");

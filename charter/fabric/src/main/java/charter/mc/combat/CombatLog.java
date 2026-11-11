@@ -194,7 +194,7 @@ public final class CombatLog {
         TAGGED.entrySet().removeIf(e -> e.getValue() <= ticks);
         for (UUID id : TAGGED.keySet()) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
-            if (p != null) Cues.actionBar(p, Text.get("combat.tagged", "seconds", secondsLeft(p)), ChatFormatting.RED);
+            if (p != null && !Capture.holdsTeleport(p)) Cues.actionBar(p, Text.get("combat.tagged", "seconds", secondsLeft(p)), ChatFormatting.RED);
         }
         BODIES.values().removeIf(body -> {
             if (body.entity.isRemoved()) return true;
@@ -214,6 +214,8 @@ public final class CombatLog {
         if (System.nanoTime() - tickStart > LAG_NANOS) return;
         if (!player.isAlive() || player.isSpectator() || player.isCreative()) return;
         if (charter.mc.justice.Jail.held(new charter.id.PlayerId(player.getUUID()))) return;
+        // A downed or carried player is settled by the capture rule: the death, or the cell.
+        if (Capture.busy(player)) return;
         spawnBody(player);
     }
 

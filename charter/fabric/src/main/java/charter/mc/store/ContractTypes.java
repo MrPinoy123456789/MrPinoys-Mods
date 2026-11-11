@@ -45,6 +45,9 @@ public final class ContractTypes {
                 .register("justice.release", Release.class)
                 .register("justice.bail", charter.contract.actions.Bail.class)
                 .register("justice.escape", Escape.class)
+                .register("justice.name_fugitive", charter.contract.actions.NameFugitive.class)
+                .register("justice.clear_fugitive", charter.contract.actions.ClearFugitive.class)
+                .register("justice.deliver_capture", charter.contract.actions.DeliverCapture.class)
                 .register("contract.breach", Breach.class)
                 .register("contract.deposit_personal", DepositPersonal.class);
         Persistence.EVENTS.registerNested(ContractEvents.class, HistoryEvent.class);

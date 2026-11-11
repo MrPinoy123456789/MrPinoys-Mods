@@ -1,6 +1,6 @@
 # Capture and cells: design for the owner
 
-Status: design only, nothing built. Owner picks first.
+Status: built 2026-11-11 on feature/charter-capture behind `captureEnabled` (off). Owner picks below; "As built" at the end says where the build differs.
 Source: the owner's sketch in #leaders-council, 2026-11-10 23:50 to 2026-11-11 00:06 UTC (heathera82, joker65782,
 fernyg_43 in the thread).
 
@@ -157,3 +157,24 @@ custody fine cap (8 Sovereigns).
 5. **Bounties and hire contracts.** A delivery to a cell counts as the kill (recommended). Or captures never pay.
 
 Build size: about the size of the combat log body. Gametests for every row of the edge case table.
+
+## As built (2026-11-11)
+
+The owner picked every recommendation: hit or sneak and hit, bleed out is the death, war captures only in war fights
+(the war hour field and a Saturday beef war in its fight), breaking an outside cell is the rescue and not griefing, and
+a delivery counts as the kill for bounties and Guild contracts. Where the build differs from the design above:
+
+- **Own citizens are taken, not downed.** A kingdom's members cannot hurt each other (`kingdomFriendlyFire` off), so
+  a citizen can never be downed. An officer with the arrest power takes a citizen with a sneaking hit at once, anywhere,
+  with the same checks (cooldown, week, a free cell).
+- **Portals take the prisoner along.** Instead of refusing portals, a prisoner in another dimension from the captor is
+  put beside them, as past the snap distance. Teleports, warps, pearls and chorus fruit stay off for both.
+- **Doors.** A confined prisoner can use no block at all (the justice rule now covers open ground too), so any door
+  works as a cell door. Anyone outside can open it, which is a rescue like a broken wall.
+- **War scoring.** A capture on the war hour field scores as a kill at once; a beef fighter who is captured is out at
+  once.
+- **Kill credit.** The captor is the killer for bounties and Guild contracts, if the prisoner was not idle when taken.
+- **Grace.** Hits in the first second after a down are ignored, so the combo that downed someone does not finish them.
+- **Commands.** `/charter justice fugitive <player>` and `/charter justice unfugitive <player>`, and Justice > Fugitives
+  in the book.
+
