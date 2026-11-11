@@ -278,7 +278,7 @@ public final class GranaryService {
     /** The keep whose core chunk this is, or the camp whose banner chunk it is. */
     public Optional<Core> coreAtChunk(ChunkKey chunk) {
         for (Core core : rt.state.cores()) {
-            if (core.center.equals(chunk)) return Optional.of(core);
+            if (core.center.equals(chunk) || chunk.equals(charter.land.LandGraph.coreChunk(rt.state, core))) return Optional.of(core);
         }
         return Optional.empty();
     }
@@ -288,8 +288,10 @@ public final class GranaryService {
         String dimension = level.dimension().identifier().toString();
         Pos pos = new Pos(at.getX(), at.getY(), at.getZ());
         if (book().at(dimension, pos) != null) return "granary.already";
-        if (!core.center.dimension().equals(dimension)
-                || core.center.x() != pos.chunkX() || core.center.z() != pos.chunkZ()) return "granary.wrong_chunk";
+        charter.id.ChunkKey coreChunk = charter.land.LandGraph.coreChunk(rt.state, core);
+        boolean inCenter = core.center.dimension().equals(dimension) && core.center.x() == pos.chunkX() && core.center.z() == pos.chunkZ();
+        boolean inCore = coreChunk.dimension().equals(dimension) && coreChunk.x() == pos.chunkX() && coreChunk.z() == pos.chunkZ();
+        if (!inCenter && !inCore) return "granary.wrong_chunk";
         if (containerAt(level, null, pos) == null) return "granary.not_a_container";
         Site site = book().site(core.id);
         int limit = core.isKeep() ? rt.knobs.granaryMaxChests : 1;

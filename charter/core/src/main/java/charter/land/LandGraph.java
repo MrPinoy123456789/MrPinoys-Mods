@@ -357,6 +357,40 @@ public final class LandGraph {
 
     // ---- changes ----
 
+    /**
+     * A keep's core chunk: the chunk of its plot marked {@link ClaimKind#KEEP_CORE}, which follows the Nexus when the
+     * Nexus moves inside the keep (owner, 2026-11-11). {@link Core#center} stays the middle of the plot, so the plot,
+     * the hops and the borders never move with it. Falls back to the center for a camp, or a keep with no mark.
+     */
+    public static ChunkKey coreChunk(CharterState state, Core core) {
+        if (core == null) return null;
+        if (!core.isKeep()) return core.center;
+        for (Claim c : state.claims()) {
+            if (core.id.equals(c.core()) && c.kind() == ClaimKind.KEEP_CORE) return c.chunk;
+        }
+        return core.center;
+    }
+
+    /**
+     * Moves a keep's core chunk to {@code chunk}, a chunk of its own plot: that chunk is marked KEEP_CORE and the old
+     * core chunk becomes KEEP_RING. The plot, every other claim, the hops and the center stay as they are. Returns the
+     * old core chunk, or null when nothing moved (the same chunk, or not one of the keep's plot chunks).
+     */
+    public ChunkKey moveCoreChunk(Core keep, ChunkKey chunk) {
+        if (keep == null || !keep.isKeep() || chunk == null) return null;
+        Claim target = state.claimAt(chunk).orElse(null);
+        if (target == null || !keep.id.equals(target.core()) || target.kind() != ClaimKind.KEEP_RING) return null;
+        ChunkKey old = null;
+        for (Claim c : state.claims()) {
+            if (keep.id.equals(c.core()) && c.kind() == ClaimKind.KEEP_CORE) {
+                c.assign(keep.id, ClaimKind.KEEP_RING, c.hops());
+                old = c.chunk;
+            }
+        }
+        target.assign(keep.id, ClaimKind.KEEP_CORE, target.hops());
+        return old == null ? keep.center : old;
+    }
+
     /** Places a keep and its nine chunks. The caller has checked {@link #keepProblem}. */
     public List<HistoryEvent> placeKeep(OrgId owner, ChunkKey center, long wallNow) {
         Core core = new Core(state.ids.core(), CoreKind.KEEP, owner, center, state.takeCoreOrder(), wallNow,

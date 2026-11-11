@@ -53,7 +53,7 @@ public final class LecternMove {
         }
         if (Terminals.book().ofCore(keep.id.value().toString()).isEmpty()) return Text.get("lectern_move.none");
         BlockPos feet = player.blockPosition();
-        if (!Placement.chunkOf(level, feet).equals(keep.center)) return Text.get("lectern_move.not_here");
+        if (!Placement.chunkOf(level, feet).equals(charter.land.LandGraph.coreChunk(rt.state, keep))) return Text.get("lectern_move.not_here");
         if (NexusLift.exposed(rt, keep)) return Text.get("lectern_move.under_attack");
         BlockPos target = clear(level, feet);
         if (stands(level, keep, feet) || stands(level, keep, target)) return Text.get("lectern_move.same_spot");
@@ -78,7 +78,7 @@ public final class LecternMove {
         if (!lifted && Terminals.book().ofCore(keep.id.value().toString()).isEmpty()) {
             return Text.get("lectern_move.admin_none", "name", org.name());
         }
-        if (!Placement.chunkOf(level, at).equals(keep.center)) return Text.get("lectern_move.admin_not_here", "name", org.name());
+        if (!Placement.chunkOf(level, at).equals(charter.land.LandGraph.coreChunk(rt.state, keep))) return Text.get("lectern_move.admin_not_here", "name", org.name());
         if (NexusLift.exposed(rt, keep)) return Text.get("lectern_move.under_attack");
         BlockPos target = clear(level, at);
         if (!lifted && (stands(level, keep, at) || stands(level, keep, target))) return Text.get("lectern_move.same_spot");

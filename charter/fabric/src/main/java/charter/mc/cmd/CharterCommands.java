@@ -96,6 +96,7 @@ public final class CharterCommands {
         ShieldCommands.register();
         RenownHookCommands.register();
         GrantAdminCommands.register();
+        KeepCoreCommands.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter")
                         .executes(CharterCommands::menu)

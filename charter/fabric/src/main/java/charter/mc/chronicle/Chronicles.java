@@ -116,9 +116,14 @@ public final class Chronicles {
             if (!core.isKeep()) continue;
             ServerLevel level = level(server, core.center.dimension());
             if (level == null) continue;
-            LevelChunk chunk = level.getChunkSource().getChunkNow(core.center.x(), core.center.z());
-            if (chunk == null) continue;
-            for (BlockEntity be : new ArrayList<>(chunk.getBlockEntities().values())) {
+            java.util.LinkedHashSet<charter.id.ChunkKey> where = new java.util.LinkedHashSet<>(
+                    List.of(charter.land.LandGraph.coreChunk(rt.state, core), core.center));
+            List<BlockEntity> found = new ArrayList<>();
+            for (charter.id.ChunkKey key : where) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(key.x(), key.z());
+                if (chunk != null) found.addAll(chunk.getBlockEntities().values());
+            }
+            for (BlockEntity be : found) {
                 if (!(be instanceof LecternBlockEntity lectern)) continue;
                 // A Charter terminal opens the menu when clicked, so a Chronicle on it could never be read.
                 if (charter.mc.terminal.Terminals.isTerminal(level, lectern.getBlockPos())) continue;

@@ -263,6 +263,7 @@ public final class NexusLift {
         if (!result.consumesAction()) return result;
         Fixtures.of(rt.state).add(new Fixtures.Fixture(Fixtures.Kind.NEXUS, Protection.dimension(level),
                 target.getX(), target.getY(), target.getZ(), claim.core()));
+        KeepCore.follow(rt, level, claim.core(), target);
         BOOK.remove(lift.keep());
         save();
         strip(player, lift.id());

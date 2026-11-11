@@ -24,7 +24,7 @@ import java.util.Optional;
  * <pre>
  *   /charter hints &lt;player&gt;                   the player's marks, one line each
  *   /charter hints reset &lt;player&gt; [id]        forget one hint, or all of them
- *   /charter admin primer-lecterns            a Primer lectern beside every keep's Nexus that has none
+ *   /charter admin primer-lecterns            let go of any old Primer lectern still registered (plain lecterns)
  * </pre>
  */
 public final class HintCommands {
@@ -101,10 +101,10 @@ public final class HintCommands {
     private static int lecterns(CommandContext<CommandSourceStack> ctx) {
         if (!running(ctx)) return 0;
         CharterRuntime rt = CharterServer.runtime();
-        int[] n = PrimerLecterns.backfill(ctx.getSource().getServer(), rt);
+        int n = PrimerLecterns.retire(rt);
         rt.siegeLog.admin(rt.clock.now(), ctx.getSource().getTextName(), ctx.getInput());
-        String done = Text.get("admin.primer_lecterns.done", "placed", n[0], "skipped", n[1]);
+        String done = Text.get("admin.primer_lecterns.done", "count", n);
         ctx.getSource().sendSuccess(() -> Chat.good(done), true);
-        return n[0];
+        return n;
     }
 }

@@ -157,8 +157,8 @@ public final class MapView {
                 if (core != null) {
                     Fixtures.Fixture nexus = fixtures.first(core.id, Fixtures.Kind.NEXUS);
                     keep = nexus == null
-                            ? new MapModel.Keep(core.center.dimension(), core.center.x(), core.center.z(), false, 0, 0, 0)
-                            : new MapModel.Keep(core.center.dimension(), core.center.x(), core.center.z(), true,
+                            ? new MapModel.Keep(core.center.dimension(), charter.land.LandGraph.coreChunk(state, core).x(), charter.land.LandGraph.coreChunk(state, core).z(), false, 0, 0, 0)
+                            : new MapModel.Keep(core.center.dimension(), charter.land.LandGraph.coreChunk(state, core).x(), charter.land.LandGraph.coreChunk(state, core).z(), true,
                             nexus.x(), nexus.y(), nexus.z());
                 }
                 for (Core camp : outposts.getOrDefault(root, Map.of()).values()) {

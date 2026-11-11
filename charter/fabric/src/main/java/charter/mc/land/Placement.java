@@ -144,8 +144,6 @@ public final class Placement {
                 pos.getX(), pos.getY(), pos.getZ(), core.id));
         // A founded or moved keep gets a lectern terminal beside its Nexus (the keepTerminals knob).
         if (core.isKeep()) charter.mc.terminal.Terminals.placeBeside(rt, level, pos, core.id);
-        // And a Primer lectern on another side, holding the race book Foundry hands out.
-        if (core.isKeep()) charter.mc.hints.PrimerLecterns.placeBeside(rt, level, pos, core.id, placer);
     }
 
     private static String plantCamp(ServerPlayer player, Level level, BlockPos pos) {
@@ -239,9 +237,13 @@ public final class Placement {
                 return true;
             }
             case PRIMER_LECTERN -> {
-                // Protected like the Nexus: nobody breaks it, the keep's own members included.
-                charter.mc.hints.PrimerLecterns.refuseBreak(player);
-                return false;
+                // Retired (2026-11-11): an old Primer lectern is an ordinary lectern, so the land's rules decide.
+                if (!Protection.mayAct(player, level, pos)) {
+                    Protection.deny(player, level, pos);
+                    return false;
+                }
+                fixtures.remove(fixture);
+                return true;
             }
             case CAMPFIRE -> {
                 if (core.phase() == CampPhase.RAISING) {

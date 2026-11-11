@@ -56,15 +56,22 @@ public final class HintsGameTest {
                 OrgId own = kit.orgOf(lord);
                 Core keep = rt.state.coresOf(own).getFirst();
 
-                // Founding put a Primer lectern beside the Nexus, holding a book tagged with the race node.
-                Fixtures.Fixture lectern = Fixtures.of(rt.state).first(keep.id, Fixtures.Kind.PRIMER_LECTERN);
-                helper.assertTrue(lectern != null, "Founding placed no Primer lectern");
-                BlockPos at = new BlockPos(lectern.x(), lectern.y(), lectern.z());
-                helper.assertTrue(kit.level.getBlockState(at).is(Blocks.LECTERN), "The Primer lectern block is not a lectern");
-                helper.assertTrue(kit.level.getBlockEntity(at) instanceof LecternBlockEntity be && be.hasBook()
-                        && PrimerLecterns.isLecternBook(be.getBook()), "The Primer lectern holds no tagged book");
+                // Primer lecterns are retired (owner, 2026-11-11): founding places none; the Primer is a page of the menu.
+                helper.assertTrue(Fixtures.of(rt.state).first(keep.id, Fixtures.Kind.PRIMER_LECTERN) == null, "Founding placed a Primer lectern");
                 String node = PrimerLecterns.nodeFor(rt, own, null);
-                helper.assertTrue(node.startsWith("race:"), "The lectern's race node is wrong: " + node);
+                helper.assertTrue(node.startsWith("race:"), "The race node is wrong: " + node);
+
+                // An old one, registered as before, is let go and the Lord can break it.
+                BlockPos at = kit.nexusPos().offset(2, 0, 2);
+                kit.level.setBlockAndUpdate(at, Blocks.LECTERN.defaultBlockState());
+                if (kit.level.getBlockEntity(at) instanceof LecternBlockEntity be) be.setBook(PrimerLecterns.book(node, "Old"));
+                Fixtures.of(rt.state).add(new Fixtures.Fixture(Fixtures.Kind.PRIMER_LECTERN, charter.mc.land.Protection.dimension(kit.level),
+                        at.getX(), at.getY(), at.getZ(), keep.id));
+                helper.assertTrue(PrimerLecterns.retire(rt) >= 1, "The old Primer lectern was not let go");
+                helper.assertTrue(Fixtures.of(rt.state).first(keep.id, Fixtures.Kind.PRIMER_LECTERN) == null, "The old Primer lectern is still registered");
+                boolean breaks = net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                        .beforeBlockBreak(kit.level, lord, at, kit.level.getBlockState(at), kit.level.getBlockEntity(at));
+                helper.assertTrue(breaks, "The Lord cannot break an old Primer lectern");
 
                 // A visitor from another kingdom walks into the keep: the line shows; walking out learns it.
                 ServerPlayer visitor = kit.faction("Vis");

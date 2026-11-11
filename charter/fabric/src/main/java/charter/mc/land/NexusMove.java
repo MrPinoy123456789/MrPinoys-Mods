@@ -96,6 +96,7 @@ public final class NexusMove {
         }
         level.setBlockAndUpdate(target, Blocks.LODESTONE.defaultBlockState());
         fixtures.add(new Fixtures.Fixture(Fixtures.Kind.NEXUS, Protection.dimension(level), target.getX(), target.getY(), target.getZ(), keep.id));
+        KeepCore.follow(rt, level, keep.id, target);
         return null;
     }
 }

@@ -37,24 +37,18 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The Primer lectern in every keep hall (docs/2026-11-04-world-hints-and-primer-tab.md, "The keep lectern"): a
- * lectern beside the Nexus holding a written book whose custom data {@value #TAG} names the kingdom's race node, so
- * Foundry answers a right click with the player's own race Primer. Charter places the block and the book and does
- * nothing else with it; with Foundry absent it is a lectern with a book in it. For a mixed kingdom the book names the
- * founder's race (the Lord's, when placed later by command).
- *
- * <p>The lectern is a fixture, protected like the Nexus: nobody breaks it, members included. A book taken off it is
- * put back within ten seconds, and a lectern knocked out by anything but a player is stood up again when its block
- * is free.
+ * The old Primer lecterns, retired (owner, 2026-11-11: "primer lectern is also annoying, it should just be part of the
+ * main kingdom lectern. The old primer lecterns also can't be destroyed"). Keeps no longer get one: the Primer is a
+ * page of the Charter menu, which the keep's own lectern opens, and its "Your race book" button hands the race book
+ * over. Every old Primer lectern is unregistered once when the server starts ({@link #retire}), so it is an ordinary
+ * lectern that the keep's rules let its Lords, builders and staff break. Its book stays on it.
  */
 public final class PrimerLecterns {
 
-    /** The custom data key Foundry reads on a lectern's book; its value is the race node, {@code race:<kingdom>}. */
     public static final String TAG = "foundry_primer_lectern";
     /** How often every Primer lectern is checked for its book. */
-    static final int CHECK_TICKS = 200;
-
-    private static long ticks;
+    /** The runtime the old lecterns were last retired for, so a restart (or a gametest server) runs it once. */
+    private static CharterRuntime retiredFor;
 
     private PrimerLecterns() {
     }
@@ -102,97 +96,29 @@ public final class PrimerLecterns {
     }
 
     /**
-     * Puts a Primer lectern beside a keep's Nexus, inside the Nexus's own chunk, on a free side (the terminal lectern
-     * takes one). Called when a keep is founded; the keep keeps the lectern it has when one already stands. Returns
-     * the lectern's block, or null when no side had room.
+     * Unregisters every old Primer lectern: from now on each is a plain lectern under the keep's usual rules. Returns
+     * how many there were. Safe to run again (the staff command does).
      */
-    public static BlockPos placeBeside(CharterRuntime rt, Level level, BlockPos nexus, CoreId core, PlayerId placer) {
-        if (!(level instanceof ServerLevel)) return null;
+    public static int retire(CharterRuntime rt) {
         Fixtures fixtures = Fixtures.of(rt.state);
-        Fixtures.Fixture standing = fixtures.first(core, Fixtures.Kind.PRIMER_LECTERN);
-        if (standing != null) return new BlockPos(standing.x(), standing.y(), standing.z());
-        Core keep = rt.state.core(core).orElse(null);
-        if (keep == null) return null;
-        String node = nodeFor(rt, keep.owner, placer);
-        String kingdom = rt.state.org(rt.state.root(keep.owner)).map(Organization::name).orElse("");
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            BlockPos at = nexus.relative(side);
-            if ((at.getX() >> 4) != (nexus.getX() >> 4) || (at.getZ() >> 4) != (nexus.getZ() >> 4)) continue;
-            if (!level.getBlockState(at).canBeReplaced()) continue;
-            stand(level, at, side, node, kingdom);
-            fixtures.add(new Fixtures.Fixture(Fixtures.Kind.PRIMER_LECTERN, Protection.dimension(level), at.getX(), at.getY(), at.getZ(), core));
-            return at;
-        }
-        return null;
-    }
-
-    private static void stand(Level level, BlockPos at, Direction facing, String node, String kingdom) {
-        level.setBlockAndUpdate(at, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, facing).setValue(LecternBlock.HAS_BOOK, true));
-        if (level.getBlockEntity(at) instanceof LecternBlockEntity lectern) lectern.setBook(book(node, kingdom));
-    }
-
-    /**
-     * The one-off command for keeps founded before Primer lecterns existed: every keep without one gets one. Returns
-     * how many were placed and how many keeps had no free side or no loaded Nexus.
-     */
-    public static int[] backfill(MinecraftServer server, CharterRuntime rt) {
-        int placed = 0;
-        int skipped = 0;
-        Fixtures fixtures = Fixtures.of(rt.state);
-        for (Core core : List.copyOf(rt.state.cores())) {
-            if (!core.isKeep() || fixtures.first(core.id, Fixtures.Kind.PRIMER_LECTERN) != null) continue;
-            if (rt.state.org(core.owner).map(o -> o.npc).orElse(true)) continue;
-            Fixtures.Fixture nexus = fixtures.first(core.id, Fixtures.Kind.NEXUS);
-            ServerLevel level = nexus == null ? null : levelOf(server, nexus.dimension());
-            if (level == null) {
-                skipped++;
-                continue;
-            }
-            level.getChunk(nexus.x() >> 4, nexus.z() >> 4);
-            BlockPos at = placeBeside(rt, level, new BlockPos(nexus.x(), nexus.y(), nexus.z()), core.id, null);
-            if (at == null) skipped++;
-            else placed++;
-        }
-        return new int[]{placed, skipped};
-    }
-
-    /** The refusal for a break: the lectern stays with the keep. Called from {@code Placement.allowBreak}. */
-    public static void refuseBreak(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal(Text.get("land.primer_lectern_stays")).withStyle(net.minecraft.ChatFormatting.RED), true);
-    }
-
-    /** Every ten seconds: a lectern whose book was taken gets it back; a lectern knocked down is stood up when its block is free. */
-    private static void tick(MinecraftServer server) {
-        if (!CharterServer.running() || ++ticks % CHECK_TICKS != 0) return;
-        CharterRuntime rt = CharterServer.runtime();
-        Fixtures fixtures = Fixtures.of(rt.state);
+        int n = 0;
         for (Fixtures.Fixture f : List.copyOf(fixtures.all())) {
             if (f.kind() != Fixtures.Kind.PRIMER_LECTERN) continue;
-            Core keep = rt.state.core(f.core()).orElse(null);
-            if (keep == null) {
-                fixtures.remove(f);
-                continue;
-            }
-            ServerLevel level = levelOf(server, f.dimension());
-            if (level == null || level.getChunkSource().getChunkNow(f.x() >> 4, f.z() >> 4) == null) continue;
-            BlockPos at = new BlockPos(f.x(), f.y(), f.z());
-            BlockState state = level.getBlockState(at);
-            String kingdom = rt.state.org(rt.state.root(keep.owner)).map(Organization::name).orElse("");
-            if (state.is(Blocks.LECTERN)) {
-                if (level.getBlockEntity(at) instanceof LecternBlockEntity lectern && !lectern.hasBook()) {
-                    level.setBlock(at, state.setValue(LecternBlock.HAS_BOOK, true), 3);
-                    if (level.getBlockEntity(at) instanceof LecternBlockEntity again) again.setBook(book(nodeFor(rt, keep.owner, null), kingdom));
-                }
-            } else if (state.canBeReplaced()) {
-                Direction facing = Direction.NORTH;
-                Fixtures.Fixture nexus = fixtures.first(keep.id, Fixtures.Kind.NEXUS);
-                if (nexus != null) {
-                    Direction away = Direction.getApproximateNearest(f.x() - nexus.x(), 0, f.z() - nexus.z());
-                    if (away.getAxis().isHorizontal()) facing = away;
-                }
-                stand(level, at, facing, nodeFor(rt, keep.owner, null), kingdom);
-            }
+            fixtures.remove(f);
+            n++;
         }
+        if (n > 0) rt.save();
+        return n;
+    }
+
+    /** Once per runtime, on the first tick it runs: the old lecterns are let go, and the log says how many. */
+    private static void tick(MinecraftServer server) {
+        if (!CharterServer.running()) return;
+        CharterRuntime rt = CharterServer.runtime();
+        if (retiredFor == rt) return;
+        retiredFor = rt;
+        int n = retire(rt);
+        if (n > 0) charter.mc.CharterMod.LOG.info("[Primer] {} old Primer lecterns are plain lecterns now; Lords and staff can break them", n);
     }
 
     static ServerLevel levelOf(MinecraftServer server, String dimension) {

@@ -242,7 +242,7 @@ public final class LecternLift {
         Level level = ctx.getLevel();
         BlockPos target = ctx.getClickedPos();
         Core keep = rt.state.core(new CoreId(UUID.fromString(lift.keep()))).orElse(null);
-        if (keep == null || !Placement.chunkOf(level, target).equals(keep.center)) {
+        if (keep == null || !Placement.chunkOf(level, target).equals(charter.land.LandGraph.coreChunk(rt.state, keep))) {
             String org = rt.state.org(rt.state.root(new OrgId(UUID.fromString(lift.org())))).map(o -> o.name()).orElse("?");
             refuse(player, "lectern_lift.outside");
             player.sendSystemMessage(Component.literal(Text.get("lectern_lift.outside_hint", "org", org)).withStyle(ChatFormatting.GRAY));
