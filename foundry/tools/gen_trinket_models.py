@@ -24,6 +24,8 @@ import random
 
 from PIL import Image, ImageDraw
 
+from zfight import separate  # overlays that share a plane with another face move out a hair (no z-fighting)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "examples", "assets", "kingdoms")
 MODELS = os.path.join(ASSETS, "models", "item", "worn")
@@ -1417,6 +1419,7 @@ def write_halves(wings):
     for side, keep in (("left", lambda el: el["to"][0] <= 8), ("right", lambda el: el["from"][0] >= 8)):
         name = f"{wings}_{side}"
         model = dict(whole, elements=[el for el in whole["elements"] if keep(el)])
+        separate(model)
         with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
             json.dump(model, f, indent=2)
             f.write("\n")
@@ -1456,6 +1459,7 @@ def write_helmet(head, head_elements, mat):
             for face in el["faces"].values():
                 face["texture"] = "#1"
         model = {"textures": textures, "elements": shell + json.loads(json.dumps(head_elements)), "display": DISPLAY}
+        separate(model)
         name = f"{head}_on_{mat}"
         with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
             json.dump(model, f, indent=2)
@@ -1488,6 +1492,7 @@ def write_helmet(head, head_elements, mat):
                 el["rotation"]["origin"][1] += lift
         lifted.append(el)
     model = {"textures": textures, "elements": elements + lifted, "display": DISPLAY}
+    separate(model)
     name = f"{head}_on_{mat}"
     with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
         json.dump(model, f, indent=2)
@@ -1533,6 +1538,7 @@ def main():
             "elements": elements,
             "display": DISPLAY,
         }
+        separate(model)
         with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
             json.dump(model, f, indent=2)
             f.write("\n")

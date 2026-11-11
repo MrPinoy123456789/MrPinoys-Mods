@@ -4,7 +4,7 @@ Run from the foundry folder: python tools/check_models.py [--preview out.png]. F
 examples/assets/*/models/item/worn it checks the things a vanilla client would silently get wrong: every face names a
 texture that the model defines and that exists as a PNG, UVs stay inside 0 to 16 and are not empty, each cuboid has
 from below to on every axis and stays inside the -16 to 32 limit, rotations use a legal axis and angle with an origin,
-display transforms use real context names, and the cuboid count stays modest. Exit code 1 when anything is wrong.
+display transforms use real context names, the cuboid count stays modest, and no two faces z-fight. Exit code 1 when anything is wrong.
 The preview shows each model from the front, the side and above as flat coloured silhouettes (an orthographic sketch,
 not the game's lighting), enough to see proportions and whether parts overlap; only a live client shows the real look.
 """
@@ -14,6 +14,8 @@ import os
 import sys
 
 from PIL import Image, ImageDraw
+
+import zfight
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "examples", "assets")
@@ -110,6 +112,9 @@ def check(ns, name, path):
                 problems.append(f"{where}.{fname}: uv {uv} is outside 0 to 16")
             elif uv[0] == uv[2] or uv[1] == uv[3]:
                 problems.append(f"{where}.{fname}: uv {uv} is empty")
+    # z-fighting: two faces facing the same way in one plane, overlapping (tools/zfight.py --fix moves the overlay out)
+    for a, fa, b, fb, area in zfight.overlaps(model):
+        problems.append(f"element {a} {fa} and element {b} {fb} share a plane over {area} square pixels (z-fighting)")
     for ctx in model.get("display", {}):
         if ctx not in CONTEXTS:
             problems.append(f"display context {ctx} is not real")

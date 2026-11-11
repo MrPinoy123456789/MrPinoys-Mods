@@ -19,6 +19,7 @@ import os
 from PIL import Image
 
 import gen_trinket_models as g
+from zfight import separate
 import preview_model as pm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1265,6 +1266,7 @@ def main():
     os.makedirs(TEXTURES, exist_ok=True)
     for name, build in SINGLES.items():
         m, tex = build()
+        separate(m)
         with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
             json.dump(m, f, indent=1)
             f.write("\n")
@@ -1293,6 +1295,7 @@ def main():
         for t in range(3):
             name = f"{key}_{t + 1}"
             m, tex = model(name, build(t))
+            separate(m)
             with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
                 json.dump(m, f, indent=1)
                 f.write("\n")

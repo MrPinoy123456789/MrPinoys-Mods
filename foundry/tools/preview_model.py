@@ -3,6 +3,7 @@
 Run from the foundry folder:
   python tools/preview_model.py                  every model under examples/assets/*/models/item/worn, one contact sheet
   python tools/preview_model.py path/model.json  one model
+  python tools/preview_model.py path/model.json --zfight   tint faces that fight (tools/zfight.py) red and speckle them
   python tools/preview_model.py --selftest       renders a marked test cube to check the renderer's face orientation
   python tools/preview_model.py --root <assets> minecraft:block/anvil ...   renders vanilla models (with parents) as a check
 Output goes to tools/previews/ (contact_sheet.png, plus one PNG per model). Views: front, back, side, three quarters.
@@ -136,6 +137,12 @@ def face_texture(model, ref, root, cache):
     return cache[ref]
 
 
+# --zfight: each face's depth at each pixel wobbles by up to this many model units (a GPU's depth rounding). Faces
+# STEP (0.02, tools/zfight.py) apart never swap; faces in one plane interleave into the speckle a player sees.
+ZFIGHT = "--zfight" in sys.argv
+JITTER = 0.004
+
+
 def render(model, root, yaw, pitch, size=288, scale=8.0):
     """One view as an RGBA image. yaw 0 looks at the front (the north face), 180 at the back."""
     cache = {}
@@ -152,7 +159,13 @@ def render(model, root, yaw, pitch, size=288, scale=8.0):
         y3, z3 = y * cx - z2 * sx, y * sx + z2 * cx
         return size / 2 - x2 * scale, size / 2 - y3 * scale, z3
 
-    for el in model.get("elements", []):
+    fighting = set()
+    if ZFIGHT:
+        sys.path.insert(0, HERE)
+        import zfight
+        for a, fa, b, fb, _ in zfight.overlaps(model):
+            fighting.update({(a, fa), (b, fb)})
+    for ei, el in enumerate(model.get("elements", [])):
         for fname, face in el.get("faces", {}).items():
             quad = [rotate_point(c, el.get("rotation")) for c in corners(fname, el["from"], el["to"])]
             # backface culling: the face normal (from the quad's winding) against the view direction
@@ -179,6 +192,8 @@ def render(model, root, yaw, pitch, size=288, scale=8.0):
                     p = quad[0] + (quad[3] - quad[0]) * a + (quad[1] - quad[0]) * b
                     sxp, syp, z = to_screen(p)
                     px, py = int(sxp), int(syp)
+                    if ZFIGHT:
+                        z += JITTER * (((px * 73856093) ^ (py * 19349663) ^ (ei * 83492791 + len(fname) * 2654435761)) % 1000 / 1000 - 0.5)
                     if not (0 <= px < size and 0 <= py < size) or z >= depth[py, px]:
                         continue
                     u = u1 + (u2 - u1) * a
@@ -189,6 +204,8 @@ def render(model, root, yaw, pitch, size=288, scale=8.0):
                     if al < 20:
                         continue
                     depth[py, px] = z
+                    if (ei, fname) in fighting:
+                        r, g, bl = (int(r) + 255) // 2, int(g) // 3, int(bl) // 3
                     img[py, px, :3] = (int(r * shade), int(g * shade), int(bl * shade))
     return Image.fromarray(img, "RGBA")
 
@@ -236,8 +253,8 @@ def main():
         root = sys.argv[sys.argv.index("--root") + 1]
         refs = [a for a in sys.argv[1:] if a not in ("--root", root)]
         targets = [(r, r.replace(":", "_").replace("/", "_")) for r in refs]
-    elif len(sys.argv) > 1:
-        targets = [(os.path.abspath(sys.argv[1]), None)]
+    elif len([a for a in sys.argv[1:] if not a.startswith("--")]) > 0:
+        targets = [(os.path.abspath(a), None) for a in sys.argv[1:] if not a.startswith("--")]
     else:
         for ns in sorted(os.listdir(ASSETS)):
             folder = os.path.join(ASSETS, ns, "models", "item", "worn")

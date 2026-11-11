@@ -55,6 +55,7 @@ public final class CoreSuite {
         wardenPlan();
         hints();
         primer();
+        noZFighting();
         System.out.println("CoreSuite OK, " + checks + " checks");
     }
 
@@ -1899,6 +1900,59 @@ public final class CoreSuite {
         var badBlock = foundry.core.FurnitureParser.validate(java.util.List.of(new foundry.core.FurnitureParser.Sourced("a", ok.def())),
                 items, b -> false, i -> true, new java.util.ArrayList<>());
         check(badBlock.isEmpty(), "an unknown display block drops the piece");
+    }
+
+    /**
+     * No z-fighting (owner report, 2026-11-11): no two faces of a model we ship face the same way in one plane and
+     * overlap. Covers every Java block and item model, the Bedrock head looks and the Bedrock pack's block geometry.
+     * tools/zfight.py --fix moves the overlay out; the generators call it before writing.
+     */
+    private static void noZFighting() throws Exception {
+
+        var lap = com.google.gson.JsonParser.parseString("""
+                {"elements":[{"from":[0,0,0],"to":[16,4,16],"faces":{"up":{"uv":[0,0,16,16],"texture":"#0"}}},
+                 {"from":[4,0,4],"to":[8,4,8],"faces":{"up":{"uv":[0,0,4,4],"texture":"#0"}}},
+                 {"from":[0,4,0],"to":[16,8,16],"faces":{"down":{"uv":[0,0,16,16],"texture":"#0"}}}]}""").getAsJsonObject();
+        var found = foundry.core.ModelOverlap.javaModel(lap);
+        check(found.size() == 1 && found.get(0).a() == 0 && found.get(0).b() == 1 && Math.abs(found.get(0).area() - 16) < 1e-6,
+                "a stud flush with the slab top fights it; a box sitting on the slab does not: " + found);
+        var turned = com.google.gson.JsonParser.parseString("""
+                {"elements":[{"from":[0,0,0],"to":[4,4,4],"rotation":{"angle":45,"axis":"y","origin":[2,2,2]},"faces":{"north":{"uv":[0,0,4,4],"texture":"#0"}}},
+                 {"from":[1,1,0],"to":[3,3,4],"rotation":{"angle":45,"axis":"y","origin":[2,2,2]},"faces":{"north":{"uv":[0,0,4,4],"texture":"#0"}}},
+                 {"from":[1,1,0],"to":[3,3,4],"faces":{"north":{"uv":[0,0,4,4],"texture":"#0"}}}]}""").getAsJsonObject();
+        found = foundry.core.ModelOverlap.javaModel(turned);
+        check(found.size() == 1 && found.get(0).b() == 1, "turned faces fight only when they turn together: " + found);
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        java.nio.file.Path assets = java.nio.file.Path.of("examples/assets");
+        int models = 0;
+        try (var walk = java.nio.file.Files.walk(assets)) {
+            for (var p : walk.filter(f -> f.toString().replace('\\', '/').contains("/models/") && f.toString().endsWith(".json")).sorted().toList()) {
+                var root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(p));
+                if (!root.isJsonObject() || !root.getAsJsonObject().has("elements")) continue;
+                models++;
+                for (var pair : foundry.core.ModelOverlap.javaModel(root.getAsJsonObject())) bad.add(assets.relativize(p) + ": " + pair);
+            }
+        }
+        int looks = 0;
+        try (var list = java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/foundry/bedrock"))) {
+            for (var p : list.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
+                var cubes = foundry.core.ModelOverlap.cubesOf(com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(p)));
+                if (cubes.isEmpty()) continue;
+                looks++;
+                for (var pair : foundry.core.ModelOverlap.bedrockCubes(cubes)) bad.add("bedrock " + p.getFileName() + ": " + pair);
+            }
+        }
+        try (var zip = new java.util.zip.ZipFile("examples/bedrock/foundry_bedrock.mcpack")) {
+            for (var e : java.util.Collections.list(zip.entries())) {
+                if (!e.getName().endsWith(".geo.json")) continue;
+                looks++;
+                var cubes = foundry.core.ModelOverlap.cubesOf(com.google.gson.JsonParser.parseString(
+                        new String(zip.getInputStream(e).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)));
+                for (var pair : foundry.core.ModelOverlap.bedrockCubes(cubes)) bad.add("bedrock pack " + e.getName() + ": " + pair);
+            }
+        }
+        check(models > 150 && looks > 10, "the z-fighting check reads the models (" + models + " Java, " + looks + " Bedrock)");
+        check(bad.isEmpty(), "no z-fighting in any model (run python tools/zfight.py --fix):\n  " + String.join("\n  ", bad));
     }
 
     private static void packFiles() {
