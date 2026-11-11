@@ -29,17 +29,17 @@ import net.minecraft.world.entity.LivingEntity;
  *
  * <p>Race wings (Foundry gliders) are not elytras: their own lock (Gate) and the race glide (Wings) decide them.
  *
- * <p>Knob: {@code config/foundry/elytra.json}, {@code {"elytraRaces": ["everdelle"], "message": "Only Fairies can fly
- * these."}}. Race ids are the part after {@code race:} in a race node. An empty list refuses every race; {@code ["*"]}
+ * <p>Knob: {@code config/foundry/elytra.json}, {@code {"elytraRaces": ["everdelle", "faeloria"], "message": "Only Fairies and
+ * Fae can fly these."}}. Race ids are the part after {@code race:} in a race node. An empty list refuses every race; {@code ["*"]}
  * lets everyone fly. {@code "purgeKeepRaces"} (default {@code ["everdelle"]}) is a separate list, used only by the elytra
  * purge: the races that keep their elytras when it runs, whatever {@code elytraRaces} says (owner, 2026-11-10: the
  * Fairy-only glide is held with {@code ["*"]}, but the purge still takes non-Fairies' elytras). Read when the server starts and again whenever the file changes (checked every few seconds), so
  * opening it up needs no build and no restart.
  */
 public final class ElytraRaces {
-    public static final List<String> DEFAULT_RACES = List.of("everdelle");
+    public static final List<String> DEFAULT_RACES = List.of("everdelle", "faeloria");
     public static final List<String> DEFAULT_PURGE_KEEP = List.of("everdelle");
-    public static final String DEFAULT_MESSAGE = "Only Fairies can fly these.";
+    public static final String DEFAULT_MESSAGE = "Only Fairies and Fae can fly these.";
     /** How long each Slow Falling lasts, and how often it is renewed until the player lands. */
     static final int SAFE_TICKS = 40;
     /** At most one action bar line per player in this many ticks. */

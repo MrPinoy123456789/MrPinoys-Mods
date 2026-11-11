@@ -440,28 +440,53 @@ public final class WornGameTest {
     }
 
     /**
-     * The Fae are not Fairies: antlers in a wreath on the head and leaf wings that flap on the back, and no gliding; they
-     * jump twice instead, and the second jump lifts them and clears their fall.
+     * The Fae fly as the Fairies do (owner, 2026-11-11): antlers in a wreath on the head and leaf wings that flap on the
+     * back, real wings in the chest slot (free wings when it is empty, a chestplate made into armoured wings), the Fairies'
+     * leap and wingbeats, and no double jump or wing dash of their own.
      */
     @GameTest(maxTicks = 60)
-    public void theFaeWearLeafWingsAndDoubleJumpInsteadOfGliding(GameTestHelper helper) {
+    public void theFaeWearLeafWingsAndGlideLikeTheFairies(GameTestHelper helper) {
         ServerPlayer fae = player(helper, "race:faeloria");
+        ServerPlayer fairy = player(helper, "race:everdelle");
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(foundry.mc.WornDisplays.shownFor(fae.getUUID()) == 2, "The Fae should show the antlers and the leaf wings");
             helper.assertTrue("head_slot".equals(foundry.mc.WornDisplays.modeOf(fae.getUUID(), 0)), "The antlers are not on the head");
-            helper.assertFalse(foundry.mc.Wings.isWinged(fae.getUUID()), "The Fae can glide like a Fairy");
-            fae.setOnGround(false);
-            helper.assertFalse(fae.tryToStartFallFlying(), "A Fae started gliding");
-            helper.assertTrue(foundry.mc.DoubleJump.cooldownOf(fae.getUUID()) == foundry.core.WornPlacement.FAE_DOUBLE_JUMP,
-                    "The Fae has no double jump: " + foundry.mc.DoubleJump.cooldownOf(fae.getUUID()));
-            fae.fallDistance = 6;
-            foundry.mc.DoubleJump.hop(fae, foundry.core.AirJump.push(0f, true, false, false, false));
-            helper.assertTrue(fae.getDeltaMovement().y > 0.5 && fae.getDeltaMovement().z > 0.3, "The hop did not lift the Fae forward: "
-                    + fae.getDeltaMovement());
-            helper.assertTrue(fae.fallDistance == 0, "The hop left the fall distance at " + fae.fallDistance);
-            helper.assertFalse(foundry.mc.DoubleJump.learned(fae.getUUID()), "A new Fae already knows the double jump");
-            foundry.mc.DoubleJump.learn(fae.getUUID());
-            helper.assertTrue(foundry.mc.DoubleJump.learned(fae.getUUID()), "A Fae who double jumped is still taught it");
+            helper.assertTrue(foundry.mc.Wings.isWinged(fae.getUUID()), "The Fae do not glide");
+            helper.assertTrue(foundry.mc.DoubleJump.cooldownOf(fae.getUUID()) == 0,
+                    "The Fae still double jump: " + foundry.mc.DoubleJump.cooldownOf(fae.getUUID()));
+            helper.assertTrue(foundry.mc.DoubleJump.dashOf(fae.getUUID()) == null, "The Fae still wing dash");
+            var f = foundry.mc.RaceTraitsRuntime.of(fae.getUUID()).flight();
+            helper.assertTrue(f != null && f.equals(foundry.mc.RaceTraitsRuntime.of(fairy.getUUID()).flight()),
+                    "The Fae do not fly on the Fairies' numbers: " + f);
+            foundry.mc.WingArmour.dress(fae);
+            helper.assertTrue(foundry.mc.WingArmour.isFree(fae.getItemBySlot(EquipmentSlot.CHEST)), "An empty chest got no free wings");
+            fae.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+            foundry.mc.WingArmour.dress(fae);
+            var wings = fae.getItemBySlot(EquipmentSlot.CHEST);
+            helper.assertTrue(wings.is(net.minecraft.world.item.Items.ELYTRA) && foundry.mc.WingArmour.isArmoured(wings),
+                    "The chestplate did not become wings: " + wings);
+            foundry.mc.WingArmour.undress(fae);
+            helper.assertTrue(foundry.mc.FairyFlight.beatsLeft(fae) >= 0, "The Fae have no wingbeats");
+            helper.succeed();
+        });
+    }
+
+    /** The Shel'dorian keep the double jump look (a wing dash), and its hop lifts them and clears their fall. */
+    @GameTest(maxTicks = 60)
+    public void theShelDorianStillHopOnTheirWings(GameTestHelper helper) {
+        ServerPlayer shel = player(helper, "race:shel_dorian");
+        helper.runAfterDelay(25, () -> {
+            helper.assertFalse(foundry.mc.Wings.isWinged(shel.getUUID()), "The Shel'dorian glide like a Fairy");
+            helper.assertTrue(foundry.mc.DoubleJump.cooldownOf(shel.getUUID()) == foundry.core.WornPlacement.FAE_DOUBLE_JUMP,
+                    "The Shel'dorian have no double jump: " + foundry.mc.DoubleJump.cooldownOf(shel.getUUID()));
+            shel.fallDistance = 6;
+            foundry.mc.DoubleJump.hop(shel, foundry.core.AirJump.push(0f, true, false, false, false));
+            helper.assertTrue(shel.getDeltaMovement().y > 0.5 && shel.getDeltaMovement().z > 0.3, "The hop did not lift them forward: "
+                    + shel.getDeltaMovement());
+            helper.assertTrue(shel.fallDistance == 0, "The hop left the fall distance at " + shel.fallDistance);
+            helper.assertFalse(foundry.mc.DoubleJump.learned(shel.getUUID()), "A new Shel'dorian already knows the double jump");
+            foundry.mc.DoubleJump.learn(shel.getUUID());
+            helper.assertTrue(foundry.mc.DoubleJump.learned(shel.getUUID()), "One who double jumped is still taught it");
             helper.succeed();
         });
     }
@@ -618,12 +643,12 @@ public final class WornGameTest {
     }
 
     /**
-     * The Fae fly by wing dash: a burst the way they look, then a slow fall that is the effect's own (short, hidden) and
+     * The Shel'dorian (once the Fae too) fly by wing dash: a burst the way they look, then a slow fall that is the effect's own (short, hidden) and
      * never a potion's; a mob's hit costs a charge, poison does not.
      */
     @GameTest(maxTicks = 120)
-    public void theFaeWingDashBurstsAndFallsSlowly(GameTestHelper helper) {
-        ServerPlayer fae = player(helper, "race:faeloria");
+    public void theWingDashBurstsAndFallsSlowly(GameTestHelper helper) {
+        ServerPlayer fae = player(helper, "race:shel_dorian");
         helper.runAfterDelay(25, () -> {
             var d = foundry.core.RaceTraits.Dash.DEFAULT;
             var state = foundry.mc.DoubleJump.dashOf(fae.getUUID());
@@ -671,8 +696,8 @@ public final class WornGameTest {
      * the fall so far (so the smash counts the whole drop); without the mace the same burst lifts and resets the fall.
      */
     @GameTest(maxTicks = 60)
-    public void aFaeWithAMaceDivesInsteadOfClimbing(GameTestHelper helper) {
-        ServerPlayer fae = player(helper, "race:faeloria");
+    public void aWingDasherWithAMaceDivesInsteadOfClimbing(GameTestHelper helper) {
+        ServerPlayer fae = player(helper, "race:shel_dorian");
         helper.runAfterDelay(25, () -> {
             var d = foundry.core.RaceTraits.Dash.DEFAULT;
             helper.assertFalse(foundry.mc.DoubleJump.diving(fae), "An empty hand counts as a mace");
@@ -702,7 +727,7 @@ public final class WornGameTest {
      */
     @GameTest(maxTicks = 60)
     public void wingHeightGivesTheMaceNoSmash(GameTestHelper helper) {
-        ServerPlayer fae = player(helper, "race:faeloria");
+        ServerPlayer fae = player(helper, "race:shel_dorian");
         var first = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 4, 2, 2);
         var second = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 2, 2, 4);
         helper.runAfterDelay(25, () -> {
@@ -736,7 +761,17 @@ public final class WornGameTest {
      */
     @GameTest(maxTicks = 60)
     public void aFairysWingHeightGivesTheMaceNoSmash(GameTestHelper helper) {
-        ServerPlayer fairy = player(helper, "race:everdelle");
+        flierWingHeightGivesTheMaceNoSmash(helper, "race:everdelle");
+    }
+
+    /** The Fae fly as the Fairies do, so their wing height is no smash either. */
+    @GameTest(maxTicks = 60)
+    public void aFaesWingHeightGivesTheMaceNoSmash(GameTestHelper helper) {
+        flierWingHeightGivesTheMaceNoSmash(helper, "race:faeloria");
+    }
+
+    private static void flierWingHeightGivesTheMaceNoSmash(GameTestHelper helper, String race) {
+        ServerPlayer fairy = player(helper, race);
         var first = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 4, 2, 2);
         var second = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 2, 2, 4);
         helper.runAfterDelay(25, () -> {
@@ -763,11 +798,13 @@ public final class WornGameTest {
 
     /** Only a race with a double jump gets one. */
     @GameTest(maxTicks = 40)
-    public void onlyTheFaeDoubleJump(GameTestHelper helper) {
+    public void onlyTheShelDorianDoubleJump(GameTestHelper helper) {
         ServerPlayer fairy = player(helper, "race:everdelle");
+        ServerPlayer fae = player(helper, "race:faeloria");
         ServerPlayer nobody = player(helper, null);
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(foundry.mc.DoubleJump.cooldownOf(fairy.getUUID()) == 0, "A Fairy can double jump");
+            helper.assertTrue(foundry.mc.DoubleJump.cooldownOf(fae.getUUID()) == 0, "A Fae can double jump");
             helper.assertTrue(foundry.mc.DoubleJump.cooldownOf(nobody.getUUID()) == 0, "A player of no race can double jump");
             helper.succeed();
         });

@@ -415,7 +415,7 @@ def thornglaive():
         damage=6, speed=1.8, enchantable=(14, SWORD_TAGS), race=("faeloria", "Fae of Faeloria"),
         lore=["Each hit leaves a thorn in them for 6s. The third blooms:",
               "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
-              "Strike unseen, or just after a wing dash: 4 more and two thorns.",
+              "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
               "  It ends your invisibility. Once every 8s.",
               "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3."],
         mechanics=[

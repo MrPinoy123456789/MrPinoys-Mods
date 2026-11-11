@@ -227,10 +227,14 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                 new Sense("Ore sense", ORES, 8, 40, 0xE0B040), 0, null, null, null, null, false, 1, 0.5));
         r.put("race:aurelia", new Trait(null, new Mount(0.2, 0.1), 0, 0,
                 new Sense("Treasure sense", TREASURE, 8, 40, 0xC9CED8), 0.1, null, null, Slide.DEFAULT));
-        r.put("race:faeloria", new Trait(null, null, 0.5, 0.15, new Sense("Herb sense", HERBS, 12, 40, 0x7CD35A)));
+        // the Fae fly as the Fairies do since 2026-11-11 (owner: "Give the Fae the fairy's flight instead"); the shipped
+        // race_traits.json carries both races' live numbers, these defaults only stand in when it is missing
+        Flight fairyFlight = new Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2);
+        r.put("race:faeloria", new Trait(null, null, 0.5, 0.15, new Sense("Herb sense", HERBS, 12, 40, 0x7CD35A), 0,
+                fairyFlight, null, null, null, false, 1));
         r.put("race:azurius", new Trait(null, null, 0, 0, new Sense("Tide sense", TIDE, 10, 40, 0x3FC2CF)));
         r.put("race:everdelle", new Trait(null, null, 0, 0, new Sense("Glimmer sense", GLIMMER, 7, 80, 0xF59AC4), 0,
-                new Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2), null, null, null, false, SMALL));
+                fairyFlight, null, null, null, false, SMALL));
         r.put("race:mossbeard_s_muddle", new Trait(new Stride(0.15, Ground.WILD), null, 0, 0,
                 new Sense("Kindred sense", NESTS, 12, 40, 0x6FAF3A)));
         r.put("race:goblin", new Trait(new Stride(0.1, Ground.ANYWHERE), null, 0, 0, new Sense("Burgle sense", BURGLE, 10, 40, 0xB5A642), 0,

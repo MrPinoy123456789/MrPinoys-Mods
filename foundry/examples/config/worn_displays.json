@@ -142,9 +142,8 @@
       {
         "item": "kingdoms:fae_wings",
         "slot": "chest/cape",
-        "glide": false,
-        "flap": true,
-        "double_jump": 45
+        "glide": true,
+        "flap": true
       }
     ],
     "race:azurius": [

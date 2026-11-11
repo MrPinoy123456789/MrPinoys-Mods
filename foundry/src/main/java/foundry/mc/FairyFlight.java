@@ -17,7 +17,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Powered flight for the Fairies (race_traits.json {@code flight}; rules in {@link WingFlight}): a takeoff leap from
+ * Powered flight for the Fairies and, since 2026-11-11, the Fae (race_traits.json {@code flight}; rules in {@link WingFlight}): a takeoff leap from
  * the ground (sneak and jump) that springs them up and starts the glide at the top, and a few wingbeats while gliding
  * (jump) that lift them and push them on. Like the double jump, each is the server telling the player's own client its
  * new motion, so it needs no client mod; it does not touch the glide itself ({@link Wings} and the LivingEntityGlide
@@ -44,7 +44,20 @@ public final class FairyFlight {
      */
     private static final Map<UUID, Double> CLIMB_FROM = new HashMap<>();
 
+    /** When each flier last leapt or beat their wings (the Thornglaive's ambush reads it). */
+    private static final Map<UUID, Long> LAST_FLAP = new HashMap<>();
+
     private FairyFlight() {}
+
+    /** True when this player leapt or beat their wings within {@code ticks} (the Thornglaive's ambush, as a wing dash). */
+    public static boolean flappedWithin(ServerPlayer player, int ticks) {
+        Long at = LAST_FLAP.get(player.getUUID());
+        return at != null && player.level().getServer().getTickCount() - at <= ticks;
+    }
+
+    private static void flapped(ServerPlayer player) {
+        LAST_FLAP.put(player.getUUID(), (long) player.level().getServer().getTickCount());
+    }
 
     static void tick(MinecraftServer server) {
         long now = server.getTickCount();
@@ -78,6 +91,7 @@ public final class FairyFlight {
     public static void leap(ServerPlayer player, RaceTraits.Flight f) {
         Hints.learn(player, foundry.core.HintBook.LEAP);
         climbedFrom(player);
+        flapped(player);
         Vec3 v = player.getDeltaMovement();
         player.setDeltaMovement(v.x, f.leap(), v.z);
         player.syncVelocity = true;
@@ -93,6 +107,7 @@ public final class FairyFlight {
     /** Beats a gliding Fairy's wings: a lift and a push the way they look. Public so a test can drive it. */
     public static void beat(ServerPlayer player, RaceTraits.Flight f, int left) {
         climbedFrom(player);
+        flapped(player);
         Vec3 v = player.getDeltaMovement();
         Vec3 look = player.getLookAngle();
         double[] after = WingFlight.beat(v.x, v.y, v.z, look.x, look.z, f, f.maxSpeed());
@@ -164,11 +179,13 @@ public final class FairyFlight {
         STATE.remove(player);
         RISING.remove(player);
         CLIMB_FROM.remove(player);
+        LAST_FLAP.remove(player);
     }
 
     static void clear() {
         STATE.clear();
         RISING.clear();
         CLIMB_FROM.clear();
+        LAST_FLAP.clear();
     }
 }

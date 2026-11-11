@@ -171,9 +171,12 @@ public final class CoreSuite {
                 && muddle.get(0).doubleJump() == 0 && muddle.get(0).swimDash() == 0,
                 "Mossbeard's Muddle wears the feathered hat on the head and nothing else");
         var fae = foundry.core.WornPlacement.defaults().races().get("race:faeloria");
-        check(fae.size() == 2 && fae.get(1).item().equals("kingdoms:fae_wings") && fae.get(1).flap() && !fae.get(1).glide()
-                && fae.get(1).doubleJump() == foundry.core.WornPlacement.FAE_DOUBLE_JUMP,
-                "the Fae wear the antlers and flapping leaf wings, and double jump instead of gliding");
+        check(fae.size() == 2 && fae.get(1).item().equals("kingdoms:fae_wings") && fae.get(1).flap() && fae.get(1).glide()
+                && fae.get(1).doubleJump() == 0,
+                "the Fae wear the antlers and flapping leaf wings, and glide on them with no double jump");
+        var shel = foundry.core.WornPlacement.defaults().races().get("race:shel_dorian");
+        check(!shel.get(1).glide() && shel.get(1).doubleJump() == foundry.core.WornPlacement.FAE_DOUBLE_JUMP,
+                "the Shel'dorian keep their wing dash and do not glide");
         var looks = foundry.core.WornPlacement.parse("{\"races\":{\"race:a\":[{\"item\":\"k:x\",\"slot\":\"head/hat\"},"
                 + "{\"item\":\"k:y\",\"slot\":\"chest/cape\",\"double_jump\":30}],\"race:b\":{\"item\":\"k:z\",\"slot\":\"head/face\"}}}");
         check(looks.problems().isEmpty() && looks.table().races().get("race:a").size() == 2
@@ -301,6 +304,12 @@ public final class CoreSuite {
         try {
             var filed = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
             check(filed.getAsJsonObject().getAsJsonObject("race:azrak").get("furnace_exp").getAsDouble() == 0.5, "the shipped race_traits.json keeps the Dwarves' furnace exp");
+            var shippedTraits = foundry.core.RaceTraits.parse(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
+            var shippedFae = shippedTraits.traits().of("race:faeloria");
+            check(shippedTraits.problems().isEmpty() && shippedFae.dash() == null && shippedFae.flight() != null
+                    && shippedFae.flight().equals(shippedTraits.traits().of("race:everdelle").flight()) && shippedFae.flight().beats() == 2
+                    && shippedTraits.traits().of("race:shel_dorian").dash() != null,
+                    "the shipped race_traits.json flies the Fae on the Fairies' numbers, with no wing dash; the Shel'dorian keep theirs");
         } catch (java.io.IOException e) {
             check(false, "race_traits.json could not be read: " + e);
         }
@@ -363,7 +372,8 @@ public final class CoreSuite {
     private static void wingFlight() {
         var f = foundry.core.RaceTraits.defaults().of("race:everdelle").flight();
         check(f != null && f.beats() == 3 && f.leap() > 1 && f.leapCooldown() == 100, "Fairies have a takeoff leap and three wingbeats");
-        check(foundry.core.RaceTraits.defaults().of("race:faeloria").flight() == null, "only the Fairies have powered flight");
+        check(f.equals(foundry.core.RaceTraits.defaults().of("race:faeloria").flight()), "the Fae fly as the Fairies do");
+        check(foundry.core.RaceTraits.defaults().of("race:shel_dorian").flight() == null, "the Shel'dorian have no powered flight");
         var NONE = foundry.core.WingFlight.Act.NONE;
         var w = new foundry.core.WingFlight();
         check(w.tick(true, false, true, false, 0, f) == NONE, "a plain jump on the ground is just a jump");
@@ -397,7 +407,7 @@ public final class CoreSuite {
     /** The Fae wing dash (race_traits.json wing_dash): charges, refills in the air, the slow fall, the burst and the ceiling. */
     private static void wingDash() {
         var d = foundry.core.RaceTraits.Dash.DEFAULT;
-        check(foundry.core.RaceTraits.defaults().of("race:faeloria").dashOrDefault() == d, "a Fae with no wing_dash set flies on the defaults");
+        check(foundry.core.RaceTraits.defaults().of("race:faeloria").dash() == null, "the Fae have no wing dash of their own");
         var w = new foundry.core.WingDash();
         check(!w.tick(true, false, true, 0, d), "a jump from the ground is a normal jump");
         check(!w.tick(true, false, false, 1, d) && !w.tick(false, false, false, 2, d) && w.tick(true, false, false, 3, d),
@@ -559,8 +569,10 @@ public final class CoreSuite {
         check(treasure.radius() == 8 && treasure.blocks().stream().allMatch(b -> b.startsWith(foundry.core.RaceTraits.LOOT_PREFIX))
                 && treasure.blocks().stream().noneMatch(b -> b.contains("ancient_city") || b.contains("end_city")
                         || b.contains("bastion") || b.contains("trial")), "Humans sense surface structure loot only, within 8 blocks");
-        check(t.of("race:faeloria").fallDamage() == 0.5 && t.of("race:faeloria").jumpDrift() == 0.15,
-                "the Fae land on half the fall damage and drift forward on a double jump");
+        check(t.of("race:faeloria").fallDamage() == 0.5, "the Fae land on half the fall damage");
+        check(t.of("race:faeloria").flight() != null && t.of("race:faeloria").flight().equals(t.of("race:everdelle").flight())
+                && t.of("race:faeloria").dash() == null && t.of("race:shel_dorian").dash() != null,
+                "by default the Fae fly on the Fairies' numbers with no wing dash; the Shel'dorian keep theirs");
         check(t.of("race:mossbeard_s_muddle").stride().ground() == foundry.core.RaceTraits.Ground.WILD,
                 "the folk of Mossbeard's Muddle stride faster on living ground");
         check(t.of("race:nobody").sense() == null && t.of("race:nobody").stride() == null, "a player of no race has no trait");

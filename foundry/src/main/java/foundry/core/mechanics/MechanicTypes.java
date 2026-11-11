@@ -224,7 +224,7 @@ public final class MechanicTypes {
         condition("flag", Param.name("flag"), Param.bool("value"));
         // the mark action before it in this blow bloomed (on_hit_entity only)
         condition("bloomed", Param.name("name"), Param.bool("value"));
-        // the acting player is invisible, or made a Fae wing dash within dash_ticks (an ambush)
+        // the acting player is invisible, or made a wing dash, a wingbeat or a leap within dash_ticks (an ambush)
         condition("hidden", Param.integer("dash_ticks", false, 0, 200), Param.bool("value"));
         // another living player of the acting player's own kingdom (Charter membership) is within radius blocks; never
         // true for a player in no kingdom, or without Charter (the Crown Mace's Crown's Call is a rally, not a duel tool)

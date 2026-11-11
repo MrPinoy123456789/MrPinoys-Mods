@@ -260,7 +260,8 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "kin_nearby" -> kinNearby(condition.decimalParam("radius", 12))
                     == Boolean.parseBoolean(condition.param("value", "true"));
             case "hidden" -> (player.isInvisible() || player.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)
-                    || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20)))
+                    || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20))
+                    || FairyFlight.flappedWithin(player, condition.intParam("dash_ticks", 20)))
                     == Boolean.parseBoolean(condition.param("value", "true"));
             default -> false;
         };

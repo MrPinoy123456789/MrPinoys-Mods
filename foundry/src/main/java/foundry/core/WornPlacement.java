@@ -100,7 +100,7 @@ public record WornPlacement(float up, float back, float side, float scale, boole
 
     /**
      * The built in races: each kingdom's race and the looks it always shows. The Fairies of Everdelle glide on gauzy
-     * wings; the Fae of Faeloria wear antlers in a wreath of flowers, have leaf wings, and jump twice instead of gliding;
+     * wings; the Fae of Faeloria wear antlers in a wreath of flowers and glide on leaf wings, as the Fairies do (owner, 2026-11-11);
      * the Merfolk of Azurius have fin ears and a dorsal fin, and dash through the water; the folk of Mossbeard's Muddle
      * (the admin kingdom, node race:mossbeard_s_muddle) wear an old blue hat with a long feather in the band; the Goblins,
      * who have no kingdom (node race:goblin), have long notched ears and carry everything they own in a sack.
@@ -110,7 +110,7 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         races.put("race:azrak", List.of(new RaceLook("kingdoms:dwarf_beard", "head/hat", false, false)));
         races.put("race:aurelia", List.of(new RaceLook("kingdoms:aurelia_banner", "chest/banner", false, false)));
         races.put("race:faeloria", List.of(new RaceLook("kingdoms:antler_circlet", "head/hat", false, false),
-                new RaceLook("kingdoms:fae_wings", "chest/cape", false, true, FAE_DOUBLE_JUMP, 0)));
+                new RaceLook("kingdoms:fae_wings", "chest/cape", true, true)));
         races.put("race:azurius", List.of(new RaceLook("kingdoms:merfolk_fins", "head/hat", false, false),
                 new RaceLook("kingdoms:dorsal_fin", "chest/cape", false, false, 0, MERFOLK_SWIM_DASH)));
         races.put("race:everdelle", List.of(new RaceLook("kingdoms:fairy_wings", "chest/cape", true, true)));

@@ -782,6 +782,19 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
+    /** The Fae fly as the Fairies do (2026-11-11), so within a second of a wingbeat a blow is an ambush as well. */
+    @GameTest(maxTicks = 20)
+    public void anAmbushAfterAWingbeat(GameTestHelper helper) {
+        var p = fae(helper, 1.5, 1.5);
+        Mob target = golem(helper, 1.5, 2, 3.5);
+        foundry.mc.FairyFlight.beat(p, foundry.core.RaceTraits.defaults().of("race:faeloria").flight(), 1);
+        float before = target.getHealth();
+        cut(p, target);
+        helper.assertTrue(Math.abs(before - target.getHealth() - 4f) < 0.01f, "the ambush adds 4, did " + (before - target.getHealth()));
+        helper.assertValueEqual(foundry.mc.ArmsRuntime.marks(p, target, "thorn"), 2, "two thorns");
+        helper.succeed();
+    }
+
     /** Briar Ward: a melee blow taken while it is up costs the attacker 3. */
     @GameTest(maxTicks = 20)
     public void briarWardThornsTheAttacker(GameTestHelper helper) {

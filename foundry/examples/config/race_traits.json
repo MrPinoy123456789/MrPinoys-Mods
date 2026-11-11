@@ -60,15 +60,14 @@
   "race:faeloria": {
     "fall_damage": 0.5,
     "jump_drift": 0.15,
-    "wing_dash": {
-      "charges": 3,
-      "refill": 30,
-      "gap": 8,
-      "up": 0.8,
-      "forward": 1.2,
-      "max_speed": 1.3,
-      "ceiling": 12,
-      "hit_drop": 20
+    "flight": {
+      "leap": 1.05,
+      "leap_cooldown": 100,
+      "beats": 2,
+      "beat_lift": 0.6875,
+      "beat_push": 0.375,
+      "refill": 200,
+      "max_speed": 1.2
     },
     "sense": {
       "name": "Herb sense",

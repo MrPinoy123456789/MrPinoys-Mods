@@ -53,7 +53,7 @@ public final class Primer {
                 "Sneak while sprinting to slide. A short wait between slides. Horses go faster under you.", false,
                 "Never a chest somebody placed.", PROMISE));
         r.put("race:faeloria", new Race("race:faeloria", "Fae", "Faeloria", "",
-                "Jump, then jump again in the air to beat your leaf wings. Three beats, all back on landing. Sneak to drop.",
+                "Sneak and jump from the ground to leap. Hold jump in the air to glide. Jump while gliding to beat your wings.",
                 false, "Never a wild flower.", PROMISE));
         r.put("race:azurius", new Race("race:azurius", "Merfolk", "Azurius", "",
                 "Sprint underwater and press jump to dash the way you look. You breathe water.", false,

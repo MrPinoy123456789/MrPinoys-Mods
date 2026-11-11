@@ -4,7 +4,7 @@
   "display_name": "Fae Wings",
   "lore": [
     "Two leaves on every Fae of Faeloria's back.",
-    "They do not glide; they lift a second jump."
+    "They glide. Jump in the air to beat them."
   ],
   "base_item": "minecraft:green_dye",
   "texture": "kingdoms:item/fae_wings",
