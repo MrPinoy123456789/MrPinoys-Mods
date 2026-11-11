@@ -52,17 +52,19 @@ public final class BedrockBlocks {
         for (FurnitureBlock b : Furniture.all().values()) {
             if (!(b instanceof TexturedFurnitureBlock textured)) continue;
             String name = b.definition().id().namespace() + "_" + b.definition().id().path();
-            String k = key(textured.shownState());
-            String javaBlock = k.substring(0, k.indexOf('['));
-            String props = k.substring(k.indexOf('[') + 1, k.length() - 1);
-            JsonObject entry = blocks == null ? null : blocks.getAsJsonObject(javaBlock);
-            JsonObject override = entry == null || !entry.has("state_overrides") ? null : entry.getAsJsonObject("state_overrides").getAsJsonObject(props);
-            boolean ok = override != null && override.toString().contains("\"" + name + "\"");
-            if (!ok) {
-                bad++;
-                FoundryMod.LOG.error("Foundry: Bedrock mapping is out of step: {} is {}, which {} does not draw as {}. "
-                        + "Bedrock players will see the wrong block. Fix examples/bedrock/block_states.json and rerun gen_bedrock.py.",
-                        b.definition().id(), k, file.getFileName(), name);
+            for (Direction facing : TexturedFurnitureBlock.FACINGS) {
+                String k = key(textured.shownState(facing));
+                String javaBlock = k.substring(0, k.indexOf('['));
+                String props = k.substring(k.indexOf('[') + 1, k.length() - 1);
+                JsonObject entry = blocks == null ? null : blocks.getAsJsonObject(javaBlock);
+                JsonObject override = entry == null || !entry.has("state_overrides") ? null : entry.getAsJsonObject("state_overrides").getAsJsonObject(props);
+                boolean ok = override != null && override.toString().contains("\"" + name + "\"");
+                if (!ok) {
+                    bad++;
+                    FoundryMod.LOG.error("Foundry: Bedrock mapping is out of step: {} facing {} is {}, which {} does not draw as {}. "
+                            + "Bedrock players will see the wrong block. Fix examples/bedrock/block_states.json and rerun gen_bedrock.py.",
+                            b.definition().id(), facing.getSerializedName(), k, file.getFileName(), name);
+                }
             }
         }
         if (bad == 0) FoundryMod.LOG.info("Foundry: Bedrock block mapping matches the states Foundry was given.");

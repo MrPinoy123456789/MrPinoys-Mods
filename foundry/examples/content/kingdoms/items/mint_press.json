@@ -8,7 +8,7 @@
     "Admins only."
   ],
   "base_item": "minecraft:paper",
-  "model": "kingdoms:block/mint_press",
+  "model": "kingdoms:item/held/mint_press",
   "stack_size": 1,
   "rarity": "rare"
 }

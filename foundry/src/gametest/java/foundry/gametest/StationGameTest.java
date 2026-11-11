@@ -231,37 +231,70 @@ public final class StationGameTest {
     }
 
     /**
-     * The stations are plain cubes with one face all round (2026-11-11), each drawn on one spare full block state for
-     * every viewer and every facing, with no display; each a full solid block; and those states are exactly the ones
-     * Geyser's mapping (bedrock/block_states.json, built into custom_mappings/foundry_blocks.json) draws. If Polymer's
-     * pool moves, this fails and names the states to write there.
+     * The Bounty Board and Guild Board are plain cubes with one face all round (2026-11-11): one spare full block state
+     * for every viewer and facing. The Fortune machine keeps its model, one state per facing. None has a display, each
+     * is a full solid block, and the states are exactly the ones Geyser's mapping (bedrock/block_states.json, built into
+     * custom_mappings/foundry_blocks.json) draws. If Polymer's pool moves, this fails and names the states to write there.
+     * The Bank strongbox, Mint press and Charter desk keep their display and vanilla stand in.
      */
     @GameTest
-    public void theStationsAreCubesOnStatesTheBedrockMappingNames(GameTestHelper helper) throws Exception {
-        String[] ids = {"kingdoms:fortune_machine", "kingdoms:charter_desk", "kingdoms:guild_board", "kingdoms:bank_strongbox",
-                "kingdoms:mint_press", "kingdoms:bounty_board"};
-        var actual = new java.util.LinkedHashMap<String, String>();
-        for (String id : ids) {
-            var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
-            helper.assertTrue(block instanceof foundry.mc.TexturedFurnitureBlock, id + " is not a cube block");
-            var cube = (foundry.mc.TexturedFurnitureBlock) block;
-            for (Direction facing : foundry.mc.TexturedFurnitureBlock.FACINGS) {
-                var shown = cube.getPolymerBlockState(cube.defaultBlockState().setValue(FurnitureBlock.FACING, facing), null);
-                helper.assertTrue(shown == cube.shownState() && !shown.is(Blocks.BARRIER), id + " facing " + facing + " is not its one cube");
-            }
-            helper.assertTrue(cube.createElementHolder(helper.getLevel(), helper.absolutePos(BlockPos.ZERO), cube.defaultBlockState()) == null,
-                    id + " has a display");
-            helper.assertTrue(net.minecraft.world.level.block.Block.isShapeFullBlock(cube.defaultBlockState().getCollisionShape(helper.getLevel(), BlockPos.ZERO)),
-                    id + " is not a full solid block");
-            actual.put(id, foundry.mc.BedrockBlocks.key(cube.shownState()));
-        }
-        helper.assertValueEqual(new java.util.HashSet<>(actual.values()).size(), ids.length, "six stations, six states");
+    public void stationBlocksAreOnStatesTheBedrockMappingNames(GameTestHelper helper) throws Exception {
         var file = java.nio.file.Path.of(System.getProperty("foundry.assets")).getParent().resolve("bedrock").resolve("block_states.json");
         var expected = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
-        for (var e : actual.entrySet()) {
-            helper.assertTrue(expected.has(e.getKey()) && expected.get(e.getKey()).isJsonPrimitive()
-                    && expected.get(e.getKey()).getAsString().equals(e.getValue()), "block_states.json must say " + actual);
+        var actual = new java.util.LinkedHashMap<String, Object>();
+        var all = new java.util.HashSet<String>();
+        for (String id : new String[] {"kingdoms:bounty_board", "kingdoms:fortune_machine", "kingdoms:guild_board"}) {
+            var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
+            helper.assertTrue(block instanceof foundry.mc.TexturedFurnitureBlock, id + " is not a real block");
+            var t = (foundry.mc.TexturedFurnitureBlock) block;
+            boolean cube = !id.equals("kingdoms:fortune_machine");
+            helper.assertTrue(t.cube() == cube, id + (cube ? " is not a cube" : " is a cube"));
+            var byFacing = new java.util.LinkedHashMap<String, String>();
+            for (Direction facing : foundry.mc.TexturedFurnitureBlock.FACINGS) {
+                var shown = t.getPolymerBlockState(t.defaultBlockState().setValue(FurnitureBlock.FACING, facing), null);
+                helper.assertTrue(shown == t.shownState(facing) && !shown.is(Blocks.BARRIER), id + " facing " + facing + " is not drawn as a real block");
+                byFacing.put(facing.getSerializedName(), foundry.mc.BedrockBlocks.key(shown));
+            }
+            helper.assertValueEqual(new java.util.HashSet<>(byFacing.values()).size(), cube ? 1 : 4, id + " states");
+            all.addAll(byFacing.values());
+            helper.assertTrue(t.createElementHolder(helper.getLevel(), helper.absolutePos(BlockPos.ZERO), t.defaultBlockState()) == null, id + " has a display");
+            helper.assertTrue(net.minecraft.world.level.block.Block.isShapeFullBlock(t.defaultBlockState().getCollisionShape(helper.getLevel(), BlockPos.ZERO)),
+                    id + " is not a full solid block");
+            actual.put(id, cube ? byFacing.get("north") : byFacing);
         }
+        helper.assertValueEqual(all.size(), 6, "no two pieces share a state");
+        for (var e : actual.entrySet()) {
+            var want = expected.get(e.getKey());
+            boolean ok;
+            if (e.getValue() instanceof String one) {
+                ok = want != null && want.isJsonPrimitive() && want.getAsString().equals(one);
+            } else {
+                ok = want != null && want.isJsonObject();
+                for (var f : ((java.util.Map<?, ?>) e.getValue()).entrySet()) {
+                    ok = ok && want.getAsJsonObject().has((String) f.getKey()) && want.getAsJsonObject().get((String) f.getKey()).getAsString().equals(f.getValue());
+                }
+            }
+            helper.assertTrue(ok, "block_states.json must say " + actual);
+        }
+        for (String id : new String[] {"kingdoms:bank_strongbox", "kingdoms:mint_press", "kingdoms:charter_desk"}) {
+            helper.assertFalse(BuiltInRegistries.BLOCK.getValue(Identifier.parse(id)) instanceof foundry.mc.TexturedFurnitureBlock, id + " became a cube");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bedrockPlayersSeeTheVanillaBlockTheJsonNames(GameTestHelper helper) {
+        var desk = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse("kingdoms:charter_desk"));
+        var lectern = desk.bedrockState(Direction.EAST);
+        helper.assertTrue(lectern.is(Blocks.LECTERN) && lectern.getValue(HorizontalDirectionalBlock.FACING) == Direction.EAST,
+                "the desk is a lectern facing the same way");
+        for (String[] s : new String[][] {{"kingdoms:bank_strongbox", "minecraft:vault"}, {"kingdoms:mint_press", "minecraft:smithing_table"}}) {
+            var block = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse(s[0]));
+            helper.assertTrue(BuiltInRegistries.BLOCK.getKey(block.bedrockState(Direction.SOUTH).getBlock()).toString().equals(s[1]),
+                    s[0] + " is a " + s[1] + " on Bedrock");
+        }
+        helper.assertTrue(desk.getPolymerBlockState(desk.defaultBlockState(), null).is(Blocks.BARRIER),
+                "Java players get the stand-in and the model");
         helper.succeed();
     }
 }

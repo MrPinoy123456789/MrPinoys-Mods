@@ -5,7 +5,7 @@
   "display": {
     "item": "kingdoms:bank_strongbox"
   },
-  "block_model": "kingdoms:block/bank_strongbox",
+  "bedrock_block": "minecraft:vault",
   "station": {
     "on_place": "chartercurrency bank add %x% %y% %z% %uuid%",
     "on_break": "chartercurrency bank remove %x% %y% %z%",

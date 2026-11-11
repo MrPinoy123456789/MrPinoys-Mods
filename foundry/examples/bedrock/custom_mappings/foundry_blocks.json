@@ -6,22 +6,13 @@
       "display_name": "Station",
       "material_instances": {
         "*": {
-          "texture": "kingdoms_bank_strongbox",
+          "texture": "kingdoms_bounty_board",
           "render_method": "opaque"
         }
       },
       "only_override_states": true,
       "state_overrides": {
         "instrument=harp,note=0,powered=true": {
-          "display_name": "Bank Strongbox",
-          "material_instances": {
-            "*": {
-              "texture": "kingdoms_bank_strongbox",
-              "render_method": "opaque"
-            }
-          }
-        },
-        "instrument=harp,note=1,powered=true": {
           "display_name": "Bounty Board",
           "material_instances": {
             "*": {
@@ -30,38 +21,79 @@
             }
           }
         },
-        "instrument=harp,note=1,powered=false": {
-          "display_name": "Charter Desk",
+        "instrument=harp,note=1,powered=true": {
+          "display_name": "Fortune Machine",
+          "geometry": "geometry.kingdoms_fortune_machine",
           "material_instances": {
             "*": {
-              "texture": "kingdoms_charter_desk",
-              "render_method": "opaque"
+              "texture": "kingdoms_fortune_machine",
+              "render_method": "alpha_test"
             }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "instrument=harp,note=1,powered=false": {
+          "display_name": "Fortune Machine",
+          "geometry": "geometry.kingdoms_fortune_machine",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_fortune_machine",
+              "render_method": "alpha_test"
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              270,
+              0
+            ]
           }
         },
         "instrument=harp,note=2,powered=true": {
           "display_name": "Fortune Machine",
+          "geometry": "geometry.kingdoms_fortune_machine",
           "material_instances": {
             "*": {
               "texture": "kingdoms_fortune_machine",
-              "render_method": "opaque"
+              "render_method": "alpha_test"
             }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
           }
         },
         "instrument=harp,note=2,powered=false": {
+          "display_name": "Fortune Machine",
+          "geometry": "geometry.kingdoms_fortune_machine",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_fortune_machine",
+              "render_method": "alpha_test"
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          }
+        },
+        "instrument=harp,note=3,powered=true": {
           "display_name": "Guild Board",
           "material_instances": {
             "*": {
               "texture": "kingdoms_guild_board",
-              "render_method": "opaque"
-            }
-          }
-        },
-        "instrument=harp,note=3,powered=true": {
-          "display_name": "Mint Press",
-          "material_instances": {
-            "*": {
-              "texture": "kingdoms_mint_press",
               "render_method": "opaque"
             }
           }

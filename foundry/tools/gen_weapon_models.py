@@ -26,7 +26,7 @@ ASSETS = os.path.join(HERE, "..", "examples", "assets", "kingdoms")
 MODELS = os.path.join(ASSETS, "models", "item", "held")
 TEXTURES = os.path.join(ASSETS, "textures", "item", "held")
 # Station pieces drawn as real textured blocks on both editions (furniture block_model), and where their block model goes
-BLOCK_MODELS = []  # the station cubes come from gen_station_faces.py
+BLOCK_MODELS = ["fortune_machine"]
 BLOCK_MODELS_DIR = os.path.join(ASSETS, "models", "block")
 BLOCK_TEXTURES = os.path.join(ASSETS, "textures", "block")
 
@@ -1249,7 +1249,12 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "guardbreaker": lambda: model("guardbreaker", guardbreaker()),
            "brace_pike": lambda: model("brace_pike", brace_pike(), "minecraft:item/spear_in_hand", 45),
            "climbing_hook": lambda: model("climbing_hook", climbing_hook(), "minecraft:item/handheld_rod"),
-           # the station blocks are plain cubes since 2026-11-11 (gen_station_faces.py)
+           # the station blocks: drawn whole in the block and as a block in the inventory and the hand; the Bounty Board
+           # and Guild Board are plain cubes since 2026-11-11 (gen_station_faces.py)
+           "fortune_machine": lambda: upright_model("fortune_machine", fortune_machine(), "minecraft:block/block", STATION_DISPLAY),
+           "charter_desk": lambda: upright_model("charter_desk", charter_desk(), "minecraft:block/block", STATION_DISPLAY),
+           "bank_strongbox": lambda: upright_model("bank_strongbox", bank_strongbox(), "minecraft:block/block", STATION_DISPLAY),
+           "mint_press": lambda: upright_model("mint_press", mint_press(), "minecraft:block/block", STATION_DISPLAY),
            "war_drum": lambda: upright_model("war_drum", war_drum(), "minecraft:item/goat_horn",
                                              {"gui": {"rotation": [15, -30, 0], "translation": [0, 0.5, 0],
                                                       "scale": [0.9, 0.9, 0.9]}})}

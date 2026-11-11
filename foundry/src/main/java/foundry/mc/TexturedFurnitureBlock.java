@@ -18,10 +18,11 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A furniture piece drawn as a real textured block (option B of the station blocks, 2026-11-10), not a stand-in with a
- * display over it. Since 2026-11-11 every such piece is a plain full cube with the same face on all six sides (owner:
- * "full block all sides the same"; players build their own frame round it), so Polymer hands it one spare vanilla full
- * block state (its FULL_BLOCK pool), whatever way it faces, and the Java resource pack draws that state with the
- * piece's {@code block_model} (a cube_all). Every viewer gets that state; Geyser's custom block mapping
+ * display over it. Polymer hands it spare vanilla full block states (its FULL_BLOCK pool) and the Java resource pack
+ * draws them with the piece's {@code block_model}. A plain cube with one face all round (a cube_all model: the Bounty
+ * Board and Guild Board since 2026-11-11, owner: "full block all sides the same", players build their frame round it)
+ * takes one state whatever way it faces; any other model (the Fortune machine) takes one state per facing, the model
+ * turned to face the placer. Every viewer gets that state; Geyser's custom block mapping
  * (examples/bedrock/custom_mappings/foundry_blocks.json) turns the same state into the Bedrock cube with that face, so
  * both editions see it, and no display entity is made. Already placed pieces keep their block and facing and simply
  * look like this.
@@ -33,34 +34,63 @@ public final class TexturedFurnitureBlock extends FurnitureBlock implements Poly
     /** Facings a placed piece may have; all are drawn with the one state. */
     public static final Direction[] FACINGS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
-    private final BlockState shown;
+    private final Map<Direction, BlockState> shown = new EnumMap<>(Direction.class);
+    private final boolean cube;
 
     public TexturedFurnitureBlock(BlockBehaviour.Properties properties, FurnitureDef def) {
         super(properties, def);
         Identifier model = Identifier.parse(def.blockModel().toString());
-        shown = PolymerBlockResourceUtils.requestBlock(BlockModelType.FULL_BLOCK, PolymerBlockModel.of(model));
-        if (shown == null) throw new IllegalStateException("Foundry: no spare full block state left for " + def.id());
+        cube = isCube(model);
+        BlockState one = null;
+        for (Direction facing : FACINGS) {
+            BlockState state;
+            if (cube) {
+                if (one == null) one = PolymerBlockResourceUtils.requestBlock(BlockModelType.FULL_BLOCK, PolymerBlockModel.of(model));
+                state = one;
+            } else {
+                // the model's front is its north face; a block facing east is that model turned a quarter clockwise
+                int y = (int) facing.toYRot() + 180;
+                state = PolymerBlockResourceUtils.requestBlock(BlockModelType.FULL_BLOCK, PolymerBlockModel.of(model, 0, Math.floorMod(y, 360)));
+            }
+            if (state == null) throw new IllegalStateException("Foundry: no spare full block state left for " + def.id());
+            shown.put(facing, state);
+        }
     }
 
-    /** The spare vanilla state drawn for this piece (for the Bedrock mapping check and tests). */
+    /** True when the block model is a plain cube with one face all round (its parent is cube_all). */
+    static boolean isCube(Identifier model) {
+        try {
+            var file = FoundryMod.assetsRoot().resolve(model.getNamespace()).resolve("models").resolve(model.getPath() + ".json");
+            return java.nio.file.Files.isRegularFile(file) && java.nio.file.Files.readString(file).contains("minecraft:block/cube_all");
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
+    /** True for a plain cube, one state whatever way it faces. */
+    public boolean cube() {
+        return cube;
+    }
+
+    /** The spare vanilla state drawn facing north (for a cube, its only one). */
     public BlockState shownState() {
-        return shown;
+        return shown.get(Direction.NORTH);
     }
 
-    /** The same state for every facing: a cube with one face all round. */
+    /** The spare vanilla state drawn for this facing (for the Bedrock mapping check and tests). */
     public BlockState shownState(Direction facing) {
-        return shown;
+        return shown.get(facing);
     }
 
     @Override
     public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
-        return shown;
+        return shown.get(state.getValue(FACING));
     }
 
     /** Break particles and sound follow the drawn block. */
     @Override
     public BlockState getPolymerBreakEventBlockState(BlockState state, PacketContext context) {
-        return shown;
+        return shown.get(state.getValue(FACING));
     }
 
     /** No display: the block itself is the model. */

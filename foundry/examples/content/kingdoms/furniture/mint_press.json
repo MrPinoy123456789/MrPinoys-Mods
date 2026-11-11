@@ -5,7 +5,7 @@
   "display": {
     "item": "kingdoms:mint_press"
   },
-  "block_model": "kingdoms:block/mint_press",
+  "bedrock_block": "minecraft:smithing_table",
   "station": {
     "on_place": "chartercurrency mint bind %x% %y% %z%",
     "on_break": "chartercurrency mint unbind %x% %y% %z%",

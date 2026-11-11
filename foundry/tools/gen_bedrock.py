@@ -112,7 +112,7 @@ FACING_Y = {"north": 0, "east": 90, "south": 180, "west": 270}
 
 
 def blocks():
-    """Furniture drawn as a real block: (furniture definition, its one spare state)."""
+    """Furniture drawn as a real block: (furniture definition, its one spare state, or its states by facing)."""
     path = os.path.join(OUT, "block_states.json")
     if not os.path.isfile(path):
         return []
@@ -193,10 +193,11 @@ def main():
     selftest_geometry()
     block_mappings = {}
     terrain = {}
-    # Each station is a plain cube with one face all round (2026-11-11), drawn on one spare vanilla state. Geyser maps
-    # one custom block per Java block, so every station on note_block states shares one custom block, and each state
-    # carries its own face (state_overrides with material_instances). No geometry: Bedrock's own full cube.
-    for d, state in blocks():
+    # Furniture drawn as real blocks, each on spare vanilla states (bedrock/block_states.json). Geyser maps one custom
+    # block per Java block, so every piece on note_block states shares one custom block, "foundry_station", and each
+    # state carries its own look in state_overrides: a plain cube (the Bounty Board, Guild Board, 2026-11-11) just its
+    # face all round on Bedrock's own full cube; a modelled piece (the Fortune machine) its geometry, turned per facing.
+    for d, states in blocks():
         ns, path = d["id"].split(":")
         key = f"{ns}_{path}"
         mns, mpath = d["block_model"].split(":")
@@ -208,16 +209,25 @@ def main():
         with open(tex, "rb") as f:
             files[f"textures/blocks/{key}.png"] = f.read()
         terrain[key] = {"textures": f"textures/blocks/{key}"}
-        if isinstance(state, dict):
-            raise SystemExit(d["id"] + ": block_states.json gives one state per piece now, not one per facing")
-        java_block, props = state.split("[", 1)
-        entry = block_mappings.setdefault(java_block, {
-            "name": "foundry_station", "display_name": "Station",
-            "material_instances": {"*": {"texture": key, "render_method": "opaque"}},
-            "only_override_states": True, "state_overrides": {}})
-        entry["state_overrides"][props.rstrip("]")] = {
-            "display_name": d.get("display_name", path.replace("_", " ").title()),
-            "material_instances": {"*": {"texture": key, "render_method": "opaque"}}}
+        name = d.get("display_name", path.replace("_", " ").title())
+        if isinstance(states, str):
+            looks = {states: {"display_name": name, "material_instances": {"*": {"texture": key, "render_method": "opaque"}}}}
+        else:
+            from PIL import Image
+            size = Image.open(tex).width
+            files[f"models/blocks/{key}.geo.json"] = json.dumps(bedrock_geometry("geometry." + key, model, size), indent=1).encode("utf8")
+            looks = {}
+            for facing, state in states.items():
+                looks[state] = {"display_name": name, "geometry": "geometry." + key,
+                                "material_instances": {"*": {"texture": key, "render_method": "alpha_test"}},
+                                "transformation": {"rotation": [0, (360 - FACING_Y[facing]) % 360, 0]}}
+        for state, look in looks.items():
+            java_block, props = state.split("[", 1)
+            entry = block_mappings.setdefault(java_block, {
+                "name": "foundry_station", "display_name": "Station",
+                "material_instances": {"*": {"texture": key, "render_method": "opaque"}},
+                "only_override_states": True, "state_overrides": {}})
+            entry["state_overrides"][props.rstrip("]")] = look
 
     os.makedirs(os.path.join(OUT, "custom_mappings"), exist_ok=True)
     blocks_file = os.path.join(OUT, "custom_mappings", "foundry_blocks.json")

@@ -8,7 +8,7 @@
     "Admins only."
   ],
   "base_item": "minecraft:paper",
-  "model": "kingdoms:block/charter_desk",
+  "model": "kingdoms:item/held/charter_desk",
   "stack_size": 1,
   "rarity": "rare"
 }

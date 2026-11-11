@@ -8,7 +8,7 @@
     "One per kingdom."
   ],
   "base_item": "minecraft:paper",
-  "model": "kingdoms:block/bank_strongbox",
+  "model": "kingdoms:item/held/bank_strongbox",
   "stack_size": 1,
   "rarity": "rare"
 }
