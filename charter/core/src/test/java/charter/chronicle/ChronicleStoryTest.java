@@ -139,6 +139,11 @@ public final class ChronicleStoryTest {
         // contracts
         golden(new ContractEvents.Arrested(AT, ASHFALL, GIL, KRIS), IN + "Kris of Ashfall arrested Gil on their land.");
         golden(new ContractEvents.CustodyLapsed(AT, ASHFALL, GIL), IN + "Ashfall let Gil go, for no sentence was passed.");
+        golden(new ContractEvents.Captured(AT, ASHFALL, GIL, KRIS), IN + "Kris of Ashfall took Gil prisoner in the field.");
+        golden(new ContractEvents.Delivered(AT, ASHFALL, GIL, KRIS, "Cell 1"), IN + "Kris of Ashfall locked Gil in Cell 1.");
+        golden(new ContractEvents.CaptureLost(AT, ASHFALL, GIL, "time"), IN + "Gil got away from Ashfall before reaching a cell.");
+        golden(new ContractEvents.FugitiveNamed(AT, ASHFALL, GIL, AT + 1), IN + "Ashfall named Gil a fugitive.");
+        golden(new ContractEvents.FugitiveCleared(AT, ASHFALL, GIL), IN + "Ashfall stopped hunting Gil.");
         golden(new ContractEvents.Imposed(AT, CONTRACT, Basis.CUSTODY, Party.of(ASHFALL), Party.of(GIL),
                         List.of(new Term.Fine(4), new Term.Payment(Currency.DIAMOND, 1)), true, false, 1),
                 IN + "Ashfall set 2 terms on Gil, by right of custody, though the terms were cut down to the limit.");

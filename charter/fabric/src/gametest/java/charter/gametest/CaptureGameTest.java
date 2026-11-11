@@ -56,6 +56,8 @@ public final class CaptureGameTest {
                 record.fugitiveOf = org;
                 record.fugitiveUntil = rt.clock.now() + Durations.days(3);
             }
+            loaded(lord);
+            loaded(merc);
             Capture.scope(lord.getUUID(), merc.getUUID());
             Jail.forgetAll();
             // A 3 by 2 by 3 stone room on the open ground west of the keep.
@@ -76,6 +78,26 @@ public final class CaptureGameTest {
             helper.assertTrue(cell != null && cell.outside, "The cell is not an outside cell");
             stand(lord, kit.pos(-11, 0));
             stand(merc, kit.pos(-9, 0));
+        }
+
+        /** A mock player takes no damage until its client says it has loaded. */
+        static void loaded(ServerPlayer p) {
+            p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+            p.resetLastActionTime();
+        }
+
+        /** A new member of the Lord's kingdom. */
+        ServerPlayer citizen() {
+            ServerPlayer other = kit.outsider();
+            PlayerId id = new PlayerId(other.getUUID());
+            rt.state.touch(id, "Citizen" + Integer.toHexString(other.getUUID().hashCode()), rt.clock.now());
+            PlayerId lordId = new PlayerId(lord.getUUID());
+            OrgId own = kit.orgOf(lord);
+            helper.assertTrue(rt.engine.run(new charter.engine.Actor.Player(lordId), new charter.org.actions.InviteMember(own, id)).done(), "Invite refused");
+            helper.assertTrue(rt.engine.run(new charter.engine.Actor.Player(id), new charter.org.actions.AcceptInvite(id, own)).done(), "Accept refused");
+            loaded(other);
+            Capture.scope(other.getUUID());
+            return other;
         }
 
         void stand(ServerPlayer p, BlockPos at) {
@@ -112,7 +134,7 @@ public final class CaptureGameTest {
     public void aKillThatCouldEndInACellDownsAndTheTimeRunningOutKills(GameTestHelper helper) {
         Rig r = new Rig(helper, true);
         r.hitToKill();
-        helper.assertTrue(r.merc.isAlive() && Capture.downed(r.merc), "A fugitive's killing blow did not down them");
+        helper.assertTrue(r.merc.isAlive() && Capture.downed(r.merc), "A fugitive's killing blow did not down them: " + Capture.whyNot(r.lord, r.merc));
         helper.assertTrue(r.merc.getHealth() <= 1.0F, "A downed player is not at half a heart: " + r.merc.getHealth());
         helper.assertTrue(r.merc.getVehicle() != null && r.merc.getVehicle() == Capture.seatOf(r.merc), "The downed player is not sat on the seat");
         helper.assertTrue(!ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(r.merc, r.kit.level.damageSources().inFire(), 2.0F),
@@ -142,14 +164,14 @@ public final class CaptureGameTest {
     public void aSneakingHitCapturesAndTwoSecondsInACellJails(GameTestHelper helper) {
         Rig r = new Rig(helper, true);
         r.hitToKill();
-        helper.assertTrue(Capture.downed(r.merc), "Not downed");
+        helper.assertTrue(Capture.downed(r.merc), "Not downed: " + Capture.whyNot(r.lord, r.merc));
         helper.assertTrue(!r.sneakHit(), "The grace after the down let a hit land");
         helper.assertTrue(Capture.downed(r.merc) && !Capture.carried(r.merc), "A hit in the grace did something");
         Capture.skipGrace(r.merc);
         r.sneakHit();
         helper.assertTrue(Capture.carried(r.merc) && !Capture.downed(r.merc), "A sneaking hit did not capture");
         helper.assertTrue(r.lord.getUUID().equals(Capture.captorOf(r.merc)), "The captor is not the one who hit");
-        helper.assertTrue(r.merc.gameMode() == GameType.ADVENTURE, "The prisoner is not in adventure mode");
+        helper.assertTrue(r.merc.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "The prisoner is not in adventure mode");
         helper.assertTrue(r.merc.getVehicle() == null, "The prisoner is still on the seat");
         helper.assertTrue(Text.get("teleport.captive").equals(Teleports.start(r.lord, Teleports.Kind.HOME)), "The captor may still go home");
         helper.assertTrue(Text.get("teleport.captive").equals(Teleports.start(r.merc, Teleports.Kind.HOME)), "The prisoner may still go home");
@@ -162,7 +184,7 @@ public final class CaptureGameTest {
             try {
                 helper.assertTrue(r.held(), "Two seconds in the cell did not jail the prisoner");
                 helper.assertTrue(!Capture.carried(r.merc), "The prisoner is still on the rope after the cell took them");
-                helper.assertTrue(r.merc.gameMode() == GameType.ADVENTURE, "A prisoner in the cell left adventure mode");
+                helper.assertTrue(r.merc.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "A prisoner in the cell left adventure mode");
                 helper.assertTrue(r.rt.state.history.has(ContractEvents.Delivered.class), "No Chronicle line for the delivery");
                 helper.succeed();
             } finally {
@@ -200,22 +222,28 @@ public final class CaptureGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    public void loggingOutDownedDiesAndACaptorWhoLeavesFreesThePrisoner(GameTestHelper helper) {
+    public void aCaptorWhoLeavesFreesThePrisoner(GameTestHelper helper) {
         try (Rig r = new Rig(helper, true)) {
             r.hitToKill();
             Capture.skipGrace(r.merc);
             r.sneakHit();
-            helper.assertTrue(Capture.carried(r.merc), "Not captured");
+            helper.assertTrue(Capture.carried(r.merc), "Not captured: " + Capture.whyNot(r.lord, r.merc));
             Capture.left(r.lord);
             helper.assertTrue(!Capture.carried(r.merc), "The prisoner is still held after the captor left");
-            helper.assertTrue(r.merc.gameMode() == GameType.SURVIVAL, "A freed prisoner did not get survival back: " + r.merc.gameMode());
+            helper.assertTrue(r.merc.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "A freed prisoner did not get survival back: " + r.merc.gameMode.getGameModeForPlayer());
             helper.assertTrue(r.rt.state.history.has(ContractEvents.CaptureLost.class), "No line for the prisoner getting away");
-            // Downed again, then gone: the death.
-            r.merc.setHealth(20.0F);
+            helper.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = 100)
+    public void loggingOutWhileDownedIsTheDeath(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, true)) {
             r.hitToKill();
-            helper.assertTrue(Capture.downed(r.merc), "Not downed the second time");
+            helper.assertTrue(Capture.downed(r.merc), "Not downed: " + Capture.whyNot(r.lord, r.merc));
             Capture.left(r.merc);
             helper.assertTrue(!r.merc.isAlive(), "Logging out while downed did not kill");
+            helper.assertTrue(!Capture.downed(r.merc), "Still downed after the death");
             helper.succeed();
         }
     }
@@ -233,6 +261,70 @@ public final class CaptureGameTest {
             helper.assertTrue(m.equals(Justice.fugitiveOfKingdom(state, r.org, now)), "The kingdom does not know its fugitive");
             helper.assertTrue(Justice.fugitiveOf(state, m, now + 1000) == null, "A naming outlived its time");
             helper.succeed();
+        }
+    }
+
+    /**
+     * Economy's checks: a delivery pays the bounty once, and nothing after pays it again. The death in the cell finds no
+     * bounty, and the claim's cooldown keeps a new one from going up, so a release and a recapture inside it pay nothing.
+     * Mercenaries carry no bounties, so the prisoner here is a citizen the Lord takes with a sneaking hit.
+     */
+    @GameTest(maxTicks = 100)
+    public void aDeliveryPaysTheBountyOnceAndNothingAfterPaysAgain(GameTestHelper helper) {
+        Rig r = new Rig(helper, false);
+        var rt = r.rt;
+        boolean enabled = rt.knobs.bountyEnabled;
+        int known = rt.knobs.bountyMinKnownHours;
+        rt.knobs.bountyEnabled = true;
+        rt.knobs.bountyMinKnownHours = 0;
+        ServerPlayer citizen = r.citizen();
+        PlayerId c = new PlayerId(citizen.getUUID());
+        PlayerId l = new PlayerId(r.lord.getUUID());
+        try {
+            GamePort port = GamePort.of(rt);
+            ServerPlayer poster = r.kit.outsider();
+            Rig.loaded(poster);
+            PlayerId p = new PlayerId(poster.getUUID());
+            for (PlayerId who : new PlayerId[] {l, p}) {
+                rt.state.touch(who, "", rt.clock.now());
+                port.bank(who, 0);
+            }
+            port.bank(p, 64L * 100);
+            port.bank(c, 64L * 40);
+            r.kit.server.getCommands().performPrefixedCommand(poster.createCommandSourceStack(), "bounty post " + citizen.getUUID() + " 10");
+            helper.assertTrue(rt.state.bounties.on(c).isPresent(), "The bounty did not go up");
+
+            r.stand(citizen, r.kit.pos(-9, 1));
+            r.lord.setShiftKeyDown(true);
+            boolean landed = ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(citizen, r.kit.level.damageSources().playerAttack(r.lord), 1.0F);
+            r.lord.setShiftKeyDown(false);
+            helper.assertTrue(!landed && Capture.carried(citizen), "The Lord's sneaking hit did not take the citizen: " + Capture.whyNot(r.lord, citizen));
+            helper.assertTrue(port.wallet(l) == 0, "The capture paid before the cell: " + port.wallet(l));
+            r.stand(citizen, r.corner.offset(1, 0, 1));
+            Capture.left(citizen);
+            helper.assertTrue(Jail.holding(c).isPresent(), "The citizen was not jailed");
+            helper.assertTrue(port.wallet(l) == 640, "The delivery did not pay the captor the 10 Sovereigns: " + port.wallet(l));
+            helper.assertTrue(rt.state.bounties.on(c).isEmpty(), "The bounty is still up after the delivery paid it");
+
+            // A death in the cell at a player's hand: nothing more.
+            citizen.resetLastActionTime();
+            citizen.hurtServer(r.kit.level, r.kit.level.damageSources().playerAttack(poster), 1000.0F);
+            helper.assertTrue(!citizen.isAlive(), "The prisoner did not die in the cell");
+            helper.assertTrue(port.wallet(l) == 640 && port.wallet(p) == 64L * 100 - 64, "A death after the delivery paid again: captor "
+                    + port.wallet(l) + ", poster " + port.wallet(p));
+            // Inside the claim's cooldown no new bounty can go up, so a recapture has nothing to pay.
+            r.kit.server.getCommands().performPrefixedCommand(poster.createCommandSourceStack(), "bounty post " + citizen.getUUID() + " 1");
+            helper.assertTrue(rt.state.bounties.on(c).isEmpty(), "A bounty went up inside the claim's cooldown");
+            helper.assertTrue(charter.bounty.Bounties.kill(rt.state, rt.knobs, rt.clock.now(), l, c).isEmpty(), "A second claim paid");
+            helper.assertTrue(port.wallet(l) == 640, "The captor was paid twice: " + port.wallet(l));
+            helper.succeed();
+        } finally {
+            rt.state.bounties.on(c).ifPresent(b -> rt.engine.recordSystem(charter.bounty.Bounties.cancel(rt.state, b, rt.clock.now())));
+            rt.state.bounties.claimedAt.remove(c);
+            rt.knobs.bountyEnabled = enabled;
+            rt.knobs.bountyMinKnownHours = known;
+            Capture.forget(citizen);
+            r.close();
         }
     }
 }

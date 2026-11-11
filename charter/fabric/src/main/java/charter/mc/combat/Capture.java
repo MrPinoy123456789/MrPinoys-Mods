@@ -128,6 +128,8 @@ public final class Capture {
     private static final Map<UUID, Carry> CARRIED = new HashMap<>();
     private static final Map<UUID, GameType> PRIOR = new HashMap<>();
     private static final Set<UUID> FINISHING = new HashSet<>();
+    /** Prisoners whose capture scored in this war hour: their death on the field does not score again. */
+    private static final Set<UUID> SCORED = new HashSet<>();
     private static final Map<UUID, UUID> FINISH_QUEUE = new HashMap<>();
     /** Gametests: these players are treated as if captures were on, so a test never turns the rule on for everyone. */
     private static final Set<UUID> SCOPE = new HashSet<>();
@@ -222,13 +224,23 @@ public final class Capture {
         return c == null ? null : c.captor;
     }
 
+    /** Whether this player's capture already scored for the war hour, so their death there does not score again. */
+    public static boolean scoredAtCapture(ServerPlayer player) {
+        return SCORED.contains(player.getUUID());
+    }
+
     /** Whether a teleport must wait: a captive or a captor. */
     public static boolean holdsTeleport(ServerPlayer player) {
         return busy(player) || carrying(player);
     }
 
+    /** The game mode the server holds for the player (a mock player's gameMode() does not follow it). */
+    static GameType mode(ServerPlayer p) {
+        return p.gameMode.getGameModeForPlayer();
+    }
+
     private static boolean playing(ServerPlayer p) {
-        return p.gameMode() == GameType.SURVIVAL || p.gameMode() == GameType.ADVENTURE;
+        return mode(p) == GameType.SURVIVAL || mode(p) == GameType.ADVENTURE;
     }
 
     private static boolean mayArrest(CharterRuntime rt, PlayerId who, OrgId org) {
@@ -241,25 +253,46 @@ public final class Capture {
      * The kingdom must be able to hold them now (cooldown, week) and have a cell with room.
      */
     public static OrgId sideFor(ServerPlayer attacker, ServerPlayer victim) {
-        if (!on(victim.getUUID()) || attacker == victim || !playing(attacker) || !playing(victim) || SpawnRules.isOp(victim)) return null;
-        if (busy(attacker) || CARRIED.containsKey(victim.getUUID())) return null;
+        String[] why = new String[1];
+        return sideFor(attacker, victim, why);
+    }
+
+    /** Why this kill would stay a kill, or null when it would down: for tests and for staff asking. */
+    public static String whyNot(ServerPlayer attacker, ServerPlayer victim) {
+        String[] why = new String[1];
+        return sideFor(attacker, victim, why) == null ? why[0] : null;
+    }
+
+    private static OrgId sideFor(ServerPlayer attacker, ServerPlayer victim, String[] why) {
+        if (!on(victim.getUUID())) return no(why, "off");
+        if (attacker == victim || !playing(attacker) || !playing(victim)) return no(why, "mode");
+        if (SpawnRules.isOp(victim)) return no(why, "op");
+        if (busy(attacker) || CARRIED.containsKey(victim.getUUID())) return no(why, "busy");
         CharterRuntime rt = rt();
         long now = rt.clock.now();
-        if (WarWeek.restDay(rt.knobs, now)) return null;
-        if (PortalSafeZone.inZone(victim.level(), victim.blockPosition())) return null;
+        if (WarWeek.restDay(rt.knobs, now)) return no(why, "rest day");
+        if (PortalSafeZone.inZone(victim.level(), victim.blockPosition())) return no(why, "portal zone");
         PlayerId a = new PlayerId(attacker.getUUID());
         PlayerId v = new PlayerId(victim.getUUID());
-        if (Jail.held(v)) return null;
+        if (Jail.held(v)) return no(why, "held");
         OrgId side = warSide(rt, attacker, victim, a, v);
         OrgId mine = Ranks.kingdomOf(rt.state, a).map(rt.state::root).orElse(null);
-        if (side == null && mine != null && mayArrest(rt, a, mine)) {
+        if (side == null) {
+            if (mine == null) return no(why, "no kingdom");
+            if (!mayArrest(rt, a, mine)) return no(why, "no arrest power");
             OrgId wanted = Justice.fugitiveOf(rt.state, v, now);
             OrgId theirs = Ranks.kingdomOf(rt.state, v).map(rt.state::root).orElse(null);
             if ((wanted != null && rt.state.root(wanted).equals(mine)) || mine.equals(theirs)) side = mine;
         }
-        if (side == null) return null;
-        if (Justice.mayHold(rt.state, rt.knobs, side, v, now) != null) return null;
-        return freeCell(rt, side) == null ? null : side;
+        if (side == null) return no(why, "not capturable");
+        var hold = Justice.mayHold(rt.state, rt.knobs, side, v, now);
+        if (hold != null) return no(why, hold.key());
+        return freeCell(rt, side) == null ? no(why, "no free cell") : side;
+    }
+
+    private static OrgId no(String[] why, String reason) {
+        why[0] = reason;
+        return null;
     }
 
     /** The captor's side in a war fight now, or null: both on the war hour field for two kingdoms, or opposite in a beef. */
@@ -351,6 +384,9 @@ public final class Capture {
         victim.stopRiding();
         down.seat = seat(victim);
         DOWNED.put(victim.getUUID(), down);
+        // A beef fighter who goes down has lost the fight: out now, so last kingdom standing can be called.
+        CharterRuntime rt = rt();
+        rt.engine.recordSystem(Beefs.gone(rt.state, rt.knobs, rt.clock.now(), new PlayerId(victim.getUUID())));
         CombatLog.tag(victim);
         CombatLog.tag(attacker);
         title(victim, Text.get("capture.down_title"), Text.get("capture.down_seconds", "seconds", secondsLeft(down.until)));
@@ -430,9 +466,9 @@ public final class Capture {
         // In a war fight the capture is the kill: it scores, and a beef fighter is out at once.
         if (Battles.of(rt.state).running && BattleWorld.onField(rt, captor) && BattleWorld.onField(rt, prisoner)) {
             OrgId scored = Battles.killed(rt.state, c, p);
+            if (scored != null) SCORED.add(prisoner.getUUID());
             if (scored != null) Cues.actionBar(captor, Text.get("battle.kill", "kingdom", rt.describe.org(scored)), ChatFormatting.GOLD);
         }
-        rt.engine.recordSystem(Beefs.gone(rt.state, rt.knobs, rt.clock.now(), p));
         title(prisoner, Text.get("capture.taken_title"), Text.get("capture.taken_by", "player", captor.getName().getString()));
         Cues.actionBar(captor, Text.get("capture.carry", "time", clock(carry.until)), ChatFormatting.GOLD);
     }
@@ -483,18 +519,18 @@ public final class Capture {
     // ---- adventure mode ----
 
     private static void makeCaptive(ServerPlayer player) {
-        if (player.gameMode() == GameType.SURVIVAL) {
+        if (mode(player) == GameType.SURVIVAL) {
             PRIOR.put(player.getUUID(), GameType.SURVIVAL);
             player.setGameMode(GameType.ADVENTURE);
         }
-        if (player.gameMode() == GameType.ADVENTURE) player.addTag(CAPTIVE_TAG);
+        if (mode(player) == GameType.ADVENTURE) player.addTag(CAPTIVE_TAG);
     }
 
     private static void restoreMode(ServerPlayer player) {
         if (!player.entityTags().contains(CAPTIVE_TAG)) return;
         player.removeTag(CAPTIVE_TAG);
         GameType prior = PRIOR.remove(player.getUUID());
-        if (player.gameMode() == GameType.ADVENTURE) {
+        if (mode(player) == GameType.ADVENTURE) {
             player.setGameMode(prior != null ? prior : server() == null ? GameType.SURVIVAL : server().getDefaultGameType());
         }
     }
@@ -573,6 +609,7 @@ public final class Capture {
             }
         }
         if (ticks % 20 == 0) {
+            if (!SCORED.isEmpty() && !Battles.of(rt().state).running) SCORED.clear();
             for (ServerPlayer p : server.getPlayerList().getPlayers()) keepMode(p);
         }
     }

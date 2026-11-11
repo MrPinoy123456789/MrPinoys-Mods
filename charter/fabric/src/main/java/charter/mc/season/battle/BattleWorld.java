@@ -73,6 +73,8 @@ public final class BattleWorld {
             CharterRuntime rt = CharterServer.runtime();
             if (rt == null || !Battles.of(rt.state).running) return;
             if (!onField(rt, dead) || !onField(rt, killer)) return;
+            // A prisoner taken on the field already scored when they were captured.
+            if (charter.mc.combat.Capture.scoredAtCapture(dead)) return;
             OrgId scored = Battles.killed(rt.state, new PlayerId(killer.getUUID()), new PlayerId(dead.getUUID()));
             if (scored != null) {
                 killer.sendSystemMessage(Component.literal(Text.get("battle.kill", "kingdom", rt.describe.org(scored)))
@@ -157,6 +159,8 @@ public final class BattleWorld {
             // Staff in creative or spectator stay; the game mode itself, which a mock player's isCreative does not follow.
             var mode = p.gameMode.getGameModeForPlayer();
             if (mode == net.minecraft.world.level.GameType.SPECTATOR || mode == net.minecraft.world.level.GameType.CREATIVE || !onField(rt, p)) continue;
+            // A downed or carried fighter stays with the captor: walking them off would cut the rope.
+            if (charter.mc.combat.Capture.busy(p)) continue;
             if (Beefs.mayStand(rt.state, new PlayerId(p.getUUID()))) continue;
             double dx = p.getX() - field.x;
             double dz = p.getZ() - field.z;
