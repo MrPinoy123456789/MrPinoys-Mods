@@ -83,21 +83,26 @@ before splitting").
   to the inventory first. The ender chest will not open; its contents are untouched. Leaving the rebels does not
   release anyone early. Release gives back what fits, and the rest stays in the escrow and comes back each second as
   room frees up (never dropped). Locks and releases run once a second, on login and on respawn.
-- **Container lock:** outside their own kingdom's land a locked player may open or break only a container whose loot
-  table was never rolled. Chest minecarts and chest boats follow the same rule. Known limits: hoppers and pistons
-  pulling from a stash, and donkey or llama chests, are not covered.
+- **Container lock** (owner's pick 2026-11-11, "placed since the split"): a locked player may open or break only an
+  unopened loot chest or a container a locked player of the same challenge placed since it began (saved as
+  `Throne.placed`). Their own land is no exception, so a keep raised over an old stash keeps it shut. A double chest
+  needs both halves placed, and a hopper placed under the lock may not pull from an older container. Chest minecarts
+  and chest boats open only with unrolled loot (placed ones are not tracked). Known limits: pistons, donkey or llama
+  chests, and a non-rebel friend handing items over in person.
 - **Allies:** `/charter admin battle beef "<first>" "<second>" [muster] [stake] [ally of first|none] [ally of second]`.
   Ally members `/battle` into their side's camp and count as its fighters (beefMemberDays applies). During the fight
   nobody may hurt a fighter of their own side. Mercs stay capped per side. Refusals: an unknown ally, an ally that is a
   side, one ally for both sides.
 - Shields are not kept by default (not on the owner's list); add `minecraft:shield` and the Foundry wards to the knob
   to keep them.
-- Tests: `ThroneGameTest` (lock and release with a save and reload, the ender chest, containers on and off their land,
+- Tests: `ThroneGameTest` (lock and release with a save and reload, the ender chest, old and placed chests, a keep
+  over a stash, a new half beside an old chest,
   an ally in a staff beef war, the refusals, the beef settling the challenge).
 
 **Staff runbook.** Set up the rebels first: `faction create`, `leader`, `add` each backer, and `mixed` plus `race` so
 they keep their race. Then `/charter admin throne start "<kingdom>" "<rebels>"`; online rebels are locked at once,
-the rest when they log in. Let them prepare at least 7 days. Mark the field and two camps, then start the fight with
+the rest when they log in. Chests they place from then on are theirs to use; older ones stay shut, even inside
+the rebels' new land. Let them prepare at least 7 days. Mark the field and two camps, then start the fight with
 `/charter admin battle beef "<kingdom>" "<rebels>" [muster] [stake] [ally or none] [ally or none]`. The last side
 standing wins; the result ends the challenge and gives every rebel their things back. To call it off,
 `/charter admin throne end "<rebels>"`. `/charter admin throne` shows what is running and who still waits for items.
