@@ -5,7 +5,7 @@
   "display": {
     "item": "kingdoms:bounty_board"
   },
-  "bedrock_block": "minecraft:fletching_table",
+  "block_model": "kingdoms:block/bounty_board",
   "station": {
     "on_use": "charter bounty open %player%"
   },

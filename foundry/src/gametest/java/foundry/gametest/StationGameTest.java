@@ -231,49 +231,37 @@ public final class StationGameTest {
     }
 
     /**
-     * Option B (2026-11-10): the Fortune machine is a real textured block. Every viewer gets a spare full block state, one
-     * per facing, with no display; and those states are exactly the ones Geyser's mapping (bedrock/block_states.json,
-     * built into custom_mappings/foundry_blocks.json) turns into the Bedrock block. If Polymer's pool moves, this fails
-     * and names the states to write there.
+     * The stations are plain cubes with one face all round (2026-11-11), each drawn on one spare full block state for
+     * every viewer and every facing, with no display; each a full solid block; and those states are exactly the ones
+     * Geyser's mapping (bedrock/block_states.json, built into custom_mappings/foundry_blocks.json) draws. If Polymer's
+     * pool moves, this fails and names the states to write there.
      */
     @GameTest
-    public void theFortuneMachineIsARealBlockOnStatesTheBedrockMappingNames(GameTestHelper helper) throws Exception {
-        var machine = (foundry.mc.TexturedFurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse("kingdoms:fortune_machine"));
+    public void theStationsAreCubesOnStatesTheBedrockMappingNames(GameTestHelper helper) throws Exception {
+        String[] ids = {"kingdoms:fortune_machine", "kingdoms:charter_desk", "kingdoms:guild_board", "kingdoms:bank_strongbox",
+                "kingdoms:mint_press", "kingdoms:bounty_board"};
         var actual = new java.util.LinkedHashMap<String, String>();
-        for (Direction facing : foundry.mc.TexturedFurnitureBlock.FACINGS) {
-            var state = machine.defaultBlockState().setValue(FurnitureBlock.FACING, facing);
-            var shown = machine.getPolymerBlockState(state, null);
-            helper.assertTrue(shown == machine.shownState(facing) && !shown.is(Blocks.BARRIER), facing + " is drawn as its own state");
-            actual.put(facing.getSerializedName(), foundry.mc.BedrockBlocks.key(shown));
+        for (String id : ids) {
+            var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
+            helper.assertTrue(block instanceof foundry.mc.TexturedFurnitureBlock, id + " is not a cube block");
+            var cube = (foundry.mc.TexturedFurnitureBlock) block;
+            for (Direction facing : foundry.mc.TexturedFurnitureBlock.FACINGS) {
+                var shown = cube.getPolymerBlockState(cube.defaultBlockState().setValue(FurnitureBlock.FACING, facing), null);
+                helper.assertTrue(shown == cube.shownState() && !shown.is(Blocks.BARRIER), id + " facing " + facing + " is not its one cube");
+            }
+            helper.assertTrue(cube.createElementHolder(helper.getLevel(), helper.absolutePos(BlockPos.ZERO), cube.defaultBlockState()) == null,
+                    id + " has a display");
+            helper.assertTrue(net.minecraft.world.level.block.Block.isShapeFullBlock(cube.defaultBlockState().getCollisionShape(helper.getLevel(), BlockPos.ZERO)),
+                    id + " is not a full solid block");
+            actual.put(id, foundry.mc.BedrockBlocks.key(cube.shownState()));
         }
-        helper.assertValueEqual(new java.util.HashSet<>(actual.values()).size(), 4, "four facings, four states");
-        helper.assertTrue(machine.createElementHolder(helper.getLevel(), helper.absolutePos(BlockPos.ZERO), machine.defaultBlockState()) == null,
-                "and no display");
+        helper.assertValueEqual(new java.util.HashSet<>(actual.values()).size(), ids.length, "six stations, six states");
         var file = java.nio.file.Path.of(System.getProperty("foundry.assets")).getParent().resolve("bedrock").resolve("block_states.json");
-        var expected = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject()
-                .getAsJsonObject("kingdoms:fortune_machine");
+        var expected = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
         for (var e : actual.entrySet()) {
-            helper.assertTrue(expected.has(e.getKey()) && expected.get(e.getKey()).getAsString().equals(e.getValue()),
-                    "block_states.json must say " + actual + " for kingdoms:fortune_machine");
+            helper.assertTrue(expected.has(e.getKey()) && expected.get(e.getKey()).isJsonPrimitive()
+                    && expected.get(e.getKey()).getAsString().equals(e.getValue()), "block_states.json must say " + actual);
         }
-        helper.succeed();
-    }
-
-    @GameTest
-    public void bedrockPlayersSeeTheVanillaBlockTheJsonNames(GameTestHelper helper) {
-        var desk = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse("kingdoms:charter_desk"));
-        var machine = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse("kingdoms:fortune_machine"));
-        var lectern = desk.bedrockState(Direction.EAST);
-        helper.assertTrue(lectern.is(Blocks.LECTERN) && lectern.getValue(HorizontalDirectionalBlock.FACING) == Direction.EAST,
-                "the desk is a lectern facing the same way");
-        for (String[] s : new String[][] {{"kingdoms:guild_board", "minecraft:chiseled_bookshelf"}, {"kingdoms:bank_strongbox", "minecraft:vault"},
-                {"kingdoms:mint_press", "minecraft:smithing_table"}}) {
-            var block = (FurnitureBlock) BuiltInRegistries.BLOCK.getValue(Identifier.parse(s[0]));
-            helper.assertTrue(BuiltInRegistries.BLOCK.getKey(block.bedrockState(Direction.SOUTH).getBlock()).toString().equals(s[1]),
-                    s[0] + " is a " + s[1] + " on Bedrock");
-        }
-        helper.assertTrue(desk.getPolymerBlockState(desk.defaultBlockState(), null).is(Blocks.BARRIER),
-                "Java players get the stand-in and the model");
         helper.succeed();
     }
 }

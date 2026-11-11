@@ -1,8 +1,8 @@
 {
-  "kingdoms:fortune_machine": {
-    "north": "minecraft:note_block[instrument=harp,note=0,powered=true]",
-    "east": "minecraft:note_block[instrument=harp,note=1,powered=true]",
-    "south": "minecraft:note_block[instrument=harp,note=1,powered=false]",
-    "west": "minecraft:note_block[instrument=harp,note=2,powered=true]"
-  }
+  "kingdoms:bank_strongbox": "minecraft:note_block[instrument=harp,note=0,powered=true]",
+  "kingdoms:bounty_board": "minecraft:note_block[instrument=harp,note=1,powered=true]",
+  "kingdoms:charter_desk": "minecraft:note_block[instrument=harp,note=1,powered=false]",
+  "kingdoms:fortune_machine": "minecraft:note_block[instrument=harp,note=2,powered=true]",
+  "kingdoms:guild_board": "minecraft:note_block[instrument=harp,note=2,powered=false]",
+  "kingdoms:mint_press": "minecraft:note_block[instrument=harp,note=3,powered=true]"
 }

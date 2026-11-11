@@ -5,7 +5,7 @@
   "display": {
     "item": "kingdoms:charter_desk"
   },
-  "bedrock_block": "minecraft:lectern",
+  "block_model": "kingdoms:block/charter_desk",
   "station": {
     "on_place": "charter admin terminal add %x% %y% %z%",
     "on_break": "charter admin terminal remove %x% %y% %z%",

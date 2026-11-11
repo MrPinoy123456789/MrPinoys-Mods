@@ -18,48 +18,49 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A furniture piece drawn as a real textured block (option B of the station blocks, 2026-11-10), not a stand-in with a
- * display over it. Polymer hands it a spare vanilla state per facing (note block and similar full block states, its
- * FULL_BLOCK pool), and the Java resource pack draws that state with the piece's {@code block_model}, turned to face
- * the placer. Every viewer gets that state; Geyser's custom block mapping (examples/bedrock/custom_mappings/
- * foundry_blocks.json) turns the same states into a Bedrock custom block, so both editions see the real model, and no
- * display entity is made.
+ * display over it. Since 2026-11-11 every such piece is a plain full cube with the same face on all six sides (owner:
+ * "full block all sides the same"; players build their own frame round it), so Polymer hands it one spare vanilla full
+ * block state (its FULL_BLOCK pool), whatever way it faces, and the Java resource pack draws that state with the
+ * piece's {@code block_model} (a cube_all). Every viewer gets that state; Geyser's custom block mapping
+ * (examples/bedrock/custom_mappings/foundry_blocks.json) turns the same state into the Bedrock cube with that face, so
+ * both editions see it, and no display entity is made. Already placed pieces keep their block and facing and simply
+ * look like this.
  *
  * <p>The states come from a shared pool in request order, so the Bedrock mapping is checked against what was actually
  * handed out: by a gametest, and at startup against the mapping Geyser loads (BedrockBlocks).
  */
 public final class TexturedFurnitureBlock extends FurnitureBlock implements PolymerTexturedBlock {
-    /** Facings in the order their states are requested, which fixes which spare state each one gets. */
+    /** Facings a placed piece may have; all are drawn with the one state. */
     public static final Direction[] FACINGS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
-    private final Map<Direction, BlockState> shown = new EnumMap<>(Direction.class);
+    private final BlockState shown;
 
     public TexturedFurnitureBlock(BlockBehaviour.Properties properties, FurnitureDef def) {
         super(properties, def);
         Identifier model = Identifier.parse(def.blockModel().toString());
-        for (Direction facing : FACINGS) {
-            // the model's front is its north face; a block facing east is that model turned a quarter clockwise
-            int y = (int) facing.toYRot() + 180;
-            BlockState state = PolymerBlockResourceUtils.requestBlock(BlockModelType.FULL_BLOCK,
-                    PolymerBlockModel.of(model, 0, Math.floorMod(y, 360)));
-            if (state == null) throw new IllegalStateException("Foundry: no spare full block state left for " + def.id());
-            shown.put(facing, state);
-        }
+        shown = PolymerBlockResourceUtils.requestBlock(BlockModelType.FULL_BLOCK, PolymerBlockModel.of(model));
+        if (shown == null) throw new IllegalStateException("Foundry: no spare full block state left for " + def.id());
     }
 
-    /** The spare vanilla state drawn for this facing (for the Bedrock mapping check and tests). */
+    /** The spare vanilla state drawn for this piece (for the Bedrock mapping check and tests). */
+    public BlockState shownState() {
+        return shown;
+    }
+
+    /** The same state for every facing: a cube with one face all round. */
     public BlockState shownState(Direction facing) {
-        return shown.get(facing);
+        return shown;
     }
 
     @Override
     public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
-        return shown.get(state.getValue(FACING));
+        return shown;
     }
 
     /** Break particles and sound follow the drawn block. */
     @Override
     public BlockState getPolymerBreakEventBlockState(BlockState state, PacketContext context) {
-        return shown.get(state.getValue(FACING));
+        return shown;
     }
 
     /** No display: the block itself is the model. */

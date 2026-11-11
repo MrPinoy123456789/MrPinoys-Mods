@@ -2,51 +2,68 @@
   "format_version": 1,
   "blocks": {
     "minecraft:note_block": {
-      "name": "kingdoms_fortune_machine",
-      "display_name": "Fortune Machine",
-      "geometry": "geometry.kingdoms_fortune_machine",
+      "name": "foundry_station",
+      "display_name": "Station",
       "material_instances": {
         "*": {
-          "texture": "kingdoms_fortune_machine",
-          "render_method": "alpha_test"
+          "texture": "kingdoms_bank_strongbox",
+          "render_method": "opaque"
         }
       },
       "only_override_states": true,
       "state_overrides": {
         "instrument=harp,note=0,powered=true": {
-          "transformation": {
-            "rotation": [
-              0,
-              0,
-              0
-            ]
+          "display_name": "Bank Strongbox",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_bank_strongbox",
+              "render_method": "opaque"
+            }
           }
         },
         "instrument=harp,note=1,powered=true": {
-          "transformation": {
-            "rotation": [
-              0,
-              270,
-              0
-            ]
+          "display_name": "Bounty Board",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_bounty_board",
+              "render_method": "opaque"
+            }
           }
         },
         "instrument=harp,note=1,powered=false": {
-          "transformation": {
-            "rotation": [
-              0,
-              180,
-              0
-            ]
+          "display_name": "Charter Desk",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_charter_desk",
+              "render_method": "opaque"
+            }
           }
         },
         "instrument=harp,note=2,powered=true": {
-          "transformation": {
-            "rotation": [
-              0,
-              90,
-              0
-            ]
+          "display_name": "Fortune Machine",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_fortune_machine",
+              "render_method": "opaque"
+            }
+          }
+        },
+        "instrument=harp,note=2,powered=false": {
+          "display_name": "Guild Board",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_guild_board",
+              "render_method": "opaque"
+            }
+          }
+        },
+        "instrument=harp,note=3,powered=true": {
+          "display_name": "Mint Press",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_mint_press",
+              "render_method": "opaque"
+            }
           }
         }
       }

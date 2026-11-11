@@ -5,7 +5,7 @@
   "display": {
     "item": "kingdoms:guild_board"
   },
-  "bedrock_block": "minecraft:chiseled_bookshelf",
+  "block_model": "kingdoms:block/guild_board",
   "station": {
     "on_place": "charter admin guild board add %x% %y% %z%",
     "on_break": "charter admin guild board remove %x% %y% %z%",
