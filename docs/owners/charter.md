@@ -66,6 +66,31 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ## Built, not shipped
 
+### Primer lecterns retired, and the core chunk follows the Nexus (`feature/grant-orphans-cleanup`, after the orphans)
+
+Same jar as the orphan grants command (owner asked for one jar).
+
+- **Primer lecterns** (owner: "primer lectern is also annoying, it should just be part of the main kingdom lectern.
+  The old primer lecterns also can't be destroyed"). Keeps get none now. Every old one is unregistered once on the
+  first tick after start (logged as "[Primer] N old Primer lecterns are plain lecterns now"); it is then an ordinary
+  lectern that the keep's rules let Lords, builders and staff break, book and all. The Primer page (reached from the
+  keep's terminal lectern, which opens the Charter menu) has "Get your race book", which runs Foundry's
+  `foundry primer <player>` when Foundry is in. `/charter admin primer-lecterns` now lets go of any still registered.
+  The live count is not known here; the start log line or the command gives it.
+- **Core chunk follows the Nexus** (owner picked "Move only the core"; first case Faeloria, core 115,207, Nexus
+  chunk 114,203). When the Nexus moves or is set down inside its own keep, the KEEP_CORE mark moves to its chunk and
+  the old core chunk becomes KEEP_RING (`LandGraph.moveCoreChunk`, `charter.mc.land.KeepCore`). **`Core.center`
+  stays the plot's middle**, chosen so the plot, hops, the keep gap, the border glow, keep growth and faction move can
+  never recentre the land by accident. The core chunk is read with `LandGraph.coreChunk`: the keep's terminal lectern
+  (lift and move), the map and Xaero marker, and the core chunk build rule (by claim kind). The granary and the
+  Chronicle lecterns accept the core chunk or the plot's middle, so Faeloria's existing granary and Chronicle keep
+  working where they stand. Plot-wide uses (borders, gap, grow, cells range, teleport fallback) keep `center`.
+- **Existing keeps:** `/charter admin keeps cores` lists keeps whose Nexus sits in the plot but outside the core
+  chunk; `keeps cores fix` moves each core to its Nexus. Run once after the restart; expected: Faeloria.
+- Tests: `HintsGameTest` (no Primer lectern on founding, an old one let go and broken by the Lord) and
+  `NexusMoveGameTest.theCoreChunkFollowsTheNexusAndTheLandStays` (two moves, one core each time, land identical,
+  the index refreshed, and `keeps cores fix` on a stray keep).
+
 ### Personal grants end with membership (`feature/grants-end-with-membership`, off 16a9ccf4)
 
 Audit DO_NOW 6 (CC-1); owner "Yes, fix it next", 2026-11-11. `charter.grant.PersonalGrants`: when a player leaves a
