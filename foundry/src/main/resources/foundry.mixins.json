@@ -30,6 +30,8 @@
     "PortalShapeWater",
     "SafeArrows",
     "SafeProjectiles",
+    "StandInPackets",
+    "UseResync",
     "UseTaken",
     "UseTakenEntity",
     "ZombieDoors"

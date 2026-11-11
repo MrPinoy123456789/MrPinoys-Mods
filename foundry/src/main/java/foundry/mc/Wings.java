@@ -88,6 +88,11 @@ public final class Wings {
         return bedrock && winged && chestEmpty && alive;
     }
 
+    /** For gametests only: mark a player as being shown the stand in elytra, or not. */
+    public static void standInForTest(UUID player, boolean on) {
+        set(STAND_IN, player, on);
+    }
+
     /** True while this player's client is being shown the stand in elytra (for tests and checks). */
     public static boolean showsStandIn(UUID player) {
         return STAND_IN.contains(player);
@@ -114,6 +119,30 @@ public final class Wings {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Fairy Wings"));
         // marked, so a creative Bedrock player cannot turn this copy into a real elytra (CreativeSlotGuard)
         return HeadVisual.marked(stack);
+    }
+
+    /**
+     * Keeps the stand in elytra in every inventory packet the server sends a Bedrock player who is shown it (the
+     * PacketSend mixin). Any resync (a refused use, an inventory screen, a chest, armour changing) would otherwise send
+     * the real, empty chest slot, the stand in would vanish until the next two second resend, and with it the glide on
+     * the Bedrock side: Geyser starts a glide only with an elytra in that slot, so a rocket used then is no boost to the
+     * server, and the client shows it as used until the next resync (live report, 2026-11-11). Returns the packet to
+     * send, which is the same one when nothing needs changing.
+     */
+    public static net.minecraft.network.protocol.Packet<?> keepStandIn(ServerPlayer player, net.minecraft.network.protocol.Packet<?> packet) {
+        if (player == null || !STAND_IN.contains(player.getUUID())) return packet;
+        int menu = player.inventoryMenu.containerId;
+        if (packet instanceof ClientboundContainerSetSlotPacket slot && slot.getContainerId() == menu && slot.getSlot() == CHEST_SLOT
+                && slot.getItem().isEmpty()) {
+            return new ClientboundContainerSetSlotPacket(menu, slot.getStateId(), CHEST_SLOT, standIn());
+        }
+        if (packet instanceof net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket content
+                && content.containerId() == menu && content.items().size() > CHEST_SLOT && content.items().get(CHEST_SLOT).isEmpty()) {
+            var items = new java.util.ArrayList<>(content.items());
+            items.set(CHEST_SLOT, standIn());
+            return new net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket(menu, content.stateId(), items, content.carriedItem());
+        }
+        return packet;
     }
 
     /** Tells only this player's client what is in their chest slot; the server's own inventory is not touched. */
