@@ -24,17 +24,50 @@ public final class WingFlight {
     private int grounded;
     private long leapReady = Long.MIN_VALUE;
     private long refillAt = Long.MIN_VALUE;
-    /** No wingbeat comes back, in the air or on landing, before this tick (a PvP hit, CombatFlight). */
-    private long pausedUntil = Long.MIN_VALUE;
+    /** Until this tick wingbeats come back slowly, landing too (a PvP hit, CombatFlight). */
+    private long slowUntil = Long.MIN_VALUE;
+    /** The refill speed while slowed: 0.5 is half speed, 0 none at all. */
+    private double slowSpeed = 1;
 
-    /** Stops the beats coming back until {@code until}; the ones left can still be spent. */
-    public void pauseRefill(long until) {
-        pausedUntil = Math.max(pausedUntil, until);
+    /**
+     * Wingbeats come back at {@code speed} times the usual rate until {@code until}, one at a time even on the ground
+     * (owner, 2026-11-11: "should just be slow recharge in combat"); the ones left can still be spent. 0 stops them.
+     */
+    public void slowRefill(long now, long until, double speed) {
+        speed = Math.max(0, Math.min(1, speed));
+        // a refill already under way runs at the new speed from now: what was left of its wait is stretched
+        if (refillAt != Long.MIN_VALUE && now >= slowUntil && speed > 0 && refillAt > now) {
+            refillAt = now + (long) Math.ceil((refillAt - now) / speed);
+        }
+        if (until > slowUntil) slowUntil = until;
+        slowSpeed = speed;
     }
 
-    /** True while the refill is paused. */
-    public boolean refillPaused(long now) {
-        return now < pausedUntil;
+    /** True while the refill is slowed. */
+    public boolean refillSlowed(long now) {
+        return now < slowUntil;
+    }
+
+    /** Ticks for one wingbeat to come back now, or -1 while none can. */
+    long refillTicks(long now, RaceTraits.Flight f) {
+        if (now >= slowUntil) return f.refill();
+        if (slowSpeed <= 0) return -1;
+        return (long) Math.ceil(f.refill() / slowSpeed);
+    }
+
+    /** One step of the one at a time refill. */
+    private void refillStep(long now, RaceTraits.Flight f) {
+        if (charges >= f.beats()) {
+            refillAt = Long.MIN_VALUE;
+            return;
+        }
+        long wait = refillTicks(now, f);
+        if (wait < 0) return;
+        if (refillAt == Long.MIN_VALUE) refillAt = now + wait;
+        else if (now >= refillAt) {
+            charges++;
+            refillAt = charges < f.beats() ? now + wait : Long.MIN_VALUE;
+        }
     }
 
     /**
@@ -45,20 +78,14 @@ public final class WingFlight {
         if (charges < 0) charges = f.beats();
         boolean pressed = jumpHeld && !held;
         held = jumpHeld;
-        boolean paused = now < pausedUntil;
-        if (onGround) {
-            if (++grounded >= LANDED && !paused) charges = f.beats();
+        boolean slowed = now < slowUntil;
+        if (onGround && !slowed) {
+            if (++grounded >= LANDED) charges = f.beats();
             refillAt = Long.MIN_VALUE;
         } else {
-            grounded = 0;
-            // slowly, one at a time, in the air
-            if (!paused && charges < f.beats()) {
-                if (refillAt == Long.MIN_VALUE) refillAt = now + f.refill();
-                else if (now >= refillAt) {
-                    charges++;
-                    refillAt = charges < f.beats() ? now + f.refill() : Long.MIN_VALUE;
-                }
-            }
+            // slowly, one at a time, in the air (and on the ground too while a fight slows them)
+            grounded = onGround ? grounded + 1 : 0;
+            refillStep(now, f);
         }
         if (!pressed) return Act.NONE;
         if (onGround && sneakHeld && f.leap() > 0 && now >= leapReady) {
@@ -67,7 +94,7 @@ public final class WingFlight {
         }
         if (gliding && charges > 0 && f.beatLift() > 0) {
             charges--;
-            if (refillAt == Long.MIN_VALUE) refillAt = now + f.refill();
+            if (refillAt == Long.MIN_VALUE && refillTicks(now, f) >= 0) refillAt = now + refillTicks(now, f);
             return Act.BEAT;
         }
         return Act.NONE;
@@ -84,7 +111,7 @@ public final class WingFlight {
         if (charges < 0) charges = f.beats();
         if (charges <= 0) return false;
         charges--;
-        if (refillAt == Long.MIN_VALUE) refillAt = now + f.refill();
+        if (refillAt == Long.MIN_VALUE && refillTicks(now, f) >= 0) refillAt = now + refillTicks(now, f);
         return true;
     }
 

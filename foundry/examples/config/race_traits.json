@@ -2,7 +2,8 @@
   "_comment": "Race traits (Foundry): movement and senses per race node. Shares are 0 to 1 of base speed or of fall damage. Sense radius 1 to 16 blocks, every N ticks. reachScaleStrength: how much of a race's size its attack reach follows (0 off, 1 full, 0.5 halfway); block reach never changes.",
   "reachScaleStrength": 0.5,
   "combatBeatPauseSeconds": 15,
-  "glideSpearSpeedCap": 5.6,
+  "combatRechargeMultiplier": 0.5,
+  "glideSpearSpeedCap": 17,
   "race:azrak": {
     "furnace_exp": 0.5,
     "scale": 0.7,

@@ -17,7 +17,8 @@ import java.util.Map;
  * <p>Every number is mild by default: a speed bonus is a share of the player's base speed (0.15 is three quarters of Speed
  * I, which is 0.2), the same kind of number the Speed effect itself adds.
  */
-public record RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap) {
+public record RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap,
+                         double combatRechargeMultiplier) {
     /**
      * How much of a race's size its attack reach follows (owner, 2026-11-11: "go halfway, not full nerf"): reach is
      * {@code 3 x (1 - strength x (1 - scale))}, so at 0.5 a 0.7 race hits from 2.55 blocks; 0 turns it off, 1 is the
@@ -27,18 +28,30 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
 
     /**
      * Combat flight (owner, 2026-11-11): after a PvP hit, dealt or taken, a flying race's wingbeats or wing dash charges
-     * stop coming back for this many seconds; the ones left can still be spent. {@code "combatBeatPauseSeconds"} at the
-     * top of race_traits.json; 0 turns it off.
+     * come back slowly for this many seconds, at {@link #DEFAULT_COMBAT_RECHARGE_MULTIPLIER} of the usual speed, one at
+     * a time even on landing; the ones left can still be spent. {@code "combatBeatPauseSeconds"} at the top of
+     * race_traits.json; 0 turns it off.
      */
     public static final int DEFAULT_COMBAT_PAUSE_SECONDS = 15;
 
     /**
-     * A spear's charge while gliding (owner, 2026-11-11, after complaints about spear dives): the speed it counts is no
-     * more than this many blocks a second, a sprint's (5.6), so the charge damage, its knockback and dismount, and what
-     * it takes off a shield are a sprint's at most. On foot a spear is unchanged. {@code "glideSpearSpeedCap"} at the top
-     * of race_traits.json; 0 turns the cap off.
+     * How fast wingbeats and wing dash charges come back during that time (owner, 2026-11-11: "should just be slow
+     * recharge in combat", half speed): 0.5 is half speed, 1 no change, 0 none at all (the old pause).
+     * {@code "combatRechargeMultiplier"} at the top of race_traits.json.
      */
-    public static final double DEFAULT_GLIDE_SPEAR_SPEED_CAP = 5.6;
+    public static final double DEFAULT_COMBAT_RECHARGE_MULTIPLIER = 0.5;
+
+    /**
+     * A spear's charge while gliding (owner, 2026-11-11, after complaints about spear dives): the speed it counts is no
+     * more than this many blocks a second, so the charge damage, its knockback and dismount, and what it takes off a
+     * shield are capped. A sprint (5.6) at first; the owner raised it to 17 the same day ("barely 10 damage"). On foot a
+     * spear is unchanged. {@code "glideSpearSpeedCap"} at the top of race_traits.json; 0 turns the cap off.
+     */
+    public static final double DEFAULT_GLIDE_SPEAR_SPEED_CAP = 17;
+
+    public RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap) {
+        this(races, reachStrength, combatPauseSeconds, glideSpearSpeedCap, DEFAULT_COMBAT_RECHARGE_MULTIPLIER);
+    }
 
     public RaceTraits(Map<String, Trait> races) {
         this(races, DEFAULT_REACH_STRENGTH, DEFAULT_COMBAT_PAUSE_SECONDS, DEFAULT_GLIDE_SPEAR_SPEED_CAP);
@@ -267,6 +280,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         double reach = DEFAULT_REACH_STRENGTH;
         int pause = DEFAULT_COMBAT_PAUSE_SECONDS;
         double spearCap = DEFAULT_GLIDE_SPEAR_SPEED_CAP;
+        double recharge = DEFAULT_COMBAT_RECHARGE_MULTIPLIER;
         for (var en : root.entrySet()) {
             if (en.getKey().startsWith("_")) continue;  // a comment
             if (en.getKey().equals("glideSpearSpeedCap")) {
@@ -279,6 +293,19 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                 if (spearCap < 0 || spearCap > 100) {
                     problems.add("race_traits.json: glideSpearSpeedCap must be 0 to 100");
                     spearCap = Math.max(0, Math.min(100, spearCap));
+                }
+                continue;
+            }
+            if (en.getKey().equals("combatRechargeMultiplier")) {
+                try {
+                    recharge = en.getValue().getAsDouble();
+                } catch (RuntimeException ex) {
+                    problems.add("race_traits.json: combatRechargeMultiplier must be a number from 0 to 1");
+                    continue;
+                }
+                if (recharge < 0 || recharge > 1) {
+                    problems.add("race_traits.json: combatRechargeMultiplier must be from 0 to 1");
+                    recharge = Math.max(0, Math.min(1, recharge));
                 }
                 continue;
             }
@@ -319,7 +346,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                 problems.add(where + " has a value of the wrong type (" + ex.getMessage() + ")");
             }
         }
-        return new Parsed(new RaceTraits(Map.copyOf(races), reach, pause, spearCap), List.copyOf(problems));
+        return new Parsed(new RaceTraits(Map.copyOf(races), reach, pause, spearCap, recharge), List.copyOf(problems));
     }
 
     private static Trait trait(JsonObject o, String where, List<String> problems) {

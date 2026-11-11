@@ -794,7 +794,7 @@ How the new traits work (Foundry, `config/foundry/race_traits.json`, built in de
   jump and swim dash are velocity pushes. None of it touches the Fairy glide or the wings.
 - Since 2026-11-11 the Fae fly as the Fairies do (owner: "Give the Fae the fairy's flight instead"): `glide` on their
   leaf wings in `worn_displays.json` and the Fairies' `flight` numbers in `race_traits.json`. Any chestplate becomes
-  armoured wings, an empty chest gets free wings, the takeoff leap and 2 wingbeats, the 15 s PvP pause, no rockets and
+  armoured wings, an empty chest gets free wings, the takeoff leap and 2 wingbeats, the PvP slow recharge (half speed for 15 s), no rockets and
   the Fairy smash credit. Their wing dash and double jump are gone (no `double_jump` on the look); they keep half fall
   damage. The Shel'dorian keep the wing dash, so the rest of this paragraph is theirs now.
 - Before that the Fae flew by wing dash (`wing_dash` in `race_traits.json`; built 2026-11-02, see

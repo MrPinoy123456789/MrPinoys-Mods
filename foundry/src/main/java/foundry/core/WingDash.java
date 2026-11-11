@@ -24,12 +24,49 @@ public final class WingDash {
     private int airTicks;
     private long lastBurst = Long.MIN_VALUE;
     private long refillAt = Long.MIN_VALUE;
-    /** No charge comes back, in the air or on landing, before this tick (a PvP hit, CombatFlight). */
-    private long pausedUntil = Long.MIN_VALUE;
+    /** Until this tick charges come back slowly, landing too (a PvP hit, CombatFlight). */
+    private long slowUntil = Long.MIN_VALUE;
+    /** The refill speed while slowed: 0.5 is half speed, 0 none at all. */
+    private double slowSpeed = 1;
 
-    /** Stops the charges coming back until {@code until}; the ones left can still be spent. */
-    public void pauseRefill(long until) {
-        pausedUntil = Math.max(pausedUntil, until);
+    /** Charges come back at {@code speed} times the usual rate until {@code until}, one at a time even on landing. */
+    public void slowRefill(long now, long until, double speed) {
+        speed = Math.max(0, Math.min(1, speed));
+        // a refill already under way runs at the new speed from now: what was left of its wait is stretched
+        if (refillAt != Long.MIN_VALUE && now >= slowUntil && speed > 0 && refillAt > now) {
+            refillAt = now + (long) Math.ceil((refillAt - now) / speed);
+        }
+        if (until > slowUntil) slowUntil = until;
+        slowSpeed = speed;
+    }
+
+    /** True while the refill is slowed. */
+    public boolean refillSlowed(long now) {
+        return now < slowUntil;
+    }
+
+    /** Ticks for one charge to come back now, or -1 while none can. */
+    long refillTicks(long now, RaceTraits.Dash d) {
+        if (now >= slowUntil) return d.refill();
+        if (slowSpeed <= 0) return -1;
+        return (long) Math.ceil(d.refill() / slowSpeed);
+    }
+
+    /** One step of the one at a time refill. */
+    private void refillStep(long now, RaceTraits.Dash d) {
+        if (charges >= d.charges()) {
+            refillAt = Long.MIN_VALUE;
+            return;
+        }
+        long wait = refillTicks(now, d);
+        if (wait < 0) return;
+        if (refillAt == Long.MIN_VALUE) {
+            refillAt = now + wait;
+        } else if (now >= refillAt) {
+            charges++;
+            refilled = true;
+            refillAt = charges < d.charges() ? now + wait : Long.MIN_VALUE;
+        }
     }
     private long dropUntil = Long.MIN_VALUE;
     private double climbFrom = Double.NaN;
@@ -50,26 +87,22 @@ public final class WingDash {
         refused = false;
         refilled = false;
         if (charges < 0 || charges > d.charges()) charges = d.charges();
-        boolean paused = now < pausedUntil;
+        boolean slowed = now < slowUntil;
         if (grounded) {
-            if (!paused) charges = d.charges();
+            if (!slowed) {
+                charges = d.charges();
+                refillAt = Long.MIN_VALUE;
+            } else {
+                refillStep(now, d);  // a fight: they come back one at a time, slowly, even on the ground
+            }
             airTicks = 0;
             floating = false;
             burstThisAir = false;
-            refillAt = Long.MIN_VALUE;
             climbFrom = Double.NaN;
             return false;
         }
         airTicks++;
-        if (!paused && charges < d.charges()) {
-            if (refillAt == Long.MIN_VALUE) {
-                refillAt = now + d.refill();
-            } else if (now >= refillAt) {
-                charges++;
-                refilled = true;
-                refillAt = charges < d.charges() ? now + d.refill() : Long.MIN_VALUE;
-            }
-        }
+        refillStep(now, d);
         if (sneakPressed) floating = false;
         if (!pressed || airTicks <= AirJump.SETTLE) return false;
         if (charges <= 0 || (lastBurst != Long.MIN_VALUE && now < lastBurst + d.gap())) {
@@ -80,7 +113,7 @@ public final class WingDash {
         lastBurst = now;
         floating = true;
         burstThisAir = true;
-        if (refillAt == Long.MIN_VALUE) refillAt = now + d.refill();
+        if (refillAt == Long.MIN_VALUE && refillTicks(now, d) >= 0) refillAt = now + refillTicks(now, d);
         return true;
     }
 
@@ -89,7 +122,7 @@ public final class WingDash {
         if (airTicks == 0) return;
         if (charges > 0) charges--;
         dropUntil = now + d.hitDrop();
-        if (refillAt == Long.MIN_VALUE && charges < d.charges()) refillAt = now + d.refill();
+        if (refillAt == Long.MIN_VALUE && charges < d.charges() && refillTicks(now, d) >= 0) refillAt = now + refillTicks(now, d);
     }
 
     /**
@@ -131,7 +164,7 @@ public final class WingDash {
         if (charges < 0) charges = d.charges();
         if (charges <= 0) return false;
         charges--;
-        if (refillAt == Long.MIN_VALUE) refillAt = now + d.refill();
+        if (refillAt == Long.MIN_VALUE && refillTicks(now, d) >= 0) refillAt = now + refillTicks(now, d);
         return true;
     }
 
