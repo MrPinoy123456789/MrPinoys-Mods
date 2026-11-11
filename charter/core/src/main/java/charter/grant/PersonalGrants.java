@@ -37,6 +37,32 @@ public final class PersonalGrants {
         return events;
     }
 
+    /**
+     * Live grants naming a player who is no longer in the grant's kingdom tree: left over from before grants ended
+     * with membership (2026-11-11). Expired grants are not live. Oldest first.
+     */
+    public static List<Grant> orphans(CharterState state, long now) {
+        List<Grant> out = new ArrayList<>();
+        for (Grant g : state.grants()) {
+            if (g.revoked() || (g.expiresAt > 0 && g.expiresAt <= now)) continue;
+            if (!(g.recipient instanceof Holder.OfPlayer(var p))) continue;
+            OrgId root = state.root(g.subject);
+            boolean inTree = state.membership(p).map(m -> state.root(m.org()).equals(root)).orElse(false);
+            if (!inTree) out.add(g);
+        }
+        return out;
+    }
+
+    /** Revokes every orphan ({@link #orphans}), with a Revoked each. */
+    public static List<HistoryEvent> clearOrphans(CharterState state, long now) {
+        List<HistoryEvent> events = new ArrayList<>();
+        for (Grant g : orphans(state, now)) {
+            g.revoke(now);
+            events.add(new GrantEvents.Revoked(now, g.id, g.subject, g.power));
+        }
+        return events;
+    }
+
     /** As {@link #endInTree}, for the tree the player is a member of now; empty when they are in none. */
     public static List<HistoryEvent> endForMember(CharterState state, PlayerId player, long now) {
         return state.membership(player).map(m -> endInTree(state, player, state.root(m.org()), now)).orElseGet(ArrayList::new);

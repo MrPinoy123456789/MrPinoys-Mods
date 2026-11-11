@@ -75,6 +75,11 @@ membership goes. Coming back does not restore it. Moves inside one kingdom keep 
 organizations are untouched (offices are unseated on leave already). Tests: `PersonalGrantsTest` (core) and
 `LeaveRuleGameTest.aReleasedMemberLosesTheirPersonalPower`.
 
+Staged by the master in `/staged-20261114` (f548b022). One-time clean-up for grants left over from before, on
+`feature/grant-orphans-cleanup`: `/charter admin grants orphans` lists every live personal grant whose holder is no
+longer in that grant's kingdom (result is the count), and `orphans clear` revokes them with a Revoked each. Run it once
+after the restart that ships it. Test: `GrantOrphansGameTest`.
+
 ### Lords only leave and expel (`feature/lord-only-leave`, off d7c27b99 plus docs c2d6769f)
 
 Owner, 2026-11-11: "Make leaving/kicking out of kingdoms only for Lords and admins".
