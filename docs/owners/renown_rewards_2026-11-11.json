@@ -1,0 +1,75 @@
+{
+  "entries": [
+    {
+      "key": "honour_laurel",
+      "name": "Laurel of the Builders",
+      "description": "Shows Laurel by your kingdom on /renown top.",
+      "cost": 1000,
+      "repeatable": false,
+      "requires": null,
+      "commands": ["tellraw @a {\"text\":\"%kingdom_name% earned the Laurel of the Builders.\",\"color\":\"gold\"}"],
+      "honour": "Laurel"
+    },
+    {
+      "key": "honour_banner",
+      "name": "Banner of the Host",
+      "description": "Shows Banner by your kingdom on /renown top.",
+      "cost": 2500,
+      "repeatable": false,
+      "requires": null,
+      "commands": ["tellraw @a {\"text\":\"%kingdom_name% earned the Banner of the Host.\",\"color\":\"gold\"}"],
+      "honour": "Banner"
+    },
+    {
+      "key": "honour_crown",
+      "name": "Crown of the Realm",
+      "description": "Shows Crown by your kingdom on /renown top.",
+      "cost": 6000,
+      "repeatable": false,
+      "requires": "tier_realm",
+      "commands": ["tellraw @a {\"text\":\"%kingdom_name% earned the Crown of the Realm.\",\"color\":\"gold\"}"],
+      "honour": "Crown"
+    },
+    {
+      "key": "tournament_prize",
+      "name": "Sponsor a Tournament",
+      "description": "Puts up a prize for the next tournament. Staff hand it out. Once a week.",
+      "cost": 500,
+      "repeatable": true,
+      "requires": null,
+      "commands": ["tellraw @a {\"text\":\"%kingdom_name% put up a tournament prize.\",\"color\":\"gold\"}"],
+      "perWeek": 1,
+      "prize": true
+    },
+    {
+      "key": "war_immunity",
+      "name": "War Immunity",
+      "description": "48 hours nobody can declare war on you. Not while at war. 14 days between.",
+      "cost": 2000,
+      "repeatable": true,
+      "requires": null,
+      "commands": [
+        "charter admin renown immunity grant \"%kingdom%\" %buyer%",
+        "tellraw @a {\"text\":\"%kingdom_name% is safe from war for 48 hours.\",\"color\":\"gold\"}"
+      ],
+      "refundOnFail": true,
+      "check": "charter admin renown immunity check \"%kingdom%\" %buyer%"
+    },
+    {
+      "key": "more_land",
+      "name": "More Land",
+      "description": "+16 claims beside your keep. The price doubles each time, 4 at most.",
+      "cost": 1200,
+      "repeatable": true,
+      "requires": null,
+      "commands": [
+        "charter admin renown land grant \"%kingdom%\" %step% %buyer%",
+        "tellraw @a {\"text\":\"%kingdom_name% claimed more land.\",\"color\":\"gold\"}"
+      ],
+      "maxBuys": 4,
+      "costGrowth": 2,
+      "refundOnFail": true,
+      "check": "charter admin renown land check \"%kingdom%\" %step% %buyer%"
+    }
+  ]
+}

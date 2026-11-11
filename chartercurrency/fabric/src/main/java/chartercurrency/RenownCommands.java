@@ -70,7 +70,12 @@ final class RenownCommands {
                                 .then(Commands.argument("amount", LongArgumentType.longArg(1))
                                         .then(Commands.argument("source", StringArgumentType.word())
                                                 .executes(ctx -> earned(ctx, StringArgumentType.getString(ctx, "source")))))))
-                        .then(Commands.literal("remove").then(renownTarget(false)))));
+                        .then(Commands.literal("remove").then(renownTarget(false)))
+                        .then(Commands.literal("rewards").executes(this::addRewards))
+                        .then(Commands.literal("prizes").executes(this::prizes))
+                        .then(Commands.literal("prize").then(Commands.literal("paid")
+                                .then(Commands.argument("id", IntegerArgumentType.integer(1))
+                                        .executes(ctx -> prizePaid(ctx, IntegerArgumentType.getInteger(ctx, "id"))))))));
 
         dispatcher.register(Commands.literal("renown")
                 .executes(this::overview)
@@ -267,6 +272,8 @@ final class RenownCommands {
                 if (n > 0) bought.add(e.name() + (n > 1 ? " x" + n : ""));
             }
             source.sendSuccess(() -> Messages.body("Bought: " + (bought.isEmpty() ? "nothing yet" : String.join(", ", bought))), false);
+            List<String> honours = s.treasury.honours(id, s.catalog);
+            if (!honours.isEmpty()) source.sendSuccess(() -> Messages.good("Honours: " + String.join(", ", honours)), false);
         }
         source.sendSuccess(() -> Messages.body("/renown catalog   /renown top   /renown ledger"), false);
         source.sendSuccess(Messages::rule, false);
@@ -287,13 +294,18 @@ final class RenownCommands {
         String id = org;
         source.sendSuccess(Messages::rule, false);
         source.sendSuccess(() -> Messages.title("RENOWN CATALOGUE"), false);
+        long today = s.settings.today();
         for (Treasury.CatalogEntry e : s.catalog) {
             int n = id == null ? 0 : s.treasury.bought(id, e.key());
-            boolean affordable = id != null && s.treasury.renown(id) >= e.cost();
+            long price = id == null ? e.cost() : s.treasury.priceFor(id, e);
+            boolean affordable = id != null && s.treasury.renown(id) >= price;
             String state = n > 0 && !e.repeatable() ? "bought"
+                    : e.maxBuys() > 0 && n >= e.maxBuys() ? "all " + e.maxBuys() + " bought"
+                    : id != null && s.treasury.leftThisWeek(id, e, today) <= 0 ? "next week"
                     : (affordable ? "affordable" : "not yet");
-            source.sendSuccess(() -> Messages.body(e.key() + "  " + e.name() + "  " + Wallet.format(e.cost())
-                    + " Renown  [" + state + "]"), false);
+            String count = e.maxBuys() > 0 && n > 0 && n < e.maxBuys() ? "  " + n + "/" + e.maxBuys() : "";
+            source.sendSuccess(() -> Messages.body(e.key() + "  " + e.name() + "  " + Wallet.format(price)
+                    + " Renown  [" + state + "]" + count), false);
             if (!e.description().isBlank()) source.sendSuccess(() -> Messages.helpLine("", e.description()), false);
             if (e.requires() != null && !e.requires().isBlank()) {
                 source.sendSuccess(() -> Messages.helpLine("", "Needs " + e.requires()), false);
@@ -317,8 +329,12 @@ final class RenownCommands {
         for (int i = 0; i < Math.min(10, ids.size()); i++) {
             String id = ids.get(i);
             int rank = i + 1;
+            List<String> honours = s.treasury.honours(id, s.catalog);
             source.sendSuccess(() -> Messages.body(String.format("%2d. %s  %s", rank,
-                    KingdomNames.name(src(), id), Wallet.format(s.treasury.renownLifetime(id)))), false);
+                    KingdomNames.name(src(), id), Wallet.format(s.treasury.renownLifetime(id))))
+                    .append(honours.isEmpty() ? Component.empty()
+                            : Component.literal("  " + String.join(" ", honours))
+                                    .withStyle(net.minecraft.ChatFormatting.GOLD)), false);
         }
         source.sendSuccess(Messages::rule, false);
         return 1;
@@ -404,9 +420,15 @@ final class RenownCommands {
         }
 
         if (!confirmed) {
+            String notNow = checkRefusal(source.getServer(), entry, org, player.getName().getString());
+            if (notNow != null) {
+                source.sendFailure(Messages.bad(notNow));
+                return 0;
+            }
             long balance = s.treasury.renown(org);
+            long price = s.treasury.priceFor(org, entry);
             source.sendSuccess(() -> Messages.good("Buy " + entry.name() + " for "
-                    + Wallet.format(entry.cost()) + " Renown? " + KingdomNames.name(src(), org)
+                    + Wallet.format(price) + " Renown? " + KingdomNames.name(src(), org)
                     + " has " + Wallet.format(balance) + "."), false);
             String command = "/renown buy " + entry.key() + " confirm" + (kingdomArg != null ? " " + kingdomArg : "");
             source.sendSuccess(() -> Component.literal("[ Confirm purchase ]")
@@ -417,59 +439,196 @@ final class RenownCommands {
             return 1;
         }
 
-        Treasury.BuyStatus status = s.treasury.buy(org, entry, player.getName().getString());
-        switch (status) {
-            case INSUFFICIENT -> {
-                source.sendFailure(Messages.bad("Not enough Renown: " + entry.name() + " costs "
-                        + Wallet.format(entry.cost()) + " and you have " + Wallet.format(s.treasury.renown(org)) + "."));
-                return 0;
-            }
-            case ALREADY_BOUGHT -> {
-                source.sendFailure(Messages.bad("You already have " + entry.name() + "."));
-                return 0;
-            }
-            case REQUIRES_MISSING -> {
-                source.sendFailure(Messages.bad(entry.name() + " needs " + entry.requires() + " first."));
-                return 0;
-            }
-            case UNKNOWN -> {
-                source.sendFailure(Messages.bad("That cannot be bought."));
-                return 0;
-            }
-            case OK -> { }
+        Outcome outcome = complete(source.getServer(), org, entry, player.getName().getString(), player.getUUID());
+        if (!outcome.bought()) {
+            source.sendFailure(Messages.bad(outcome.message()));
+            return 0;
         }
-
-        source.sendSuccess(() -> Messages.good("Bought " + entry.name() + " for " + Wallet.format(entry.cost())
-                + " Renown."), false);
-        s.log.tx(player.getName().getString() + " bought " + entry.key() + " for " + entry.cost()
-                + " Renown for " + KingdomNames.traced(src(), org),
-                Analytics.Event.of(Analytics.RENOWN_BUY).player(player.getUUID(), player.getName().getString())
-                        .kingdom(org).currency("renown").amount(entry.cost())
-                        .balanceAfter(s.treasury.renown(org)).put("item", entry.key()));
-        runCommands(source.getServer(), entry, org, player.getName().getString());
+        source.sendSuccess(() -> Messages.good(outcome.message()), false);
+        if (outcome.purchase().prizeId() > 0) {
+            source.sendSuccess(() -> Messages.body("Prize #" + outcome.purchase().prizeId() + ". Staff hand it out."), false);
+        }
         return 1;
     }
 
+    /** What a confirmed purchase came to: bought or not, the line for the Lord, and the purchase when it was made. */
+    record Outcome(boolean bought, String message, Treasury.Purchase purchase) {}
+
     /**
-     * Run the entry's commands as the console. A command that fails is logged loudly
-     * and the purchase stays: the Renown is spent and an admin can refund with
-     * {@code renown add}.
+     * A confirmed purchase, after the Lord's rights are settled: the entry's check (nothing spent on a 0), the spend
+     * under the treasury lock, then the commands, refunded in full when an entry with {@code refundOnFail} has its
+     * first command return 0 or throw.
      */
-    private void runCommands(MinecraftServer server, Treasury.CatalogEntry entry, String org, String buyer) {
-        String name = KingdomNames.name(src(), org);
-        for (String raw : entry.commands()) {
-            String cmd = raw.replace("%kingdom_name%", name).replace("%kingdom%", org).replace("%buyer%", buyer);
-            if (cmd.startsWith("/")) cmd = cmd.substring(1);
-            try {
-                int result = server.getCommands().getDispatcher().execute(cmd, server.createCommandSourceStack());
-                if (result <= 0) {
-                    CharterCurrencyMod.LOG.error("CATALOGUE COMMAND REPORTED FAILURE for {} bought by {}: {}",
-                            entry.key(), buyer, cmd);
-                }
-            } catch (Exception e) {
-                CharterCurrencyMod.LOG.error("CATALOGUE COMMAND FAILED for {} bought by {} (the purchase stands; "
-                        + "refund with /chartercurrency renown add if needed): {}", entry.key(), buyer, cmd, e);
-            }
+    Outcome complete(MinecraftServer server, String org, Treasury.CatalogEntry entry, String buyer, UUID buyerId) {
+        String notNow = checkRefusal(server, entry, org, buyer);
+        if (notNow != null) return new Outcome(false, notNow, null);
+        long today = s.settings.today();
+        Treasury.Purchase purchase = s.treasury.buy(org, entry, buyer, today);
+        String refusal = switch (purchase.status()) {
+            case INSUFFICIENT -> "Not enough Renown: " + entry.name() + " costs "
+                    + Wallet.format(purchase.price()) + " and you have " + Wallet.format(s.treasury.renown(org)) + ".";
+            case MAXED -> "You have all " + entry.maxBuys() + " " + entry.name() + ".";
+            case WEEK_LIMIT -> entry.name() + " again next week.";
+            case ALREADY_BOUGHT -> "You already have " + entry.name() + ".";
+            case REQUIRES_MISSING -> entry.name() + " needs " + entry.requires() + " first.";
+            case UNKNOWN -> "That cannot be bought.";
+            case OK -> null;
+        };
+        if (refusal != null) return new Outcome(false, refusal, purchase);
+
+        String refused = runCommands(server, entry, org, buyer);
+        if (refused != null) {
+            boolean back = s.treasury.refund(org, entry, purchase, buyer, today);
+            String why = refused.isBlank() ? entry.name() + " can't be bought right now." : refused;
+            s.log.tx(buyer + " was refused " + entry.key() + " for " + KingdomNames.traced(src(), org)
+                    + (back ? ", " + purchase.price() + " Renown refunded" : ", REFUND FAILED") + ": " + why);
+            if (!back) CharterCurrencyMod.LOG.error("RENOWN REFUND FAILED for {} bought by {} ({} Renown)",
+                    entry.key(), buyer, purchase.price());
+            return new Outcome(false, why + (back ? " Your Renown is back." : ""), purchase);
         }
+        s.log.tx(buyer + " bought " + entry.key() + " for " + purchase.price()
+                + " Renown for " + KingdomNames.traced(src(), org)
+                + (purchase.prizeId() > 0 ? " (prize #" + purchase.prizeId() + ")" : ""),
+                Analytics.Event.of(Analytics.RENOWN_BUY).player(buyerId, buyer)
+                        .kingdom(org).currency("renown").amount(purchase.price())
+                        .balanceAfter(s.treasury.renown(org)).put("item", entry.key()));
+        return new Outcome(true, "Bought " + entry.name() + " for " + Wallet.format(purchase.price()) + " Renown.",
+                purchase);
+    }
+
+    /** The entry's check refusal: null when it has no check or the check passed, else the line to show. */
+    String checkRefusal(MinecraftServer server, Treasury.CatalogEntry entry, String org, String buyer) {
+        if (entry.check() == null) return null;
+        String refused = runOne(server, fill(entry.check(), org, buyer, s.treasury.bought(org, entry.key()) + 1));
+        if (refused == null) return null;
+        return refused.isBlank() ? entry.name() + " can't be bought right now." : refused;
+    }
+
+    /**
+     * A catalogue command with its placeholders filled. {@code %step%} is this kingdom's buys of the entry counting
+     * the one being made: owned + 1 in a check, and the same number in the commands after the spend.
+     */
+    private String fill(String raw, String org, String buyer, int step) {
+        String cmd = raw.replace("%kingdom_name%", KingdomNames.name(src(), org)).replace("%kingdom%", org)
+                .replace("%buyer%", buyer).replace("%step%", Integer.toString(step));
+        return cmd.startsWith("/") ? cmd.substring(1) : cmd;
+    }
+
+    /**
+     * Runs one command as the console, keeping its failure lines. Null when it returned more than 0; otherwise its
+     * failure text, blank when it said nothing. A command that throws (a syntax error, an unknown command) counts
+     * as a failure.
+     */
+    private static String runOne(MinecraftServer server, String cmd) {
+        List<String> failures = new ArrayList<>();
+        net.minecraft.commands.CommandSource sink = new net.minecraft.commands.CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                failures.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return false;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
+        try {
+            int result = server.getCommands().getDispatcher().execute(cmd, server.createCommandSourceStack().withSource(sink));
+            return result > 0 ? null : String.join(" ", failures).trim();
+        } catch (Exception e) {
+            CharterCurrencyMod.LOG.warn("Catalogue command threw: {} ({})", cmd, e.getMessage());
+            return "";
+        }
+    }
+
+    /**
+     * Run the entry's commands as the console, with what they say kept. For an entry with {@code refundOnFail},
+     * a first command that fails stops the rest and returns its failure text (blank when it said nothing), so the
+     * caller can refund. Otherwise a failing command is logged loudly and the purchase stands: an admin can refund
+     * with {@code renown add}. Null when the purchase stands.
+     */
+    String runCommands(MinecraftServer server, Treasury.CatalogEntry entry, String org, String buyer) {
+        boolean first = true;
+        int step = s.treasury.bought(org, entry.key());
+        for (String raw : entry.commands()) {
+            String cmd = fill(raw, org, buyer, step);
+            boolean decides = first && entry.refundOnFail();
+            first = false;
+            String failed = runOne(server, cmd);
+            if (failed == null) continue;
+            if (decides) return failed;
+            CharterCurrencyMod.LOG.error("CATALOGUE COMMAND FAILED for {} bought by {} (the purchase stands; "
+                    + "refund with /chartercurrency renown add if needed): {} {}", entry.key(), buyer, cmd, failed);
+        }
+        return null;
+    }
+
+    // ---- /chartercurrency renown rewards | prizes | prize paid ----------------
+
+    /** Adds the approved rewards a live catalogue lacks, writes the file and keeps everything else as it is. */
+    private int addRewards(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+                .resolve(CharterCurrencyMod.MOD_ID);
+        List<Treasury.CatalogEntry> merged = new ArrayList<>(s.catalog);
+        int added = 0;
+        for (Treasury.CatalogEntry e : EarnConfigFile.rewards()) {
+            if (merged.stream().anyMatch(m -> m.key().equalsIgnoreCase(e.key()))) continue;
+            merged.add(e);
+            added++;
+        }
+        if (added == 0) {
+            source.sendSuccess(() -> Messages.body("The catalogue has every reward already."), false);
+            return 1;
+        }
+        EarnConfigFile.saveCatalog(dir, merged);
+        s.catalog = merged;
+        int n = added;
+        source.sendSuccess(() -> Messages.good("Added " + n + " rewards to renown_catalog.json. /renown catalog"), true);
+        return 1;
+    }
+
+    private int prizes(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        List<Treasury.PrizeRow> open = s.treasury.openPrizes();
+        source.sendSuccess(Messages::rule, false);
+        source.sendSuccess(() -> Messages.title("PRIZES TO HAND OUT"), false);
+        if (open.isEmpty()) source.sendSuccess(() -> Messages.body("None waiting."), false);
+        for (Treasury.PrizeRow row : open) {
+            String when = java.time.Instant.ofEpochMilli(row.prize().at).atZone(s.settings.zone()).toLocalDate().toString();
+            source.sendSuccess(() -> Messages.body("#" + row.prize().id + "  " + KingdomNames.name(src(), row.orgId())
+                    + "  by " + row.prize().buyer + "  " + when), false);
+        }
+        if (!open.isEmpty()) source.sendSuccess(() -> Messages.body("/chartercurrency renown prize paid <id>"), false);
+        source.sendSuccess(Messages::rule, false);
+        return 1;
+    }
+
+    private int prizePaid(CommandContext<CommandSourceStack> ctx, int id) {
+        CommandSourceStack source = ctx.getSource();
+        String staff = source.getTextName();
+        boolean wasOpen = s.treasury.openPrizes().stream().anyMatch(r -> r.prize().id == id);
+        Treasury.PrizeRow row = s.treasury.markPaid(id, staff);
+        if (row == null) {
+            source.sendFailure(Messages.bad("No prize #" + id + ". /chartercurrency renown prizes"));
+            return 0;
+        }
+        if (!wasOpen) {
+            source.sendFailure(Messages.bad("Prize #" + id + " was paid already, by " + row.prize().paidBy + "."));
+            return 0;
+        }
+        s.log.admin(staff + " paid prize #" + id + " for " + KingdomNames.traced(src(), row.orgId()));
+        source.sendSuccess(() -> Messages.good("Prize #" + id + " marked paid."), true);
+        return 1;
     }
 }

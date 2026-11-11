@@ -132,7 +132,44 @@ final class EarnConfigFile {
         out.add(tier("tier_town", "Town Charter", "Town", 2000, "tier_village"));
         out.add(tier("tier_city", "City Charter", "City", 4000, "tier_town"));
         out.add(tier("tier_realm", "Realm Charter", "Realm", 8000, "tier_city"));
+        out.addAll(rewards());
         return out;
+    }
+
+    /**
+     * The kingdom rewards the owner approved on 2026-11-11: three honours, a tournament prize, war immunity and
+     * more land beside the keep. Immunity and land run Charter's commands, which decide whether the kingdom may
+     * have them: immunity is checked before anything is spent, and when a grant refuses, the Renown goes back.
+     */
+    static List<Treasury.CatalogEntry> rewards() {
+        List<Treasury.CatalogEntry> out = new ArrayList<>();
+        out.add(honour("honour_laurel", "Laurel of the Builders", "Laurel", 1000, null));
+        out.add(honour("honour_banner", "Banner of the Host", "Banner", 2500, null));
+        out.add(honour("honour_crown", "Crown of the Realm", "Crown", 6000, "tier_realm"));
+        out.add(new Treasury.CatalogEntry("tournament_prize", "Sponsor a Tournament",
+                "Puts up a prize for the next tournament. Staff hand it out. Once a week.", 500, true, null,
+                List.of(broadcast("%kingdom_name% put up a tournament prize.")), 0, 1, 1, null, true, false));
+        out.add(new Treasury.CatalogEntry("war_immunity", "War Immunity",
+                "48 hours nobody can declare war on you. Not while at war. 14 days between.", 2000, true, null,
+                List.of("charter admin renown immunity grant \"%kingdom%\" %buyer%",
+                        broadcast("%kingdom_name% is safe from war for 48 hours.")), 0, 1, 0, null, false, true,
+                "charter admin renown immunity check \"%kingdom%\" %buyer%"));
+        out.add(new Treasury.CatalogEntry("more_land", "More Land",
+                "+16 claims beside your keep. The price doubles each time, 4 at most.", 1200, true, null,
+                List.of("charter admin renown land grant \"%kingdom%\" %step% %buyer%",
+                        broadcast("%kingdom_name% claimed more land.")), 4, 2, 0, null, false, true,
+                "charter admin renown land check \"%kingdom%\" %step% %buyer%"));
+        return out;
+    }
+
+    private static Treasury.CatalogEntry honour(String key, String name, String word, long cost, String requires) {
+        return new Treasury.CatalogEntry(key, name, "Shows " + word + " by your kingdom on /renown top.", cost,
+                false, requires, List.of(broadcast("%kingdom_name% earned the " + name + ".")),
+                0, 1, 0, word, false, false);
+    }
+
+    private static String broadcast(String text) {
+        return "tellraw @a {\"text\":\"" + text + "\",\"color\":\"gold\"}";
     }
 
     private static Treasury.CatalogEntry tier(String key, String name, String word, long cost, String requires) {
@@ -157,17 +194,27 @@ final class EarnConfigFile {
                 if (o.has("commands")) for (JsonElement c : o.getAsJsonArray("commands")) commands.add(c.getAsString());
                 String requires = o.has("requires") && !o.get("requires").isJsonNull()
                         ? o.get("requires").getAsString() : null;
+                String honour = o.has("honour") && !o.get("honour").isJsonNull() ? o.get("honour").getAsString() : null;
                 out.add(new Treasury.CatalogEntry(o.get("key").getAsString(),
                         o.has("name") ? o.get("name").getAsString() : o.get("key").getAsString(),
                         o.has("description") ? o.get("description").getAsString() : "",
                         Math.max(0, o.get("cost").getAsLong()),
-                        o.has("repeatable") && o.get("repeatable").getAsBoolean(), requires, commands));
+                        o.has("repeatable") && o.get("repeatable").getAsBoolean(), requires, commands,
+                        (int) num(o, "maxBuys", 0), (int) num(o, "costGrowth", 1), (int) num(o, "perWeek", 0),
+                        honour, o.has("prize") && o.get("prize").getAsBoolean(),
+                        o.has("refundOnFail") && o.get("refundOnFail").getAsBoolean(),
+                        o.has("check") && !o.get("check").isJsonNull() ? o.get("check").getAsString() : null));
             }
             return out;
         } catch (Exception e) {
             CharterCurrencyMod.LOG.warn("renown_catalog.json could not be read; keeping the previous catalogue", e);
             return fallback;
         }
+    }
+
+    /** Writes the catalogue to {@code renown_catalog.json} in {@code directory}, as {@code /chartercurrency renown rewards} does. */
+    static void saveCatalog(Path directory, List<Treasury.CatalogEntry> entries) {
+        writeCatalog(directory.resolve("renown_catalog.json"), entries);
     }
 
     private static void writeCatalog(Path file, List<Treasury.CatalogEntry> entries) {
@@ -184,6 +231,13 @@ final class EarnConfigFile {
             JsonArray commands = new JsonArray();
             for (String c : e.commands()) commands.add(c);
             o.add("commands", commands);
+            if (e.maxBuys() > 0) o.addProperty("maxBuys", e.maxBuys());
+            if (e.costGrowth() > 1) o.addProperty("costGrowth", e.costGrowth());
+            if (e.perWeek() > 0) o.addProperty("perWeek", e.perWeek());
+            if (e.honour() != null) o.addProperty("honour", e.honour());
+            if (e.prize()) o.addProperty("prize", true);
+            if (e.refundOnFail()) o.addProperty("refundOnFail", true);
+            if (e.check() != null) o.addProperty("check", e.check());
             array.add(o);
         }
         JsonObject root = new JsonObject();

@@ -20,7 +20,8 @@
       "chartercurrency.DepositSaveGameTest",
       "chartercurrency.RenownEarnGameTest",
       "chartercurrency.StationSitesGameTest",
-      "chartercurrency.MintAskGameTest"
+      "chartercurrency.MintAskGameTest",
+      "chartercurrency.RenownRewardsGameTest"
     ]
   },
   "depends": {

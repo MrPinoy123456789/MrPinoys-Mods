@@ -1346,6 +1346,70 @@ public final class EconomyTest {
         shutdown(pool);
         check("40 racing buys against 1,000 Renown: exactly 10 succeed, never negative",
                 ok.get() == 10 && race.renown("k") == 0 && race.bought("k", "banner") == 10);
+
+        renownRewards();
+    }
+
+    /** The rewards the owner approved on 2026-11-11: growth, ceilings, a weekly limit, refunds, prizes, honours. */
+    private static void renownRewards() {
+        section("Renown rewards");
+        long monday = 4 + 7 * 2900;
+        Treasury t = new Treasury();
+        t.creditRenown("k", 100_000, "earn", "x", "");
+        Treasury.CatalogEntry land = new Treasury.CatalogEntry("more_land", "More Land", "", 1200, true, null,
+                List.of("charter admin land bonus \"%kingdom%\" 16"), 4, 2, 0, null, false, true);
+        long[] paid = new long[5];
+        for (int i = 0; i < 5; i++) paid[i] = t.buy("k", land, "lord", monday).price();
+        check("land doubles each time: 1,200, 2,400, 4,800, 9,600",
+                paid[0] == 1200 && paid[1] == 2400 && paid[2] == 4800 && paid[3] == 9600);
+        check("a fifth land purchase is refused and costs nothing",
+                t.buy("k", land, "lord", monday).status() == Treasury.BuyStatus.MAXED
+                        && t.renown("k") == 100_000 - 18_000 && t.bought("k", "more_land") == 4);
+
+        Treasury.CatalogEntry prize = new Treasury.CatalogEntry("tournament_prize", "Sponsor a Tournament", "", 500,
+                true, null, List.of(), 0, 1, 1, null, true, false);
+        Treasury.Purchase first = t.buy("k", prize, "lord", monday);
+        check("a tournament prize is bought with a prize line", first.status() == Treasury.BuyStatus.OK
+                && first.prizeId() == 1 && t.openPrizes().size() == 1);
+        check("a second tournament the same week is refused",
+                t.buy("k", prize, "lord", monday + 6).status() == Treasury.BuyStatus.WEEK_LIMIT
+                        && t.leftThisWeek("k", prize, monday + 6) == 0);
+        Treasury.Purchase next = t.buy("k", prize, "lord", monday + 7);
+        check("next Monday it can be bought again", next.status() == Treasury.BuyStatus.OK && next.prizeId() == 2);
+        check("marking a prize paid takes it off the list",
+                t.markPaid(1, "staff") != null && t.openPrizes().size() == 1 && t.openPrizes().get(0).prize().id == 2);
+        check("a prize marked twice stays paid by the first", t.markPaid(1, "other").prize().paidBy.equals("staff"));
+        check("an unknown prize is null", t.markPaid(99, "staff") == null);
+
+        Treasury.CatalogEntry immunity = new Treasury.CatalogEntry("war_immunity", "War Immunity", "", 2000, true,
+                null, List.of(), 0, 1, 0, null, false, true);
+        long before = t.renown("k");
+        Treasury.Purchase imm = t.buy("k", immunity, "lord", monday);
+        check("a refused purchase refunds in full and is not counted",
+                imm.status() == Treasury.BuyStatus.OK && t.refund("k", immunity, imm, "lord", monday)
+                        && t.renown("k") == before && t.bought("k", "war_immunity") == 0);
+        check("a refund cannot be taken twice", !t.refund("k", immunity, imm, "lord", monday) && t.renown("k") == before);
+        check("a refund never counts as earned", t.renownLifetime("k") == 100_000);
+        Treasury.Purchase week = t.buy("k", prize, "lord", monday + 14);
+        check("a refunded prize frees the week and drops its prize line",
+                t.refund("k", prize, week, "lord", monday + 14)
+                        && t.buy("k", prize, "lord", monday + 14).status() == Treasury.BuyStatus.OK
+                        && t.openPrizes().stream().noneMatch(r -> r.prize().id == week.prizeId()));
+
+        Treasury.CatalogEntry laurel = new Treasury.CatalogEntry("honour_laurel", "Laurel of the Builders", "", 1000,
+                false, null, List.of(), 0, 1, 0, "Laurel", false, false);
+        Treasury.CatalogEntry crown = new Treasury.CatalogEntry("honour_crown", "Crown of the Realm", "", 6000,
+                false, "tier_realm", List.of(), 0, 1, 0, "Crown", false, false);
+        check("the Crown needs a Realm", t.buy("k", crown, "lord", monday).status() == Treasury.BuyStatus.REQUIRES_MISSING);
+        t.buy("k", laurel, "lord", monday);
+        check("an honour shows once bought", t.honours("k", List.of(laurel, crown)).equals(List.of("Laurel")));
+        check("an honour is bought once", t.buy("k", laurel, "lord", monday).status() == Treasury.BuyStatus.ALREADY_BOUGHT);
+
+        check("the old seven field entry keeps one price and no limits",
+                new Treasury.CatalogEntry("a", "A", "", 300, true, null, List.of()).priceAfter(9) == 300);
+        check("a growing price saturates instead of overflowing",
+                new Treasury.CatalogEntry("a", "A", "", Long.MAX_VALUE / 2, true, null, List.of(), 0, 2, 0, null,
+                        false, false).priceAfter(5) == Long.MAX_VALUE);
     }
 
     private static void earnConcurrency() {
@@ -2008,6 +2072,8 @@ public final class EconomyTest {
                 String code = java.nio.file.Files.readString(file);
                 for (String statement : statements(code)) {
                     if (statement.contains("LOG.") || statement.contains("log.tx(") || statement.contains("log.admin(")) continue;
+                    // The owner's honour "Crown of the Realm" (2026-11-11) is a title, not the Iron Crown coin.
+                    if (statement.contains("honour(\"honour_crown\"")) continue;
                     for (String literal : literals(statement)) {
                         if (unit.matcher(literal).find()) found.add(name + ": \"" + literal + "\"");
                     }

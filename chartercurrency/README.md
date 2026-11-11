@@ -208,7 +208,32 @@ for a kingdom until they have been in it 7 days; Valor is unaffected. All of the
 `renown_catalog.json` ships the five charter tiers (Hamlet 300, Village 900, Town 2000,
 City 4000, Realm 8000, each needing the one before) with a broadcast command only; what
 a tier does belongs to Charter. Placeholders in commands: `%kingdom%`, `%kingdom_name%`,
-`%buyer%`. A command that fails is logged at ERROR and the purchase stands.
+`%buyer%`, `%step%` (this kingdom's buys of the entry counting the one being made, so a
+replayed grant is refused). A command that fails is logged at ERROR and the purchase stands.
+
+It also ships the kingdom rewards the owner approved on 2026-11-11:
+
+| Key | Renown | What |
+|---|---|---|
+| `honour_laurel` | 1,000 | Laurel by the kingdom on `/renown top` |
+| `honour_banner` | 2,500 | Banner |
+| `honour_crown` | 6,000 | Crown; needs `tier_realm` |
+| `tournament_prize` | 500 | Once a week. A prize line staff hand out |
+| `war_immunity` | 2,000 | 48 hours: `charter admin renown immunity check\|grant "%kingdom%" %buyer%` |
+| `more_land` | 1,200, doubling | +16 claims beside the keep: `charter admin renown land check\|grant "%kingdom%" %step% %buyer%`; 4 at most (1,200, 2,400, 4,800, 9,600) |
+
+Optional entry fields: `maxBuys` (a ceiling for a repeatable entry), `costGrowth` (the
+price times this for each earlier buy), `perWeek` (Monday to Sunday in the settings
+zone), `honour` (a word on `/renown top` and `/renown`), `prize` (writes a prize line)
+`refundOnFail` and `check`. A `check` command runs before the confirm button and again
+before the spend; it must change nothing, and a 0 (or a throw) refuses with nothing spent.
+With `refundOnFail`, the first command decides: when it returns 0 or throws, the Renown
+goes back, the buy is not counted and the Lord sees that command's failure text. The
+rules for immunity and land live in Charter for that reason.
+
+A live catalogue gets the rewards with `/chartercurrency renown rewards`, which adds the
+missing keys and keeps everything else. Staff list prizes with
+`/chartercurrency renown prizes` and close one with `/chartercurrency renown prize paid <id>`.
 
 ## Valor rewards
 
