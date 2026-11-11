@@ -73,6 +73,8 @@ public final class Knobs {
     public int campCapacityClaims = 4;
     public int campRangeHops = 2;
     public int claimsPerActiveMember = 6;
+    /** Claims a kingdom may buy with Renown in all (RenownLand). Owner's number (2026-11-11): 64, four buys of 16. */
+    public int renownLandMaxClaims = 64;
     public int keepGapChunks = 4;
     /** Chunks a keep's plot reaches from its core chunk each way: 1 is 3 by 3, 4 is 9 by 9. */
     public int keepRadiusChunks = 1;
@@ -448,6 +450,12 @@ public final class Knobs {
     public int warGoalsPerWar = 2;
     /** Hours of siege time between a declaration and the first moment capture may begin. */
     public int warGoalNoticeHours = 12;
+    /** Hours of war immunity a Renown purchase gives (WarImmunity). Owner's number (2026-11-11): 48. */
+    public int immunityHours = 48;
+    /** Days before a kingdom may buy war immunity again, counted from when the last one ended. Owner's number: 14. */
+    public int immunityCooldownDays = 14;
+    /** Hours after a war or beef war is declared on a kingdom in which it may not buy war immunity. Owner's number: 24. */
+    public int immunityRecentDeclareHours = 24;
     /** Hours of siege time a goal lasts from its declaration before it lapses. */
     public int warGoalHours = 48;
     /** Minutes the attackers must hold an outpost's chunk, with no defender anywhere in the outpost, to capture it. */

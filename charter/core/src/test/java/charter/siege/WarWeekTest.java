@@ -55,7 +55,7 @@ public final class WarWeekTest {
     }
 
     /** Ashfall (Kris, Gil, Cy) and Brinewatch (Zed, Ann, Den) with a marked field, the week on, both treasuries set. */
-    private static final class Beef {
+    static final class Beef {
         final SiegeTest.World w = SiegeTest.world();
         final List<String> paid = new java.util.ArrayList<>();
         final Set<PlayerId> standing = new java.util.LinkedHashSet<>();

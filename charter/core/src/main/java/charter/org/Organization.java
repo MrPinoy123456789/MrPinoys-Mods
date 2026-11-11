@@ -29,6 +29,16 @@ public final class Organization {
     /** Extra claims an operator granted to this faction on top of its member allowance (top level organizations only). */
     public int claimBonus;
 
+    /** Claims bought with Renown (RenownLand), 0 to {@code renownLandMaxClaims}; kept apart from {@link #claimBonus}. */
+    public int renownLandClaims;
+
+    /** War immunity bought with Renown (WarImmunity): wall times it started and ends (or ended early); 0 when never bought. */
+    public long immuneFrom;
+    public long immuneUntil;
+
+    /** Wall time a war or beef war was last declared on this kingdom; 0 when never. Holds off buying immunity. */
+    public long lastDeclaredOnAt;
+
     /**
      * An operator's own kingdom (for example the one that guards spawn): closed to new members, no claim cap, no keep upkeep, and its outposts
      * cannot be named in a war. Set with {@code /charter admin faction admin}; top level organizations only.

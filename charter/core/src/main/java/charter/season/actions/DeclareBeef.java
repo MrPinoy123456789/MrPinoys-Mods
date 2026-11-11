@@ -27,12 +27,14 @@ public record DeclareBeef(OrgId org, OrgId target, int slot) implements Action {
 
     @Override
     public Outcome check(ActionContext ctx) {
+        if (charter.siege.WarImmunity.active(ctx.state, target, ctx.now)) return Outcome.refuse(charter.siege.WarImmunity.TARGET_IMMUNE);
         Reason problem = Beefs.declareProblem(ctx.state, ctx.knobs, ctx.now, org, target, slot);
         return problem == null ? Outcome.OK : Outcome.refuse(problem);
     }
 
     @Override
     public List<HistoryEvent> apply(ActionContext ctx) {
+        charter.siege.WarImmunity.declared(ctx.state, ctx.now, org, target);
         return Beefs.declare(ctx.state, ctx.knobs, ctx.now, org, target, slot);
     }
 }

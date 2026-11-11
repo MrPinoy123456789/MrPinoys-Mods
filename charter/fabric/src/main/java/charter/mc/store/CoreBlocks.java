@@ -233,6 +233,10 @@ public final class CoreBlocks {
             o.addProperty("foundedAt", org.foundedAt);
             if (org.npc) o.addProperty("npc", true);
             if (org.claimBonus != 0) o.addProperty("claimBonus", org.claimBonus);
+            if (org.renownLandClaims != 0) o.addProperty("renownLandClaims", org.renownLandClaims);
+            if (org.immuneFrom != 0) o.addProperty("immuneFrom", org.immuneFrom);
+            if (org.immuneUntil != 0) o.addProperty("immuneUntil", org.immuneUntil);
+            if (org.lastDeclaredOnAt != 0) o.addProperty("lastDeclaredOnAt", org.lastDeclaredOnAt);
             if (org.adminKingdom) o.addProperty("adminKingdom", true);
             if (org.mixedRace) o.addProperty("mixedRace", true);
             if (org.raceOnly) o.addProperty("raceOnly", true);
@@ -276,6 +280,10 @@ public final class CoreBlocks {
             org.describe(str(o, "description"));
             org.npc = bool(o, "npc");
             org.claimBonus = (int) num(o, "claimBonus");
+            org.renownLandClaims = (int) num(o, "renownLandClaims");
+            org.immuneFrom = num(o, "immuneFrom");
+            org.immuneUntil = num(o, "immuneUntil");
+            org.lastDeclaredOnAt = num(o, "lastDeclaredOnAt");
             org.adminKingdom = bool(o, "adminKingdom");
             org.mixedRace = bool(o, "mixedRace");
             org.raceOnly = bool(o, "raceOnly");

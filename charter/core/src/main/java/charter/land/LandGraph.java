@@ -159,7 +159,7 @@ public final class LandGraph {
 
     public int landCap(OrgId faction, long wallNow) {
         if (state.org(faction).map(o -> o.adminKingdom).orElse(false)) return UNLIMITED;
-        int bonus = state.org(faction).map(o -> o.claimBonus).orElse(0);
+        int bonus = state.org(faction).map(o -> o.claimBonus + RenownLand.bonus(o, knobs)).orElse(0);
         return Math.max(0, knobs.claimsPerActiveMember * activeMembers(faction, wallNow) + bonus);
     }
 

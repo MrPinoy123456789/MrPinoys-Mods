@@ -1,0 +1,179 @@
+# Charter kingdom side: owner status
+
+Owner: the Charter kingdom-side session (kingdoms, land, keeps, ranks and titles, guest passes, Lord moderation and
+justice, capture and cells, combat logging, the portal safe zone, the newcomer shield, maps and Xaero, hints, the
+Charter book and the Admin Book). Warfare, outposts, the war week and the Guild belong to owner-warfare; bounties
+and coin to owner-economy; Foundry items, races and station blocks to owner-foundry.
+
+Rewritten 2026-11-11 for a fresh session. Only the master session deploys, edits live config on, or restarts
+d212ecae. Owner sessions build on their own branches and report branch, commit, tests, jar path, size, sha256, new
+knobs and en_us keys to the master.
+
+## Live now
+
+The Charter jar on d212ecae is **`feature/five-gates-charter-pads` b7b88993** (restart 2026-11-11 09:23:41 UTC, 17
+orgs, 1063 claims, only the old stale key warnings). **Build every new Charter branch on b7b88993.**
+
+Its line, oldest first, every piece live:
+
+| Commit | Branch | What |
+|---|---|---|
+| b5e387d3 | `feature/charter-kingdom-batch` | book gaps and the season countdown, Crown Mace and Bounty Board book buttons, code defaults off (devTools, playerFounding, keepClaims), executions up to 24 h (the Lord picks 5 min, 1 h, 6 h, 24 h), the three review gaps (split border chests, strangers' snowballs, lava cells), the Nether portal safe zone, the combat logging body |
+| 7345d4a7 | `feature/war-week` (warfare) | the war week and Saturday beef wars, off by default |
+| 054a4ec0 | `feature/charter-console-stations-on-war-week` | console commands for Foundry's station blocks: `charter admin terminal add/remove/kind <pos>`, `charter admin guild board add/remove <pos>`, `charter bounty open <player>`; Guild boards open on any block |
+| 25c96200 | `feature/charter-capture` | capture, cells outside keeps, fugitives (off: `captureEnabled` false) |
+| b7b88993 | `feature/five-gates-charter-pads` (dungeons) | Five Gates gate and watch pads and the Chronicle line |
+
+Live charter.json values set by the master for this line: netherPortalSafeRadius 8, combatTagSeconds 15,
+combatBodySeconds 30, executionRespawnDelayMaxMinutes 1440, devTools false, playerFounding false, keepClaims false.
+Capture and the war week are off.
+
+**Master is behind live.** Local master is still ec50af5e. Moving master is the master session's call.
+
+## Capture (live, off)
+
+Design and the "As built" notes: `charter/docs/2026-11-10-capture-and-cells.md` (in the live tree). Owner picked every
+recommendation on 2026-11-11 and approved the build as is.
+
+- A kill that could end in one of the killer's kingdom's cells **downs** the victim for `downSeconds` (30): sat on an
+  invisible armour stand seat at half a heart. Time running out is a normal death credited to the downer.
+- **Hit** finishes, **sneak and hit** captures. Hits in the first second after a down are ignored.
+- Who: war enemies only in a war fight (both on the war hour field, or opposite fighters in a beef in its fight), a
+  fugitive anywhere by an officer with the arrest power, and **own citizens by a sneaking hit from an officer with
+  the arrest power, at once, with no down** (friendly fire stops the fight; owner approved).
+- Carried: adventure mode, no attacks, food only; pulled past 5 blocks, put beside the captor past 16 or across a
+  portal (portals take the prisoner along; owner approved); teleports, warps, pearls and chorus off for both; 10
+  minutes to reach a cell or free.
+- Two seconds inside one of the kingdom's cells with room (`cellCapacity` 2) confines them for 60 minutes through
+  `DeliverCapture` (system run, caps, cooldown and week still apply). The delivery is the kill for bounties and
+  Guild contracts if the prisoner was not idle when taken; a war hour capture scores at once and never again.
+- Cells may be marked on open ground within `cellRangeBlocks` (512) of the kingdom's keep (`CellBook.Cell.outside`).
+  Out through a broken wall or an opened door is an escape; out of a whole cell is put back. A confined prisoner
+  can use no block anywhere, so any door works and an outsider opening it is a rescue (owner approved).
+- Logging out downed is the death; carried is the cell (or the death with no free cell); a captor who dies or
+  leaves frees the prisoner. A restart frees anyone carried; the adventure tag (`charter.captive`) is cleared on
+  the next look.
+- Fugitives: Justice > Fugitives in the book, or `/charter justice fugitive|unfugitive <player>`; mercenaries only,
+  one per kingdom, `fugitiveDays` 3. **Mercenaries carry no bounties** (owner rule 2026-11-09), so a fugitive
+  capture pays Guild contracts only.
+- Beef wars (warfare's review): a downed fighter is out at once; downed and carried players are never walked off
+  the field; a captor who walks off the field is out of the fight (owner approved).
+- Staff can ask why a kill stayed a kill: `Capture.whyNot(attacker, victim)` (tests use it).
+
+Knobs, all at their proposed live values already: `captureEnabled` false (turn on when the owner says),
+`downSeconds` 30, `captureLeashBlocks` 5, `captureSnapBlocks` 16, `captureCarryMinutes` 10,
+`captureSentenceMinutes` 60, `cellCapacity` 2, `cellRangeBlocks` 512, `fugitiveDays` 3.
+
+## Built, not shipped
+
+### Renown hooks (`feature/charter-renown-hooks`, off `feature/admin-beef-war` 29fc6a57)
+
+Owner approved both Renown catalogue items on 2026-11-11 ("Approve as is"). Owner-economy sells them on
+`feature/renown-catalogue`: it spends the Renown, runs the command as the console, and on a 0 (or a throw) refunds
+in full and shows the Lord the `sendFailure` line word for word. So every rule lives here and every refusal line is
+short and player facing. Contract agreed with owner-economy 2026-11-11:
+
+    charter admin immunity grant "<kingdom>" [hours]   Currency sends 48; default immunityHours
+    charter admin immunity check "<kingdom>"           1 or 0, changes nothing
+    charter admin immunity status "<kingdom>"          staff: time left or cooldown left
+    charter admin land bonus "<kingdom>" <claims>      Currency sends 16
+
+`<kingdom>` is the org id (`org:<uuid>`, so quoted) or the quoted name. 1 on success; 0 with `sendFailure` and
+nothing changed on every refusal.
+
+- **War immunity** (`charter.siege.WarImmunity`): 48 h, cooldown 14 days from its end (`immunityCooldownDays`), not
+  while in a war goal or an open beef, not within 24 h of being declared on (`immunityRecentDeclareHours`, stamped
+  as `lastDeclaredOnAt` by DeclareWar and DeclareBeef). While it runs, DeclareWar and DeclareBeef on the kingdom
+  are refused (`war_target_immune`). Declaring a war or beef yourself ends it at once; the cooldown counts from then.
+  Staff beef wars ignore it. Admin, raider and race-only orgs cannot buy it. Saved on the org (`immuneFrom`,
+  `immuneUntil`, `lastDeclaredOnAt`). One check line and one apply line went into DeclareBeef; `Beefs.java` and
+  the staff beef war are untouched.
+- **More land** (`charter.land.RenownLand`): bought claims (`renownLandClaims`, saved) add to the member cap, at
+  most `renownLandMaxClaims` (64) in all, apart from `claimBonus`. A claim is one outlying chunk. **Open:** on live
+  knobs (keepClaims false, one 4-claim outpost an org) the member cap never binds, so this buys nothing visible.
+  Owner asked through the master (2026-11-11): A land beside the keep (recommended), B a bigger outpost, or C a
+  keep ring a step. Economy was told to hold the land listing until then.
+- Tests: `WarImmunityTest` (core), `RenownHookGameTest` (gametest, registered).
+- Known limit: with the war week off, a declared (not staff) beef waits and counts as a war, so neither side can
+  buy immunity until the week comes back or staff end it.
+
+### Docs only
+
+| Branch | Tip | What |
+|---|---|---|
+| `feature/charter-docs-merge` | 7cd34515 | the adversarial review, the book audit and layout decisions, the 2026-11-09 owner decisions, an older copy of this file |
+| `feature/charter-portal-safe-zone` | 8ff846b6 | the portal safe zone design doc |
+| `feature/charter-combat-log-body` | 7879f554 | the combat logging design doc |
+
+These were never merged into the live line or master. The master merges docs when it moves master.
+
+## Live checks owed
+
+After the restart of 2026-11-11 (on now, can be checked any time):
+
+- the combat body draws the player's skin on Java and on Bedrock (Geyser may not draw a mannequin; the fallback is an
+  armour stand)
+- a real tagged logout leaves a body; an op `/kick` leaves none
+- the portal zone's action bar shows on arriving in the Nether
+- the 6 h and 24 h execution waits show on the sentence page
+- console stations: Foundry's swap leaves keep terminals alone (`terminal kind` 2)
+
+When the owner turns `captureEnabled` on:
+
+- the downed seat sits right on Java and Bedrock
+- the rope particles show on Bedrock
+- sneak and hit works from Bedrock touch and controller
+- a war hour field is close enough to a kingdom's cells to walk a prisoner there in 10 minutes
+- an outside cell marked from the book (Justice > Cells) on open ground near a keep
+
+Older, still owed: newcomer shield (a real Q drop or chest store ends it, the ribbon after a real death and a totem,
+Bedrock look); book gaps money, Renown, admin coin and shop pages, the Discord page with the bot on, the Shop Editor
+button, every page on a real Bedrock client.
+
+## Waiting on the owner
+
+- **Marriage and family names:** owner said not now (2026-11-09).
+- **Revive** (the other half of the capture idea): owner wants capture tried first; nothing built.
+- **More land:** what a step grows (see Renown hooks).
+- **A Charter combat passive for the Shel'dorian:** none planned; Foundry keys the race on `race:shel_dorian` and
+  staff run `/charter admin faction createrace "Shel'dorian"` once after the restart that loads Foundry's content.
+
+## Known limits
+
+- A killed combat body's death lands at the logger's next login; battle, Chronicle and Crown Mace kills see the
+  killer only if they are online then. The bounty is paid at once by id.
+- Capture state (downs and carries) is memory only; a restart frees everyone carried.
+- Bedrock back looks are not generated by `gen_bedrock_looks.py` (the Shel'dorian wings, the Goblin sack).
+
+## Gotchas for a fresh session
+
+- **Build:** on A: with `TEMP=TMP=A:\winTemp\build-tmp` and `-Djava.io.tmpdir=A:/winTemp/build-tmp`, `--no-daemon`,
+  `-PgametestHeap=3000m`, wait for about 4,800 MB free commit, and take the shared lock
+  `A:/winTemp/build-tmp/gradle.lock` with `mkdir` and a `trap` that removes it on every exit. A stopped background
+  task skips its rmdir, so never stop a waiter that holds the lock. A full build is about 9 minutes.
+- **New gametest classes** must be listed in `charter/fabric/src/gametest/resources/fabric.mod.json`.
+- **New history events** need a golden line in `core/src/test/java/charter/chronicle/ChronicleStoryTest.java` and a
+  template in `DefaultTemplates`; **new actions** need a `motion.<store name>` line in en_us and a
+  `ContractTypes` (or matching) registration, or the core and fabric tests fail.
+- **Mock players in gametests:** call `connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket())` before
+  hurting one; read the mode with `gameMode.getGameModeForPlayer()`, not `gameMode()`; a second hit straight after a
+  first is swallowed by the hurt cooldown, so use a fresh player. Tests share knobs and run in parallel: scope a
+  rule to the test's players (as `Capture.scope`) instead of flipping a global knob.
+- **ALLOW_DEATH handlers short circuit.** BookMod, NewcomerShield and the lifts take items on death, so a rule that
+  cancels a death must run in an earlier phase (Capture uses `charter:capture`).
+- **Friendly fire:** members of one kingdom cannot hurt each other (`kingdomFriendlyFire` false).
+- **Race nodes** are the race's name lower case with anything but a letter or digit an underscore
+  (`RaceNodes.slug`); there is no display alias.
+- **Text:** en_us keys load from the jar, so a new key needs no live edit. Insert keys textually; rewriting the file
+  through a JSON library drops its blank line groups.
+- **Commits:** `git -c user.name=MrPinoy123456789 -c user.email=MrPinoy123456789@users.noreply.github.com`, ending
+  with the Co-Authored-By line. No em dashes or double hyphens anywhere; coin in Gold Sovereigns.
+- **Discord reading:** `node tools/discord/kof.mjs channels` crashes on a numeric channel type; `read all --since
+  <time>` works.
+
+## Order of work
+
+1. Run the live checks above that do not need capture on, when the master or owner asks.
+2. When the owner turns capture on, run the capture checks.
+3. Renown hooks: finish More land once the owner picks A, B or C, run the full build, report to the master. Build
+   on `feature/admin-beef-war` 29fc6a57 (the staged Charter), never on master.

@@ -65,6 +65,7 @@ public record DeclareWar(OrgId org, CoreId outpost, CoreId from) implements Acti
         if (defender.equals(org)) return Outcome.refuse(OWN_OUTPOST);
         if (ctx.state.org(defender).map(o -> o.npc).orElse(false)) return Outcome.refuse(RAIDERS);
         if (ctx.state.org(defender).map(o -> o.adminKingdom).orElse(false)) return Outcome.refuse(ADMIN_KINGDOM);
+        if (charter.siege.WarImmunity.active(ctx.state, defender, ctx.now)) return Outcome.refuse(charter.siege.WarImmunity.TARGET_IMMUNE);
         if (!target.activeCamp()) return Outcome.refuse(NOT_RAISED);
         boolean mine = ctx.state.cores().stream().anyMatch(c -> !c.isKeep() && c.activeCamp() && ctx.state.root(c.owner).equals(org));
         if (!mine) return Outcome.refuse(NO_OUTPOST_OF_YOURS);
@@ -128,6 +129,7 @@ public record DeclareWar(OrgId org, CoreId outpost, CoreId from) implements Acti
             goal.expiresAt = Long.MAX_VALUE / 4;
         }
         ctx.state.wars.goals.add(goal);
+        charter.siege.WarImmunity.declared(ctx.state, ctx.now, org, defender);
         return List.of(new SiegeEvents.WarDeclared(ctx.now, now, goal.id, org, defender, outpost, goal.opensAt));
     }
 }
