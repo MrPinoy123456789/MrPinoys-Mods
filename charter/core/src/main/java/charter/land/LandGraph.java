@@ -122,7 +122,20 @@ public final class LandGraph {
 
     public int capacity(Core core) {
         if (state.org(state.root(core.owner)).map(o -> o.adminKingdom).orElse(false)) return UNLIMITED;
-        return core.isKeep() ? knobs.keepCapacityClaims : knobs.campCapacityClaims;
+        if (!core.isKeep()) return knobs.campCapacityClaims;
+        // Land bought with Renown sits beside the keep, so the keep can hold that much more.
+        int bought = state.org(state.root(core.owner)).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
+        return knobs.keepCapacityClaims + bought;
+    }
+
+    /** Claims of this faction beside a keep: outlying land assigned to one of its keeps. */
+    public int keepSideClaims(OrgId faction) {
+        int n = 0;
+        for (Claim claim : state.claims()) {
+            if (claim.fixed() || claim.core() == null || !faction(claim.owner).equals(faction)) continue;
+            if (state.core(claim.core()).map(Core::isKeep).orElse(false)) n++;
+        }
+        return n;
     }
 
     public int range(Core core) {
@@ -327,7 +340,11 @@ public final class LandGraph {
             return Optional.of(plan.reachable.contains(chunk) ? LandReasons.CORE_FULL : LandReasons.OUT_OF_RANGE);
         }
         if (!knobs.keepClaims && state.core(plan.assigned.get(chunk)).map(Core::isKeep).orElse(false)) {
-            return Optional.of(LandReasons.KEEP_PLOT_ONLY);
+            // With keep claims off, only land bought with Renown may sit beside the keep (owner, 2026-11-11).
+            int bought = state.org(faction(owner)).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
+            if (keepSideClaims(faction(owner)) + 1 > bought) {
+                return Optional.of(bought > 0 ? LandReasons.KEEP_SIDE_FULL : LandReasons.KEEP_PLOT_ONLY);
+            }
         }
         for (ChunkKey orphan : plan.orphans) {
             boolean alreadyContested = state.claimAt(orphan).map(Claim::contested).orElse(false);

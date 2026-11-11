@@ -49,6 +49,7 @@ public final class LandTest {
         bigPlotKeep();
         opsSetKingdoms();
         outpostOnlyClaims();
+        boughtLandSitsBesideTheKeep();
         placementRefusals();
         rangeCapacityAndMemberCap();
         hopAssignmentOlderCoreWinsTies();
@@ -173,6 +174,51 @@ public final class LandTest {
                 at(w, 21, 0).core() != null && w.f.state.core(at(w, 21, 0).core()).map(c -> !c.isKeep()).orElse(false));
         w.f.knobs.keepClaims = true;
         check("outposts only: with the setting off a claim beside the keep works again", claim(w, 2, 0).done());
+    }
+
+    /**
+     * Land bought with Renown (owner's pick A, 2026-11-11): with keep claims off, a kingdom may claim as many chunks
+     * beside its keep plot as it bought, and no more. The live knobs: keep claims off, the member cap well clear.
+     */
+    static void boughtLandSitsBesideTheKeep() {
+        World w = world();
+        w.f.knobs.keepClaims = false;
+        w.f.knobs.claimsPerActiveMember = 100;
+        check("bought land: the keep is placed", keep(w, 0, 0).done());
+        eq("bought land: none bought, none beside the keep", "keep_plot_only", claim(w, 2, 0).reasonKey());
+        RenownLand.grant(w.f.state, w.ashfall, 16);
+        // The ring of sixteen around the 3 by 3 plot: edges first, so every chunk touches land already held.
+        List<int[]> ring = new java.util.ArrayList<>();
+        for (int i = -1; i <= 1; i++) {
+            ring.add(new int[]{2, i});
+            ring.add(new int[]{-2, i});
+            ring.add(new int[]{i, 2});
+            ring.add(new int[]{i, -2});
+        }
+        ring.add(new int[]{2, 2});
+        ring.add(new int[]{2, -2});
+        ring.add(new int[]{-2, 2});
+        ring.add(new int[]{-2, -2});
+        for (int[] c : ring) {
+            Outcome done = claim(w, c[0], c[1]);
+            check("bought land: " + c[0] + "," + c[1] + " beside the keep: " + done, done.done());
+        }
+        eq("bought land: sixteen beside the keep", 16, new LandGraph(w.f.state, w.f.knobs).keepSideClaims(w.ashfall));
+        eq("bought land: the seventeenth is refused", "keep_side_full", claim(w, 3, 0).reasonKey());
+        RenownLand.grant(w.f.state, w.ashfall, 16);
+        check("bought land: a second buy opens sixteen more", claim(w, 3, 0).done());
+        eq("bought land: the claims stay the keep's after a reconcile", 17,
+                new LandGraph(w.f.state, w.f.knobs).keepSideClaims(w.ashfall));
+
+        World live = world();
+        live.f.knobs.keepClaims = false;
+        live.f.knobs.claimsPerActiveMember = 100;
+        live.f.knobs.keepRadiusChunks = 6;
+        live.f.knobs.keepRangeHops = 8;
+        check("bought land, live sizes: a 13 by 13 keep", keep(live, 0, 0).done());
+        RenownLand.grant(live.f.state, live.ashfall, 16);
+        check("bought land, live sizes: a chunk beside the plot " + claim(live, 7, 0), at(live, 7, 0) != null);
+        check("bought land, live sizes: and one more out", claim(live, 8, 0).done());
     }
 
     static void opsSetKingdoms() {

@@ -89,11 +89,14 @@ nothing changed on every refusal.
   `immuneUntil`, `lastDeclaredOnAt`). One check line and one apply line went into DeclareBeef; `Beefs.java` and
   the staff beef war are untouched.
 - **More land** (`charter.land.RenownLand`): bought claims (`renownLandClaims`, saved) add to the member cap, at
-  most `renownLandMaxClaims` (64) in all, apart from `claimBonus`. A claim is one outlying chunk. **Open:** on live
-  knobs (keepClaims false, one 4-claim outpost an org) the member cap never binds, so this buys nothing visible.
-  Owner asked through the master (2026-11-11): A land beside the keep (recommended), B a bigger outpost, or C a
-  keep ring a step. Economy was told to hold the land listing until then.
-- Tests: `WarImmunityTest` (core), `RenownHookGameTest` (gametest, registered).
+  most `renownLandMaxClaims` (64) in all, apart from `claimBonus`. A claim is one outlying chunk. Owner's pick (A,
+  2026-11-11): with keepClaims off, a kingdom may claim as many chunks beside its keep plot as it bought
+  (`LandGraph.keepSideClaims`), inside `keepRangeHops`; the keep's capacity grows by the same. Past that the refusal
+  is `keep_side_full` ("You've used all the land you bought beside your keep. Buy more with Renown."). Needs
+  `keepRangeHops` above `keepRadiusChunks` live, or no chunk beside the plot is in range. Any outlying land already
+  held beside a keep from before keepClaims went off counts against the bought allowance.
+- Tests: `WarImmunityTest` and `LandTest.boughtLandSitsBesideTheKeep` (core, including the live 13x13 keep with range
+  8), `RenownHookGameTest` (gametest, registered).
 - Known limit: with the war week off, a declared (not staff) beef waits and counts as a war, so neither side can
   buy immunity until the week comes back or staff end it.
 
@@ -134,7 +137,6 @@ button, every page on a real Bedrock client.
 
 - **Marriage and family names:** owner said not now (2026-11-09).
 - **Revive** (the other half of the capture idea): owner wants capture tried first; nothing built.
-- **More land:** what a step grows (see Renown hooks).
 - **A Charter combat passive for the Shel'dorian:** none planned; Foundry keys the race on `race:shel_dorian` and
   staff run `/charter admin faction createrace "Shel'dorian"` once after the restart that loads Foundry's content.
 
@@ -175,5 +177,6 @@ button, every page on a real Bedrock client.
 
 1. Run the live checks above that do not need capture on, when the master or owner asks.
 2. When the owner turns capture on, run the capture checks.
-3. Renown hooks: finish More land once the owner picks A, B or C, run the full build, report to the master. Build
+3. Renown hooks: run the full build, report to the master. Economy must add check before charge and a refund on a
+   0 before the listings go on sale. Build
    on `feature/admin-beef-war` 29fc6a57 (the staged Charter), never on master.

@@ -11,7 +11,8 @@ import charter.state.CharterState;
  * cap, at most {@code renownLandMaxClaims} in all. A claim is one chunk of outlying land, the same unit the member
  * cap counts ({@link LandGraph#landCap}); keep and outpost chunks never count. Bought claims stack on top of the
  * member allowance and any staff bonus, and are kept apart from the staff bonus so staff setting {@code claimBonus}
- * never wipes a purchase.
+ * never wipes a purchase. Owner's pick (A, 2026-11-11): bought claims may sit beside the keep plot even with
+ * {@code keepClaims} off, as many as were bought, inside {@code keepRangeHops}; the keep's capacity grows by the same.
  *
  * <p>Charter only grants it. Charter Currency sells it (16 a buy) and runs
  * {@code charter admin land bonus "<kingdom>" <claims>}.
