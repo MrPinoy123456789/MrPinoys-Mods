@@ -17,7 +17,18 @@ import java.util.Map;
  * <p>Every number is mild by default: a speed bonus is a share of the player's base speed (0.15 is three quarters of Speed
  * I, which is 0.2), the same kind of number the Speed effect itself adds.
  */
-public record RaceTraits(Map<String, Trait> races) {
+public record RaceTraits(Map<String, Trait> races, double reachStrength) {
+    /**
+     * How much of a race's size its attack reach follows (owner, 2026-11-11: "go halfway, not full nerf"): reach is
+     * {@code 3 x (1 - strength x (1 - scale))}, so at 0.5 a 0.7 race hits from 2.55 blocks; 0 turns it off, 1 is the
+     * full scale. {@code "reachScaleStrength"} at the top of race_traits.json; block reach never changes.
+     */
+    public static final double DEFAULT_REACH_STRENGTH = 0.5;
+
+    public RaceTraits(Map<String, Trait> races) {
+        this(races, DEFAULT_REACH_STRENGTH);
+    }
+
 
     /** How big the small folk stand: half a player. */
     public static final double SMALL = 0.5;
@@ -226,8 +237,22 @@ public record RaceTraits(Map<String, Trait> races) {
             return new Parsed(defaults, List.of("race_traits.json: not valid JSON (" + ex.getMessage() + ")"));
         }
         Map<String, Trait> races = new LinkedHashMap<>(defaults.races());
+        double reach = DEFAULT_REACH_STRENGTH;
         for (var en : root.entrySet()) {
             if (en.getKey().startsWith("_")) continue;  // a comment
+            if (en.getKey().equals("reachScaleStrength")) {
+                try {
+                    reach = en.getValue().getAsDouble();
+                } catch (RuntimeException ex) {
+                    problems.add("race_traits.json: reachScaleStrength must be a number from 0 to 1");
+                    continue;
+                }
+                if (reach < 0 || reach > 1) {
+                    problems.add("race_traits.json: reachScaleStrength must be from 0 to 1");
+                    reach = Math.max(0, Math.min(1, reach));
+                }
+                continue;
+            }
             String where = "race_traits.json: " + en.getKey();
             if (!en.getValue().isJsonObject()) {
                 problems.add(where + " must be an object");
@@ -239,7 +264,7 @@ public record RaceTraits(Map<String, Trait> races) {
                 problems.add(where + " has a value of the wrong type (" + ex.getMessage() + ")");
             }
         }
-        return new Parsed(new RaceTraits(Map.copyOf(races)), List.copyOf(problems));
+        return new Parsed(new RaceTraits(Map.copyOf(races), reach), List.copyOf(problems));
     }
 
     private static Trait trait(JsonObject o, String where, List<String> problems) {

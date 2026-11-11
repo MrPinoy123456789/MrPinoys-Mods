@@ -48,6 +48,7 @@ public final class RaceTraitsRuntime {
     private static final String FILE = "race_traits.json";
     private static final Identifier STRIDE = Identifier.fromNamespaceAndPath("foundry", "race_stride");
     private static final Identifier SCALE = Identifier.fromNamespaceAndPath("foundry", "race_scale");
+    private static final Identifier REACH = Identifier.fromNamespaceAndPath("foundry", "race_reach");
     private static final Identifier MOUNT_SPEED = Identifier.fromNamespaceAndPath("foundry", "race_mount_speed");
     private static final Identifier MOUNT_JUMP = Identifier.fromNamespaceAndPath("foundry", "race_mount_jump");
     private static RaceTraits traits = RaceTraits.defaults();
@@ -189,15 +190,30 @@ public final class RaceTraitsRuntime {
 
     /** Puts on or takes off this player's race size; public so a test can drive it. */
     public static void scale(ServerPlayer player, RaceTraits.Trait trait) {
-        AttributeInstance size = player.getAttribute(Attributes.SCALE);
-        if (size == null) return;
         double change = trait == null ? 0 : trait.scale() - 1;
-        var have = size.getModifier(SCALE);
+        apply(player.getAttribute(Attributes.SCALE), SCALE, change);
+        // attack reach follows size by reachScaleStrength (0.5: a 0.7 race hits from 2.55); block reach stays
+        apply(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), REACH, change * traits.reachStrength());
+    }
+
+    private static void apply(AttributeInstance attribute, Identifier id, double change) {
+        if (attribute == null) return;
+        var have = attribute.getModifier(id);
         if (change == 0) {
-            if (have != null) size.removeModifier(SCALE);
+            if (have != null) attribute.removeModifier(id);
         } else if (have == null || have.amount() != change) {
-            size.addOrUpdateTransientModifier(new AttributeModifier(SCALE, change, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+            attribute.addOrUpdateTransientModifier(new AttributeModifier(id, change, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         }
+    }
+
+    /** For a test: sets how much attack reach follows size, as the file's reachScaleStrength would. */
+    public static void reachStrengthForTest(double strength) {
+        traits = new RaceTraits(traits.races(), strength);
+    }
+
+    /** The reach strength in force. */
+    public static double reachStrength() {
+        return traits.reachStrength();
     }
 
     /** Whether the player stands where this ground applies. */

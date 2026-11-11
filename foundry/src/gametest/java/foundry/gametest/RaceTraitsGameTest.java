@@ -272,4 +272,37 @@ public class RaceTraitsGameTest {
         helper.assertTrue(after == 10, "The discount stayed on the wandering trader after trading: " + after);
         helper.succeed();
     }
+
+    /**
+     * Small races reach less, at half strength (owner, 2026-11-11, "go halfway, not full nerf"): attack reach is
+     * 3 x (1 - strength x (1 - scale)). A 0.7 race hits from 2.55 at 0.5, from 3 at 0 (off) and 2.1 at 1 (full);
+     * block reach never changes, and a full size player is back to 3.
+     */
+    @GameTest(maxTicks = 20)
+    public void smallRacesReachLessToHitAtHalfStrength(GameTestHelper helper) {
+        var attack = net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE;
+        var block = net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE;
+        ServerPlayer small = player(helper, 2.5, 2, 2.5);
+        double blocks = small.getAttributeValue(block);
+        var trait = new RaceTraits.Trait(null, null, 0, 0, null, 0, null, null, null, null, false, 0.7);
+        double before = foundry.mc.RaceTraitsRuntime.reachStrength();
+        try {
+            for (double[] c : new double[][] {{0.5, 2.55}, {0, 3.0}, {1, 2.1}}) {
+                foundry.mc.RaceTraitsRuntime.reachStrengthForTest(c[0]);
+                foundry.mc.RaceTraitsRuntime.scale(small, trait);
+                double reach = small.getAttributeValue(attack);
+                helper.assertTrue(Math.abs(reach - c[1]) < 1e-6, "at strength " + c[0] + " a 0.7 race should hit from " + c[1] + ", hits from " + reach);
+                helper.assertTrue(small.getAttributeValue(block) == blocks, "block reach changed with size");
+            }
+            foundry.mc.RaceTraitsRuntime.reachStrengthForTest(0.5);
+            var shel = new RaceTraits.Trait(null, null, 0, 0, null, 0, null, null, null, null, false, 0.85);
+            foundry.mc.RaceTraitsRuntime.scale(small, shel);
+            helper.assertTrue(Math.abs(small.getAttributeValue(attack) - 2.775) < 1e-6, "a 0.85 race should hit from 2.775");
+            foundry.mc.RaceTraitsRuntime.scale(small, null);
+            helper.assertTrue(small.getAttributeValue(attack) == 3, "a full size player should hit from 3 again");
+        } finally {
+            foundry.mc.RaceTraitsRuntime.reachStrengthForTest(before);
+        }
+        helper.succeed();
+    }
 }
