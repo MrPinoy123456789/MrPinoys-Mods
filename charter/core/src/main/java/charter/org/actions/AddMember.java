@@ -22,7 +22,7 @@ import java.util.Optional;
 public record AddMember(OrgId org, PlayerId player) implements Action {
 
     static final Reason NOT_A_KINGDOM = new Reason("not_a_kingdom", "Members are added to a kingdom, not to a sub-faction.");
-    static final Reason ELSEWHERE = new Reason("member_elsewhere", "That player belongs to another kingdom. They must leave it first.");
+    static final Reason ELSEWHERE = new Reason("member_elsewhere", "That player belongs to another kingdom. Remove them from it first: /charter admin faction remove.");
 
     @Override
     public OrgId actingFor() {

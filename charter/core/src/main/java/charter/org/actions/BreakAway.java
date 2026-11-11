@@ -38,6 +38,8 @@ public record BreakAway(PlayerId player) implements Action {
         if (!ctx.admin() && !player.equals(ctx.player())) return Outcome.refuse(OrgReasons.NOT_YOU);
         OrgId org = ctx.state.membership(player).map(m -> m.org()).orElse(null);
         if (org == null) return Outcome.refuse(OrgReasons.NOT_A_MEMBER);
+        // Breaking away is leaving with others; with members kept in, only staff start one.
+        if (!ctx.knobs.membersCanLeave && !ctx.admin()) return Outcome.refuse(charter.org.Release.LEAVE_LORDS_ONLY);
         Organization o = ctx.state.org(org).orElseThrow();
         if (o.parent() != null) return Outcome.refuse(OrgReasons.NOT_A_SUBFACTION.with("A sub-faction leaves as a whole, by a vote of its members."));
         if (!ctx.state.children(org).isEmpty()) return Outcome.refuse(OrgReasons.HAS_SUBFACTIONS);

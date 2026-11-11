@@ -31,6 +31,8 @@ public record Leave(PlayerId player) implements Action {
     public Outcome check(ActionContext ctx) {
         if (!ctx.admin() && !player.equals(ctx.player())) return Outcome.refuse(OrgReasons.NOT_YOU);
         if (ctx.state.membership(player).isEmpty()) return Outcome.refuse(OrgReasons.NOT_A_MEMBER);
+        var lordsOnly = charter.org.Release.leaveProblem(ctx, player);
+        if (lordsOnly != null) return Outcome.refuse(lordsOnly);
         return Outcome.OK;
     }
 

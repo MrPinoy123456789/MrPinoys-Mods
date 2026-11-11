@@ -55,6 +55,9 @@ public final class Fixture {
         k.playerFounding = true;
         k.devTools = true;
         k.keepClaims = true;
+        // Written before leaving and expelling became Lords only (2026-11-11); ReleaseTest covers the shipped values.
+        k.membersCanLeave = true;
+        k.expelLordsOnly = false;
         k.keepPriceMarks = 64;
         k.outpostDepositMarks = 8;
         k.outpostDepositStepMarks = 4;

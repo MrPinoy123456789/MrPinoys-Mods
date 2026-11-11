@@ -58,7 +58,29 @@ public final class LordCommands {
                                         Commands.argument("reason", StringArgumentType.greedyString()).executes(LordCommands::suspend)))))
                         .then(Commands.literal("unsuspend").then(target().executes(LordCommands::unsuspend)))
                         .then(Commands.literal("kick").then(target().then(
-                                Commands.argument("reason", StringArgumentType.greedyString()).executes(LordCommands::kick)))))));
+                                Commands.argument("reason", StringArgumentType.greedyString()).executes(LordCommands::kick))))
+                        .then(Commands.literal("expel").then(target().executes(LordCommands::expel))))));
+    }
+
+    /**
+     * /charter lord expel &lt;player&gt;: release a citizen from the kingdom (owner, 2026-11-11: only Lords and staff do
+     * this). On a council of Lords it becomes a proposal to the seats, as the book does.
+     */
+    private static int expel(CommandContext<CommandSourceStack> ctx) {
+        Optional<Setup> setup = setup(ctx);
+        if (setup.isEmpty()) return 0;
+        CharterRuntime rt = rt();
+        var who = Resolve.player(ctx, rt);
+        if (who.isEmpty()) return fail(ctx, Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player")));
+        PlayerId target = who.get().id();
+        var membership = rt.state.membership(target).filter(m -> rt.state.root(m.org()).equals(setup.get().kingdom()));
+        if (membership.isEmpty()) return fail(ctx, Chat.reason(LordRules.NOT_YOUR_CITIZEN));
+        var ran = charter.mc.ActAs.runDetailed(rt.state, rt.engine, rt.describe, id(setup.get().lord()),
+                new charter.org.actions.Expel(membership.get().org(), target));
+        if (ran.line() != null && !ran.proposed()) return fail(ctx, ran.line());
+        String line = ran.proposed() ? ran.line() : Text.get("lord.expelled", "name", who.get().name(), "kingdom", setup.get().kingdomName());
+        ctx.getSource().sendSuccess(() -> Chat.good(line), false);
+        return 1;
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> target() {
@@ -109,7 +131,7 @@ public final class LordCommands {
         CharterRuntime rt = rt();
         long now = rt.clock.now();
         say(ctx, Chat.header(Text.get("lord.help.header", "org", s.get().kingdomName)));
-        for (String key : new String[] {"mute", "unmute", "suspend", "unsuspend", "kick"}) say(ctx, Chat.line(Text.get("lord.help." + key)));
+        for (String key : new String[] {"mute", "unmute", "suspend", "unsuspend", "kick", "expel"}) say(ctx, Chat.line(Text.get("lord.help." + key)));
         say(ctx, Chat.line(Text.get("lord.help.limits", "mute", Chat.duration(LordRules.muteCap(rt.knobs)),
                 "suspend", Chat.duration(LordRules.suspendCap(rt.knobs)))));
         int held = 0;

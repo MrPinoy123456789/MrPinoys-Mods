@@ -52,6 +52,8 @@ public record Expel(OrgId org, PlayerId player) implements Action {
     @Override
     public Outcome check(ActionContext ctx) {
         if (!ctx.state.isMember(player, org)) return Outcome.refuse(OrgReasons.NOT_A_MEMBER);
+        var lordsOnly = charter.org.Release.expelProblem(ctx, org);
+        if (lordsOnly != null) return Outcome.refuse(lordsOnly);
         // A ruler is removed only by the deciders; members cannot vote one out (they can break away).
         Optional<Office> seat = deciderSeat(ctx);
         if (seat.isPresent()) return Deciders.gate(ctx, seat.get(), false);

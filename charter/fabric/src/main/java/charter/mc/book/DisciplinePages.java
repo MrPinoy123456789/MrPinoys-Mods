@@ -162,6 +162,9 @@ public final class DisciplinePages {
         if (online != null) {
             buttons.add(go(player, Text.get("book.order.kick"), p -> reason(p, uuid, LordActions.Kind.KICK, 0, null)).icon(BookIcons.LEAVE));
         }
+        if (!id.equals(new PlayerId(player.getUUID()))) {
+            buttons.add(go(player, Text.get("book.order.expel"), p -> expelConfirm(p, uuid, kingdom)).icon(BookIcons.LEAVE));
+        }
         if (h.mutedLeft > 0) {
             buttons.add(go(player, Text.get("book.order.unmute"), p -> done(p, uuid, LordActions.run(p, LordActions.Kind.UNMUTE, uuid, 0, "")))
                     .icon(BookIcons.YES));
@@ -173,6 +176,27 @@ public final class DisciplinePages {
         BookDialogs.show(player, BookDialogs.list(BookDialogs.clip(name, 32),
                 BookDialogs.withNotice(notice, List.of(BookDialogs.text(String.join("\n", lines)))), buttons,
                 BookDialogs.back(player, p -> page(p, null))));
+    }
+
+    /** Release a citizen from the kingdom, asked first: it cannot be undone (they would have to be taken in again). */
+    private static void expelConfirm(ServerPlayer player, UUID uuid, OrgId kingdom) {
+        PlayerId id = new PlayerId(uuid);
+        String name = rt().describe.player(id);
+        String kingdomName = rt().describe.org(kingdom);
+        BookButton yes = go(player, Text.get("book.order.expel_yes", "name", BookDialogs.clip(name, 16)), p -> {
+            var m = rt().state.membership(id).filter(x -> rt().state.root(x.org()).equals(kingdom));
+            if (m.isEmpty()) {
+                page(p, charter.mc.ActAs.refusal(LordRules.NOT_YOUR_CITIZEN));
+                return;
+            }
+            BookRouter.run(p, new charter.org.actions.Expel(m.get().org(), id), line -> {
+                if (line == null) page(p, BookResult.ok(Text.get("lord.expelled", "name", name, "kingdom", kingdomName)));
+                else citizen(p, uuid, line);
+            });
+        }).icon(BookIcons.LEAVE);
+        BookButton no = BookDialogs.back(player, p -> citizen(p, uuid, null));
+        BookDialogs.show(player, BookDialogs.confirm(Text.get("book.order.expel_title", "name", BookDialogs.clip(name, 24)),
+                List.of(BookDialogs.text(Text.get("book.order.expel_body", "name", name, "kingdom", kingdomName))), yes, no));
     }
 
     /** After a press: done lands on the list with a green line, a refusal on the citizen with a red one. */

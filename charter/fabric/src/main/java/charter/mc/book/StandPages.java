@@ -82,6 +82,7 @@ public final class StandPages {
         List<String> out = new ArrayList<>();
         out.add(Text.get("book.situation.member", "org", v.orgName(), "time", Chat.duration(now - v.memberSince())));
         rt.state.ranks.shown(rt.state, me).ifPresent(rank -> out.add(Text.get("book.stand.rank", "rank", rank.name())));
+        if (!charter.mc.cmd.LeaveRule.mayLeaveAlone(rt, me)) out.add(Text.get("book.stand.kept_in"));
         Optional<Contract> held = Justice.holding(rt.state, rt.knobs, me, now);
         if (held.isPresent()) {
             Contract c = held.get();

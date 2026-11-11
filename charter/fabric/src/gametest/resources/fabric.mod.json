@@ -63,6 +63,7 @@
       "charter.gametest.AdminMenuGameTest",
       "charter.gametest.RenownHookGameTest",
       "charter.gametest.ThroneGameTest",
+      "charter.gametest.LeaveRuleGameTest",
       "charter.gametest.BookGapsGameTest",
       "charter.gametest.AdminGapsGameTest",
       "charter.gametest.SpawnRulesGameTest",

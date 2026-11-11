@@ -88,6 +88,16 @@ public final class Knobs {
     public int campCapacityClaims = 4;
     public int campRangeHops = 2;
     public int claimsPerActiveMember = 6;
+    /**
+     * Whether a member who is not a Lord may leave their kingdom on their own (and start a breakaway). Owner, 2026-11-11:
+     * off, so only a Lord leaves alone and everyone else is released by their Lord or staff. On brings the old way back.
+     */
+    public boolean membersCanLeave = false;
+    /**
+     * Whether only a kingdom's Lords and staff may expel a member. Owner, 2026-11-11: on, so other offices and ranks with
+     * the manage members power no longer can. Off brings the old way back.
+     */
+    public boolean expelLordsOnly = true;
     /** Claims a kingdom may buy with Renown in all (RenownLand). Owner's number (2026-11-11): 64, four buys of 16. */
     public int renownLandMaxClaims = 64;
     /** Claims in one Renown land buy, for the step form of the hook ({@code renown land grant <kingdom> <step>}). */

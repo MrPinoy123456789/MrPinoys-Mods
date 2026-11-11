@@ -219,16 +219,21 @@ public final class MemberPages {
         // Members of a Lordship or a council cannot vote the ruler out. While the operators set the kingdoms there is no
         // breaking away either, so the one way out is to leave (under More).
         if (v.form() != Standing.Form.COMMUNE) {
-            last.add(BookDialogs.text(Text.get(rt().knobs.playerFounding ? "book.freedoms.no_vote" : "book.freedoms.no_vote_set")));
+            String key = rt().knobs.playerFounding ? "book.freedoms.no_vote" : "book.freedoms.no_vote_set";
+            last.add(BookDialogs.text(Text.get(rt().knobs.membersCanLeave ? key : key + "_kept")));
         }
         if (!last.isEmpty()) body.add(BookDialogs.join(last));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.freedoms.title"), lines(notice, body), List.of(),
                 BookDialogs.back(player, p -> StandPages.page(p, null))));
     }
 
-    /** Leave is never refused for a member, a sole Lord included (Leave.check), so the button always shows. */
+    /** Leave is refused only when members are kept in and this is not a Lord (Release); More shows the button then. */
     static void leaveConfirm(ServerPlayer player) {
         if (!member(player)) return;
+        if (!charter.mc.cmd.LeaveRule.mayLeaveAlone(rt(), me(player))) {
+            MorePages.page(player, Text.get("leave.lords_only"));
+            return;
+        }
         Standing.View v = view(player).orElseThrow();
         BookButton yes = BookDialogs.act(player, Text.get("book.leave.verb", "org", BookDialogs.clip(v.orgName(), 18)), null, p -> {
             PlayerId me = me(p);

@@ -26,7 +26,7 @@ import java.util.Optional;
 public record AppointLeader(OrgId org, PlayerId player) implements Action {
 
     static final Reason NOT_A_KINGDOM = new Reason("not_a_kingdom", "Leaders are named for a kingdom, not for a sub-faction.");
-    static final Reason ELSEWHERE = new Reason("leader_elsewhere", "That player belongs to another kingdom. They must leave it first.");
+    static final Reason ELSEWHERE = new Reason("leader_elsewhere", "That player belongs to another kingdom. Remove them from it first: /charter admin faction remove.");
 
     @Override
     public OrgId actingFor() {

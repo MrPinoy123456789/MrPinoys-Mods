@@ -94,11 +94,14 @@ final class Pages {
             for (String line : recent) player.sendSystemMessage(Chat.dim("  " + line));
         }
 
-        player.sendSystemMessage(Component.literal("")
+        var links = Component.literal("")
                 .append(Chat.suggest(Text.get("link.invite"), "/charter invite ")).append(" ")
-                .append(Chat.suggest(Text.get("link.grant"), "/charter grant ")).append(" ")
-                .append(Chat.act(player, Text.get("link.leave"), Text.get("link.leave_hover", "org", org.name()),
-                        p -> CharterCommands.perform(p, new Leave(me), Text.get("leave.done", "org", org.name())))));
+                .append(Chat.suggest(Text.get("link.grant"), "/charter grant "));
+        if (LeaveRule.mayLeaveAlone(rt, me)) {
+            links.append(" ").append(Chat.act(player, Text.get("link.leave"), Text.get("link.leave_hover", "org", org.name()),
+                    p -> CharterCommands.perform(p, new Leave(me), Text.get("leave.done", "org", org.name()))));
+        }
+        player.sendSystemMessage(links);
     }
 
     private static void noFaction(ServerPlayer player, CharterRuntime rt, PlayerId me) {

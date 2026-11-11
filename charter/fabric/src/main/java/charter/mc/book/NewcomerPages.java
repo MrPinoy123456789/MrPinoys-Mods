@@ -286,7 +286,7 @@ public final class NewcomerPages {
         body.add(BookDialogs.text(Text.has(trait) ? Text.get(trait) + "\n" + race : race));
         // Say plainly what a member can and cannot do about their ruler.
         String rule = Text.get(v.form() == Standing.Form.COMMUNE ? "book.join.commune_rule"
-                : rt.knobs.playerFounding ? "book.join.no_vote" : "book.join.no_vote_set");
+                : (rt.knobs.playerFounding ? "book.join.no_vote" : "book.join.no_vote_set") + (rt.knobs.membersCanLeave ? "" : "_kept"));
         List<BookButton> buttons = new ArrayList<>();
         Optional<JoinRequest> asked = rt.state.joinRequestOf(me(player));
         if (asked.isPresent() && asked.get().org().equals(id)) {
