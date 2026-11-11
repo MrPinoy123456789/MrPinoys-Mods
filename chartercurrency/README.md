@@ -138,6 +138,11 @@ the other four. The counter belongs to the player and survives a change of kingd
 The soft cap counts taxed coins. A player in no kingdom pays the same share and it is
 destroyed. If the kingdom lookup fails, the strike is refused and nothing is taken.
 
+**Alts.** The Mint cap is per account, so an alt strikes its own 640 ingots a day. The owner
+accepted that on 2026-11-09: staff deal with offenders by hand. To spot one, look for a
+`pay` line with `struckLastHour` in the day's analytics events, or `today.strikeThenPay`
+in the snapshot.
+
 | Command | Who | What |
 |---|---|---|
 | `/treasury [kingdom]` | Members, ops | Balance and recent movements |
