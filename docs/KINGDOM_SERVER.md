@@ -665,6 +665,14 @@ defender's), last kingdom standing.
   (source `beef_won`), and its members hold the War Drum node (`seasonHolderNode`) until the next Saturday 00:00. Pay the
   Turnout pays every fighter (`battle_fought`, `battle_won`). A draw or a void gives both stakes back.
 
+**Staff beef wars** (owner, 2026-11-11, `feature/admin-beef-war`): `/charter admin battle beef <first> <second>
+[muster minutes] [stake]` starts one now between two kingdoms (quote names with spaces), any day, with the war week on
+or off and no declaration. The first kingdom takes camp 1. The muster is `beefMusterMinutes` (10) unless given (1 to 60),
+then the same fight, joining rules and pay as above. The stake is in Sovereigns, 0 (none) by default, taken from both
+treasuries at the start. A staff beef war leaves no truce. Refused while a war hour or another beef war holds the field,
+without the field and two camps, against itself or a name that is no kingdom. `/charter admin battle end` ends any beef
+war on the field: stakes back, nobody paid. A war hour will not start while a beef war holds the field.
+
 ### The Bounty Board (2026-11-09)
 
 Bounties are off until `bountyEnabled` is true (`docs/2026-11-08-bounty-system.md` has the rules). Built on

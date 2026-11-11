@@ -272,8 +272,10 @@ public final class SeasonBook {
         public final Set<PlayerId> out = new LinkedHashSet<>();
         public final Set<Integer> warned = new LinkedHashSet<>();
         public OrgId winner;
-        /** won, draw, forfeit, void or backed_down. */
+        /** won, draw, forfeit, void, backed_down or ended (stopped by staff). */
         public String result;
+        /** Started by staff ({@code /charter admin battle beef}): runs any day, with or without the war week, and leaves no truce. */
+        public boolean admin;
     }
 
     /** No beef between these two kingdoms until {@code until} (wall time). */

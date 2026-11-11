@@ -50,6 +50,8 @@ public final class WarWeekTest {
         aBeefWarFromDeclarationToThePot();
         backingDownPaysTheFeeFromWhatThereIs();
         aNoShowForfeitsAndADrawGivesTheStakesBack();
+        staffStartABeefWarAnyDay();
+        aStaffBeefWarCanDrawStakeAndBeEnded();
     }
 
     /** Ashfall (Kris, Gil, Cy) and Brinewatch (Zed, Ann, Den) with a marked field, the week on, both treasuries set. */
@@ -59,8 +61,12 @@ public final class WarWeekTest {
         final Set<PlayerId> standing = new java.util.LinkedHashSet<>();
 
         Beef(long ashfallMarks, long brineMarks) {
+            this(ashfallMarks, brineMarks, true);
+        }
+
+        Beef(long ashfallMarks, long brineMarks, boolean week) {
             var k = w.f.knobs;
-            k.weekScheduleEnabled = true;
+            k.weekScheduleEnabled = week;
             k.beefMemberDays = 0;
             k.turnoutMemberDays = 0;
             charter.season.battle.Battles.setField(w.f.state, "minecraft:overworld", 1000, 1000, 100);
@@ -127,6 +133,90 @@ public final class WarWeekTest {
     }
 
     static final long STAKE = 5000 * 64L;
+
+    /** Owner, 2026-11-11: staff mark the field and start a beef war between two kingdoms, any day, war week off. */
+    private static void staffStartABeefWarAnyDay() {
+        Beef t = new Beef(1000, 2000, false);
+        var st = t.w.f.state;
+        eq("staff beef: not against itself", charter.season.battle.Beefs.SELF, charter.season.battle.Beefs.adminProblem(st, t.w.ashfall, t.w.ashfall));
+        charter.season.battle.Battles.start(st, t.w.f.knobs, t.now(), 60);
+        eq("staff beef: not while a war hour holds the field", charter.season.battle.Beefs.FIELD_BUSY,
+                charter.season.battle.Beefs.adminProblem(st, t.w.ashfall, t.w.brine));
+        charter.season.battle.Battles.end(st, t.w.f.knobs, t.now());
+        var camps = new java.util.ArrayList<>(st.season.battle.camps);
+        charter.season.battle.Battles.clearCamps(st);
+        charter.season.battle.Battles.addCamp(st, 950, 64, 1000);
+        eq("staff beef: not with one camp", charter.season.battle.Beefs.NO_FIELD, charter.season.battle.Beefs.adminProblem(st, t.w.ashfall, t.w.brine));
+        charter.season.battle.Battles.clearCamps(st);
+        for (var c : camps) charter.season.battle.Battles.addCamp(st, c.x(), c.y(), c.z());
+        eq("staff beef: allowed with the war week off", null, charter.season.battle.Beefs.adminProblem(st, t.w.ashfall, t.w.brine));
+
+        var opened = charter.season.battle.Beefs.startAdmin(st, t.now(), t.w.ashfall, t.w.brine, 10, 0);
+        SeasonBook.Beef b = t.beef();
+        check("staff beef: the muster opens now", any(opened, SeasonEvents.BeefMuster.class) && "muster".equals(b.stage) && b.admin);
+        eq("staff beef: a second one is refused while it holds the field", charter.season.battle.Beefs.FIELD_BUSY,
+                charter.season.battle.Beefs.adminProblem(st, t.w.ashfall, t.w.brine));
+        eq("staff beef: no stake taken", 1000L, t.marks(t.w.ashfall));
+        t.join(KRIS, SiegeTest.GIL, ZED);
+        check("staff beef: no hits in the muster", charter.season.battle.Beefs.refusesHit(st, ZED, KRIS));
+        check("staff beef: a stranger may not stand on the field", !charter.season.battle.Beefs.mayStand(st, SiegeTest.ANN));
+        var started = t.run(Durations.minutes(10));
+        check("staff beef: the fight starts after the muster, war week off", any(started, SeasonEvents.BeefStarted.class) && "fight".equals(b.stage));
+        var ended = charter.season.battle.Beefs.gone(st, t.w.f.knobs, t.now(), ZED);
+        check("staff beef: last kingdom standing wins", any(ended, SeasonEvents.BeefEnded.class) && t.w.ashfall.equals(b.winner) && "won".equals(b.result));
+        check("staff beef: earned Renown to the winner " + t.paid, t.paid.contains("renown " + t.w.ashfall + " 100 beef_won"));
+        check("staff beef: the turnout pays " + t.paid, t.paid.contains("valor " + ZED.value() + " 10 battle_fought")
+                && t.paid.stream().anyMatch(s -> s.startsWith("valor " + KRIS.value()) && s.endsWith("battle_won")));
+        eq("staff beef: the winners hold the War Drum", t.w.ashfall, charter.season.battle.Beefs.drumSide(st, SiegeTest.CY, t.now()));
+        check("staff beef: no truce, staff may run a rematch", st.season.beefTruces.isEmpty()
+                && charter.season.battle.Beefs.adminProblem(st, t.w.ashfall, t.w.brine) == null);
+        eq("staff beef: no coin moved", 2000L, t.marks(t.w.brine));
+        check("staff beef: done, the field is free", charter.season.battle.Beefs.onField(st).isEmpty() && !charter.season.battle.Beefs.live(st, t.w.f.knobs));
+    }
+
+    private static void aStaffBeefWarCanDrawStakeAndBeEnded() {
+        Beef d = new Beef(0, 0, false);
+        var st = d.w.f.state;
+        charter.season.battle.Beefs.startAdmin(st, d.now(), d.w.ashfall, d.w.brine, 5, 0);
+        d.join(KRIS, ZED);
+        d.run(Durations.minutes(5));
+        var limit = d.run(Durations.minutes(31));
+        check("staff beef: one each after 30 minutes is a draw", any(limit, SeasonEvents.BeefEnded.class) && "draw".equals(d.beef().result));
+        check("staff beef: a draw gives no win Renown " + d.paid, d.paid.stream().noneMatch(s -> s.endsWith("beef_won")));
+        check("staff beef: and no win pay", d.paid.stream().noneMatch(s -> s.endsWith("battle_won")));
+        eq("staff beef: and no War Drum", null, charter.season.battle.Beefs.drumSide(st, SiegeTest.CY, d.now()));
+
+        Beef s = new Beef(STAKE, STAKE, false);
+        var ss = s.w.f.state;
+        check("staff beef: a stake both can cover", charter.season.battle.Beefs.canStake(ss, s.w.ashfall, STAKE)
+                && !charter.season.battle.Beefs.canStake(ss, s.w.ashfall, STAKE + 1));
+        charter.season.battle.Beefs.startAdmin(ss, s.now(), s.w.ashfall, s.w.brine, 10, STAKE);
+        eq("staff beef: the stake is held from both", 0L, s.marks(s.w.ashfall) + s.marks(s.w.brine));
+        s.join(KRIS, ZED);
+        s.run(Durations.minutes(10));
+        charter.season.battle.Beefs.gone(ss, s.w.f.knobs, s.now(), KRIS);
+        eq("staff beef: the winner takes both stakes", 2 * STAKE, s.marks(s.w.brine));
+
+        Beef e = new Beef(STAKE, STAKE, false);
+        var es = e.w.f.state;
+        charter.season.battle.Beefs.startAdmin(es, e.now(), e.w.ashfall, e.w.brine, 10, STAKE);
+        e.join(KRIS, ZED);
+        e.run(Durations.minutes(12));
+        var stop = charter.season.battle.Beefs.halt(es, e.now());
+        check("staff beef: staff end it mid fight", any(stop, SeasonEvents.BeefEnded.class) && "ended".equals(e.beef().result)
+                && charter.season.battle.Beefs.onField(es).isEmpty());
+        eq("staff beef: ended gives the stakes back", STAKE, e.marks(e.w.ashfall));
+        check("staff beef: ended pays nobody " + e.paid, e.paid.isEmpty());
+        eq("staff beef: nothing to end twice", 0, charter.season.battle.Beefs.halt(es, e.now()).size());
+
+        Beef w = new Beef(STAKE, STAKE, false);
+        w.to("THU 12:00");
+        w.w.f.knobs.weekScheduleEnabled = true;
+        check("staff beef: a declared beef", w.declare(0).done());
+        w.w.f.knobs.weekScheduleEnabled = false;
+        w.run(next(w.now(), "SAT 00:01") - w.now());
+        eq("staff beef: with the week off a declared beef waits", "asked", w.beef().stage);
+    }
 
     private static void aBeefWarFromDeclarationToThePot() {
         Beef t = new Beef(STAKE + 1000, STAKE);

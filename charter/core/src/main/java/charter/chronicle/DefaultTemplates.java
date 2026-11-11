@@ -279,7 +279,7 @@ public final class DefaultTemplates {
         t.put("SeasonEvents.BeefStarted", "On {when}, the beef war began: {attackers} of {attacker} against {defenders} of {defender}.",
                 "Fight! {attackers} vs {defenders}. One life each.", REALM);
         t.put("SeasonEvents.BeefOut", "", "", QUIET);
-        t.put("SeasonEvents.BeefEnded", "On {when}, the beef war between {attacker} and {defender} ended{winner?. % took the pot}.",
+        t.put("SeasonEvents.BeefEnded", "On {when}, the beef war between {attacker} and {defender} ended{winner?. % won}.",
                 "Beef war over. {winner?% wins!}", REALM);
         t.put("SeasonEvents.FinaleSoon", "On {when}, the heralds called the outpost finale.",
                 "Outpost finale soon! Hold a flag at the bell and it's yours all weekend.", REALM);

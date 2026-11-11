@@ -12,6 +12,7 @@ import charter.season.SeasonBook;
 import charter.season.battle.Battles;
 import charter.season.battle.Beefs;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -31,6 +32,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -113,7 +115,55 @@ public final class BattleWorld {
                                         .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes"), true))))
                         .then(Commands.argument("minutes", IntegerArgumentType.integer(5, 600))
                                 .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes"), false))))
+                .then(Commands.literal("beef")
+                        .then(Commands.argument("first", StringArgumentType.string()).suggests(BattleWorld::kingdoms)
+                                .then(Commands.argument("second", StringArgumentType.string()).suggests(BattleWorld::kingdoms)
+                                        .executes(ctx -> beef(ctx, 0, 0))
+                                        .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 60))
+                                                .executes(ctx -> beef(ctx, IntegerArgumentType.getInteger(ctx, "minutes"), 0))
+                                                .then(Commands.argument("stake", IntegerArgumentType.integer(0, 1_000_000))
+                                                        .executes(ctx -> beef(ctx, IntegerArgumentType.getInteger(ctx, "minutes"),
+                                                                IntegerArgumentType.getInteger(ctx, "stake"))))))))
                 .then(Commands.literal("end").executes(BattleWorld::end));
+    }
+
+    /** Kingdom names, quoted when they hold a space. */
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> kingdoms(
+            CommandContext<CommandSourceStack> ctx, com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        CharterRuntime rt = rt();
+        if (rt != null) {
+            for (OrgId k : charter.season.Seasons.kingdoms(rt.state)) {
+                String name = rt.describe.org(k);
+                builder.suggest(name.contains(" ") ? StringArgumentType.escapeIfRequired(name) : name);
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    /**
+     * /charter admin battle beef &lt;first&gt; &lt;second&gt; [muster minutes] [stake]: a beef war now between those two
+     * kingdoms on the marked field, any day, no declaration. The first takes camp 1. Stake in Sovereigns, 0 for none.
+     */
+    private static int beef(CommandContext<CommandSourceStack> ctx, int minutes, int stakeSovereigns) {
+        CharterRuntime rt = rt();
+        String firstName = StringArgumentType.getString(ctx, "first").strip();
+        String secondName = StringArgumentType.getString(ctx, "second").strip();
+        OrgId first = rt.state.orgNamed(firstName).map(o -> o.id).orElse(null);
+        if (first == null) return fail(ctx, Text.get("beef.admin.no_kingdom", "name", firstName));
+        OrgId second = rt.state.orgNamed(secondName).map(o -> o.id).orElse(null);
+        if (second == null) return fail(ctx, Text.get("beef.admin.no_kingdom", "name", secondName));
+        var problem = Beefs.adminProblem(rt.state, first, second);
+        if (problem != null) return fail(ctx, Chat.reason(problem));
+        long stake = Math.max(0, stakeSovereigns) * 64L;
+        for (OrgId k : List.of(first, second)) {
+            if (!Beefs.canStake(rt.state, k, stake)) {
+                return fail(ctx, Text.get("beef.admin.no_stake", "kingdom", rt.describe.org(k), "stake", charter.api.Coin.words(stake)));
+            }
+        }
+        int muster = minutes > 0 ? minutes : Math.max(1, rt.knobs.beefMusterMinutes);
+        rt.engine.recordSystem(Beefs.startAdmin(rt.state, rt.clock.now(), first, second, muster, stake));
+        return ok(ctx, Text.get("beef.admin.started", "first", rt.describe.org(first), "second", rt.describe.org(second),
+                "minutes", muster, "fight", Math.max(1, rt.knobs.beefFightMinutes)));
     }
 
     public static boolean onField(CharterRuntime rt, ServerPlayer p) {
@@ -146,7 +196,7 @@ public final class BattleWorld {
 
     /** As above, for these players (the tests' mock players are not on the server's list). Returns how many it walked off. */
     public static int tendBeef(CharterRuntime rt, java.util.Collection<ServerPlayer> players) {
-        if (!charter.season.WarWeek.on(rt.knobs)) return 0;
+        if (!Beefs.live(rt.state, rt.knobs)) return 0;
         java.util.Set<PlayerId> standing = new java.util.LinkedHashSet<>();
         for (ServerPlayer p : players) {
             if (!p.isSpectator() && onField(rt, p)) standing.add(new PlayerId(p.getUUID()));
@@ -301,6 +351,11 @@ public final class BattleWorld {
                 : Text.get("battle.status.field", "x", b.x, "z", b.z, "radius", b.radius, "camps", b.camps.size());
         String on = b.running ? Text.get("battle.status.on", "time", clock(Math.max(0, b.endsAt - rt().clock.now())), "table", Battles.table(rt().state))
                 : Text.get("battle.status.off");
+        var beef = Beefs.onField(rt().state).orElse(null);
+        if (beef != null) {
+            on = Text.get("beef.admin.status", "first", rt().describe.org(beef.attacker), "second", rt().describe.org(beef.defender),
+                    "stage", beef.stage, "a", Beefs.left(beef, beef.attacker), "d", Beefs.left(beef, beef.defender));
+        }
         return ok(ctx, field + " " + on);
     }
 
@@ -333,6 +388,7 @@ public final class BattleWorld {
     private static int start(CommandContext<CommandSourceStack> ctx, int minutes, boolean force) {
         CharterRuntime rt = rt();
         var problem = Battles.startProblem(rt.state);
+        if (problem == null && Beefs.onField(rt.state).isPresent()) problem = Beefs.FIELD_BUSY;
         if (problem == null && !force && !charter.season.WarWeek.battleDay(rt.knobs, rt.clock.now())) problem = Battles.NOT_TODAY;
         if (problem != null) return fail(ctx, problem.text());
         rt.engine.recordSystem(Battles.start(rt.state, rt.knobs, rt.clock.now(), minutes));
@@ -342,6 +398,12 @@ public final class BattleWorld {
 
     private static int end(CommandContext<CommandSourceStack> ctx) {
         CharterRuntime rt = rt();
+        if (Beefs.onField(rt.state).isPresent()) {
+            // A beef war on the field (staff or declared): stakes back, nobody paid.
+            rt.engine.recordSystem(Beefs.halt(rt.state, rt.clock.now()));
+            tend(ctx.getSource().getServer());
+            return ok(ctx, Text.get("beef.admin.ended"));
+        }
         if (!Battles.of(rt.state).running) return fail(ctx, Battles.NOT_RUNNING.text());
         rt.engine.recordSystem(Battles.end(rt.state, rt.knobs, rt.clock.now()));
         tend(ctx.getSource().getServer());

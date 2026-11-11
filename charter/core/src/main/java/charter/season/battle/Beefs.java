@@ -29,7 +29,8 @@ import java.util.Set;
  * the pot; after the time limit the side with more left wins, and an even count is a draw with the stakes back.
  *
  * <p>Pure bookkeeping on the {@link SeasonBook}; wall time throughout. The host reports who stands on the field each
- * pass and who died or logged out. Off with the war week ({@code weekScheduleEnabled}) false.
+ * pass and who died or logged out. Off with the war week ({@code weekScheduleEnabled}) false, except a beef war staff
+ * start by command ({@link #startAdmin}): no declaration, any day, the same fight.
  */
 public final class Beefs {
 
@@ -62,6 +63,7 @@ public final class Beefs {
     public static final Reason TOO_NEW = new Reason("beef_too_new", "You joined your kingdom too recently to fight its beef war.");
     public static final Reason MERCS_FULL = new Reason("beef_mercs_full", "That side has all the mercenaries it may bring.");
     public static final Reason ALREADY_OUT = new Reason("beef_out", "You're out of this fight.");
+    public static final Reason FIELD_BUSY = new Reason("beef_field_busy", "The battlefield is in use. End that fight first.");
 
     private Beefs() {
     }
@@ -70,6 +72,11 @@ public final class Beefs {
 
     public static boolean open(SeasonBook.Beef b) {
         return !DONE.equals(b.stage);
+    }
+
+    /** Whether beef wars tick now: the war week is on, or staff started one that is still open. */
+    public static boolean live(CharterState state, Knobs knobs) {
+        return WarWeek.on(knobs) || state.season.beefs.stream().anyMatch(b -> b.admin && open(b));
     }
 
     /** The beef on the field now (mustering or fighting), if any. */
@@ -194,6 +201,64 @@ public final class Beefs {
         return List.of(new SeasonEvents.BeefBackedDown(now, b.id, b.attacker, b.defender, fee, silent));
     }
 
+    // ---- staff beef wars ----
+
+    /**
+     * Why staff may not start a beef war between these two kingdoms now, or null. Any day, war week or not; the field
+     * and two camps must be set and free. The caller checks each treasury for a stake ({@link #canStake}).
+     */
+    public static Reason adminProblem(CharterState state, OrgId first, OrgId second) {
+        if (!kingdom(state, first) || !kingdom(state, second)) return NOT_A_KINGDOM;
+        if (first.equals(second)) return SELF;
+        SeasonBook.Battle field = Battles.of(state);
+        if (field.dimension == null || field.radius <= 0 || field.camps.size() < 2) return NO_FIELD;
+        if (field.running || onField(state).isPresent()) return FIELD_BUSY;
+        return null;
+    }
+
+    /** Whether this kingdom's treasury covers a stake of {@code marks}. */
+    public static boolean canStake(CharterState state, OrgId org, long marks) {
+        return marks <= 0 || canPay(state, org, marks);
+    }
+
+    /**
+     * Staff start a beef war now: the muster opens at once for {@code musterMinutes}, then the usual fight. The first
+     * kingdom takes camp 1, the second camp 2. A stake (marks, 0 for none) is taken from both treasuries now; the
+     * caller checked {@link #adminProblem} and {@link #canStake}.
+     */
+    public static List<HistoryEvent> startAdmin(CharterState state, long now, OrgId first, OrgId second, int musterMinutes, long stakeMarks) {
+        SeasonBook book = state.season;
+        long stake = Math.max(0, stakeMarks);
+        SeasonBook.Beef b = new SeasonBook.Beef();
+        b.id = book.nextBeefId++;
+        b.admin = true;
+        b.attacker = first;
+        b.defender = second;
+        b.declaredAt = now;
+        b.slotAt = now + Durations.minutes(Math.max(1, musterMinutes));
+        b.answerBy = now;
+        b.stage = MUSTER;
+        b.stakeMarks = stake;
+        b.heldAttacker = charge(state, first, stake, STAKE_REASON) ? stake : 0;
+        b.heldDefender = charge(state, second, stake, STAKE_REASON) ? stake : 0;
+        book.beefs.add(b);
+        book.touched();
+        return List.of(new SeasonEvents.BeefMuster(now, b.id, first, second, Math.max(1, musterMinutes)));
+    }
+
+    /** Staff end the beef war on the field: stakes back, no pay, no Renown, no War Drum, no truce. */
+    public static List<HistoryEvent> halt(CharterState state, long now) {
+        SeasonBook.Beef b = onField(state).orElse(null);
+        if (b == null) return List.of();
+        int a = left(b, b.attacker);
+        int d = left(b, b.defender);
+        refund(state, b);
+        b.stage = DONE;
+        b.result = "ended";
+        state.season.touched();
+        return List.of(new SeasonEvents.BeefEnded(now, b.id, b.attacker, b.defender, null, "ended", a, d, 0));
+    }
+
     // ---- the fight ----
 
     /**
@@ -267,10 +332,13 @@ public final class Beefs {
      */
     public static List<HistoryEvent> pass(CharterState state, Knobs knobs, long now, Set<PlayerId> standing) {
         List<HistoryEvent> events = new ArrayList<>();
-        if (!WarWeek.on(knobs)) return events;
+        boolean week = WarWeek.on(knobs);
+        if (!live(state, knobs)) return events;
         SeasonBook book = state.season;
         long muster = Durations.minutes(Math.max(0, knobs.beefMusterMinutes));
         for (SeasonBook.Beef b : List.copyOf(book.beefs)) {
+            // With the war week off only staff beef wars run; declared ones wait for it.
+            if (!week && !b.admin) continue;
             if (ASKED.equals(b.stage) && now >= b.answerBy) {
                 events.addAll(backDown(state, knobs, now, b.id, true));
                 continue;
@@ -339,12 +407,14 @@ public final class Beefs {
         }
         Map<PlayerId, OrgId> fought = new LinkedHashMap<>(b.fighters);
         Turnout.pay(state, knobs, now, fought, winner, knobs.battleValorFought, knobs.battleValorWon, "beef_turnout");
-        SeasonBook.BeefTruce t = new SeasonBook.BeefTruce();
-        t.a = b.attacker;
-        t.b = b.defender;
-        t.until = now + Durations.days(Math.max(0, knobs.beefTruceDays));
         book.beefTruces.removeIf(x -> x.until <= now);
-        book.beefTruces.add(t);
+        if (!b.admin) {
+            SeasonBook.BeefTruce t = new SeasonBook.BeefTruce();
+            t.a = b.attacker;
+            t.b = b.defender;
+            t.until = now + Durations.days(Math.max(0, knobs.beefTruceDays));
+            book.beefTruces.add(t);
+        }
         b.stage = DONE;
         b.winner = winner;
         b.result = result;
