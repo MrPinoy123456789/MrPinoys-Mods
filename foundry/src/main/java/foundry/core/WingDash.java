@@ -24,6 +24,13 @@ public final class WingDash {
     private int airTicks;
     private long lastBurst = Long.MIN_VALUE;
     private long refillAt = Long.MIN_VALUE;
+    /** No charge comes back, in the air or on landing, before this tick (a PvP hit, CombatFlight). */
+    private long pausedUntil = Long.MIN_VALUE;
+
+    /** Stops the charges coming back until {@code until}; the ones left can still be spent. */
+    public void pauseRefill(long until) {
+        pausedUntil = Math.max(pausedUntil, until);
+    }
     private long dropUntil = Long.MIN_VALUE;
     private double climbFrom = Double.NaN;
     private boolean floating;
@@ -43,8 +50,9 @@ public final class WingDash {
         refused = false;
         refilled = false;
         if (charges < 0 || charges > d.charges()) charges = d.charges();
+        boolean paused = now < pausedUntil;
         if (grounded) {
-            charges = d.charges();
+            if (!paused) charges = d.charges();
             airTicks = 0;
             floating = false;
             burstThisAir = false;
@@ -53,7 +61,7 @@ public final class WingDash {
             return false;
         }
         airTicks++;
-        if (charges < d.charges()) {
+        if (!paused && charges < d.charges()) {
             if (refillAt == Long.MIN_VALUE) {
                 refillAt = now + d.refill();
             } else if (now >= refillAt) {

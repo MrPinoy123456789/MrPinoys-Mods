@@ -382,9 +382,9 @@ public class ElytraPurgeGameTest {
         helper.succeed();
     }
 
-    /** No rockets on an elytra: refused, not used up. Race wings still take one, and so does a player not gliding. */
+    /** No rockets while gliding on anything: an elytra, race wings, a Fairy's own glide. Refused, not used up. */
     @GameTest(maxTicks = 20)
-    public void noRocketsOnElytras(GameTestHelper helper) {
+    public void noRocketsWhileGliding(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var flyer = player(helper, "race:everdelle");
         flyer.setItemSlot(EquipmentSlot.CHEST, elytra());
@@ -393,34 +393,21 @@ public class ElytraPurgeGameTest {
         var result = flyer.getMainHandItem().use(level, flyer, InteractionHand.MAIN_HAND);
         helper.assertTrue(result == InteractionResult.FAIL, "a rocket on an elytra was not refused: " + result);
         helper.assertValueEqual(flyer.getMainHandItem().getCount(), 3, "rockets left in the hand");
-        helper.assertTrue(level.getEntitiesOfClass(FireworkRocketEntity.class, helper.getBounds().inflate(4)).isEmpty(), "a rocket flew");
-        // race wings are not an elytra
+        // race wings, and a Fairy gliding on nothing at all
         var winged = player(helper, "race:everdelle");
-        var wings = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:fairy_wings")));
-        winged.setItemSlot(EquipmentSlot.CHEST, wings);
+        winged.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:fairy_wings"))));
         winged.startFallFlying();
-        helper.assertFalse(foundry.mc.RocketBan.refuses(winged), "a rocket on race wings was refused");
-        // on the ground, an elytra on, a rocket is not stopped
-        var walker = player(helper, null);
-        walker.setItemSlot(EquipmentSlot.CHEST, elytra());
-        helper.assertFalse(foundry.mc.RocketBan.refuses(walker), "a rocket off the glide was refused");
-        helper.succeed();
-    }
-
-    /**
-     * A Fairy gliding on race wings alone (nothing in the chest slot) gets a rocket boost and the rocket is used: the
-     * owner's rule bans Rocket + Elytra only (live report, 2026-11-11).
-     */
-    @GameTest(maxTicks = 20)
-    public void aFairyOnRaceWingsTakesARocket(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
+        helper.assertTrue(foundry.mc.RocketBan.refuses(winged), "a rocket on race wings was let through");
         var fairy = player(helper, "race:everdelle");
         fairy.startFallFlying();
         fairy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FIREWORK_ROCKET, 3));
-        var result = fairy.getMainHandItem().use(level, fairy, InteractionHand.MAIN_HAND);
-        helper.assertTrue(result.consumesAction(), "a rocket on Fairy wings did not boost: " + result);
-        helper.assertValueEqual(fairy.getMainHandItem().getCount(), 2, "rockets left after one boost");
-        helper.assertFalse(level.getEntitiesOfClass(FireworkRocketEntity.class, helper.getBounds().inflate(4)).isEmpty(), "no rocket flew");
+        var raceOnly = fairy.getMainHandItem().use(level, fairy, InteractionHand.MAIN_HAND);
+        helper.assertTrue(raceOnly == InteractionResult.FAIL && fairy.getMainHandItem().getCount() == 3, "a Fairy's own glide took a rocket");
+        helper.assertTrue(level.getEntitiesOfClass(FireworkRocketEntity.class, helper.getBounds().inflate(4)).isEmpty(), "a rocket flew");
+        // on the ground, a rocket is not stopped
+        var walker = player(helper, null);
+        walker.setItemSlot(EquipmentSlot.CHEST, elytra());
+        helper.assertFalse(foundry.mc.RocketBan.refuses(walker), "a rocket off the glide was refused");
         helper.succeed();
     }
 

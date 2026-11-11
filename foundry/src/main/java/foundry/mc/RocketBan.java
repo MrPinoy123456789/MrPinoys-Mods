@@ -9,21 +9,23 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * The owner's rule "Rocket + Elytra not okay" (2026-11-10): a firework used while gliding on an elytra does nothing and
- * is not used up. Race wings (Foundry gliders) still take a rocket, and a crossbow's fireworks are not a use, so they
- * are untouched. The FireworkBoost mixin asks {@link #refuses}; the server decides, so Java and Bedrock alike.
+ * No rockets while gliding (owner, 2026-11-10 "Rocket + Elytra not okay", widened 2026-11-11 to every glide after
+ * complaints about endless flight): a firework used while gliding, on an elytra, a Foundry glider or a Fairy's race
+ * wings, does nothing and is not used up. A crossbow's fireworks are not a use, so they are untouched. The
+ * FireworkBoost mixin asks {@link #refuses}; the server decides, so Java and Bedrock alike, and the UseResync mixin
+ * sends the hand slot back so no client shows the rocket as spent.
  */
 public final class RocketBan {
-    public static final String MESSAGE = "No rockets on elytras.";
+    public static final String MESSAGE = "No rockets while gliding.";
     /** At most one action bar line per player in this many ticks. */
     static final int MESSAGE_EVERY = 40;
     private static final Map<UUID, Long> TOLD_AT = new HashMap<>();
 
     private RocketBan() {}
 
-    /** True when this player is gliding on an elytra (not race wings): the rocket is refused and they are told. */
+    /** True when this player is gliding, on anything: the rocket is refused and they are told. */
     public static boolean refuses(ServerPlayer player) {
-        if (!player.isFallFlying() || !onElytra(player)) return false;
+        if (!player.isFallFlying()) return false;
         long now = player.level().getServer().getTickCount();
         Long told = TOLD_AT.get(player.getUUID());
         if (told == null || now - told >= MESSAGE_EVERY) {

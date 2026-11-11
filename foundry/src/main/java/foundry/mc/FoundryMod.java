@@ -178,6 +178,7 @@ public final class FoundryMod implements ModInitializer {
                 net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("Geyser-Fabric").resolve("custom_mappings")));
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof net.minecraft.server.level.ServerPlayer player && blocked) ShieldBlocks.blocked(player, source);
+            if (entity instanceof net.minecraft.server.level.ServerPlayer player && (taken > 0 || blocked)) CombatFlight.hurt(player, source);
             if (entity instanceof net.minecraft.server.level.ServerPlayer player && taken > 0 && !blocked) {
                 DoubleJump.hurt(player, source);
                 Hints.hurt(player);

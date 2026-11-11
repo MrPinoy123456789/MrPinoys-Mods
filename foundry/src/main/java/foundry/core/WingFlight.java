@@ -24,6 +24,18 @@ public final class WingFlight {
     private int grounded;
     private long leapReady = Long.MIN_VALUE;
     private long refillAt = Long.MIN_VALUE;
+    /** No wingbeat comes back, in the air or on landing, before this tick (a PvP hit, CombatFlight). */
+    private long pausedUntil = Long.MIN_VALUE;
+
+    /** Stops the beats coming back until {@code until}; the ones left can still be spent. */
+    public void pauseRefill(long until) {
+        pausedUntil = Math.max(pausedUntil, until);
+    }
+
+    /** True while the refill is paused. */
+    public boolean refillPaused(long now) {
+        return now < pausedUntil;
+    }
 
     /**
      * Feeds one tick and answers what to do. {@code gliding} is the elytra glide; {@code grounded} is standing on
@@ -33,13 +45,14 @@ public final class WingFlight {
         if (charges < 0) charges = f.beats();
         boolean pressed = jumpHeld && !held;
         held = jumpHeld;
+        boolean paused = now < pausedUntil;
         if (onGround) {
-            if (++grounded >= LANDED) charges = f.beats();
+            if (++grounded >= LANDED && !paused) charges = f.beats();
             refillAt = Long.MIN_VALUE;
         } else {
             grounded = 0;
             // slowly, one at a time, in the air
-            if (charges < f.beats()) {
+            if (!paused && charges < f.beats()) {
                 if (refillAt == Long.MIN_VALUE) refillAt = now + f.refill();
                 else if (now >= refillAt) {
                     charges++;

@@ -25,6 +25,17 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class FairyFlight {
     private static final Map<UUID, WingFlight> STATE = new HashMap<>();
+
+    /** True while this player's wingbeats are kept from coming back (for tests). */
+    public static boolean refillPaused(UUID player, long now) {
+        WingFlight state = STATE.get(player);
+        return state != null && state.refillPaused(now);
+    }
+
+    /** Stops this player's wingbeats coming back until {@code until} (CombatFlight). */
+    public static void pauseRefill(UUID player, long until) {
+        STATE.computeIfAbsent(player, id -> new WingFlight()).pauseRefill(until);
+    }
     /** Players who leapt and should start gliding at the top of the leap. */
     private static final Set<UUID> RISING = new HashSet<>();
     /**

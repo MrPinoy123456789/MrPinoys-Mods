@@ -43,6 +43,11 @@ public final class DoubleJump {
     private static final Map<UUID, Integer> COOLDOWN = new HashMap<>();
     private static final Map<UUID, AirJump> STATE = new HashMap<>();
     private static final Map<UUID, WingDash> DASH = new HashMap<>();
+
+    /** Stops this player's wing dash charges coming back until {@code until} (CombatFlight). */
+    public static void pauseRefill(UUID player, long until) {
+        DASH.computeIfAbsent(player, id -> new WingDash()).pauseRefill(until);
+    }
     /** Players wearing the Slow Falling this put on (so a potion's is never taken off). */
     private static final java.util.Set<UUID> FLOATING = new java.util.HashSet<>();
     /** How long each slow fall lasts, and how low it may run before it is renewed. */
