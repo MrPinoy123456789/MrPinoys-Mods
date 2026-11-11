@@ -1,6 +1,7 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube_column",
   "textures": {
-    "all": "kingdoms:block/bounty_board"
+    "side": "kingdoms:block/bounty_board",
+    "end": "kingdoms:block/bounty_board_top"
   }
 }

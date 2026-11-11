@@ -66,6 +66,47 @@ FACES = {
 }
 
 
+# The top and bottom (owner, 2026-11-11: "make the top and bottom faces different"): the frame's own wood, no notices.
+TOPS = {
+    # the Bounty Board's dark wood, as planks: four boards with dark seams and a nail or two
+    "bounty_board": ({"W": "#4a3020", "w": "#5e3d27", "l": "#6e4a30", "k": "#2e1d12", "n": "#2a2a2a"}, [
+        "wwwwwwwwwwwwwwww",
+        "wlwwwwwwwwwlwwww",
+        "wwwwwlwwwwwwwwnw",
+        "kkkkkkkkkkkkkkkk",
+        "WWWWWWWWWWWWWWWW",
+        "WwWWWWWWWlWWWWWW",
+        "WWWWWWnWWWWWWwWW",
+        "kkkkkkkkkkkkkkkk",
+        "wwwwwwwwwwwwwwww",
+        "wwwlwwwwwwwwwlww",
+        "wnwwwwwwwwlwwwww",
+        "kkkkkkkkkkkkkkkk",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWlWWWWWWWWWW",
+        "WwWWWWWWWWWnWWWW",
+        "kkkkkkkkkkkkkkkk"]),
+    # the Guild Board's gold trimmed wood: the gold rim all round, light oak planks inside
+    "guild_board": ({"G": "#c9a234", "g": "#a8862a", "O": "#a8834e", "o": "#8d6c3e", "s": "#6e5230"}, [
+        "GGGGGGGGGGGGGGGG",
+        "GOOOOOOOOOOOOOOG",
+        "GOOOOoOOOOOOoOOG",
+        "GOOOOOOOOOOOOOOG",
+        "GssssssssssssssG",
+        "GOOOOOOOOoOOOOOG",
+        "GOoOOOOOOOOOOOOG",
+        "GOOOOOOOOOOOOOOG",
+        "GssssssssssssssG",
+        "GOOOOOOOOOOOoOOG",
+        "GOOOOoOOOOOOOOOG",
+        "GOOOOOOOOOOOOOOG",
+        "GssssssssssssssG",
+        "GOOOOOOOoOOOOOOG",
+        "GOOOOOOOOOOOOOOG",
+        "GGGGGGGGGGGGGGGG"]),
+}
+
+
 def paint(palette, rows):
     img = Image.new("RGBA", (16, 16))
     px = img.load()
@@ -87,8 +128,16 @@ def main():
         img = paint(palette, rows)
         img.save(os.path.join(tex, name + ".png"))
         img.save(os.path.join(BEDROCK_ICONS, name + ".png"))
+        model = {"parent": "minecraft:block/cube_all", "textures": {"all": f"kingdoms:block/{name}"}}
+        if name in TOPS:
+            top_palette, top_rows = TOPS[name]
+            assert len(top_rows) == 16 and all(len(r) == 16 for r in top_rows), name + " top"
+            paint(top_palette, top_rows).save(os.path.join(tex, name + "_top.png"))
+            # the same face on the four sides, the plain wood on the top and bottom
+            model = {"parent": "minecraft:block/cube_column",
+                     "textures": {"side": f"kingdoms:block/{name}", "end": f"kingdoms:block/{name}_top"}}
         with open(os.path.join(models, name + ".json"), "w", encoding="utf8", newline="\n") as f:
-            json.dump({"parent": "minecraft:block/cube_all", "textures": {"all": f"kingdoms:block/{name}"}}, f, indent=2)
+            json.dump(model, f, indent=2)
             f.write("\n")
     print(len(FACES), "station faces, block models and Bedrock icons")
 

@@ -57,11 +57,15 @@ public final class TexturedFurnitureBlock extends FurnitureBlock implements Poly
         }
     }
 
-    /** True when the block model is a plain cube with one face all round (its parent is cube_all). */
+    /**
+     * True when the block model is a plain cube that looks the same whichever way it faces: one face all round
+     * (cube_all), or one face round the sides with its own top and bottom (cube_column).
+     */
     static boolean isCube(Identifier model) {
         try {
             var file = FoundryMod.assetsRoot().resolve(model.getNamespace()).resolve("models").resolve(model.getPath() + ".json");
-            return java.nio.file.Files.isRegularFile(file) && java.nio.file.Files.readString(file).contains("minecraft:block/cube_all");
+            return java.nio.file.Files.isRegularFile(file) && (java.nio.file.Files.readString(file).contains("minecraft:block/cube_all")
+                    || java.nio.file.Files.readString(file).contains("minecraft:block/cube_column"));
         } catch (java.io.IOException e) {
             return false;
         }

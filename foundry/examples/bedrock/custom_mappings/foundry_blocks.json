@@ -18,6 +18,14 @@
             "*": {
               "texture": "kingdoms_bounty_board",
               "render_method": "opaque"
+            },
+            "up": {
+              "texture": "kingdoms_bounty_board_top",
+              "render_method": "opaque"
+            },
+            "down": {
+              "texture": "kingdoms_bounty_board_top",
+              "render_method": "opaque"
             }
           }
         },
@@ -94,6 +102,14 @@
           "material_instances": {
             "*": {
               "texture": "kingdoms_guild_board",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "kingdoms_guild_board_top",
+              "render_method": "opaque"
+            },
+            "down": {
+              "texture": "kingdoms_guild_board_top",
               "render_method": "opaque"
             }
           }

@@ -1,6 +1,7 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube_column",
   "textures": {
-    "all": "kingdoms:block/guild_board"
+    "side": "kingdoms:block/guild_board",
+    "end": "kingdoms:block/guild_board_top"
   }
 }

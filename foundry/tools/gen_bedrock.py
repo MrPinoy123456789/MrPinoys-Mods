@@ -204,14 +204,23 @@ def main():
         with open(os.path.join(BASE, "assets", mns, "models", mpath + ".json"), encoding="utf8") as f:
             model = json.load(f)
         textures = model["textures"]
-        tns, tpath = (textures.get("all") or textures["0"]).split(":")
+        tns, tpath = (textures.get("all") or textures.get("side") or textures["0"]).split(":")
         tex = os.path.join(BASE, "assets", tns, "textures", tpath + ".png")
         with open(tex, "rb") as f:
             files[f"textures/blocks/{key}.png"] = f.read()
         terrain[key] = {"textures": f"textures/blocks/{key}"}
+        material = {"*": {"texture": key, "render_method": "opaque"}}
+        if textures.get("end"):
+            # a column: the face on the four sides, its own texture on the top and bottom
+            ens, epath = textures["end"].split(":")
+            with open(os.path.join(BASE, "assets", ens, "textures", epath + ".png"), "rb") as f:
+                files[f"textures/blocks/{key}_top.png"] = f.read()
+            terrain[key + "_top"] = {"textures": f"textures/blocks/{key}_top"}
+            material["up"] = {"texture": key + "_top", "render_method": "opaque"}
+            material["down"] = {"texture": key + "_top", "render_method": "opaque"}
         name = d.get("display_name", path.replace("_", " ").title())
         if isinstance(states, str):
-            looks = {states: {"display_name": name, "material_instances": {"*": {"texture": key, "render_method": "opaque"}}}}
+            looks = {states: {"display_name": name, "material_instances": material}}
         else:
             from PIL import Image
             size = Image.open(tex).width
