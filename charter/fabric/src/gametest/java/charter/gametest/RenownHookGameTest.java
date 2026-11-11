@@ -66,4 +66,26 @@ public final class RenownHookGameTest {
             helper.succeed();
         }
     }
+
+    @GameTest(maxTicks = 200)
+    public void theCatalogueFormTakesStepsAndBedrockBuyers(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Cat");
+            OrgId org = kit.orgOf(lord);
+            Organization o = kit.rt.state.org(org).orElseThrow();
+            String k = quoted(org);
+            helper.assertTrue(console(kit, "charter admin renown immunity check " + k + " .BedrockLord") == 1, "Check with a Bedrock buyer failed");
+            helper.assertTrue(console(kit, "charter admin renown immunity grant " + k + " .BedrockLord") == 1, "Grant with a Bedrock buyer failed");
+            helper.assertTrue(console(kit, "charter admin renown immunity grant " + k + " .BedrockLord") == 0, "A second grant was not refused");
+            helper.assertTrue(console(kit, "charter admin renown land check " + k + " 2 .BedrockLord") == 0, "Step 2 passed before step 1");
+            helper.assertTrue(console(kit, "charter admin renown land check " + k + " 1 .BedrockLord") == 1, "Step 1 failed the check");
+            helper.assertTrue(o.renownLandClaims == 0, "The check changed the land");
+            helper.assertTrue(console(kit, "charter admin renown land grant " + k + " 1 .BedrockLord") == 1, "Step 1 was refused");
+            helper.assertTrue(console(kit, "charter admin renown land grant " + k + " 1 .BedrockLord") == 0, "A replayed step 1 was granted");
+            helper.assertTrue(o.renownLandClaims == 16, "Step 1 gave " + o.renownLandClaims + " claims, not 16");
+            helper.assertTrue(console(kit, "charter admin land bonus " + k + " 3") == 1, "Staff could not add claims by hand");
+            helper.assertTrue(console(kit, "charter admin renown land grant " + k + " 2") == 0, "A step after a part grant was not refused");
+            helper.succeed();
+        }
+    }
 }

@@ -75,6 +75,8 @@ public final class Knobs {
     public int claimsPerActiveMember = 6;
     /** Claims a kingdom may buy with Renown in all (RenownLand). Owner's number (2026-11-11): 64, four buys of 16. */
     public int renownLandMaxClaims = 64;
+    /** Claims in one Renown land buy, for the step form of the hook ({@code renown land grant <kingdom> <step>}). */
+    public int renownLandClaimsPerStep = 16;
     public int keepGapChunks = 4;
     /** Chunks a keep's plot reaches from its core chunk each way: 1 is 3 by 3, 4 is 9 by 9. */
     public int keepRadiusChunks = 1;

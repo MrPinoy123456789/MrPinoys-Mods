@@ -25,6 +25,8 @@ import java.util.Optional;
  *   /charter admin immunity check "&lt;kingdom&gt;"           1 if it could start now; changes nothing
  *   /charter admin immunity status "&lt;kingdom&gt;"          the end and the rest, for staff
  *   /charter admin land bonus "&lt;kingdom&gt;" &lt;claims&gt;      adds bought claims, at most renownLandMaxClaims in all
+ *   /charter admin renown immunity check|grant "&lt;kingdom&gt;" [buyer]          what Currency sends
+ *   /charter admin renown land check|grant "&lt;kingdom&gt;" &lt;step&gt; [buyer]     step is the buy number, 1 to 4
  * </pre>
  *
  * Every refusal is a {@code sendFailure} and a 0 with nothing changed. Currency spends the Renown first, refunds on
@@ -50,7 +52,46 @@ public final class RenownHookCommands {
                         .then(Commands.literal("land")
                                 .then(Commands.literal("bonus").then(kingdomArg()
                                         .then(Commands.argument("claims", IntegerArgumentType.integer(1, 10_000))
-                                                .executes(RenownHookCommands::land))))))));
+                                                .executes(RenownHookCommands::land)))))
+                        // The same hooks in the form Currency's catalogue sends (agreed 2026-11-11). The buyer is
+                        // accepted and not used: Currency shows the buyer the failure line itself.
+                        .then(Commands.literal("renown")
+                                .then(Commands.literal("immunity")
+                                        .then(Commands.literal("check").then(withBuyer(kingdomArg(), c -> immunity(c, false, 0))))
+                                        .then(Commands.literal("grant").then(withBuyer(kingdomArg(), c -> immunity(c, true, 0)))))
+                                .then(Commands.literal("land")
+                                        .then(Commands.literal("check").then(kingdomArg().then(withBuyer(stepArg(), c -> landStep(c, false)))))
+                                        .then(Commands.literal("grant").then(kingdomArg().then(withBuyer(stepArg(), c -> landStep(c, true))))))))));
+    }
+
+    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, Integer> stepArg() {
+        return Commands.argument("step", IntegerArgumentType.integer(1, 100));
+    }
+
+    /** Runs with or without a trailing buyer name; a word takes Floodgate's "." names. */
+    private static <T> com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, T> withBuyer(
+            com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, T> node, com.mojang.brigadier.Command<CommandSourceStack> run) {
+        return node.executes(run).then(Commands.argument("buyer", StringArgumentType.word()).executes(run));
+    }
+
+    private static int landStep(CommandContext<CommandSourceStack> ctx, boolean grant) {
+        CharterRuntime rt = CharterServer.runtime();
+        Optional<Organization> found = kingdom(ctx, rt);
+        if (found.isEmpty()) return 0;
+        Organization org = found.get();
+        int step = IntegerArgumentType.getInteger(ctx, "step");
+        Reason problem = RenownLand.stepProblem(rt.state, rt.knobs, org.id, step);
+        if (problem != null) return refuse(ctx, problem.text());
+        int claims = Math.max(1, rt.knobs.renownLandClaimsPerStep);
+        if (!grant) {
+            ctx.getSource().sendSuccess(() -> Chat.good(Text.get("renown.land.can", "name", org.name(), "claims", claims)), false);
+            return 1;
+        }
+        RenownLand.grant(rt.state, org.id, claims);
+        rt.save();
+        int cap = new LandGraph(rt.state, rt.knobs).landCap(org.id, rt.clock.now());
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("renown.land.granted", "name", org.name(), "claims", claims, "cap", cap)), true);
+        return 1;
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> kingdomArg() {

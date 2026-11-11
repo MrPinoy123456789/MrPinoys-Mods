@@ -41,6 +41,26 @@ public final class RenownLand {
         return null;
     }
 
+    public static final Reason WRONG_STEP = new Reason("renown_land_wrong_step", "That land buy is out of order. Ask staff.");
+
+    /** Buys made so far, in whole steps of {@code renownLandClaimsPerStep}. */
+    public static int steps(Organization org, Knobs knobs) {
+        return org.renownLandClaims / Math.max(1, knobs.renownLandClaimsPerStep);
+    }
+
+    /**
+     * Why buy number {@code step} (counting from 1) cannot be granted now, or null when it can. The step must be the
+     * next one, so a replayed grant is refused; land staff added by hand by a part step also refuses, which Currency
+     * refunds.
+     */
+    public static Reason stepProblem(CharterState state, Knobs knobs, OrgId kingdom, int step) {
+        Reason problem = grantProblem(state, knobs, kingdom, Math.max(1, knobs.renownLandClaimsPerStep));
+        if (problem != null) return problem;
+        Organization org = state.org(kingdom).orElseThrow();
+        if (org.renownLandClaims % Math.max(1, knobs.renownLandClaimsPerStep) != 0 || step != steps(org, knobs) + 1) return WRONG_STEP;
+        return null;
+    }
+
     /** Adds the claims. The caller has checked {@link #grantProblem}. */
     public static void grant(CharterState state, OrgId kingdom, int claims) {
         state.org(kingdom).orElseThrow().renownLandClaims += claims;
