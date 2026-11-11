@@ -3,6 +3,7 @@
   "package": "foundry.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "ArmourEffectiveness",
     "CommandCreeperCharge",
     "CommandLightning",
     "CreativeSlotGuard",

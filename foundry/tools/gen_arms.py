@@ -383,7 +383,8 @@ def quake_maul():
               "A quake runs 10 blocks along the ground: 7 damage, and up they go.",
               "Flyers over it drift down and lose a wing charge.",
               "Underground it runs 14 blocks and is back in 10s, not 14s.",
-              "Takes mace enchants. Breach and Density hit harder on a Slam."],
+              "Cuts through armour: armour blocks 30% less, hits and Slam.",
+            "Takes mace enchants. Breach adds half its usual cut here."],
         mechanics=[
             # rooted while winding up: Slowness V, renewed while the hold lasts
             {"trigger": "while_charging", "actions": [effect("minecraft:slowness", 6, 4)]},
