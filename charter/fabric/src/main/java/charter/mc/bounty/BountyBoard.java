@@ -9,6 +9,7 @@ import charter.mc.CharterServer;
 import charter.mc.FriendlyFire;
 import charter.mc.Text;
 import charter.mc.land.LandItems;
+import charter.mc.land.PortalSafeZone;
 import charter.mc.land.SpawnRules;
 import charter.time.Durations;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -41,8 +42,9 @@ import java.util.UUID;
  * survival clock, and the Hunter's Compass. The rules are {@link Bounties}; the commands are {@link BountyCommands}.
  *
  * <p>The clock runs every {@link #EVERY_TICKS}: a target counts as active while online, in survival or adventure, not idle
- * for {@code presenceAfkMinutes}, and outside the spawn safe zone. The compass is a stamped compass that names its target;
- * every {@link #COMPASS_EVERY_TICKS} it is pointed at the middle of the square the target stands in, or set spinning.
+ * for {@code presenceAfkMinutes}, and outside the spawn and Nether portal safe zones. The compass is a stamped compass
+ * that names its target; every {@link #COMPASS_EVERY_TICKS} it is pointed at the middle of the square the target stands
+ * in, or set spinning.
  */
 public final class BountyBoard {
 
@@ -118,6 +120,8 @@ public final class BountyBoard {
         if (!p.gameMode.isSurvival()) return "not in survival";
         if (net.minecraft.util.Util.getMillis() - p.getLastActionTime() > Durations.minutes(rt.knobs.presenceAfkMinutes)) return "idle";
         if (safe(p)) return "in spawn";
+        // The Nether portal safe zone: nobody may hurt them there either, so it pauses the clock like spawn does.
+        if (PortalSafeZone.inZone(p.level(), p.blockPosition())) return "at a portal";
         return null;
     }
 

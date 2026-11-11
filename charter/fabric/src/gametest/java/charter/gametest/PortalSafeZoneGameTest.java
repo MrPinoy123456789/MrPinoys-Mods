@@ -1,6 +1,7 @@
 package charter.gametest;
 
 import charter.mc.CharterServer;
+import charter.mc.bounty.BountyBoard;
 import charter.mc.land.PortalSafeZone;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -27,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The Nether portal safe zone (owner, 2026-11-10): 8 blocks around a portal in the Nether. Players cannot hurt each
  * other when either is inside, lava and the like cannot be set down, the frame cannot be broken but can be relit, mobs
- * still count, and radius 0 turns it off.
+ * still count, a bounty target's survival clock stops there, and radius 0 turns it off.
  */
 public final class PortalSafeZoneGameTest {
 
@@ -87,6 +88,23 @@ public final class PortalSafeZoneGameTest {
             helper.assertTrue(!PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(nether, inside, frame, nether.getBlockState(frame), null),
                     "A player could break the portal frame");
             inside.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
+            // A bounty target's survival clock stops at the portal, as it does in spawn. The mock player is moved into the
+            // Nether by hand for the check and put back.
+            ServerLevel home = (ServerLevel) inside.level();
+            inside.setServerLevel(nether);
+            inside.setPos(Vec3.atBottomCenterOf(in));
+            inside.resetLastActionTime();
+            try {
+                String why = BountyBoard.inactive(inside, CharterServer.runtime());
+                helper.assertTrue("at a portal".equals(why), "A bounty target's clock ran at the portal: " + why);
+                inside.setPos(Vec3.atBottomCenterOf(far));
+                why = BountyBoard.inactive(inside, CharterServer.runtime());
+                helper.assertTrue(why == null, "A bounty target's clock stopped far from the portal: " + why);
+            } finally {
+                inside.setServerLevel(home);
+                inside.setPos(Vec3.atBottomCenterOf(helper.absolutePos(BlockPos.ZERO)));
+            }
 
             knobs.netherPortalSafeRadius = 0;
             helper.assertTrue(!PortalSafeZone.inZone(nether, portal.offset(2, 0, 0)), "Radius 0 did not turn the zone off");

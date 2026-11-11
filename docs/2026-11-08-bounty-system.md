@@ -136,7 +136,8 @@ Facts that only one source gave are marked uncertain.
 
 - **Surviving:** if the target gathers 3 hours of active online time within 7 days of the
   post, they survive.
-  - Active means online, not idle for 5 minutes, and outside the spawn safe zone.
+  - Active means online, not idle for 5 minutes, and outside the spawn safe zone and the
+    Nether portal safe zone (added 2026-11-11).
   - Time spent offline simply does not count, and the clock does not reset.
   - On survival, the target keeps half the bounty and the poster gets the other half back.
 - **Running out:** if 7 days pass first, the bounty runs out and the poster gets the whole
