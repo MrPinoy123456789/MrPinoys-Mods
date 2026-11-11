@@ -185,7 +185,8 @@ public final class BookCoverageGameTest {
                 w.open("the Primer", () -> PrimerPage.open(p, null, MorePages::page));
                 w.pressFirst();
                 w.open("More", () -> MorePages.page(p, null));
-                w.press(Text.get("book.leave.button"));
+                // Leave shows only to those who may leave alone (a Lord, or with membersCanLeave on).
+                w.pressIf(Text.get("book.leave.button"));
                 w.open("Break away", () -> BreakawayPages.page(p, null));
             }
 

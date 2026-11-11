@@ -66,6 +66,35 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ## Built, not shipped
 
+### Lords only leave and expel (`feature/lord-only-leave`, off d7c27b99 plus docs c2d6769f)
+
+Owner, 2026-11-11: "Make leaving/kicking out of kingdoms only for Lords and admins".
+
+- `charter.org.Release`, two knobs: `membersCanLeave` false and `expelLordsOnly` true. Turn either back to get the old
+  way, no code change.
+- **Leave** (`Leave.check`): a member who is not a Lord (holder of the kingdom's decision office) is refused with
+  "Only your Lord or staff can release you from the kingdom." A Lord leaves as before; staff (admin actor) and the
+  rules are never stopped. The book's More page and the chat page show Leave only to someone who may.
+- **Breakaway** (`BreakAway.check`) is leaving with others, so it is refused the same way with the knob off. It was
+  already unreachable live because founding is closed.
+- **Expel** (`Expel.check`): only the kingdom's Lords as players, the Lords' council voting as its seats, and staff.
+  An officer or rank with the manage members power, or a members' vote, is refused with "Only the kingdom's Lord or
+  staff can remove a member."
+- **New Lord routes** (there was none before; only staff could remove): `/charter lord expel <player>`, and "Release
+  from kingdom" on the book's citizen page (Discipline), asked first. On a council of Lords it becomes a seat proposal.
+- **What depended on leaving:**
+  - Mercenary: still needs no kingdom; a member is released by their Lord or staff first, a Lord leaves then picks.
+  - Joining another kingdom: still refused while a member elsewhere (`OTHER_TREE`); release first.
+  - Throne rebels: staff route unchanged (`faction remove` from the old kingdom, then `faction add`); admin actors
+    pass both rules.
+  - Execution and race change: `SetRace` by staff, no membership change; unaffected.
+  - Dissolving a kingdom removes everyone directly; unaffected. A sub-faction's secession vote is unaffected and needs
+    player founding (closed live).
+  - Audit DO_NOW 6 (CC-1): personal grants still outlive a membership. Not fixed here; more pressing now that staff
+    and Lords do the releasing.
+- Refusal lines that said "Leave it first" now say the Lord or staff must release them first.
+- Tests: `ReleaseTest` (core, 12 checks) and `LeaveRuleGameTest`.
+
 ### Throne challenges (`feature/throne-challenge`, off `feature/charter-renown-hooks` 58f22896)
 
 **Staged 2026-11-11 by the master** in `/staged-20261114` (d7c27b99, sha256 6ba752a6...), replacing 58f22896. Build

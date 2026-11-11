@@ -182,7 +182,7 @@ public final class FoundingGameTest {
             helper.assertTrue(all.contains(kit.rt.state.org(org).orElseThrow().raceLabel()), "The kingdom page does not say what joining makes you: " + all);
             helper.assertTrue(!all.toLowerCase().contains("gives away") && !all.toLowerCase().contains("garrison"),
                     "The faction page still lists what does not touch a member: " + all);
-            helper.assertTrue(all.contains(Text.get("book.join.no_vote")) && !all.contains("charter"), "The page does not say members cannot vote the ruler out: " + all);
+            helper.assertTrue(all.contains(Text.get(kit.rt.knobs.membersCanLeave ? "book.join.no_vote" : "book.join.no_vote_kept")) && !all.contains("charter"), "The page does not say members cannot vote the ruler out: " + all);
             NewcomerPages.home(newcomer, null);
             helper.assertTrue(BookDialogs.LAST.containsKey(newcomer.getUUID()), "The newcomer home sent no dialog");
 

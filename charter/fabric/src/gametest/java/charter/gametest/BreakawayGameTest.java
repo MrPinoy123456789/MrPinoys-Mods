@@ -46,6 +46,10 @@ public final class BreakawayGameTest {
     @GameTest(maxTicks = 200)
     public void aGroupBreaksAwayAndFoundsAKeep(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
+            // Breaking away is leaving with others: open only with membersCanLeave on (owner, 2026-11-11).
+            boolean leaveWas = kit.rt.knobs.membersCanLeave;
+            kit.rt.knobs.membersCanLeave = true;
+            try {
             ServerPlayer lord = kit.faction("Old");
             OrgId old = kit.orgOf(lord);
             ServerPlayer gil = member(kit, old);
@@ -73,15 +77,27 @@ public final class BreakawayGameTest {
             helper.assertTrue(kit.rt.state.isMember(id(lord), old), "The Lord left with them");
             helper.assertTrue(kit.rt.state.coresOf(fresh.id).size() == 1, "The new faction has no keep");
             helper.succeed();
+            } finally {
+                kit.rt.knobs.membersCanLeave = leaveWas;
+            }
         }
     }
 
     @GameTest(maxTicks = 200)
     public void leaveIsAButtonUnderMoreWithAConfirm(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
+            boolean leaveWas = kit.rt.knobs.membersCanLeave;
+            try {
             ServerPlayer lord = kit.faction("Exit");
             OrgId org = kit.orgOf(lord);
             ServerPlayer gil = member(kit, org);
+
+            // Kept in (the default): a member sees no Leave and no Break away under More.
+            kit.rt.knobs.membersCanLeave = false;
+            charter.mc.book.MorePages.page(gil, null);
+            helper.assertTrue(CharterCommands.tokens().newest(gil.getUUID(), Text.get("book.leave.button")).isEmpty(),
+                    "A member who may not leave was shown Leave");
+            kit.rt.knobs.membersCanLeave = true;
 
             charter.mc.book.MorePages.page(gil, null);
             press(helper, gil, Text.get("book.breakaway.button"));
@@ -99,6 +115,9 @@ public final class BreakawayGameTest {
             press(helper, lord, Text.get("book.leave.verb", "org", BookDialogs.clip(kit.rt.describe.org(org), 18)));
             helper.assertTrue(kit.rt.state.membership(id(lord)).isEmpty(), "The Lord could not leave");
             helper.succeed();
+            } finally {
+                kit.rt.knobs.membersCanLeave = leaveWas;
+            }
         }
     }
 
