@@ -70,8 +70,13 @@ public record FoundKeep(PlayerId founder, String name, String banner, ChunkKey c
         Optional<Breakaway> group = ctx.state.groupStartedBy(founder);
         List<PlayerId> others = group.isEmpty() ? List.of()
                 : movers(ctx, group.get()).stream().filter(p -> !p.equals(founder)).toList();
-        if (group.isPresent()) ctx.state.leave(founder);
-        List<HistoryEvent> events = new ArrayList<>(new Found(founder, name, Preset.LORDSHIP).apply(ctx));
+        List<HistoryEvent> revoked = new ArrayList<>();
+        if (group.isPresent()) {
+            revoked.addAll(charter.grant.PersonalGrants.endForMember(ctx.state, founder, ctx.now));
+            ctx.state.leave(founder);
+        }
+        List<HistoryEvent> events = new ArrayList<>(revoked);
+        events.addAll(new Found(founder, name, Preset.LORDSHIP).apply(ctx));
         Organization org = ctx.state.orgNamed(name.strip()).orElseThrow();
         org.people.banner = banner;
         org.people.name = name.strip();
@@ -80,6 +85,7 @@ public record FoundKeep(PlayerId founder, String name, String banner, ChunkKey c
             // Those who came along move into the new Lordship.
             ctx.state.removeBreakaway(group.get());
             for (PlayerId p : others) {
+                events.addAll(charter.grant.PersonalGrants.endForMember(ctx.state, p, ctx.now));
                 ctx.state.leave(p);
                 ctx.state.join(p, org.id, ctx.now);
                 ctx.state.player(p).lastFoundedAt = ctx.now;

@@ -88,4 +88,38 @@ public final class LeaveRuleGameTest {
             }
         }
     }
+
+    /** Audit DO_NOW 6 (CC-1): a member released by the Lord loses a power given by name, and coming back does not restore it. */
+    @GameTest(maxTicks = 100)
+    public void aReleasedMemberLosesTheirPersonalPower(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            var rt = kit.rt;
+            ServerPlayer lord = kit.faction("GrantEnds");
+            OrgId org = kit.orgOf(lord);
+            ServerPlayer bob = member(kit, org);
+            ServerPlayer gil = member(kit, org);
+            helper.assertTrue(rt.engine.run(new Actor.Player(id(lord)),
+                    new GrantPower(org, Power.MANAGE_MEMBERS, new Holder.OfPlayer(id(bob)), GrantScope.ANY, false, 0)).done(),
+                    "The Lord could not give Bob a power");
+            var grant = rt.state.grants().stream().filter(g -> !g.revoked() && g.recipient.equals(new Holder.OfPlayer(id(bob)))).findFirst();
+            helper.assertTrue(grant.isPresent(), "No grant names Bob");
+
+            kit.server.getCommands().performPrefixedCommand(lord.createCommandSourceStack(), "charter lord expel " + bob.getUUID());
+            helper.assertTrue(!rt.state.isMember(id(bob), org), "The Lord did not release Bob");
+            helper.assertTrue(grant.get().revoked(), "Bob kept the power after he was released");
+
+            console(kit, "charter admin faction add \"" + rt.describe.org(org) + "\" " + bob.getUUID());
+            helper.assertTrue(rt.state.isMember(id(bob), org), "Staff could not take Bob back");
+            boolean before = rt.knobs.expelLordsOnly;
+            try {
+                // With the Lords only rule off, only the power itself would let Bob expel: it must be gone.
+                rt.knobs.expelLordsOnly = false;
+                var tried = rt.engine.run(new Actor.Player(id(bob)), new Expel(org, id(gil)));
+                helper.assertTrue(!tried.done() && rt.state.isMember(id(gil), org), "Coming back brought Bob's power back: " + tried);
+            } finally {
+                rt.knobs.expelLordsOnly = before;
+            }
+            helper.succeed();
+        }
+    }
 }

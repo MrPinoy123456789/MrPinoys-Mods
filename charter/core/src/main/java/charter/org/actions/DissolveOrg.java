@@ -79,6 +79,7 @@ public record DissolveOrg(OrgId org) implements Action {
             for (Claim claim : List.copyOf(state.claimsOf(id))) state.removeClaim(claim.id);
             int members = 0;
             for (MemberRecord m : List.copyOf(state.members(id))) {
+                events.addAll(charter.grant.PersonalGrants.endForMember(state, m.player(), ctx.now));
                 state.leave(m.player());
                 members++;
             }

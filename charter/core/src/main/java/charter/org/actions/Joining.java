@@ -25,11 +25,15 @@ final class Joining {
 
     static List<HistoryEvent> join(ActionContext ctx, PlayerId player, OrgId org) {
         OrgId from = ctx.state.membership(player).map(MemberRecord::org).orElse(null);
+        List<HistoryEvent> events = new ArrayList<>();
+        // A move inside one kingdom keeps personal grants; a move to another kingdom ends them.
+        if (from != null && !ctx.state.root(from).equals(ctx.state.root(org))) {
+            events.addAll(charter.grant.PersonalGrants.endInTree(ctx.state, player, ctx.state.root(from), ctx.now));
+        }
         ctx.state.leave(player);
         ctx.state.join(player, org, ctx.now);
         ctx.state.removeInvite(org, player);
         ctx.state.removeJoinRequestsOf(player);
-        List<HistoryEvent> events = new ArrayList<>();
         events.add(new OrgEvents.Joined(ctx.now, org, player, from));
         Organization joined = ctx.state.org(org).orElseThrow();
         if (joined.status() == OrgStatus.FORMING && ctx.state.members(org).size() >= 2) {

@@ -44,6 +44,7 @@ public final class CoreSuite {
         charter.siege.WarWeekTest.run();
         charter.siege.WarImmunityTest.run();
         charter.org.ReleaseTest.run();
+        charter.grant.PersonalGrantsTest.run();
         charter.bounty.BountyTest.run();
         charter.grant.AuthorityTest.run();
         charter.land.LandTest.run();

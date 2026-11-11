@@ -66,6 +66,15 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ## Built, not shipped
 
+### Personal grants end with membership (`feature/grants-end-with-membership`, off 16a9ccf4)
+
+Audit DO_NOW 6 (CC-1); owner "Yes, fix it next", 2026-11-11. `charter.grant.PersonalGrants`: when a player leaves a
+kingdom's tree (leave, expel or release, joining another kingdom, a breakaway founding, their sub-faction dissolved),
+every live grant naming them by name inside that tree is revoked with a `GrantEvents.Revoked` each, before the
+membership goes. Coming back does not restore it. Moves inside one kingdom keep them; grants to offices and
+organizations are untouched (offices are unseated on leave already). Tests: `PersonalGrantsTest` (core) and
+`LeaveRuleGameTest.aReleasedMemberLosesTheirPersonalPower`.
+
 ### Lords only leave and expel (`feature/lord-only-leave`, off d7c27b99 plus docs c2d6769f)
 
 Owner, 2026-11-11: "Make leaving/kicking out of kingdoms only for Lords and admins".
@@ -90,8 +99,7 @@ Owner, 2026-11-11: "Make leaving/kicking out of kingdoms only for Lords and admi
   - Execution and race change: `SetRace` by staff, no membership change; unaffected.
   - Dissolving a kingdom removes everyone directly; unaffected. A sub-faction's secession vote is unaffected and needs
     player founding (closed live).
-  - Audit DO_NOW 6 (CC-1): personal grants still outlive a membership. Not fixed here; more pressing now that staff
-    and Lords do the releasing.
+  - Audit DO_NOW 6 (CC-1): fixed on `feature/grants-end-with-membership` (below).
 - Refusal lines that said "Leave it first" now say the Lord or staff must release them first.
 - Tests: `ReleaseTest` (core, 12 checks) and `LeaveRuleGameTest`.
 

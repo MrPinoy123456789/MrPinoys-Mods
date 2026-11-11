@@ -39,7 +39,9 @@ public record Leave(PlayerId player) implements Action {
     @Override
     public List<HistoryEvent> apply(ActionContext ctx) {
         OrgId org = ctx.state.membership(player).map(MemberRecord::org).orElseThrow();
+        List<HistoryEvent> events = new java.util.ArrayList<>(charter.grant.PersonalGrants.endForMember(ctx.state, player, ctx.now));
         ctx.state.leave(player);
-        return List.of(new OrgEvents.Left(ctx.now, org, player));
+        events.add(new OrgEvents.Left(ctx.now, org, player));
+        return events;
     }
 }
