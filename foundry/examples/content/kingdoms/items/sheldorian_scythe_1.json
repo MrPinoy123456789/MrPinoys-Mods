@@ -27,7 +27,7 @@
   },
   "handheld": true,
   "durability": 400,
-  "require_permission": "race:sheldorian",
+  "require_permission": "race:shel_dorian",
   "locked_message": "Only the Shel'dorian can wield this.",
   "keep_on_death": true,
   "mechanics": [

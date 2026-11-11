@@ -188,7 +188,7 @@
         "flap": false
       }
     ],
-    "race:sheldorian": [
+    "race:shel_dorian": [
       {
         "item": "kingdoms:sheldorian_hat",
         "slot": "head/hat",

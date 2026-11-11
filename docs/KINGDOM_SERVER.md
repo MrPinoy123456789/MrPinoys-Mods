@@ -715,6 +715,26 @@ name `Goblin` exactly, because the node, the traits and the weapon lock all read
 models `kingdoms:goblin_ears` and `kingdoms:goblin_sack` fail to load at boot. `--content` sends the bonuses too.
 Bedrock Goblins get the ears but not the sack, as back looks are not in `gen_bedrock_looks.py`.
 
+### A second race with no kingdom: the Shel'dorian (2026-11-11)
+
+A farming race with no kingdom, made exactly as the Goblins were: an organization flagged `raceOnly`. Its node is
+`race:shel_dorian`, because Charter makes the node from the name (lower case, anything but a letter or digit an
+underscore), so players see "Shel'dorian" and Foundry keys everything on `race:shel_dorian`.
+
+Foundry gives them the Fae's wing dash and half fall damage at 0.85 size, a straw sun hat and dragonfly wings, Harvest
+sense, and the farming passives (`farming` in `race_traits.json`: Green Thumb, Harvest Hands, Herder, Hearty). Their
+weapon is the Harvest Scythe, 6, 7, 8 at 1.3 with a sword's sweep (it is in the swords tag); right click a crop to
+harvest and replant every ripe crop in a 3 by 3 (5 by 5 at III), or dirt and grass to till the same square, 1
+durability a block (`foundry.mc.Scythe`). Crafted from an iron hoe, an iron ingot, wheat and a hay bale; upgraded with 2
+diamonds and 2 golden carrots, then a netherite ingot, a torchflower and a pitcher pod.
+
+To turn them on: deploy Foundry with `--content --worn --bedrock`, restart, then run once, with the name exact:
+
+    /charter admin faction createrace "Shel'dorian"
+
+No LuckPerms lines: Charter answers `race:shel_dorian` from the player's race. Bedrock players get the hat but not the
+wings (back looks are not in `gen_bedrock_looks.py`, as for the Fae and the Goblins' sack); the wing dash itself works.
+
 ## Locks on leaders
 
 Two knobs in `charter.json` (both default true, set both false on the kingdom server): `leadersChangeGovernance` stops

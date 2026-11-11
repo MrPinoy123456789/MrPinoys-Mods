@@ -443,7 +443,7 @@ NUMERALS = ["", " II", " III"]
 GATES = {"azrak_pick": ("azrak", "Dwarves of Azrak"), "aurelia_oathblade": ("aurelia", "Humans of Aurelia"),
          "azurius_trident": ("azurius", "Merfolk of Azurius"), "faeloria_staff": ("faeloria", "Fae of Faeloria"),
          "everdelle_wand": ("everdelle", "Fairies of Everdelle"), "goblin_snaghook": ("goblin", "Goblins"),
-         "sheldorian_scythe": ("sheldorian", "Shel'dorian")}
+         "sheldorian_scythe": ("shel_dorian", "Shel'dorian")}
 
 # The rank 1 recipe of each weapon: a cheap starter, so a player who loses one can make another. Only players of the race
 # get it in their recipe book (unlock_permission); 4 items or fewer, so it fits the inventory's 2 by 2 grid.

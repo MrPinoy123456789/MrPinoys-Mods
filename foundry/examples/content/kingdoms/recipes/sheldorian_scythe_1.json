@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "kingdoms:sheldorian_scythe_1",
   "type": "shapeless",
-  "unlock_permission": "race:sheldorian",
+  "unlock_permission": "race:shel_dorian",
   "ingredients": [
     "minecraft:iron_hoe",
     "minecraft:iron_ingot",

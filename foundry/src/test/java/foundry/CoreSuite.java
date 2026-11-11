@@ -715,7 +715,7 @@ public final class CoreSuite {
                     shape + ": every armour bone hangs from the bone it covers, so a helmet shows with a race look");
         }
         var looks = resourceJson("looks.json").getAsJsonArray();
-        check(looks.size() == 9, "the jar has Bedrock bones for the nine head looks, has " + looks.size());
+        check(looks.size() == 10, "the jar has Bedrock bones for the ten head looks, has " + looks.size());
         for (var e : looks) {
             String name = e.getAsString().substring(e.getAsString().indexOf(':') + 1);
             var look = resourceJson(name + ".json").getAsJsonObject();

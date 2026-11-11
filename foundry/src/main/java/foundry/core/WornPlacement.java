@@ -117,8 +117,8 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         races.put("race:mossbeard_s_muddle", List.of(new RaceLook("kingdoms:bombadil_cap", "head/hat", false, false)));
         races.put("race:goblin", List.of(new RaceLook("kingdoms:goblin_ears", "head/hat", false, false),
                 new RaceLook("kingdoms:goblin_sack", "chest/cape", false, false)));
-        // the Shel'dorian (no kingdom, node race:sheldorian): a straw sun hat and dragonfly wings that lift a second jump
-        races.put("race:sheldorian", List.of(new RaceLook("kingdoms:sheldorian_hat", "head/hat", false, false),
+        // the Shel'dorian (no kingdom, node race:shel_dorian): a straw sun hat and dragonfly wings that lift a second jump
+        races.put("race:shel_dorian", List.of(new RaceLook("kingdoms:sheldorian_hat", "head/hat", false, false),
                 new RaceLook("kingdoms:sheldorian_wings", "chest/cape", false, true, FAE_DOUBLE_JUMP, 0)));
         return Map.copyOf(races);
     }

@@ -64,7 +64,7 @@ public final class SheldorianGameTest {
 
     @GameTest(maxTicks = 20)
     public void theirTraitsAreTheFaesFlightSmallerWithFarming(GameTestHelper helper) {
-        var p = player(helper, "race:sheldorian");
+        var p = player(helper, "race:shel_dorian");
         var t = RaceTraitsRuntime.of(p.getUUID());
         helper.assertTrue(t.dash() != null && t.dash().charges() == 3, "no wing dash of 3 charges");
         helper.assertTrue(Math.abs(t.scale() - 0.85) < 1e-6, "not 0.85 tall: " + t.scale());
@@ -97,7 +97,7 @@ public final class SheldorianGameTest {
     /** Harvest Hands: about a quarter of ripe crops broken by hand give one more; never with Fortune, never another race. */
     @GameTest(maxTicks = 20)
     public void harvestHandsGivesOneMoreSometimes(GameTestHelper helper) {
-        var p = player(helper, "race:sheldorian");
+        var p = player(helper, "race:shel_dorian");
         var level = helper.getLevel();
         var at = helper.absolutePos(new BlockPos(2, 2, 2));
         int got = 0;
@@ -116,7 +116,7 @@ public final class SheldorianGameTest {
     /** Herder: two cows they breed wait 2.5 minutes, not 5, and the calf grows up a quarter sooner. */
     @GameTest(maxTicks = 20)
     public void herderBreedsSooner(GameTestHelper helper) {
-        var p = player(helper, "race:sheldorian");
+        var p = player(helper, "race:shel_dorian");
         var level = helper.getLevel();
         var a = (Animal) helper.spawn(EntityTypes.COW, new BlockPos(1, 2, 3));
         var b = (Animal) helper.spawn(EntityTypes.COW, new BlockPos(3, 2, 3));
@@ -137,7 +137,7 @@ public final class SheldorianGameTest {
     @GameTest(maxTicks = 20)
     public void heartyCropFoodFillsMore(GameTestHelper helper) {
         float[] got = new float[2];
-        String[] races = {"race:sheldorian", "race:aurelia"};
+        String[] races = {"race:shel_dorian", "race:aurelia"};
         for (int i = 0; i < 2; i++) {
             var p = player(helper, races[i]);
             p.getFoodData().setFoodLevel(4);
@@ -155,7 +155,7 @@ public final class SheldorianGameTest {
     public void theScytheHarvestsAndReplants(GameTestHelper helper) {
         field(helper, 7);
         helper.setBlock(new BlockPos(3, 2, 3), wheat(4));
-        var p = player(helper, "race:sheldorian");
+        var p = player(helper, "race:shel_dorian");
         p.setItemInHand(InteractionHand.MAIN_HAND, scythe(1));
         int done = Scythe.use(helper.getLevel(), p, helper.absolutePos(new BlockPos(2, 2, 2)), Scythe.reach(p.getMainHandItem()));
         helper.assertValueEqual(done, 8, "ripe crops harvested");
@@ -176,7 +176,7 @@ public final class SheldorianGameTest {
     @GameTest(maxTicks = 20)
     public void theScytheTillsASquare(GameTestHelper helper) {
         for (int x = 0; x <= 4; x++) for (int z = 0; z <= 4; z++) helper.setBlock(new BlockPos(x, 1, z), x % 2 == 0 ? Blocks.DIRT : Blocks.GRASS_BLOCK);
-        var p = player(helper, "race:sheldorian");
+        var p = player(helper, "race:shel_dorian");
         p.setItemInHand(InteractionHand.MAIN_HAND, scythe(3));
         int done = Scythe.use(helper.getLevel(), p, helper.absolutePos(new BlockPos(2, 1, 2)), Scythe.reach(p.getMainHandItem()));
         helper.assertValueEqual(done, 25, "blocks tilled");

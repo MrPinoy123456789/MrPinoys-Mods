@@ -31,7 +31,7 @@ public final class Scythe {
             "kingdoms:sheldorian_scythe_1", 1,
             "kingdoms:sheldorian_scythe_2", 1,
             "kingdoms:sheldorian_scythe_3", 2);
-    static final String RACE = "race:sheldorian";
+    static final String RACE = "race:shel_dorian";
     /** What a harvested crop is replanted from. */
     static final Map<Block, Item> SEED = Map.of(
             Blocks.WHEAT, Items.WHEAT_SEEDS,

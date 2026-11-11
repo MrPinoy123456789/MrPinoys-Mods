@@ -116,7 +116,7 @@ public final class Farming {
      */
     public static boolean harvestBonus(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state, ItemStack tool) {
         RaceTraits.Farming f = of(player);
-        if (f == null || f.harvestChance() <= 0 || player.isCreative() || !ripe(state)) return false;
+        if (f == null || f.harvestChance() <= 0 || player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.CREATIVE || !ripe(state)) return false;
         Item crop = CROP_ITEM.get(state.getBlock());
         if (crop == null) return false;
         int fortune = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.FORTUNE)
