@@ -84,4 +84,28 @@ public final class EarnAndChargeGameTest {
             helper.assertTrue(!text.contains("was charged 321 Marks"), "A refused external charge was logged");
         });
     }
+
+    @GameTest(maxTicks = 200)
+    public void anExternalCreditBanksAndWritesTheTransactionLogLine(GameTestHelper helper) {
+        Services s = Services.current;
+        Currency coin = s.coin();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID id = player.getUUID();
+        TxResult result = EconomyApi.creditExternal(id, "Lucky", 640, "fortune_ticket");
+        helper.assertTrue(result.ok() && s.economy.getBalance(id, coin) == 640, "The external credit did not bank 640 Marks");
+        TxResult none = EconomyApi.creditExternal(id, "Lucky", 0, "fortune_ticket");
+        helper.assertTrue(!none.ok() && s.economy.getBalance(id, coin) == 640, "A zero credit changed the balance");
+
+        Path log = FabricLoader.getInstance().getConfigDir().resolve("chartercurrency").resolve("transactions.log");
+        helper.succeedWhen(() -> {
+            String text;
+            try {
+                text = Files.exists(log) ? Files.readString(log) : "";
+            } catch (java.io.IOException e) {
+                text = "";
+            }
+            helper.assertTrue(text.contains("[Economy] Lucky was credited 640 Marks for fortune_ticket"),
+                    "transactions.log has no line for the external credit");
+        });
+    }
 }

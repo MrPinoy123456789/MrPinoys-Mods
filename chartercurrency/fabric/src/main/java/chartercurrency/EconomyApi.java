@@ -89,6 +89,28 @@ public final class EconomyApi {
         return result;
     }
 
+    /**
+     * Puts marks of coin in a player's bank for another mod (a Fortune Ticket's Sovereigns, bought with coin), and
+     * records it: a line in transactions.log and an analytics event with the reason, then flushes the account file.
+     * A failure changes and logs nothing.
+     */
+    public static TxResult creditExternal(UUID player, String playerName, long marks, String reason) {
+        EconomyService service = economy;
+        Services s = Services.current;
+        if (service == null || s == null) {
+            return new TxResult(TxStatus.INVALID_AMOUNT, null, marks, 0, 0);
+        }
+        TxResult result = service.deposit(player, s.coin(), marks);
+        if (!result.ok()) return result;
+        String name = playerName == null || playerName.isBlank() ? s.names.nameOf(player) : playerName;
+        s.log.tx(ExternalCharge.creditLine(name, marks, reason),
+                Analytics.Event.of(Analytics.EXTERNAL_CREDIT).player(player, name)
+                        .currency(Analytics.COIN).amount(marks).balanceAfter(result.actorBalance())
+                        .put("reason", reason));
+        s.flushMoney.run();
+        return result;
+    }
+
     /** The same, naming the player from the name cache. */
     public static TxResult chargeExternal(UUID player, long marks, String reason) {
         return chargeExternal(player, null, marks, reason);

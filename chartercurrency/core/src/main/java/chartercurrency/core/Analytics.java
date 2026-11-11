@@ -48,6 +48,8 @@ public final class Analytics {
     public static final String RENOWN_ADMIN = "renown_admin";
     /** Coin another mod took from a player (Fortune's stake). */
     public static final String EXTERNAL_CHARGE = "external_charge";
+    /** Coin another mod put in a player's bank (a Fortune Ticket's Sovereigns). */
+    public static final String EXTERNAL_CREDIT = "external_credit";
 
     /** The coin currency id, as events and snapshots name it. */
     public static final String COIN = "coin";

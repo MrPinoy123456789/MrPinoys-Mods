@@ -13,4 +13,10 @@ public final class ExternalCharge {
         return playerName + " was charged " + marks + " Marks for "
                 + (reason == null || reason.isBlank() ? "an outside mod" : reason);
     }
+
+    /** For example {@code Alex was credited 640 Marks for fortune_ticket}. */
+    public static String creditLine(String playerName, long marks, String reason) {
+        return playerName + " was credited " + marks + " Marks for "
+                + (reason == null || reason.isBlank() ? "an outside mod" : reason);
+    }
 }
