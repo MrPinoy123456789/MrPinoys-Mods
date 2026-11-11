@@ -70,6 +70,10 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 Same jar as the orphan grants command (owner asked for one jar).
 
+**Staged 2026-11-11 by the master** in `/staged-20261114`: 932cdd10, sha256 324c795d..., replacing f548b022. Build new
+Charter work on 932cdd10. After the restart the master runs `grants orphans` (then `clear`), `keeps cores` (then
+`fix`), and checks the `[Primer]` start line.
+
 - **Primer lecterns** (owner: "primer lectern is also annoying, it should just be part of the main kingdom lectern.
   The old primer lecterns also can't be destroyed"). Keeps get none now. Every old one is unregistered once on the
   first tick after start (logged as "[Primer] N old Primer lecterns are plain lecterns now"); it is then an ordinary
