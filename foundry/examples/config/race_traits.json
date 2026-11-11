@@ -99,7 +99,7 @@
     }
   },
   "race:everdelle": {
-    "scale": 0.5,
+    "scale": 0.7,
     "sense": {
       "name": "Glimmer sense",
       "blocks": [
@@ -125,7 +125,7 @@
     }
   },
   "race:goblin": {
-    "scale": 0.5,
+    "scale": 0.7,
     "stride": {
       "bonus": 0.1,
       "ground": "anywhere"
