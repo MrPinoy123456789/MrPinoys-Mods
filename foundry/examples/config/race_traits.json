@@ -3,6 +3,7 @@
   "reachScaleStrength": 0.5,
   "combatBeatPauseSeconds": 15,
   "combatRechargeMultiplier": 0.5,
+  "rocketCombatSeconds": 30,
   "glideSpearSpeedCap": 17,
   "race:azrak": {
     "furnace_exp": 0.5,
@@ -64,9 +65,9 @@
     "flight": {
       "leap": 1.05,
       "leap_cooldown": 100,
-      "beats": 2,
-      "beat_lift": 0.6875,
-      "beat_push": 0.375,
+      "beats": 3,
+      "beat_lift": 0.55,
+      "beat_push": 0.3,
       "refill": 200,
       "max_speed": 1.2
     },
@@ -120,9 +121,9 @@
     "flight": {
       "leap": 1.05,
       "leap_cooldown": 100,
-      "beats": 2,
-      "beat_lift": 0.6875,
-      "beat_push": 0.375,
+      "beats": 3,
+      "beat_lift": 0.55,
+      "beat_push": 0.3,
       "refill": 200,
       "max_speed": 1.2
     }

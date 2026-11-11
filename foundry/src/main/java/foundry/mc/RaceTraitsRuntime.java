@@ -209,7 +209,7 @@ public final class RaceTraitsRuntime {
     /** For a test: sets how much attack reach follows size, as the file's reachScaleStrength would. */
     public static void reachStrengthForTest(double strength) {
         traits = new RaceTraits(traits.races(), strength, traits.combatPauseSeconds(), traits.glideSpearSpeedCap(),
-                traits.combatRechargeMultiplier());
+                traits.combatRechargeMultiplier(), traits.rocketCombatSeconds());
     }
 
     /** The reach strength in force. */

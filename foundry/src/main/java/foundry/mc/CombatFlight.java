@@ -12,11 +12,37 @@ import net.minecraft.world.damagesource.DamageSource;
  * they shot or threw; Foundry sees it itself, so it needs no Charter.
  */
 public final class CombatFlight {
+    /** The tick of each player's last PvP hit, dealt or taken (the rocket limit reads it); kept over a relog, so logging out is no way round it. */
+    private static final java.util.Map<java.util.UUID, Long> LAST_HIT = new java.util.HashMap<>();
+
     private CombatFlight() {}
+
+    /** True when this player dealt or took a PvP hit within the last {@code ticks}. */
+    public static boolean hitWithin(ServerPlayer player, long ticks) {
+        Long at = LAST_HIT.get(player.getUUID());
+        return at != null && player.level().getServer().getTickCount() - at < ticks;
+    }
+
+    /** Ticks since this player's last PvP hit, or Long.MAX_VALUE for none. */
+    public static long sinceHit(ServerPlayer player) {
+        Long at = LAST_HIT.get(player.getUUID());
+        return at == null ? Long.MAX_VALUE : player.level().getServer().getTickCount() - at;
+    }
+
+    /** Counts a PvP hit for this player now. Public for tests. */
+    public static void fought(ServerPlayer player) {
+        LAST_HIT.put(player.getUUID(), (long) player.level().getServer().getTickCount());
+    }
+
+    static void clear() {
+        LAST_HIT.clear();
+    }
 
     /** A hurt landed (the AFTER_DAMAGE event): when both sides are players, both have their refills slowed. */
     public static void hurt(ServerPlayer victim, DamageSource source) {
         if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
+        fought(victim);
+        fought(attacker);
         slow(victim);
         slow(attacker);
     }

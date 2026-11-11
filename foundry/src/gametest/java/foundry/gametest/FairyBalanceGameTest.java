@@ -112,17 +112,24 @@ public final class FairyBalanceGameTest {
         helper.succeed();
     }
 
-    /** Two stronger beats (the staged race_traits.json): 2 beats, each 25% stronger, and only two in the air. */
+    /** The old three beats are back (owner, 2026-11-11): 3 beats at lift 0.55, push 0.3, and only three in the air. */
     @GameTest(maxTicks = 20)
-    public void twoStrongerBeatsParseAndSpend(GameTestHelper helper) {
+    public void threeBeatsParseAndSpend(GameTestHelper helper) {
         var parsed = RaceTraits.parse("{\"race:everdelle\": {\"scale\": 0.7, \"flight\": {\"leap\": 1.05, \"leap_cooldown\": 100,"
-                + " \"beats\": 2, \"beat_lift\": 0.6875, \"beat_push\": 0.375, \"refill\": 200, \"max_speed\": 1.2}},"
+                + " \"beats\": 3, \"beat_lift\": 0.55, \"beat_push\": 0.3, \"refill\": 200, \"max_speed\": 1.2}},"
                 + " \"combatBeatPauseSeconds\": 15, \"combatRechargeMultiplier\": 0.5, \"glideSpearSpeedCap\": 17, \"reachScaleStrength\": 0.5}");
         helper.assertTrue(parsed.problems().isEmpty(), "problems: " + parsed.problems());
         var f = parsed.traits().of("race:everdelle").flight();
-        helper.assertTrue(f.beats() == 2 && Math.abs(f.beatLift() - 0.6875) < 1e-9 && Math.abs(f.beatPush() - 0.375) < 1e-9, "flight " + f);
+        helper.assertTrue(f.equals(RaceTraits.defaults().of("race:everdelle").flight())
+                && f.equals(RaceTraits.defaults().of("race:faeloria").flight()), "the file's flight is not the Fairies' and Fae's default: " + f);
+        helper.assertTrue(f.beats() == 3 && Math.abs(f.beatLift() - 0.55) < 1e-9 && Math.abs(f.beatPush() - 0.3) < 1e-9, "flight " + f);
         helper.assertTrue(parsed.traits().combatPauseSeconds() == 15 && parsed.traits().glideSpearSpeedCap() == 17
-                && parsed.traits().combatRechargeMultiplier() == 0.5, "the knobs did not read");
+                && parsed.traits().combatRechargeMultiplier() == 0.5 && parsed.traits().rocketSeconds() == 30, "the knobs did not read");
+        var rockets = RaceTraits.parse("{\"combatBeatPauseSeconds\": 20, \"rocketCombatSeconds\": 8}");
+        helper.assertTrue(rockets.problems().isEmpty() && rockets.traits().rocketSeconds() == 8, "rocketCombatSeconds did not read");
+        helper.assertTrue(RaceTraits.parse("{\"combatBeatPauseSeconds\": 20}").traits().rocketSeconds() == 30,
+                "left out, the rocket limit is not its own 30 s");
+        helper.assertTrue(RaceTraits.parse("{\"rocketCombatSeconds\": 0}").traits().rocketSeconds() == 0, "0 seconds did not read");
         helper.assertFalse(RaceTraits.parse("{\"combatRechargeMultiplier\": 2}").problems().isEmpty(), "a multiplier over 1 was not reported");
         var w = new WingFlight();
         w.tick(false, false, false, true, 0, f);
@@ -131,7 +138,7 @@ public final class FairyBalanceGameTest {
             if (w.tick(true, false, false, true, t, f) == WingFlight.Act.BEAT) beats++;
             w.tick(false, false, false, true, t + 1, f);
         }
-        helper.assertValueEqual(beats, 2, "beats in one glide");
+        helper.assertValueEqual(beats, 3, "beats in one glide");
         helper.succeed();
     }
 }

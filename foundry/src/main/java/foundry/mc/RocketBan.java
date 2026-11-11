@@ -9,28 +9,34 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 
 /**
- * No rockets while gliding (owner, 2026-11-10 "Rocket + Elytra not okay", widened 2026-11-11 to every glide after
- * complaints about endless flight): a firework used while gliding, on an elytra, a Foundry glider or a Fairy's race
- * wings, does nothing and is not used up. A crossbow's fireworks are not a use, so they are untouched. The
- * FireworkBoost mixin asks {@link #refuses}; the server decides, so Java and Bedrock alike, and the UseResync mixin
+ * Rockets are a combat limit (owner, 2026-11-11: "make rockets just a combat limitation"; before that no rockets on any
+ * glide): a firework used while gliding, on an elytra, a Foundry glider or race wings, works as usual except for
+ * {@code rocketCombatSeconds} (race_traits.json, 30) after a PvP hit, dealt or taken
+ * (CombatFlight). Then it does nothing and is not used up. A crossbow's fireworks are not a use, so they are untouched.
+ * The FireworkBoost mixin asks {@link #refuses}; the server decides, so Java and Bedrock alike, and the UseResync mixin
  * sends the hand slot back so no client shows the rocket as spent.
  */
 public final class RocketBan {
-    public static final String MESSAGE = "No rockets while gliding.";
+    /** The action bar line, with the seconds left. */
+    public static String message(long ticksLeft) {
+        return "No rockets in a fight: " + Math.max(1, (ticksLeft + 19) / 20) + "s";
+    }
     /** At most one action bar line per player in this many ticks. */
     static final int MESSAGE_EVERY = 40;
     private static final Map<UUID, Long> TOLD_AT = new HashMap<>();
 
     private RocketBan() {}
 
-    /** True when this player is gliding, on anything: the rocket is refused and they are told. */
+    /** True when this player is gliding, on anything, within the combat window: the rocket is refused and they are told. */
     public static boolean refuses(ServerPlayer player) {
         if (!player.isFallFlying()) return false;
+        long window = RaceTraitsRuntime.traits().rocketSeconds() * 20L;
+        if (window <= 0 || !CombatFlight.hitWithin(player, window)) return false;
         long now = player.level().getServer().getTickCount();
         Long told = TOLD_AT.get(player.getUUID());
         if (told == null || now - told >= MESSAGE_EVERY) {
             TOLD_AT.put(player.getUUID(), now);
-            player.sendSystemMessage(Component.literal(MESSAGE), true);
+            player.sendSystemMessage(Component.literal(message(window - CombatFlight.sinceHit(player))), true);
         }
         // the client may have counted the rocket as spent: the UseResync mixin sends the hand slot back
         return true;

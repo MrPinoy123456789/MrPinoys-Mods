@@ -308,7 +308,7 @@ public final class CoreSuite {
             var shippedTraits = foundry.core.RaceTraits.parse(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
             var shippedFae = shippedTraits.traits().of("race:faeloria");
             check(shippedTraits.problems().isEmpty() && shippedFae.dash() == null && shippedFae.flight() != null
-                    && shippedFae.flight().equals(shippedTraits.traits().of("race:everdelle").flight()) && shippedFae.flight().beats() == 2
+                    && shippedFae.flight().equals(shippedTraits.traits().of("race:everdelle").flight()) && shippedFae.flight().beats() == 3
                     && shippedTraits.traits().of("race:shel_dorian").dash() != null,
                     "the shipped race_traits.json flies the Fae on the Fairies' numbers, with no wing dash; the Shel'dorian keep theirs");
         } catch (java.io.IOException e) {

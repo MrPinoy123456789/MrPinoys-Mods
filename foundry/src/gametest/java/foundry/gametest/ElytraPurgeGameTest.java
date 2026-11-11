@@ -382,33 +382,68 @@ public class ElytraPurgeGameTest {
         helper.succeed();
     }
 
-    /** No rockets while gliding on anything: an elytra, race wings, a Fairy's own glide. Refused, not used up. */
+    /**
+     * Rockets are a combat limit (owner, 2026-11-11): on any glide a rocket works, except for 30 s after a PvP hit, dealt
+     * or taken; then it is refused and not used up, with the seconds left on the action bar. On foot it is never stopped.
+     */
     @GameTest(maxTicks = 20)
-    public void noRocketsWhileGliding(GameTestHelper helper) {
+    public void rocketsWorkOnAGlideExceptInAFight(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var flyer = player(helper, "race:everdelle");
         flyer.setItemSlot(EquipmentSlot.CHEST, elytra());
         flyer.startFallFlying();
         flyer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FIREWORK_ROCKET, 3));
+        helper.assertFalse(foundry.mc.RocketBan.refuses(flyer), "a rocket on a glide out of a fight was refused");
+        // a PvP hit: from now on, for 30 s, the glide takes no rocket
+        foundry.mc.CombatFlight.fought(flyer);
         var result = flyer.getMainHandItem().use(level, flyer, InteractionHand.MAIN_HAND);
-        helper.assertTrue(result == InteractionResult.FAIL, "a rocket on an elytra was not refused: " + result);
+        helper.assertTrue(result == InteractionResult.FAIL, "a rocket in a fight was not refused: " + result);
         helper.assertValueEqual(flyer.getMainHandItem().getCount(), 3, "rockets left in the hand");
-        // race wings, and a Fairy gliding on nothing at all
-        var winged = player(helper, "race:everdelle");
-        winged.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:fairy_wings"))));
-        winged.startFallFlying();
-        helper.assertTrue(foundry.mc.RocketBan.refuses(winged), "a rocket on race wings was let through");
-        var fairy = player(helper, "race:everdelle");
-        fairy.startFallFlying();
-        fairy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FIREWORK_ROCKET, 3));
-        var raceOnly = fairy.getMainHandItem().use(level, fairy, InteractionHand.MAIN_HAND);
-        helper.assertTrue(raceOnly == InteractionResult.FAIL && fairy.getMainHandItem().getCount() == 3, "a Fairy's own glide took a rocket");
         helper.assertTrue(level.getEntitiesOfClass(FireworkRocketEntity.class, helper.getBounds().inflate(4)).isEmpty(), "a rocket flew");
-        // on the ground, a rocket is not stopped
+        helper.assertTrue(foundry.mc.CombatFlight.hitWithin(flyer, 30 * 20) && foundry.mc.CombatFlight.sinceHit(flyer) == 0,
+                "the fight was not counted now");
+        helper.assertValueEqual(foundry.mc.RocketBan.message(30 * 20), "No rockets in a fight: 30s", "the action bar line");
+        helper.assertValueEqual(foundry.mc.RocketBan.message(1), "No rockets in a fight: 1s", "the last second");
+        // the other side of the hit is limited too, through the hurt handler
+        var foe = player(helper, "race:faeloria");
+        foe.setItemSlot(EquipmentSlot.CHEST, elytra());
+        foe.startFallFlying();
+        var victim = player(helper, "race:everdelle");
+        victim.setItemSlot(EquipmentSlot.CHEST, elytra());
+        victim.startFallFlying();
+        helper.assertFalse(foundry.mc.RocketBan.refuses(foe), "the Fae's rocket was refused before the fight");
+        foundry.mc.CombatFlight.hurt(victim, level.damageSources().playerAttack(foe));
+        helper.assertTrue(foundry.mc.RocketBan.refuses(foe) && foundry.mc.RocketBan.refuses(victim), "a PvP hit did not limit both sides");
+        // on the ground, a rocket is not stopped, fight or not
         var walker = player(helper, null);
         walker.setItemSlot(EquipmentSlot.CHEST, elytra());
+        foundry.mc.CombatFlight.fought(walker);
         helper.assertFalse(foundry.mc.RocketBan.refuses(walker), "a rocket off the glide was refused");
         helper.succeed();
+    }
+
+    /** Once the fight is 30 s behind them, a glide takes a rocket again (the slow recharge is over by 15 s). */
+    @GameTest(maxTicks = 640)
+    public void rocketsComeBackThirtySecondsAfterTheFight(GameTestHelper helper) {
+        var flyer = player(helper, "race:everdelle");
+        flyer.setItemSlot(EquipmentSlot.CHEST, elytra());
+        foundry.mc.CombatFlight.fought(flyer);
+        foundry.mc.CombatFlight.slow(flyer);
+        helper.runAfterDelay(15 * 20 + 2, () -> {
+            flyer.startFallFlying();
+            helper.assertTrue(foundry.mc.RocketBan.refuses(flyer), "the rocket limit ended with the 15 s slow recharge");
+            helper.assertFalse(foundry.mc.FairyFlight.refillSlowed(flyer.getUUID(), helper.getLevel().getServer().getTickCount()),
+                    "the slow recharge outlasted 15 s");
+        });
+        helper.runAfterDelay(30 * 20 - 5, () -> {
+            flyer.startFallFlying();
+            helper.assertTrue(foundry.mc.RocketBan.refuses(flyer), "the limit ended before 30 s");
+        });
+        helper.runAfterDelay(30 * 20 + 2, () -> {
+            flyer.startFallFlying();
+            helper.assertFalse(foundry.mc.RocketBan.refuses(flyer), "the limit lasted past 30 s");
+            helper.succeed();
+        });
     }
 
 }

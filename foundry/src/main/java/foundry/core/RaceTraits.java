@@ -18,7 +18,7 @@ import java.util.Map;
  * I, which is 0.2), the same kind of number the Speed effect itself adds.
  */
 public record RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap,
-                         double combatRechargeMultiplier) {
+                         double combatRechargeMultiplier, int rocketCombatSeconds) {
     /**
      * How much of a race's size its attack reach follows (owner, 2026-11-11: "go halfway, not full nerf"): reach is
      * {@code 3 x (1 - strength x (1 - scale))}, so at 0.5 a 0.7 race hits from 2.55 blocks; 0 turns it off, 1 is the
@@ -40,6 +40,24 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * {@code "combatRechargeMultiplier"} at the top of race_traits.json.
      */
     public static final double DEFAULT_COMBAT_RECHARGE_MULTIPLIER = 0.5;
+
+    /**
+     * Rockets while gliding (owner, 2026-11-11: "make rockets just a combat limitation", then "make the rocket 30
+     * seconds after a pvp hit"): a firework works on any glide except for this many seconds after a PvP hit, dealt or
+     * taken. Its own knob, apart from the 15 s slow recharge. {@code "rocketCombatSeconds"} at the top of
+     * race_traits.json; 0 lets rockets through always.
+     */
+    public static final int DEFAULT_ROCKET_COMBAT_SECONDS = 30;
+
+    public RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap,
+                      double combatRechargeMultiplier) {
+        this(races, reachStrength, combatPauseSeconds, glideSpearSpeedCap, combatRechargeMultiplier, DEFAULT_ROCKET_COMBAT_SECONDS);
+    }
+
+    /** Seconds after a PvP hit that a rocket is refused on a glide. */
+    public int rocketSeconds() {
+        return rocketCombatSeconds;
+    }
 
     /**
      * A spear's charge while gliding (owner, 2026-11-11, after complaints about spear dives): the speed it counts is no
@@ -242,6 +260,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                 new Sense("Treasure sense", TREASURE, 8, 40, 0xC9CED8), 0.1, null, null, Slide.DEFAULT));
         // the Fae fly as the Fairies do since 2026-11-11 (owner: "Give the Fae the fairy's flight instead"); the shipped
         // race_traits.json carries both races' live numbers, these defaults only stand in when it is missing
+        // 3 beats, as live had before the 2026-11-11 balance pass; the owner brought them back the same day
         Flight fairyFlight = new Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2);
         r.put("race:faeloria", new Trait(null, null, 0.5, 0.15, new Sense("Herb sense", HERBS, 12, 40, 0x7CD35A), 0,
                 fairyFlight, null, null, null, false, 1));
@@ -281,6 +300,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         int pause = DEFAULT_COMBAT_PAUSE_SECONDS;
         double spearCap = DEFAULT_GLIDE_SPEAR_SPEED_CAP;
         double recharge = DEFAULT_COMBAT_RECHARGE_MULTIPLIER;
+        int rocketSeconds = DEFAULT_ROCKET_COMBAT_SECONDS;
         for (var en : root.entrySet()) {
             if (en.getKey().startsWith("_")) continue;  // a comment
             if (en.getKey().equals("glideSpearSpeedCap")) {
@@ -293,6 +313,19 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                 if (spearCap < 0 || spearCap > 100) {
                     problems.add("race_traits.json: glideSpearSpeedCap must be 0 to 100");
                     spearCap = Math.max(0, Math.min(100, spearCap));
+                }
+                continue;
+            }
+            if (en.getKey().equals("rocketCombatSeconds")) {
+                try {
+                    rocketSeconds = en.getValue().getAsInt();
+                } catch (RuntimeException ex) {
+                    problems.add("race_traits.json: rocketCombatSeconds must be a whole number of seconds, 0 to 120");
+                    continue;
+                }
+                if (rocketSeconds < 0 || rocketSeconds > 120) {
+                    problems.add("race_traits.json: rocketCombatSeconds must be 0 to 120");
+                    rocketSeconds = Math.max(0, Math.min(120, rocketSeconds));
                 }
                 continue;
             }
@@ -346,7 +379,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                 problems.add(where + " has a value of the wrong type (" + ex.getMessage() + ")");
             }
         }
-        return new Parsed(new RaceTraits(Map.copyOf(races), reach, pause, spearCap, recharge), List.copyOf(problems));
+        return new Parsed(new RaceTraits(Map.copyOf(races), reach, pause, spearCap, recharge, rocketSeconds), List.copyOf(problems));
     }
 
     private static Trait trait(JsonObject o, String where, List<String> problems) {
