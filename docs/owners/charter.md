@@ -68,6 +68,15 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ### Renown hooks (`feature/charter-renown-hooks`, off `feature/admin-beef-war` 29fc6a57)
 
+**Built 2026-11-11, reported to the master, not staged by me.** Tip 3bd5509b also merges warfare's
+`feature/bounty-portal-pause` 31837074 (the bounty clock stops at a Nether portal), so one jar carries both on top of
+the staff beef war. Full build at `-PgametestHeap=3000m`: core 5,712, fabric 804, all 386 gametests passed. 2500m now
+runs out of heap on this suite. Jar `charter/fabric/build/libs/MrPinoys_Charter-0.1.0.jar` in the `angry-nash-3a598e`
+worktree, 2,344,132 bytes, sha256 cdd0aaad6031eefe008e768f477b1367beac79c618ab51680844990b12819520. New knobs
+(defaults are the owner's numbers, no live edit needed): immunityHours 48, immunityCooldownDays 14,
+immunityRecentDeclareHours 24, renownLandMaxClaims 64, renownLandClaimsPerStep 16. New en_us keys: renown.immunity.*
+and renown.land.* (load from the jar).
+
 Owner approved both Renown catalogue items on 2026-11-11 ("Approve as is"). Owner-economy sells them on
 `feature/renown-catalogue`: it spends the Renown, runs the command as the console, and on a 0 (or a throw) refunds
 in full and shows the Lord the `sendFailure` line word for word. So every rule lives here and every refusal line is
