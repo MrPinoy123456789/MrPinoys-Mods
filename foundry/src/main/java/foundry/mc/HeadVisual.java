@@ -37,7 +37,9 @@ public final class HeadVisual {
         Equippable eq = realHead.get(DataComponents.EQUIPPABLE);
         if (eq == null || eq.slot() != EquipmentSlot.HEAD || eq.assetId().isEmpty()) return null;
         Identifier asset = eq.assetId().get().identifier();
-        if (!"minecraft".equals(asset.getNamespace()) || !MATERIALS.contains(asset.getPath())) return null;
+        // a vanilla helmet, or the Safety Goggles (a look on them is the look on the goggles' own shell)
+        boolean goggles = asset.toString().equals(Goggles.ASSET);
+        if (!goggles && (!"minecraft".equals(asset.getNamespace()) || !MATERIALS.contains(asset.getPath()))) return null;
         if (!(trinket.getItem() instanceof FoundryItem item) || item.def() == null) return null;
         var id = item.def().id();
         Identifier model = Identifier.fromNamespaceAndPath(id.namespace(), id.path() + "_on_" + asset.getPath());

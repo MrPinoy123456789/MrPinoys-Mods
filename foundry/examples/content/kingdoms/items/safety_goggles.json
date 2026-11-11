@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:safety_goggles",
+  "display_name": "Safety Goggles",
+  "lore": [
+    "Wear them in your helmet slot.",
+    "A dust trail points to lava within 8 blocks.",
+    "Craft: 2 glass panes, leather and a magma cream."
+  ],
+  "base_item": "minecraft:leather_helmet",
+  "texture": "kingdoms:item/safety_goggles",
+  "stack_size": 1,
+  "durability": 200,
+  "rarity": "common"
+}

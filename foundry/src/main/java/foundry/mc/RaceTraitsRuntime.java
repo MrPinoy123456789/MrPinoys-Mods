@@ -277,7 +277,15 @@ public final class RaceTraitsRuntime {
      * test can drive it.
      */
     public static BlockPos sense(ServerPlayer player, RaceTraits.Sense sense) {
-        BlockPos found = find(player, sense);
+        return sense(player, sense, 0);
+    }
+
+    /**
+     * As {@link #sense(ServerPlayer, RaceTraits.Sense)}, skipping finds within {@code ignoreWithin} blocks of the player
+     * (the Safety Goggles leave out the lava they stand in or beside).
+     */
+    public static BlockPos sense(ServerPlayer player, RaceTraits.Sense sense, double ignoreWithin) {
+        BlockPos found = find(player, sense, ignoreWithin);
         UUID id = player.getUUID();
         if (found == null) {
             POINTED.remove(id);
@@ -309,6 +317,11 @@ public final class RaceTraitsRuntime {
 
     /** The nearest block within the sense's radius that it looks for, or null. */
     static BlockPos find(ServerPlayer player, RaceTraits.Sense sense) {
+        return find(player, sense, 0);
+    }
+
+    static BlockPos find(ServerPlayer player, RaceTraits.Sense sense, double ignoreWithin) {
+        double skip = ignoreWithin * ignoreWithin;
         List<Matcher> matchers = matchers(sense);
         if (matchers.isEmpty()) return null;
         var level = player.level();
@@ -325,6 +338,7 @@ public final class RaceTraitsRuntime {
                     if (!level.isLoaded(at)) continue;
                     BlockState state = level.getBlockState(at);
                     if (state.isAir()) continue;
+                    if (skip > 0 && at.distToCenterSqr(player.position()) <= skip) continue;
                     for (Matcher m : matchers) {
                         if (m.test(level, at, state)) {
                             hits.add(at.immutable());

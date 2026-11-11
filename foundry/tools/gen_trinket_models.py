@@ -1320,7 +1320,13 @@ def mirror_front_to_back(el):
 # models: the vanilla helmet shell, textured from the vanilla armour texture, with the antlers on top. One model per
 # helmet material. The vanilla armour textures are added to the items atlas by assets/minecraft/atlases/items.json
 # (Polymer merges atlas files), so nothing of Mojang's is copied into the pack.
-HELMET_MATERIALS = ["leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle_scute", "copper"]
+HELMET_MATERIALS = ["leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle_scute", "copper", "safety_goggles"]
+# A shell that is not a vanilla helmet: its texture (the Safety Goggles, tools/gen_goggles.py)
+SHELL_TEXTURE = {"safety_goggles": "kingdoms:entity/equipment/humanoid/safety_goggles"}
+
+
+def shell_texture(mat):
+    return SHELL_TEXTURE.get(mat, f"minecraft:entity/equipment/humanoid/{mat}")
 HELMETS = os.path.join(ASSETS, "items")
 ATLAS = os.path.join(HERE, "..", "examples", "assets", "minecraft", "atlases", "items.json")
 
@@ -1374,7 +1380,7 @@ def write_helmets(head_items):
     os.makedirs(HELMETS, exist_ok=True)
     sources = []
     for mat in HELMET_MATERIALS:
-        sources.append({"type": "minecraft:single", "resource": f"minecraft:entity/equipment/humanoid/{mat}"})
+        sources.append({"type": "minecraft:single", "resource": shell_texture(mat)})
         if mat == "leather":
             sources.append({"type": "minecraft:single", "resource": "minecraft:entity/equipment/humanoid/leather_overlay"})
     for head, head_elements in head_items.items():
@@ -1389,8 +1395,7 @@ def write_helmets(head_items):
 
 def write_helmet(head, head_elements, mat):
     """One "head item on a helmet" model (the vanilla helmet shell with the head item on top) and its client item."""
-    textures = {"0": f"kingdoms:item/worn/{head}", "1": f"minecraft:entity/equipment/humanoid/{mat}",
-                "particle": f"minecraft:entity/equipment/humanoid/{mat}"}
+    textures = {"0": f"kingdoms:item/worn/{head}", "1": shell_texture(mat), "particle": shell_texture(mat)}
     elements = [helmet_shell("#1", mat == "leather")]
     if mat == "leather":
         # the undyed overlay (the leather helmet's trim), a hair outside the dyed shell so the two never flicker

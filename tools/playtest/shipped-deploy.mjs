@@ -95,6 +95,9 @@ const content = has('--content') ? [
   // real textured blocks (block_model, the Fortune machine): their Java block models and textures
   ['/config/foundry/assets/kingdoms/models/block', files(resolve(ex, 'assets/kingdoms/models/block'), /\.json$/)],
   ['/config/foundry/assets/kingdoms/textures/block', files(resolve(ex, 'assets/kingdoms/textures/block'), /\.png$/)],
+  // equipment assets drawn on the body (the Safety Goggles) and their textures
+  ['/config/foundry/assets/kingdoms/equipment', files(resolve(ex, 'assets/kingdoms/equipment'), /\.json$/)],
+  ['/config/foundry/assets/kingdoms/textures/entity/equipment/humanoid', files(resolve(ex, 'assets/kingdoms/textures/entity/equipment/humanoid'), /\.png$/)],
   // the Charter Currency coin looks: vanilla nuggets that Charter Currency stamps with these item models
   ['/config/foundry/assets/chartercurrency/items', files(resolve(ex, 'assets/chartercurrency/items'), /\.json$/)],
   ['/config/foundry/assets/chartercurrency/models/item', files(resolve(ex, 'assets/chartercurrency/models/item'), /\.json$/)],

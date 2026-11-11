@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:safety_goggles",
+  "type": "shaped",
+  "pattern": [
+    "GLG",
+    " M "
+  ],
+  "key": {
+    "G": "minecraft:glass_pane",
+    "L": "minecraft:leather",
+    "M": "minecraft:magma_cream"
+  },
+  "result": "kingdoms:safety_goggles"
+}
