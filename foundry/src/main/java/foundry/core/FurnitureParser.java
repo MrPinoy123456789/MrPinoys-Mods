@@ -56,6 +56,14 @@ public final class FurnitureParser {
         double scale = decimal(o, "scale", 1.0, source, out);
         double offsetY = decimal(o, "offset_y", 0.0, source, out);
         double hardness = decimal(o, "hardness", 2.0, source, out);
+        String material = null;
+        if (o.has("material")) {
+            material = o.get("material").isJsonPrimitive() ? o.get("material").getAsString() : "";
+            if (!FurnitureDef.MATERIALS.contains(material)) {
+                out.add(Problem.error(source, "material", "Unknown material \"" + material + "\".",
+                        "Use one of " + FurnitureDef.MATERIALS + ", or remove it to mine like planks with any tool."));
+            }
+        }
         boolean solid = !o.has("solid") || o.get("solid").getAsBoolean();
         double width = 1.0;
         double height = 1.0;
@@ -115,7 +123,7 @@ public final class FurnitureParser {
         range(height, 0.1, 4.0, "interaction.height", source, out);
         if (out.stream().anyMatch(Problem::blocking)) return new Result(null, out);
         return new Result(new FurnitureDef(version, id, placedBy, block, item, scale, offsetY, solid, width, height, hardness,
-                bedrockBlock, station, blockModel), out);
+                bedrockBlock, station, blockModel, material), out);
     }
 
     /**

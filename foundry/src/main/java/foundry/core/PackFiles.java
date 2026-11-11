@@ -63,6 +63,24 @@ public final class PackFiles {
         return out;
     }
 
+    /**
+     * The block tags that make each furniture piece mine fast with its tool ({@link FurnitureDef#tool}), for the
+     * generated data pack: {@code data/minecraft/tags/block/mineable/<tool>.json}, adding to the tag, sorted.
+     */
+    public static Map<String, String> mineableTags(ContentSet set) {
+        Map<String, java.util.TreeSet<String>> members = new TreeMap<>();
+        for (FurnitureDef def : set.furniture().values()) {
+            if (def.tool() != null) members.computeIfAbsent(def.tool(), t -> new java.util.TreeSet<>()).add(def.id().toString());
+        }
+        Map<String, String> out = new TreeMap<>();
+        for (var e : members.entrySet()) {
+            StringBuilder values = new StringBuilder();
+            for (String id : e.getValue()) values.append(values.length() == 0 ? "" : ",").append('"').append(id).append('"');
+            out.put("data/minecraft/tags/block/mineable/" + e.getKey() + ".json", "{\"replace\":false,\"values\":[" + values + "]}\n");
+        }
+        return out;
+    }
+
     public static Map<String, String> generate(ContentSet set) {
         Map<String, String> out = new TreeMap<>();
         for (ItemDef def : set.items().values()) {

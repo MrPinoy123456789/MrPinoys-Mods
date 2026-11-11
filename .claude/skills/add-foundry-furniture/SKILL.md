@@ -24,7 +24,9 @@ rotation by angle, free-floating placement, or special cases such as stairs or a
 Fields (see `foundry/schema/furniture.v1.schema.json`): `id`, `placed_by` (the item above), `display` with exactly one
 of `block` (a vanilla block id, such as `minecraft:crafting_table`) or `item` (any item id, including your own items
 with textures), optional `scale` (0.1 to 4), `offset_y` (-2 to 2), `solid` (default true), `hardness` (0 to 50, default 2, like
-wood). One placing item places one piece.
+wood) and `material` (`wood`, `stone` or `metal`: the break sound and the fast tool, an axe or a pickaxe). Size the
+hardness like the vanilla block it is made of (owner, 2026-11-11): planks 2 with `wood`, stone 1.5 with `stone`, an iron
+block 5 with `metal`. One placing item places one piece.
 
 No art is needed: draw a vanilla block scaled up or down, or reuse an item that already has a texture.
 

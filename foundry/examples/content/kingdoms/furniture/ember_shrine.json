@@ -7,5 +7,6 @@
   },
   "scale": 1.0,
   "solid": true,
+  "material": "stone",
   "hardness": 50.0
 }

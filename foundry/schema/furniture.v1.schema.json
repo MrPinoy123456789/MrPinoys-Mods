@@ -57,7 +57,11 @@
       "minimum": 0,
       "maximum": 50,
       "default": 2,
-      "description": "Mining hardness. Stone is 1.5, wood is 2, obsidian is 50."
+      "description": "Mining hardness. Stone is 1.5, wood is 2, an iron block is 5, obsidian is 50."
+    },
+    "material": {
+      "enum": ["wood", "stone", "metal"],
+      "description": "What the piece is made of: its break sound, and the tool that mines it fast (an axe for wood, a pickaxe for stone and metal). Leave it out to mine like planks with any tool."
     }
   }
 }

@@ -40,6 +40,31 @@ public final class StationGameTest {
         held.getItem().useOn(new UseOnContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, held, hit));
     }
 
+    /**
+     * Stations mine like what they are made of (owner, 2026-11-11): wood like planks with an axe, metal like an iron block
+     * with a pickaxe, no longer 50 like obsidian. Who may break one is unchanged (onlyAdminsPlaceOrBreakAStation).
+     */
+    @GameTest
+    public void stationsMineLikeWoodOrMetal(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = helper.absolutePos(new BlockPos(1, 1, 1));
+        var axe = new ItemStack(net.minecraft.world.item.Items.IRON_AXE);
+        var pick = new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
+        for (String id : java.util.List.of("bounty_board", "guild_board", "charter_desk")) {
+            var state = foundry.mc.Furniture.block(foundry.core.Ident.parse("kingdoms:" + id)).defaultBlockState();
+            helper.assertValueEqual(state.getDestroySpeed(level, at), 2.0f, id + " hardness");
+            helper.assertTrue(axe.getDestroySpeed(state) > 1f && pick.getDestroySpeed(state) == 1f, id + " is not mined fast by an axe only");
+            helper.assertTrue(state.getSoundType() == net.minecraft.world.level.block.SoundType.WOOD, id + " does not sound like wood");
+        }
+        for (String id : java.util.List.of("bank_strongbox", "mint_press", "fortune_machine")) {
+            var state = foundry.mc.Furniture.block(foundry.core.Ident.parse("kingdoms:" + id)).defaultBlockState();
+            helper.assertValueEqual(state.getDestroySpeed(level, at), 5.0f, id + " hardness");
+            helper.assertTrue(pick.getDestroySpeed(state) > 1f && axe.getDestroySpeed(state) == 1f, id + " is not mined fast by a pickaxe only");
+            helper.assertTrue(state.getSoundType() == net.minecraft.world.level.block.SoundType.METAL, id + " does not sound like metal");
+        }
+        helper.succeed();
+    }
+
     @GameTest
     public void aDeskRegistersAsACharterTerminalAndUnregistersWhenBroken(GameTestHelper helper) {
         var player = admin(helper, "kingdoms:charter_desk", true);

@@ -15,5 +15,6 @@
   },
   "scale": 1.0,
   "solid": true,
-  "hardness": 50.0
+  "material": "metal",
+  "hardness": 5.0
 }

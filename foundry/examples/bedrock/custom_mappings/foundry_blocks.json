@@ -4,6 +4,7 @@
     "minecraft:note_block": {
       "name": "foundry_station",
       "display_name": "Station",
+      "destructible_by_mining": 2.0,
       "material_instances": {
         "*": {
           "texture": "kingdoms_bounty_board",
@@ -27,11 +28,13 @@
               "texture": "kingdoms_bounty_board_top",
               "render_method": "opaque"
             }
-          }
+          },
+          "destructible_by_mining": 2.0
         },
         "instrument=harp,note=1,powered=true": {
           "display_name": "Fortune Machine",
           "geometry": "geometry.kingdoms_fortune_machine",
+          "destructible_by_mining": 5.0,
           "material_instances": {
             "*": {
               "texture": "kingdoms_fortune_machine",
@@ -49,6 +52,7 @@
         "instrument=harp,note=1,powered=false": {
           "display_name": "Fortune Machine",
           "geometry": "geometry.kingdoms_fortune_machine",
+          "destructible_by_mining": 5.0,
           "material_instances": {
             "*": {
               "texture": "kingdoms_fortune_machine",
@@ -66,6 +70,7 @@
         "instrument=harp,note=2,powered=true": {
           "display_name": "Fortune Machine",
           "geometry": "geometry.kingdoms_fortune_machine",
+          "destructible_by_mining": 5.0,
           "material_instances": {
             "*": {
               "texture": "kingdoms_fortune_machine",
@@ -83,6 +88,7 @@
         "instrument=harp,note=2,powered=false": {
           "display_name": "Fortune Machine",
           "geometry": "geometry.kingdoms_fortune_machine",
+          "destructible_by_mining": 5.0,
           "material_instances": {
             "*": {
               "texture": "kingdoms_fortune_machine",
@@ -112,7 +118,8 @@
               "texture": "kingdoms_guild_board_top",
               "render_method": "opaque"
             }
-          }
+          },
+          "destructible_by_mining": 2.0
         }
       }
     }

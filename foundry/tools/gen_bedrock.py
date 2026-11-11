@@ -219,21 +219,23 @@ def main():
             material["up"] = {"texture": key + "_top", "render_method": "opaque"}
             material["down"] = {"texture": key + "_top", "render_method": "opaque"}
         name = d.get("display_name", path.replace("_", " ").title())
+        # Bedrock's own break time for the piece, the same hardness the Java block has (2026-11-11: planks 2, iron 5)
+        hardness = float(d.get("hardness", 2.0))
         if isinstance(states, str):
-            looks = {states: {"display_name": name, "material_instances": material}}
+            looks = {states: {"display_name": name, "material_instances": material, "destructible_by_mining": hardness}}
         else:
             from PIL import Image
             size = Image.open(tex).width
             files[f"models/blocks/{key}.geo.json"] = json.dumps(bedrock_geometry("geometry." + key, model, size), indent=1).encode("utf8")
             looks = {}
             for facing, state in states.items():
-                looks[state] = {"display_name": name, "geometry": "geometry." + key,
+                looks[state] = {"display_name": name, "geometry": "geometry." + key, "destructible_by_mining": hardness,
                                 "material_instances": {"*": {"texture": key, "render_method": "alpha_test"}},
                                 "transformation": {"rotation": [0, (360 - FACING_Y[facing]) % 360, 0]}}
         for state, look in looks.items():
             java_block, props = state.split("[", 1)
             entry = block_mappings.setdefault(java_block, {
-                "name": "foundry_station", "display_name": "Station",
+                "name": "foundry_station", "display_name": "Station", "destructible_by_mining": hardness,
                 "material_instances": {"*": {"texture": key, "render_method": "opaque"}},
                 "only_override_states": True, "state_overrides": {}})
             entry["state_overrides"][props.rstrip("]")] = look

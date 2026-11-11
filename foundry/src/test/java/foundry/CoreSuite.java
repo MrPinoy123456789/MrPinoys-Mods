@@ -1824,6 +1824,43 @@ public final class CoreSuite {
                 "missing display is an error");
         check(foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 9")).def() == null,
                 "scale out of range is an error");
+        // what a piece is made of (2026-11-11): its tool and sound; a wrong word is an error; none mines like planks
+        check(ok.def().material() == null && ok.def().tool() == null, "furniture with no material has no tool");
+        var wood = foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"material\": \"wood\""));
+        var metal = foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"material\": \"metal\""));
+        check(wood.def() != null && "axe".equals(wood.def().tool()) && metal.def() != null && "pickaxe".equals(metal.def().tool()),
+                "wood mines with an axe, metal with a pickaxe");
+        check(foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"material\": \"cheese\"")).def() == null,
+                "an unknown material is an error");
+        try {
+            var shippedFurniture = new java.util.TreeMap<String, foundry.core.FurnitureDef>();
+            try (var files = java.nio.file.Files.list(java.nio.file.Path.of("examples/content/kingdoms/furniture"))) {
+                for (var f : files.toList()) {
+                    var r = foundry.core.FurnitureParser.parse(f.getFileName().toString(), java.nio.file.Files.readString(f));
+                    check(r.def() != null, f + " parses: " + r.problems());
+                    if (r.def() != null) shippedFurniture.put(r.def().id().path(), r.def());
+                }
+            }
+            var expect = java.util.Map.of("bounty_board", "wood 2.0", "guild_board", "wood 2.0", "charter_desk", "wood 2.0",
+                    "bank_strongbox", "metal 5.0", "mint_press", "metal 5.0", "fortune_machine", "metal 5.0", "ember_shrine", "stone 50.0");
+            for (var e : expect.entrySet()) {
+                var d = shippedFurniture.get(e.getKey());
+                check(d != null && (d.material() + " " + d.hardness()).equals(e.getValue()),
+                        e.getKey() + " is " + e.getValue() + ", got " + (d == null ? "nothing" : d.material() + " " + d.hardness()));
+            }
+            check(shippedFurniture.values().stream().allMatch(d -> d.material() != null), "every shipped piece says what it is made of");
+            var set = new foundry.core.ContentSet(java.util.Map.of(), java.util.Map.of(), java.util.List.of(), java.util.Map.of(),
+                    shippedFurniture.values().stream().collect(java.util.stream.Collectors.toMap(foundry.core.FurnitureDef::id, d -> d)));
+            var tags = PackFiles.mineableTags(set);
+            check(tags.keySet().equals(java.util.Set.of("data/minecraft/tags/block/mineable/axe.json", "data/minecraft/tags/block/mineable/pickaxe.json"))
+                    && tags.get("data/minecraft/tags/block/mineable/axe.json").contains("\"kingdoms:bounty_board\"")
+                    && tags.get("data/minecraft/tags/block/mineable/pickaxe.json").contains("\"kingdoms:bank_strongbox\"")
+                    && !tags.get("data/minecraft/tags/block/mineable/axe.json").contains("strongbox")
+                    && tags.get("data/minecraft/tags/block/mineable/axe.json").contains("\"replace\":false"),
+                    "the wood pieces join the axe tag and the metal and stone ones the pickaxe tag, got " + tags);
+        } catch (java.io.IOException e) {
+            check(false, "the shipped furniture could not be read: " + e);
+        }
         // station blocks (2026-11-10): the owner's commands, the Bedrock block, who may place it
         check(ok.def().station() == null && ok.def().bedrockBlock() == null, "plain furniture is no station");
         String stationJson = DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"bedrock_block\": \"minecraft:lectern\", "

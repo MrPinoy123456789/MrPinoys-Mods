@@ -91,6 +91,8 @@ final class FoundryDatapack {
             var files = new java.util.TreeMap<>(RecipeFiles.generate(set.recipes()));
             // the item tags enchantable items join, so the enchanting table and anvil take them
             files.putAll(foundry.core.PackFiles.itemTags(set));
+            // the block tags that let each furniture piece's tool (axe or pickaxe) mine it fast
+            files.putAll(foundry.core.PackFiles.mineableTags(set));
             for (var entry : files.entrySet()) {
                 Path file = data.resolve(entry.getKey().substring("data/".length()));
                 Files.createDirectories(file.getParent());

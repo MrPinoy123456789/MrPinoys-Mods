@@ -15,5 +15,6 @@
   },
   "scale": 1.0,
   "solid": true,
-  "hardness": 50.0
+  "material": "wood",
+  "hardness": 2.0
 }

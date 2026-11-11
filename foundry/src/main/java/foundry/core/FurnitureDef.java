@@ -12,6 +12,10 @@ package foundry.core;
  * <p>{@code blockModel} (a block model id) draws the piece as a real textured block on a spare vanilla state instead,
  * for every viewer, with Geyser mapping that state to a Bedrock custom block; then there is no display and no
  * bedrock_block. The model must cover all six faces of the block, since the client treats it as a full cube.
+ *
+ * <p>{@code material} is what the piece is made of, one of {@link #MATERIALS}: it picks the break sound and the tool
+ * that mines it fast (an axe for wood, a pickaxe for stone and metal). Null mines like planks with any tool, as before.
+ * Size {@code hardness} to match (owner, 2026-11-11): planks 2, stone 1.5, an iron block 5.
  */
 public record FurnitureDef(
         int schemaVersion,
@@ -27,9 +31,25 @@ public record FurnitureDef(
         double hardness,
         Ident bedrockBlock,
         Station station,
-        Ident blockModel) {
+        Ident blockModel,
+        String material) {
 
     public static final int SCHEMA_VERSION = 1;
+    public static final java.util.List<String> MATERIALS = java.util.List.of("wood", "stone", "metal");
+
+    /** The tool that mines this piece fast: "axe", "pickaxe", or null for none in particular. */
+    public String tool() {
+        if (material == null) return null;
+        return material.equals("wood") ? "axe" : "pickaxe";
+    }
+
+    /** Before material: mines like planks with any tool. */
+    public FurnitureDef(int schemaVersion, Ident id, Ident placedBy, Ident block, Ident item, double scale, double offsetY,
+                        boolean solid, double width, double height, double hardness, Ident bedrockBlock, Station station,
+                        Ident blockModel) {
+        this(schemaVersion, id, placedBy, block, item, scale, offsetY, solid, width, height, hardness, bedrockBlock, station,
+                blockModel, null);
+    }
 
     /** Drawn with a display (no block_model). */
     public FurnitureDef(int schemaVersion, Ident id, Ident placedBy, Ident block, Ident item, double scale, double offsetY,

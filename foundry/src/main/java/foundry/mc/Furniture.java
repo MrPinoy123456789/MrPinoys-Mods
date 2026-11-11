@@ -36,7 +36,8 @@ public final class Furniture {
         BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
                 .setId(ResourceKey.create(Registries.BLOCK, id))
                 .strength((float) def.hardness())
-                .sound(SoundType.WOOD);
+                .sound(def.material() == null || def.material().equals("wood") ? SoundType.WOOD
+                        : def.material().equals("metal") ? SoundType.METAL : SoundType.STONE);
         // a display piece lets light through; a textured block is an opaque cube on the client, so it is one here too
         if (def.blockModel() == null) props.noOcclusion();
         if (!def.solid()) props.noCollision();
