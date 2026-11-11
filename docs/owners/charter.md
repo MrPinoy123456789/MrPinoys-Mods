@@ -71,12 +71,19 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 Owner approved both Renown catalogue items on 2026-11-11 ("Approve as is"). Owner-economy sells them on
 `feature/renown-catalogue`: it spends the Renown, runs the command as the console, and on a 0 (or a throw) refunds
 in full and shows the Lord the `sendFailure` line word for word. So every rule lives here and every refusal line is
-short and player facing. Contract agreed with owner-economy 2026-11-11:
+short and player facing. Contract agreed with owner-economy 2026-11-11. What Currency sends (it runs check before
+the confirm button and on confirm, then charges, then grant):
 
-    charter admin immunity grant "<kingdom>" [hours]   Currency sends 48; default immunityHours
+    charter admin renown immunity check|grant "%kingdom%" %buyer%
+    charter admin renown land check|grant "%kingdom%" %step% %buyer%   step = buys including this one, 1 to 4
+
+The buyer is accepted (Floodgate "." names too) and not used. A land step must be owned + 1, so a replay is a 0.
+Staff forms of the same rules:
+
+    charter admin immunity grant "<kingdom>" [hours]   default immunityHours
     charter admin immunity check "<kingdom>"           1 or 0, changes nothing
-    charter admin immunity status "<kingdom>"          staff: time left or cooldown left
-    charter admin land bonus "<kingdom>" <claims>      Currency sends 16
+    charter admin immunity status "<kingdom>"          time left or cooldown left
+    charter admin land bonus "<kingdom>" <claims>      any amount up to the 64 ceiling
 
 `<kingdom>` is the org id (`org:<uuid>`, so quoted) or the quoted name. 1 on success; 0 with `sendFailure` and
 nothing changed on every refusal.
