@@ -2,8 +2,7 @@
 
 The currency system for the Kingdoms server: Coin, Valor and Renown. Server-side
 Fabric mod for Minecraft 26.3; vanilla clients install nothing. The build brief is
-[SPEC.md](SPEC.md). This README is the operator guide and grows with each milestone;
-it currently covers milestones 1 to 3 (the fork, Coin and Valor).
+[SPEC.md](SPEC.md). This README is the operator guide for every milestone below.
 
 ## Status
 
@@ -12,7 +11,7 @@ it currently covers milestones 1 to 3 (the fork, Coin and Valor).
 | 1. Fork builds | done |
 | 2. Coin | done |
 | 3. Valor | done |
-| 4. Mint and treasury | done (Charter wiring built against a stub of its api; see below) |
+| 4. Mint and treasury | done (wired to Charter on the kingdom server; see below) |
 | 5. Earn and Renown | done |
 | 6. Stats and polish | done |
 
@@ -386,6 +385,7 @@ one off a player: `lp user <name> meta removesuffix 10`.
 | `transactions.log` | Append-only audit trail of every movement |
 | `analytics/events-YYYY-MM-DD.jsonl` | The same movements as JSON lines, one file a day (`analytics.enabled` in `settings.json`, default on) |
 | `analytics/snapshots.jsonl` | One JSON line a day: supply, top ten, concentration, the day's flows, Valor, treasuries, shop sales. `/chartercurrency stats history [days]` shows them |
+| `struckLastHour` on a `pay` line | Marks the payer struck at the Mint in the hour before the `/pay` (memory only, so a restart forgets). The snapshot's `today.strikeThenPay` counts those pays and their Marks: the alt watch the owner asked for on 2026-11-09 |
 
 All state files are written atomically (temp file and rename, no fsync) on a 15 second
 debounce and at clean shutdown. Money files and player records are also written at once

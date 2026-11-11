@@ -2064,6 +2064,25 @@ public final class EconomyTest {
         flows.add(ev("type", "treasury_admin", "currency", "coin", "amount", 70L, "delta", -70L));
         flows.add(ev("type", "deposit", "currency", "coin", "amount", 999L));
         flows.add(ev("type", "pay", "currency", "coin", "amount", 999L));
+        flows.add(ev("type", "pay", "currency", "coin", "amount", 640L, "struckLastHour", 5120L));
+        flows.add(ev("type", "pay", "currency", "valor", "amount", 7L, "struckLastHour", 5120L));
+        check("a coin pay after a strike is counted once, with what it paid",
+                flows.strikeThenPays == 1 && flows.strikeThenPayMarks == 640);
+        check("the snapshot carries the strike then pay count",
+                String.valueOf(Analytics.snapshot(new Analytics.SnapshotInput(0, java.time.LocalDate.of(2026, 11, 11), "rollover",
+                        0, 0, 0, 0, java.util.List.of(), 0, 0, 0, 0, java.util.Map.of(), java.util.List.of()), flows))
+                        .contains("\"strikeThenPay\":{\"pays\":1,\"marks\":640}"));
+        StrikeWatch watch = new StrikeWatch();
+        java.util.UUID striker = new java.util.UUID(0, 77);
+        watch.struck(striker, 1_000, 3200);
+        watch.struck(striker, 1_000 + 30 * 60_000L, 1920);
+        check("strikes in the last hour add up", watch.struckWithin(striker, 1_000 + 40 * 60_000L) == 5120);
+        check("a strike an hour old no longer counts", watch.struckWithin(striker, 1_000 + 60 * 60_000L) == 1920);
+        check("someone who never struck reads 0", watch.struckWithin(new java.util.UUID(0, 78), 5_000) == 0);
+        check("a player whose strikes aged out is forgotten",
+                watch.struckWithin(striker, 1_000 + 120 * 60_000L) == 0 && watch.tracked() == 0);
+        watch.struck(striker, 0, 0);
+        check("a zero strike is not watched", watch.tracked() == 0);
         Analytics.DayFlows.Sales ingots = flows.shop.get("gold_ingot");
         check("shop sales count purchases, items and revenue per listing",
                 ingots != null && ingots.purchases == 2 && ingots.items == 2 && ingots.revenue.get("coin") == 1280);
@@ -2074,7 +2093,7 @@ public final class EconomyTest {
                         && flows.destroyed.get("admin") == 100);
         check("coin credited by Charter or added by an admin is created; Valor is not coin",
                 flows.created.get("charter") == 256 && flows.created.get("admin") == 500);
-        check("deposits and payments only move coin", flows.events == 11 && flows.created.size() == 2);
+        check("deposits and payments only move coin", flows.events == 13 && flows.created.size() == 2);
 
         // The snapshot line.
         java.time.LocalDate day = java.time.LocalDate.of(2026, 11, 3);

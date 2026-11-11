@@ -29,6 +29,8 @@ final class Services {
     final KingdomRuntime kingdoms;
     final MintSites sites;
     final ShopLimits shopLimits;
+    /** Who struck at the Mint in the last hour, for the strike then pay mark on a {@code /pay} line. */
+    final chartercurrency.core.StrikeWatch strikes = new chartercurrency.core.StrikeWatch();
     EarnService earn;
     /** Valor pledges; set once the mod has wired it, null before. */
     Pledge pledge;

@@ -277,6 +277,7 @@ final class MintListener {
         }
         if (kept > 0) askPast(player, d, kept, today, now);
 
+        s.strikes.struck(player.getUUID(), System.currentTimeMillis(), plan.marksStruck());
         s.log.tx(actor + " struck " + plan.coinsStruck() + " " + d.id() + " (" + plan.marksStruck()
                 + " Marks, " + plan.ingotsUsed() + " ingots); to player " + plan.coinsToPlayer()
                 + (banked > 0 ? " (" + banked + " banked, pockets full)" : "")

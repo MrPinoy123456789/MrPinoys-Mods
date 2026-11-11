@@ -563,11 +563,14 @@ public final class EconomyCommands {
                     + " is offline; the funds have been deposited into their bank."), false);
         }
 
-        log.tx(sender.getName().getString() + " paid " + display + " " + amount + " coin",
-                Analytics.Event.of(Analytics.PAY).player(sender.getUUID(), sender.getName().getString())
-                        .currency(Analytics.COIN).amount(amount).balanceAfter(result.actorBalance())
-                        .put("to", targetId.toString()).put("toName", display)
-                        .put("toBalanceAfter", result.targetBalance()));
+        Services svc = services;
+        long struck = svc == null ? 0 : svc.strikes.struckWithin(sender.getUUID(), System.currentTimeMillis());
+        Analytics.Event payLine = Analytics.Event.of(Analytics.PAY).player(sender.getUUID(), sender.getName().getString())
+                .currency(Analytics.COIN).amount(amount).balanceAfter(result.actorBalance())
+                .put("to", targetId.toString()).put("toName", display)
+                .put("toBalanceAfter", result.targetBalance());
+        if (struck > 0) payLine.put(Analytics.STRUCK_LAST_HOUR, struck);
+        log.tx(sender.getName().getString() + " paid " + display + " " + amount + " coin", payLine);
         return 1;
     }
 

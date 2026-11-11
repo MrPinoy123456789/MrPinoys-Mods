@@ -30,6 +30,8 @@ public final class Analytics {
     public static final String DEPOSIT = "deposit";
     public static final String WITHDRAW = "withdraw";
     public static final String PAY = "pay";
+    /** The field on a {@link #PAY} line: Marks the payer struck at the Mint in the hour before, when any. */
+    public static final String STRUCK_LAST_HOUR = "struckLastHour";
     public static final String SHOP_PURCHASE = "shop_purchase";
     /** A listing charged, its command failed and the price went back. Not revenue. */
     public static final String SHOP_REFUND = "shop_refund";
@@ -165,6 +167,9 @@ public final class Analytics {
         public final Map<String, Long> destroyed = new TreeMap<>();
         public final Map<String, Sales> shop = new TreeMap<>();
         public long events;
+        /** Coin {@code /pay} lines whose payer struck at the Mint in the hour before, and the Marks they paid. */
+        public long strikeThenPays;
+        public long strikeThenPayMarks;
 
         /** One listing's sales in a day. */
         public static final class Sales {
@@ -192,6 +197,13 @@ public final class Analytics {
                             sales.revenue.merge(String.valueOf(p.getKey()), paid, Long::sum);
                             if (COIN.equals(String.valueOf(p.getKey()))) bump(destroyed, "shop", paid);
                         }
+                    }
+                }
+                case PAY -> {
+                    if (coin && number(event.get(STRUCK_LAST_HOUR)) > 0) {
+                        strikeThenPays++;
+                        strikeThenPayMarks = strikeThenPayMarks > Long.MAX_VALUE - amount
+                                ? Long.MAX_VALUE : strikeThenPayMarks + Math.max(0, amount);
                     }
                 }
                 case CHARTER_CHARGE -> {
@@ -328,6 +340,10 @@ public final class Analytics {
         day.put("destroyed", saturatingSum(destroyed.values()));
         day.put("destroyedBy", destroyed);
         day.put("eventLines", flows.events);
+        Map<String, Object> strikeThenPay = new LinkedHashMap<>();
+        strikeThenPay.put("pays", flows.strikeThenPays);
+        strikeThenPay.put("marks", flows.strikeThenPayMarks);
+        day.put("strikeThenPay", strikeThenPay);
         out.put("today", day);
 
         Concentration c = concentration(in.holdings().stream().map(Holding::marks).toList());
