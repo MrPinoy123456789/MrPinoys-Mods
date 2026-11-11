@@ -295,6 +295,11 @@ public final class SeasonBook {
         public String endedBy;
         /** Everyone put under the lock while it ran, members or not since. */
         public final Set<PlayerId> locked = new LinkedHashSet<>();
+        /**
+         * Containers a locked player placed while it ran ("dimension x y z"): the only ones, with unopened loot
+         * chests, a locked player may open or break (owner, 2026-11-11). Older ones stay shut even on their own land.
+         */
+        public final Set<String> placed = new LinkedHashSet<>();
     }
 
     public final List<Throne> thrones = new ArrayList<>();

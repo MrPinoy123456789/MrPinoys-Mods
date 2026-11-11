@@ -159,8 +159,6 @@ public final class BattleWorld {
         if (first == null) return fail(ctx, Text.get("beef.admin.no_kingdom", "name", firstName));
         OrgId second = rt.state.orgNamed(secondName).map(o -> o.id).orElse(null);
         if (second == null) return fail(ctx, Text.get("beef.admin.no_kingdom", "name", secondName));
-        var problem = Beefs.adminProblem(rt.state, first, second);
-        if (problem != null) return fail(ctx, Chat.reason(problem));
         OrgId[] allies = new OrgId[2];
         String[] allyArgs = {"allyFirst", "allySecond"};
         for (int i = 0; i < 2; i++) {
@@ -171,6 +169,8 @@ public final class BattleWorld {
         }
         var allyProblem = Beefs.allyProblem(rt.state, first, second, allies[0], allies[1]);
         if (allyProblem != null) return fail(ctx, Chat.reason(allyProblem));
+        var problem = Beefs.adminProblem(rt.state, first, second);
+        if (problem != null) return fail(ctx, Chat.reason(problem));
         long stake = Math.max(0, stakeSovereigns) * 64L;
         for (OrgId k : List.of(first, second)) {
             if (!Beefs.canStake(rt.state, k, stake)) {

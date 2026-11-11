@@ -1,8 +1,6 @@
 package charter.mc.throne;
 
-import charter.id.OrgId;
 import charter.id.PlayerId;
-import charter.land.Claim;
 import charter.mc.CharterMod;
 import charter.mc.CharterRuntime;
 import charter.mc.CharterServer;
@@ -11,7 +9,6 @@ import charter.mc.book.BoundItems;
 import charter.mc.book.Cues;
 import charter.mc.land.Protection;
 import charter.season.SeasonBook;
-import charter.season.Seasons;
 import charter.season.Thrones;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -40,7 +37,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.CompoundContainer;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.io.IOException;
@@ -75,6 +77,7 @@ public final class ThroneLock {
 
     public static void register() {
         ThroneCommands.register();
+        charter.mc.land.HopperGate.register(ThroneLock::hopper);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (CharterServer.running() && server.getTickCount() % 20 == 7) tick(server);
         });
@@ -105,6 +108,13 @@ public final class ThroneLock {
                 return false;
             }
             return true;
+        });
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> {
+            if (!CharterServer.running()) return;
+            String k = key(level, pos);
+            for (SeasonBook.Throne t : Thrones.running(rt().state)) {
+                if (t.placed.remove(k)) rt().state.season.touched();
+            }
         });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (!(player instanceof ServerPlayer sp) || !lockedNow(sp)) return InteractionResult.PASS;
@@ -249,25 +259,74 @@ public final class ThroneLock {
 
     // ---- containers ----
 
-    /** A container block a locked player may not open or break here: not their own land and not an unrolled loot chest. */
-    static boolean refusedContainer(ServerPlayer player, Level level, BlockPos pos, BlockEntity be) {
+    /**
+     * A container block a locked player may not open or break: anything but an unrolled loot chest or a container a
+     * locked player of their challenge placed since it began (owner's pick, 2026-11-11). A double chest needs both
+     * halves placed, or a new half beside an old stash would open it. Their own land is no exception: a keep raised
+     * over an old stash must not open it.
+     */
+    public static boolean refusedContainer(ServerPlayer player, Level level, BlockPos pos, BlockEntity be) {
         if (!(be instanceof Container)) return false;
         if (be instanceof RandomizableContainer loot && loot.getLootTable() != null) return false;
-        return !ownLand(player, level, pos);
+        SeasonBook.Throne t = throneOf(player);
+        if (t == null) return false;
+        if (!t.placed.contains(key(level, pos))) return true;
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+            return !t.placed.contains(key(level, ChestBlock.getConnectedBlockPos(pos, state)));
+        }
+        return false;
     }
 
+    /** Chest minecarts and chest boats: only unrolled loot ones (placed ones are not tracked). */
     static boolean refusedEntity(ServerPlayer player, Entity entity) {
         if (!(entity instanceof ContainerEntity container)) return false;
-        if (container.getContainerLootTable() != null) return false;
-        return !ownLand(player, entity.level(), entity.blockPosition());
+        return container.getContainerLootTable() == null;
     }
 
-    static boolean ownLand(ServerPlayer player, Level level, BlockPos pos) {
-        CharterRuntime rt = rt();
-        OrgId mine = Seasons.kingdomOf(rt.state, new PlayerId(player.getUUID()));
-        if (mine == null) return false;
-        Claim claim = Protection.claimAt(level, pos);
-        return claim != null && mine.equals(rt.state.root(claim.owner));
+    /** The running challenge that locks this player, or null. */
+    static SeasonBook.Throne throneOf(ServerPlayer player) {
+        PlayerId id = new PlayerId(player.getUUID());
+        return Thrones.running(rt().state).stream().filter(t -> t.locked.contains(id)).findFirst().orElse(null);
+    }
+
+    static String key(Level level, BlockPos pos) {
+        return Protection.dimension(level) + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
+    }
+
+    /** Called after any block placement: a container a locked player placed joins their challenge's list. */
+    public static void placed(ServerPlayer player, Level level, BlockPos pos) {
+        if (!lockedNow(player) || !(level.getBlockEntity(pos) instanceof Container)) return;
+        SeasonBook.Throne t = throneOf(player);
+        if (t != null && t.placed.add(key(level, pos))) rt().state.season.touched();
+    }
+
+    /**
+     * Hoppers: a container placed under the lock may not pull from one that is not (an old chest above a new hopper),
+     * unless that one is an unrolled loot chest. Null leaves the move alone.
+     */
+    static ItemStack hopper(Container source, Container destination, ItemStack stack, Direction face) {
+        if (!CharterServer.running() || !(destination instanceof BlockEntity dest) || dest.getLevel() == null) return null;
+        String destKey = key(dest.getLevel(), dest.getBlockPos());
+        for (SeasonBook.Throne t : Thrones.running(rt().state)) {
+            if (!t.placed.contains(destKey)) continue;
+            if (source instanceof RandomizableContainer loot && loot.getLootTable() != null) return null;
+            if (source instanceof BlockEntity src && src.getLevel() != null) {
+                return t.placed.contains(key(src.getLevel(), src.getBlockPos())) ? null : stack;
+            }
+            if (source instanceof CompoundContainer) {
+                // A double chest above the hopper: both halves must be placed under the lock.
+                BlockPos up = dest.getBlockPos().above();
+                BlockState state = dest.getLevel().getBlockState(up);
+                if (state.getBlock() instanceof ChestBlock) {
+                    BlockPos other = ChestBlock.getConnectedBlockPos(up, state);
+                    boolean both = t.placed.contains(key(dest.getLevel(), up)) && t.placed.contains(key(dest.getLevel(), other));
+                    return both ? null : stack;
+                }
+            }
+            return stack;
+        }
+        return null;
     }
 
     // ---- the escrow on disk ----

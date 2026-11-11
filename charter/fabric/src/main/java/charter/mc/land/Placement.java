@@ -71,7 +71,12 @@ public final class Placement {
             return InteractionResult.FAIL;
         }
         String kind = LandItems.kindOf(ctx.getItemInHand());
-        if (kind == null || !(player instanceof ServerPlayer sp)) return original.get();
+        if (kind == null || !(player instanceof ServerPlayer sp)) {
+            InteractionResult placed = original.get();
+            // A throne challenge's locked player may use the containers they place from now on.
+            if (placed.consumesAction() && player instanceof ServerPlayer placer) charter.mc.throne.ThroneLock.placed(placer, level, pos);
+            return placed;
+        }
 
         ItemStack single = ctx.getItemInHand().copyWithCount(1);
         InteractionResult result = original.get();

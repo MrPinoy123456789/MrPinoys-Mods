@@ -66,6 +66,42 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ## Built, not shipped
 
+### Throne challenges (`feature/throne-challenge`, off `feature/charter-renown-hooks` 58f22896)
+
+Owner approved Mossman's plan on 2026-11-11 (first case: Wild challenging her kingdom's ruler), as a rule plus a
+staff process, and asked for the allies and the item lock ("if they know the rules, they'll stack their echest
+before splitting").
+
+- `charter.season.Thrones` and `SeasonBook.Throne` (saved with the season block): `/charter admin throne`
+  (status), `throne start "<kingdom>" "<rebels>"`, `throne end "<rebels>"`. A staff beef war between the two ending
+  `won`, `forfeit`, `draw` or `void` also ends it (a staff halt, `ended`, does not, so it can be rerun). Forfeit is
+  included as a no-show win: flagged to the master.
+- **Item lock** (`charter.mc.throne.ThroneLock`): every rebel member, and anyone who joins while it runs, keeps worn
+  armour, food, bound items and the `throneKeepItems` knob (swords, axes, spears, arrows, bow, crossbow, trident,
+  mace and the Foundry race weapons by id). Everything else, shulkers and bundles too, goes to
+  `<world>/charter/throne-escrow/<uuid>.json` (written before the slots clear). The crafting grid and cursor go back
+  to the inventory first. The ender chest will not open; its contents are untouched. Leaving the rebels does not
+  release anyone early. Release gives back what fits, and the rest stays in the escrow and comes back each second as
+  room frees up (never dropped). Locks and releases run once a second, on login and on respawn.
+- **Container lock:** outside their own kingdom's land a locked player may open or break only a container whose loot
+  table was never rolled. Chest minecarts and chest boats follow the same rule. Known limits: hoppers and pistons
+  pulling from a stash, and donkey or llama chests, are not covered.
+- **Allies:** `/charter admin battle beef "<first>" "<second>" [muster] [stake] [ally of first|none] [ally of second]`.
+  Ally members `/battle` into their side's camp and count as its fighters (beefMemberDays applies). During the fight
+  nobody may hurt a fighter of their own side. Mercs stay capped per side. Refusals: an unknown ally, an ally that is a
+  side, one ally for both sides.
+- Shields are not kept by default (not on the owner's list); add `minecraft:shield` and the Foundry wards to the knob
+  to keep them.
+- Tests: `ThroneGameTest` (lock and release with a save and reload, the ender chest, containers on and off their land,
+  an ally in a staff beef war, the refusals, the beef settling the challenge).
+
+**Staff runbook.** Set up the rebels first: `faction create`, `leader`, `add` each backer, and `mixed` plus `race` so
+they keep their race. Then `/charter admin throne start "<kingdom>" "<rebels>"`; online rebels are locked at once,
+the rest when they log in. Let them prepare at least 7 days. Mark the field and two camps, then start the fight with
+`/charter admin battle beef "<kingdom>" "<rebels>" [muster] [stake] [ally or none] [ally or none]`. The last side
+standing wins; the result ends the challenge and gives every rebel their things back. To call it off,
+`/charter admin throne end "<rebels>"`. `/charter admin throne` shows what is running and who still waits for items.
+
 ### Renown hooks (`feature/charter-renown-hooks`, off `feature/admin-beef-war` 29fc6a57)
 
 **Built 2026-11-11, reported to the master, not staged by me.** Tip 3bd5509b also merges warfare's
