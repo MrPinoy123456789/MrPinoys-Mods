@@ -58,7 +58,8 @@ SWORD_TAGS = ["minecraft:swords", "minecraft:enchantable/melee_weapon", "minecra
 MACE_TAGS = ["minecraft:enchantable/mace", "minecraft:enchantable/weapon", "minecraft:enchantable/fire_aspect",
              "minecraft:enchantable/durability"]
 # The same without durability, for a mace that never wears out (no weapon component, so a hit costs it nothing): Unbreaking
-# and Mending would do nothing on it, so they are not offered (nor Vanishing, which rides the same tag)
+# and Mending would do nothing on it, so they are not offered (nor Vanishing, which rides the same tag). Such a mace has no
+# durability either, so it shows no bar that suggests wear (owner, 2026-11-11: "Leave them, hide the bar")
 # The ExcellentEnchants weapon set fits a mace too: none of it is about wear, and every one fires on the blow and the Slam.
 UNWORN_MACE_TAGS = [t for t in MACE_TAGS if t != "minecraft:enchantable/durability"] + [EXCELLENT_WEAPON]
 
@@ -246,13 +247,14 @@ def tidebreaker():
     own = "race:azurius"
     crashed = [{"type": "crashed", "value": True}]
     return dict(
-        key="tidebreaker", name="Tidebreaker", base="minecraft:iron_sword", rarity="rare", durability=500,
+        key="tidebreaker", name="Tidebreaker", base="minecraft:iron_sword", rarity="rare",
         damage=6, speed=0.6, enchantable=(15, UNWORN_MACE_TAGS), race=("azurius", "Merfolk of Azurius"),
         lore=["Swim hard, then strike: the blow carries the sea with it.",
               "The further you swam in the last 2s, the harder. Up to 30 more.",
               "Still counts for a second after you leave the water.",
               "A big crash slows and drags in all within 2 blocks. Merfolk are spared.",
-              "Takes mace enchants: Density hits harder, Wind Burst throws you up."],
+              "Takes mace enchants: Density hits harder, Wind Burst throws you up.",
+              "Never wears."],
         mechanics=[
             # the bonus itself is in the blow (FoundryItem.getAttackDamageBonus reads this crash step); this is what follows
             {"trigger": "on_hit_entity", "conditions": crashed,
@@ -377,14 +379,15 @@ def quake_maul():
     """The Dwarves' maul (owner, 2026-11-09): a slow hammer and a ground slam, stronger underground."""
     stone = "#6B6B73"
     return dict(
-        key="quake_maul", name="Quake Maul", base="minecraft:iron_sword", rarity="rare", durability=500,
+        key="quake_maul", name="Quake Maul", base="minecraft:iron_sword", rarity="rare",
         damage=10, speed=0.9, enchantable=(15, UNWORN_MACE_TAGS), race=("azrak", "Dwarves of Azrak"),
         lore=["Hold right click 1s and let go: Slam. You stand still to wind up.",
               "A quake runs 10 blocks along the ground: 7 damage, and up they go.",
               "Flyers over it drift down and lose a wing charge.",
               "Underground it runs 14 blocks and is back in 10s, not 14s.",
               "Cuts through armour: armour blocks 30% less, hits and Slam.",
-            "Takes mace enchants. Breach adds half its usual cut here."],
+            "Takes mace enchants. Breach adds half its usual cut here.",
+              "Never wears."],
         mechanics=[
             # rooted while winding up: Slowness V, renewed while the hold lasts
             {"trigger": "while_charging", "actions": [effect("minecraft:slowness", 6, 4)]},

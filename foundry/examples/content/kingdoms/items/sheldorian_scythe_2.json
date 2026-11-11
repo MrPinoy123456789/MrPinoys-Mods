@@ -21,7 +21,8 @@
     "as": [
       "minecraft:enchantable/melee_weapon",
       "excellentenchants:swords_axes",
-      "minecraft:swords"
+      "minecraft:swords",
+      "minecraft:enchantable/durability"
     ]
   },
   "handheld": true,

@@ -79,6 +79,61 @@ public final class RaceArmsGameTest {
         return helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key).value().canEnchant(stack);
     }
 
+    /** An anvil with this item on the left and a book of {@code key} at {@code level} on the right: the result, or empty. */
+    static ItemStack anvil(GameTestHelper helper, ItemStack item, ResourceKey<Enchantment> key, int level) {
+        var player = helper.makeMockServerPlayerInLevel();
+        // survival: a creative player's anvil puts any enchant on anything
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.experienceLevel = 100;
+        var menu = new net.minecraft.world.inventory.AnvilMenu(1, player.getInventory(),
+                net.minecraft.world.inventory.ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1))));
+        var book = new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+        var stored = new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        stored.set(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key), level);
+        book.set(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
+        menu.getSlot(0).set(item);
+        menu.getSlot(1).set(book);
+        menu.createResult();
+        return menu.getSlot(2).getItem();
+    }
+
+    /**
+     * Wear and its enchants (owner, 2026-11-11): what wears takes Unbreaking and Mending at an anvil (the Harvest Scythes,
+     * 1 a block harvested or tilled, and the Safety Goggles, worn as a helmet); the Quake Maul and the Tidebreaker never
+     * wear, so they show no durability bar and take neither, and keep their mace enchants.
+     */
+    @GameTest(maxTicks = 20)
+    public void whatWearsTakesUnbreakingAndMendingAndTheMacesShowNoBar(GameTestHelper helper) {
+        var unbreaking = net.minecraft.world.item.enchantment.Enchantments.UNBREAKING;
+        var mending = net.minecraft.world.item.enchantment.Enchantments.MENDING;
+        for (String id : java.util.List.of("kingdoms:sheldorian_scythe_1", "kingdoms:sheldorian_scythe_2", "kingdoms:sheldorian_scythe_3",
+                "kingdoms:safety_goggles")) {
+            var stack = new ItemStack(item(id));
+            helper.assertTrue(stack.isDamageableItem(), id + " does not wear");
+            var withUnbreaking = anvil(helper, stack.copy(), unbreaking, 3);
+            helper.assertTrue(level(helper, withUnbreaking, unbreaking) == 3, id + " took no Unbreaking III at an anvil: " + withUnbreaking);
+            var withMending = anvil(helper, stack.copy(), mending, 1);
+            helper.assertTrue(level(helper, withMending, mending) == 1, id + " took no Mending at an anvil: " + withMending);
+        }
+        helper.assertTrue(takes(helper, new ItemStack(item("kingdoms:sheldorian_scythe_1")), net.minecraft.world.item.enchantment.Enchantments.SHARPNESS),
+                "the scythe lost its melee enchants");
+        for (String id : java.util.List.of("kingdoms:quake_maul", "kingdoms:tidebreaker")) {
+            var stack = new ItemStack(item(id));
+            helper.assertFalse(stack.isDamageableItem() || stack.isBarVisible(), id + " shows a durability bar");
+            helper.assertFalse(takes(helper, stack, unbreaking) || takes(helper, stack, mending), id + " takes Unbreaking or Mending");
+            helper.assertTrue(anvil(helper, stack.copy(), mending, 1).isEmpty(), id + " took Mending at an anvil");
+            helper.assertTrue(takes(helper, stack, net.minecraft.world.item.enchantment.Enchantments.DENSITY), id + " lost its mace enchants");
+            helper.assertTrue(new ItemStack(item(id)).get(net.minecraft.core.component.DataComponents.LORE).lines().stream()
+                    .anyMatch(l -> l.getString().equals("Never wears.")), id + " does not say it never wears");
+        }
+        helper.succeed();
+    }
+
+    private static int level(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key) {
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key), stack);
+    }
+
     // ---- Tidebreaker ----
 
     private static ServerPlayer merfolk(GameTestHelper helper, double x, double z) {

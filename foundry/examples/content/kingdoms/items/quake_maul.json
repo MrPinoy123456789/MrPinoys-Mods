@@ -9,12 +9,12 @@
     "Underground it runs 14 blocks and is back in 10s, not 14s.",
     "Cuts through armour: armour blocks 30% less, hits and Slam.",
     "Takes mace enchants. Breach adds half its usual cut here.",
+    "Never wears.",
     "Craft: heavy core, anvil, netherite, 2 deepslate, blaze. At a crafting table."
   ],
   "base_item": "minecraft:iron_sword",
   "model": "kingdoms:item/held/quake_maul",
   "stack_size": 1,
-  "durability": 500,
   "rarity": "rare",
   "attack_damage": 10,
   "attack_speed": 0.9,

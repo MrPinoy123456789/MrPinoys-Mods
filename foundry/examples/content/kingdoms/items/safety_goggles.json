@@ -11,6 +11,12 @@
   "texture": "kingdoms:item/safety_goggles",
   "stack_size": 1,
   "durability": 200,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/durability"
+    ]
+  },
   "rarity": "common",
   "worn_model": "kingdoms:item/worn/safety_goggles"
 }

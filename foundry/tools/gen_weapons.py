@@ -417,8 +417,9 @@ def sheldorian(t):
     return dict(
         key="sheldorian_scythe", name="Harvest Scythe", base="minecraft:iron_hoe", damage=[6, 7, 8][t], speed=1.3,
         tier_durability=[400, 900, 1800],
-        # the swords tag gives it a sword's sweep and Sweeping Edge
-        extra_tags=["minecraft:swords"],
+        # the swords tag gives it a sword's sweep and Sweeping Edge; it wears (1 a block harvested or tilled), so it takes
+        # Unbreaking and Mending (owner, 2026-11-11)
+        extra_tags=["minecraft:swords", "minecraft:enchantable/durability"],
         lore=["A full swing sweeps, like a sword.",
               f"Right click a crop: harvests and replants every ripe crop in a {reach}.",
               f"Right click dirt or grass: tills a {reach}. 1 durability a block."],
