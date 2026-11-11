@@ -64,6 +64,13 @@ public final class GogglesGameTest {
         helper.assertTrue(shown != null && String.valueOf(shown.get(DataComponents.ITEM_MODEL)).equals("kingdoms:antler_circlet_on_safety_goggles"),
                 "the antlers do not sit on the goggles: " + (shown == null ? null : shown.get(DataComponents.ITEM_MODEL)));
         helper.assertTrue(foundry.mc.HeadVisual.isMarked(shown), "the served copy is not marked");
+        // a race skin sits on the goggles too (the Shel'dorian's Harvest Moon hat, and every older skin)
+        for (String skin : new String[] {"sheldorian_hat_harvest", "antler_circlet_autumn", "dwarf_beard_frost", "merfolk_fins_dusk", "goblin_ears_redcap"}) {
+            var look = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:" + skin)));
+            var on = foundry.mc.HeadVisual.combine(goggles(), look);
+            helper.assertTrue(on != null && String.valueOf(on.get(DataComponents.ITEM_MODEL)).equals("kingdoms:" + skin + "_on_safety_goggles"),
+                    skin + " does not sit on the goggles");
+        }
         helper.succeed();
     }
 }

@@ -63,6 +63,15 @@ SKINS = [
          [rule(["#8A7D62", "#D9CBA6", "#F0E7CE"], hue=(65, 175), sat=(0.15, 1)),
           rule(["#3E1410", "#7A241C", "#9C2F25", "#C2503E"], hue=(0, 62), sat=(0.1, 1))]),
     ]},
+    # the Shel'dorian (2026-11-11): a harvest moon night, an amber hat with a night blue band, night wings veined in gold
+    {"node": "skin:sheldorian_harvest", "suffix": "harvest", "name": "Harvest Moon", "main": "#2E3A6B", "accent": "#E8B13A", "looks": [
+        ("sheldorian_hat", "Harvest Moon Hat", "Straw burnt amber under the harvest moon.",
+         [rule(["#141C3A", "#2E3A6B", "#4A5C9A"], hue=(330, 20), sat=(0.35, 1)),
+          rule(["#5E2E0E", "#9C5418", "#D07A26", "#F2B04E"], hue=(25, 70), sat=(0.2, 1))]),
+        ("sheldorian_wings", "Harvest Moon Wings", "Dragonfly wings the blue of a harvest night, veined in moon gold.",
+         [rule(["#9C7224", "#E8B13A", "#FFE29A"], hue=(30, 62), sat=(0.45, 1), val=(0.45, 1)),
+          rule(["#0B1028", "#1A2550", "#2E3A6B", "#46599A"])]),
+    ]},
 ]
 
 
@@ -135,7 +144,8 @@ def build_look(look, name, lore, rules, suffix):
         recolour(Image.open(path), rules).save(os.path.join(WORN_TEX, skin + base[len(look):] + ".png"))
     recolour(Image.open(os.path.join(ICON_TEX, look + ".png")), rules).save(os.path.join(ICON_TEX, skin + ".png"))
     variants = ["", "_left", "_right"] + [f"_on_{m}" for m in ("leather", "chainmail", "iron", "gold", "diamond",
-                                                                "netherite", "turtle_scute", "copper")]
+                                                                "netherite", "turtle_scute", "copper",
+                                                                "safety_goggles")]
     for v in variants:
         if os.path.isfile(os.path.join(MODELS, look + v + ".json")):
             copy_json(os.path.join(MODELS, look + v + ".json"), os.path.join(MODELS, skin + v + ".json"), look, skin)

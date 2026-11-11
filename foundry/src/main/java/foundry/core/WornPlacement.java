@@ -137,7 +137,9 @@ public record WornPlacement(float up, float back, float side, float scale, boole
                         "kingdoms:fae_wings", "kingdoms:fae_wings_autumn"),
                 "skin:fairy_monarch", Map.of("kingdoms:fairy_wings", "kingdoms:fairy_wings_monarch"),
                 "skin:goblin_redcap", Map.of("kingdoms:goblin_ears", "kingdoms:goblin_ears_redcap",
-                        "kingdoms:goblin_sack", "kingdoms:goblin_sack_redcap"));
+                        "kingdoms:goblin_sack", "kingdoms:goblin_sack_redcap"),
+                "skin:sheldorian_harvest", Map.of("kingdoms:sheldorian_hat", "kingdoms:sheldorian_hat_harvest",
+                        "kingdoms:sheldorian_wings", "kingdoms:sheldorian_wings_harvest"));
     }
 
     /** The same placement as {@link Table#find} against the built in defaults. */

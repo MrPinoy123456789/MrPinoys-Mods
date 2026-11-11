@@ -856,6 +856,21 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:sheldorian_wings_harvest",
+        "bedrock_identifier": "kingdoms:sheldorian_wings_harvest",
+        "display_name": "Harvest Moon Wings",
+        "bedrock_options": {
+          "icon": "kingdoms:sheldorian_wings_harvest",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:blaze_rod": [
@@ -1171,6 +1186,21 @@
         "display_name": "Straw Sun Hat",
         "bedrock_options": {
           "icon": "kingdoms:sheldorian_hat",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:sheldorian_hat_harvest",
+        "bedrock_identifier": "kingdoms:sheldorian_hat_harvest",
+        "display_name": "Harvest Moon Hat",
+        "bedrock_options": {
+          "icon": "kingdoms:sheldorian_hat_harvest",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"

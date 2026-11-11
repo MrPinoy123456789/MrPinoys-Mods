@@ -39,6 +39,7 @@ LOOKS = {
     "goblin_ears": "head",
     "goblin_ears_redcap": "head",
     "sheldorian_hat": "head",
+    "sheldorian_hat_harvest": "head",
 }
 UNIT = 1.6              # head item model units per skin pixel
 HEAD_BASE = (8.0, 1.6, 8.0)   # the model point that is the bottom centre of the head (Bedrock 0, 24, 0)

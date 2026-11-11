@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_hat_harvest",
+  "display_name": "Harvest Moon Hat",
+  "lore": [
+    "Straw burnt amber under the harvest moon.",
+    "A skin: it changes the look and nothing else."
+  ],
+  "base_item": "minecraft:wheat",
+  "texture": "kingdoms:item/sheldorian_hat_harvest",
+  "worn_model": "kingdoms:item/worn/sheldorian_hat_harvest",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

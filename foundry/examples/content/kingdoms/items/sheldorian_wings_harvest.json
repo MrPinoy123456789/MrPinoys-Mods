@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sheldorian_wings_harvest",
+  "display_name": "Harvest Moon Wings",
+  "lore": [
+    "Dragonfly wings the blue of a harvest night, veined in moon gold.",
+    "A skin: it changes the look and nothing else."
+  ],
+  "base_item": "minecraft:green_dye",
+  "texture": "kingdoms:item/sheldorian_wings_harvest",
+  "worn_model": "kingdoms:item/worn/sheldorian_wings_harvest",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}
