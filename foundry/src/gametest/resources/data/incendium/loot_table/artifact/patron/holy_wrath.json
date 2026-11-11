@@ -1,0 +1,27 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:crossbow",
+          "modifier": [
+            {
+              "type": "minecraft:set_custom_data",
+              "tag": "{incendium:{item:'holy_wrath'}}"
+            },
+            {
+              "type": "minecraft:set_name",
+              "entity": "this",
+              "name": {
+                "text": "Holy Wrath",
+                "italic": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

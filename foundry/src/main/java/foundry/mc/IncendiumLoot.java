@@ -23,11 +23,16 @@ public final class IncendiumLoot {
 
     /** Every stack one roll of {@code table} gives at {@code holder}; empty when the table is missing (no Incendium). */
     public static List<ItemStack> rollAll(ServerLevel level, String table, Entity holder) {
+        return rollAt(level, table, holder.position(), holder);
+    }
+
+    /** Every stack one roll of {@code table} gives at {@code origin}, for {@code holder} (null: nobody, a chest's own roll). */
+    public static List<ItemStack> rollAt(ServerLevel level, String table, net.minecraft.world.phys.Vec3 origin, Entity holder) {
         LootTable loot = level.getServer().reloadableRegistries()
                 .getLootTable(ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(table)));
         if (loot == LootTable.EMPTY) return List.of();
         LootParams params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, holder.position())
+                .withParameter(LootContextParams.ORIGIN, origin)
                 .withOptionalParameter(LootContextParams.THIS_ENTITY, holder)
                 .create(LootContextParamSets.CHEST);
         return loot.getRandomItems(params);
