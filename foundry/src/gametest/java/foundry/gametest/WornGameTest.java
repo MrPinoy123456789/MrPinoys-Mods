@@ -321,31 +321,6 @@ public final class WornGameTest {
     }
 
     /**
-     * Bedrock gliding needs an elytra in the chest slot on the Bedrock side, so a Bedrock Fairy wearing the wings with an
-     * empty chest slot is shown a stand in elytra; never a Java player, never with a chestplate on, never when dead.
-     * The chest slot index is the inventory screen's (5 head, 6 chest).
-     */
-    @GameTest(maxTicks = 60)
-    public void onlyBedrockWingWearersAreShownAStandInElytra(GameTestHelper helper) {
-        helper.assertTrue(foundry.mc.Wings.standInWanted(true, true, true, true), "A Bedrock Fairy with an empty chest gets no stand in");
-        helper.assertFalse(foundry.mc.Wings.standInWanted(false, true, true, true), "A Java player would get a stand in");
-        helper.assertFalse(foundry.mc.Wings.standInWanted(true, true, false, true), "A Bedrock player in a chestplate would get a stand in");
-        helper.assertFalse(foundry.mc.Wings.standInWanted(true, false, true, true), "A Bedrock player without allowed wings would get a stand in");
-        helper.assertFalse(foundry.mc.Wings.standInWanted(true, true, true, false), "A dead Bedrock player would get a stand in");
-        ServerPlayer fairy = player(helper, "race:everdelle");
-        TestPerms.grant(fairy, "race:everdelle");
-        helper.runAfterDelay(25, () -> {
-            helper.assertTrue(foundry.mc.Wings.isWinged(fairy.getUUID()), "The Java Fairy is not winged");
-            helper.assertFalse(foundry.mc.Wings.showsStandIn(fairy.getUUID()), "A Java Fairy was sent a stand in elytra");
-            fairy.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
-            boolean chestIsSix = fairy.inventoryMenu.getSlot(6).getItem().is(net.minecraft.world.item.Items.IRON_CHESTPLATE);
-            fairy.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
-            helper.assertTrue(chestIsSix, "Slot 6 of the inventory screen is not the chest slot");
-            helper.succeed();
-        });
-    }
-
-    /**
      * The client item definition Foundry builds for a worn item selects the 3D model for every display context the
      * game can send (all but none), so no context falls through to the flat fallback. (The client's own codecs cannot
      * be loaded on a server, so this checks the context names against the game's enum instead.)
@@ -399,7 +374,7 @@ public final class WornGameTest {
         });
     }
 
-    /** The Fairies glide by race, with nothing in the chest slot; nobody else can. */
+    /** The Fairies glide on the free wings their empty chest slot gets (WingArmour); nobody else can. */
     @GameTest(maxTicks = 60)
     public void fairiesGlideByRace(GameTestHelper helper) {
         ServerPlayer fairy = player(helper, "race:everdelle");
@@ -409,41 +384,9 @@ public final class WornGameTest {
                     "Only the Fairy should be able to glide");
             fairy.setOnGround(false);
             other.setOnGround(false);
-            helper.assertTrue(fairy.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "The Fairy has something in the chest slot");
-            helper.assertTrue(fairy.tryToStartFallFlying(), "A Fairy with an empty chest slot cannot start gliding");
+            helper.assertTrue(foundry.mc.WingArmour.isFree(fairy.getItemBySlot(EquipmentSlot.CHEST)), "The Fairy's empty chest slot has no free wings");
+            helper.assertTrue(fairy.tryToStartFallFlying(), "A Fairy on free wings cannot start gliding");
             helper.assertFalse(other.tryToStartFallFlying(), "A player of no race started gliding");
-            helper.succeed();
-        });
-    }
-
-    /**
-     * A Fairy gliding by race reaches vanilla's once a second glider wear tick with no glider equipped; vanilla picked a
-     * random glider slot from an empty list there ("Bound must be positive") and the player was kicked. The tick must
-     * pass with the Fairy still gliding and nothing thrown, and with a real elytra on, vanilla's wear still applies.
-     */
-    @GameTest(maxTicks = 60)
-    public void aFairyGlidingByRaceSurvivesTheGliderWearTick(GameTestHelper helper) {
-        ServerPlayer fairy = player(helper, "race:everdelle");
-        helper.runAfterDelay(25, () -> {
-            fairy.setOnGround(false);
-            helper.assertTrue(fairy.tryToStartFallFlying(), "The Fairy could not start gliding");
-            helper.assertTrue(foundry.mc.Wings.glidesByRaceOnly(fairy), "A Fairy with nothing equipped should glide by race only");
-            try {
-                var ticks = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("fallFlyTicks");
-                ticks.setAccessible(true);
-                for (int wear : new int[] {19, 39}) {
-                    ticks.setInt(fairy, wear);
-                    fairy.setOnGround(false);
-                    fairy.aiStep();
-                }
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError("Cannot reach fallFlyTicks: " + e);
-            }
-            helper.assertTrue(fairy.isFallFlying(), "The Fairy stopped gliding at the wear tick");
-            ItemStack elytra = new ItemStack(net.minecraft.world.item.Items.ELYTRA);
-            fairy.setItemSlot(EquipmentSlot.CHEST, elytra);
-            helper.assertFalse(foundry.mc.Wings.glidesByRaceOnly(fairy), "With a real elytra on, vanilla's glide tick should run");
-            fairy.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
             helper.succeed();
         });
     }

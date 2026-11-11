@@ -329,6 +329,14 @@ public final class ElytraPurge {
         Vec3 at = entity.position().add(0, 0.5, 0);
         if (entity instanceof ItemEntity item) {
             ItemStack stack = item.getItem();
+            if (WingArmour.isFree(stack)) {
+                item.discard();
+                return 0;
+            }
+            if (WingArmour.isArmoured(stack)) {
+                item.setItem(WingArmour.restore(level.registryAccess(), stack));
+                return 0;
+            }
             if (stack.is(Items.ELYTRA)) {
                 int n = stack.getCount();
                 List<ItemStack> coins = Sovereigns.stacks(n * Sovereigns.PER_ELYTRA);
@@ -396,6 +404,11 @@ public final class ElytraPurge {
         for (int i = 0; i < container.getContainerSize(); i++) {
             ItemStack stack = container.getItem(i);
             if (stack.isEmpty()) continue;
+            // a gliding race's wings that got out (never meant to): a chestplate again, or gone, and never coin
+            if (level != null && (WingArmour.isFree(stack) || WingArmour.isArmoured(stack))) {
+                container.setItem(i, WingArmour.isFree(stack) ? ItemStack.EMPTY : WingArmour.restore(level.registryAccess(), stack));
+                continue;
+            }
             if (stack.is(Items.ELYTRA)) {
                 elytras += stack.getCount();
                 List<ItemStack> coins = Sovereigns.stacks(stack.getCount() * Sovereigns.PER_ELYTRA);
