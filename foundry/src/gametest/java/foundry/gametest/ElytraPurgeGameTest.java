@@ -406,4 +406,55 @@ public class ElytraPurgeGameTest {
         helper.assertFalse(foundry.mc.RocketBan.refuses(walker), "a rocket off the glide was refused");
         helper.succeed();
     }
+
+    /**
+     * A Fairy gliding on race wings alone (nothing in the chest slot) gets a rocket boost and the rocket is used: the
+     * owner's rule bans Rocket + Elytra only (live report, 2026-11-11).
+     */
+    @GameTest(maxTicks = 20)
+    public void aFairyOnRaceWingsTakesARocket(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var fairy = player(helper, "race:everdelle");
+        fairy.startFallFlying();
+        fairy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FIREWORK_ROCKET, 3));
+        var result = fairy.getMainHandItem().use(level, fairy, InteractionHand.MAIN_HAND);
+        helper.assertTrue(result.consumesAction(), "a rocket on Fairy wings did not boost: " + result);
+        helper.assertValueEqual(fairy.getMainHandItem().getCount(), 2, "rockets left after one boost");
+        helper.assertFalse(level.getEntitiesOfClass(FireworkRocketEntity.class, helper.getBounds().inflate(4)).isEmpty(), "no rocket flew");
+        helper.succeed();
+    }
+
+    /**
+     * A Bedrock Fairy shown the stand in elytra keeps it through any inventory resync: an empty chest slot in a slot or
+     * a full inventory packet goes out as the stand in, other slots and other players are untouched.
+     */
+    @GameTest(maxTicks = 20)
+    public void theBedrockStandInSurvivesAResync(GameTestHelper helper) {
+        var fairy = player(helper, "race:everdelle");
+        var java = player(helper, "race:everdelle");
+        var id = fairy.getUUID();
+        try {
+            foundry.core.Floodgate.treatAsBedrock(id, true);
+            foundry.mc.Wings.standInForTest(id, true);
+            int menu = fairy.inventoryMenu.containerId;
+            int chest = net.minecraft.world.inventory.InventoryMenu.ARMOR_SLOT_START + 1;
+            var slot = new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(menu, 1, chest, ItemStack.EMPTY);
+            var sent = foundry.mc.Wings.keepStandIn(fairy, slot);
+            helper.assertTrue(sent instanceof net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket s
+                    && s.getItem().is(Items.ELYTRA), "an empty chest slot went out as empty");
+            var other = new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(menu, 1, chest + 1, ItemStack.EMPTY);
+            helper.assertTrue(foundry.mc.Wings.keepStandIn(fairy, other) == other, "another slot was changed");
+            var items = new java.util.ArrayList<ItemStack>();
+            for (int i = 0; i < fairy.inventoryMenu.slots.size(); i++) items.add(ItemStack.EMPTY);
+            var all = new net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket(menu, 1, items, ItemStack.EMPTY);
+            var allSent = foundry.mc.Wings.keepStandIn(fairy, all);
+            helper.assertTrue(allSent instanceof net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket c
+                    && c.items().get(chest).is(Items.ELYTRA) && c.items().get(0).isEmpty(), "a full resync dropped the stand in");
+            helper.assertTrue(foundry.mc.Wings.keepStandIn(java, slot) == slot, "a player not shown the stand in got one");
+        } finally {
+            foundry.mc.Wings.standInForTest(id, false);
+            foundry.core.Floodgate.treatAsBedrock(id, false);
+        }
+        helper.succeed();
+    }
 }

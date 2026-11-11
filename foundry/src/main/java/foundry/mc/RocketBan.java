@@ -30,9 +30,7 @@ public final class RocketBan {
             TOLD_AT.put(player.getUUID(), now);
             player.sendSystemMessage(Component.literal(MESSAGE), true);
         }
-        // the client may have counted the rocket as spent: send the real inventory back
-        player.inventoryMenu.sendAllDataToRemote();
-        player.containerMenu.sendAllDataToRemote();
+        // the client may have counted the rocket as spent: the UseResync mixin sends the hand slot back
         return true;
     }
 
