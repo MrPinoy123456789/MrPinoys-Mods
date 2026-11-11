@@ -1,20 +1,27 @@
 package foundry.gametest;
 
 import foundry.mc.ElytraPurge;
+import foundry.mc.Sovereigns;
 import java.util.List;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
@@ -23,13 +30,17 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The one-off elytra purge (owner, 2026-11-10): Fairies keep theirs, everyone else and the world lose them, End item
- * frames stay, and a chunk is done once. Each test drives the purge directly with its own purge id and only inside its
- * own bounds, so it never touches a neighbouring test and never starts the real purge.
+ * The elytra swap (owner, 2026-11-10): players' own items are never touched; elytras in the world become 100 Gold
+ * Sovereigns each; End item frames stay; new loot and mob drops outside the End give coin; a chunk is done once. Each
+ * chunk test drives the pass directly with its own purge id and only inside its own bounds, so it never touches a
+ * neighbouring test and never starts the real purge. Also the rocket ban.
  */
 public class ElytraPurgeGameTest {
     /**
@@ -37,6 +48,7 @@ public class ElytraPurgeGameTest {
      * test world (a far End chunk kept the last run's mark, which is the persistence working).
      */
     private static final int RUN = -1000 - (int) (System.nanoTime() & 0x3FFFFFF) * 16;
+
     private static ServerPlayer player(GameTestHelper helper, String race) {
         var player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
@@ -56,13 +68,23 @@ public class ElytraPurgeGameTest {
         return box;
     }
 
+    /** Elytras in a stack, nested ones included. */
     private static long elytrasIn(ItemStack stack) {
-        if (stack.is(Items.ELYTRA)) return stack.getCount();
+        return count(stack, true);
+    }
+
+    /** Gold Sovereigns in a stack, nested ones included. */
+    private static long coinsIn(ItemStack stack) {
+        return count(stack, false);
+    }
+
+    private static long count(ItemStack stack, boolean elytra) {
+        if (elytra ? stack.is(Items.ELYTRA) : Sovereigns.is(stack)) return stack.getCount();
         long n = 0;
         var box = stack.get(DataComponents.CONTAINER);
-        if (box != null) n += box.itemCopies().mapToLong(ElytraPurgeGameTest::elytrasIn).sum();
+        if (box != null) n += box.itemCopies().mapToLong(s -> count(s, elytra)).sum();
         var bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
-        if (bundle != null) n += bundle.itemCopies().mapToLong(ElytraPurgeGameTest::elytrasIn).sum();
+        if (bundle != null) n += bundle.itemCopies().mapToLong(s -> count(s, elytra)).sum();
         return n;
     }
 
@@ -72,9 +94,24 @@ public class ElytraPurgeGameTest {
         return n;
     }
 
+    private static long coinsIn(Container container) {
+        long n = 0;
+        for (int i = 0; i < container.getContainerSize(); i++) n += coinsIn(container.getItem(i));
+        return n;
+    }
+
+    /** Gold Sovereigns lying on the ground in this box. */
+    private static long coinsOnGround(ServerLevel level, AABB box) {
+        return level.getEntitiesOfClass(ItemEntity.class, box, e -> !e.isRemoved()).stream().mapToLong(e -> coinsIn(e.getItem())).sum();
+    }
+
+    private static Container container(GameTestHelper helper, BlockPos pos) {
+        return (Container) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
+    }
+
     /**
-     * Purges every chunk this test's bounds touch (a test is not chunk aligned), each only inside the bounds. Returns
-     * the elytras removed, or -1 when every chunk was skipped as already done.
+     * Swaps every chunk this test's bounds touch (a test is not chunk aligned), each only inside the bounds. Returns
+     * the elytras swapped, or -1 when every chunk was skipped as already done.
      */
     private static int purge(GameTestHelper helper, int id) {
         AABB bounds = helper.getBounds();
@@ -93,151 +130,85 @@ public class ElytraPurgeGameTest {
         return any ? total : -1;
     }
 
-    private static Container container(GameTestHelper helper, BlockPos pos) {
-        return (Container) helper.getLevel().getBlockEntity(helper.absolutePos(pos));
-    }
-
-    /** A Fairy keeps every elytra they carry: worn, offhand, inventory, ender chest and inside a shulker. */
+    /** A player standing in a swapped chunk keeps every elytra: worn, offhand, inventory, ender chest, a shulker. */
     @GameTest(maxTicks = 20)
-    public void aFairyKeepsTheirElytras(GameTestHelper helper) {
-        var fairy = player(helper, "race:everdelle");
-        fairy.setItemSlot(EquipmentSlot.CHEST, elytra());
-        fairy.setItemSlot(EquipmentSlot.OFFHAND, elytra());
-        fairy.getInventory().setItem(5, elytra());
-        fairy.getInventory().setItem(6, shulkerWith(elytra()));
-        fairy.getEnderChestInventory().setItem(0, elytra());
-        var removed = ElytraPurge.purgePlayer(fairy);
-        helper.assertValueEqual(removed.total(), 0, "elytras taken from a Fairy");
-        helper.assertTrue(fairy.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the Fairy's worn elytra is gone");
-        helper.assertTrue(fairy.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.ELYTRA), "the Fairy's offhand elytra is gone");
-        helper.assertValueEqual(elytrasIn(fairy.getInventory().getItem(6)), 1L, "elytras in the Fairy's shulker");
-        helper.assertValueEqual(elytrasIn(fairy.getEnderChestInventory()), 1L, "elytras in the Fairy's ender chest");
-        helper.succeed();
-    }
-
-    /** Anyone else loses every elytra: worn, offhand, inventory, and inside shulkers and bundles they carry. */
-    @GameTest(maxTicks = 20)
-    public void aNonFairyLosesEveryElytraTheyCarry(GameTestHelper helper) {
-        for (String race : new String[] {"race:azrak", null}) {
-            var player = player(helper, race);
-            player.setItemSlot(EquipmentSlot.CHEST, elytra());
-            player.setItemSlot(EquipmentSlot.OFFHAND, elytra());
-            player.getInventory().setItem(5, new ItemStack(Items.ELYTRA, 2));
-            player.getInventory().setItem(6, shulkerWith(elytra(), new ItemStack(Items.DIRT, 7)));
-            var bundle = new ItemStack(Items.BUNDLE);
-            bundle.set(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY.copyWithContents(Stream.of(elytra()))); // an elytra fills a bundle
-            player.getInventory().setItem(7, bundle);
-            var removed = ElytraPurge.purgePlayer(player);
-            helper.assertValueEqual(removed.total(), 6, race + ": elytras taken");
-            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-                helper.assertValueEqual(elytrasIn(player.getInventory().getItem(i)), 0L, race + ": elytras left in slot " + i);
-            }
-            for (EquipmentSlot slot : EquipmentSlot.values()) {
-                helper.assertFalse(player.getItemBySlot(slot).is(Items.ELYTRA), race + ": an elytra is left in " + slot);
-            }
-            var box = player.getInventory().getItem(6).get(DataComponents.CONTAINER);
-            helper.assertValueEqual(box.itemCopies().filter(s -> s.is(Items.DIRT)).mapToInt(ItemStack::getCount).sum(), 7, "the shulker's dirt");
-            helper.assertTrue(player.getInventory().getItem(7).is(Items.BUNDLE), "the bundle itself stays");
-            helper.assertTrue(player.getInventory().getItem(7).get(DataComponents.BUNDLE_CONTENTS).isEmpty(), "the bundle is emptied");
-        }
-        helper.succeed();
-    }
-
-    /**
-     * The glide held open (elytraRaces ["*"], owner 2026-11-10) does not stop the purge: its own keep list
-     * (purgeKeepRaces, default everdelle) decides. A non-Fairy may glide yet loses the elytra; a Fairy keeps theirs.
-     */
-    @GameTest(maxTicks = 20)
-    public void theOpenGlideStillPurgesNonFairies(GameTestHelper helper) {
-        try {
-            foundry.mc.ElytraRaces.pinForTest(List.of("*"), List.of("everdelle"));
-            var dwarf = player(helper, "race:azrak");
-            var fairy = player(helper, "race:everdelle");
-            dwarf.setItemSlot(EquipmentSlot.CHEST, elytra());
-            fairy.setItemSlot(EquipmentSlot.CHEST, elytra());
-            helper.assertTrue(foundry.mc.ElytraRaces.mayGlide(dwarf), "a Dwarf may glide while the glide rule is held");
-            helper.assertValueEqual(ElytraPurge.purgePlayer(dwarf).total(), 1, "elytras taken from the Dwarf");
-            helper.assertFalse(dwarf.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the Dwarf kept the elytra");
-            helper.assertValueEqual(ElytraPurge.purgePlayer(fairy).total(), 0, "elytras taken from the Fairy");
-            helper.assertTrue(fairy.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the Fairy lost the elytra");
-        } finally {
-            foundry.mc.ElytraRaces.pinForTest(null, null);
-        }
-        helper.succeed();
-    }
-
-    /** The owner's words, one chat line, with 1 elytra and N elytras right. */
-    @GameTest(maxTicks = 20)
-    public void thePlayerIsToldWhy(GameTestHelper helper) {
-        helper.assertValueEqual(ElytraPurge.chatLine(1), "Elytras weren't meant to turn up in the Nether, and how they'll work"
-                + " is still being decided. We took 1 elytra from you.", "the chat line for one");
-        helper.assertTrue(ElytraPurge.chatLine(3).endsWith("We took 3 elytras from you."), "the chat line for three");
-        helper.assertTrue(ElytraPurge.chatLine(3).lines().count() == 1, "the chat line is one line");
-        helper.assertValueEqual(ElytraPurge.actionBar(2), "Elytras removed: 2", "the action bar");
-        helper.succeed();
-    }
-
-    /** A non-Fairy's ender chest is emptied of elytras too. */
-    @GameTest(maxTicks = 20)
-    public void aNonFairysEnderChestIsCleared(GameTestHelper helper) {
+    public void playersKeepEveryElytraTheyHold(GameTestHelper helper) {
         var player = player(helper, null);
+        player.setItemSlot(EquipmentSlot.CHEST, elytra());
+        player.setItemSlot(EquipmentSlot.OFFHAND, elytra());
+        player.getInventory().setItem(5, elytra());
+        player.getInventory().setItem(6, shulkerWith(elytra()));
         player.getEnderChestInventory().setItem(0, elytra());
-        player.getEnderChestInventory().setItem(3, shulkerWith(elytra(), elytra()));
-        player.getEnderChestInventory().setItem(4, new ItemStack(Items.DIAMOND));
-        var removed = ElytraPurge.purgePlayer(player);
-        helper.assertValueEqual(removed.places().get("ender_chest"), 3, "elytras taken from the ender chest");
-        helper.assertValueEqual(elytrasIn(player.getEnderChestInventory()), 0L, "elytras left in the ender chest");
-        helper.assertTrue(player.getEnderChestInventory().getItem(4).is(Items.DIAMOND), "the diamond stays");
+        purge(helper, RUN - 1);
+        helper.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the worn elytra was taken");
+        helper.assertTrue(player.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.ELYTRA), "the offhand elytra was taken");
+        helper.assertTrue(player.getInventory().getItem(5).is(Items.ELYTRA), "the inventory elytra was taken");
+        helper.assertValueEqual(elytrasIn(player.getInventory().getItem(6)), 1L, "elytras in the carried shulker");
+        helper.assertValueEqual(elytrasIn(player.getEnderChestInventory()), 1L, "elytras in the ender chest");
         helper.succeed();
     }
 
-    /** A chest, a barrel and a hopper lose their elytras; nothing else in them changes. */
+    /** A chest's elytra becomes 100 Gold Sovereigns: 64 in its own slot, 36 in the next free one; nothing else moves. */
     @GameTest(maxTicks = 20)
-    public void containersLoseTheirElytras(GameTestHelper helper) {
+    public void aChestsElytraBecomesSovereigns(GameTestHelper helper) {
         var chest = new BlockPos(1, 1, 1);
         var barrel = new BlockPos(3, 1, 1);
-        var hopper = new BlockPos(5, 1, 1);
         helper.setBlock(chest, Blocks.CHEST);
         helper.setBlock(barrel, Blocks.BARREL);
-        helper.setBlock(hopper, Blocks.HOPPER);
         container(helper, chest).setItem(0, elytra());
-        container(helper, chest).setItem(2, elytra()); // elytras do not stack; a chest would cap a stack of 2
         container(helper, chest).setItem(1, new ItemStack(Items.STONE, 10));
         container(helper, barrel).setItem(4, elytra());
-        container(helper, hopper).setItem(2, elytra());
-        int removed = purge(helper, RUN - 4);
-        helper.assertValueEqual(removed, 4, "elytras taken from the containers");
-        for (var pos : new BlockPos[] {chest, barrel, hopper}) {
-            helper.assertValueEqual(elytrasIn(container(helper, pos)), 0L, "elytras left at " + pos);
-        }
+        container(helper, barrel).setItem(5, elytra());
+        int swapped = purge(helper, RUN - 2);
+        helper.assertValueEqual(swapped, 3, "elytras swapped");
+        helper.assertValueEqual(elytrasIn(container(helper, chest)) + elytrasIn(container(helper, barrel)), 0L, "elytras left");
+        helper.assertValueEqual(coinsIn(container(helper, chest)), 100L, "Sovereigns in the chest");
+        helper.assertValueEqual(coinsIn(container(helper, barrel)), 200L, "Sovereigns in the barrel");
+        helper.assertTrue(Sovereigns.is(container(helper, chest).getItem(0)) && container(helper, chest).getItem(0).getCount() == 64,
+                "64 Sovereigns sit where the elytra was");
         helper.assertValueEqual(container(helper, chest).getItem(1).getCount(), 10, "the chest's stone");
         helper.succeed();
     }
 
-    /** A shulker inside a shulker inside a chest, and a placed shulker box, lose their elytras. */
+    /** A full hopper: the elytra's slot takes 64, the other 36 cannot fit and are dropped on top. */
     @GameTest(maxTicks = 20)
-    public void nestedShulkersLoseTheirElytras(GameTestHelper helper) {
+    public void aFullContainerDropsWhatCannotFit(GameTestHelper helper) {
+        var hopper = new BlockPos(2, 1, 2);
+        helper.setBlock(hopper, Blocks.HOPPER);
+        var c = container(helper, hopper);
+        c.setItem(0, elytra());
+        for (int i = 1; i < 5; i++) c.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        int swapped = purge(helper, RUN - 3);
+        helper.assertValueEqual(swapped, 1, "elytras swapped");
+        helper.assertValueEqual(coinsIn(c), 64L, "Sovereigns that fit in the hopper");
+        helper.assertValueEqual(coinsOnGround(helper.getLevel(), helper.getBounds()), 36L, "Sovereigns dropped on top");
+        helper.killAllEntitiesOfClass(ItemEntity.class);
+        helper.succeed();
+    }
+
+    /** A shulker in a shulker in a chest: each elytra's place takes 64, the rest go into the chest. */
+    @GameTest(maxTicks = 20)
+    public void nestedShulkersGetSovereigns(GameTestHelper helper) {
         var chest = new BlockPos(1, 1, 1);
         var placed = new BlockPos(3, 1, 1);
         helper.setBlock(chest, Blocks.CHEST);
         helper.setBlock(placed, Blocks.SHULKER_BOX);
         container(helper, chest).setItem(0, shulkerWith(elytra(), shulkerWith(elytra(), new ItemStack(Items.APPLE)), new ItemStack(Items.BREAD)));
-        container(helper, placed).setItem(0, shulkerWith(elytra()));
         container(helper, placed).setItem(1, elytra());
-        int removed = purge(helper, RUN - 5);
-        helper.assertValueEqual(removed, 4, "elytras taken from the shulkers");
-        helper.assertValueEqual(elytrasIn(container(helper, chest)), 0L, "elytras left in the chest's shulkers");
-        helper.assertValueEqual(elytrasIn(container(helper, placed)), 0L, "elytras left in the placed shulker");
+        int swapped = purge(helper, RUN - 4);
+        helper.assertValueEqual(swapped, 3, "elytras swapped");
+        helper.assertValueEqual(elytrasIn(container(helper, chest)) + elytrasIn(container(helper, placed)), 0L, "elytras left");
+        helper.assertValueEqual(coinsIn(container(helper, chest)), 200L, "Sovereigns in the chest and its shulkers");
+        helper.assertValueEqual(coinsIn(container(helper, placed)), 100L, "Sovereigns in the placed shulker");
         var outer = container(helper, chest).getItem(0);
-        helper.assertTrue(outer.is(Items.SHULKER_BOX), "the shulker box itself stays");
         var inner = outer.get(DataComponents.CONTAINER).itemCopies().filter(s -> s.is(Items.SHULKER_BOX)).findFirst().orElseThrow();
         helper.assertTrue(inner.get(DataComponents.CONTAINER).itemCopies().anyMatch(s -> s.is(Items.APPLE)), "the inner shulker keeps its apple");
         helper.succeed();
     }
 
-    /** Mobs, armour stands, a donkey's bag, a minecart chest, an item frame (not in the End) and a dropped elytra. */
+    /** A donkey's bag, a minecart chest, an overworld item frame, an armour stand and a dropped elytra. */
     @GameTest(maxTicks = 20)
-    public void entitiesLoseTheirElytras(GameTestHelper helper) {
+    public void entitiesGetSovereigns(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var stand = helper.spawn(EntityTypes.ARMOR_STAND, new BlockPos(1, 1, 1));
         stand.setItemSlot(EquipmentSlot.CHEST, elytra());
@@ -249,26 +220,26 @@ public class ElytraPurgeGameTest {
         bag.setItem(bag.getContainerSize() - 1, elytra());
         var cart = helper.spawn(EntityTypes.CHEST_MINECART, new BlockPos(5, 1, 1));
         cart.setItem(0, elytra());
-        var framePos = helper.absolutePos(new BlockPos(1, 2, 4));
-        var frame = new ItemFrame(level, framePos, Direction.UP);
+        var frame = new ItemFrame(level, helper.absolutePos(new BlockPos(1, 2, 4)), Direction.UP);
         frame.setItem(elytra());
         level.addFreshEntity(frame);
         var at = helper.absoluteVec(new Vec3(4.5, 2, 4.5));
         var dropped = new ItemEntity(level, at.x, at.y, at.z, elytra());
         dropped.setPickUpDelay(32767);
         level.addFreshEntity(dropped);
-        int removed = purge(helper, RUN - 6);
-        helper.assertValueEqual(removed, 5, "elytras taken from the entities");
-        helper.assertFalse(stand.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the armour stand kept its elytra");
-        helper.assertValueEqual(elytrasIn(bag), 0L, "elytras left in the donkey's bag");
-        helper.assertValueEqual(elytrasIn(cart), 0L, "elytras left in the minecart chest");
+        int swapped = purge(helper, RUN - 5);
+        helper.assertValueEqual(swapped, 5, "elytras swapped");
+        helper.assertValueEqual(coinsIn(bag), 100L, "Sovereigns in the donkey's bag");
+        helper.assertValueEqual(coinsIn(cart), 100L, "Sovereigns in the minecart chest");
         helper.assertTrue(frame.getItem().isEmpty(), "the overworld item frame kept its elytra");
-        helper.assertTrue(dropped.isRemoved(), "the dropped elytra is still there");
+        helper.assertFalse(stand.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA), "the armour stand kept its elytra");
+        helper.assertValueEqual(coinsOnGround(level, helper.getBounds()), 300L, "Sovereigns from the frame, the stand and the dropped elytra");
         frame.discard();
+        helper.killAllEntitiesOfClass(ItemEntity.class);
         helper.succeed();
     }
 
-    /** An item frame in the End keeps its elytra (End ships stay lootable); a dropped elytra there still goes. */
+    /** An item frame in the End keeps its elytra (End ships stay lootable); a dropped elytra there becomes coin. */
     @GameTest(maxTicks = 20)
     public void endItemFramesKeepTheirElytras(GameTestHelper helper) {
         ServerLevel end = helper.getLevel().getServer().getLevel(Level.END);
@@ -277,9 +248,9 @@ public class ElytraPurgeGameTest {
         LevelChunk chunk = end.getChunkAt(pos);
         end.waitForEntities(chunk.getPos(), 0);
         end.setBlockAndUpdate(pos.below(), Blocks.END_STONE.defaultBlockState());
+        AABB box = new AABB(pos).inflate(3);
         // the End is saved between runs: clear what an earlier run left in this corner
-        for (var old : end.getEntities((net.minecraft.world.entity.Entity) null, new AABB(pos).inflate(3),
-                e -> e instanceof ItemFrame || e instanceof ItemEntity)) old.discard();
+        for (var old : end.getEntities((net.minecraft.world.entity.Entity) null, box, e -> e instanceof ItemFrame || e instanceof ItemEntity)) old.discard();
         var frame = new ItemFrame(end, pos, Direction.UP);
         frame.setItem(elytra());
         end.addFreshEntity(frame);
@@ -287,11 +258,11 @@ public class ElytraPurgeGameTest {
         dropped.setPickUpDelay(32767);
         dropped.setNoGravity(true);
         end.addFreshEntity(dropped);
-        int removed = ElytraPurge.purgeChunk(end, chunk, RUN - 7, new AABB(pos).inflate(3));
-        helper.assertValueEqual(removed, 1, "elytras taken in the End (only the dropped one)");
+        int swapped = ElytraPurge.purgeChunk(end, chunk, RUN - 6, box);
+        helper.assertValueEqual(swapped, 1, "elytras swapped in the End (only the dropped one)");
         helper.assertTrue(frame.getItem().is(Items.ELYTRA), "the End item frame lost its elytra");
-        helper.assertTrue(dropped.isRemoved(), "the dropped elytra in the End is still there");
-        frame.discard();
+        helper.assertValueEqual(coinsOnGround(end, box), 100L, "Sovereigns where the dropped elytra was");
+        for (var old : end.getEntities((net.minecraft.world.entity.Entity) null, box, e -> e instanceof ItemFrame || e instanceof ItemEntity)) old.discard();
         helper.succeed();
     }
 
@@ -301,13 +272,138 @@ public class ElytraPurgeGameTest {
         var chest = new BlockPos(1, 1, 1);
         helper.setBlock(chest, Blocks.CHEST);
         container(helper, chest).setItem(0, elytra());
-        int first = purge(helper, RUN - 8);
-        helper.assertValueEqual(first, 1, "elytras taken on the first load");
+        helper.assertValueEqual(purge(helper, RUN - 7), 1, "elytras swapped on the first load");
         container(helper, chest).setItem(0, elytra());
-        int second = purge(helper, RUN - 8);
-        helper.assertValueEqual(second, -1, "the second load was not skipped");
-        helper.assertValueEqual(elytrasIn(container(helper, chest)), 1L, "the elytra put in after the purge");
+        helper.assertValueEqual(purge(helper, RUN - 7), -1, "the second load was not skipped");
+        helper.assertValueEqual(elytrasIn(container(helper, chest)), 1L, "the elytra put in after the swap");
         container(helper, chest).setItem(0, ItemStack.EMPTY);
+        helper.succeed();
+    }
+
+    /** New loot outside the End gives 100 Sovereigns for an elytra; the same roll in the End is unchanged. */
+    @GameTest(maxTicks = 20)
+    public void newLootGivesSovereignsOutsideTheEnd(GameTestHelper helper) {
+        for (var dim : List.of(Level.OVERWORLD, Level.NETHER, Level.END)) {
+            ServerLevel level = helper.getLevel().getServer().getLevel(dim);
+            var table = level.getServer().reloadableRegistries()
+                    .getLootTable(ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse("foundry_test:one_elytra")));
+            var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO).create(LootContextParamSets.CHEST);
+            List<ItemStack> drops = table.getRandomItems(params);
+            long elytras = drops.stream().mapToLong(ElytraPurgeGameTest::elytrasIn).sum();
+            long coins = drops.stream().mapToLong(ElytraPurgeGameTest::coinsIn).sum();
+            helper.assertTrue(drops.stream().anyMatch(s -> s.is(Items.BREAD)), dim.identifier() + ": the bread stays");
+            if (dim == Level.END) {
+                helper.assertValueEqual(elytras, 1L, "End loot keeps its elytra");
+            } else {
+                helper.assertValueEqual(elytras, 0L, dim.identifier() + ": elytras in the loot");
+                helper.assertValueEqual(coins, 100L, dim.identifier() + ": Sovereigns in the loot");
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A mob that drops an elytra (an Incendium paratrooper, say) drops 100 Sovereigns instead. */
+    @GameTest(maxTicks = 20)
+    public void aMobsElytraDropBecomesSovereigns(GameTestHelper helper) {
+        var mob = (net.minecraft.world.entity.Mob) helper.spawn(EntityTypes.ZOMBIE, new BlockPos(2, 1, 2));
+        mob.setNoAi(true);
+        var made = mob.spawnAtLocation(helper.getLevel(), elytra());
+        helper.assertTrue(made == null, "an elytra was dropped");
+        AABB box = helper.getBounds();
+        helper.assertValueEqual(coinsOnGround(helper.getLevel(), box), 100L, "Sovereigns dropped");
+        helper.assertTrue(helper.getLevel().getEntitiesOfClass(ItemEntity.class, box, e -> e.getItem().is(Items.ELYTRA)).isEmpty(),
+                "an elytra lies on the ground");
+        helper.killAllEntitiesOfClass(ItemEntity.class);
+        mob.discard();
+        helper.succeed();
+    }
+
+    private static ItemStack kingdoms(String id) {
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:" + id)));
+    }
+
+    /**
+     * The chunk pass also gives back our first nether batch left in chests (Ninjagodany's Emberfall Bow, 2026-11-10):
+     * a bow in a chest and a blade in a shulker in that chest go back to Incendium's Trailblazer and Chilling Blade.
+     */
+    @GameTest(maxTicks = 20)
+    public void oldNetherGearInChestsGoesBack(GameTestHelper helper) {
+        var chest = new BlockPos(1, 1, 1);
+        helper.setBlock(chest, Blocks.CHEST);
+        container(helper, chest).setItem(0, kingdoms("emberfall_bow"));
+        container(helper, chest).setItem(1, shulkerWith(kingdoms("rimeedge")));
+        purge(helper, RUN - 8);
+        helper.assertTrue("trailblazer".equals(foundry.mc.IncendiumLoot.name(container(helper, chest).getItem(0)))
+                && container(helper, chest).getItem(0).is(Items.BOW), "the Emberfall Bow in the chest is a Trailblazer again");
+        var inside = container(helper, chest).getItem(1).get(DataComponents.CONTAINER).itemCopies().filter(s -> !s.isEmpty()).findFirst().orElseThrow();
+        helper.assertTrue("chilling_blade".equals(foundry.mc.IncendiumLoot.name(inside)), "Rimeedge in the shulker is a Chilling Blade again");
+        helper.succeed();
+    }
+
+    /**
+     * The Sunburst Arbalest cannot say which Wrath it was, so the log names the Holy Wrath holders in
+     * nether_swap.json: their arbalests go back as Holy Wraths, counted down; anyone else's as Sentry's Wrath.
+     */
+    @GameTest(maxTicks = 20)
+    public void owedHolyWrathsComeBackAsHolyWraths(GameTestHelper helper) throws Exception {
+        var file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("foundry/nether_swap.json");
+        var ninja = player(helper, null);
+        String name = ninja.getGameProfile().name();
+        try {
+            java.nio.file.Files.createDirectories(file.getParent());
+            java.nio.file.Files.writeString(file, "{\"holyWrathOwed\": {\"" + name.toUpperCase(java.util.Locale.ROOT) + "\": 2}}");
+            var inv = ninja.getInventory();
+            for (int i = 3; i < 6; i++) inv.setItem(i, kingdoms("sunburst_arbalest"));
+            helper.assertValueEqual(foundry.mc.IncendiumSwap.swapAll(ninja, inv), 3, "arbalests given back");
+            long holy = 0;
+            long sentry = 0;
+            for (int i = 3; i < 6; i++) {
+                String got = foundry.mc.IncendiumLoot.name(inv.getItem(i));
+                if ("holy_wrath".equals(got)) holy++;
+                if ("sentrys_wrath".equals(got)) sentry++;
+            }
+            helper.assertValueEqual(holy, 2L, "Holy Wraths back");
+            helper.assertValueEqual(sentry, 1L, "Sentry's Wraths back (past what was owed)");
+            helper.assertTrue(java.nio.file.Files.readString(file).contains(": 0"), "the owed count was not counted down");
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+        }
+        helper.succeed();
+    }
+
+    /** The owner's words, one chat line, with 1 and N right. */
+    @GameTest(maxTicks = 20)
+    public void thePlayerIsToldWhatTheyGot(GameTestHelper helper) {
+        helper.assertValueEqual(ElytraPurge.chatLine(100), "Elytras weren't meant to turn up in the Nether, and how they'll work"
+                + " is still being decided. You got 100 Gold Sovereigns instead.", "the chat line");
+        helper.assertTrue(ElytraPurge.chatLine(1).endsWith("You got 1 Gold Sovereign instead."), "the chat line for one");
+        helper.assertTrue(ElytraPurge.chatLine(100).lines().count() == 1, "the chat line is one line");
+        helper.assertValueEqual(ElytraPurge.actionBar(100), "+100 Gold Sovereigns", "the action bar");
+        helper.succeed();
+    }
+
+    /** No rockets on an elytra: refused, not used up. Race wings still take one, and so does a player not gliding. */
+    @GameTest(maxTicks = 20)
+    public void noRocketsOnElytras(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var flyer = player(helper, "race:everdelle");
+        flyer.setItemSlot(EquipmentSlot.CHEST, elytra());
+        flyer.startFallFlying();
+        flyer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FIREWORK_ROCKET, 3));
+        var result = flyer.getMainHandItem().use(level, flyer, InteractionHand.MAIN_HAND);
+        helper.assertTrue(result == InteractionResult.FAIL, "a rocket on an elytra was not refused: " + result);
+        helper.assertValueEqual(flyer.getMainHandItem().getCount(), 3, "rockets left in the hand");
+        helper.assertTrue(level.getEntitiesOfClass(FireworkRocketEntity.class, helper.getBounds().inflate(4)).isEmpty(), "a rocket flew");
+        // race wings are not an elytra
+        var winged = player(helper, "race:everdelle");
+        var wings = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:fairy_wings")));
+        winged.setItemSlot(EquipmentSlot.CHEST, wings);
+        winged.startFallFlying();
+        helper.assertFalse(foundry.mc.RocketBan.refuses(winged), "a rocket on race wings was refused");
+        // on the ground, an elytra on, a rocket is not stopped
+        var walker = player(helper, null);
+        walker.setItemSlot(EquipmentSlot.CHEST, elytra());
+        helper.assertFalse(foundry.mc.RocketBan.refuses(walker), "a rocket off the glide was refused");
         helper.succeed();
     }
 }

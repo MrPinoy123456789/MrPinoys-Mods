@@ -1,7 +1,6 @@
 package foundry.mc;
 
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
@@ -15,19 +14,16 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -42,8 +38,8 @@ import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.InventoryCarrier;
@@ -57,37 +53,39 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * The one-off elytra purge (owner, 2026-11-10): elytras are for the Fairies, so everyone else's go, and so do the ones
- * stored around the world. {@code /foundry purge elytra start|status|stop}.
+ * The one-off elytra swap (owner, 2026-11-10: "Don't purge out of player's inventories, just make sure they're replaced
+ * with sovereigns in all chests and drops"). {@code /foundry purge elytra start|status|stop}.
  *
  * <ul>
- *   <li>Players: a Fairy ({@link ElytraRaces#keepsElytras}, the purgeKeepRaces list in elytra.json) keeps everything. Anyone else
- *       loses every elytra in their inventory, armour, offhand, crafting grid, cursor and ender chest, and inside the
- *       shulker boxes and bundles they carry. Online players are done at start; the rest a second after they next join. Each UUID is done once (Bedrock players have their Floodgate UUID).
+ *   <li>Players are never touched: nothing they hold, wear or keep in their ender chest changes.
  *   <li>The world: each chunk is done the first time it is loaded after the start, then marked (a chunk attachment
- *       saved with the chunk, so the mark and the chunk's contents can never disagree after a crash). Every container
- *       block, container entity, horse bag, villager or allay inventory, worn or held mob item, item frame and dropped
- *       item loses its elytras, nested shulkers and bundles included. Item frames in the End stay, so End ships keep
- *       theirs, and containers whose loot is not rolled yet are left alone (no player put anything in them).
+ *       saved with the chunk, so the mark and the chunk's contents never disagree after a crash). Every elytra in a
+ *       container block, container entity, horse bag, villager inventory or armour stand, nested shulkers and bundles
+ *       included, becomes {@link Sovereigns#PER_ELYTRA} Gold Sovereigns: the elytra's own slot first, then room in
+ *       the coin stacks and empty slots there; whatever cannot fit is dropped on top and logged. Dropped elytras
+ *       become coin where they lie. Item frames outside the End drop the coin; End item frames keep their elytras.
+ *       Containers whose loot is not rolled yet are left alone (their roll is swapped below). The same pass gives back
+ *       the Incendium originals of our first nether batch ({@link IncendiumSwap#swapContainer}).
+ *   <li>Future elytras: outside the End, any loot roll ({@link #swapLoot}) and any mob drop (the SpawnAtLocation
+ *       mixin) that would give an elytra gives the coin instead, whether or not the purge runs. End loot is unchanged.
  *   <li>Nothing force-loads a chunk; the queue waits for a chunk's entities and spends at most {@link #BUDGET_NANOS}
  *       a tick.
  * </ul>
  *
- * Every removal is a line in {@code <world>/foundry/elytra_purge.log}; the state is {@code elytra_purge.json} beside it.
+ * A player is told only when they get coin (a chest they roll, a mob they kill). Every swap is a line in
+ * {@code <world>/foundry/elytra_purge.log}; the state is {@code elytra_purge.json} beside it.
  */
 public final class ElytraPurge {
     /** At most this much time a tick goes to the queue. */
     static final long BUDGET_NANOS = 2_000_000L;
     /** At most this many chunks a tick, whatever the time. */
     static final int CHUNKS_PER_TICK = 16;
-    /**
-     * A joining player is done this many ticks after they join. Short, so there is little time to hide an elytra in a
-     * chunk already done; the Fairy check asks the race nodes directly, so it does not wait for the race cache.
-     */
-    static final int JOIN_DELAY = 20;
     /** A queued chunk waits at most this many tries for its entities, then is left for its next load. */
     static final int MAX_WAITS = 200;
 
@@ -97,12 +95,12 @@ public final class ElytraPurge {
     private static int id;
     private static boolean active;
     private static String startedAt = "";
-    private static long fromPlayers;
     private static long fromContainers;
     private static long fromEntities;
+    private static long fromLoot;
+    private static long dropped;
+    private static long netherSwaps;
     private static long chunksDone;
-    private static final Set<UUID> PLAYERS_DONE = new HashSet<>();
-    private static final Map<UUID, Integer> DUE = new HashMap<>();
     private static final ArrayDeque<Job> QUEUE = new ArrayDeque<>();
     private static final Map<ResourceKey<Level>, LongOpenHashSet> QUEUED = new HashMap<>();
     private static final Map<ResourceKey<Level>, LongOpenHashSet> LOADED = new HashMap<>();
@@ -111,13 +109,6 @@ public final class ElytraPurge {
     private static Path folder;
 
     private record Job(ResourceKey<Level> dim, long pos, int waits) {}
-
-    /** What one chunk or player gave up: a count per place. */
-    public record Removed(Map<String, Integer> places) {
-        public int total() {
-            return places.values().stream().mapToInt(Integer::intValue).sum();
-        }
-    }
 
     private ElytraPurge() {}
 
@@ -132,11 +123,7 @@ public final class ElytraPurge {
             var set = LOADED.get(level.dimension());
             if (set != null) set.remove(chunk.getPos().pack());
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            if (active && !PLAYERS_DONE.contains(handler.player.getUUID())) {
-                DUE.put(handler.player.getUUID(), server.getTickCount() + JOIN_DELAY);
-            }
-        });
+        LootTableEvents.MODIFY_DROPS.register((table, context, drops) -> swapLoot(context, drops));
         ServerLifecycleEvents.SERVER_STARTED.register(ElytraPurge::load);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             flush();
@@ -144,7 +131,6 @@ public final class ElytraPurge {
             QUEUE.clear();
             QUEUED.clear();
             LOADED.clear();
-            DUE.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(ElytraPurge::tick);
     }
@@ -157,12 +143,6 @@ public final class ElytraPurge {
         if (id == 0) id = 1;
         active = true;
         if (startedAt.isEmpty()) startedAt = Instant.now().toString();
-        int players = 0;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (PLAYERS_DONE.contains(player.getUUID())) continue;
-            purgePlayerOnce(player);
-            players++;
-        }
         int chunks = 0;
         for (var e : LOADED.entrySet()) {
             for (long pos : e.getValue()) {
@@ -173,8 +153,8 @@ public final class ElytraPurge {
         dirty = true;
         flush();
         save();
-        FoundryMod.LOG.info("Foundry: elytra purge {} started; {} online players done, {} loaded chunks queued.", id, players, chunks);
-        return "Elytra purge started. " + players + " online players done, " + chunks + " loaded chunks queued.";
+        FoundryMod.LOG.info("Foundry: elytra purge {} started; {} loaded chunks queued.", id, chunks);
+        return "Elytra purge started. " + chunks + " loaded chunks queued. Players' own items are never touched.";
     }
 
     public static String stop() {
@@ -182,7 +162,6 @@ public final class ElytraPurge {
         active = false;
         QUEUE.clear();
         QUEUED.clear();
-        DUE.clear();
         dirty = true;
         flush();
         save();
@@ -190,19 +169,20 @@ public final class ElytraPurge {
     }
 
     public static String status() {
-        long total = fromPlayers + fromContainers + fromEntities;
+        long total = fromContainers + fromEntities;
         return (active ? "Running" : id == 0 ? "Never started" : "Stopped")
                 + (startedAt.isEmpty() ? "" : " (started " + startedAt + ")") + ". "
-                + total + " elytras removed: " + fromPlayers + " from players, " + fromContainers + " from containers, "
-                + fromEntities + " from mobs, frames and dropped items. "
-                + PLAYERS_DONE.size() + " players done, " + chunksDone + " chunks done, " + QUEUE.size() + " chunks waiting.";
+                + total + " elytras swapped for Sovereigns: " + fromContainers + " in containers, " + fromEntities
+                + " in frames, stands and dropped items" + (dropped > 0 ? " (" + dropped + " Sovereigns dropped for want of room)" : "")
+                + ". " + fromLoot + " from new loot and mob drops. " + netherSwaps + " old nether items given back. "
+                + chunksDone + " chunks done, " + QUEUE.size() + " chunks waiting.";
     }
 
     public static boolean active() {
         return active;
     }
 
-    // ---- the work ----
+    // ---- the queue ----
 
     private static void enqueue(ResourceKey<Level> dim, long pos) {
         if (QUEUED.computeIfAbsent(dim, k -> new LongOpenHashSet()).add(pos)) QUEUE.add(new Job(dim, pos, 0));
@@ -211,17 +191,6 @@ public final class ElytraPurge {
     static void tick(MinecraftServer server) {
         if (!active) return;
         long deadline = System.nanoTime() + BUDGET_NANOS;
-        int now = server.getTickCount();
-        if (!DUE.isEmpty()) {
-            Iterator<Map.Entry<UUID, Integer>> it = DUE.entrySet().iterator();
-            while (it.hasNext()) {
-                var e = it.next();
-                if (e.getValue() > now) continue;
-                it.remove();
-                ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
-                if (player != null && !PLAYERS_DONE.contains(player.getUUID())) purgePlayerOnce(player);
-            }
-        }
         int done = 0;
         int looked = 0;
         int size = QUEUE.size();
@@ -244,7 +213,7 @@ public final class ElytraPurge {
             if (purgeChunk(level, chunk, id, null) >= 0) done++;
         }
         flush();
-        if (dirty && now % 200 == 0) save();
+        if (dirty && server.getTickCount() % 200 == 0) save();
     }
 
     private static void unqueue(Job job) {
@@ -252,87 +221,89 @@ public final class ElytraPurge {
         if (set != null) set.remove(job.pos());
     }
 
-    /** Purges this player once for the running purge and records them as done. */
-    static void purgePlayerOnce(ServerPlayer player) {
-        Removed removed = purgePlayer(player);
-        PLAYERS_DONE.add(player.getUUID());
-        dirty = true;
-        int total = removed.total();
-        if (total > 0) {
-            fromPlayers += total;
-            player.sendSystemMessage(Component.literal(chatLine(total)));
-            player.sendSystemMessage(Component.literal(actionBar(total)), true);
-        }
-    }
+    // ---- what players are told ----
 
-    /** What a player is told in chat (owner's words, 2026-11-10). Java and Bedrock alike; not from a lang file. */
-    public static String chatLine(int taken) {
-        return "Elytras weren't meant to turn up in the Nether, and how they'll work is still being decided. We took "
-                + taken + (taken == 1 ? " elytra" : " elytras") + " from you.";
+    /** What a player is told in chat when they get coin for an elytra (owner's words, 2026-11-10). Not from a lang file. */
+    public static String chatLine(int sovereigns) {
+        return "Elytras weren't meant to turn up in the Nether, and how they'll work is still being decided. You got "
+                + sovereigns + (sovereigns == 1 ? " Gold Sovereign" : " Gold Sovereigns") + " instead.";
     }
 
     /** The action bar line beside it. */
-    public static String actionBar(int taken) {
-        return "Elytras removed: " + taken;
+    public static String actionBar(int sovereigns) {
+        return "+" + sovereigns + (sovereigns == 1 ? " Gold Sovereign" : " Gold Sovereigns");
+    }
+
+    static void tell(ServerPlayer player, int sovereigns) {
+        if (player == null || sovereigns <= 0) return;
+        player.sendSystemMessage(Component.literal(chatLine(sovereigns)));
+        player.sendSystemMessage(Component.literal(actionBar(sovereigns)), true);
+    }
+
+    // ---- future elytras ----
+
+    /** A loot roll outside the End: every elytra becomes coin. The player the roll is for is told. */
+    static void swapLoot(LootContext context, List<ItemStack> drops) {
+        if (context.getLevel().dimension() == Level.END) return;
+        int elytras = 0;
+        for (ItemStack s : drops) if (s.is(Items.ELYTRA)) elytras += s.getCount();
+        if (elytras == 0) return;
+        drops.removeIf(s -> s.is(Items.ELYTRA));
+        drops.addAll(Sovereigns.stacks(elytras * Sovereigns.PER_ELYTRA));
+        fromLoot += elytras;
+        dirty = true;
+        Entity who = context.getOptional(LootContextParams.THIS_ENTITY);
+        ServerPlayer player = who instanceof ServerPlayer p ? p : null;
+        if (player == null && context.getOptional(LootContextParams.LAST_DAMAGE_PLAYER) instanceof ServerPlayer p) player = p;
+        var origin = context.getOptional(LootContextParams.ORIGIN);
+        line(context.getLevel().dimension().identifier() + " " + (origin == null ? "?" : BlockPos.containing(origin).toShortString().replace(",", ""))
+                + " loot elytras=" + elytras + " sovereigns=" + elytras * Sovereigns.PER_ELYTRA
+                + (player == null ? "" : " for " + player.getGameProfile().name()));
+        flush();
+        tell(player, elytras * Sovereigns.PER_ELYTRA);
     }
 
     /**
-     * Takes every elytra a non-Fairy carries and logs each place. A Fairy keeps everything (an empty result). Does not
-     * record the player as done; {@link #purgePlayerOnce} does.
+     * A mob about to drop an elytra outside the End drops coin instead (the SpawnAtLocation mixin). Returns true when
+     * it did, so the elytra is not dropped. The player who last hurt it is told.
      */
-    public static Removed purgePlayer(ServerPlayer player) {
-        Map<String, Integer> places = new java.util.LinkedHashMap<>();
-        if (ElytraRaces.keepsElytras(player)) return new Removed(places);
-        add(places, "inventory", purgeContainer(player.getInventory()));
-        int worn = 0;
-        for (EquipmentSlot slot : EquipmentSlot.values()) worn += purgeSlot(player, slot);
-        add(places, "worn", worn);
-        add(places, "crafting_grid", purgeContainer(player.inventoryMenu.getCraftSlots()));
-        ItemStack carried = player.containerMenu.getCarried();
-        if (!carried.isEmpty()) {
-            if (carried.is(Items.ELYTRA)) {
-                add(places, "cursor", carried.getCount());
-                player.containerMenu.setCarried(ItemStack.EMPTY);
-            } else {
-                int n = purgeNested(carried);
-                if (n > 0) {
-                    add(places, "cursor", n);
-                    player.containerMenu.setCarried(carried.copy());
-                }
-            }
-        }
-        add(places, "ender_chest", purgeContainer(player.getEnderChestInventory()));
-        if (!places.isEmpty()) {
-            player.inventoryMenu.broadcastChanges();
-            player.containerMenu.broadcastChanges();
-            String who = "player " + player.getGameProfile().name() + " " + player.getUUID();
-            places.forEach((where, n) -> line(who + " " + where + " " + n));
-        }
-        return new Removed(places);
+    public static boolean swapMobDrop(Entity mob, ServerLevel level, ItemStack stack, Vec3 offset) {
+        if (!(mob instanceof net.minecraft.world.entity.Mob) || !stack.is(Items.ELYTRA) || level.dimension() == Level.END) return false;
+        int sovereigns = stack.getCount() * Sovereigns.PER_ELYTRA;
+        for (ItemStack coin : Sovereigns.stacks(sovereigns)) mob.spawnAtLocation(level, coin, offset);
+        fromLoot += stack.getCount();
+        dirty = true;
+        Player killer = ((net.minecraft.world.entity.LivingEntity) mob).getLastHurtByPlayer();
+        line(level.dimension().identifier() + " " + mob.getBlockX() + " " + mob.getBlockY() + " " + mob.getBlockZ() + " "
+                + EntityType.getKey(mob.getType()) + " drop elytras=" + stack.getCount() + " sovereigns=" + sovereigns
+                + (killer == null ? "" : " for " + killer.getGameProfile().name()));
+        flush();
+        tell(killer instanceof ServerPlayer p ? p : null, sovereigns);
+        return true;
     }
 
+    // ---- the chunk pass ----
+
     /**
-     * Purges one chunk for purge {@code purge} and marks it done. Returns -1 when it was already done for that purge
-     * (and nothing is touched), otherwise the elytras removed. {@code within} limits the work to a box (tests); null is
-     * the whole chunk.
+     * Swaps one chunk for purge {@code purge} and marks it done. Returns -1 when it was already done for that purge (and
+     * nothing is touched), otherwise the elytras swapped. {@code within} limits the work to a box (tests); null is the
+     * whole chunk.
      */
     public static int purgeChunk(ServerLevel level, LevelChunk chunk, int purge, AABB within) {
         Integer mark = chunk.getAttached(DONE);
         if (mark != null && mark == purge) return -1;
-        int removed = 0;
+        int swapped = 0;
         String dim = level.dimension().identifier().toString();
         for (BlockEntity be : new ArrayList<>(chunk.getBlockEntities().values())) {
             if (!(be instanceof Container container)) continue;
-            if (within != null && !within.contains(net.minecraft.world.phys.Vec3.atCenterOf(be.getBlockPos()))) continue;
+            if (within != null && !within.contains(Vec3.atCenterOf(be.getBlockPos()))) continue;
             if (be instanceof RandomizableContainer r && r.getLootTable() != null) continue;
-            int n = purgeContainer(container);
-            if (n > 0) {
-                removed += n;
-                fromContainers += n;
-                var p = be.getBlockPos();
-                line(dim + " " + p.getX() + " " + p.getY() + " " + p.getZ() + " "
-                        + BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()) + " " + n);
-            }
+            var p = be.getBlockPos();
+            String where = dim + " " + p.getX() + " " + p.getY() + " " + p.getZ() + " " + BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType());
+            int n = swapContainer(level, container, Vec3.atCenterOf(p).add(0, 0.7, 0), where);
+            swapped += n;
+            fromContainers += n;
+            netherSwaps += IncendiumSwap.swapContainer(level, container, Vec3.atCenterOf(p), where);
         }
         ChunkPos cp = chunk.getPos();
         long packed = cp.pack();
@@ -341,31 +312,38 @@ public final class ElytraPurge {
         boolean end = level.dimension() == Level.END;
         for (Entity entity : level.getEntities((Entity) null, box, e -> e.chunkPosition().pack() == packed)) {
             if (entity instanceof Player || entity.isRemoved()) continue;
-            int n = purgeEntity(entity, end);
-            if (n > 0) {
-                removed += n;
-                fromEntities += n;
-                line(dim + " " + entity.getBlockX() + " " + entity.getBlockY() + " " + entity.getBlockZ() + " "
-                        + EntityType.getKey(entity.getType()) + " " + n);
-            }
+            String where = dim + " " + entity.getBlockX() + " " + entity.getBlockY() + " " + entity.getBlockZ() + " " + EntityType.getKey(entity.getType());
+            int n = swapEntity(level, entity, end, where);
+            swapped += n;
+            fromEntities += n;
         }
         chunk.setAttached(DONE, purge);
         chunk.markUnsaved();
         chunksDone++;
         dirty = true;
-        return removed;
+        flush();
+        return swapped;
     }
 
-    private static int purgeEntity(Entity entity, boolean end) {
+    private static int swapEntity(ServerLevel level, Entity entity, boolean end, String where) {
+        Vec3 at = entity.position().add(0, 0.5, 0);
         if (entity instanceof ItemEntity item) {
             ItemStack stack = item.getItem();
             if (stack.is(Items.ELYTRA)) {
                 int n = stack.getCount();
-                item.discard();
+                List<ItemStack> coins = Sovereigns.stacks(n * Sovereigns.PER_ELYTRA);
+                item.setItem(coins.get(0));
+                for (int i = 1; i < coins.size(); i++) drop(level, entity.position(), coins.get(i));
+                line(where + " elytras=" + n + " sovereigns=" + n * Sovereigns.PER_ELYTRA);
                 return n;
             }
-            int n = purgeNested(stack);
-            if (n > 0) item.setItem(stack.copy());
+            List<ItemStack> spill = new ArrayList<>();
+            int n = swapNested(stack, spill);
+            if (n > 0) {
+                item.setItem(stack.copy());
+                spill.forEach(s -> drop(level, entity.position(), s));
+                line(where + " elytras=" + n + " sovereigns=" + n * Sovereigns.PER_ELYTRA + " (inside)");
+            }
             return n;
         }
         if (entity instanceof ItemFrame frame) {
@@ -373,85 +351,137 @@ public final class ElytraPurge {
             ItemStack stack = frame.getItem();
             if (stack.is(Items.ELYTRA)) {
                 frame.setItem(ItemStack.EMPTY);
-                return stack.getCount();
+                Sovereigns.stacks(Sovereigns.PER_ELYTRA).forEach(s -> drop(level, at, s));
+                line(where + " elytras=1 sovereigns=" + Sovereigns.PER_ELYTRA + " dropped from the frame");
+                return 1;
             }
-            int n = purgeNested(stack);
-            if (n > 0) frame.setItem(stack.copy());
+            List<ItemStack> spill = new ArrayList<>();
+            int n = swapNested(stack, spill);
+            if (n > 0) {
+                frame.setItem(stack.copy());
+                spill.forEach(s -> drop(level, at, s));
+                line(where + " elytras=" + n + " sovereigns=" + n * Sovereigns.PER_ELYTRA + " (inside)");
+            }
             return n;
         }
         int n = 0;
-        if (entity instanceof ContainerEntity container && container.getContainerLootTable() == null) n += purgeContainer(container);
-        if (entity instanceof AbstractHorse horse) n += purgeContainer(((foundry.mixin.HorseInventoryAccess) horse).foundry$inventory());
-        if (entity instanceof InventoryCarrier carrier) n += purgeContainer(carrier.getInventory());
-        if (entity instanceof LivingEntity living) {
-            for (EquipmentSlot slot : EquipmentSlot.values()) n += purgeSlot(living, slot);
+        if (entity instanceof ContainerEntity container && container.getContainerLootTable() == null) {
+            n += swapContainer(level, container, at, where);
+            netherSwaps += IncendiumSwap.swapContainer(level, container, at, where);
         }
+        if (entity instanceof AbstractHorse horse) n += swapContainer(level, ((foundry.mixin.HorseInventoryAccess) horse).foundry$inventory(), at, where);
+        if (entity instanceof InventoryCarrier carrier) n += swapContainer(level, carrier.getInventory(), at, where);
+        if (entity instanceof ArmorStand stand) {
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack stack = stand.getItemBySlot(slot);
+                if (stack.is(Items.ELYTRA)) {
+                    stand.setItemSlot(slot, ItemStack.EMPTY);
+                    Sovereigns.stacks(stack.getCount() * Sovereigns.PER_ELYTRA).forEach(s -> drop(level, at, s));
+                    line(where + " elytras=" + stack.getCount() + " sovereigns=" + stack.getCount() * Sovereigns.PER_ELYTRA + " dropped from the stand");
+                    n += stack.getCount();
+                }
+            }
+        }
+        // live mobs keep what they wear: their drop is swapped when they die (piglins would pick coin off the floor)
         return n;
     }
 
-    private static int purgeSlot(LivingEntity living, EquipmentSlot slot) {
-        ItemStack stack = living.getItemBySlot(slot);
-        if (stack.isEmpty()) return 0;
-        if (stack.is(Items.ELYTRA)) {
-            living.setItemSlot(slot, ItemStack.EMPTY);
-            return stack.getCount();
-        }
-        int n = purgeNested(stack);
-        if (n > 0) living.setItemSlot(slot, stack.copy());
-        return n;
-    }
-
-    /** Empties every elytra out of a container, nested ones included. Returns how many went. */
-    static int purgeContainer(Container container) {
-        int removed = 0;
+    /**
+     * Every elytra in a container, nested ones included, becomes coin: its own slot first, then room in the coin stacks
+     * and empty slots of the same container; the rest is dropped at {@code spillAt} and logged. Returns the elytras.
+     */
+    static int swapContainer(ServerLevel level, Container container, Vec3 spillAt, String where) {
+        int elytras = 0;
+        List<ItemStack> spill = new ArrayList<>();
         for (int i = 0; i < container.getContainerSize(); i++) {
             ItemStack stack = container.getItem(i);
             if (stack.isEmpty()) continue;
             if (stack.is(Items.ELYTRA)) {
-                removed += stack.getCount();
-                container.setItem(i, ItemStack.EMPTY);
+                elytras += stack.getCount();
+                List<ItemStack> coins = Sovereigns.stacks(stack.getCount() * Sovereigns.PER_ELYTRA);
+                container.setItem(i, coins.removeFirst());
+                spill.addAll(coins);
                 continue;
             }
-            int n = purgeNested(stack);
+            int n = swapNested(stack, spill);
             if (n > 0) {
-                removed += n;
+                elytras += n;
                 container.setItem(i, stack);
             }
         }
-        if (removed > 0) container.setChanged();
-        return removed;
+        if (elytras == 0) return 0;
+        int left = 0;
+        for (ItemStack coins : spill) {
+            fit(container, coins);
+            if (!coins.isEmpty()) {
+                left += coins.getCount();
+                if (level != null) drop(level, spillAt, coins);
+            }
+        }
+        container.setChanged();
+        dropped += left;
+        line(where + " elytras=" + elytras + " sovereigns=" + elytras * Sovereigns.PER_ELYTRA + (left > 0 ? " no room for " + left + ", dropped on top" : ""));
+        return elytras;
     }
 
-    /** Takes the elytras out of a shulker box's or a bundle's contents, at any depth, in place. */
-    static int purgeNested(ItemStack stack) {
-        return nested(stack, DataComponents.CONTAINER, true) + nested(stack, DataComponents.BUNDLE_CONTENTS, false);
+    /** Puts as much of {@code stack} as fits into the container: matching stacks first, then empty slots. */
+    static void fit(Container container, ItemStack stack) {
+        for (int i = 0; i < container.getContainerSize() && !stack.isEmpty(); i++) {
+            ItemStack there = container.getItem(i);
+            if (there.isEmpty() || !ItemStack.isSameItemSameComponents(there, stack)) continue;
+            int room = Math.min(there.getMaxStackSize(), container.getMaxStackSize()) - there.getCount();
+            if (room <= 0) continue;
+            int n = Math.min(room, stack.getCount());
+            there.grow(n);
+            stack.shrink(n);
+            container.setItem(i, there);
+        }
+        for (int i = 0; i < container.getContainerSize() && !stack.isEmpty(); i++) {
+            if (!container.getItem(i).isEmpty() || !container.canPlaceItem(i, stack)) continue;
+            int n = Math.min(stack.getCount(), Math.min(stack.getMaxStackSize(), container.getMaxStackSize()));
+            container.setItem(i, stack.split(n));
+        }
     }
 
-    private static <T extends ContainerComponent<T>> int nested(ItemStack stack, DataComponentType<T> type, boolean keepSlots) {
+    /**
+     * Swaps the elytras inside a shulker box's or a bundle's contents, at any depth, in place: each elytra's own place
+     * takes one stack of coin, and the rest of its coin goes to {@code spill} for the container above. Returns the
+     * elytras.
+     */
+    static int swapNested(ItemStack stack, List<ItemStack> spill) {
+        return nested(stack, DataComponents.CONTAINER, spill) + nested(stack, DataComponents.BUNDLE_CONTENTS, spill);
+    }
+
+    private static <T extends ContainerComponent<T>> int nested(ItemStack stack, DataComponentType<T> type, List<ItemStack> spill) {
         T contents = stack.get(type);
         if (contents == null) return 0;
-        int[] removed = {0};
+        int[] elytras = {0};
         List<ItemStack> next = contents.itemCopies().map(inner -> {
             if (inner.is(Items.ELYTRA)) {
-                removed[0] += inner.getCount();
-                return ItemStack.EMPTY;
+                elytras[0] += inner.getCount();
+                List<ItemStack> coins = Sovereigns.stacks(inner.getCount() * Sovereigns.PER_ELYTRA);
+                ItemStack first = coins.removeFirst();
+                spill.addAll(coins);
+                return first;
             }
-            removed[0] += purgeNested(inner);
+            elytras[0] += swapNested(inner, spill);
             return inner;
         }).toList();
-        if (removed[0] == 0) return 0;
-        Stream<ItemStack> kept = keepSlots ? next.stream() : next.stream().filter(s -> !s.isEmpty());
-        stack.set(type, contents.copyWithContents(kept));
-        return removed[0];
+        if (elytras[0] == 0) return 0;
+        stack.set(type, contents.copyWithContents(next.stream()));
+        return elytras[0];
     }
 
-    private static void add(Map<String, Integer> places, String where, int n) {
-        if (n > 0) places.merge(where, n, Integer::sum);
+    private static void drop(ServerLevel level, Vec3 at, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        ItemEntity item = new ItemEntity(level, at.x, at.y, at.z, stack);
+        item.setDefaultPickUpDelay();
+        level.addFreshEntity(item);
     }
 
     // ---- files ----
 
-    private static void line(String text) {
+    static void line(String text) {
         LOG_LINES.add(Instant.now() + " " + text);
     }
 
@@ -471,6 +501,10 @@ public final class ElytraPurge {
         LOG_LINES.clear();
     }
 
+    private static long number(JsonObject json, String key) {
+        return json.has(key) ? json.get(key).getAsLong() : 0;
+    }
+
     private static void load(MinecraftServer server) {
         folder = server.getWorldPath(LevelResource.ROOT).resolve("foundry");
         Path file = folder.resolve("elytra_purge.json");
@@ -480,17 +514,14 @@ public final class ElytraPurge {
             id = json.get("id").getAsInt();
             active = json.get("active").getAsBoolean();
             startedAt = json.has("startedAt") ? json.get("startedAt").getAsString() : "";
-            fromPlayers = json.get("fromPlayers").getAsLong();
-            fromContainers = json.get("fromContainers").getAsLong();
-            fromEntities = json.get("fromEntities").getAsLong();
-            chunksDone = json.get("chunksDone").getAsLong();
-            PLAYERS_DONE.clear();
-            for (var e : json.getAsJsonArray("playersDone")) PLAYERS_DONE.add(UUID.fromString(e.getAsString()));
+            fromContainers = number(json, "fromContainers");
+            fromEntities = number(json, "fromEntities");
+            fromLoot = number(json, "fromLoot");
+            dropped = number(json, "dropped");
+            netherSwaps = number(json, "netherSwaps");
+            chunksDone = number(json, "chunksDone");
             if (active) {
                 FoundryMod.LOG.info("Foundry: the elytra purge is running. {}", status());
-                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    if (!PLAYERS_DONE.contains(player.getUUID())) DUE.put(player.getUUID(), server.getTickCount() + JOIN_DELAY);
-                }
                 for (var e : LOADED.entrySet()) for (long pos : e.getValue()) enqueue(e.getKey(), pos);
             }
         } catch (Exception e) {
@@ -500,18 +531,17 @@ public final class ElytraPurge {
     }
 
     private static void save() {
-        if (folder == null || id == 0) return;
+        if (folder == null || (id == 0 && fromLoot == 0)) return;
         JsonObject json = new JsonObject();
         json.addProperty("id", id);
         json.addProperty("active", active);
         json.addProperty("startedAt", startedAt);
-        json.addProperty("fromPlayers", fromPlayers);
         json.addProperty("fromContainers", fromContainers);
         json.addProperty("fromEntities", fromEntities);
+        json.addProperty("fromLoot", fromLoot);
+        json.addProperty("dropped", dropped);
+        json.addProperty("netherSwaps", netherSwaps);
         json.addProperty("chunksDone", chunksDone);
-        JsonArray players = new JsonArray();
-        PLAYERS_DONE.forEach(u -> players.add(u.toString()));
-        json.add("playersDone", players);
         try {
             Files.createDirectories(folder);
             Path tmp = folder.resolve("elytra_purge.json.tmp");
@@ -521,5 +551,10 @@ public final class ElytraPurge {
         } catch (Exception e) {
             FoundryMod.LOG.warn("Foundry: could not save the elytra purge state ({}).", e.toString());
         }
+    }
+
+    /** For tests: the chunk pass count of nether items given back. */
+    static long netherSwaps() {
+        return netherSwaps;
     }
 }
