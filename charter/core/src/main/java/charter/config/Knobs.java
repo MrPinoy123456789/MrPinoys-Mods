@@ -62,6 +62,21 @@ public final class Knobs {
     /** Compresses every siege, spoilage, raising, grace and carry-in timer. */
     public double timeScale = 1.0;
     public List<String> claimDimensions = new ArrayList<>(List.of("minecraft:overworld"));
+    /**
+     * What a player under a throne challenge's item lock keeps (Thrones): an item id, a {@code #tag}, or an id ending
+     * in {@code *} for a prefix. Armour being worn, food and Charter's bound items are always kept. Everything else is
+     * set aside until the challenge ends. Shields are not on the owner's list; add {@code minecraft:shield} and the
+     * Foundry wards here to keep them.
+     */
+    public List<String> throneKeepItems = new ArrayList<>(List.of(
+            "#minecraft:swords", "#minecraft:axes", "#minecraft:spears", "#minecraft:arrows",
+            "minecraft:bow", "minecraft:crossbow", "minecraft:trident", "minecraft:mace",
+            "kingdoms:aurelia_oathblade_*", "kingdoms:azrak_pick_*", "kingdoms:azurius_trident_*", "kingdoms:goblin_snaghook_*",
+            "kingdoms:everdelle_wand_*", "kingdoms:faeloria_staff_*", "kingdoms:arquebus", "kingdoms:brace_pike",
+            "kingdoms:emberfall_bow", "kingdoms:glimmerlance", "kingdoms:gravewarden", "kingdoms:guardbreaker",
+            "kingdoms:gutting_knife", "kingdoms:quake_maul", "kingdoms:rimeedge", "kingdoms:sticky_shiv",
+            "kingdoms:stormlatch", "kingdoms:sunburst_arbalest", "kingdoms:thornglaive", "kingdoms:tide_net",
+            "kingdoms:tidebreaker", "kingdoms:windbreak"));
 
     // ---- land and prices ----
     /** What a keep costs, in Marks (about 2048: five days of a ten member kingdom's Mint tax). Paid by the treasury through the payment port. */

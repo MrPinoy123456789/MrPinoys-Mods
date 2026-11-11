@@ -276,7 +276,28 @@ public final class SeasonBook {
         public String result;
         /** Started by staff ({@code /charter admin battle beef}): runs any day, with or without the war week, and leaves no truce. */
         public boolean admin;
+        /** A staff beef war's allied kingdom for each side, or null: its members fight as that side (throne challenges). */
+        public OrgId allyAttacker;
+        public OrgId allyDefender;
     }
+
+    /**
+     * A throne challenge (owner, 2026-11-11): a rebel kingdom split from a kingdom to take its throne, settled by a
+     * staff beef war. While it runs, every member of the rebels is under the item lock (Thrones).
+     */
+    public static final class Throne {
+        public OrgId kingdom;
+        public OrgId rebels;
+        public long startedAt;
+        /** 0 while it runs. */
+        public long endedAt;
+        /** Why it ended: staff, or the beef war's result (won, forfeit, draw, void). */
+        public String endedBy;
+        /** Everyone put under the lock while it ran, members or not since. */
+        public final Set<PlayerId> locked = new LinkedHashSet<>();
+    }
+
+    public final List<Throne> thrones = new ArrayList<>();
 
     /** No beef between these two kingdoms until {@code until} (wall time). */
     public static final class BeefTruce {

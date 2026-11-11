@@ -123,7 +123,14 @@ public final class BattleWorld {
                                                 .executes(ctx -> beef(ctx, IntegerArgumentType.getInteger(ctx, "minutes"), 0))
                                                 .then(Commands.argument("stake", IntegerArgumentType.integer(0, 1_000_000))
                                                         .executes(ctx -> beef(ctx, IntegerArgumentType.getInteger(ctx, "minutes"),
-                                                                IntegerArgumentType.getInteger(ctx, "stake"))))))))
+                                                                IntegerArgumentType.getInteger(ctx, "stake")))
+                                                        // Allies (throne challenges): one kingdom per side, or none.
+                                                        .then(Commands.argument("allyFirst", StringArgumentType.string()).suggests(BattleWorld::kingdoms)
+                                                                .executes(ctx -> beef(ctx, IntegerArgumentType.getInteger(ctx, "minutes"),
+                                                                        IntegerArgumentType.getInteger(ctx, "stake")))
+                                                                .then(Commands.argument("allySecond", StringArgumentType.string()).suggests(BattleWorld::kingdoms)
+                                                                        .executes(ctx -> beef(ctx, IntegerArgumentType.getInteger(ctx, "minutes"),
+                                                                                IntegerArgumentType.getInteger(ctx, "stake"))))))))))
                 .then(Commands.literal("end").executes(BattleWorld::end));
     }
 
@@ -154,6 +161,16 @@ public final class BattleWorld {
         if (second == null) return fail(ctx, Text.get("beef.admin.no_kingdom", "name", secondName));
         var problem = Beefs.adminProblem(rt.state, first, second);
         if (problem != null) return fail(ctx, Chat.reason(problem));
+        OrgId[] allies = new OrgId[2];
+        String[] allyArgs = {"allyFirst", "allySecond"};
+        for (int i = 0; i < 2; i++) {
+            String raw = optionalString(ctx, allyArgs[i]);
+            if (raw == null || raw.isBlank() || raw.strip().equalsIgnoreCase("none")) continue;
+            allies[i] = rt.state.orgNamed(raw.strip()).map(o -> o.id).orElse(null);
+            if (allies[i] == null) return fail(ctx, Text.get("beef.admin.no_kingdom", "name", raw.strip()));
+        }
+        var allyProblem = Beefs.allyProblem(rt.state, first, second, allies[0], allies[1]);
+        if (allyProblem != null) return fail(ctx, Chat.reason(allyProblem));
         long stake = Math.max(0, stakeSovereigns) * 64L;
         for (OrgId k : List.of(first, second)) {
             if (!Beefs.canStake(rt.state, k, stake)) {
@@ -161,9 +178,22 @@ public final class BattleWorld {
             }
         }
         int muster = minutes > 0 ? minutes : Math.max(1, rt.knobs.beefMusterMinutes);
-        rt.engine.recordSystem(Beefs.startAdmin(rt.state, rt.clock.now(), first, second, muster, stake));
-        return ok(ctx, Text.get("beef.admin.started", "first", rt.describe.org(first), "second", rt.describe.org(second),
-                "minutes", muster, "fight", Math.max(1, rt.knobs.beefFightMinutes)));
+        rt.engine.recordSystem(Beefs.startAdmin(rt.state, rt.clock.now(), first, second, muster, stake, allies[0], allies[1]));
+        String started = Text.get("beef.admin.started", "first", rt.describe.org(first), "second", rt.describe.org(second),
+                "minutes", muster, "fight", Math.max(1, rt.knobs.beefFightMinutes));
+        for (int i = 0; i < 2; i++) {
+            if (allies[i] != null) started += " " + Text.get("beef.admin.ally", "ally", rt.describe.org(allies[i]),
+                    "side", rt.describe.org(i == 0 ? first : second));
+        }
+        return ok(ctx, started);
+    }
+
+    private static String optionalString(CommandContext<CommandSourceStack> ctx, String name) {
+        try {
+            return StringArgumentType.getString(ctx, name);
+        } catch (IllegalArgumentException absent) {
+            return null;
+        }
     }
 
     public static boolean onField(CharterRuntime rt, ServerPlayer p) {
@@ -318,7 +348,7 @@ public final class BattleWorld {
             PlayerId id = new PlayerId(p.getUUID());
             OrgId merc = kingdom == null ? null : rt.state.orgNamed(kingdom.strip()).map(o -> o.id).orElse(null);
             OrgId mine = charter.season.Seasons.kingdomOf(rt.state, id);
-            if (beef.attacker.equals(mine) || beef.defender.equals(mine) || merc != null) {
+            if (Beefs.sideFor(beef, mine) != null || merc != null) {
                 if (inCombat) return fail(ctx, Text.get("battle.in_combat"));
                 if (!Beefs.MUSTER.equals(beef.stage)) return fail(ctx, Text.get("beef.fight_on"));
                 var joined = Beefs.join(rt.state, rt.knobs, rt.clock.now(), id, merc);

@@ -63,6 +63,8 @@ public final class Beefs {
     public static final Reason TOO_NEW = new Reason("beef_too_new", "You joined your kingdom too recently to fight its beef war.");
     public static final Reason MERCS_FULL = new Reason("beef_mercs_full", "That side has all the mercenaries it may bring.");
     public static final Reason ALREADY_OUT = new Reason("beef_out", "You're out of this fight.");
+    public static final Reason ALLY_IS_SIDE = new Reason("beef_ally_is_side", "An ally can't be one of the two sides.");
+    public static final Reason ALLY_TWICE = new Reason("beef_ally_twice", "One kingdom can't be an ally of both sides.");
     public static final Reason FIELD_BUSY = new Reason("beef_field_busy", "The battlefield is in use. End that fight first.");
 
     private Beefs() {
@@ -227,6 +229,26 @@ public final class Beefs {
      * caller checked {@link #adminProblem} and {@link #canStake}.
      */
     public static List<HistoryEvent> startAdmin(CharterState state, long now, OrgId first, OrgId second, int musterMinutes, long stakeMarks) {
+        return startAdmin(state, now, first, second, musterMinutes, stakeMarks, null, null);
+    }
+
+    /**
+     * Why these allies may not join a staff beef war between {@code first} and {@code second}, or null. Either ally may
+     * be null (none). An ally is a kingdom, not either side, and not the ally of both.
+     */
+    public static Reason allyProblem(CharterState state, OrgId first, OrgId second, OrgId allyFirst, OrgId allySecond) {
+        for (OrgId ally : java.util.Arrays.asList(allyFirst, allySecond)) {
+            if (ally == null) continue;
+            if (!kingdom(state, ally)) return NOT_A_KINGDOM;
+            if (ally.equals(first) || ally.equals(second)) return ALLY_IS_SIDE;
+        }
+        if (allyFirst != null && allyFirst.equals(allySecond)) return ALLY_TWICE;
+        return null;
+    }
+
+    /** As {@link #startAdmin(CharterState, long, OrgId, OrgId, int, long)}, with an allied kingdom for each side (null for none). */
+    public static List<HistoryEvent> startAdmin(CharterState state, long now, OrgId first, OrgId second, int musterMinutes, long stakeMarks,
+                                                OrgId allyFirst, OrgId allySecond) {
         SeasonBook book = state.season;
         long stake = Math.max(0, stakeMarks);
         SeasonBook.Beef b = new SeasonBook.Beef();
@@ -241,6 +263,8 @@ public final class Beefs {
         b.stakeMarks = stake;
         b.heldAttacker = charge(state, first, stake, STAKE_REASON) ? stake : 0;
         b.heldDefender = charge(state, second, stake, STAKE_REASON) ? stake : 0;
+        b.allyAttacker = allyFirst;
+        b.allyDefender = allySecond;
         book.beefs.add(b);
         book.touched();
         return List.of(new SeasonEvents.BeefMuster(now, b.id, first, second, Math.max(1, musterMinutes)));
@@ -274,10 +298,11 @@ public final class Beefs {
         if (b.out.contains(player)) return new Joined(null, ALREADY_OUT);
         OrgId kingdom = Seasons.kingdomOf(state, player);
         OrgId side = null;
-        if (b.attacker.equals(kingdom) || b.defender.equals(kingdom)) {
+        OrgId sideOf = sideFor(b, kingdom);
+        if (sideOf != null) {
             long joined = state.membership(player).map(m -> m.joinedAt()).orElse(Long.MAX_VALUE);
             if (joined == Long.MAX_VALUE || now - joined < Durations.days(Math.max(0, knobs.beefMemberDays))) return new Joined(null, TOO_NEW);
-            side = kingdom;
+            side = sideOf;
         } else if (kingdom == null && charter.guild.Guild.mercenary(state, player) && mercSide != null
                 && (mercSide.equals(b.attacker) || mercSide.equals(b.defender))) {
             if (b.fighters.containsKey(player)) return new Joined(b.fighters.get(player), null);
@@ -298,10 +323,29 @@ public final class Beefs {
         return b.fighters.containsKey(player) && !b.out.contains(player);
     }
 
-    /** No player hurts a fighter, or is hurt by one, during the muster. */
+    /** The side a kingdom's members fight for in this beef: its own, or the side it is allied to; null for neither. */
+    public static OrgId sideFor(SeasonBook.Beef b, OrgId kingdom) {
+        if (kingdom == null) return null;
+        if (kingdom.equals(b.attacker) || kingdom.equals(b.defender)) return kingdom;
+        if (kingdom.equals(b.allyAttacker)) return b.attacker;
+        if (kingdom.equals(b.allyDefender)) return b.defender;
+        return null;
+    }
+
+    /**
+     * No player hurts a fighter, or is hurt by one, during the muster; and during the fight no fighter hurts one of
+     * their own side (an ally is not covered by kingdom friendly fire).
+     */
     public static boolean refusesHit(CharterState state, PlayerId victim, PlayerId attacker) {
-        SeasonBook.Beef b = onField(state).filter(x -> MUSTER.equals(x.stage)).orElse(null);
-        return b != null && (b.fighters.containsKey(victim) || (attacker != null && b.fighters.containsKey(attacker)));
+        SeasonBook.Beef b = onField(state).orElse(null);
+        if (b == null) return false;
+        if (MUSTER.equals(b.stage)) return b.fighters.containsKey(victim) || (attacker != null && b.fighters.containsKey(attacker));
+        if (FIGHT.equals(b.stage) && attacker != null && !attacker.equals(victim)) {
+            OrgId a = b.out.contains(attacker) ? null : b.fighters.get(attacker);
+            OrgId v = b.out.contains(victim) ? null : b.fighters.get(victim);
+            return a != null && a.equals(v);
+        }
+        return false;
     }
 
     /** A fighter died or logged out. Out of the fight once it has begun; out of the muster list before. */
