@@ -350,6 +350,41 @@ one off a player: `lp user <name> meta removesuffix 10`.
 - All six use priority 10, so buying one replaces the last. Use `%uuid%`, not
   `%player%`: LuckPerms refuses a Floodgate name's leading dot.
 
+## Weekly Kingdom Orders
+
+Owner approved 2026-11-12 (design: `docs/2026-11-12-weekly-kingdom-orders.md` on `feature/kingdom-orders-design`).
+**Off** until `orders.json` says `"enabled": true` and `/chartercurrency orders reload` is run.
+
+Each kingdom's Order Board asks for six things a week, one a slot: crop, food, ore, craft, build, deed. Players
+right-click the board holding goods. Deeds count on their own: blocks placed on the player's own kingdom's land,
+wild dungeon clears (the `dungeon` earn source, level 10 and up), and Supply Crates Charter reports.
+
+- **Sizing.** An order asks `perMember` times the kingdom's active members, held between 3 and 12. Active means
+  online in the last 7 days and in the kingdom 3 days or more (Charter's join date when its jar offers
+  `memberSince`, else the first time Currency saw them there).
+- **Pay.** A player earns one share of Valor (`share`, 20 for crops and food, 25 for the rest) for each
+  `perMember` they bring, through the `orders` earn source. At most 150 Valor a week from orders. A filled order
+  pays the kingdom 50 Renown, the whole board 100 more, as earned Renown (counts on `/renown top`). No coin.
+- **Rules.** One player brings at most half of any order. No gold or golden item is ever asked for: the loader
+  leaves such a pool entry out. A player with no kingdom is told to join one. Items carrying custom data (Foundry
+  items, coin) are refused.
+- **The week** starts Monday 00:00 UTC (`resetDay`, `resetZone`). Boards are drawn the first time anyone looks,
+  seeded by kingdom and week, so a restart draws the same board.
+
+| Command | Does |
+|---|---|
+| `/orders` | The player's own kingdom's board in chat, and their Valor from orders this week |
+| `/chartercurrency orders` | On or off, boards bound, the numbers |
+| `/chartercurrency orders board add <x y z> "<kingdom>"` | Binds the block standing there (Foundry's Order Board, or any block) as that kingdom's board |
+| `/chartercurrency orders board remove <x y z>` / `board list` | Unbinds; lists. Breaking the block also unbinds |
+| `/chartercurrency orders show "<kingdom>"` / `redraw "<kingdom>"` | A look at a board; throws this week's away so the next look draws it again |
+| `/chartercurrency orders progress "<kingdom>" outpost_supply <crates> <player>` | Charter runs it on each Supply Crate put in an outpost store. Returns 1 when it counted |
+| `/chartercurrency orders reload` | Reads `orders.json` again. Boards drawn this week keep their orders |
+
+A Supply Crate order is drawn only for a kingdom holding an outpost at the draw, read from Charter's
+`<world>/charter/outposts.json` (`[{name, holder, crates, hoursLeft}]`, holder by kingdom name or id). The board
+then names the hungriest outpost ("Midgard needs 3 crates"). Without the file, no crate orders are drawn.
+
 ## Setting up a server
 
 1. Drop `chartercurrency-0.1.0.jar` in `mods/` next to Fabric API (and Charter, if used).
@@ -384,6 +419,9 @@ one off a player: `lp user <name> meta removesuffix 10`.
 | `shop.json` | The shop; prices in `coin`, `valor` or both; a listing may run a command (see Valor rewards) |
 | `kingdoms.json` | The manual kingdom source only; ignored while Charter answers |
 | `mints.json` | Bound Mint blocks |
+| `orders.json` | Kingdom Orders settings and pool (off by default) |
+| `orders_state.json` | This week's boards, who brought what, Valor from orders this week, when each player was last seen in their kingdom |
+| `order_boards.json` | Bound Order Boards: position, block, kingdom |
 | `accounts.json` | Player coin and Valor. Refuses to load over a bad file |
 | `players.json` | Mint state and tax counters, earn caps, probation clocks, daily totals, shop limit counts. Refuses to load over a bad file |
 | `kingdoms_state.json` | Per organization: treasury, Renown, the week's pledges, purchases, last 500 ledger lines. Refuses to load over a bad file |

@@ -98,6 +98,7 @@ public final class EconomyTest {
         leaderboardMultiCurrency();
         analytics();
         paymentHistory();
+        kingdomOrders();
         playerTextInSovereigns();
         typedAmounts();
 
@@ -1998,6 +1999,117 @@ public final class EconomyTest {
                         && forBob.apply(ev("ts", 6L, "type", "shop_purchase", "player", bob, "currency", "coin", "amount", 64L)).isEmpty());
         check("the map Charter gets has every key",
                 out.toMap().keySet().equals(java.util.Set.of("at", "direction", "kind", "other", "otherId", "marks", "reason")));
+    }
+
+    /** Weekly Kingdom Orders (owner, 2026-11-12): sizing, the half rule, Valor by share, the weekly cap, Renown. */
+    private static void kingdomOrders() {
+        section("Kingdom Orders");
+        long day = Orders.DAY_MS;
+        long now = 100 * day;
+        Orders.Settings on = new Orders.Settings(true, 7, 3, 3, 12, 50, 100, 150, 0.5, 14, true, true,
+                List.of("crop", "deed"));
+        List<Orders.PoolEntry> pool = List.of(
+                new Orders.PoolEntry("wheat", "crop", Orders.ITEM, "minecraft:wheat", null, 16, 20, 0, "Wheat", 1),
+                new Orders.PoolEntry("crates", "deed", Orders.OUTPOST_SUPPLY, null, null, 1, 25, 0, "Crates", 1),
+                new Orders.PoolEntry("bricks", "deed", Orders.PLACE, "minecraft:stone_bricks", null, 64, 25, 0,
+                        "Bricks", 1));
+        Orders o = new Orders(null, on, pool, () -> { });
+        o.roll(Orders.weekOf(java.time.Instant.ofEpochMilli(now), java.time.ZoneOffset.UTC, java.time.DayOfWeek.MONDAY));
+
+        check("the week starts on Monday in the zone",
+                Orders.weekOf(java.time.Instant.parse("2026-11-16T00:30:00Z"), java.time.ZoneOffset.UTC,
+                        java.time.DayOfWeek.MONDAY) == java.time.LocalDate.parse("2026-11-16").toEpochDay()
+                        && Orders.weekOf(java.time.Instant.parse("2026-11-15T23:59:00Z"), java.time.ZoneOffset.UTC,
+                        java.time.DayOfWeek.MONDAY) == java.time.LocalDate.parse("2026-11-09").toEpochDay());
+
+        String a = "00000000-0000-0000-0000-00000000000a";
+        String b = "00000000-0000-0000-0000-00000000000b";
+        o.see(a, "org:az", now - 10 * day, null);
+        o.see(a, "org:az", now, null);
+        o.see(b, "org:az", now - day, null);
+        check("a member counts only after 3 days in the kingdom", o.activeMembers("org:az", now) == 1);
+        o.see("00000000-0000-0000-0000-00000000000c", "org:az", now - 20 * day, null);
+        check("and only when seen in the last 7 days", o.activeMembers("org:az", now) == 1);
+        check("a small kingdom is sized for 3, a big one for 12", o.shares(1) == 3 && o.shares(40) == 12);
+
+        Orders.Board board = o.board("org:az", now, k -> false).orElseThrow();
+        check("one order a slot", board.orders.size() == 2);
+        Orders.Order wheat = board.orders.get(0);
+        check("wheat asks 16 a member for 3 shares: 48", wheat.need == 48 && wheat.shares == 3);
+        check("no outpost, so the deed is not a crate order", !Orders.OUTPOST_SUPPLY.equals(board.orders.get(1).kind));
+        check("the same board is drawn again for the same kingdom and week",
+                o.board("org:az", now, k -> false).orElseThrow() == board);
+
+        Orders.Given g = o.give("org:az", 0, a, 64);
+        check("takes at most half the order from one player", g.status() == Orders.Status.OK && g.taken() == 24);
+        check("16 wheat is one share: 24 wheat pays 30 Valor", g.valor() == 30);
+        check("a second try from the same player hits the half rule",
+                o.give("org:az", 0, a, 1).status() == Orders.Status.HALF_LIMIT);
+        Orders.Given last = o.give("org:az", 0, b, 30);
+        check("the second player fills it and is charged only what was left",
+                last.taken() == 24 && last.filled() && last.renown() == 50 && last.valor() == 30);
+        check("a filled order takes nothing more", o.give("org:az", 0, b, 5).status() == Orders.Status.FILLED);
+
+        Orders.Order deed = board.orders.get(1);
+        o.give("org:az", 1, a, 10);
+        check("taking a placed block back lowers the order", o.takeBack("org:az", 1, a, 4)
+                && o.peek("org:az").orElseThrow().orders.get(1).have == 6);
+        long before = o.valorThisWeek(a);
+        o.give("org:az", 1, a, 4);
+        check("placing it again pays no Valor twice", o.valorThisWeek(a) == before);
+        o.give("org:az", 1, a, deed.need);
+        Orders.Given rest = o.give("org:az", 1, b, deed.need);
+        check("the last order fills the board: 50 plus the 100 bonus",
+                rest.boardDone() && rest.renown() == 150);
+
+        Orders outpost = new Orders(null, on, pool, () -> { });
+        outpost.roll(5);
+        Orders.Board held = outpost.board("org:big", now, k -> true).orElseThrow();
+        check("a kingdom holding an outpost draws the crate order, 1 a member",
+                Orders.OUTPOST_SUPPLY.equals(held.orders.get(1).kind) && held.orders.get(1).need == 3);
+        Orders.Settings bigCrates = new Orders.Settings(true, 7, 0, 20, 30, 50, 100, 150, 0.5, 14, true, true,
+                List.of("deed"));
+        Orders crates = new Orders(null, bigCrates, pool, () -> { });
+        crates.roll(5);
+        check("crate orders never ask more than 14",
+                crates.board("org:big", now, k -> true).orElseThrow().orders.get(0).need == 14);
+
+        Orders capped = new Orders(null, new Orders.Settings(true, 7, 0, 12, 12, 50, 100, 150, 1.0, 14, true,
+                true, List.of("crop")), List.of(new Orders.PoolEntry("w", "crop", Orders.ITEM, "minecraft:wheat",
+                null, 1, 100, 0, "W", 1)), () -> { });
+        capped.roll(1);
+        capped.board("org:k", now, k -> false).orElseThrow();
+        Orders.Given big = capped.give("org:k", 0, a, 12);
+        check("Valor stops at 150 a week, and says it was capped", big.valor() == 150 && big.valorCapped());
+        capped.roll(2);
+        check("a new week clears the board and the weekly Valor",
+                capped.valorThisWeek(a) == 0 && capped.peek("org:k").isEmpty());
+
+        Orders off = new Orders(null, Orders.Settings.defaults(), Orders.defaultPool(), () -> { });
+        off.roll(1);
+        check("orders ship switched off", !Orders.Settings.defaults().enabled()
+                && off.board("org:k", now, k -> false).isEmpty()
+                && off.give("org:k", 0, a, 1).status() == Orders.Status.OFF);
+        check("no gold, ever: the loader refuses gold and golden items",
+                Orders.refusal(new Orders.PoolEntry("g", "ore", Orders.ITEM, "minecraft:gold_ingot", null, 1, 1, 0, "G", 1)) != null
+                        && Orders.refusal(new Orders.PoolEntry("c", "food", Orders.ITEM, "minecraft:golden_carrot", null, 1, 1, 0, "C", 1)) != null
+                        && Orders.refusal(new Orders.PoolEntry("m", "crop", Orders.ITEM, "minecraft:glistering_melon_slice", null, 1, 1, 0, "M", 1)) != null);
+        boolean poolClean = true;
+        for (Orders.PoolEntry e : Orders.defaultPool()) poolClean &= Orders.refusal(e) == null;
+        check("the shipped pool passes its own rules", poolClean);
+        boolean light = true;
+        for (Orders.PoolEntry e : Orders.defaultPool()) {
+            if (Orders.ITEM.equals(e.kind())) light &= e.perMember() >= 2 && e.perMember() <= 16;
+        }
+        check("item asks stay light: 16 a member at most", light);
+        Orders full = new Orders(null, new Orders.Settings(true, 7, 0, 3, 12, 50, 100, 150, 0.5, 14, true, true,
+                Orders.Settings.defaults().slots()), Orders.defaultPool(), () -> { });
+        full.roll(9);
+        Orders.Board six = full.board("org:k", now, k -> false).orElseThrow();
+        check("the shipped slots draw six orders", six.orders.size() == 6);
+        long shareSum = 0;
+        for (Orders.Order x : six.orders) shareSum += x.share;
+        check("one share of every order pays 140 Valor (owner: about 150 a week)", shareSum == 140);
     }
 
     private static void analytics() {

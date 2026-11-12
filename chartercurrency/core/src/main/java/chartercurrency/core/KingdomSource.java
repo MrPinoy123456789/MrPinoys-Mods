@@ -65,6 +65,14 @@ public interface KingdomSource {
     /** Every organization id this source knows. */
     Collection<String> kingdomIds();
 
+    /**
+     * When the player joined their kingdom, in epoch millis, when the source knows (Charter, once it offers
+     * {@code memberSince}). Empty means unknown; Kingdom Orders then uses the first time it saw them there.
+     */
+    default java.util.OptionalLong memberSince(UUID player) {
+        return java.util.OptionalLong.empty();
+    }
+
     /** Whether this source knows who holds land, so {@link #landOwner} means something. */
     default boolean knowsLand() {
         return false;

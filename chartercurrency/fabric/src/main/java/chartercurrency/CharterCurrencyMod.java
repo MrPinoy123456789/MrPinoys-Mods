@@ -67,6 +67,8 @@ public final class CharterCurrencyMod implements ModInitializer {
     private JsonStateFile<KingdomRuntime.File> kingdomsFile;
     private JsonStateFile<MintSites.File> minesFile;
     private JsonStateFile<BankSites.File> banksFile;
+    private JsonStateFile<chartercurrency.core.Orders.State> ordersFile;
+    private JsonStateFile<OrderBoards.File> boardsFile;
 
     @Override
     public void onInitialize() {
@@ -161,6 +163,18 @@ public final class CharterCurrencyMod implements ModInitializer {
         services.catalog = EarnConfigFile.loadCatalog(configDir, EarnConfigFile.defaultsCatalog());
         services.pledge = new Pledge(book, economy, treasury, services.valor(), System::currentTimeMillis,
                 () -> settings.pledgeWeeklyCap, () -> services.earn.config().probationDays());
+        // Weekly Kingdom Orders (owner, 2026-11-12). Off until orders.json says "enabled": true.
+        ordersFile = new JsonStateFile<>(configDir, "orders_state.json", chartercurrency.core.Orders.State.class);
+        OrdersConfigFile.Loaded ordersConfig = OrdersConfigFile.load(configDir);
+        chartercurrency.core.Orders ordersCore = new chartercurrency.core.Orders(ordersFile.load(),
+                ordersConfig.settings(), ordersConfig.pool(), ordersFile::markDirty);
+        ordersFile.bind(() -> ordersCore.locked(JsonStateFile::toJson));
+        boardsFile = new JsonStateFile<>(configDir, "order_boards.json", OrderBoards.File.class);
+        OrderBoards orderBoards = new OrderBoards(boardsFile.load(), boardsFile::markDirty);
+        boardsFile.bind(orderBoards::json);
+        services.orders = new KingdomOrders(services, configDir, ordersCore, orderBoards, ordersConfig.timing());
+        services.orders.register();
+        OrdersCommands ordersCommands = new OrdersCommands(services);
         RenownCommands renownCommands = new RenownCommands(services, treasuryCommands);
         StatsCommands statsCommands = new StatsCommands(services, configDir, shopConfig, catalog);
 
@@ -175,6 +189,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             economyCommands.attach(services);
             economyCommands.register(dispatcher);
             renownCommands.register(dispatcher);
+            ordersCommands.register(dispatcher);
             new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
             new ShopCommands(service, catalog, log, settings).register(dispatcher);
@@ -199,11 +214,13 @@ public final class CharterCurrencyMod implements ModInitializer {
             boolean known = names.knows(player.getUUID());
             names.see(player.getUUID(), player.getName().getString());
             loginSnapshot.onJoin(player, known, server.getTickCount());
+            services.orders.seen(player);
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             loginSnapshot.tick(server, server.getTickCount());
             analytics.tick(server);
+            services.orders.tick(server);
             // Coin from an older release (other lore) would not stack with new coin, so
             // carried coin is brought up to date every few seconds. Unchanged stacks cost
             // one comparison each.
@@ -230,6 +247,9 @@ public final class CharterCurrencyMod implements ModInitializer {
             kingdomsFile.close();
             minesFile.close();
             banksFile.close();
+            services.orders.forgetDisplays();
+            ordersFile.close();
+            boardsFile.close();
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {

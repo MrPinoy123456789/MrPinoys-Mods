@@ -71,6 +71,22 @@ final class CharterKingdomSource implements KingdomSource {
         return view.orgIds();
     }
 
+    /**
+     * Charter's join date for a member, when its jar offers {@code KingdomView.memberSince(UUID)} (asked of
+     * owner-charter 2026-11-12). Called by name, so an older Charter jar answers empty.
+     */
+    @Override
+    public java.util.OptionalLong memberSince(UUID player) {
+        try {
+            Object out = view.getClass().getMethod("memberSince", UUID.class).invoke(view, player);
+            if (out instanceof java.util.OptionalLong l) return l;
+            if (out instanceof Long l && l > 0) return java.util.OptionalLong.of(l);
+        } catch (ReflectiveOperationException | RuntimeException older) {
+            // An older Charter jar: no join dates.
+        }
+        return java.util.OptionalLong.empty();
+    }
+
     @Override
     public boolean knowsLand() {
         try {

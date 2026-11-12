@@ -49,6 +49,9 @@ final class EarnConfigFile {
         sources.put("arena_second", new EarnService.Source("arena_second", 1, 0, 0, 0, 40.0));
         sources.put("arena_fought", new EarnService.Source("arena_fought", 1, 0, 0, 0, 20.0));
         sources.put("arena_valor", new EarnService.Source("arena_valor", 0, 1, 0, 0, 0.0));
+        // Kingdom Orders pay their Valor here, the amount as the level. Their Renown goes to the kingdom
+        // separately, flat per order, so this source makes none. The weekly cap is in orders.json.
+        sources.put("orders", new EarnService.Source("orders", 0, 1, 0, 0, 0.0));
         return new EarnService.Config(sources, 120, 30, 7);
     }
 

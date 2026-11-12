@@ -44,6 +44,12 @@ public final class Analytics {
     public static final String CHARTER_CREDIT = "charter_credit";
     public static final String ADMIN_BALANCE = "admin_balance";
     public static final String VALOR_EARN = "valor_earn";
+    /** Kingdom Orders: a hand-in or a deed counted, the Valor it paid. */
+    public static final String ORDER_HANDIN = "order_handin";
+    /** Kingdom Orders: an order filled, the kingdom's Renown. */
+    public static final String ORDER_FILLED = "order_filled";
+    /** Kingdom Orders: the last order on a board filled, its Renown with the bonus. */
+    public static final String ORDERS_BOARD_DONE = "orders_board_done";
     /** Valor a player turned into their kingdom's Renown. */
     public static final String VALOR_PLEDGE = "valor_pledge";
     public static final String RENOWN_BUY = "renown_buy";

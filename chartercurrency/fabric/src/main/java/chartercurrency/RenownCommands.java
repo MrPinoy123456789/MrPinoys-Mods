@@ -146,6 +146,14 @@ final class RenownCommands {
 
         String line = line(r, kingdom);
         if (online != null) online.sendSystemMessage(Messages.good(line));
+        // A wild dungeon clear also counts toward a Kingdom Orders dungeon deed.
+        if ("dungeon".equals(sourceKey) && s.orders != null) {
+            try {
+                s.orders.dungeonCleared(id.get(), display, kingdom, level);
+            } catch (RuntimeException e) {
+                CharterCurrencyMod.LOG.error("Kingdom Orders failed on a dungeon clear", e);
+            }
+        }
         source.sendSuccess(() -> Messages.good("Awarded " + display + ": " + line), true);
         s.log.tx(display + " earned " + r.valor() + " Valor from " + sourceKey
                 + (level > 0 ? " level " + level : "") + (run != null ? " run " + run : "")

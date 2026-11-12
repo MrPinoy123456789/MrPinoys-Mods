@@ -1,0 +1,465 @@
+package chartercurrency;
+
+import chartercurrency.core.Analytics;
+import chartercurrency.core.EarnService;
+import chartercurrency.core.KingdomNames;
+import chartercurrency.core.KingdomSource;
+import chartercurrency.core.Orders;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Weekly Kingdom Orders in the game: the bound Order Boards, handing in by right-clicking one with goods, deeds
+ * counted as they happen (blocks placed on the kingdom's own land, wild dungeon clears, Supply Crates delivered
+ * to an outpost by Charter's {@code orders progress} line), the pay, and the text above each board.
+ *
+ * <p>Off until {@code orders.json} says {@code "enabled": true}. Valor goes through the {@code orders} earn
+ * source (no Renown from it); Renown goes to the kingdom as earned, so it counts on {@code /renown top}.
+ */
+final class KingdomOrders {
+
+    static final String EARN_SOURCE = "orders";
+    private static final int WEEK_CHECK_TICKS = 200;
+    private static final int DISPLAY_TICKS = 100;
+    private static final int PRESENCE_TICKS = 6000;
+    private static final long OUTPOSTS_READ_MS = 60_000L;
+
+    final Orders orders;
+    final OrderBoards boards;
+    private final Services s;
+    private final Path configDir;
+    private final OrderBoardDisplays displays = new OrderBoardDisplays();
+    private volatile OrdersConfigFile.Timing timing;
+    private MinecraftServer server;
+
+    private record Outpost(String name, String holder, int crates, double hoursLeft) {}
+    private volatile List<Outpost> outposts = List.of();
+    private volatile long outpostsReadAt;
+
+    KingdomOrders(Services services, Path configDir, Orders orders, OrderBoards boards, OrdersConfigFile.Timing timing) {
+        this.s = services;
+        this.configDir = configDir;
+        this.orders = orders;
+        this.boards = boards;
+        this.timing = timing;
+    }
+
+    void register() {
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
+            BlockPos pos = hit.getBlockPos();
+            if (!boards.isBoard(level, pos)) return InteractionResult.PASS;
+            String kingdom = boards.kingdomAt(level, pos, level.getBlockState(pos));
+            if (kingdom == null) return InteractionResult.PASS;
+            if (hand == InteractionHand.MAIN_HAND) handIn(sp, kingdom);
+            return InteractionResult.CONSUME;
+        });
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return;
+            if (boards.isBoard(level, pos)) {
+                displays.clear(level, OrderBoards.key(level, pos), pos);
+                boards.remove(OrderBoards.key(level, pos));
+                return;
+            }
+            broken(sp, level, pos, MintSites.blockId(state));
+        });
+    }
+
+    void reload() {
+        OrdersConfigFile.Loaded l = OrdersConfigFile.load(configDir);
+        orders.configure(l.settings(), l.pool());
+        timing = l.timing();
+        outpostsReadAt = 0;
+    }
+
+    boolean enabled() {
+        return orders.settings().enabled();
+    }
+
+    // ---- the week, presence and the boards' text --------------------------------------------
+
+    void tick(MinecraftServer server) {
+        this.server = server;
+        int t = server.getTickCount();
+        if (t % WEEK_CHECK_TICKS == 0) roll();
+        if (!enabled()) return;
+        if (t % PRESENCE_TICKS == 0) {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) seen(p);
+        }
+        if (t % DISPLAY_TICKS == 0) refreshDisplays(server);
+    }
+
+    /** Starts a new week when the reset time has passed. */
+    boolean roll() {
+        OrdersConfigFile.Timing tm = timing;
+        return orders.roll(Orders.weekOf(Instant.now(), tm.resetZone(), tm.resetDay()));
+    }
+
+    void seen(ServerPlayer player) {
+        if (!enabled()) return;
+        UUID id = player.getUUID();
+        String kingdom;
+        Long since;
+        try {
+            KingdomSource src = s.kingdoms.source();
+            kingdom = src.kingdomOf(id).orElse("");
+            java.util.OptionalLong joined = src.memberSince(id);
+            since = joined.isPresent() ? joined.getAsLong() : null;
+        } catch (RuntimeException e) {
+            return;
+        }
+        orders.see(id.toString(), kingdom, System.currentTimeMillis(), since);
+    }
+
+    private void refreshDisplays(MinecraftServer server) {
+        for (Map.Entry<String, OrderBoards.Site> e : boards.all().entrySet()) {
+            String[] parts = e.getKey().split(" ");
+            if (parts.length != 4) continue;
+            ServerLevel level = levelOf(server, parts[0]);
+            if (level == null) continue;
+            BlockPos pos;
+            try {
+                pos = new BlockPos(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
+            } catch (NumberFormatException bad) {
+                continue;
+            }
+            if (!level.hasChunkAt(pos)) continue;
+            if (boards.kingdomAt(level, pos, level.getBlockState(pos)) == null) continue;
+            Optional<Orders.Board> board = board(e.getValue().kingdom);
+            displays.show(level, e.getKey(), pos, text(e.getValue().kingdom, board.orElse(null)));
+        }
+    }
+
+    private static ServerLevel levelOf(MinecraftServer server, String dimension) {
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.dimension().identifier().toString().equals(dimension)) return level;
+        }
+        return null;
+    }
+
+    /** This week's board for a kingdom, drawn on first ask. */
+    Optional<Orders.Board> board(String kingdom) {
+        roll();
+        if (orders.board(kingdom, System.currentTimeMillis(), this::holdsOutpost).isEmpty()) return Optional.empty();
+        return orders.peek(kingdom);
+    }
+
+    /** The lines over a board. Short, a line an order, filled ones green (player-text rules). */
+    Component text(String kingdom, Orders.Board board) {
+        MutableComponent out = Component.literal(name(kingdom) + " Orders").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+        if (board == null) {
+            out.append(Component.literal("\nNo orders this week").withStyle(ChatFormatting.GRAY));
+            return out;
+        }
+        for (Orders.Order o : board.orders) {
+            String line = "\n" + o.label + "  " + o.have + "/" + o.need;
+            out.append(Component.literal(line).withStyle(o.filled ? ChatFormatting.GREEN : ChatFormatting.WHITE));
+            if (Orders.OUTPOST_SUPPLY.equals(o.kind) && !o.filled) {
+                String hungry = hungriest(kingdom);
+                if (hungry != null) out.append(Component.literal("\n" + hungry).withStyle(ChatFormatting.YELLOW));
+            }
+        }
+        out.append(Component.literal(board.done ? "\nAll filled. Back Monday" : "\nRight-click with goods")
+                .withStyle(ChatFormatting.GRAY));
+        return out;
+    }
+
+    // ---- handing in ---------------------------------------------------------------------------
+
+    /** A right-click on a board: hand in what is in the main hand, or show the board in chat. */
+    void handIn(ServerPlayer player, String boardKingdom) {
+        if (!enabled()) {
+            say(player, "The Order Board is closed for now.", ChatFormatting.RED);
+            return;
+        }
+        String kingdom;
+        try {
+            kingdom = s.kingdoms.source().kingdomOf(player.getUUID()).orElse(null);
+        } catch (RuntimeException e) {
+            say(player, "The kingdom records cannot be reached right now.", ChatFormatting.RED);
+            return;
+        }
+        if (kingdom == null) {
+            say(player, "Join a kingdom to fill its orders.", ChatFormatting.RED);
+            return;
+        }
+        if (!kingdom.equalsIgnoreCase(boardKingdom)) {
+            say(player, "This is " + name(boardKingdom) + "'s board.", ChatFormatting.RED);
+            return;
+        }
+        seen(player);
+        Optional<Orders.Board> board = board(kingdom);
+        if (board.isEmpty()) {
+            say(player, "No orders this week.", ChatFormatting.GRAY);
+            return;
+        }
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty()) {
+            player.sendSystemMessage(text(kingdom, board.get()));
+            return;
+        }
+        if (held.has(DataComponents.CUSTOM_DATA)) {
+            say(player, "The board wants plain goods, not that.", ChatFormatting.RED);
+            return;
+        }
+        String itemId = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+        String potion = potionOf(held);
+        int index = orders.find(kingdom, o -> Orders.ITEM.equals(o.kind) && itemId.equals(o.target)
+                && (o.potion == null || o.potion.equals(potion)));
+        if (index < 0) {
+            say(player, "This board does not want that.", ChatFormatting.RED);
+            return;
+        }
+        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), held.getCount());
+        if (g.status() != Orders.Status.OK) {
+            refused(player, g);
+            return;
+        }
+        held.shrink((int) g.taken());
+        // The goods leave the inventory before anything is paid, and the inventory is saved first (as deposits).
+        s.saveInventory(player);
+        String label = labelOf(kingdom, index);
+        settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
+        player.sendSystemMessage(handInLine(label, g), true);
+    }
+
+    /** {@code +24 Wheat. 24 to go. +30 Valor}, or the filled line. */
+    static Component handInLine(String label, Orders.Given g) {
+        StringBuilder b = new StringBuilder("+" + g.taken() + " " + label + ".");
+        if (g.filled()) b.append(" Order filled!");
+        else b.append(" ").append(g.left()).append(" to go.");
+        if (g.valor() > 0) b.append(" +").append(g.valor()).append(" Valor");
+        if (g.valorCapped()) b.append(" (weekly cap)");
+        return Component.literal(b.toString()).withStyle(g.filled() ? ChatFormatting.GOLD : ChatFormatting.GREEN);
+    }
+
+    private void refused(ServerPlayer player, Orders.Given g) {
+        switch (g.status()) {
+            case FILLED -> say(player, "That order is filled. Try another.", ChatFormatting.GRAY);
+            case HALF_LIMIT -> say(player, "You brought half of this one. Leave the rest to your kingdom.", ChatFormatting.YELLOW);
+            case OFF -> say(player, "The Order Board is closed for now.", ChatFormatting.RED);
+            default -> say(player, "No order wants that right now.", ChatFormatting.GRAY);
+        }
+    }
+
+    private String labelOf(String kingdom, int index) {
+        return orders.peek(kingdom).map(b -> b.orders.get(index).label).orElse("goods");
+    }
+
+    // ---- deeds ------------------------------------------------------------------------------
+
+    /** A block placed (the mixin, after the game accepted it). Counts on the player's own kingdom's land only. */
+    void placed(ServerPlayer player, Level level, BlockPos pos, BlockItem item) {
+        if (!enabled() || item == null) return;
+        String blockId = BuiltInRegistries.BLOCK.getKey(item.getBlock()).toString();
+        String kingdom = ownLand(player, level, pos);
+        if (kingdom == null) return;
+        if (board(kingdom).isEmpty()) return;
+        int index = orders.find(kingdom, o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
+        if (index < 0) return;
+        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), 1);
+        if (g.status() != Orders.Status.OK) return;
+        String label = labelOf(kingdom, index);
+        settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
+        player.sendSystemMessage(handInLine(label, g), true);
+    }
+
+    private void broken(ServerPlayer player, Level level, BlockPos pos, String blockId) {
+        if (!enabled()) return;
+        String kingdom = ownLand(player, level, pos);
+        if (kingdom == null) return;
+        int index = orders.find(kingdom, o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
+        if (index >= 0) orders.takeBack(kingdom, index, player.getUUID().toString(), 1);
+    }
+
+    /** The player's kingdom when this block stands on that kingdom's land, else null. */
+    private String ownLand(ServerPlayer player, Level level, BlockPos pos) {
+        try {
+            KingdomSource src = s.kingdoms.source();
+            if (!src.knowsLand()) return null;
+            String kingdom = src.kingdomOf(player.getUUID()).orElse(null);
+            if (kingdom == null) return null;
+            String owner = src.landOwner(level.dimension().identifier().toString(), pos.getX() >> 4, pos.getZ() >> 4)
+                    .orElse(null);
+            return kingdom.equalsIgnoreCase(owner) ? kingdom : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** A wild dungeon clear reached the earn endpoint. */
+    void dungeonCleared(UUID player, String name, String kingdom, int level) {
+        if (!enabled() || kingdom == null) return;
+        if (board(kingdom).isEmpty()) return;
+        int index = orders.find(kingdom, o -> Orders.DUNGEON.equals(o.kind) && level >= o.minLevel);
+        if (index < 0) return;
+        Orders.Given g = orders.give(kingdom, index, player.toString(), 1);
+        if (g.status() == Orders.Status.OK) settle(player, name, kingdom, labelOf(kingdom, index), g);
+    }
+
+    /**
+     * {@code chartercurrency orders progress "<kingdom>" <kind> <count> <player>}, run by Charter: today only
+     * {@code outpost_supply}, on each Supply Crate put in an outpost store. Returns what was counted.
+     */
+    Orders.Given progress(String kingdom, String kind, int count, UUID player, String name) {
+        if (!enabled()) return new Orders.Given(Orders.Status.OFF, -1, 0, 0, false, 0, false, false, 0);
+        if (board(kingdom).isEmpty()) return new Orders.Given(Orders.Status.NO_BOARD, -1, 0, 0, false, 0, false, false, 0);
+        String k = kind.toLowerCase(Locale.ROOT);
+        int index = orders.find(kingdom, o -> k.equals(o.kind) || k.equals(o.key));
+        if (index < 0) return new Orders.Given(Orders.Status.NO_ORDER, -1, 0, 0, false, 0, false, false, 0);
+        Orders.Given g = orders.give(kingdom, index, player.toString(), count);
+        if (g.status() == Orders.Status.OK) settle(player, name, kingdom, labelOf(kingdom, index), g);
+        return g;
+    }
+
+    // ---- pay --------------------------------------------------------------------------------
+
+    /** Pays what a hand-in earned: the player's Valor, the kingdom's Renown, the shout-out, the analytics lines. */
+    private void settle(UUID player, String name, String kingdom, String label, Orders.Given g) {
+        if (g.valor() > 0 && s.earn != null) {
+            EarnService.Result r = s.earn.award(player, name, kingdom, EARN_SOURCE, (int) Math.min(Integer.MAX_VALUE, g.valor()),
+                    null, s.settings.today());
+            if (!r.ok()) CharterCurrencyMod.LOG.warn("Kingdom Orders could not pay {} Valor to {}: no '{}' earn source",
+                    g.valor(), name, EARN_SOURCE);
+        }
+        s.log.tx(name + " handed in " + g.taken() + " " + label + " for " + KingdomNames.traced(s.kingdoms.source(), kingdom)
+                        + "; +" + g.valor() + " Valor",
+                Analytics.Event.of(Analytics.ORDER_HANDIN).player(player, name).kingdom(kingdom).currency("valor")
+                        .amount(g.valor()).put("order", label).put("count", g.taken()).put("left", g.left())
+                        .put("capped", g.valorCapped()));
+        if (g.renown() > 0) {
+            s.treasury.creditRenown(kingdom, g.renown(), "earned", name, EARN_SOURCE);
+            s.log.tx(KingdomNames.traced(s.kingdoms.source(), kingdom) + " earned " + g.renown() + " Renown from orders",
+                    Analytics.Event.of(g.boardDone() ? Analytics.ORDERS_BOARD_DONE : Analytics.ORDER_FILLED)
+                            .player(player, name).kingdom(kingdom).currency("renown").amount(g.renown())
+                            .put("order", label));
+        }
+        if (g.boardDone() && orders.settings().shoutOut() && server != null) {
+            server.getPlayerList().broadcastSystemMessage(Component.literal(name(kingdom) + " filled its orders this week.")
+                    .withStyle(ChatFormatting.GOLD), false);
+        }
+        if (g.filled() && server != null) refreshDisplays(server);
+    }
+
+    // ---- outposts (Charter's file) ------------------------------------------------------------
+
+    boolean holdsOutpost(String kingdom) {
+        for (Outpost o : outposts()) if (matches(o.holder(), kingdom)) return true;
+        return false;
+    }
+
+    /** {@code Midgard needs 3 crates}, for the kingdom's outpost lowest on supply, or null. */
+    private String hungriest(String kingdom) {
+        Outpost low = null;
+        for (Outpost o : outposts()) {
+            if (!matches(o.holder(), kingdom)) continue;
+            if (low == null || o.hoursLeft() < low.hoursLeft()) low = o;
+        }
+        if (low == null) return null;
+        int want = Math.max(0, 6 - low.crates());
+        return want > 0 ? low.name() + " needs " + want + (want == 1 ? " crate" : " crates") : null;
+    }
+
+    private boolean matches(String holder, String kingdom) {
+        if (holder == null || kingdom == null) return false;
+        if (holder.equalsIgnoreCase(kingdom)) return true;
+        try {
+            return holder.equalsIgnoreCase(s.kingdoms.source().displayName(kingdom));
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private List<Outpost> outposts() {
+        long now = System.currentTimeMillis();
+        if (now - outpostsReadAt < OUTPOSTS_READ_MS || server == null) return outposts;
+        outpostsReadAt = now;
+        Path file = server.getWorldPath(LevelResource.ROOT).resolve(timing.outpostsFile());
+        List<Outpost> out = new ArrayList<>();
+        if (Files.exists(file)) {
+            try {
+                JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+                JsonArray list = root.isJsonArray() ? root.getAsJsonArray()
+                        : root.getAsJsonObject().has("outposts") ? root.getAsJsonObject().getAsJsonArray("outposts") : new JsonArray();
+                for (JsonElement el : list) {
+                    JsonObject o = el.getAsJsonObject();
+                    out.add(new Outpost(str(o, "name"), str(o, "holder"),
+                            o.has("crates") ? o.get("crates").getAsInt() : 0,
+                            o.has("hoursLeft") ? o.get("hoursLeft").getAsDouble() : 0));
+                }
+            } catch (Exception e) {
+                CharterCurrencyMod.LOG.warn("Kingdom Orders could not read {}", file, e);
+            }
+        }
+        outposts = List.copyOf(out);
+        return outposts;
+    }
+
+    /** Tests point the outpost read at a list of their own. */
+    void outpostsForTest(List<String[]> rows) {
+        List<Outpost> out = new ArrayList<>();
+        for (String[] r : rows) out.add(new Outpost(r[0], r[1], Integer.parseInt(r[2]), Double.parseDouble(r[3])));
+        outposts = List.copyOf(out);
+        outpostsReadAt = Long.MAX_VALUE / 2;
+    }
+
+    // ---- helpers ----------------------------------------------------------------------------
+
+    private String name(String kingdom) {
+        try {
+            return KingdomNames.name(s.kingdoms.source(), kingdom);
+        } catch (RuntimeException e) {
+            return kingdom;
+        }
+    }
+
+    static String potionOf(ItemStack stack) {
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+        if (contents == null) return null;
+        return contents.potion().map(Holder::getRegisteredName).orElse(null);
+    }
+
+    private static void say(ServerPlayer player, String text, ChatFormatting colour) {
+        player.sendSystemMessage(Component.literal(text).withStyle(colour), true);
+    }
+
+    private static String str(JsonObject o, String key) {
+        return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : null;
+    }
+
+    void forgetDisplays() {
+        displays.forgetAll();
+    }
+}

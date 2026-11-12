@@ -1,0 +1,227 @@
+package chartercurrency;
+
+import chartercurrency.core.KingdomSource;
+import chartercurrency.core.Orders;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Weekly Kingdom Orders in the game (owner, 2026-11-12): handing in at a bound board pays Valor by share and the
+ * kingdom's Renown when the board fills; the half rule; a player with no kingdom is turned away; Supply Crates
+ * counted by Charter's {@code orders progress} line; blocks placed on the kingdom's own land; the off switch.
+ */
+public final class OrdersGameTest {
+
+    /** One kingdom holding every chunk; the listed players are its members. */
+    private record Land(String kingdom, String name, Set<UUID> members) implements KingdomSource {
+        @Override
+        public Optional<String> kingdomOf(UUID player) {
+            return members.contains(player) ? Optional.of(kingdom) : Optional.empty();
+        }
+
+        @Override
+        public Optional<UUID> lordOf(String kingdomId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public String displayName(String kingdomId) {
+            return kingdom.equals(kingdomId) ? name : kingdomId;
+        }
+
+        @Override
+        public Collection<String> kingdomIds() {
+            return List.of(kingdom);
+        }
+
+        @Override
+        public boolean knowsLand() {
+            return true;
+        }
+
+        @Override
+        public Optional<String> landOwner(String dimension, int chunkX, int chunkZ) {
+            return Optional.of(kingdom);
+        }
+    }
+
+    private static Orders.Settings on(List<String> slots) {
+        return new Orders.Settings(true, 7, 0, 3, 12, 50, 100, 150, 0.5, 14, true, true, slots);
+    }
+
+    private static void reset(Services s) {
+        s.orders.orders.configure(Orders.Settings.defaults(), Orders.defaultPool());
+        s.kingdoms.use(null, null);
+    }
+
+    private static InteractionResult click(GameTestHelper helper, ServerPlayer player, BlockPos at) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(at).add(0, 0.5, 0), Direction.UP, at, false);
+        return UseBlockCallback.EVENT.invoker().interact(player, helper.getLevel(), InteractionHand.MAIN_HAND, hit);
+    }
+
+    private static int console(GameTestHelper helper, String command) {
+        CommandSourceStack source = helper.getLevel().getServer().createCommandSourceStack().withSuppressedOutput();
+        try {
+            return helper.getLevel().getServer().getCommands().getDispatcher().execute(command, source);
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            return -1;
+        }
+    }
+
+    private static BlockPos board(GameTestHelper helper, Services s, String kingdom) {
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlockAndUpdate(at, Blocks.LODESTONE.defaultBlockState());
+        s.orders.boards.add(helper.getLevel(), at, kingdom, "minecraft:lodestone");
+        return at;
+    }
+
+    @GameTest(maxTicks = 100)
+    public void handingInPaysByShareAndAFullBoardPaysTheKingdom(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000a1";
+        ServerPlayer amy = helper.makeMockServerPlayerInLevel();
+        ServerPlayer bob = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "Wheat Hold", Set.of(amy.getUUID(), bob.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("crop")), List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM,
+                "minecraft:wheat", null, 16, 20, 0, "Wheat", 1)));
+        BlockPos at = board(helper, s, kingdom);
+        try {
+            long valor = s.economy.getBalance(amy.getUUID(), s.valor());
+            long renown = s.treasury.renownLifetime(kingdom);
+            amy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 64));
+            helper.assertTrue(click(helper, amy, at) == InteractionResult.CONSUME, "The board did not take the click");
+            helper.assertTrue(amy.getMainHandItem().getCount() == 40,
+                    "Half of a 48 wheat order is 24; the hand holds " + amy.getMainHandItem().getCount());
+            helper.assertTrue(s.economy.getBalance(amy.getUUID(), s.valor()) == valor + 30,
+                    "24 wheat at 20 Valor a 16 did not pay 30 Valor");
+            click(helper, amy, at);
+            helper.assertTrue(amy.getMainHandItem().getCount() == 40, "The half rule let the same player bring more");
+
+            bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 64));
+            click(helper, bob, at);
+            helper.assertTrue(bob.getMainHandItem().getCount() == 40, "The second player was not charged only the rest");
+            helper.assertTrue(s.treasury.renownLifetime(kingdom) == renown + 150,
+                    "The filled board did not pay 50 Renown and the 100 bonus");
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().done, "The board is not done");
+
+            bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 8));
+            click(helper, bob, at);
+            helper.assertTrue(bob.getMainHandItem().getCount() == 8, "A filled order took more wheat");
+        } finally {
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
+            reset(s);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void aPlayerWithNoKingdomAndTheOffSwitchTakeNothing(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000a2";
+        ServerPlayer member = helper.makeMockServerPlayerInLevel();
+        ServerPlayer loner = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "Closed Hold", Set.of(member.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("crop")), List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM,
+                "minecraft:wheat", null, 16, 20, 0, "Wheat", 1)));
+        BlockPos at = board(helper, s, kingdom);
+        try {
+            loner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 16));
+            click(helper, loner, at);
+            helper.assertTrue(loner.getMainHandItem().getCount() == 16, "A player with no kingdom handed in");
+
+            member.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CARROT, 16));
+            click(helper, member, at);
+            helper.assertTrue(member.getMainHandItem().getCount() == 16, "The board took goods it did not ask for");
+
+            s.orders.orders.configure(Orders.Settings.defaults(), Orders.defaultPool());
+            member.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 16));
+            click(helper, member, at);
+            helper.assertTrue(member.getMainHandItem().getCount() == 16, "Orders switched off still took wheat");
+        } finally {
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
+            reset(s);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void charterCountsSupplyCratesDelivered(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000a3";
+        ServerPlayer carrier = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "Crate Hold", Set.of(carrier.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("deed")), List.of(
+                new Orders.PoolEntry("crates", "deed", Orders.OUTPOST_SUPPLY, null, null, 1, 25, 0, "Supply Crates", 1),
+                new Orders.PoolEntry("bricks", "deed", Orders.PLACE, "minecraft:stone_bricks", null, 64, 25, 0, "Bricks", 1)));
+        s.orders.outpostsForTest(List.<String[]>of(new String[] {"Midgard", "Crate Hold", "2", "8"}));
+        try {
+            long valor = s.economy.getBalance(carrier.getUUID(), s.valor());
+            String line = "chartercurrency orders progress \"Crate Hold\" outpost_supply ";
+            helper.assertTrue(console(helper, line + "1 " + carrier.getUUID()) == 1, "A crate delivery was not counted");
+            Orders.Order crates = s.orders.orders.peek(kingdom).orElseThrow().orders.get(0);
+            helper.assertTrue(Orders.OUTPOST_SUPPLY.equals(crates.kind) && crates.need == 3 && crates.have == 1,
+                    "A kingdom holding an outpost did not draw a 3 crate order: " + crates.kind + " " + crates.need);
+            helper.assertTrue(s.economy.getBalance(carrier.getUUID(), s.valor()) == valor + 25,
+                    "One crate, one share, did not pay 25 Valor");
+            helper.assertTrue(console(helper, line + "5 " + carrier.getUUID()) == 1, "A second delivery was refused");
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 2,
+                    "The half rule did not stop one carrier at 2 of 3");
+            helper.assertTrue(console(helper, line + "1 " + carrier.getUUID()) == 0, "Past the half rule still counted");
+            helper.assertTrue(console(helper, "chartercurrency orders progress \"Crate Hold\" dungeon 1 "
+                    + carrier.getUUID()) == 0, "A kind with no order counted");
+            helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
+                    .contains("Midgard needs 4 crates"), "The board does not say which outpost is hungry");
+        } finally {
+            s.orders.outpostsForTest(List.of());
+            reset(s);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void blocksPlacedOnOwnLandCountAndBreakingTakesThemBack(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000a4";
+        ServerPlayer mason = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "Brick Hold", Set.of(mason.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("build")), List.of(new Orders.PoolEntry("bricks", "build", Orders.PLACE,
+                "minecraft:stone_bricks", null, 2, 25, 0, "Place stone bricks", 1)));
+        BlockPos spot = helper.absolutePos(new BlockPos(2, 1, 2));
+        try {
+            helper.getLevel().setBlockAndUpdate(spot, Blocks.STONE_BRICKS.defaultBlockState());
+            OrdersHooks.placedNow(mason, helper.getLevel(), spot, (BlockItem) Items.STONE_BRICKS);
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 1,
+                    "A brick placed on the kingdom's land did not count");
+            OrdersHooks.placedNow(mason, helper.getLevel(), spot, (BlockItem) Items.OAK_PLANKS);
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 1,
+                    "Another block counted toward the bricks");
+            PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), mason, spot,
+                    Blocks.STONE_BRICKS.defaultBlockState(), null);
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 0,
+                    "Breaking the brick did not take it back");
+        } finally {
+            reset(s);
+        }
+        helper.succeed();
+    }
+}
