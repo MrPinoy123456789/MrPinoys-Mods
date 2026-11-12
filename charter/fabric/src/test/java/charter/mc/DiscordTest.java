@@ -293,7 +293,7 @@ final class DiscordTest {
         check("ids: a role deleted by hand in Discord is made again", book.plan(List.of(azurius.apply("Azurius")), names).create().size() == 1);
 
         var captain = new charter.mc.discord.RoleBook.Who(az, az, "cap", null, false, false, false, false);
-        check("ids: a member holds kingdom, race and rank roles", book.wanted(captain).equals(java.util.Set.of("10", "11", "14")));
+        check("ids: a member holds kingdom, race and rank roles, and Commoners", book.wanted(captain).equals(java.util.Set.of("10", "11", "14", "15")));
         var queen = new charter.mc.discord.RoleBook.Who(az, az, "lord", "Queen", false, false, false, false);
         check("ids: a Lord with a seat title holds the title's role", book.wanted(queen).contains("13") && !book.wanted(queen).contains("12"));
         var untitled = new charter.mc.discord.RoleBook.Who(az, az, "lord", null, false, false, false, false);
@@ -302,11 +302,13 @@ final class DiscordTest {
         java.util.Set<String> managed = new java.util.LinkedHashSet<>(book.roleIds());
         managed.removeAll(keep);
         var lordPlan = charter.mc.discord.RoleMap.plan(java.util.Set.of("10", "11", "13", "15"), book.wanted(untitled), managed);
-        check("ids: so the Queen keeps Queen, and only a hand-given Commoners comes off", !lordPlan.remove().contains("13") && lordPlan.remove().equals(java.util.Set.of("15")));
+        check("ids: so the Queen keeps Queen and Commoners: nothing comes off", lordPlan.remove().isEmpty());
         check("ids: an untitled Lord is given no King role either (it might be a Queen)", !book.wanted(untitled).contains("12"));
         check("ids: a titled Lord or a member keeps nothing extra", book.keep(queen).isEmpty() && book.keep(captain).isEmpty());
         var commoner = new charter.mc.discord.RoleBook.Who(az, az, "commoner", null, true, false, false, false);
         check("ids: the default rank is the Commoners role", book.wanted(commoner).equals(java.util.Set.of("10", "11", "15")));
+        var merc = new charter.mc.discord.RoleBook.Who(null, az, null, null, false, true, false, false);
+        check("ids: everyone linked keeps Commoners, a mercenary too", book.wanted(merc).contains("15") && book.wanted(queen).contains("15"));
         var clear = charter.mc.discord.RoleMap.plan(java.util.Set.of("16", "10"), java.util.Set.of(), book.roleIds());
         check("ids: unlinking takes only the book's roles", clear.remove().equals(java.util.Set.of("10")));
 

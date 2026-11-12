@@ -151,8 +151,9 @@ public final class RoleBook {
                 add(out, role(rankKey(w.kingdom(), w.rank())));
             }
         }
-        boolean commoner = w.kingdom() == null ? !w.mercenary() : w.defaultRank() && kingdomRole != null;
-        if (commoner) add(out, role(specialKey("commoners")));
+        // Owner, 2026-11-12: Commoners is a base role every linked player holds, whatever their rank or kingdom, so a
+        // promotion never costs channel access.
+        add(out, role(specialKey("commoners")));
         if (w.prisoner()) add(out, role(specialKey("prisoner")));
         if (w.executed()) add(out, role(specialKey("executed")));
         return out;
