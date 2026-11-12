@@ -540,21 +540,40 @@ final class KingdomOrders {
         List<Outpost> out = new ArrayList<>();
         if (Files.exists(file)) {
             try {
-                JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
-                JsonArray list = root.isJsonArray() ? root.getAsJsonArray()
-                        : root.getAsJsonObject().has("outposts") ? root.getAsJsonObject().getAsJsonArray("outposts") : new JsonArray();
-                for (JsonElement el : list) {
-                    JsonObject o = el.getAsJsonObject();
-                    out.add(new Outpost(str(o, "name"), str(o, "holder"),
-                            o.has("crates") ? o.get("crates").getAsInt() : 0,
-                            o.has("hoursLeft") ? o.get("hoursLeft").getAsDouble() : 0));
-                }
+                out = parseOutposts(Files.readString(file, StandardCharsets.UTF_8));
             } catch (Exception e) {
                 CharterCurrencyMod.LOG.warn("Kingdom Orders could not read {}", file, e);
             }
         }
         outposts = List.copyOf(out);
         return outposts;
+    }
+
+    /**
+     * Charter's {@code outposts.json}: {@code {"supplies": bool, "outposts": [{name, holder (org id), holderName,
+     * crates, hoursLeft, dry}]}} (owner-warfare, 2026-11-12), or a bare array. {@code "supplies": false} means
+     * outposts eat no crates, so none is listed and no crate order is drawn: it could never fill.
+     */
+    private static List<Outpost> parseOutposts(String json) {
+        JsonElement root = JsonParser.parseString(json);
+        JsonObject obj = root.isJsonObject() ? root.getAsJsonObject() : null;
+        if (obj != null && obj.has("supplies") && !obj.get("supplies").getAsBoolean()) return List.of();
+        JsonArray list = root.isJsonArray() ? root.getAsJsonArray()
+                : obj != null && obj.has("outposts") ? obj.getAsJsonArray("outposts") : new JsonArray();
+        List<Outpost> out = new ArrayList<>();
+        for (JsonElement el : list) {
+            JsonObject o = el.getAsJsonObject();
+            out.add(new Outpost(str(o, "name"), str(o, "holder"),
+                    o.has("crates") ? o.get("crates").getAsInt() : 0,
+                    o.has("hoursLeft") ? o.get("hoursLeft").getAsDouble() : 0));
+        }
+        return out;
+    }
+
+    /** Tests feed the parser a file's text. */
+    void outpostsFromJsonForTest(String json) {
+        outposts = List.copyOf(parseOutposts(json));
+        outpostsReadAt = Long.MAX_VALUE / 2;
     }
 
     /** Tests point the outpost read at a list of their own. */

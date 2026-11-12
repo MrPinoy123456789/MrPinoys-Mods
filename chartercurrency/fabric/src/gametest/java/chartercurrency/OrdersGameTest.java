@@ -270,6 +270,33 @@ public final class OrdersGameTest {
     }
 
     @GameTest(maxTicks = 100)
+    public void charterOutpostsFileAndOrgIdLineAreUnderstood(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000a7";
+        ServerPlayer carrier = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "File Hold", Set.of(carrier.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("deed")), List.of(
+                new Orders.PoolEntry("crates", "deed", Orders.OUTPOST_SUPPLY, null, null, 1, 25, 0, "Supply Crates", 1),
+                new Orders.PoolEntry("bricks", "deed", Orders.PLACE, "minecraft:stone_bricks", null, 64, 25, 0, "Bricks", 1)));
+        String file = "{\"supplies\": %s, \"outposts\": [{\"name\": \"Midgard\", \"holder\": \"" + kingdom
+                + "\", \"holderName\": \"File Hold\", \"crates\": 1, \"hoursLeft\": 6, \"dry\": false}]}";
+        try {
+            s.orders.outpostsFromJsonForTest(String.format(file, "false"));
+            helper.assertTrue(!s.orders.holdsOutpost(kingdom), "Supplies off still counted an outpost");
+            s.orders.outpostsFromJsonForTest(String.format(file, "true"));
+            helper.assertTrue(s.orders.holdsOutpost(kingdom), "The holder's org id was not matched");
+            helper.assertTrue(console(helper, "chartercurrency orders progress \"" + kingdom + "\" outpost_supply 1 "
+                    + carrier.getUUID()) == 1, "Charter's line with a quoted org id was not counted");
+            helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
+                    .contains("Midgard needs 5 crates"), "The board misread the file's crates");
+        } finally {
+            s.orders.outpostsForTest(List.of());
+            reset(s);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
     public void aFramedBoardShowsMoreLines(GameTestHelper helper) {
         Services s = Services.current;
         String kingdom = "org:0rders00-0000-0000-0000-0000000000a5";
