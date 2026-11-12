@@ -90,6 +90,11 @@ import java.util.UUID;
  * <p>Logging out while downed is the death; logging out while carried is the delivery (to the kingdom's first free
  * cell) or, with none, the death. A captor who dies or leaves frees the prisoner. Nothing here survives a restart but the
  * adventure mode tag, which the next look clears.
+ *
+ * <p><b>Staff</b> ({@code captureStaffAnyone}, owner 2026-11-12): a member of an admin kingdom downs anyone, anywhere PvP
+ * is on, with no war needed. Only staff touch a staff down: a plain hit does nothing, a sneaking hit jails at once in the
+ * admin kingdom's first free cell (no carry), and time running out or logging out gets them up, never a death or a cell. Every
+ * staff capture writes a siege log line.
  */
 public final class Capture {
 
@@ -111,6 +116,8 @@ public final class Capture {
     private static final class Down {
         UUID downer;
         OrgId side;
+        /** Downed by staff: nobody dies of it. */
+        boolean staff;
         long from;
         long until;
         ArmorStand seat;
@@ -119,6 +126,7 @@ public final class Capture {
     private static final class Carry {
         UUID captor;
         OrgId side;
+        boolean staff;
         long until;
         int inside;
         boolean active;
@@ -247,6 +255,14 @@ public final class Capture {
         return new AuthorityResolver(rt.state, rt.clock.now()).resolve(new Who.AsPlayer(who), org, Power.ARREST, ScopeNeed.NONE, false).ok();
     }
 
+    /** The admin kingdom this player belongs to, with {@code captureStaffAnyone} on: staff capture anyone. Else null. */
+    public static OrgId staffSide(ServerPlayer player) {
+        CharterRuntime rt = rt();
+        if (!rt.knobs.captureStaffAnyone) return null;
+        return rt.state.membership(new PlayerId(player.getUUID())).map(m -> rt.state.root(m.org()))
+                .filter(root -> rt.state.org(root).map(o -> o.adminKingdom && o.exists()).orElse(false)).orElse(null);
+    }
+
     /**
      * The kingdom the attacker would hold the victim for, or null when this kill stays a kill. War enemies only in a war
      * fight (the war hour field, a Saturday beef war), fugitives anywhere, own citizens by an officer with the arrest power.
@@ -265,6 +281,8 @@ public final class Capture {
 
     private static OrgId sideFor(ServerPlayer attacker, ServerPlayer victim, String[] why) {
         if (!on(victim.getUUID())) return no(why, "off");
+        OrgId staff = attacker == victim ? null : staffSide(attacker);
+        if (staff != null) return staffFor(attacker, victim, staff, why);
         if (attacker == victim || !playing(attacker) || !playing(victim)) return no(why, "mode");
         if (SpawnRules.isOp(victim)) return no(why, "op");
         if (busy(attacker) || CARRIED.containsKey(victim.getUUID())) return no(why, "busy");
@@ -288,6 +306,22 @@ public final class Capture {
         var hold = Justice.mayHold(rt.state, rt.knobs, side, v, now);
         if (hold != null) return no(why, hold.key());
         return freeCell(rt, side) == null ? no(why, "no free cell") : side;
+    }
+
+    /**
+     * Staff capture anyone playing, in any kingdom or none, with no war, rest day or cell needed for the down (the jail
+     * needs a free cell). Never another staff member or an operator, and never where PvP is off: spawn or a portal zone.
+     * Staff may be in creative.
+     */
+    private static OrgId staffFor(ServerPlayer attacker, ServerPlayer victim, OrgId staff, String[] why) {
+        if (attacker.isSpectator() || !playing(victim)) return no(why, "mode");
+        if (SpawnRules.isOp(victim)) return no(why, "op");
+        if (staffSide(victim) != null) return no(why, "staff");
+        if (busy(attacker) || CARRIED.containsKey(victim.getUUID())) return no(why, "busy");
+        if (SpawnRules.inSpawn(victim) || SpawnRules.inSpawn(attacker)) return no(why, "spawn");
+        if (PortalSafeZone.inZone(victim.level(), victim.blockPosition())) return no(why, "portal zone");
+        if (Jail.held(new PlayerId(victim.getUUID()))) return no(why, "held");
+        return staff;
     }
 
     private static OrgId no(String[] why, String reason) {
@@ -333,6 +367,13 @@ public final class Capture {
             if (FINISHING.contains(victim.getUUID())) return true;
             if (attacker == null) return bypass;
             if (ticks - down.from < GRACE_TICKS) return false;
+            if (down.staff) {
+                // Only staff touch a staff down, and a plain hit never finishes it.
+                if (staffSide(attacker) == null) return false;
+                if (!attacker.isShiftKeyDown()) Cues.actionBar(attacker, Text.get("capture.staff_prompt"), ChatFormatting.GOLD);
+                else staffJail(attacker, victim, down.side);
+                return false;
+            }
             if (attacker.isShiftKeyDown()) {
                 OrgId side = sideFor(attacker, victim);
                 if (side == null) Cues.actionBar(attacker, Text.get("capture.cannot"), ChatFormatting.RED);
@@ -382,14 +423,19 @@ public final class Capture {
         victim.setHealth(1.0F);
         victim.clearFire();
         victim.stopRiding();
+        down.staff = side.equals(staffSide(attacker));
         down.seat = seat(victim);
         DOWNED.put(victim.getUUID(), down);
+        title(victim, Text.get("capture.down_title"), Text.get("capture.down_seconds", "seconds", secondsLeft(down.until)));
+        if (down.staff) {
+            Cues.actionBar(attacker, Text.get("capture.staff_prompt"), ChatFormatting.GOLD);
+            return;
+        }
         // A beef fighter who goes down has lost the fight: out now, so last kingdom standing can be called.
         CharterRuntime rt = rt();
         rt.engine.recordSystem(Beefs.gone(rt.state, rt.knobs, rt.clock.now(), new PlayerId(victim.getUUID())));
         CombatLog.tag(victim);
         CombatLog.tag(attacker);
-        title(victim, Text.get("capture.down_title"), Text.get("capture.down_seconds", "seconds", secondsLeft(down.until)));
         Cues.actionBar(attacker, Text.get("capture.prompt"), ChatFormatting.GOLD);
     }
 
@@ -448,6 +494,10 @@ public final class Capture {
     // ---- the capture ----
 
     static void capture(ServerPlayer captor, ServerPlayer prisoner, OrgId side) {
+        if (side.equals(staffSide(captor))) {
+            staffJail(captor, prisoner, side);
+            return;
+        }
         CharterRuntime rt = rt();
         Down down = DOWNED.remove(prisoner.getUUID());
         if (down != null) unseat(prisoner, down);
@@ -478,12 +528,55 @@ public final class Capture {
         return (s / 60) + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
     }
 
+    /**
+     * A staff capture: straight into the admin kingdom's first free cell, from anywhere, with no carry and no kill credit.
+     * With no free cell, or a sentence the rules refuse, they stay down and staff are told why. A siege log line each time.
+     */
+    static boolean staffJail(ServerPlayer captor, ServerPlayer prisoner, OrgId side) {
+        UUID captorId = captor.getUUID();
+        String captorName = captor.getName().getString();
+        CharterRuntime rt = rt();
+        CellBook.Cell cell = freeCell(rt, side);
+        if (cell == null) {
+            Cues.actionBar(captor, Text.get("capture.staff_no_cell"), ChatFormatting.RED);
+            return false;
+        }
+        Carry carry = new Carry();
+        carry.captor = captorId;
+        carry.side = side;
+        carry.staff = true;
+        long now = rt.clock.now();
+        PlayerId p = new PlayerId(prisoner.getUUID());
+        if (!deliver(prisoner, carry, cell)) {
+            Cues.actionBar(captor, Text.get("capture.cell_refused"), ChatFormatting.RED);
+            return false;
+        }
+        Down down = DOWNED.remove(prisoner.getUUID());
+        if (down != null) unseat(prisoner, down);
+        rt.engine.recordSystem(List.of(new ContractEvents.Captured(now, side, p, new PlayerId(captorId))));
+        prisoner.setHealth(Math.max(prisoner.getHealth(), Math.min(CAPTURED_HEALTH, prisoner.getMaxHealth())));
+        Jail.putInCell(prisoner, cell);
+        String line = "staff capture " + prisoner.getName().getString() + " to cell " + cell.name + " in " + rt.describe.core(cell.keep)
+                + " for " + Math.max(rt.knobs.captureStaffSentenceMinutes, rt.knobs.confinementMinMinutes) + "m";
+        rt.siegeLog.admin(now, captorName, line);
+        charter.mc.CharterMod.LOG.info("Charter: {} by {}", line, captorName);
+        return true;
+    }
+
+    /** A staff down ran out or its player left: up again at a few hearts, no death. */
+    static void getUp(ServerPlayer victim, Down down) {
+        DOWNED.remove(victim.getUUID());
+        unseat(victim, down);
+        victim.setHealth(Math.max(victim.getHealth(), Math.min(CAPTURED_HEALTH, victim.getMaxHealth())));
+        title(victim, Text.get("capture.up_title"), Text.get("capture.up"));
+    }
+
     /** Walks the prisoner into this cell: the sentence, then the kill credit. False if the rules refused it. */
     static boolean deliver(ServerPlayer prisoner, Carry carry, CellBook.Cell cell) {
         CharterRuntime rt = rt();
         PlayerId p = new PlayerId(prisoner.getUUID());
         PlayerId c = new PlayerId(carry.captor);
-        Outcome outcome = rt.engine.run(new Actor.System(), new DeliverCapture(carry.side, p, c, cell.keep, cell.name));
+        Outcome outcome = rt.engine.run(new Actor.System(), new DeliverCapture(carry.side, p, c, cell.keep, cell.name, carry.staff));
         if (!outcome.done()) return false;
         CARRIED.remove(prisoner.getUUID());
         long now = rt.clock.now();
@@ -566,7 +659,8 @@ public final class Capture {
             }
             Down down = e.getValue();
             if (ticks >= down.until) {
-                finish(victim, server.getPlayerList().getPlayer(down.downer));
+                if (down.staff) getUp(victim, down);
+                else finish(victim, server.getPlayerList().getPlayer(down.downer));
                 continue;
             }
             if (down.seat == null || down.seat.isRemoved()) down.seat = seat(victim);
@@ -574,7 +668,9 @@ public final class Capture {
             if (ticks % 20 == 0) {
                 title(victim, Text.get("capture.down_title"), Text.get("capture.down_seconds", "seconds", secondsLeft(down.until)));
                 ServerPlayer downer = server.getPlayerList().getPlayer(down.downer);
-                if (downer != null && downer.distanceTo(victim) < 24) Cues.actionBar(downer, Text.get("capture.prompt"), ChatFormatting.GOLD);
+                if (downer != null && downer.distanceTo(victim) < 24) {
+                    Cues.actionBar(downer, Text.get(down.staff ? "capture.staff_prompt" : "capture.prompt"), ChatFormatting.GOLD);
+                }
             }
         }
         for (Map.Entry<UUID, Carry> e : List.copyOf(CARRIED.entrySet())) {
@@ -681,6 +777,11 @@ public final class Capture {
         if (!CharterServer.running()) return;
         MinecraftServer server = server();
         Down down = DOWNED.get(player.getUUID());
+        if (down != null && down.staff) {
+            // Never a sentence nobody chose: staff have admin imprison for one who logged out.
+            getUp(player, down);
+            return;
+        }
         if (down != null) {
             finish(player, server == null ? null : server.getPlayerList().getPlayer(down.downer));
             return;

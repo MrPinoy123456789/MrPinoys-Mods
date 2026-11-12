@@ -151,6 +151,15 @@ public final class Knobs {
     public int captureCarryMinutes = 10;
     /** Minutes of the sentence a delivery gives; a judge can change it within the confinement limits. */
     public int captureSentenceMinutes = 60;
+    /**
+     * Staff capture (owner, 2026-11-12): a member of an admin kingdom downs anyone with a killing blow, in any kingdom or
+     * none and with no war, and a sneaking hit jails them at once in one of the admin kingdom's cells, with no carry.
+     * Never where PvP is off (spawn, a portal zone). A staff down nobody jails gets up; nobody dies by it. The cooldown
+     * and the weekly total do not stop staff, as with {@code admin imprison}; the sentence still counts toward the week.
+     */
+    public boolean captureStaffAnyone = true;
+    /** Minutes of the sentence a staff capture gives; a judge or staff can change it later. */
+    public int captureStaffSentenceMinutes = 60;
     /** Prisoners one cell takes from captures. */
     public int cellCapacity = 2;
     /** Blocks from one of the kingdom's keeps that a cell outside the keep may be. 0 keeps cells inside keeps only. */
@@ -938,6 +947,7 @@ public final class Knobs {
         if (guildActiveContractsPerMerc < 1) out.add("guildActiveContractsPerMerc must be at least 1.");
         if (downSeconds < 1) out.add("downSeconds must be at least 1.");
         if (captureLeashBlocks < 2) out.add("captureLeashBlocks must be at least 2.");
+        if (captureStaffSentenceMinutes < 1) out.add("captureStaffSentenceMinutes must be at least 1.");
         if (captureSnapBlocks <= captureLeashBlocks) out.add("captureSnapBlocks must be more than captureLeashBlocks.");
         if (captureCarryMinutes < 1) out.add("captureCarryMinutes must be at least 1.");
         if (captureSentenceMinutes < 1) out.add("captureSentenceMinutes must be at least 1.");

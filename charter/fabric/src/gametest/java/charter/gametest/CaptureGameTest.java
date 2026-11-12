@@ -327,4 +327,100 @@ public final class CaptureGameTest {
             r.close();
         }
     }
+
+    // ---- staff (owner, 2026-11-12): an admin kingdom captures anyone ----
+
+    /** Makes the Lord's kingdom an admin kingdom for this test; close() puts it back. */
+    private static final class Staff implements AutoCloseable {
+        final charter.org.Organization org;
+        final boolean was;
+
+        Staff(Rig r) {
+            this.org = r.rt.state.org(r.org).orElseThrow();
+            this.was = org.adminKingdom;
+            org.adminKingdom = true;
+            charter.mc.land.SpawnRules.refresh();
+        }
+
+        @Override
+        public void close() {
+            org.adminKingdom = was;
+            charter.mc.land.SpawnRules.refresh();
+        }
+    }
+
+    @GameTest(maxTicks = 100)
+    public void staffDownAnyoneAndASneakingHitJailsAtOnce(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, false)) {
+            ServerPlayer citizen = r.citizen();
+            try (Staff s = new Staff(r)) {
+                helper.assertTrue(Capture.whyNot(r.lord, r.merc) == null, "Staff may not capture a mercenary nobody wants: " + Capture.whyNot(r.lord, r.merc));
+                // Staff hold the operator pass, so another staff member is refused as an operator.
+                String other = Capture.whyNot(r.lord, citizen);
+                helper.assertTrue("op".equals(other) || "staff".equals(other), "Staff may capture other staff: " + other);
+                r.hitToKill();
+                helper.assertTrue(r.merc.isAlive() && Capture.downed(r.merc), "A staff killing blow did not down: " + Capture.whyNot(r.lord, r.merc));
+                Capture.skipGrace(r.merc);
+                helper.assertTrue(!ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(r.merc, r.kit.level.damageSources().playerAttack(r.lord), 5.0F),
+                        "A staff plain hit landed on a staff down");
+                ServerPlayer passer = r.kit.outsider();
+                Rig.loaded(passer);
+                helper.assertTrue(!ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(r.merc, r.kit.level.damageSources().playerAttack(passer), 5.0F),
+                        "A passer by may hit a staff down");
+                helper.assertTrue(r.merc.isAlive() && Capture.downed(r.merc), "A plain hit finished a staff down");
+                r.sneakHit();
+                helper.assertTrue(r.held() && !Capture.carried(r.merc) && !Capture.downed(r.merc), "A staff sneaking hit did not jail at once");
+                helper.assertTrue(Jail.inside(r.cell, r.merc), "The prisoner was not put in the cell");
+                var held = Jail.holding(new PlayerId(r.merc.getUUID())).orElseThrow().term(Term.Confinement.class);
+                helper.assertTrue(held.durationMillis() == Durations.minutes(Math.max(r.rt.knobs.captureStaffSentenceMinutes, r.rt.knobs.confinementMinMinutes)),
+                        "The staff sentence is not captureStaffSentenceMinutes: " + held.durationMillis());
+                helper.assertTrue(r.rt.state.history.has(ContractEvents.Captured.class) && r.rt.state.history.has(ContractEvents.Delivered.class),
+                        "No Chronicle lines for the staff capture");
+                Capture.forget(passer);
+            } finally {
+                Capture.forget(citizen);
+            }
+            helper.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = 100)
+    public void aStaffDownNobodyJailsGetsUp(GameTestHelper helper) {
+        Rig r = new Rig(helper, false);
+        Staff s = new Staff(r);
+        boolean waiting = false;
+        try {
+        Cells.book().remove(r.cell.keep, r.cell.name);
+        r.hitToKill();
+        helper.assertTrue(Capture.downed(r.merc), "A staff killing blow did not down: " + Capture.whyNot(r.lord, r.merc));
+        Capture.skipGrace(r.merc);
+        r.sneakHit();
+        helper.assertTrue(r.merc.isAlive() && Capture.downed(r.merc) && !r.held(), "With no cell the staff down did not stay a down");
+        Capture.left(r.merc);
+        helper.assertTrue(r.merc.isAlive() && !Capture.downed(r.merc), "Logging out of a staff down with no cell was not getting up");
+        r.merc.setInvulnerableTime(0);
+        float before = r.merc.getHealth();
+        // Bigger than the first blow, so the hurt cooldown after it does not swallow this one.
+        boolean landed = r.merc.hurtServer(r.kit.level, r.kit.level.damageSources().playerAttack(r.lord), 5000.0F);
+        helper.assertTrue(Capture.downed(r.merc), "The second staff down did not happen: " + Capture.whyNot(r.lord, r.merc)
+                + " landed " + landed + " health " + before + " to " + r.merc.getHealth() + " alive " + r.merc.isAlive());
+        Capture.bleedNow(r.merc);
+        waiting = true;
+        helper.runAfterDelay(3, () -> {
+            try {
+                helper.assertTrue(r.merc.isAlive() && !Capture.downed(r.merc), "A staff down ran out and was a death");
+                helper.assertTrue(r.merc.getHealth() >= 6.0F, "A staff down got up at " + r.merc.getHealth());
+                helper.succeed();
+            } finally {
+                s.close();
+                r.close();
+            }
+        });
+        } finally {
+            if (!waiting) {
+                s.close();
+                r.close();
+            }
+        }
+    }
 }
