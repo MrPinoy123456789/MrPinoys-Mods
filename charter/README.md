@@ -137,6 +137,8 @@ asked sees it. Five wrong codes from one Discord account make it wait 15 minutes
 One Discord account per player: linking again replaces the old link. Links are
 kept in the world's `charter/discord-links.json`; codes are not saved.
 
+**Staff**: `/charter admin discord link <player> <discord id>` links a player by hand (the id, or a pasted `<@id>` mention; Developer Mode, right click the user, Copy User ID). It replaces any old link on either side and says so. `/charter admin discord unlink <player>` and `/charter admin discord who <player>` undo and check it. Needs `charter.admin`, and each use is in the siege log.
+
 **Quiet or loud**: `/charter discord notify off` in game stops every Discord DM for that player: join requests, raid and outpost horn alerts (`/requests` still works); `notify on` brings them back. Mutes are kept in `charter/discord-mutes.json`.
 
 **Join requests**

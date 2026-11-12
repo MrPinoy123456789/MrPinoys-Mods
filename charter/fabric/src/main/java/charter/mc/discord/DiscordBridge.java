@@ -7,6 +7,7 @@ import charter.mc.CharterServer;
 import charter.mc.Text;
 import charter.org.OrgEvents;
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -16,6 +17,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -76,6 +78,22 @@ public final class DiscordBridge {
                         .then(Commands.literal("notify")
                                 .then(Commands.literal("on").executes(ctx -> notify(ctx, true)))
                                 .then(Commands.literal("off").executes(ctx -> notify(ctx, false)))))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
+                Commands.literal("charter").then(Commands.literal("admin").requires(charter.mc.CharterPerms::admin)
+                        .then(Commands.literal("discord")
+                                .then(Commands.literal("link")
+                                        .then(Commands.argument("player", StringArgumentType.string())
+                                                .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                                .then(Commands.argument("discord", StringArgumentType.greedyString())
+                                                        .executes(DiscordBridge::adminLink))))
+                                .then(Commands.literal("unlink")
+                                        .then(Commands.argument("player", StringArgumentType.string())
+                                                .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                                .executes(DiscordBridge::adminUnlink)))
+                                .then(Commands.literal("who")
+                                        .then(Commands.argument("player", StringArgumentType.string())
+                                                .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                                .executes(DiscordBridge::adminWho)))))));
     }
 
     /** True while the bot is set up and running. */
@@ -305,6 +323,90 @@ public final class DiscordBridge {
         if (!on() || gate == null) return;
         gate.setMuted(player, !on);
         gate.save(linksDir, CharterMod.LOG::warn);
+    }
+
+    // ---- staff ----
+
+    /** The player an admin named: online by name, a UUID, or anyone Charter knows by name. */
+    private static java.util.Optional<PlayerId> namedPlayer(CommandContext<CommandSourceStack> ctx) {
+        String name = StringArgumentType.getString(ctx, "player");
+        ServerPlayer online = ctx.getSource().getServer().getPlayerList().getPlayer(name);
+        if (online != null) return java.util.Optional.of(new PlayerId(online.getUUID()));
+        try {
+            return java.util.Optional.of(new PlayerId(java.util.UUID.fromString(name)));
+        } catch (IllegalArgumentException notUuid) {
+            return CharterServer.runtime().state.allPlayers().stream().filter(p -> p.name.equalsIgnoreCase(name)).map(p -> p.id).findFirst();
+        }
+    }
+
+    private static int adminFail(CommandContext<CommandSourceStack> ctx, String line) {
+        ctx.getSource().sendFailure(Component.literal(line));
+        return 0;
+    }
+
+    /** Checks shared by the admin commands: Discord on, Charter running, the player known. Null when one fails. */
+    private static PlayerId adminTarget(CommandContext<CommandSourceStack> ctx) {
+        if (!on()) {
+            adminFail(ctx, Text.get("discord.off"));
+            return null;
+        }
+        if (!CharterServer.running()) {
+            adminFail(ctx, Text.get("book.not_running"));
+            return null;
+        }
+        var who = namedPlayer(ctx);
+        if (who.isEmpty()) adminFail(ctx, Text.get("admin.discord.no_player", "name", StringArgumentType.getString(ctx, "player")));
+        return who.orElse(null);
+    }
+
+    private static void adminSaid(CommandContext<CommandSourceStack> ctx, String line) {
+        CharterRuntime rt = CharterServer.runtime();
+        rt.siegeLog.admin(rt.clock.now(), ctx.getSource().getTextName(), ctx.getInput());
+        ctx.getSource().sendSuccess(() -> Component.literal(line).withStyle(ChatFormatting.AQUA), true);
+    }
+
+    private static int adminLink(CommandContext<CommandSourceStack> ctx) {
+        PlayerId player = adminTarget(ctx);
+        if (player == null) return 0;
+        String discord = LinkBook.discordId(StringArgumentType.getString(ctx, "discord"));
+        if (discord == null) return adminFail(ctx, Text.get("admin.discord.bad_id"));
+        var describe = CharterServer.runtime().describe;
+        String name = describe.player(player);
+        if (links.discordOf(player).filter(discord::equals).isPresent()) {
+            return adminFail(ctx, Text.get("admin.discord.already", "player", name, "discord", discord));
+        }
+        var hadOther = links.discordOf(player);
+        var otherPlayer = links.playerOf(discord);
+        links.link(player, discord);
+        saveLinks();
+        adminSaid(ctx, Text.get("admin.discord.linked", "player", name, "discord", discord));
+        hadOther.ifPresent(old -> ctx.getSource().sendSuccess(() -> Component.literal(
+                Text.get("admin.discord.dropped", "discord", old)).withStyle(ChatFormatting.GRAY), false));
+        otherPlayer.ifPresent(old -> ctx.getSource().sendSuccess(() -> Component.literal(
+                Text.get("admin.discord.moved", "player", describe.player(old))).withStyle(ChatFormatting.GRAY), false));
+        return 1;
+    }
+
+    private static int adminUnlink(CommandContext<CommandSourceStack> ctx) {
+        PlayerId player = adminTarget(ctx);
+        if (player == null) return 0;
+        String name = CharterServer.runtime().describe.player(player);
+        if (!links.unlink(player)) return adminFail(ctx, Text.get("admin.discord.none", "player", name));
+        saveLinks();
+        adminSaid(ctx, Text.get("admin.discord.unlinked", "player", name));
+        return 1;
+    }
+
+    private static int adminWho(CommandContext<CommandSourceStack> ctx) {
+        PlayerId player = adminTarget(ctx);
+        if (player == null) return 0;
+        String name = CharterServer.runtime().describe.player(player);
+        var discord = links.discordOf(player);
+        if (discord.isEmpty()) return adminFail(ctx, Text.get("admin.discord.none", "player", name));
+        boolean muted = gate != null && gate.isMuted(player);
+        ctx.getSource().sendSuccess(() -> Component.literal(Text.get(muted ? "admin.discord.who_muted" : "admin.discord.who",
+                "player", name, "discord", discord.get())).withStyle(ChatFormatting.AQUA), false);
+        return 1;
     }
 
     // ---- in game ----

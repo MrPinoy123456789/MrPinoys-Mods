@@ -144,6 +144,17 @@ public final class LinkBook {
         return new Result(Redeemed.LINKED, pending.player());
     }
 
+    /**
+     * A Discord user id as staff paste it: the bare number, or a mention ({@code <@123>}, {@code <@!123>}). Null when it
+     * is not one.
+     */
+    public static String discordId(String typed) {
+        if (typed == null) return null;
+        String s = typed.strip();
+        if (s.startsWith("<@") && s.endsWith(">")) s = s.substring(s.startsWith("<@!") ? 3 : 2, s.length() - 1);
+        return s.matches("\\d{17,20}") ? s : null;
+    }
+
     /** Upper case, with spaces and dashes a player might add taken out. */
     static String normalise(String typed) {
         if (typed == null) return "";

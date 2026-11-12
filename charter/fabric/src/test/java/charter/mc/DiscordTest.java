@@ -51,6 +51,7 @@ final class DiscordTest {
         codesLinkOnceAndRunOut();
         wrongCodesSlowAnAccountDown();
         oneLinkEachWay();
+        staffPasteDiscordIds();
         linksSurviveARestart();
         aLordSeesAndAnswersRequests();
         aMemberWithoutThePowerCannotAnswer();
@@ -99,6 +100,16 @@ final class DiscordTest {
         check("link: after the window the account may try again", links.redeem("666", code, 2 + 15 * MINUTE).kind() == LinkBook.Redeemed.EXPIRED);
         String fresh = links.issue(player("bob"), 20 * MINUTE);
         check("link: and a fresh code links", links.redeem("666", fresh, 20 * MINUTE).kind() == LinkBook.Redeemed.LINKED);
+    }
+
+    static void staffPasteDiscordIds() {
+        check("discord id: a bare id", "218460489120874498".equals(LinkBook.discordId(" 218460489120874498 ")));
+        check("discord id: a mention", "218460489120874498".equals(LinkBook.discordId("<@218460489120874498>")));
+        check("discord id: a nickname mention", "218460489120874498".equals(LinkBook.discordId("<@!218460489120874498>")));
+        check("discord id: a username is refused", LinkBook.discordId("krisean") == null);
+        check("discord id: too short is refused", LinkBook.discordId("12345") == null);
+        check("discord id: a role mention is refused", LinkBook.discordId("<@&218460489120874498>") == null);
+        check("discord id: blank is refused", LinkBook.discordId("") == null && LinkBook.discordId(null) == null);
     }
 
     static void oneLinkEachWay() {
