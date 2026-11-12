@@ -39,7 +39,7 @@ final class Joining {
         if (from != null && !ctx.state.root(from).equals(ctx.state.root(org))) {
             events.addAll(charter.grant.PersonalGrants.endInTree(ctx.state, player, ctx.state.root(from), ctx.now));
         }
-        ctx.state.leave(player);
+        ctx.state.leave(player, ctx.now);
         ctx.state.join(player, org, ctx.now);
         ctx.state.removeInvite(org, player);
         ctx.state.removeJoinRequestsOf(player);

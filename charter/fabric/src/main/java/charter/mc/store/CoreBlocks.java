@@ -186,6 +186,8 @@ public final class CoreBlocks {
             if (p.notMercenary) o.addProperty("notMercenary", true);
             if (p.leaveKeptAt > 0) o.addProperty("leaveKeptAt", p.leaveKeptAt);
             if (p.formerKingdom != null) o.add("formerKingdom", gson.toJsonTree(p.formerKingdom));
+            if (p.formerKingdomSince > 0) o.addProperty("formerKingdomSince", p.formerKingdomSince);
+            if (p.formerLeftAt > 0) o.addProperty("formerLeftAt", p.formerLeftAt);
             if (p.honour > 0) o.addProperty("honour", p.honour);
             // An operator's execution wait and builder time outlive a restart (review 2026-11-08, H2).
             if (p.executedUntil > 0) o.addProperty("executedUntil", p.executedUntil);
@@ -217,6 +219,8 @@ public final class CoreBlocks {
             p.notMercenary = bool(o, "notMercenary");
             p.leaveKeptAt = num(o, "leaveKeptAt");
             p.formerKingdom = get(o, "formerKingdom", OrgId.class, gson);
+            p.formerKingdomSince = num(o, "formerKingdomSince");
+            p.formerLeftAt = num(o, "formerLeftAt");
             p.honour = num(o, "honour");
             p.executedUntil = num(o, "executedUntil");
             p.builderUntil = num(o, "builderUntil");

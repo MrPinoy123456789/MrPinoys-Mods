@@ -243,7 +243,8 @@ final class AdminCommands {
         Optional<MemberRecord> membership = Resolve.player(ctx.getSource().getServer(), rt(), name).flatMap(p -> rt().state.membership(p.id()));
         if (membership.isEmpty()) return fail(ctx, Text.get("admin.not_member", "player", name));
         MemberRecord m = membership.get();
-        rt().state.restoreMembership(new MemberRecord(m.player(), m.org(), m.joinedAt() - Durations.days(days), m.roles()));
+        long back = Durations.days(days);
+        rt().state.restoreMembership(new MemberRecord(m.player(), m.org(), m.joinedAt() - back, m.roles(), m.inKingdomSince() - back));
         return ok(ctx, Text.get("admin.aged", "player", name, "days", days));
     }
 

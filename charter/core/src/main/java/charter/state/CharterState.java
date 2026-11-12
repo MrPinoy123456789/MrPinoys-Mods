@@ -245,6 +245,7 @@ public final class CharterState {
 
     public void join(PlayerId player, OrgId org, long now) {
         PlayerRecord record = player(player);
+        long kingdomSince = kingdomSinceOnJoin(record, player, org, now);
         // Joining a kingdom that is not mixed makes the player of its race; a mixed kingdom lets them keep their own.
         if (raceOf(player).isEmpty() || !org(root(org)).map(o -> o.mixedRace).orElse(false)) {
             record.race = root(org);
@@ -252,7 +253,7 @@ public final class CharterState {
         }
         record.mercSince = 0;
         record.notMercenary = false;
-        memberships.put(player, MemberRecord.of(player, org, now));
+        memberships.put(player, new MemberRecord(player, org, now, java.util.Set.of(), kingdomSince));
         // Whoever joins a kingdom, by any route, has nothing left to ask for.
         joinRequests.removeIf(r -> r.player().equals(player));
         treeVersion++;
@@ -272,13 +273,32 @@ public final class CharterState {
     }
 
 
+    /**
+     * When a player joining {@code org} now joined its kingdom. A move inside one kingdom keeps the time: an appointment
+     * over their current membership, or a leave straight before this join in the same action. Any other join starts it.
+     */
+    private long kingdomSinceOnJoin(PlayerRecord record, PlayerId player, OrgId org, long now) {
+        OrgId kingdom = root(org);
+        MemberRecord current = memberships.get(player);
+        if (current != null) return root(current.org()).equals(kingdom) ? current.inKingdomSince() : now;
+        boolean moved = kingdom.equals(record.formerKingdom) && record.formerLeftVersion == treeVersion && record.formerKingdomSince > 0;
+        return moved ? record.formerKingdomSince : now;
+    }
+
     public void leave(PlayerId player) {
+        leave(player, 0L);
+    }
+
+    /** Leaves, noting when; {@code now} 0 when the caller has no clock (the time left is then unknown). */
+    public void leave(PlayerId player, long now) {
         MemberRecord gone = memberships.get(player);
         if (gone != null) {
             // A member keeps their race when they leave.
             PlayerRecord record = player(player);
             if (!record.noRace && (record.race == null || !orgs.containsKey(record.race))) record.race = root(gone.org());
             record.formerKingdom = root(gone.org());
+            record.formerKingdomSince = gone.inKingdomSince();
+            record.formerLeftAt = now;
             memberships.remove(player);
             leaveRequests.removeIf(r -> r.player().equals(player));
             // A rank belongs to the kingdom; whoever comes back starts at its default rank.
@@ -290,6 +310,7 @@ public final class CharterState {
             }
             invites.removeIf(i -> i.player().equals(player) && i.org().equals(gone.org()));
             treeVersion++;
+            record.formerLeftVersion = treeVersion;
         }
     }
 

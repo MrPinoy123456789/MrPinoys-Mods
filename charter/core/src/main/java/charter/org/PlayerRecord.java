@@ -47,6 +47,15 @@ public final class PlayerRecord {
     public long leaveKeptAt;
     /** The kingdom they last left; null if none is known. */
     public charter.id.OrgId formerKingdom;
+    /** When they had joined {@link #formerKingdom} (its kingdom, kept across moves inside it); 0 if not known. */
+    public long formerKingdomSince;
+    /** Wall time they last left {@link #formerKingdom}; 0 if not known. */
+    public long formerLeftAt;
+    /**
+     * The state's tree version just after they last left, so a join straight after (a move inside one kingdom, in the
+     * same action) can keep their time in it. Never saved: after a restart no join is "straight after".
+     */
+    public transient long formerLeftVersion = -1;
     /** Personal Honour from contracts honoured at the Mercenary Guild. It is never any kingdom's Renown. */
     public long honour;
     /** The kingdom that named this mercenary a fugitive; null when nobody has. Its members may capture them anywhere. */
