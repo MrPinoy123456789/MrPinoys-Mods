@@ -83,8 +83,16 @@ public final class DiscordStaff {
 
     /** An operator at game master level or above, read from the server's operator list: they need not be online. */
     public static boolean isOp(MinecraftServer server, PlayerId player, String name) {
-        LevelBasedPermissionSet perms = server.getProfilePermissions(new NameAndId(player.value(), name));
+        LevelBasedPermissionSet perms = permissions(server, player, name);
         return perms != null && perms.level().isEqualOrHigherThan(PermissionLevel.GAMEMASTERS);
+    }
+
+    /** An operator's level from the operator list itself (ops.json), else what the server says for that profile. */
+    static LevelBasedPermissionSet permissions(MinecraftServer server, PlayerId player, String name) {
+        NameAndId profile = new NameAndId(player.value(), name);
+        var entry = server.getPlayerList().getOps().get(profile);
+        if (entry != null) return entry.permissions();
+        return server.getProfilePermissions(profile);
     }
 
     // ---- pages ----
@@ -237,7 +245,7 @@ public final class DiscordStaff {
                 return false;
             }
         };
-        LevelBasedPermissionSet perms = server.getProfilePermissions(new NameAndId(staff.value(), name));
+        LevelBasedPermissionSet perms = permissions(server, staff, name);
         CommandSourceStack source = new CommandSourceStack(sink, at, Vec2.ZERO, server.overworld(), perms,
                 Component.literal(name), server);
         try {

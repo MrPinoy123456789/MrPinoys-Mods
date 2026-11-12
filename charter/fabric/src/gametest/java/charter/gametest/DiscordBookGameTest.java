@@ -34,7 +34,7 @@ public final class DiscordBookGameTest {
             NameAndId opProfile = new NameAndId(op.value(), "DiscordBkOp");
             try {
                 helper.assertTrue(!DiscordStaff.isOp(kit.server, op, "DiscordBkOp"), "A player who is not an operator counted as one");
-                kit.server.getPlayerList().op(opProfile);
+                kit.server.getPlayerList().op(opProfile, java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER), java.util.Optional.of(false));
                 helper.assertTrue(DiscordStaff.isOp(kit.server, op, "DiscordBkOp"), "An offline operator was not seen as one");
 
                 DiscordBook book = new DiscordBook(rt.state, rt.engine, rt.describe, k -> null, p -> false);
