@@ -106,6 +106,10 @@ public final class AdminCommands {
                 }))
                 .then(Commands.literal("balance")
                         .then(playerArg().executes(this::balance)))
+                .then(Commands.literal("payments")
+                        .then(playerArg().executes(ctx -> payments(ctx, 10))
+                                .then(Commands.argument("count", IntegerArgumentType.integer(1, PaymentLookup.MAX_LINES))
+                                        .executes(ctx -> payments(ctx, IntegerArgumentType.getInteger(ctx, "count"))))))
                 .then(Commands.literal("set")
                         .then(playerArg().then(amountArg().then(currencyArg()
                                 .executes(ctx -> apply(ctx, Op.SET))))))
@@ -187,6 +191,50 @@ public final class AdminCommands {
             source.sendSuccess(() -> Messages.body("  ")
                     .append(Messages.balanceLine(currency, balance)), false);
         }
+        return 1;
+    }
+
+    // ---- /chartercurrency payments <player> [count] ---------------------------
+
+    /**
+     * A player's last payments in and out, newest first, read from the analytics files off the server thread and
+     * shown back on it. Staff only, like the rest of {@code /chartercurrency}.
+     */
+    private int payments(CommandContext<CommandSourceStack> ctx, int count) {
+        CommandSourceStack source = ctx.getSource();
+        Optional<UUID> target = resolve(source, StringArgumentType.getString(ctx, "player"));
+        if (target.isEmpty()) return 0;
+        Services s = Services.current;
+        if (s == null || s.analytics == null || !s.analytics.enabled()) {
+            source.sendFailure(Messages.bad("Analytics is off, so there is no payment history."));
+            return 0;
+        }
+        UUID id = target.get();
+        String display = names.nameOf(id);
+        Currency coin = currencies.coin();
+        java.time.ZoneId zone = s.settings.zone();
+        net.minecraft.server.MinecraftServer server = source.getServer();
+        PaymentLookup.lookup(s.analytics.directory(), java.time.LocalDate.ofEpochDay(s.settings.today()), id, count)
+                .whenComplete((lines, error) -> server.execute(() -> {
+                    if (error != null || lines == null) {
+                        source.sendFailure(Messages.bad("Could not read the payment history."));
+                        return;
+                    }
+                    source.sendSuccess(() -> Messages.body(display + "'s payments, newest first:"), false);
+                    if (lines.isEmpty()) {
+                        source.sendSuccess(() -> Messages.body("  None in the last " + PaymentLookup.MAX_DAYS + " days."), false);
+                    }
+                    java.time.format.DateTimeFormatter when = java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm");
+                    for (chartercurrency.core.PaymentHistory.Line l : lines) {
+                        boolean in = chartercurrency.core.PaymentHistory.IN.equals(l.direction());
+                        String other = l.kind().startsWith("treasury") && l.otherId() != null
+                                ? chartercurrency.core.KingdomNames.name(s.kingdoms.source(), l.otherId()) : l.other();
+                        String text = "  " + when.format(java.time.Instant.ofEpochMilli(l.at()).atZone(zone))
+                                + "  " + (in ? "+" : "-") + coin.describe(l.marks())
+                                + (in ? " from " : " to ") + other + " (" + l.kind() + ")";
+                        source.sendSuccess(() -> in ? Messages.good(text) : Messages.bad(text), false);
+                    }
+                }));
         return 1;
     }
 

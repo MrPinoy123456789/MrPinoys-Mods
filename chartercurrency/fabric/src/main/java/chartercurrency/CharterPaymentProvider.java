@@ -91,6 +91,41 @@ public final class CharterPaymentProvider implements PaymentProvider {
             Services s = Services.current;
             if (s != null) s.flushMoney.run();
         }
+
+        // ---- reads for Charter's Discord bot (owner, 2026-11-12). Nothing here writes. ----
+
+        @Override
+        public java.util.OptionalLong valorOfPlayer(java.util.UUID player) {
+            Services s = Services.current;
+            if (s == null || player == null) return java.util.OptionalLong.empty();
+            return s.currencies.byId("valor").map(v -> java.util.OptionalLong.of(s.economy.getBalance(player, v)))
+                    .orElse(java.util.OptionalLong.empty());
+        }
+
+        @Override
+        public java.util.OptionalLong renownOf(String orgId) {
+            Services s = Services.current;
+            if (s == null || orgId == null || orgId.isBlank()) return java.util.OptionalLong.empty();
+            return java.util.OptionalLong.of(s.treasury.renown(orgId));
+        }
+
+        @Override
+        public java.util.OptionalLong renownLifetimeOf(String orgId) {
+            Services s = Services.current;
+            if (s == null || orgId == null || orgId.isBlank()) return java.util.OptionalLong.empty();
+            return java.util.OptionalLong.of(s.treasury.renownLifetime(orgId));
+        }
+
+        @Override
+        public java.util.concurrent.CompletableFuture<java.util.List<java.util.Map<String, Object>>> paymentsOfPlayer(
+                java.util.UUID player, int limit) {
+            Services s = Services.current;
+            if (s == null || player == null || s.analytics == null) {
+                return java.util.concurrent.CompletableFuture.completedFuture(java.util.List.of());
+            }
+            return PaymentLookup.lookup(s.analytics.directory(), java.time.LocalDate.ofEpochDay(s.settings.today()),
+                    player, limit).thenApply(lines -> lines.stream().map(chartercurrency.core.PaymentHistory.Line::toMap).toList());
+        }
     };
 
     @Override

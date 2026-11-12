@@ -34,4 +34,29 @@ public interface PaymentPort {
     /** Writes held balances to disk now (a copy of Charter's default). */
     default void flush() {
     }
+
+    /** A player's Valor, offline too. Empty when the money mod does not answer. */
+    default java.util.OptionalLong valorOfPlayer(java.util.UUID player) {
+        return java.util.OptionalLong.empty();
+    }
+
+    /** An organization's Renown to spend. Empty when the money mod does not answer. */
+    default java.util.OptionalLong renownOf(String orgId) {
+        return java.util.OptionalLong.empty();
+    }
+
+    /** An organization's Renown earned in all time, what {@code /renown top} ranks. */
+    default java.util.OptionalLong renownLifetimeOf(String orgId) {
+        return java.util.OptionalLong.empty();
+    }
+
+    /**
+     * A player's last coin payments, newest first, at most {@code limit} (1 to 50). Each map holds {@code at}
+     * (Long millis), {@code direction} ("in" or "out"), {@code kind}, {@code other}, {@code otherId} (String or
+     * null), {@code marks} (Long, above 0) and {@code reason} (String or null). Completes off the server thread.
+     */
+    default java.util.concurrent.CompletableFuture<java.util.List<java.util.Map<String, Object>>> paymentsOfPlayer(
+            java.util.UUID player, int limit) {
+        return java.util.concurrent.CompletableFuture.completedFuture(java.util.List.of());
+    }
 }

@@ -97,6 +97,7 @@ public final class EconomyTest {
         leaderboards();
         leaderboardMultiCurrency();
         analytics();
+        paymentHistory();
         playerTextInSovereigns();
         typedAmounts();
 
@@ -1933,6 +1934,70 @@ public final class EconomyTest {
         java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
         for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);
         return m;
+    }
+
+    /** A player's payments read back from event lines (owner, 2026-11-12, for staff and Charter's Discord bot). */
+    private static void paymentHistory() {
+        section("Payment history");
+        String bob = "00000000-0000-0000-0000-0000000000b0";
+        String amy = "00000000-0000-0000-0000-0000000000a0";
+        java.util.function.Function<java.util.Map<String, Object>, Optional<PaymentHistory.Line>> forBob =
+                e -> PaymentHistory.lineFor(e, bob);
+
+        java.util.Map<String, Object> pay = ev("ts", 1000L, "type", "pay", "player", bob, "name", "Bob",
+                "currency", "coin", "amount", 640L, "to", amy, "toName", "Amy");
+        PaymentHistory.Line out = forBob.apply(pay).orElseThrow();
+        check("a /pay is out for the payer, to the payee by name",
+                out.direction().equals("out") && out.other().equals("Amy") && amy.equals(out.otherId())
+                        && out.marks() == 640 && out.at() == 1000 && out.kind().equals("pay"));
+        PaymentHistory.Line in = PaymentHistory.lineFor(pay, amy).orElseThrow();
+        check("and in for the payee, from the payer", in.direction().equals("in") && in.other().equals("Bob")
+                && bob.equals(in.otherId()));
+        check("a third player does not see it",
+                PaymentHistory.lineFor(pay, "00000000-0000-0000-0000-0000000000c0").isEmpty());
+        check("a UUID in other case still matches", PaymentHistory.lineFor(pay, bob.toUpperCase()).isPresent());
+
+        check("staff adding is in, by the staff name",
+                forBob.apply(ev("ts", 2L, "type", "admin_balance", "player", bob, "currency", "coin", "amount", 64L,
+                        "op", "add", "delta", 64L, "by", "Kris")).map(l -> l.direction().equals("in")
+                        && l.other().equals("Kris") && l.marks() == 64 && l.kind().equals("admin")).orElse(false));
+        check("staff removing is out, as a positive amount",
+                forBob.apply(ev("ts", 2L, "type", "admin_balance", "player", bob, "currency", "coin", "amount", 0L,
+                        "op", "remove", "delta", -128L, "by", "Kris")).map(l -> l.direction().equals("out")
+                        && l.marks() == 128).orElse(false));
+        check("a fine is out, with the kingdom it went to",
+                forBob.apply(ev("ts", 2L, "type", "admin_balance", "player", bob, "currency", "coin", "amount", 0L,
+                        "op", "fine", "delta", -320L, "to", "org:k", "by", "Kris")).map(l -> l.kind().equals("fine")
+                        && "org:k".equals(l.otherId()) && l.marks() == 320).orElse(false));
+        check("a set that changed nothing is not a payment",
+                forBob.apply(ev("ts", 2L, "type", "admin_balance", "player", bob, "currency", "coin", "amount", 5L,
+                        "op", "set", "delta", 0L, "by", "Kris")).isEmpty());
+        check("Valor moved by staff is not a coin payment",
+                forBob.apply(ev("ts", 2L, "type", "admin_balance", "player", bob, "currency", "valor", "amount", 5L,
+                        "op", "add", "delta", 5L, "by", "Kris")).isEmpty());
+        check("a treasury paying the player is in, from the kingdom",
+                forBob.apply(ev("ts", 3L, "type", "treasury_pay", "player", bob, "kingdom", "org:k", "currency", "coin",
+                        "amount", 192L, "to", "bank", "by", "Kris")).map(l -> l.direction().equals("in")
+                        && "org:k".equals(l.otherId()) && "by Kris".equals(l.reason())).orElse(false));
+        check("a Fortune Ticket's Sovereigns are in, with the reason",
+                forBob.apply(ev("ts", 4L, "type", "external_credit", "player", bob, "currency", "coin", "amount", 640L,
+                        "reason", "fortune_ticket")).map(l -> l.direction().equals("in") && l.kind().equals("external")
+                        && "fortune_ticket".equals(l.reason())).orElse(false));
+        check("a Fortune stake is out",
+                forBob.apply(ev("ts", 4L, "type", "external_charge", "player", bob, "currency", "coin", "amount", 320L,
+                        "reason", "fortune_stake")).map(l -> l.direction().equals("out")).orElse(false));
+        check("Charter paying the wallet is in; charging it is out",
+                forBob.apply(ev("ts", 5L, "type", "charter_credit", "player", bob, "currency", "coin", "amount", 64L,
+                        "to", "wallet", "reason", "merc pay")).map(l -> l.direction().equals("in")).orElse(false)
+                        && forBob.apply(ev("ts", 5L, "type", "charter_charge", "player", bob, "currency", "coin",
+                        "amount", 64L, "from", "wallet", "reason", "bounty")).map(l -> l.direction().equals("out")).orElse(false));
+        check("deposits, withdrawals, strikes and the shop are not payments",
+                forBob.apply(ev("ts", 6L, "type", "deposit", "player", bob, "currency", "coin", "amount", 64L)).isEmpty()
+                        && forBob.apply(ev("ts", 6L, "type", "withdraw", "player", bob, "currency", "coin", "amount", 64L)).isEmpty()
+                        && forBob.apply(ev("ts", 6L, "type", "strike", "player", bob, "currency", "coin", "amount", 64L)).isEmpty()
+                        && forBob.apply(ev("ts", 6L, "type", "shop_purchase", "player", bob, "currency", "coin", "amount", 64L)).isEmpty());
+        check("the map Charter gets has every key",
+                out.toMap().keySet().equals(java.util.Set.of("at", "direction", "kind", "other", "otherId", "marks", "reason")));
     }
 
     private static void analytics() {
