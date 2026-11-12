@@ -44,7 +44,7 @@ public final class DiscordUi {
             if (buttons == null || buttons.size() >= 5) {
                 if (rows.size() >= 5) return this;
                 buttons = new JsonArray();
-                rows.add(row(buttons));
+                rows.add(DiscordUi.row(buttons));
             }
             buttons.add(DiscordUi.button(style, label, id));
             return this;
@@ -55,7 +55,7 @@ public final class DiscordUi {
             if (buttons == null || buttons.size() >= 5) {
                 if (rows.size() >= 5) return this;
                 buttons = new JsonArray();
-                rows.add(row(buttons));
+                rows.add(DiscordUi.row(buttons));
             }
             JsonObject b = new JsonObject();
             b.addProperty("type", 2);
@@ -91,7 +91,7 @@ public final class DiscordUi {
             s.add("options", opts);
             JsonArray one = new JsonArray();
             one.add(s);
-            rows.add(row(one));
+            rows.add(DiscordUi.row(one));
             return this;
         }
 
@@ -151,7 +151,7 @@ public final class DiscordUi {
             input.addProperty("max_length", 64);
             JsonArray one = new JsonArray();
             one.add(input);
-            rows.add(row(one));
+            rows.add(DiscordUi.row(one));
         }
         m.add("components", rows);
         return m;
