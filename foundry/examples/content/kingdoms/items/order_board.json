@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:order_board",
+  "display_name": "Order Board",
+  "lore": [
+    "Place it: a kingdom's Order Board.",
+    "Hand in goods for the week's orders.",
+    "Admins only."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:block/order_board",
+  "stack_size": 1,
+  "rarity": "rare"
+}

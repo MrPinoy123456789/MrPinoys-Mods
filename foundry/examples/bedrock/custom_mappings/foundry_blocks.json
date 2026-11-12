@@ -120,6 +120,24 @@
             }
           },
           "destructible_by_mining": 2.0
+        },
+        "instrument=harp,note=3,powered=false": {
+          "display_name": "Order Board",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_order_board",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "kingdoms_order_board_top",
+              "render_method": "opaque"
+            },
+            "down": {
+              "texture": "kingdoms_order_board_top",
+              "render_method": "opaque"
+            }
+          },
+          "destructible_by_mining": 2.0
         }
       }
     }

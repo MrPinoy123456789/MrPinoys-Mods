@@ -50,7 +50,7 @@ public final class StationGameTest {
         var at = helper.absolutePos(new BlockPos(1, 1, 1));
         var axe = new ItemStack(net.minecraft.world.item.Items.IRON_AXE);
         var pick = new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
-        for (String id : java.util.List.of("bounty_board", "guild_board", "charter_desk")) {
+        for (String id : java.util.List.of("bounty_board", "guild_board", "order_board", "charter_desk")) {
             var state = foundry.mc.Furniture.block(foundry.core.Ident.parse("kingdoms:" + id)).defaultBlockState();
             helper.assertValueEqual(state.getDestroySpeed(level, at), 2.0f, id + " hardness");
             helper.assertTrue(axe.getDestroySpeed(state) > 1f && pick.getDestroySpeed(state) == 1f, id + " is not mined fast by an axe only");
@@ -152,6 +152,31 @@ public final class StationGameTest {
             helper.assertTrue(admin.gameMode.destroyBlock(pos), s[0] + " breaks");
             helper.assertTrue(StationStubs.CALLS.contains(s[1] + " remove " + pos.toShortString()), s[0] + " unregistered");
         }
+        helper.succeed();
+    }
+
+    /**
+     * The Order Board (2026-11-12) is Currency's Kingdom Orders block: Currency binds it by position and takes the click,
+     * so Foundry only places it. An admin's board stands; anyone else's is refused, and only an admin breaks it.
+     */
+    @GameTest
+    public void theOrderBoardStandsForAdminsOnly(GameTestHelper helper) {
+        var admin = admin(helper, "kingdoms:order_board", true);
+        var rel = new BlockPos(5, 1, 7);
+        var pos = helper.absolutePos(rel);
+        place(helper, admin, rel);
+        var state = helper.getLevel().getBlockState(pos);
+        helper.assertTrue(state.getBlock() instanceof FurnitureBlock
+                && BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("kingdoms:order_board"), "an admin's board stands");
+        helper.assertTrue(net.minecraft.world.level.block.Block.isShapeFullBlock(state.getCollisionShape(helper.getLevel(), pos))
+                && helper.getLevel().getBlockState(pos.above()).isAir(), "a full block with air above it");
+        var player = admin(helper, "kingdoms:order_board", false);
+        helper.assertTrue(state.getDestroyProgress(player, helper.getLevel(), pos) == 0f, "a player cannot break it");
+        var other = new BlockPos(3, 1, 7);
+        place(helper, player, other);
+        helper.assertFalse(helper.getLevel().getBlockState(helper.absolutePos(other)).getBlock() instanceof FurnitureBlock,
+                "a player cannot place one");
+        helper.assertTrue(admin.gameMode.destroyBlock(pos), "an admin breaks it");
         helper.succeed();
     }
 
@@ -268,7 +293,7 @@ public final class StationGameTest {
         var expected = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
         var actual = new java.util.LinkedHashMap<String, Object>();
         var all = new java.util.HashSet<String>();
-        for (String id : new String[] {"kingdoms:bounty_board", "kingdoms:fortune_machine", "kingdoms:guild_board"}) {
+        for (String id : new String[] {"kingdoms:bounty_board", "kingdoms:fortune_machine", "kingdoms:guild_board", "kingdoms:order_board"}) {
             var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
             helper.assertTrue(block instanceof foundry.mc.TexturedFurnitureBlock, id + " is not a real block");
             var t = (foundry.mc.TexturedFurnitureBlock) block;
@@ -287,7 +312,7 @@ public final class StationGameTest {
                     id + " is not a full solid block");
             actual.put(id, cube ? byFacing.get("north") : byFacing);
         }
-        helper.assertValueEqual(all.size(), 6, "no two pieces share a state");
+        helper.assertValueEqual(all.size(), 7, "no two pieces share a state");
         for (var e : actual.entrySet()) {
             var want = expected.get(e.getKey());
             boolean ok;

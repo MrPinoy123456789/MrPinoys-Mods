@@ -1,4 +1,4 @@
-"""The station blocks as plain cubes (the Bounty Board and Guild Board; the Bank strongbox, Mint
+"""The station blocks as plain cubes (the Bounty Board, Guild Board and Order Board; the Bank strongbox, Mint
 press, Charter desk and Fortune machine keep their look, owner's picks) (owner, 2026-11-11: "it should just be a block representing the board face since
 players can just construct the board around that block", "full block all sides the same").
 
@@ -63,6 +63,27 @@ FACES = {
         "GOoooOOOOOOoooOG",
         "GOOOOOOoOOOOOOOG",
         "GGGGGGGGGGGGGGGG"]),
+    # the Order Board (2026-11-12, Currency's Kingdom Orders): a spruce framed cork pin board, a header notice sealed in
+    # green wax, and a row of order slips under it with ink tallies, pinned at the top
+    "order_board": ({
+        "F": "#5a3d22", "f": "#6f4c2b", "C": "#a8794a", "c": "#93673c", "P": "#ecdfb8", "p": "#cdbd92", "i": "#4a3a2a",
+        "G": "#3f7a3a", "n": "#2a2a2a"}, [
+        "FFFFFFFFFFFFFFFF",
+        "FffffffffffffffF",
+        "FfCCCnPPPPnCCCfF",
+        "FfCcCPiiiiPCcCfF",
+        "FfCCCPpPPpPCCCfF",
+        "FfCcCPPGGPPCcCfF",
+        "FfCCCCPGGPCCCCfF",
+        "FfcCCCCCCCCCCcfF",
+        "FfnPPCnPPCnPPCfF",
+        "FfPiPCPiPCPiPCfF",
+        "FfPpPCPpPCPpPCfF",
+        "FfPiPCPiPCPiPCfF",
+        "FfPPPCPPPCPPPCfF",
+        "FfCcCCCcCCCcCCfF",
+        "FffffffffffffffF",
+        "FFFFFFFFFFFFFFFF"]),
 }
 
 
@@ -104,6 +125,24 @@ TOPS = {
         "GOOOOOOOoOOOOOOG",
         "GOOOOOOOOOOOOOOG",
         "GGGGGGGGGGGGGGGG"]),
+    # the Order Board's spruce frame: the dark rim all round, spruce planks inside with seams and a nail or two
+    "order_board": ({"F": "#5a3d22", "f": "#6f4c2b", "s": "#4a3119", "n": "#2a2a2a"}, [
+        "FFFFFFFFFFFFFFFF",
+        "FffffffffffffffF",
+        "FffffnfffffffffF",
+        "FssssssssssssssF",
+        "FffffffffffffffF",
+        "FfffffffffffnffF",
+        "FffffffffffffffF",
+        "FssssssssssssssF",
+        "FffnfffffffffffF",
+        "FffffffffffffffF",
+        "FfffffffffnffffF",
+        "FssssssssssssssF",
+        "FffffffffffffffF",
+        "FfffffnffffffffF",
+        "FffffffffffffffF",
+        "FFFFFFFFFFFFFFFF"]),
 }
 
 

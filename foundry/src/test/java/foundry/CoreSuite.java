@@ -1848,7 +1848,7 @@ public final class CoreSuite {
                     if (r.def() != null) shippedFurniture.put(r.def().id().path(), r.def());
                 }
             }
-            var expect = java.util.Map.of("bounty_board", "wood 2.0", "guild_board", "wood 2.0", "charter_desk", "wood 2.0",
+            var expect = java.util.Map.of("bounty_board", "wood 2.0", "guild_board", "wood 2.0", "order_board", "wood 2.0", "charter_desk", "wood 2.0",
                     "bank_strongbox", "metal 5.0", "mint_press", "metal 5.0", "fortune_machine", "metal 5.0", "ember_shrine", "stone 50.0");
             for (var e : expect.entrySet()) {
                 var d = shippedFurniture.get(e.getKey());
