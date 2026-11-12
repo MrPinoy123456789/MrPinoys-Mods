@@ -128,7 +128,10 @@ public final class NewcomerPages {
             buttons.add(go(player, Text.get("book.newcomer.invites", "n", invites.size()), p -> NeedsPages.page(p, null)).icon(BookIcons.NEEDS));
         }
         buttons.add(go(player, Text.get("book.button.join"), p -> join(p, null)).icon(BookIcons.FACTION));
-        buttons.add(go(player, Text.get("book.button.merc"), p -> mercenary(p, null)).icon(BookIcons.WAR));
+        // With mercenaries closed only those who are one already see the page (owner, 2026-11-12).
+        if (rt.knobs.mercenaryChoiceEnabled || charter.guild.Guild.mercenary(rt.state, me(player))) {
+            buttons.add(go(player, Text.get("book.button.merc"), p -> mercenary(p, null)).icon(BookIcons.WAR));
+        }
         // While the operators set the kingdoms, there is no founding to walk a newcomer through.
         if (rt.knobs.playerFounding) buttons.add(go(player, Text.get("book.button.found"), p -> found(p, null)).icon(BookIcons.KEEP));
         // The Primer: where a newcomer reads what they have found out so far.

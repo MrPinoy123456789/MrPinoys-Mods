@@ -94,6 +94,13 @@ public final class Knobs {
      */
     public boolean membersCanLeave = false;
     /**
+     * Whether a player with no kingdom may choose to become a mercenary (owner, 2026-11-12: "temporarily (add a toggle)
+     * remove the option to become a mercenary as we don't have the server population to justify them yet"). On is the
+     * old way. Off: no new mercenaries, by choice or by leaving a kingdom; those who are mercenaries already stay so
+     * until staff move them into a kingdom. Staff can still make one.
+     */
+    public boolean mercenaryChoiceEnabled = true;
+    /**
      * Whether only a kingdom's Lords and staff may expel a member. Owner, 2026-11-11: on, so other offices and ranks with
      * the manage members power no longer can. Off brings the old way back.
      */

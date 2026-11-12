@@ -210,7 +210,7 @@ public final class CharterState {
         record.lastSeen = Math.max(record.lastSeen, now);
         // The Guild's clocks: an old save has neither, so everyone starts counting at their first look.
         if (record.firstSeen == 0) record.firstSeen = now;
-        boolean mercenary = membership(id).isEmpty() && raceOf(id).isPresent();
+        boolean mercenary = membership(id).isEmpty() && raceOf(id).isPresent() && !record.notMercenary;
         if (!mercenary) record.mercSince = 0;
         else if (record.mercSince == 0) record.mercSince = now;
     }
@@ -236,6 +236,7 @@ public final class CharterState {
             record.noRace = false;
         }
         record.mercSince = 0;
+        record.notMercenary = false;
         memberships.put(player, MemberRecord.of(player, org, now));
         // Whoever joins a kingdom, by any route, has nothing left to ask for.
         joinRequests.removeIf(r -> r.player().equals(player));

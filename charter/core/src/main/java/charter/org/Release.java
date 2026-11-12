@@ -23,6 +23,14 @@ public final class Release {
     private Release() {
     }
 
+    /**
+     * After a player was let out of a kingdom (leave, expel, a dissolved faction): with mercenaries closed they keep
+     * their race but are not a mercenary, so no new mercenaries appear (owner, 2026-11-12).
+     */
+    public static void afterLeaving(CharterState state, charter.config.Knobs knobs, PlayerId player) {
+        if (!knobs.mercenaryChoiceEnabled && state.membership(player).isEmpty()) state.player(player).notMercenary = true;
+    }
+
     /** Whether this player holds the decision office (the Lord office) of the kingdom at the root of {@code org}. */
     public static boolean lordOf(CharterState state, OrgId org, PlayerId player) {
         if (player == null || org == null) return false;

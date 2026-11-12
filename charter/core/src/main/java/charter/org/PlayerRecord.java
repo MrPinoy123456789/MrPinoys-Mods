@@ -37,6 +37,12 @@ public final class PlayerRecord {
     public long firstSeen;
     /** Wall time they last became a mercenary (a race and no kingdom); 0 while a member, or before anyone looked. */
     public long mercSince;
+    /**
+     * True for a player who left a kingdom while mercenaries were closed ({@code mercenaryChoiceEnabled} off): they
+     * keep their race but are no mercenary, only someone waiting for a kingdom. Cleared when they join one, or when
+     * staff make them a mercenary.
+     */
+    public boolean notMercenary;
     /** The kingdom they last left; null if none is known. */
     public charter.id.OrgId formerKingdom;
     /** Personal Honour from contracts honoured at the Mercenary Guild. It is never any kingdom's Renown. */

@@ -81,6 +81,7 @@ public record DissolveOrg(OrgId org) implements Action {
             for (MemberRecord m : List.copyOf(state.members(id))) {
                 events.addAll(charter.grant.PersonalGrants.endForMember(state, m.player(), ctx.now));
                 state.leave(m.player());
+                charter.org.Release.afterLeaving(state, ctx.knobs, m.player());
                 members++;
             }
             for (Vote vote : state.votes()) {

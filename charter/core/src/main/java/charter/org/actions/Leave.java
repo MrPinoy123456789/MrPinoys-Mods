@@ -41,6 +41,7 @@ public record Leave(PlayerId player) implements Action {
         OrgId org = ctx.state.membership(player).map(MemberRecord::org).orElseThrow();
         List<HistoryEvent> events = new java.util.ArrayList<>(charter.grant.PersonalGrants.endForMember(ctx.state, player, ctx.now));
         ctx.state.leave(player);
+        charter.org.Release.afterLeaving(ctx.state, ctx.knobs, player);
         events.add(new OrgEvents.Left(ctx.now, org, player));
         return events;
     }

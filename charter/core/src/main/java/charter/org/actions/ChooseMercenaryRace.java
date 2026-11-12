@@ -42,6 +42,7 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
     public Outcome check(ActionContext ctx) {
         if (!ctx.admin() && !player.equals(ctx.player())) return Outcome.refuse(OrgReasons.NOT_YOU);
         if (ctx.state.membership(player).isPresent()) return Outcome.refuse(OrgReasons.MERC_IN_ORG);
+        if (!ctx.knobs.mercenaryChoiceEnabled && !ctx.admin()) return Outcome.refuse(OrgReasons.MERC_CLOSED);
         // A player who already has a race becomes a mercenary of that race, whatever it is.
         if (ctx.state.raceOf(player).map(kingdom::equals).orElse(false)) return Outcome.OK;
         if (!choosable(ctx, kingdom)) return Outcome.refuse(OrgReasons.MERC_NOT_A_RACE);
@@ -54,6 +55,7 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
         var record = ctx.state.player(player);
         record.race = kingdom;
         record.noRace = false;
+        record.notMercenary = false;
         // A player who signs on as a mercenary is no longer waiting on a kingdom.
         ctx.state.removeJoinRequestsOf(player);
         return List.of();

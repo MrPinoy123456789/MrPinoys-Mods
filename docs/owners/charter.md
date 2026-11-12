@@ -75,6 +75,25 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ## Built, not shipped
 
+### Mercenaries closed for now (`feature/mercenary-toggle`, off live 932cdd10)
+
+Owner, 2026-11-12: "temporarily (add a toggle) remove the option to become a mercenary as we don't have the server
+population to justify them yet. Current mercenaries will stay mercenaries until staff relocate them to a kingdom."
+
+- Knob `mercenaryChoiceEnabled` (default true, the old way); the master sets it false in the staged config. Staff can
+  flip it until restart with `/charter admin mercenaries on|off` (bare shows the state and the count); there is no
+  general knob reload.
+- Off: the newcomer book shows no "Become a mercenary" button, and `ChooseMercenaryRace` (book or `/charter merc`)
+  refuses with "Mercenaries are closed for now. Join a kingdom." Staff (an admin actor) can still make one.
+- Leaving, expel or release, and a dissolved faction: the player keeps their race (Foundry race weapons and bought
+  skins hang off it) but is marked `notMercenary`, so `Guild.mercenary` is false: no Guild, no mercenary side in a
+  beef war or a raid, no fugitive marking, and no mercenary clock. Joining a kingdom, or staff making them a
+  mercenary, clears the mark. Saved on the player record.
+- Existing mercenaries are untouched (race, tag, Guild, book pages). Staff move one into a kingdom with
+  `/charter admin faction add "<kingdom>" <player>`, which takes a player with no kingdom straight in (their race
+  becomes the kingdom's unless it is mixed).
+- Tests: `MercenaryToggleTest` (core, 14 checks), `MercenaryToggleGameTest`.
+
 ### Primer lecterns retired, and the core chunk follows the Nexus (`feature/grant-orphans-cleanup`, after the orphans)
 
 Same jar as the orphan grants command (owner asked for one jar).

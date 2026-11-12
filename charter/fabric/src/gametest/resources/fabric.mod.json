@@ -65,6 +65,7 @@
       "charter.gametest.ThroneGameTest",
       "charter.gametest.LeaveRuleGameTest",
       "charter.gametest.GrantOrphansGameTest",
+      "charter.gametest.MercenaryToggleGameTest",
       "charter.gametest.BookGapsGameTest",
       "charter.gametest.AdminGapsGameTest",
       "charter.gametest.SpawnRulesGameTest",
