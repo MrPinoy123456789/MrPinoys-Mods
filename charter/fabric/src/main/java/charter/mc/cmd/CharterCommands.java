@@ -98,6 +98,7 @@ public final class CharterCommands {
         GrantAdminCommands.register();
         KeepCoreCommands.register();
         MercenaryCommands.register();
+        TpaCommands.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter")
                         .executes(CharterCommands::menu)

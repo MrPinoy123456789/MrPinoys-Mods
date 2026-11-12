@@ -67,6 +67,7 @@
       "charter.gametest.GrantOrphansGameTest",
       "charter.gametest.MercenaryToggleGameTest",
       "charter.gametest.LeaveRequestGameTest",
+      "charter.gametest.TpaGameTest",
       "charter.gametest.BookGapsGameTest",
       "charter.gametest.AdminGapsGameTest",
       "charter.gametest.SpawnRulesGameTest",

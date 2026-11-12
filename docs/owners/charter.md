@@ -75,6 +75,21 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ## Built, not shipped
 
+### /tpa for players (same branch, on top of the leave requests)
+
+Owner, 2026-11-12. `/tpa <player>` (go to them), `/tpahere <player>` (bring them), `/tpaccept [player]`,
+`/tpdeny [player]`; a name or a UUID. One pending request per sender (a new one replaces it), `tpaRequestSeconds` 60,
+memory only (`charter.tpa.TpaBook`). Knob `tpaEnabled` (true).
+
+- The journey is Charter's own (`Teleports.Kind.TPA`): `teleportWarmupSeconds`, cancelled by moving or damage,
+  `teleportCooldownSeconds` for the traveller, `teleportDimensions`, never a Pocket Dungeons dimension, no food.
+- Refused: either player in combat (CombatLog tag), held by an arrest or a capture, a prisoner or bonded (sending
+  or accepting); arriving on land of a kingdom at war with the traveller's (an outpost war or an open beef), checked
+  again when they land because the destination is read again then. A raid stops the traveller as for any journey.
+- Chat: "[Accept] [Deny] or /tpaccept <name>", so Bedrock players can type it. The buttons send the sender's UUID.
+- Not the workspace's tpasserver mod, which must never go on d212ecae.
+- Tests: `TpaBookTest` (core), `TpaGameTest` (accept, deny, /tpahere, off, the war rule at arrival, a prisoner).
+
 ### Leave requests and staff prisoner status (`feature/leave-requests-prisoners`, off 42fd40f8 plus docs)
 
 Owner, 2026-11-12, for the Discord book work too.

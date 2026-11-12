@@ -51,7 +51,8 @@ import java.util.UUID;
  */
 public final class Teleports {
 
-    public enum Kind { HOME, KEEP, OUTPOST, SPAWN, HUB }
+    /** {@code TPA} is a player's accepted /tpa or /tpahere: its own commands start it ({@link TpaCommands}). */
+    public enum Kind { HOME, KEEP, OUTPOST, SPAWN, HUB, TPA }
 
     /**
      * A journey waiting to start. {@code bar} is the boss bar that fills over the warm-up; it goes when the wait ends.
@@ -69,6 +70,8 @@ public final class Teleports {
 
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
     private static final Map<UUID, Long> READY_AT = new HashMap<>();
+    /** For a {@code TPA} journey: the player the traveller goes to, read again on arrival. */
+    private static final Map<UUID, UUID> TPA_TO = new HashMap<>();
 
     private Teleports() {
     }
@@ -76,6 +79,7 @@ public final class Teleports {
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> {
             for (Kind kind : Kind.values()) {
+                if (kind == Kind.TPA) continue;
                 String name = kind.name().toLowerCase(java.util.Locale.ROOT);
                 Command<CommandSourceStack> run = ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayer();
@@ -131,6 +135,7 @@ public final class Teleports {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             Pending pending = PENDING.remove(handler.player.getUUID());
             if (pending != null) pending.bar().removeAllPlayers();
+            TPA_TO.remove(handler.player.getUUID());
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (damageTaken > 0 && entity instanceof ServerPlayer player && PENDING.containsKey(player.getUUID())) {
@@ -170,10 +175,22 @@ public final class Teleports {
     }
 
     private static void cancel(ServerPlayer player, String key) {
+        TPA_TO.remove(player.getUUID());
         Pending pending = PENDING.remove(player.getUUID());
         if (pending != null) pending.bar().removeAllPlayers();
         player.sendSystemMessage(Chat.bad(Text.get(key)));
         Cues.actionBar(player, Text.get(key + ".short"), ChatFormatting.RED);
+    }
+
+    /**
+     * Starts an accepted /tpa or /tpahere: {@code traveller} goes to {@code anchor} after the usual wait, cooldown and
+     * checks. Returns the line that refuses it, or null when it began.
+     */
+    public static String startTpa(ServerPlayer traveller, ServerPlayer anchor) {
+        TPA_TO.put(traveller.getUUID(), anchor.getUUID());
+        String refusal = start(traveller, Kind.TPA);
+        if (refusal != null) TPA_TO.remove(traveller.getUUID());
+        return refusal;
     }
 
     /** Starts a teleport. Returns the plain line that refuses it, or null when it began (or was done at once). */
@@ -208,6 +225,7 @@ public final class Teleports {
         Dest dest = (Dest) found;
         // A season outpost has no store: no food, and no store made for a core that is not there.
         if (kind == Kind.OUTPOST && dest.outpost() != null) takeFood(rt, dest.outpost());
+        if (kind == Kind.TPA) TPA_TO.remove(player.getUUID());
         player.teleportTo(dest.level(), dest.x(), dest.y(), dest.z(), Set.of(), player.getYRot(), player.getXRot(), true);
         READY_AT.put(player.getUUID(), rt.clock.now() + rt.knobs.teleportCooldownSeconds * 1000L);
         boolean season = kind == Kind.OUTPOST && dest.outpost() == null;
@@ -288,6 +306,17 @@ public final class Teleports {
                 Core keep = rt.state.coresOf(hub.get().id).stream().filter(Core::isKeep).findFirst().orElse(null);
                 if (keep == null) return no("teleport.no_hub");
                 return site(player, keep, Fixtures.Kind.NEXUS, null, cheap);
+            }
+            case TPA -> {
+                // Read again on arrival: the other player, where they stand now, and whose land that is.
+                UUID to = TPA_TO.get(player.getUUID());
+                ServerPlayer anchor = to == null ? null : player.level().getServer().getPlayerList().getPlayer(to);
+                if (anchor == null || anchor.isDeadOrDying()) return no("tpa.gone");
+                if (!(anchor.level() instanceof ServerLevel level)) return no("tpa.gone");
+                if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+                if (TpaCommands.held(rt, anchor)) return no("tpa.prisoner_other");
+                if (TpaCommands.enemyLand(rt, player, level, anchor.blockPosition())) return no("tpa.enemy_land");
+                return new Dest(level, anchor.getX(), anchor.getY(), anchor.getZ(), null);
             }
             case KEEP -> {
                 MemberRecord member = rt.state.membership(new charter.id.PlayerId(player.getUUID())).orElse(null);

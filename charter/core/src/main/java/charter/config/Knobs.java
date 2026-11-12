@@ -95,6 +95,10 @@ public final class Knobs {
     public boolean membersCanLeave = false;
     /** Hours a member waits to ask to leave again after a Lord kept them (AskToLeave). Owner, 2026-11-12. */
     public int leaveRequestCooldownHours = 24;
+    /** Whether players may send /tpa and /tpahere requests (owner, 2026-11-12). Off: the commands refuse. */
+    public boolean tpaEnabled = true;
+    /** Seconds a /tpa or /tpahere request waits for an answer before it lapses. */
+    public int tpaRequestSeconds = 60;
     /**
      * Whether a player with no kingdom may choose to become a mercenary (owner, 2026-11-12: "temporarily (add a toggle)
      * remove the option to become a mercenary as we don't have the server population to justify them yet"). On is the
