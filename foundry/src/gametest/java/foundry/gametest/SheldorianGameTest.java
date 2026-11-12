@@ -57,6 +57,16 @@ public final class SheldorianGameTest {
         }
     }
 
+    /** The Shel'dorian never take fall damage (owner, 2026-11-12): the fall damage multiplier is cut to 0; a Goblin's is untouched. */
+    @GameTest(maxTicks = 20)
+    public void theShelDorianNeverTakeFallDamage(GameTestHelper helper) {
+        var shel = player(helper, "race:shel_dorian");
+        var goblin = player(helper, "race:goblin");
+        helper.assertValueEqual(foundry.mc.RaceTraitsRuntime.landing(shel, 1.0f), 0.0f, "the Shel'dorian's fall damage multiplier");
+        helper.assertTrue(foundry.mc.RaceTraitsRuntime.landing(goblin, 1.0f) > 0.9f, "a Goblin lost their fall damage");
+        helper.succeed();
+    }
+
     private static int wheatOnGround(GameTestHelper helper, net.minecraft.world.item.Item item) {
         return helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds(), e -> e.getItem().is(item))
                 .stream().mapToInt(e -> e.getItem().getCount()).sum();
@@ -68,7 +78,7 @@ public final class SheldorianGameTest {
         var t = RaceTraitsRuntime.of(p.getUUID());
         helper.assertTrue(t.dash() != null && t.dash().charges() == 3, "no wing dash of 3 charges");
         helper.assertTrue(Math.abs(t.scale() - 0.85) < 1e-6, "not 0.85 tall: " + t.scale());
-        helper.assertTrue(t.fallDamage() == 0.5 && t.jumpDrift() == 0.15, "not the Fae's fall and drift");
+        helper.assertTrue(t.fallDamage() == 1.0 && t.jumpDrift() == 0.15, "the Shel'dorian take fall damage: " + t.fallDamage());
         helper.assertTrue(t.sense() != null && t.sense().name().equals("Harvest sense"), "no Harvest sense");
         helper.assertTrue(t.farming() != null && t.farming().growRadius() == 6, "no farming passives");
         helper.assertTrue(RaceTraitsRuntime.of(player(helper, "race:goblin").getUUID()).farming() == null, "a Goblin farms like them");

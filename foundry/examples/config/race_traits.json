@@ -176,7 +176,7 @@
   },
   "race:shel_dorian": {
     "scale": 0.85,
-    "fall_damage": 0.5,
+    "fall_damage": 1.0,
     "jump_drift": 0.15,
     "wing_dash": {
       "charges": 3,

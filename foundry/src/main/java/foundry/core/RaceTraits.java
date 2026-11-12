@@ -272,7 +272,8 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         r.put("race:goblin", new Trait(new Stride(0.1, Ground.ANYWHERE), null, 0, 0, new Sense("Burgle sense", BURGLE, 10, 40, 0xB5A642), 0,
                 null, null, null, Scrabble.DEFAULT, true, SMALL));
         // the Shel'dorian (no kingdom, 2026-11-10): the Fae's wing dash, a little small, and farming
-        r.put("race:shel_dorian", new Trait(null, null, 0.5, 0.15, new Sense("Harvest sense", HARVEST, 12, 40, 0xD8B23A), 0,
+        // no fall damage at all (owner, 2026-11-12): a fall_damage share of 1 cuts the whole of it
+        r.put("race:shel_dorian", new Trait(null, null, 1.0, 0.15, new Sense("Harvest sense", HARVEST, 12, 40, 0xD8B23A), 0,
                 null, Dash.DEFAULT, null, null, false, 0.85, 0, SHELDORIAN_FARMING));
         return new RaceTraits(Map.copyOf(r));
     }
