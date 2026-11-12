@@ -281,7 +281,8 @@ public final class CharterState {
         OrgId kingdom = root(org);
         MemberRecord current = memberships.get(player);
         if (current != null) return root(current.org()).equals(kingdom) ? current.inKingdomSince() : now;
-        boolean moved = kingdom.equals(record.formerKingdom) && record.formerLeftVersion == treeVersion && record.formerKingdomSince > 0;
+        boolean moved = kingdom.equals(record.formerKingdom) && record.formerLeftVersion == treeVersion && record.formerLeftAt == now
+                && record.formerKingdomSince > 0;
         return moved ? record.formerKingdomSince : now;
     }
 
@@ -289,7 +290,7 @@ public final class CharterState {
         leave(player, 0L);
     }
 
-    /** Leaves, noting when; {@code now} 0 when the caller has no clock (the time left is then unknown). */
+    /** Leaves, noting when; {@code now} 0 when the caller has no clock (the time left is then unknown, and no move keeps tenure). */
     public void leave(PlayerId player, long now) {
         MemberRecord gone = memberships.get(player);
         if (gone != null) {

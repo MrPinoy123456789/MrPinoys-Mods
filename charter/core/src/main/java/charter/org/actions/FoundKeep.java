@@ -73,7 +73,7 @@ public record FoundKeep(PlayerId founder, String name, String banner, ChunkKey c
         List<HistoryEvent> revoked = new ArrayList<>();
         if (group.isPresent()) {
             revoked.addAll(charter.grant.PersonalGrants.endForMember(ctx.state, founder, ctx.now));
-            ctx.state.leave(founder);
+            ctx.state.leave(founder, ctx.now);
         }
         List<HistoryEvent> events = new ArrayList<>(revoked);
         events.addAll(new Found(founder, name, Preset.LORDSHIP).apply(ctx));
@@ -86,7 +86,7 @@ public record FoundKeep(PlayerId founder, String name, String banner, ChunkKey c
             ctx.state.removeBreakaway(group.get());
             for (PlayerId p : others) {
                 events.addAll(charter.grant.PersonalGrants.endForMember(ctx.state, p, ctx.now));
-                ctx.state.leave(p);
+                ctx.state.leave(p, ctx.now);
                 ctx.state.join(p, org.id, ctx.now);
                 ctx.state.player(p).lastFoundedAt = ctx.now;
                 events.add(new OrgEvents.Joined(ctx.now, org.id, p, group.get().org()));

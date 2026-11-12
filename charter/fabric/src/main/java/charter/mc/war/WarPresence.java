@@ -44,6 +44,8 @@ public final class WarPresence implements WarInputs {
                 continue;
             }
             if (now - member.joinedAt() < Durations.seconds(rt.knobs.presenceMinMemberSeconds)) continue;
+            // The war roster: a member too new to fight counts on neither side.
+            if (!charter.season.Roster.mayFight(rt.state, rt.knobs, now, member.player())) continue;
             String dimension = Protection.dimension(player.level());
             int cx = player.getBlockX() >> 4;
             int cz = player.getBlockZ() >> 4;

@@ -81,9 +81,12 @@ final class Gates {
         Organization land = landUnder(rt, player, pad);
         if (land == null) return Answer.no("gate.shut");
         if (land.adminKingdom) {
+            if (mine.isEmpty() && rt.state.season.rosterDeny.contains(id)) return new Answer(charter.mc.cmd.Chat.reason(charter.season.Roster.BENCHED), null);
             return mine.isPresent() ? Answer.no("gate.use_your_keep") : new Answer(null, ARENA + "signon " + self);
         }
         if (mine.isEmpty() || !mine.get().id.equals(land.id)) return Answer.no("gate.not_yours");
+        charter.engine.Reason tooNew = charter.season.Roster.refusal(rt.state, rt.knobs, rt.clock.now(), id);
+        if (tooNew != null) return new Answer(charter.mc.cmd.Chat.reason(tooNew), null);
         return new Answer(null, ARENA + "enlist " + self + " " + land.name());
     }
 

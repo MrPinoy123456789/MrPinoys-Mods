@@ -63,6 +63,8 @@ public final class Fixture {
         k.outpostDepositStepMarks = 4;
         k.lordSpendLimitMarks = 32;
         k.custodyFineCapMarks = 16;
+        // Written before the war roster (2026-11-12): members fight at once. RosterTest covers the shipped 7 days.
+        k.warMemberDays = 0;
         return k;
     }
 

@@ -300,9 +300,20 @@ public final class SeasonBook {
          * chests, a locked player may open or break (owner, 2026-11-11). Older ones stay shut even on their own land.
          */
         public final Set<String> placed = new LinkedHashSet<>();
+        /**
+         * Who may fight its beef war (the war roster, owner 2026-11-12): taken when it starts, from both sides' members
+         * with the roster's days in the kingdom, the rebels counted by their time in it before the split. Empty with
+         * {@code rosterTaken} false on a challenge started before the rule, which then uses the plain roster.
+         */
+        public final Set<PlayerId> roster = new LinkedHashSet<>();
+        public boolean rosterTaken;
     }
 
     public final List<Throne> thrones = new ArrayList<>();
+
+    /** Staff exceptions to the war roster: allowed fight whatever their days, denied never fight. */
+    public final Set<PlayerId> rosterAllow = new LinkedHashSet<>();
+    public final Set<PlayerId> rosterDeny = new LinkedHashSet<>();
 
     /** No beef between these two kingdoms until {@code until} (wall time). */
     public static final class BeefTruce {

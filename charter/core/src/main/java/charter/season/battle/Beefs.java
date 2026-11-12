@@ -300,9 +300,19 @@ public final class Beefs {
         OrgId side = null;
         OrgId sideOf = sideFor(b, kingdom);
         if (sideOf != null) {
-            long joined = state.membership(player).map(m -> m.joinedAt()).orElse(Long.MAX_VALUE);
-            if (joined == Long.MAX_VALUE || now - joined < Durations.days(Math.max(0, knobs.beefMemberDays))) return new Joined(null, TOO_NEW);
+            // A throne challenge's beef takes only its roster, taken when it started; any other takes the war roster.
+            SeasonBook.Throne throne = throneOf(state, b);
+            boolean ownSide = kingdom.equals(b.attacker) || kingdom.equals(b.defender);
+            if (throne != null && ownSide && throne.rosterTaken) {
+                if (state.season.rosterDeny.contains(player)) return new Joined(null, charter.season.Roster.BENCHED);
+                if (!charter.season.Roster.onThroneRoster(throne, player)) return new Joined(null, charter.season.Roster.NOT_ON_THRONE);
+            } else {
+                Reason tooNew = charter.season.Roster.refusal(state, knobs, now, player);
+                if (tooNew != null) return new Joined(null, tooNew);
+            }
             side = sideOf;
+        } else if (kingdom == null && state.season.rosterDeny.contains(player)) {
+            return new Joined(null, charter.season.Roster.BENCHED);
         } else if (kingdom == null && charter.guild.Guild.mercenary(state, player) && mercSide != null
                 && (mercSide.equals(b.attacker) || mercSide.equals(b.defender))) {
             if (b.fighters.containsKey(player)) return new Joined(b.fighters.get(player), null);
@@ -324,6 +334,14 @@ public final class Beefs {
     }
 
     /** The side a kingdom's members fight for in this beef: its own, or the side it is allied to; null for neither. */
+    /** The running throne challenge this beef settles, or null. */
+    public static SeasonBook.Throne throneOf(CharterState state, SeasonBook.Beef b) {
+        for (SeasonBook.Throne t : charter.season.Thrones.running(state)) {
+            if ((t.kingdom.equals(b.attacker) && t.rebels.equals(b.defender)) || (t.rebels.equals(b.attacker) && t.kingdom.equals(b.defender))) return t;
+        }
+        return null;
+    }
+
     public static OrgId sideFor(SeasonBook.Beef b, OrgId kingdom) {
         if (kingdom == null) return null;
         if (kingdom.equals(b.attacker) || kingdom.equals(b.defender)) return kingdom;

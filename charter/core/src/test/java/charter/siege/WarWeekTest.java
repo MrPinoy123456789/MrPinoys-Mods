@@ -67,8 +67,7 @@ public final class WarWeekTest {
         Beef(long ashfallMarks, long brineMarks, boolean week) {
             var k = w.f.knobs;
             k.weekScheduleEnabled = week;
-            k.beefMemberDays = 0;
-            k.turnoutMemberDays = 0;
+            k.warMemberDays = 0;
             charter.season.battle.Battles.setField(w.f.state, "minecraft:overworld", 1000, 1000, 100);
             charter.season.battle.Battles.addCamp(w.f.state, 950, 64, 1000);
             charter.season.battle.Battles.addCamp(w.f.state, 1050, 64, 1000);
@@ -393,7 +392,7 @@ public final class WarWeekTest {
         SeasonTest.Stage s = new SeasonTest.Stage(1);
         var k = s.w.f.knobs;
         k.weekScheduleEnabled = true;
-        k.turnoutMemberDays = 0;
+        k.warMemberDays = 0;
         // The live setting: outposts stay with their holders at the count.
         k.seasonDailyNeutral = false;
         s.spots(40, 0);

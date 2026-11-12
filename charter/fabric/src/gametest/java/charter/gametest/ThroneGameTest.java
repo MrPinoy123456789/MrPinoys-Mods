@@ -194,14 +194,14 @@ public final class ThroneGameTest {
             SeasonBook.Battle was = book.battle;
             List<SeasonBook.Beef> beefsWas = new ArrayList<>(book.beefs);
             boolean weekWas = rt.knobs.weekScheduleEnabled;
-            int daysWas = rt.knobs.beefMemberDays;
+            int daysWas = rt.knobs.warMemberDays;
             OrgId drumWas = book.drumWinner;
             long drumUntilWas = book.drumUntil;
             book.battle = new SeasonBook.Battle();
             OrgId rebels = null;
             try {
                 rt.knobs.weekScheduleEnabled = false;
-                rt.knobs.beefMemberDays = 0;
+                rt.knobs.warMemberDays = 0;
                 book.beefs.clear();
                 ServerPlayer red = kit.faction("AllyKing");
                 OrgId kingdom = kit.orgOf(red);
@@ -259,7 +259,7 @@ public final class ThroneGameTest {
                 book.drumWinner = drumWas;
                 book.drumUntil = drumUntilWas;
                 rt.knobs.weekScheduleEnabled = weekWas;
-                rt.knobs.beefMemberDays = daysWas;
+                rt.knobs.warMemberDays = daysWas;
             }
         }
     }

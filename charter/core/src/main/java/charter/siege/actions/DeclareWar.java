@@ -66,6 +66,9 @@ public record DeclareWar(OrgId org, CoreId outpost, CoreId from) implements Acti
         if (ctx.state.org(defender).map(o -> o.npc).orElse(false)) return Outcome.refuse(RAIDERS);
         if (ctx.state.org(defender).map(o -> o.adminKingdom).orElse(false)) return Outcome.refuse(ADMIN_KINGDOM);
         if (charter.siege.WarImmunity.active(ctx.state, defender, ctx.now)) return Outcome.refuse(charter.siege.WarImmunity.TARGET_IMMUNE);
+        // The war roster: a new kingdom cannot fight yet, so nobody may declare on it either.
+        Reason young = charter.season.Roster.newKingdomRefusal(ctx.state, ctx.knobs, ctx.now, defender);
+        if (young != null) return Outcome.refuse(young);
         if (!target.activeCamp()) return Outcome.refuse(NOT_RAISED);
         boolean mine = ctx.state.cores().stream().anyMatch(c -> !c.isKeep() && c.activeCamp() && ctx.state.root(c.owner).equals(org));
         if (!mine) return Outcome.refuse(NO_OUTPOST_OF_YOURS);

@@ -69,7 +69,9 @@ final class ThroneCommands {
         if (rebels.isEmpty()) return 0;
         Reason problem = Thrones.startProblem(rt.state, kingdom.get().id, rebels.get().id);
         if (problem != null) return fail(ctx, problem.text());
-        Thrones.start(rt.state, rt.clock.now(), kingdom.get().id, rebels.get().id);
+        var throne = Thrones.start(rt.state, rt.clock.now(), kingdom.get().id, rebels.get().id);
+        // The war roster: who fights this challenge is fixed now, so nobody brought in later can.
+        charter.season.Roster.takeThroneRoster(rt.state, rt.knobs, throne);
         rt.save();
         int locked = 0;
         for (ServerPlayer p : ctx.getSource().getServer().getPlayerList().getPlayers()) {
@@ -78,6 +80,8 @@ final class ThroneCommands {
         int n = locked;
         ctx.getSource().sendSuccess(() -> Component.literal(Text.get("throne.admin.started", "rebels", rebels.get().name(),
                 "kingdom", kingdom.get().name(), "online", n)).withStyle(ChatFormatting.GREEN), true);
+        int roster = throne.roster.size();
+        ctx.getSource().sendSuccess(() -> Component.literal(Text.get("throne.admin.roster", "count", roster)).withStyle(ChatFormatting.GRAY), true);
         return 1;
     }
 

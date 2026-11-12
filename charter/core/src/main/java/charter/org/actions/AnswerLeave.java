@@ -56,7 +56,7 @@ public record AnswerLeave(OrgId kingdom, PlayerId player, boolean release) imple
         }
         OrgId org = ctx.state.membership(player).orElseThrow().org();
         List<HistoryEvent> events = new ArrayList<>(charter.grant.PersonalGrants.endForMember(ctx.state, player, ctx.now));
-        ctx.state.leave(player);
+        ctx.state.leave(player, ctx.now);
         charter.org.Release.afterLeaving(ctx.state, ctx.knobs, player);
         events.add(new OrgEvents.Left(ctx.now, org, player));
         return events;

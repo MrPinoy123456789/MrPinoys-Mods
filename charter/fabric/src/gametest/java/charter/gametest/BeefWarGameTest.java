@@ -30,13 +30,13 @@ public final class BeefWarGameTest {
             SeasonBook.Battle was = book.battle;
             List<SeasonBook.Beef> beefsWas = new ArrayList<>(book.beefs);
             boolean weekWas = rt.knobs.weekScheduleEnabled;
-            int daysWas = rt.knobs.beefMemberDays;
+            int daysWas = rt.knobs.warMemberDays;
             OrgId drumWas = book.drumWinner;
             long drumUntilWas = book.drumUntil;
             book.battle = new SeasonBook.Battle();
             try {
                 rt.knobs.weekScheduleEnabled = true;
-                rt.knobs.beefMemberDays = 0;
+                rt.knobs.warMemberDays = 0;
                 ServerPlayer red = kit.faction("BeefReds");
                 OrgId reds = kit.orgOf(red);
                 ServerPlayer blue = kit.faction("BeefBlues");
@@ -101,7 +101,7 @@ public final class BeefWarGameTest {
                 book.drumWinner = drumWas;
                 book.drumUntil = drumUntilWas;
                 rt.knobs.weekScheduleEnabled = weekWas;
-                rt.knobs.beefMemberDays = daysWas;
+                rt.knobs.warMemberDays = daysWas;
             }
         }
     }
@@ -118,13 +118,13 @@ public final class BeefWarGameTest {
             SeasonBook.Battle was = book.battle;
             List<SeasonBook.Beef> beefsWas = new ArrayList<>(book.beefs);
             boolean weekWas = rt.knobs.weekScheduleEnabled;
-            int daysWas = rt.knobs.beefMemberDays;
+            int daysWas = rt.knobs.warMemberDays;
             OrgId drumWas = book.drumWinner;
             long drumUntilWas = book.drumUntil;
             book.battle = new SeasonBook.Battle();
             try {
                 rt.knobs.weekScheduleEnabled = false;
-                rt.knobs.beefMemberDays = 0;
+                rt.knobs.warMemberDays = 0;
                 book.beefs.clear();
                 ServerPlayer red = kit.faction("StaffReds");
                 OrgId reds = kit.orgOf(red);
@@ -211,7 +211,7 @@ public final class BeefWarGameTest {
                 book.drumWinner = drumWas;
                 book.drumUntil = drumUntilWas;
                 rt.knobs.weekScheduleEnabled = weekWas;
-                rt.knobs.beefMemberDays = daysWas;
+                rt.knobs.warMemberDays = daysWas;
             }
         }
     }

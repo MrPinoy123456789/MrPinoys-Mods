@@ -442,7 +442,7 @@ public final class SeasonTest {
         Stage s = new Stage();
         var st = s.w.f.state;
         var k = s.w.f.knobs;
-        k.turnoutMemberDays = 0;
+        k.warMemberDays = 0;
         charter.season.battle.Battles.setField(st, "minecraft:overworld", 1000, 1000, 100);
         charter.season.battle.Battles.addCamp(st, 950, 64, 1000);
         charter.season.battle.Battles.addCamp(st, 1050, 64, 1000);
@@ -478,7 +478,7 @@ public final class SeasonTest {
         check("turnout: the member Renown stops at the cap, the win on top " + s.paid, s.paid.contains("renown " + s.w.ashfall + " 35 battle_turnout"));
         k.turnoutRenownCap = 50;
 
-        k.turnoutMemberDays = 7;
+        k.warMemberDays = 7;
         charter.season.battle.Battles.start(st, k, s.now, 30);
         charter.season.battle.Battles.killed(st, KRIS, ZED);
         s.paid.clear();
@@ -494,7 +494,7 @@ public final class SeasonTest {
 
         PlayerId merc = charter.Fixture.player("Sellsword");
         s.w.f.seen(merc);
-        k.turnoutMemberDays = 0;
+        k.warMemberDays = 0;
         Map<PlayerId, OrgId> fought = new java.util.LinkedHashMap<>();
         fought.put(KRIS, s.w.ashfall);
         fought.put(merc, s.w.ashfall);
@@ -509,7 +509,7 @@ public final class SeasonTest {
     /** Both sides stood in the plot through the window and the defenders kept it: they are paid the win. */
     private static void anAssaultPaysTheTurnoutToTheDefenders() {
         Stage s = new Stage();
-        s.w.f.knobs.turnoutMemberDays = 0;
+        s.w.f.knobs.warMemberDays = 0;
         s.spots(40, 0);
         s.start();
         s.pass(Durations.MINUTE);
@@ -539,7 +539,7 @@ public final class SeasonTest {
     /** The attackers took it with the defenders there: they are paid the win on top of the cap Valor. */
     private static void anAssaultPaysTheTurnoutToTheAttackers() {
         Stage s = new Stage();
-        s.w.f.knobs.turnoutMemberDays = 0;
+        s.w.f.knobs.warMemberDays = 0;
         s.spots(40, 0);
         s.start();
         s.pass(Durations.MINUTE);

@@ -53,7 +53,7 @@ public record CreateSubOrg(OrgId parent, String name, Preset preset, PlayerId le
         Organization org = new Organization(ctx.state.ids.org(), name.strip(), parent, new Governance(preset),
                 OrgStatus.ACTIVE, ctx.now);
         ctx.state.addOrg(org);
-        ctx.state.leave(leader);
+        ctx.state.leave(leader, ctx.now);
         ctx.state.join(leader, org.id, ctx.now);
         List<HistoryEvent> events = new ArrayList<>();
         events.add(new OrgEvents.SubOrgCreated(ctx.now, org.id, parent, org.name(), preset, leader));

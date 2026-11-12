@@ -411,6 +411,9 @@ public final class MemberPages {
         for (MemberRecord m : rt.state.members(org)) {
             List<String> held = rt.state.offices(org).stream().filter(o -> o.holds(m.player())).map(o -> o.name).toList();
             String name = rt.describe.player(m.player());
+            // The war roster: a member too new to fight shows how long until they can.
+            long left = charter.season.Roster.left(rt.state, rt.knobs, rt.clock.now(), m.player());
+            if (left > 0 && left != Long.MAX_VALUE) name = Text.get("book.faction.member_new", "name", name, "time", charter.season.Roster.shortTime(left));
             out.add(held.isEmpty() ? name : name + " (" + String.join(", ", held) + ")");
         }
         return out;

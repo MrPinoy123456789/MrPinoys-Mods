@@ -105,6 +105,17 @@ public final class Battles {
         return b.camps.get(at);
     }
 
+    /** As {@link #seen(CharterState, PlayerId)}, for a member the war roster lets fight. */
+    public static void seen(CharterState state, Knobs knobs, long now, PlayerId player) {
+        if (charter.season.Roster.mayFight(state, knobs, now, player)) seen(state, player);
+    }
+
+    /** As {@link #killed(CharterState, PlayerId, PlayerId)}, scoring only when the war roster lets both fight. */
+    public static OrgId killed(CharterState state, Knobs knobs, long now, PlayerId killer, PlayerId victim) {
+        if (!charter.season.Roster.mayFight(state, knobs, now, killer) || !charter.season.Roster.mayFight(state, knobs, now, victim)) return null;
+        return killed(state, killer, victim);
+    }
+
     /** A member seen on the field while the war hour runs: they fought, and are paid at the end. */
     public static void seen(CharterState state, PlayerId player) {
         SeasonBook.Battle b = of(state);

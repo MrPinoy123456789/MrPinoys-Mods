@@ -465,7 +465,7 @@ public final class Capture {
         rt.engine.recordSystem(List.of(new ContractEvents.Captured(rt.clock.now(), side, p, c)));
         // In a war fight the capture is the kill: it scores, and a beef fighter is out at once.
         if (Battles.of(rt.state).running && BattleWorld.onField(rt, captor) && BattleWorld.onField(rt, prisoner)) {
-            OrgId scored = Battles.killed(rt.state, c, p);
+            OrgId scored = Battles.killed(rt.state, rt.knobs, rt.clock.now(), c, p);
             if (scored != null) SCORED.add(prisoner.getUUID());
             if (scored != null) Cues.actionBar(captor, Text.get("battle.kill", "kingdom", rt.describe.org(scored)), ChatFormatting.GOLD);
         }

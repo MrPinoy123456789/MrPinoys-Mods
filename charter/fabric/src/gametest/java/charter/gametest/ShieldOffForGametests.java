@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
  * inventory would change what other tests see. {@link NewcomerShieldGameTest} switches it on for its own cases.
  * <p>
  * They also run with the dev tools, player founding and keep claims on, as they were written. The shipped
- * defaults have all three off (owner, 2026-11-09).
+ * defaults have all three off (owner, 2026-11-09). The war roster's 7 days are off too: every kingdom here is new.
  */
 public final class ShieldOffForGametests implements ModInitializer {
 
@@ -21,6 +21,8 @@ public final class ShieldOffForGametests implements ModInitializer {
             knobs.devTools = true;
             knobs.playerFounding = true;
             knobs.keepClaims = true;
+            // Written before the war roster (2026-11-12): members fight at once. RosterGameTest sets the 7 days itself.
+            knobs.warMemberDays = 0;
         });
     }
 }

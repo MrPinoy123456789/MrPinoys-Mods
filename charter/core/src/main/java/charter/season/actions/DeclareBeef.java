@@ -28,6 +28,9 @@ public record DeclareBeef(OrgId org, OrgId target, int slot) implements Action {
     @Override
     public Outcome check(ActionContext ctx) {
         if (charter.siege.WarImmunity.active(ctx.state, target, ctx.now)) return Outcome.refuse(charter.siege.WarImmunity.TARGET_IMMUNE);
+        // The war roster: a new kingdom cannot fight yet, so nobody may declare on it either.
+        Reason young = charter.season.Roster.newKingdomRefusal(ctx.state, ctx.knobs, ctx.now, target);
+        if (young != null) return Outcome.refuse(young);
         Reason problem = Beefs.declareProblem(ctx.state, ctx.knobs, ctx.now, org, target, slot);
         return problem == null ? Outcome.OK : Outcome.refuse(problem);
     }

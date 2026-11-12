@@ -80,7 +80,7 @@ final class DeepCompare {
         if (seen.put(a, Boolean.TRUE) != null) return;
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers()) || SKIP.contains(c.getName() + "." + f.getName())) continue;
+                if (Modifier.isStatic(f.getModifiers()) || Modifier.isTransient(f.getModifiers()) || SKIP.contains(c.getName() + "." + f.getName())) continue;
                 try {
                     f.setAccessible(true);
                     compare(path + "." + f.getName(), f.get(a), f.get(b));

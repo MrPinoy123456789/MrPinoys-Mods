@@ -749,6 +749,7 @@ public final class Knobs {
     public int turnoutRenownEach = 5;
     public int turnoutRenownCap = 50;
     public int turnoutRenownWon = 25;
+    /** No longer read: the war roster's {@link #warMemberDays} decides. Kept so an old charter.json still loads. */
     public int turnoutMemberDays = 7;
     /**
      * The console command for turnout Renown: earned Renown in Charter Currency, so it counts on /renown top. {kingdom},
@@ -812,8 +813,14 @@ public final class Knobs {
     public int beefFightMinutes = 30;
     /** Mercenaries who may fight on each side. */
     public int beefMercsPerSide = 2;
-    /** Days a member must have belonged to fight for their kingdom. */
+    /** No longer read: the war roster's {@link #warMemberDays} decides. Kept so an old charter.json still loads. */
     public int beefMemberDays = 7;
+    /**
+     * The war roster (owner, 2026-11-12): days a member must have been in their kingdom before they fight for it, in
+     * the war hour, beef wars and throne challenges, outposts, wars and the Five Gates. A new kingdom is also safe from
+     * horns and declarations for this long. Moves inside one kingdom never reset it. 0 turns the rule off.
+     */
+    public int warMemberDays = 7;
     /** Earned Renown to the winner, which counts on /renown top. */
     public int beefRenown = 100;
     public int beefTruceDays = 3;
@@ -937,6 +944,7 @@ public final class Knobs {
         if (outpostQuietMinutesBeforeCount < 0 || outpostHornLockMinutes < 0) out.add("outpost quiet and lock minutes cannot be negative.");
         if (assaultValorFought < 0 || assaultValorWon < 0 || turnoutMinSeconds < 0 || turnoutRenownEach < 0 || turnoutRenownCap < 0
                 || turnoutRenownWon < 0 || turnoutMemberDays < 0) out.add("turnout amounts cannot be negative.");
+        if (warMemberDays < 0) out.add("warMemberDays cannot be negative.");
         if (outpostHornStakeSovereigns < 0 || outpostHourlySovereigns < 0 || outpostCapValor < 0 || outpostCapValorDaily < 0) out.add("outpost amounts cannot be negative.");
         if (outpostRingBlocks < 1 || outpostBuildLockBlocks < outpostRingBlocks) out.add("outpostRingBlocks must be at least 1 and outpostBuildLockBlocks at least as big.");
         if (seasonPlacePoints == null || seasonRenown == null || seasonCoinSovereigns == null || seasonMemberValor == null) out.add("season point and prize lists cannot be null.");

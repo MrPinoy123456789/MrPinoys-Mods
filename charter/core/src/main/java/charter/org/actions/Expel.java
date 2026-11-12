@@ -63,7 +63,7 @@ public record Expel(OrgId org, PlayerId player) implements Action {
     @Override
     public List<HistoryEvent> apply(ActionContext ctx) {
         List<HistoryEvent> events = new java.util.ArrayList<>(charter.grant.PersonalGrants.endForMember(ctx.state, player, ctx.now));
-        ctx.state.leave(player);
+        ctx.state.leave(player, ctx.now);
         charter.org.Release.afterLeaving(ctx.state, ctx.knobs, player);
         events.add(new OrgEvents.Expelled(ctx.now, org, player));
         return events;

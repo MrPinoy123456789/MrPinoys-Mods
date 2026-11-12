@@ -78,7 +78,6 @@ public final class Turnout {
     /** A member of this side's kingdom long enough; never a mercenary fighting for it. */
     static boolean countsForRenown(CharterState state, Knobs knobs, long now, PlayerId player, OrgId side) {
         if (!Ranks.kingdomOf(state, player).map(side::equals).orElse(false)) return false;
-        long joined = state.membership(player).map(m -> m.joinedAt()).orElse(Long.MAX_VALUE);
-        return joined != Long.MAX_VALUE && now - joined >= Durations.days(Math.max(0, knobs.turnoutMemberDays));
+        return Roster.mayFight(state, knobs, now, player);
     }
 }

@@ -60,6 +60,7 @@ public final class BattleWorld {
     }
 
     public static void register() {
+        charter.mc.season.RosterCommands.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (++ticks % EVERY_TICKS == 0) tend(server);
         });
@@ -77,7 +78,7 @@ public final class BattleWorld {
             if (!onField(rt, dead) || !onField(rt, killer)) return;
             // A prisoner taken on the field already scored when they were captured.
             if (charter.mc.combat.Capture.scoredAtCapture(dead)) return;
-            OrgId scored = Battles.killed(rt.state, new PlayerId(killer.getUUID()), new PlayerId(dead.getUUID()));
+            OrgId scored = Battles.killed(rt.state, rt.knobs, rt.clock.now(), new PlayerId(killer.getUUID()), new PlayerId(dead.getUUID()));
             if (scored != null) {
                 killer.sendSystemMessage(Component.literal(Text.get("battle.kill", "kingdom", rt.describe.org(scored)))
                         .withStyle(ChatFormatting.GOLD), true);
@@ -300,7 +301,7 @@ public final class BattleWorld {
             return;
         }
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (!p.isSpectator() && onField(rt, p)) Battles.seen(rt.state, new PlayerId(p.getUUID()));
+            if (!p.isSpectator() && onField(rt, p)) Battles.seen(rt.state, rt.knobs, rt.clock.now(), new PlayerId(p.getUUID()));
         }
         if (bar == null) bar = new ServerBossEvent(UUID.randomUUID(), Component.literal(""), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
         long now = rt.clock.now();
@@ -364,6 +365,8 @@ public final class BattleWorld {
         }
         if (!Battles.of(rt.state).running) return fail(ctx, Battles.NOT_RUNNING.text());
         if (inCombat) return fail(ctx, Text.get("battle.in_combat"));
+        charter.engine.Reason tooNew = charter.season.Roster.refusal(rt.state, rt.knobs, rt.clock.now(), new PlayerId(p.getUUID()));
+        if (tooNew != null) return fail(ctx, Chat.reason(tooNew));
         SeasonBook.Camp camp = Battles.campFor(rt.state, new PlayerId(p.getUUID()));
         if (camp == null) return fail(ctx, Battles.NO_KINGDOM.text());
         ServerLevel level = ctx.getSource().getServer().getLevel(ResourceKey.create(Registries.DIMENSION,
@@ -371,7 +374,7 @@ public final class BattleWorld {
         if (level == null) return fail(ctx, Battles.NO_FIELD.text());
         if (p.isPassenger()) p.stopRiding();
         p.teleportTo(level, camp.x() + 0.5, camp.y(), camp.z() + 0.5, java.util.Set.of(), p.getYRot(), p.getXRot(), false);
-        Battles.seen(rt.state, new PlayerId(p.getUUID()));
+        Battles.seen(rt.state, rt.knobs, rt.clock.now(), new PlayerId(p.getUUID()));
         return ok(ctx, Text.get("battle.joined"));
     }
 

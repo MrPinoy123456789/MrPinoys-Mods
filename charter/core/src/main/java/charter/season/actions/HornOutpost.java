@@ -13,6 +13,7 @@ import charter.season.SeasonBook;
 import charter.season.SeasonEvents;
 import charter.season.SeasonReasons;
 import charter.season.WarWeek;
+import charter.season.Roster;
 import charter.season.Seasons;
 import charter.time.Durations;
 
@@ -53,6 +54,10 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         if (!knobs.seasonEnabled || !book.running) return SeasonReasons.SHUT;
         OrgId side = Seasons.sideOf(state, player);
         if (side == null) return SeasonReasons.NO_SIDE;
+        if (Roster.fighterSide(state, knobs, now, player) == null) {
+            Reason tooNew = Roster.refusal(state, knobs, now, player);
+            return tooNew != null ? tooNew : Roster.BENCHED;
+        }
         SeasonBook.Standing s = book.standingOn(spot).orElse(null);
         SeasonBook.Spot where = book.spot(spot).orElse(null);
         if (s == null || where == null) return SeasonReasons.NO_OUTPOST;
@@ -60,6 +65,8 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         if (WarWeek.frozen(knobs, now)) return SeasonReasons.FROZEN;
         if (s.holder == null) return SeasonReasons.NEUTRAL;
         if (s.holder.equals(side)) return SeasonReasons.YOURS;
+        Reason young = Roster.newKingdomRefusal(state, knobs, now, s.holder);
+        if (young != null) return young;
         if (book.assaultOn(spot).isPresent()) return SeasonReasons.BUSY;
         if (book.assaultAgainst(s.holder).isPresent()) return SeasonReasons.DEFENDER_BUSY;
         if (now < s.hornLockUntil) return SeasonReasons.LOCKED;

@@ -78,9 +78,17 @@ public final class StandPages {
                 .append(Component.literal(text.toString()).withStyle(ChatFormatting.WHITE));
     }
 
+    /** The war roster: whether this member fights for their kingdom yet. */
+    public static String rosterLine(CharterRuntime rt, PlayerId me, long now) {
+        if (rt.state.season.rosterDeny.contains(me)) return Text.get("book.stand.roster_benched");
+        long left = charter.season.Roster.left(rt.state, rt.knobs, now, me);
+        return left == 0 ? Text.get("book.stand.roster_fights") : Text.get("book.stand.roster_wait", "time", charter.season.Roster.shortTime(left));
+    }
+
     private static List<String> status(CharterRuntime rt, PlayerId me, Standing.View v, long now) {
         List<String> out = new ArrayList<>();
         out.add(Text.get("book.situation.member", "org", v.orgName(), "time", Chat.duration(now - v.memberSince())));
+        out.add(rosterLine(rt, me, now));
         rt.state.ranks.shown(rt.state, me).ifPresent(rank -> out.add(Text.get("book.stand.rank", "rank", rank.name())));
         if (!charter.mc.cmd.LeaveRule.mayLeaveAlone(rt, me)) out.add(Text.get("book.stand.kept_in"));
         Optional<Contract> held = Justice.holding(rt.state, rt.knobs, me, now);

@@ -20,6 +20,7 @@ import charter.mc.npc.NpcWorld;
 import charter.season.SeasonBook;
 import charter.season.SeasonEvents;
 import charter.season.SeasonRewards;
+import charter.season.Roster;
 import charter.season.Seasons;
 import charter.season.actions.HornOutpost;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -282,9 +283,21 @@ public final class SeasonWorld {
                     continue;
                 }
                 if (side == null) continue;
-                here.computeIfAbsent(side, k -> new LinkedHashSet<>()).add(id);
+                // The war roster: a member too new to fight counts for nobody. Holders still walk their own plot (to
+                // bring supplies); a too-new attacker is sent back out like a stranger.
+                OrgId fighter = Roster.fighterSide(rt.state, rt.knobs, now, id);
+                if (fighter == null) {
+                    if (s.holder != null && !side.equals(s.holder) && !CharterPerms.bypass(p)) {
+                        pushOut(p, c, r);
+                        Reason why = Roster.refusal(rt.state, rt.knobs, now, id);
+                        p.sendSystemMessage(Component.literal(why == null ? Text.get("season.gate.shut") : Chat.reason(why))
+                                .withStyle(ChatFormatting.RED), true);
+                    }
+                    continue;
+                }
+                here.computeIfAbsent(fighter, k -> new LinkedHashSet<>()).add(id);
                 if (s.stamped && nearFlag(p, s, rt.knobs.outpostRingBlocks)) {
-                    inRing.add(side);
+                    inRing.add(fighter);
                     Long at = HURT.get(p.getUUID());
                     if (at != null && now - at < HURT_PAUSE_MILLIS) hurt = true;
                 }
@@ -606,6 +619,11 @@ public final class SeasonWorld {
     public static void breakFlag(ServerPlayer player, ServerLevel level, BlockPos pos, SeasonBook.Standing s) {
         CharterRuntime rt = rt();
         PlayerId id = new PlayerId(player.getUUID());
+        Reason tooNew = rosterRefusal(rt, id);
+        if (tooNew != null) {
+            say(player, Chat.reason(tooNew));
+            return;
+        }
         OrgId side = Seasons.sideOf(rt.state, id);
         Seasons.CapResult result = Seasons.breakFlag(rt.state, rt.knobs, rt.clock.now(), s, side, id);
         if (!result.events().isEmpty()) rt.engine.recordSystem(result.events());
@@ -628,7 +646,17 @@ public final class SeasonWorld {
     /** Why this player may not break this flag now, or null. Asks the rules only; changes nothing. */
     public static Reason digRefusal(CharterRuntime rt, ServerPlayer player, SeasonBook.Standing s) {
         PlayerId id = new PlayerId(player.getUUID());
+        Reason tooNew = rosterRefusal(rt, id);
+        if (tooNew != null) return tooNew;
         return Seasons.breakRefusal(rt.state, rt.knobs, rt.clock.now(), s, Seasons.sideOf(rt.state, id), id);
+    }
+
+    /** Why the war roster keeps this player off a flag (a member too new to fight, or benched), or null. */
+    private static Reason rosterRefusal(CharterRuntime rt, PlayerId id) {
+        long now = rt.clock.now();
+        if (Seasons.sideOf(rt.state, id) == null || Roster.fighterSide(rt.state, rt.knobs, now, id) != null) return null;
+        Reason why = Roster.refusal(rt.state, rt.knobs, now, id);
+        return why != null ? why : Roster.BENCHED;
     }
 
     /**
