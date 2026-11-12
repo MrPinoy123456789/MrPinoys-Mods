@@ -11,8 +11,17 @@ knobs and en_us keys to the master.
 
 ## Live now
 
-The Charter jar on d212ecae is **`feature/five-gates-charter-pads` b7b88993** (restart 2026-11-11 09:23:41 UTC, 17
-orgs, 1063 claims, only the old stale key warnings). **Build every new Charter branch on b7b88993.**
+**Live since the restart of 2026-11-12 00:04:58 UTC: `feature/grant-orphans-cleanup` 932cdd10.** Build every new Charter
+branch on 932cdd10. Nothing is staged. With it: Currency 9e33f4ef, Foundry 86077004, PD 79431ba4, Fortune 3428a179.
+
+932cdd10 carries, oldest first on top of b7b88993: the staff beef war (warfare, 29fc6a57), the Renown hooks, the bounty
+portal pause (warfare), throne challenges, Lords only leave and expel, personal grants ending with membership, the
+orphan grants command, the retired Primer lecterns and the core chunk following the Nexus (sections below).
+
+After the restart the master ran the clean-ups: `grants orphans clear` revoked 1 (.Jokerboi131039, Aurelia), `keeps
+cores fix` moved 4 cores (land unchanged), and 3 old Primer lecterns were freed.
+
+The older line under it (b7b88993, restart 2026-11-11 09:23:41 UTC):
 
 Its line, oldest first, every piece live:
 
