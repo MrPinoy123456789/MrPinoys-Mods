@@ -265,6 +265,13 @@ def azurius(t):
     )
 
 
+# How far the Fae staff's and the Fairy wands' bolts fly (owner, 2026-11-12: "should travel as far as an arrow"). A full
+# draw arrow leaves at 3 blocks a tick, loses 1% a tick to drag and falls 0.05 a tick; aimed at its best angle (37
+# degrees) from eye height it lands 118.6 blocks off after 68 ticks (fired level, 26 blocks). A bolt flies straight with
+# no drop, so it gets that full reach. Was 36.
+ARROW_RANGE = 120
+
+
 def faeloria(t):
     thorn = [4, 5, 6][t]
     # half again (owner, 2026-11-11: "buff the poison damage, increase the root time"): was 60, 80, 100
@@ -294,13 +301,13 @@ def faeloria(t):
         mechanics=[
             {"name": "Thorn Bolt", "trigger": "on_swing", "cooldown_ticks": 16,
              "actions": [sound("minecraft:block.sweet_berry_bush.pick_berries", 1.0, 1.4),
-                         spare(bolt("thorn", 36, 1.4, "minecraft:composter", model="minecraft:pointed_dripstone",
+                         spare(bolt("thorn", ARROW_RANGE, 1.4, "minecraft:composter", model="minecraft:pointed_dripstone",
                                     model_scale=0.5, colour=leaf))]},
             hit("thorn", [damage(thorn), effect("minecraft:poison", venom, 0, "hit"),
                           shape("burst", 10, 0.5, "hit", colour=leaf)]),
             use("Bramble Burst", burst_cd, [sound("minecraft:entity.evoker.cast_spell", 1.0, 1.3),
                                             shape("spiral", 24, 0.6, particle="minecraft:spore_blossom_air"),
-                                            spare(bolt("bramble", 36, 1.6, "minecraft:spore_blossom_air", radius=0.9,
+                                            spare(bolt("bramble", ARROW_RANGE, 1.6, "minecraft:spore_blossom_air", radius=0.9,
                                                        model="minecraft:spore_blossom", model_scale=0.8, spin=True,
                                                        colour=leaf, bursts=True))],
                 False, charge=20),
@@ -350,14 +357,14 @@ def everdelle(t):
         mechanics=[
             {"name": "Sparkle Bolt", "trigger": "on_swing", "cooldown_ticks": 16, "actions": [sound("minecraft:entity.allay.item_thrown", 1.0, 1.9),
                                                                        sound("minecraft:entity.firework_rocket.twinkle", 0.6, 1.6),
-                                                                       spare(bolt("sparkle", 36, 1.4, "minecraft:end_rod",
+                                                                       spare(bolt("sparkle", ARROW_RANGE, 1.4, "minecraft:end_rod",
                                                                                   model="minecraft:nether_star", model_scale=0.35,
                                                                                   spin=True, colour=pink))]},
             # Fairy Fire (owner, 2026-11-11): 3s of burning and half armour, pink motes circling; a new bolt sets it again
             hit("sparkle", [damage(spark), {"type": "fairy_fire", "ticks": 60, "armour": 0.5, "colour": pink},
                             shape("burst", 12, 0.5, "hit", colour=pink)]),
             use("Mischief", mis_cd, [sound("minecraft:entity.evoker.cast_spell", 0.7, 1.8),
-                                     spare(bolt("mischief", 36, 1.2, "minecraft:witch", model="minecraft:feather",
+                                     spare(bolt("mischief", ARROW_RANGE, 1.2, "minecraft:witch", model="minecraft:feather",
                                                 model_scale=0.6, spin=True, colour="#B48CFF", bursts=True))], False),
             hit("mischief", [spare(damage(blast, "impact", radius=reach)),
                              spare(effect("minecraft:levitation", lift, 0, "impact", reach)),

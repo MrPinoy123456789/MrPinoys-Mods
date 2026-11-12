@@ -690,6 +690,49 @@ public final class WeaponsGameTest {
         helper.succeed();
     }
 
+    /** How far a full draw arrow flies at its best angle from eye height: vanilla's 3 a tick, 1% drag and 0.05 drop a tick. */
+    static double arrowReach() {
+        double best = 0;
+        for (int tenth = 0; tenth < 900; tenth += 5) {
+            double a = Math.toRadians(tenth / 10.0), vx = 3 * Math.cos(a), vy = 3 * Math.sin(a), x = 0, y = 1.62;
+            for (int t = 0; t < 2000 && y > 0; t++) {
+                x += vx;
+                y += vy;
+                vx *= 0.99;
+                vy = vy * 0.99 - 0.05;
+            }
+            best = Math.max(best, x);
+        }
+        return best;
+    }
+
+    /**
+     * The Fae staff's and the Fairy wands' bolts fly as far as a full draw arrow (owner, 2026-11-12): every one of their
+     * bolts reaches at least the arrow's best range, and a live sparkle bolt carries that range (it was 36).
+     */
+    @GameTest(maxTicks = 20)
+    public void staffAndWandBoltsFlyAsFarAsAnArrow(GameTestHelper helper) {
+        double arrow = arrowReach();
+        helper.assertTrue(arrow > 115 && arrow < 120, "a full draw arrow reaches " + arrow);
+        for (String id : java.util.List.of("kingdoms:faeloria_staff_1", "kingdoms:faeloria_staff_2", "kingdoms:faeloria_staff_3",
+                "kingdoms:everdelle_wand_1", "kingdoms:everdelle_wand_2", "kingdoms:everdelle_wand_3")) {
+            var def = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse(id));
+            var ranges = def.mechanics().stream().flatMap(m -> m.actions().stream()).filter(a -> a.type().equals("launch_bolt"))
+                    .map(a -> Double.parseDouble(a.param("range", "0"))).toList();
+            helper.assertTrue(ranges.size() == 2 && ranges.stream().allMatch(r -> r >= arrow && r <= arrow + 2),
+                    id + " bolts reach " + ranges + ", an arrow " + arrow);
+        }
+        var player = holder(helper, "kingdoms:everdelle_wand_1");
+        player.setXRot(-90f);
+        player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+        foundry.mc.Swings.observe(player, helper.getLevel().getServer().getTickCount());
+        helper.assertValueEqual(Bolts.liveFor(player.getUUID()), 1, "the sparkle bolt did not fly");
+        // the live bolt carries the item's range: 120 blocks to go, less what it has flown since (1.4 a tick)
+        double left = Bolts.remainingFor(player.getUUID());
+        helper.assertTrue(left > 115 && left <= 120, "the live bolt has " + left + " blocks to fly, not about 120");
+        helper.succeed();
+    }
+
     @GameTest(maxTicks = 120)
     public void theStaffHoldIsDecidedAtTheStartNotWhenYouLetGo(GameTestHelper helper) {
         var player = holder(helper, "kingdoms:faeloria_staff_1");

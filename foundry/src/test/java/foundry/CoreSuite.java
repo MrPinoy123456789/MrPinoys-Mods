@@ -900,7 +900,7 @@ public final class CoreSuite {
                 "damage amount has a floor");
         check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"launch_bolt\",\"tag\":\"Bad Tag\"}")), "1 to 32 characters"),
                 "bolt tag must be a plain name");
-        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"launch_bolt\",\"tag\":\"a\",\"range\":99}")), "between"),
+        check(hasError(withMechanics(mech("on_use", "", "{\"type\":\"launch_bolt\",\"tag\":\"a\",\"range\":129}")), "between"),
                 "bolt range is capped");
         check(ItemParser.parse("w.json", withMechanics(mech("on_use", "",
                 "{\"type\":\"apply_effect\",\"effect\":\"minecraft:regeneration\",\"duration\":20,\"target\":\"area\",\"radius\":5,"

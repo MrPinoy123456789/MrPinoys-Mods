@@ -194,6 +194,11 @@ public final class Bolts {
         return (int) LIVE.stream().filter(b -> b.owner.equals(owner)).count();
     }
 
+    /** How far this caster's first live bolt has left to fly, or -1 with none (for tests). */
+    public static double remainingFor(java.util.UUID owner) {
+        return LIVE.stream().filter(b -> b.owner.equals(owner)).mapToDouble(b -> b.remaining).findFirst().orElse(-1);
+    }
+
     public static int live() {
         return LIVE.size();
     }

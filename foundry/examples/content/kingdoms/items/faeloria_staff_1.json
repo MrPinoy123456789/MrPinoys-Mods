@@ -41,7 +41,7 @@
         {
           "type": "launch_bolt",
           "tag": "thorn",
-          "range": 36,
+          "range": 120,
           "speed": 1.4,
           "particle": "minecraft:composter",
           "model": "minecraft:pointed_dripstone",
@@ -104,7 +104,7 @@
         {
           "type": "launch_bolt",
           "tag": "bramble",
-          "range": 36,
+          "range": 120,
           "speed": 1.6,
           "particle": "minecraft:spore_blossom_air",
           "radius": 0.9,

@@ -131,7 +131,7 @@ public final class MechanicTypes {
         action("spawn_particles", Param.id("particle"), Param.integer("count", false, 1, 100),
                 Param.decimal("spread", false, 0, 5), Param.decimal("speed", false, 0, 2), Param.target());
         action("send_message", Param.text("message"), Param.target());
-        action("launch_bolt", Param.name("tag"), Param.decimal("range", false, 1, 96), Param.decimal("speed", false, 0.2, 10),
+        action("launch_bolt", Param.name("tag"), Param.decimal("range", false, 1, 128), Param.decimal("speed", false, 0.2, 10),
                 Param.decimal("radius", false, 0.1, 2), Param.optId("particle"), Param.optId("require_permission"),
                 Param.optId("exclude_permission"), Param.bool("returns"), Param.optName("return_tag"), Param.optId("model"),
                 Param.colour("colour"), Param.bool("spin"), Param.decimal("model_scale", false, 0.1, 3), Param.bool("bursts"),
