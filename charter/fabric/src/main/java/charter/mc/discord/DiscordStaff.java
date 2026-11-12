@@ -344,7 +344,8 @@ public final class DiscordStaff {
             case "pardon":
                 return confirm(discord, "charter admin pardon " + uuid, Text.get("discord.staff.pardon_ask", "player", name), who);
             case "pay": {
-                later = rt.state.payment.paymentsOfPlayer(who.value(), 15).thenApply(rows -> payments(who, name, rows));
+                // Currency answers on its own thread; names are read back on the server thread.
+                later = rt.state.payment.paymentsOfPlayer(who.value(), 15).thenApplyAsync(rows -> payments(who, name, rows), server);
                 return DiscordUi.msg().line(Text.get("discord.staff.looking")).build();
             }
             case "bal":
@@ -382,6 +383,13 @@ public final class DiscordStaff {
             long marks = r.get("marks") instanceof Number n ? n.longValue() : 0;
             boolean in = "in".equals(r.get("direction"));
             String other = r.get("other") == null ? "" : String.valueOf(r.get("other"));
+            if (other.startsWith("org:")) {
+                try {
+                    other = rt.describe.org(new OrgId(UUID.fromString(other.substring(4))));
+                } catch (IllegalArgumentException notAnId) {
+                    // left as Currency sent it
+                }
+            }
             m.line(Text.get(in ? "discord.staff.payment_in" : "discord.staff.payment_out", "ago", ago(now - at),
                     "amount", Coin.words(marks), "other", other, "kind", String.valueOf(r.get("kind"))));
         }
