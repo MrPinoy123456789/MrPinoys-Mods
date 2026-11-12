@@ -678,6 +678,17 @@ public final class Knobs {
     public int outpostQuietMinutesBeforeCount = 40;
     /** What blowing the horn stakes, in Sovereigns: back on any cap, to the defenders otherwise. */
     public int outpostHornStakeSovereigns = 10;
+    /**
+     * Warning by who is home (owner, 2026-11-12): a horn blown with fewer than {@link #outpostAssaultHomeDefenders}
+     * defenders online gives {@link #outpostAssaultNoticeAwayMinutes} of notice instead, and the gate opens
+     * {@code outpostAssaultNoticeMinutes} after enough of them come online.
+     */
+    public int outpostAssaultNoticeAwayMinutes = 90;
+    public int outpostAssaultHomeDefenders = 2;
+    /** Horns each kingdom may blow per day, reset at the daily count; one that takes the outpost comes back. 0 is no limit. */
+    public int outpostHornsPerDay = 3;
+    /** Most season points a kingdom may get from war effort in one season. */
+    public int seasonEffortPointsCap = 6;
     /** Chunks outside the plot edge the horn may be blown from. */
     public int outpostHornReachChunks = 2;
     /** Sovereigns an outpost pays its holder's treasury per hour held, accrued by the minute. */
@@ -957,6 +968,9 @@ public final class Knobs {
         if (assaultValorFought < 0 || assaultValorWon < 0 || turnoutMinSeconds < 0 || turnoutRenownEach < 0 || turnoutRenownCap < 0
                 || turnoutRenownWon < 0 || turnoutMemberDays < 0) out.add("turnout amounts cannot be negative.");
         if (warMemberDays < 0) out.add("warMemberDays cannot be negative.");
+        if (outpostAssaultNoticeAwayMinutes < 0 || outpostAssaultHomeDefenders < 0 || outpostHornsPerDay < 0 || seasonEffortPointsCap < 0) {
+            out.add("the away notice, home defenders, horns a day and the effort cap cannot be negative.");
+        }
         if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillHoldSeconds < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
             out.add("hill minutes and blocks must be at least 1, overtime and hold seconds not negative.");
         }

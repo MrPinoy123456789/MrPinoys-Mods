@@ -191,6 +191,11 @@ public final class Notices {
                 for (PlayerId freed : e.prisoners()) tell(e.at(), Set.of(freed), Text.get("notice.freed", "site", describe.core(e.keep())));
             }
             // ---- the outpost season: a held outpost's place is no secret to the two sides fighting over it ----
+            case charter.season.SeasonEvents.AssaultHurried e -> {
+                long minutes = Math.max(0, (e.opensAt() - e.at() + 59_999) / 60_000);
+                tell(e.at(), faction(e.attacker()), Text.get("notice.assault_hurried_attacker", "name", e.name(), "minutes", minutes));
+                tell(e.at(), faction(e.defender()), Text.get("notice.assault_hurried_defender", "name", e.name(), "minutes", minutes));
+            }
             case charter.season.SeasonEvents.OutpostHorned e -> {
                 int[] at = flag(e.spot());
                 alert(e.at(), faction(e.defender()), Text.get("notice.outpost_horned", "name", e.name(), "attacker", describe.org(e.attacker()),

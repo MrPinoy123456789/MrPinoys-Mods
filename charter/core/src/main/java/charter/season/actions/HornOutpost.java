@@ -69,6 +69,7 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         if (young != null) return young;
         if (book.assaultOn(spot).isPresent()) return SeasonReasons.BUSY;
         if (book.assaultAgainst(s.holder).isPresent()) return SeasonReasons.DEFENDER_BUSY;
+        if (hornsLeft(state, knobs, side) == 0) return NO_HORNS;
         if (now < s.hornLockUntil) return SeasonReasons.LOCKED;
         if (finale(knobs, now)) {
             if (now + Durations.minutes(knobs.finaleAssaultNoticeMinutes) >= WarWeek.bellAt(knobs, now)) return SeasonReasons.FINALE_LATE;
@@ -80,6 +81,20 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         long stake = stake(state, knobs, now);
         if (stake > 0 && state.payment.balanceOfPlayer(player.value()) < stake) return SeasonReasons.NO_STAKE;
         return null;
+    }
+
+    public static final Reason NO_HORNS = new Reason("season_no_horns", "No horns left today. They come back at the daily count.");
+
+    /** Horns this kingdom may still blow today; -1 with no limit. */
+    public static int hornsLeft(charter.state.CharterState state, charter.config.Knobs knobs, OrgId side) {
+        if (knobs.outpostHornsPerDay <= 0) return -1;
+        return Math.max(0, knobs.outpostHornsPerDay - state.season.hornsToday.getOrDefault(side, 0));
+    }
+
+    /** Whether a horn now would give the long notice: too few of the defenders are home. */
+    public static boolean away(charter.state.CharterState state, charter.config.Knobs knobs, OrgId defender) {
+        return defender != null && knobs.outpostAssaultNoticeAwayMinutes > 0
+                && state.season.inputs.online(defender) < knobs.outpostAssaultHomeDefenders;
     }
 
     private static long stake(charter.state.CharterState state, charter.config.Knobs knobs, long now) {
@@ -118,7 +133,11 @@ public record HornOutpost(PlayerId player, long spot, ChunkKey at) implements Ac
         a.blower = player;
         a.stakeMarks = stake;
         a.hornAt = ctx.now;
-        a.opensAt = ctx.now + Durations.minutes(noticeMinutes(ctx.knobs, ctx.now));
+        // Warning by who is home: with too few defenders online the notice is long, until enough come home.
+        a.away = away(ctx.state, ctx.knobs, s.holder);
+        int notice = noticeMinutes(ctx.knobs, ctx.now);
+        a.opensAt = ctx.now + Durations.minutes(a.away ? Math.max(notice, ctx.knobs.outpostAssaultNoticeAwayMinutes) : notice);
+        if (ctx.knobs.outpostHornsPerDay > 0) book.hornsToday.merge(a.attacker == null ? Seasons.sideOf(ctx.state, player) : a.attacker, 1, Integer::sum);
         a.closesAt = a.opensAt + Durations.minutes(ctx.knobs.outpostAssaultWindowMinutes);
         a.opened = a.opensAt <= ctx.now;
         book.assaults.add(a);

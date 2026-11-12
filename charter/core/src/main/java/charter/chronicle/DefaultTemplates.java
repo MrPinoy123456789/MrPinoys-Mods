@@ -245,6 +245,10 @@ public final class DefaultTemplates {
                 "{by} let an outpost in {region} slip.", KINGDOM);
         t.put("SeasonEvents.OutpostSnappedBack", "On {when}, {capper} tore the colours of {attacker} off {name}. It snapped back to {holder}.",
                 "{name} snapped back to {holder}!", REALM);
+        t.put("SeasonEvents.AssaultHurried", "On {when}, the defenders of {name} came home. The gate for {attacker} opens sooner.",
+                "{defender} came home to defend {name}.", KINGDOM);
+        t.put("SeasonEvents.EffortPoints", "On {when}, {kingdom} earned {points} season points by war effort.",
+                "{kingdom} earned {points} war effort points.", KINGDOM);
         t.put("SeasonEvents.OutpostTaken", "On {when}, {by} took {name}{from? from %}. The flag is theirs.",
                 "{by} took {name}{from? from %}.", REALM);
         t.put("SeasonEvents.OutpostHorned", "On {when}, a horn sounded at {name}. {attacker} is at the gate of {defender}.",

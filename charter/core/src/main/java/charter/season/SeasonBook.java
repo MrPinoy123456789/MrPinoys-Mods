@@ -116,6 +116,10 @@ public final class SeasonBook {
         public long opensAt;
         public long closesAt;
         public boolean opened;
+        /** Blown with fewer than {@code outpostAssaultHomeDefenders} defenders online: the long notice. */
+        public boolean away;
+        /** When enough defenders came online during a long notice, 0 until then: the gate opens a short notice after. */
+        public long homeAt;
         /** True once the attackers capped the ring at least once: the stake is theirs again. */
         public boolean capped;
         /** Attackers who were inside the plot before the gate opened: they may not cap in this assault. */
@@ -137,6 +141,8 @@ public final class SeasonBook {
     public static final class Entry {
         public long points;
         public long caps;
+        /** Season points from war effort ({@code charter admin season effort}), counted in {@link #points} too. */
+        public int effort;
         /** Wall time the points last rose, for the tie break. */
         public long reachedAt;
     }
@@ -313,6 +319,9 @@ public final class SeasonBook {
 
     /** King of the Hill: one flag, its own clock, apart from the season ({@link charter.season.hill.Hill}). */
     public charter.season.hill.HillBook hill = new charter.season.hill.HillBook();
+
+    /** Horns each kingdom has blown since the last daily count ({@code outpostHornsPerDay}). */
+    public final Map<OrgId, Integer> hornsToday = new LinkedHashMap<>();
 
     /** Staff exceptions to the war roster: allowed fight whatever their days, denied never fight. */
     public final Set<PlayerId> rosterAllow = new LinkedHashSet<>();

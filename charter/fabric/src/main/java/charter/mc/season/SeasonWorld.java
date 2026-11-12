@@ -155,7 +155,24 @@ public final class SeasonWorld {
     /** Installs the ports the rules read: who stands where, and Valor and Renown through Charter Currency's commands. */
     public static void install(MinecraftServer server, CharterRuntime rt) {
         SeasonBook book = rt.state.season;
-        book.inputs = (s, side) -> PRESENT.getOrDefault(s.spot, Map.of()).getOrDefault(side, Set.of());
+        book.inputs = new charter.season.SeasonInputs() {
+            @Override
+            public Set<PlayerId> inPlot(SeasonBook.Standing s, OrgId side) {
+                return PRESENT.getOrDefault(s.spot, Map.of()).getOrDefault(side, Set.of());
+            }
+
+            /** Online members of the kingdom who may fight for it: who counts as home for the horn's warning. */
+            @Override
+            public int online(OrgId kingdom) {
+                int n = 0;
+                long now = rt.clock.now();
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                    PlayerId id = new PlayerId(p.getUUID());
+                    if (kingdom.equals(Seasons.kingdomOf(rt.state, id)) && charter.season.Roster.mayFight(rt.state, rt.knobs, now, id)) n++;
+                }
+                return n;
+            }
+        };
         book.rewards = new SeasonRewards() {
             @Override
             public void valor(PlayerId player, int amount, String why) {
@@ -954,9 +971,13 @@ public final class SeasonWorld {
         String name = book.spot(target.spot).map(p -> p.name).orElse("");
         if (armed == null || now - armed > ARM_MILLIS) {
             ARMED.put(player.getUUID(), now);
-            player.sendSystemMessage(Component.literal(Text.get("season.horn.confirm", "name", name,
-                    "stake", charter.api.Coin.words(HornOutpost.stakeSovereigns(rt.knobs, now) * 64L),
-                    "minutes", HornOutpost.noticeMinutes(rt.knobs, now))).withStyle(ChatFormatting.GOLD));
+            int minutes = HornOutpost.away(rt.state, rt.knobs, target.holder)
+                    ? Math.max(HornOutpost.noticeMinutes(rt.knobs, now), rt.knobs.outpostAssaultNoticeAwayMinutes) : HornOutpost.noticeMinutes(rt.knobs, now);
+            String ask = Text.get("season.horn.confirm", "name", name,
+                    "stake", charter.api.Coin.words(HornOutpost.stakeSovereigns(rt.knobs, now) * 64L), "minutes", minutes);
+            int left = HornOutpost.hornsLeft(rt.state, rt.knobs, Seasons.sideOf(rt.state, id));
+            if (left >= 0) ask += " " + Text.get("season.horn.left", "left", left - 1);
+            player.sendSystemMessage(Component.literal(ask).withStyle(ChatFormatting.GOLD));
             return InteractionResult.FAIL;
         }
         ARMED.remove(player.getUUID());

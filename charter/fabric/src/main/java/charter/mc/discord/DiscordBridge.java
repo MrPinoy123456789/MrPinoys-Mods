@@ -347,8 +347,11 @@ public final class DiscordBridge {
                 "x", x, "z", z);
         long now = rt.clock.now();
         java.util.List<PlayerId> wanted = new java.util.ArrayList<>();
+        // A long notice (too few defenders home) goes to every linked defender, opted in or not and quiet hours or not:
+        // it is the call to come home. A short one keeps each player's own alert choices.
+        boolean away = horn.opensAt() - horn.at() > java.util.concurrent.TimeUnit.MINUTES.toMillis(rt.knobs.outpostAssaultNoticeMinutes) + 60_000;
         for (PlayerId member : charter.mc.raid.RaidWorld.members(rt, horn.defender())) {
-            if (book.alertNow(member, now)) wanted.add(member);
+            if (away || book.alertNow(member, now)) wanted.add(member);
         }
         for (String user : raidRecipients(links, gate, wanted)) rest.directMessage(user, DiscordMessages.text(notice));
     }

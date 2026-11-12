@@ -21,6 +21,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 
+import charter.mc.CharterMod;
+import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -40,6 +42,10 @@ public final class SeasonCommands {
         return Commands.literal("season")
                 .executes(SeasonCommands::status)
                 .then(Commands.literal("status").executes(SeasonCommands::status))
+                .then(Commands.literal("effort")
+                        .then(Commands.argument("kingdom", StringArgumentType.string())
+                                .then(Commands.argument("points", IntegerArgumentType.integer(1, 1000))
+                                        .then(Commands.argument("source", StringArgumentType.word()).executes(SeasonCommands::effort)))))
                 .then(Commands.literal("start").executes(SeasonCommands::start))
                 .then(Commands.literal("end").executes(SeasonCommands::end))
                 .then(Commands.literal("spot")
@@ -138,8 +144,29 @@ public final class SeasonCommands {
                     "holder", holder, "state", state));
         }
         if (book.running) lines.add(Text.get("season.cmd.status", "season", book.number, "day", book.day,
-                "ends", endsIn(book.endsAt, rt.clock.now()), "table", Seasons.table(rt.state)));
+                "ends", endsIn(book.endsAt, rt.clock.now()), "table", Seasons.table(rt.state, rt.knobs)));
         ctx.getSource().sendSuccess(() -> Chat.good(String.join("\n", lines)), false);
+        return 1;
+    }
+
+    /** {@code /charter admin season effort "<kingdom>" <points> <source>}: war effort points, for Charter Currency. */
+    private static int effort(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        String raw = StringArgumentType.getString(ctx, "kingdom");
+        int points = IntegerArgumentType.getInteger(ctx, "points");
+        String source = StringArgumentType.getString(ctx, "source");
+        var kingdom = charter.mc.cmd.Resolve.faction(rt, raw).map(o -> o.id).orElse(null);
+        List<charter.history.HistoryEvent> events = new ArrayList<>();
+        int added = Seasons.addEffort(rt.state, rt.knobs, rt.clock.now(), kingdom, points, source, events);
+        if (!events.isEmpty()) rt.engine.recordSystem(events);
+        CharterMod.LOG.info("Season war effort: {} {} from {} added {}", raw, points, source, added);
+        if (added <= 0) {
+            ctx.getSource().sendFailure(Component.literal(Text.get("admin.season.effort_none", "kingdom", raw)));
+            return 0;
+        }
+        int total = rt.state.season.entry(rt.state.root(kingdom)).effort;
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("admin.season.effort", "kingdom", rt.describe.org(kingdom), "points", added,
+                "effort", total, "cap", rt.knobs.seasonEffortPointsCap)), true);
         return 1;
     }
 
@@ -227,7 +254,7 @@ public final class SeasonCommands {
         if (!book.running) return fail(ctx, Text.get("season.cmd.none"));
         List<String> lines = new ArrayList<>();
         lines.add(Text.get("season.cmd.status", "season", book.number, "day", book.day,
-                "ends", endsIn(book.endsAt, rt.clock.now()), "table", Seasons.table(rt.state)));
+                "ends", endsIn(book.endsAt, rt.clock.now()), "table", Seasons.table(rt.state, rt.knobs)));
         ServerPlayer player = ctx.getSource().getPlayer();
         OrgId side = player == null ? null : Seasons.sideOf(rt.state, new PlayerId(player.getUUID()));
         if (side != null) {
@@ -241,6 +268,8 @@ public final class SeasonCommands {
                 held.add(Text.get("season.cmd.outpost", "name", spot.name, "x", x, "z", z));
             }
             lines.add(held.isEmpty() ? Text.get("season.cmd.yours.none") : Text.get("season.cmd.yours", "list", String.join(", ", held)));
+            int left = charter.season.actions.HornOutpost.hornsLeft(rt.state, rt.knobs, side);
+            if (left >= 0) lines.add(Text.get("season.cmd.horns", "left", left, "per", rt.knobs.outpostHornsPerDay));
         }
         ctx.getSource().sendSuccess(() -> Chat.good(String.join("\n", lines)), false);
         return 1;

@@ -18,6 +18,14 @@ public final class SeasonEvents {
     public record SeasonStarted(long at, int season, long endsAt, int spots, int converted) implements HistoryEvent {
     }
 
+    /** Enough defenders came online during a long notice: the gate now opens at {@code opensAt}. */
+    public record AssaultHurried(long at, long assault, long spot, String name, OrgId attacker, OrgId defender, long opensAt) implements HistoryEvent {
+    }
+
+    /** War effort (Kingdom Orders): season points for a kingdom from {@code source}. */
+    public record EffortPoints(long at, OrgId kingdom, int points, String source) implements HistoryEvent {
+    }
+
     /** The outposts moved: the day's count is done and every one stands neutral somewhere new. */
     public record Reshuffled(long at, int season, int day, int outposts) implements HistoryEvent {
     }

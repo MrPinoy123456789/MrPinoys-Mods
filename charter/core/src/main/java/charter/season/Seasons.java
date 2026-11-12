@@ -469,6 +469,17 @@ public final class Seasons {
             }
         }
         for (SeasonBook.Assault a : List.copyOf(book.assaults)) {
+            if (!a.opened && a.away && a.homeAt == 0 && book.inputs.online(a.defender) >= knobs.outpostAssaultHomeDefenders) {
+                a.homeAt = now;
+                long sooner = now + Durations.minutes(knobs.outpostAssaultNoticeMinutes);
+                if (sooner < a.opensAt) {
+                    long window = a.closesAt - a.opensAt;
+                    a.opensAt = sooner;
+                    a.closesAt = sooner + window;
+                    events.add(new SeasonEvents.AssaultHurried(now, a.id, a.spot, nameOf(book, a.spot), a.attacker, a.defender, a.opensAt));
+                }
+                book.touched();
+            }
             if (!a.opened && now >= a.opensAt) {
                 a.opened = true;
                 events.add(new SeasonEvents.GateOpened(now, a.id, a.spot, nameOf(book, a.spot), a.attacker, a.defender, a.closesAt));
@@ -809,6 +820,7 @@ public final class Seasons {
         }
         if (t.assault != 0) book.assaults.stream().filter(a -> a.id == t.assault).findFirst().ifPresent(a -> {
             a.taken = true;
+            book.hornsToday.computeIfPresent(a.attacker, (k, v) -> v <= 1 ? null : v - 1);
             events.addAll(close(state, knobs, a, now));
         });
         book.touched();
@@ -912,6 +924,7 @@ public final class Seasons {
         SeasonBook book = state.season;
         List<HistoryEvent> events = new ArrayList<>();
         payAll(state);
+        book.hornsToday.clear();
         long at = book.nextCountAt > 0 ? book.nextCountAt : now;
         if (WarWeek.on(knobs) && !WarWeek.scoringCount(knobs, at)) {
             // A count outside the outpost game: nothing was held for hours, so nothing is told. Monday's reshuffles.
@@ -974,13 +987,39 @@ public final class Seasons {
 
     /** The season table in words, best first: "Everdelle 21, Azrak 18". */
     public static String table(CharterState state) {
+        return table(state, null);
+    }
+
+    /** The table, with each kingdom's war effort "(war effort 4 of 6)" when it has any. */
+    public static String table(CharterState state, Knobs knobs) {
         List<OrgId> ranked = ranked(state, new ArrayList<>(state.season.table.keySet()));
         StringBuilder out = new StringBuilder();
         for (OrgId k : ranked) {
             if (out.length() > 0) out.append(", ");
-            out.append(nameOf(state, k)).append(' ').append(state.season.table.get(k).points);
+            SeasonBook.Entry e = state.season.table.get(k);
+            out.append(nameOf(state, k)).append(' ').append(e.points);
+            if (e.effort > 0) out.append(" (war effort ").append(e.effort).append(knobs == null ? "" : " of " + knobs.seasonEffortPointsCap).append(')');
         }
         return out.length() == 0 ? "no points yet" : out.toString();
+    }
+
+    /**
+     * War effort (owner, 2026-11-12): season points for a kingdom, run by Charter Currency when it fills a Kingdom
+     * Order. Returns the points added: 0 with no season running, a kingdom that is not one, or the cap reached.
+     */
+    public static int addEffort(CharterState state, Knobs knobs, long now, OrgId kingdom, int points, String source, List<HistoryEvent> events) {
+        SeasonBook book = state.season;
+        if (!knobs.seasonEnabled || !book.running || kingdom == null || points <= 0) return 0;
+        if (!kingdoms(state).contains(state.root(kingdom))) return 0;
+        SeasonBook.Entry entry = book.entry(state.root(kingdom));
+        int add = Math.min(points, Math.max(0, knobs.seasonEffortPointsCap - entry.effort));
+        if (add <= 0) return 0;
+        entry.effort += add;
+        entry.points += add;
+        entry.reachedAt = now;
+        book.touched();
+        events.add(new SeasonEvents.EffortPoints(now, state.root(kingdom), add, source));
+        return add;
     }
 
     /** Ends the season: the outposts come down and the top three are paid. */
