@@ -52,6 +52,8 @@ public final class DiscordBook {
     public static final String INVITE_MODAL = "cb:invite";
     public static final String HANDBOOK = "https://kof-guide.pages.dev/handbook/";
     static final int PAGE = 15;
+    /** Rows the inbox gives invites and leave requests; the fifth is Answer requests and Back. */
+    static final int INBOX_ROWS = 4;
 
     private final CharterState state;
     private final ActionEngine engine;
@@ -134,29 +136,34 @@ public final class DiscordBook {
         JoinDesk desk = new JoinDesk(state, engine, describe);
         int requests = desk.answerable(me).size();
         boolean waiting = !mine.isEmpty() || requests > 0;
-        for (Invite inv : mine.subList(0, Math.min(4, mine.size()))) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        List<charter.org.LeaveRequest> leaving = kingdom.isPresent() && isLord(me, kingdom.get())
+                ? state.leaveRequests().stream().filter(r -> r.kingdom().equals(kingdom.get())).toList() : List.of();
+        // Five rows at most: the last holds Answer requests and Back, so invites and leave requests share four.
+        int leaveRows = Math.min(2, leaving.size());
+        int inviteRows = Math.min(INBOX_ROWS - leaveRows, mine.size());
+        for (Invite inv : mine.subList(0, inviteRows)) {
             m.line(Text.get("discord.book.inbox.invite", "kingdom", describe.org(inv.org())));
             m.row().button(DiscordUi.SUCCESS, Text.get("discord.book.inbox.accept", "kingdom", describe.org(inv.org())),
                     "cb:acc:" + inv.org().value());
             m.button(DiscordUi.SECONDARY, Text.get("discord.book.inbox.decline"), "cb:dec:" + inv.org().value());
         }
-        Optional<OrgId> kingdom = kingdomOf(me);
-        if (kingdom.isPresent() && isLord(me, kingdom.get())) {
-            List<charter.org.LeaveRequest> leaving = state.leaveRequests().stream().filter(r -> r.kingdom().equals(kingdom.get())).toList();
-            for (charter.org.LeaveRequest r : leaving.subList(0, Math.min(2, leaving.size()))) {
+        if (mine.size() > inviteRows) m.line(Text.get("discord.requests.more", "count", mine.size() - inviteRows));
+        if (!leaving.isEmpty()) {
+            for (charter.org.LeaveRequest r : leaving.subList(0, leaveRows)) {
                 String name = describe.player(r.player());
                 m.line(Text.get("book.leave.answer_body", "player", name));
                 m.row().button(DiscordUi.DANGER, Text.get("book.leave.release", "player", name), "cb:lrel:" + r.player().value());
                 m.button(DiscordUi.SECONDARY, Text.get("book.leave.keep", "player", name), "cb:lkeep:" + r.player().value());
             }
-            if (leaving.size() > 2) m.line(Text.get("discord.requests.more", "count", leaving.size() - 2));
-            if (!leaving.isEmpty()) waiting = true;
+            if (leaving.size() > leaveRows) m.line(Text.get("discord.requests.more", "count", leaving.size() - leaveRows));
+            waiting = true;
         }
-        if (requests > 0) {
-            m.line(Text.get("discord.book.inbox.requests", "count", requests));
-            m.row().button(DiscordUi.PRIMARY, Text.get("discord.book.inbox.answer"), DiscordMessages.LIST);
-        }
+        if (requests > 0) m.line(Text.get("discord.book.inbox.requests", "count", requests));
         if (!waiting) m.line(Text.get("discord.book.inbox.empty"));
+        m.row();
+        if (requests > 0) m.button(DiscordUi.PRIMARY, Text.get("discord.book.inbox.answer"), DiscordMessages.LIST);
+        m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:me");
         return m.build();
     }
 
@@ -234,6 +241,7 @@ public final class DiscordBook {
         if (holds(me, org.get(), Power.MANAGE_MEMBERS)) m.button(DiscordUi.SUCCESS, Text.get("discord.book.members.invite"), "cb:m:invite");
         if (p > 0) m.button(DiscordUi.SECONDARY, Text.get("discord.book.prev"), "cb:mem:" + (p - 1));
         if (p < pages - 1) m.button(DiscordUi.SECONDARY, Text.get("discord.book.next"), "cb:mem:" + (p + 1));
+        m.row().button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:me");
         return m.build();
     }
 

@@ -55,6 +55,7 @@ final class DiscordTest {
         rolesFollowCharter();
         rolesByCharterId();
         theBookOnDiscord();
+        inboxAndMembersGoBack();
         onlyStaffGetStaffPages();
         linksSurviveARestart();
         aLordSeesAndAnswersRequests();
@@ -319,6 +320,45 @@ final class DiscordTest {
         check("ids: the book comes back after a restart, adopted", back.adopted() && back.roleIds().equals(book.roleIds())
                 && back.plan(renamedRank, names).rename().size() == book.plan(renamedRank, names).rename().size());
         check("ids: new roles stop well short of Discord's 250", charter.mc.discord.RoleBook.ROLE_CAP <= 200);
+    }
+
+    /** Every custom id on a message's buttons, row by row. */
+    private static List<List<String>> ids(JsonObject message) {
+        List<List<String>> rows = new ArrayList<>();
+        for (JsonElement row : message.getAsJsonArray("components")) {
+            List<String> ids = new ArrayList<>();
+            for (JsonElement c : row.getAsJsonObject().getAsJsonArray("components")) {
+                JsonObject o = c.getAsJsonObject();
+                if (o.has("custom_id")) ids.add(o.get("custom_id").getAsString());
+            }
+            rows.add(ids);
+        }
+        return rows;
+    }
+
+    private static boolean backToCard(JsonObject message) {
+        return ids(message).stream().anyMatch(r -> r.contains("cb:me"));
+    }
+
+    static void inboxAndMembersGoBack() {
+        World w = new World();
+        charter.mc.discord.DiscordBook book = new charter.mc.discord.DiscordBook(w.state, w.engine, w.describe, k -> null, p -> false);
+        check("back: an empty inbox goes back to the card", backToCard(book.inbox(w.dave, null)));
+        check("back: the members page goes back to the card", backToCard(book.members(w.lord, 0, null)));
+
+        // A full inbox: five kingdoms invite Dave. Four rows of invites and the Back row, never a sixth.
+        for (int i = 0; i < 5; i++) {
+            PlayerId founder = player("founder" + i);
+            w.state.touch(founder, "Founder" + i, w.clock.now());
+            World.must(w.engine.run(new Actor.Player(founder), new Found(founder, "Hold" + i, Preset.LORDSHIP)));
+            OrgId hold = w.state.orgNamed("Hold" + i).orElseThrow().id;
+            World.must(w.engine.run(new Actor.Player(founder), new InviteMember(hold, w.dave)));
+        }
+        JsonObject full = book.inbox(w.dave, null);
+        List<List<String>> rows = ids(full);
+        check("back: a full inbox stays within Discord's five rows", rows.size() <= 5);
+        check("back: and still ends with Back", rows.get(rows.size() - 1).contains("cb:me"));
+        check("back: the hidden invite is counted", full.get("content").getAsString().contains(Text.get("discord.requests.more", "count", 1)));
     }
 
     static void oneLinkEachWay() {
