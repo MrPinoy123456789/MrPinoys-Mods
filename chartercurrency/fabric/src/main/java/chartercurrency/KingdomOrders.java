@@ -55,6 +55,8 @@ final class KingdomOrders {
     private static final int DISPLAY_TICKS = 100;
     private static final int PRESENCE_TICKS = 6000;
     private static final long OUTPOSTS_READ_MS = 60_000L;
+    /** How often each board's frame is looked at again: a slow timer, four block reads a board. */
+    private static final int FRAME_TICKS = 600;
 
     final Orders orders;
     final OrderBoards boards;
@@ -67,6 +69,8 @@ final class KingdomOrders {
     private record Outpost(String name, String holder, int crates, double hoursLeft) {}
     private volatile List<Outpost> outposts = List.of();
     private volatile long outpostsReadAt;
+    /** Per board key: whether it sits in a frame, from the last frame check. */
+    private final Map<String, Boolean> framed = new java.util.concurrent.ConcurrentHashMap<>();
 
     KingdomOrders(Services services, Path configDir, Orders orders, OrderBoards boards, OrdersConfigFile.Timing timing) {
         this.s = services;
@@ -157,9 +161,28 @@ final class KingdomOrders {
             }
             if (!level.hasChunkAt(pos)) continue;
             if (boards.kingdomAt(level, pos, level.getBlockState(pos)) == null) continue;
+            Boolean inFrame = framed.get(e.getKey());
+            if (inFrame == null || server.getTickCount() % FRAME_TICKS == 0) {
+                inFrame = framed(level, pos);
+                framed.put(e.getKey(), inFrame);
+            }
             Optional<Orders.Board> board = board(e.getValue().kingdom);
-            displays.show(level, e.getKey(), pos, text(e.getValue().kingdom, board.orElse(null)));
+            displays.show(level, e.getKey(), pos, text(e.getValue().kingdom, board.orElse(null), inFrame), inFrame);
         }
+    }
+
+    /**
+     * A board in a frame: a solid full block on both sides of it along one axis, east and west or north and
+     * south (a 3-wide wall). A framed board shows more: when the week resets, each order's Valor, and the week's
+     * top helpers. Bedrock sees the same lines (Geyser draws the text as a name tag).
+     */
+    static boolean framed(Level level, BlockPos pos) {
+        return solid(level, pos.east()) && solid(level, pos.west())
+                || solid(level, pos.north()) && solid(level, pos.south());
+    }
+
+    private static boolean solid(Level level, BlockPos at) {
+        return level.getBlockState(at).isCollisionShapeFullBlock(level, at);
     }
 
     private static ServerLevel levelOf(MinecraftServer server, String dimension) {
@@ -176,9 +199,18 @@ final class KingdomOrders {
         return orders.peek(kingdom);
     }
 
-    /** The lines over a board. Short, a line an order, filled ones green (player-text rules). */
+    /** The lines over a plain board. */
     Component text(String kingdom, Orders.Board board) {
+        return text(kingdom, board, false);
+    }
+
+    /**
+     * The lines over a board. Short, a line an order, filled ones green (player-text rules). A framed board adds
+     * the time to the reset, each order's Valor a share, and the week's top helpers.
+     */
+    Component text(String kingdom, Orders.Board board, boolean inFrame) {
         MutableComponent out = Component.literal(name(kingdom) + " Orders").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+        if (inFrame) out.append(Component.literal("\nResets in " + untilReset()).withStyle(ChatFormatting.GRAY));
         if (board == null) {
             out.append(Component.literal("\nNo orders this week").withStyle(ChatFormatting.GRAY));
             return out;
@@ -186,14 +218,60 @@ final class KingdomOrders {
         for (Orders.Order o : board.orders) {
             String line = "\n" + o.label + "  " + o.have + "/" + o.need;
             out.append(Component.literal(line).withStyle(o.filled ? ChatFormatting.GREEN : ChatFormatting.WHITE));
+            if (inFrame && o.share > 0) {
+                out.append(Component.literal("  " + o.share + " Valor").withStyle(ChatFormatting.AQUA));
+            }
             if (Orders.OUTPOST_SUPPLY.equals(o.kind) && !o.filled) {
                 String hungry = hungriest(kingdom);
                 if (hungry != null) out.append(Component.literal("\n" + hungry).withStyle(ChatFormatting.YELLOW));
             }
         }
-        out.append(Component.literal(board.done ? "\nAll filled. Back Monday" : "\nRight-click with goods")
+        if (inFrame) {
+            String top = topHelpers(board, 3);
+            if (!top.isEmpty()) out.append(Component.literal("\nTop: " + top).withStyle(ChatFormatting.YELLOW));
+        }
+        out.append(Component.literal(board.done ? "\nAll filled. Back " + dayName() : "\nRight-click with goods")
                 .withStyle(ChatFormatting.GRAY));
         return out;
+    }
+
+    /** {@code 3d 4h}, {@code 5h}, or {@code under an hour} until the next reset. */
+    String untilReset() {
+        OrdersConfigFile.Timing tm = timing;
+        long week = Orders.weekOf(Instant.now(), tm.resetZone(), tm.resetDay());
+        long next = java.time.LocalDate.ofEpochDay(week + 7).atStartOfDay(tm.resetZone()).toInstant().toEpochMilli();
+        long hours = Math.max(0, (next - System.currentTimeMillis()) / 3_600_000L);
+        if (hours == 0) return "under an hour";
+        return hours >= 24 ? hours / 24 + "d " + hours % 24 + "h" : hours + "h";
+    }
+
+    private String dayName() {
+        String d = timing.resetDay().name();
+        return d.charAt(0) + d.substring(1).toLowerCase(Locale.ROOT);
+    }
+
+    /** The week's biggest helpers on this board by Valor earned from it, names joined by commas. */
+    String topHelpers(Orders.Board board, int count) {
+        Map<String, Long> earned = new java.util.HashMap<>();
+        for (Orders.Order o : board.orders) {
+            for (Map.Entry<String, Long> e : o.settled.entrySet()) earned.merge(e.getKey(), e.getValue(), Long::sum);
+        }
+        List<String> names = new ArrayList<>();
+        earned.entrySet().stream().filter(e -> e.getValue() > 0)
+                .sorted((a, b) -> Long.compare(b.getValue(), a.getValue())).limit(count)
+                .forEach(e -> {
+                    try {
+                        names.add(s.names.nameOf(UUID.fromString(e.getKey())));
+                    } catch (IllegalArgumentException notUuid) {
+                        names.add(e.getKey());
+                    }
+                });
+        return String.join(", ", names);
+    }
+
+    /** For tests: the frame state a board's text was last drawn with. */
+    Boolean framedFor(String key) {
+        return framed.get(key);
     }
 
     // ---- handing in ---------------------------------------------------------------------------

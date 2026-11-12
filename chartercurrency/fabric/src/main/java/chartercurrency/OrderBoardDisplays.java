@@ -37,6 +37,11 @@ final class OrderBoardDisplays {
     private final Map<String, Component> last = new HashMap<>();
 
     void show(ServerLevel level, String key, BlockPos pos, Component text) {
+        show(level, key, pos, text, false);
+    }
+
+    /** As above; a framed board gets a wider panel on Java so its longer lines do not wrap. */
+    void show(ServerLevel level, String key, BlockPos pos, Component text, boolean wide) {
         Display.TextDisplay display = shown.get(key);
         if (display != null && display.isRemoved()) {
             shown.remove(key);
@@ -52,11 +57,11 @@ final class OrderBoardDisplays {
             if (display == null) {
                 display = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
                 if (display == null) return;
-                load(level, display, text, x, y, z);
+                load(level, display, text, x, y, z, wide);
                 level.addFreshEntity(display);
             }
         }
-        load(level, display, text, x, y, z);
+        load(level, display, text, x, y, z, wide);
         shown.put(key, display);
         last.put(key, text);
     }
@@ -94,7 +99,8 @@ final class OrderBoardDisplays {
         return found.isEmpty() ? null : found.getFirst();
     }
 
-    private static void load(ServerLevel level, Display.TextDisplay display, Component text, double x, double y, double z) {
+    private static void load(ServerLevel level, Display.TextDisplay display, Component text, double x, double y, double z,
+                             boolean wide) {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", "minecraft:text_display");
         tag.put("text", encode(level, text));
@@ -104,7 +110,7 @@ final class OrderBoardDisplays {
         tag.putBoolean("shadow", true);
         tag.putBoolean("default_background", true);
         tag.putString("alignment", "center");
-        tag.putInt("line_width", 220);
+        tag.putInt("line_width", wide ? 320 : 220);
         tag.putByte("text_opacity", (byte) 255);
         ListTag tags = new ListTag();
         tags.add(StringTag.valueOf(TAG));

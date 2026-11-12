@@ -224,4 +224,37 @@ public final class OrdersGameTest {
         }
         helper.succeed();
     }
+
+    @GameTest(maxTicks = 100)
+    public void aFramedBoardShowsMoreLines(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000a5";
+        ServerPlayer amy = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "Frame Hold", Set.of(amy.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("crop")), List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM,
+                "minecraft:wheat", null, 16, 20, 0, "Wheat", 1)));
+        BlockPos at = board(helper, s, kingdom);
+        try {
+            helper.assertTrue(!KingdomOrders.framed(helper.getLevel(), at), "A lone board counted as framed");
+            helper.getLevel().setBlockAndUpdate(at.north(), Blocks.STONE_BRICKS.defaultBlockState());
+            helper.assertTrue(!KingdomOrders.framed(helper.getLevel(), at), "One side is not a frame");
+            helper.getLevel().setBlockAndUpdate(at.south(), Blocks.OAK_PLANKS.defaultBlockState());
+            helper.assertTrue(KingdomOrders.framed(helper.getLevel(), at), "A 3-wide wall is not a frame");
+
+            amy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 16));
+            click(helper, amy, at);
+            Orders.Board b = s.orders.orders.peek(kingdom).orElseThrow();
+            String plain = s.orders.text(kingdom, b, false).getString();
+            String framed = s.orders.text(kingdom, b, true).getString();
+            helper.assertTrue(!plain.contains("Resets in") && !plain.contains("Top:"), "The plain board shows framed lines");
+            helper.assertTrue(framed.contains("Resets in") && framed.contains("20 Valor") && framed.contains("Top: "),
+                    "The framed board lacks its extra lines: " + framed);
+            helper.assertTrue(framed.split("\n").length == plain.split("\n").length + 2,
+                    "The framed board should add the reset and top lines");
+        } finally {
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
+            reset(s);
+        }
+        helper.succeed();
+    }
 }
