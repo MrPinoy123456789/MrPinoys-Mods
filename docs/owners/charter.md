@@ -92,6 +92,9 @@ population to justify them yet. Current mercenaries will stay mercenaries until 
 - Existing mercenaries are untouched (race, tag, Guild, book pages). Staff move one into a kingdom with
   `/charter admin faction add "<kingdom>" <player>`, which takes a player with no kingdom straight in (their race
   becomes the kingdom's unless it is mixed).
+**Staged by the master** (2026-11-12): `feature/discord-role-sync` 42fd40f8 (sha256 bdf70f7a...), the Discord fork's role
+sync on top of the guests fix 65511872 and the Discord join gate 810ffa1c. Build new Charter work on 42fd40f8.
+
 - **Kingdomless races as guests** (`feature/kingdomless-guests`, off staged 77d329c8; owner "Let them be guests"):
   while closed a newcomer may still pick a kingdomless race (raceOnly: Shel'dorian, Goblins), because those can be
   had no other way. The pick carries the `notMercenary` mark: the race, no Guild, raids, fugitive or clock; they wait
