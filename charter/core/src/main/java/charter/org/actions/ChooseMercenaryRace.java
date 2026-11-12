@@ -32,6 +32,11 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
         return Optional.empty();
     }
 
+    /** A race with no kingdom (the Shel'dorian, the Goblins): the only races to pick while mercenaries are closed. */
+    public static boolean kingdomless(ActionContext ctx, OrgId id) {
+        return ctx.state.org(id).map(o -> o.raceOnly && o.exists()).orElse(false);
+    }
+
     /** True when a mercenary may take the race of this organization. */
     public static boolean choosable(ActionContext ctx, OrgId id) {
         Organization org = ctx.state.org(id).orElse(null);
@@ -42,7 +47,8 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
     public Outcome check(ActionContext ctx) {
         if (!ctx.admin() && !player.equals(ctx.player())) return Outcome.refuse(OrgReasons.NOT_YOU);
         if (ctx.state.membership(player).isPresent()) return Outcome.refuse(OrgReasons.MERC_IN_ORG);
-        if (!ctx.knobs.mercenaryChoiceEnabled && !ctx.admin()) return Outcome.refuse(OrgReasons.MERC_CLOSED);
+        // Closed (owner, 2026-11-12): only a kingdomless race may still be picked, and it makes a guest, not a mercenary.
+        if (!ctx.knobs.mercenaryChoiceEnabled && !ctx.admin() && !kingdomless(ctx, kingdom)) return Outcome.refuse(OrgReasons.MERC_CLOSED);
         // A player who already has a race becomes a mercenary of that race, whatever it is.
         if (ctx.state.raceOf(player).map(kingdom::equals).orElse(false)) return Outcome.OK;
         if (!choosable(ctx, kingdom)) return Outcome.refuse(OrgReasons.MERC_NOT_A_RACE);
@@ -55,7 +61,8 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
         var record = ctx.state.player(player);
         record.race = kingdom;
         record.noRace = false;
-        record.notMercenary = false;
+        // While mercenaries are closed a player's own pick makes a guest waiting for a kingdom; staff still make mercenaries.
+        record.notMercenary = !ctx.knobs.mercenaryChoiceEnabled && !ctx.admin();
         // A player who signs on as a mercenary is no longer waiting on a kingdom.
         ctx.state.removeJoinRequestsOf(player);
         return List.of();

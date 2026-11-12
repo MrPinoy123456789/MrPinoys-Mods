@@ -128,9 +128,12 @@ public final class NewcomerPages {
             buttons.add(go(player, Text.get("book.newcomer.invites", "n", invites.size()), p -> NeedsPages.page(p, null)).icon(BookIcons.NEEDS));
         }
         buttons.add(go(player, Text.get("book.button.join"), p -> join(p, null)).icon(BookIcons.FACTION));
-        // With mercenaries closed only those who are one already see the page (owner, 2026-11-12).
+        // With mercenaries closed only those who are one already see the page; the rest may still pick a kingdomless
+        // race, as guests (owner, 2026-11-12).
         if (rt.knobs.mercenaryChoiceEnabled || charter.guild.Guild.mercenary(rt.state, me(player))) {
             buttons.add(go(player, Text.get("book.button.merc"), p -> mercenary(p, null)).icon(BookIcons.WAR));
+        } else if (rt.state.raceOf(me(player)).isEmpty() && !kingdomlessRaces(rt).isEmpty()) {
+            buttons.add(go(player, Text.get("book.button.guest_race"), p -> mercenary(p, null)).icon(BookIcons.WAR));
         }
         // While the operators set the kingdoms, there is no founding to walk a newcomer through.
         if (rt.knobs.playerFounding) buttons.add(go(player, Text.get("book.button.found"), p -> found(p, null)).icon(BookIcons.KEEP));
@@ -157,10 +160,24 @@ public final class NewcomerPages {
 
     // ---- Mercenary ----
 
+    /** The races with no kingdom, A to Z: what a newcomer may still pick while mercenaries are closed. */
+    static List<Organization> kingdomlessRaces(CharterRuntime rt) {
+        return rt.state.orgs().stream().filter(o -> o.raceOnly && o.exists()).sorted(Comparator.comparing(Organization::raceLabel)).toList();
+    }
+
+    /** True when this page is the guests' one: mercenaries closed and this player is not one already. */
+    static boolean guestsOnly(CharterRuntime rt, ServerPlayer player) {
+        return !rt.knobs.mercenaryChoiceEnabled && !charter.guild.Guild.mercenary(rt.state, me(player));
+    }
+
     /** Take the race of an ordinary kingdom without joining it. Kingdoms the operators keep for themselves are not listed. */
     public static void mercenary(ServerPlayer player, String notice) {
         if (!alone(player)) return;
         CharterRuntime rt = rt();
+        if (guestsOnly(rt, player)) {
+            guestRace(player, notice);
+            return;
+        }
         Optional<OrgId> current = rt.state.raceOf(me(player));
         List<net.minecraft.network.chat.Component> body = new ArrayList<>();
         body.add(BookDialogs.text(Text.get("book.merc.intro")));
@@ -180,6 +197,29 @@ public final class NewcomerPages {
                 BookDialogs.back(player, p -> home(p, null))));
     }
 
+    /** Mercenaries closed: a kingdomless race to pick, as a guest who waits for a kingdom. */
+    static void guestRace(ServerPlayer player, String notice) {
+        CharterRuntime rt = rt();
+        List<net.minecraft.network.chat.Component> body = new ArrayList<>();
+        Optional<OrgId> current = rt.state.raceOf(me(player));
+        if (current.isPresent()) {
+            body.add(BookDialogs.text(Text.get("book.merc.status", "race", rt.state.raceLabel(current.get()))));
+        } else {
+            body.add(BookDialogs.text(Text.get("book.guest.intro")));
+            body.add(BookDialogs.text(Text.get("book.merc.rules")));
+        }
+        List<BookButton> buttons = new ArrayList<>();
+        if (current.isEmpty()) {
+            for (Organization org : kingdomlessRaces(rt)) {
+                OrgId id = org.id;
+                buttons.add(go(player, BookDialogs.clip(org.raceLabel(), BookScreen.MAX_LABEL), p -> mercConfirm(p, id)).icon(BookIcons.WAR));
+            }
+            if (buttons.isEmpty()) body.add(BookDialogs.text(Text.get("book.merc.none")));
+        }
+        BookDialogs.show(player, BookDialogs.list(Text.get("book.guest.title"), lines(notice, body), buttons,
+                BookDialogs.back(player, p -> home(p, null))));
+    }
+
     /** The race is for good, so it asks once, with the race as the verb. */
     public static void mercConfirm(ServerPlayer player, OrgId id) {
         if (!alone(player)) return;
@@ -189,11 +229,12 @@ public final class NewcomerPages {
             return;
         }
         String race = org.get().raceLabel();
+        boolean guest = guestsOnly(rt(), player);
         BookButton yes = go(player, Text.get("book.merc.verb", "race", BookDialogs.clip(race, 14)), p -> BookRouter.run(p,
                 new ChooseMercenaryRace(me(p), id),
-                line -> mercenary(p, BookResult.of(line, Text.get("book.merc.done", "race", race))))).icon(BookIcons.YES);
-        BookDialogs.show(player, BookDialogs.confirm(Text.get("book.merc.title"),
-                List.of(BookDialogs.text(Text.get("book.merc.confirm", "race", race))), yes,
+                line -> mercenary(p, BookResult.of(line, Text.get(guest ? "book.guest.done" : "book.merc.done", "race", race))))).icon(BookIcons.YES);
+        BookDialogs.show(player, BookDialogs.confirm(Text.get(guest ? "book.guest.title" : "book.merc.title"),
+                List.of(BookDialogs.text(Text.get(guest ? "book.guest.confirm" : "book.merc.confirm", "race", race))), yes,
                 BookDialogs.back(player, p -> mercenary(p, null))));
     }
 

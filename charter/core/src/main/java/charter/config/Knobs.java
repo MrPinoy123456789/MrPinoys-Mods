@@ -97,7 +97,8 @@ public final class Knobs {
      * Whether a player with no kingdom may choose to become a mercenary (owner, 2026-11-12: "temporarily (add a toggle)
      * remove the option to become a mercenary as we don't have the server population to justify them yet"). On is the
      * old way. Off: no new mercenaries, by choice or by leaving a kingdom; those who are mercenaries already stay so
-     * until staff move them into a kingdom. Staff can still make one.
+     * until staff move them into a kingdom. Staff can still make one. A kingdomless race (the Shel'dorian, the Goblins)
+     * can still be picked, as a guest waiting for a kingdom, not a mercenary (owner, "Let them be guests").
      */
     public boolean mercenaryChoiceEnabled = true;
     /**

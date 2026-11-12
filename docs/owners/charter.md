@@ -92,7 +92,13 @@ population to justify them yet. Current mercenaries will stay mercenaries until 
 - Existing mercenaries are untouched (race, tag, Guild, book pages). Staff move one into a kingdom with
   `/charter admin faction add "<kingdom>" <player>`, which takes a player with no kingdom straight in (their race
   becomes the kingdom's unless it is mixed).
-- Tests: `MercenaryToggleTest` (core, 14 checks), `MercenaryToggleGameTest`.
+- **Kingdomless races as guests** (`feature/kingdomless-guests`, off staged 77d329c8; owner "Let them be guests"):
+  while closed a newcomer may still pick a kingdomless race (raceOnly: Shel'dorian, Goblins), because those can be
+  had no other way. The pick carries the `notMercenary` mark: the race, no Guild, raids, fugitive or clock; they wait
+  for a kingdom. The book button reads "Pick a kingdomless race" and lists only those races; an ordinary kingdom's
+  race is refused with "Mercenaries are closed for now. Join a kingdom, or pick a kingdomless race." Staff still make
+  real mercenaries of any race.
+- Tests: `MercenaryToggleTest` (core, 20 checks), `MercenaryToggleGameTest`.
 
 ### Primer lecterns retired, and the core chunk follows the Nexus (`feature/grant-orphans-cleanup`, after the orphans)
 

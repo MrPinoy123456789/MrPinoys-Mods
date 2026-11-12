@@ -47,6 +47,20 @@ public final class MercenaryToggleGameTest {
                 NewcomerPages.home(old, null);
                 helper.assertTrue(shown(old), "A mercenary from before lost the Mercenary page");
 
+                // Owner, "Let them be guests": a kingdomless race can still be picked while closed, and makes a guest.
+                String raceName = "Gstblin" + Long.toString(System.nanoTime() & 0xFFFFL, 36);
+                kit.server.getCommands().performPrefixedCommand(src, "charter admin faction createrace \"" + raceName + "\"");
+                OrgId kingdomless = rt.state.orgNamed(raceName).map(o -> o.id).orElse(null);
+                helper.assertTrue(kingdomless != null, "createrace made no kingdomless race");
+                ServerPlayer guest = kit.outsider();
+                NewcomerPages.home(guest, null);
+                helper.assertTrue(CharterCommands.tokens().newest(guest.getUUID(), Text.get("book.button.guest_race")).isPresent(),
+                        "A newcomer was not offered a kingdomless race while closed");
+                PlayerId g = new PlayerId(guest.getUUID());
+                helper.assertTrue(rt.engine.run(new Actor.Player(g), new ChooseMercenaryRace(g, kingdomless)).done(), "The kingdomless race was refused");
+                helper.assertTrue(rt.state.raceOf(g).map(kingdomless::equals).orElse(false) && !charter.guild.Guild.mercenary(rt.state, g),
+                        "The guest is a mercenary, or has no race");
+
                 kit.server.getCommands().performPrefixedCommand(src, "charter admin mercenaries on");
                 helper.assertTrue(rt.knobs.mercenaryChoiceEnabled, "/charter admin mercenaries on did not open it");
                 ServerPlayer later = kit.outsider();
