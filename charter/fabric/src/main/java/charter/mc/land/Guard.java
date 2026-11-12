@@ -165,6 +165,11 @@ public final class Guard {
             charter.mc.season.SeasonWorld.breakFlag(sp, serverLevel, pos, flag);
             return false;
         }
+        // So does the King of the Hill's flag: breaking it raises the breaker's kingdom's flag, or is refused.
+        if (charter.mc.season.HillWorld.isFlag(level, pos) && level instanceof net.minecraft.server.level.ServerLevel hillLevel) {
+            charter.mc.season.HillWorld.breakFlag(sp, hillLevel);
+            return false;
+        }
         Fixtures.Fixture fixture = Protection.fixtureAt(level, pos);
         if (fixture != null) return Placement.allowBreak(sp, level, pos, fixture);
         // A keep's lectern never breaks as a plain block: the Lord's mining lifts it as a bound item.

@@ -64,6 +64,7 @@
       "charter.gametest.RenownHookGameTest",
       "charter.gametest.ThroneGameTest",
       "charter.gametest.RosterGameTest",
+      "charter.gametest.HillGameTest",
       "charter.gametest.LeaveRuleGameTest",
       "charter.gametest.GrantOrphansGameTest",
       "charter.gametest.MercenaryToggleGameTest",

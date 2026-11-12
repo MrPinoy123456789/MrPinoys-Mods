@@ -637,6 +637,18 @@ public final class Knobs {
     public boolean seasonEnabled = false;
     /** Outposts standing at once, drawn from the operators' spots each day. */
     public int seasonOutposts = 5;
+
+    // ---- King of the Hill (charter.season.hill.Hill; owner, 2026-11-14 event) ----
+    /** Minutes a hill runs to the bell, when staff give none. */
+    public int hillMinutes = 30;
+    /** Most minutes of overtime after the bell; at the end most time wins. */
+    public int hillOvertimeMinutes = 15;
+    /** Seconds a broken hill flag hangs grey before it stands in the breakers' colour. */
+    public int hillHoldSeconds = 60;
+    /** Blocks from the flag a raiser must stand for the grey hold to count. */
+    public int hillNearBlocks = 12;
+    /** Blocks from the flag within which players see the hill's bar. */
+    public int hillAreaBlocks = 96;
     /** Chunks from an outpost's flag chunk to its plot edge: 1 makes a 3 by 3 plot. */
     public int seasonPlotRadius = 1;
     /** Days a season runs; it ends at the daily count on or after this. */
@@ -945,6 +957,9 @@ public final class Knobs {
         if (assaultValorFought < 0 || assaultValorWon < 0 || turnoutMinSeconds < 0 || turnoutRenownEach < 0 || turnoutRenownCap < 0
                 || turnoutRenownWon < 0 || turnoutMemberDays < 0) out.add("turnout amounts cannot be negative.");
         if (warMemberDays < 0) out.add("warMemberDays cannot be negative.");
+        if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillHoldSeconds < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
+            out.add("hill minutes and blocks must be at least 1, overtime and hold seconds not negative.");
+        }
         if (outpostHornStakeSovereigns < 0 || outpostHourlySovereigns < 0 || outpostCapValor < 0 || outpostCapValorDaily < 0) out.add("outpost amounts cannot be negative.");
         if (outpostRingBlocks < 1 || outpostBuildLockBlocks < outpostRingBlocks) out.add("outpostRingBlocks must be at least 1 and outpostBuildLockBlocks at least as big.");
         if (seasonPlacePoints == null || seasonRenown == null || seasonCoinSovereigns == null || seasonMemberValor == null) out.add("season point and prize lists cannot be null.");

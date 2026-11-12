@@ -61,6 +61,7 @@ public final class BattleWorld {
 
     public static void register() {
         charter.mc.season.RosterCommands.register();
+        charter.mc.season.HillWorld.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (++ticks % EVERY_TICKS == 0) tend(server);
         });

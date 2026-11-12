@@ -188,7 +188,8 @@ final class AdminCommands {
                 .then(Commands.literal("repair").executes(AdminCommands::repair))
                 .then(Commands.literal("areas").executes(AdminCommands::areas))
                 .then(Commands.literal("save").executes(AdminCommands::save))
-                .then(charter.mc.season.SeasonCommands.admin());
+                .then(charter.mc.season.SeasonCommands.admin())
+                .then(charter.mc.season.HillWorld.admin());
     }
 
     private static CharterRuntime rt() {

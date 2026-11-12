@@ -311,6 +311,9 @@ public final class SeasonBook {
 
     public final List<Throne> thrones = new ArrayList<>();
 
+    /** King of the Hill: one flag, its own clock, apart from the season ({@link charter.season.hill.Hill}). */
+    public charter.season.hill.HillBook hill = new charter.season.hill.HillBook();
+
     /** Staff exceptions to the war roster: allowed fight whatever their days, denied never fight. */
     public final Set<PlayerId> rosterAllow = new LinkedHashSet<>();
     public final Set<PlayerId> rosterDeny = new LinkedHashSet<>();

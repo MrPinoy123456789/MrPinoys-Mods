@@ -53,15 +53,17 @@ public final class FlagDig {
         AttributeInstance speed = player.getAttribute(Attributes.BLOCK_BREAK_SPEED);
         if (speed == null) return;
         SeasonBook.Standing s = plotOf(rt, player);
-        if (s == null || rt.knobs.seasonFlagBreakSeconds <= 0) {
+        // The King of the Hill's flag breaks the same way, with the same seconds.
+        boolean hill = s == null && HillWorld.nearFlag(rt, player);
+        if ((s == null && !hill) || rt.knobs.seasonFlagBreakSeconds <= 0) {
             if (speed.getModifier(MODIFIER) != null) speed.removeModifier(MODIFIER);
             return;
         }
-        BlockState flag = flagState(player, s);
+        BlockState flag = hill ? flagStateAt(player, HillWorld.flagPos(rt)) : flagState(player, s);
         AttributeModifier held = speed.getModifier(MODIFIER);
         double heldAmount = held == null ? 0 : held.amount();
         // Someone who may not break the flag now digs nothing at all: the crack never starts on their screen either.
-        if (SeasonWorld.digRefusal(rt, player, s) != null) {
+        if ((hill ? HillWorld.digRefusal(rt, player) : SeasonWorld.digRefusal(rt, player, s)) != null) {
             if (held == null || held.amount() != -1) {
                 speed.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             }
@@ -98,7 +100,11 @@ public final class FlagDig {
     }
 
     private static BlockState flagState(ServerPlayer player, SeasonBook.Standing s) {
-        BlockState there = player.level().getBlockState(new BlockPos(s.flagX, s.flagY, s.flagZ));
+        return flagStateAt(player, new BlockPos(s.flagX, s.flagY, s.flagZ));
+    }
+
+    private static BlockState flagStateAt(ServerPlayer player, BlockPos pos) {
+        BlockState there = player.level().getBlockState(pos);
         if (there.is(net.minecraft.tags.BlockTags.BANNERS)) return there;
         return ((BlockItem) Items.BANNER.white()).getBlock().defaultBlockState();
     }
