@@ -3,9 +3,9 @@
   "id": "kingdoms:faeloria_staff_3",
   "display_name": "Briarthorn Staff III",
   "lore": [
-    "Left click: Thorn Bolt, 6 damage and 5s of poison.",
+    "Left click: Thorn Bolt, 6 damage and 7.5s of poison.",
     "Right click: hold for a second, then let go (on Bedrock: tap once and keep it in hand). Bramble Burst bursts where it lands. 10s recharge.",
-    "  Every enemy within 3 blocks takes 8 damage, is poisoned and rooted for 3s. The Fae are spared.",
+    "  Every enemy within 3 blocks takes 8 damage, 10.5s of poison and is rooted for 4.5s. The Fae are spared.",
     "Sneak and right click: Glamour, unseen (gear too) and swift for 12s. Hitting a player ends it. 50s recharge.",
     "Fully upgraded."
   ],
@@ -62,7 +62,7 @@
         {
           "type": "apply_effect",
           "effect": "minecraft:poison",
-          "duration": 100,
+          "duration": 150,
           "amplifier": 0,
           "target": "hit"
         },
@@ -135,7 +135,7 @@
         {
           "type": "apply_effect",
           "effect": "minecraft:poison",
-          "duration": 140,
+          "duration": 210,
           "amplifier": 0,
           "target": "impact",
           "radius": 3.0,
@@ -148,11 +148,12 @@
         {
           "type": "apply_effect",
           "effect": "minecraft:slowness",
-          "duration": 60,
+          "duration": 90,
           "amplifier": 3,
           "target": "impact",
           "radius": 3.0,
           "exclude_permission": "race:faeloria",
+          "root_guard": 100,
           "exclude": [
             "villagers",
             "tamed"

@@ -4,7 +4,8 @@
   "display_name": "Tide Net",
   "lore": [
     "Right click: throw a net, 24 blocks. 14s recharge.",
-    "A hit: 3 damage, slowed hard for 2.5s, and a flyer drops.",
+    "A hit: 3 damage, pulls them to you, slowed hard for 2.5s,",
+    "  and a flyer drops.",
     "Wet (in water or rain): it flies 32 blocks and slows for 3.5s.",
     "It passes Merfolk by.",
     "Craft: 3 string, a prismarine shard and kelp. At a crafting table."
@@ -66,6 +67,15 @@
           "duration": 20,
           "amplifier": 0,
           "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "knockback",
+          "strength": 0.6,
+          "lift": 0.25,
+          "target": "hit",
+          "yank": true,
+          "reel": 1.2,
           "only_hurt": true
         },
         {

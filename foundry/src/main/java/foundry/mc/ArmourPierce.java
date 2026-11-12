@@ -27,6 +27,8 @@ public final class ArmourPierce {
     /** The share of the blow armour still blocks, after this weapon's own pierce, given vanilla's answer. */
     public static float adjust(ServerLevel level, ItemStack weapon, float vanilla) {
         if (weapon == null || weapon.isEmpty() || !(weapon.getItem() instanceof FoundryItem f)) return vanilla;
+        // Piercing taken by id on a melee weapon (the Thornglaive): armour blocks 10% less a level
+        vanilla -= MeleeEnchants.pierce(level, weapon);
         Rule rule = RULES.get(f.contentId());
         if (rule == null) return vanilla;
         int breach = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.BREACH)

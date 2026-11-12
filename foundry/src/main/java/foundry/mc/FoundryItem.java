@@ -337,7 +337,10 @@ final class FoundryItem extends SimplePolymerItem {
         } else {
             super.hurtEnemy(stack, target, attacker);
         }
-        if (attacker instanceof ServerPlayer sp && Gate.allowed(sp, def())) MechanicHost.fire(Trigger.ON_HIT_ENTITY, contentId, mechanics(), sp, target);
+        if (attacker instanceof ServerPlayer sp && Gate.allowed(sp, def())) {
+            MechanicHost.fire(Trigger.ON_HIT_ENTITY, contentId, mechanics(), sp, target);
+            MeleeEnchants.punch(sp, stack, target);
+        }
     }
 
     @Override

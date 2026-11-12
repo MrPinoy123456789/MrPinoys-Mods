@@ -180,6 +180,7 @@ def aurelia(t):
     draw_cd = [240, 220, 200][t]
     silver, steel = "#C9CED8", "#F2F4F8"
     lore = [f"Hit: {smite} extra damage, and a 1 in 4 chance of Weakness for {secs(weak)}s.",
+            "Each hit bleeds: 0.5 a second for 4s, stacks up to 3.",
             "Right click: Mikiri, a 0.75s parry. The next melee hit or arrow is stopped.",
             f"  You counter for {counter} damage, Weakness and Slowness. {secs(parry_cd)}s recharge, half back on a parry.",
             "Sneak, hold right click and let go: Quickdraw, a dash of up to 10 blocks.",
@@ -198,6 +199,9 @@ def aurelia(t):
             {"trigger": "on_hit_entity", "actions": [damage(smite, ignore_hit_delay=True),
                                                      sound("minecraft:entity.player.attack.sweep", 0.7, 1.3),
                                                      shape("arc", 14, 1.6, colour=silver, size=0.9)]},
+            # a stacking bleed (owner, 2026-11-11): 0.5 magic a stack a second, 4s from the last hit, 3 stacks at most
+            {"trigger": "on_hit_entity", "actions": [{"type": "bleed", "per_stack": 0.5, "seconds": 4, "max_stacks": 3,
+                                                      "colour": "#B0101A"}]},
             # Weakness on every swing made the Oathblade win duels on numbers alone (audit FO-5): one hit in four
             {"trigger": "on_hit_entity", "chance": 0.25, "actions": [effect("minecraft:weakness", weak, 0, "hit")]},
             use("Mikiri", parry_cd, [{"type": "parry", "window": 15, "refund": 0.5},
@@ -263,10 +267,13 @@ def azurius(t):
 
 def faeloria(t):
     thorn = [4, 5, 6][t]
-    venom = [60, 80, 100][t]
+    # half again (owner, 2026-11-11: "buff the poison damage, increase the root time"): was 60, 80, 100
+    venom = [90, 120, 150][t]
     burst = [6, 7, 8][t]
     reach = 3.0
-    root = [40, 50, 60][t]
+    # was 40, 50, 60; a rooted player cannot be rooted again by a Fae root for 5s after (RootGuard)
+    root = [60, 75, 90][t]
+    burst_poison = [150, 180, 210][t]  # was 100, 120, 140
     burst_cd = [240, 220, 200][t]
     glam = [160, 200, 240][t]
     glam_cd = [1200, 1100, 1000][t]
@@ -282,7 +289,7 @@ def faeloria(t):
         key="faeloria_staff", name="Briarthorn Staff", base="minecraft:blaze_rod", damage=0, speed=0,
         lore=[f"Left click: Thorn Bolt, {thorn} damage and {secs(venom)}s of poison.",
               f"Right click: hold for a second, then let go (on Bedrock: tap once and keep it in hand). Bramble Burst bursts where it lands. {secs(burst_cd)}s recharge.",
-              f"  Every enemy within {reach:g} blocks takes {burst} damage, is poisoned and rooted for {secs(root)}s. The Fae are spared.",
+              f"  Every enemy within {reach:g} blocks takes {burst} damage, {secs(burst_poison)}s of poison and is rooted for {secs(root)}s. The Fae are spared.",
               f"Sneak and right click: Glamour, unseen (gear too) and swift for {secs(glam)}s. Hitting a player ends it. {secs(glam_cd)}s recharge."],
         mechanics=[
             {"name": "Thorn Bolt", "trigger": "on_swing", "cooldown_ticks": 16,
@@ -298,8 +305,8 @@ def faeloria(t):
                                                        colour=leaf, bursts=True))],
                 False, charge=20),
             hit("bramble", [spare(damage(burst, "impact", radius=reach)),
-                            spare(effect("minecraft:poison", [100, 120, 140][t], 0, "impact", reach)),
-                            spare(effect("minecraft:slowness", root, 3, "impact", reach)),
+                            spare(effect("minecraft:poison", burst_poison, 0, "impact", reach)),
+                            dict(spare(effect("minecraft:slowness", root, 3, "impact", reach)), root_guard=100),
                             sound_at("minecraft:block.sweet_berry_bush.place", 1.0, 0.6),
                             sound_at("minecraft:block.azalea_leaves.break", 1.0, 0.8),
                             shape("ring", 40, reach, "impact", colour="#3F7D33", size=1.4),
@@ -335,7 +342,8 @@ def everdelle(t):
 
     return dict(
         key="everdelle_wand", name="Everdelle Wand", base="minecraft:breeze_rod", damage=0, speed=0,
-        lore=[f"Left click: a sparkle bolt, {spark} damage.",
+        lore=[f"Left click: a sparkle bolt, {spark} damage and Fairy Fire for 3s:",
+              "  they burn and their armour is halved.",
               f"Right click: Mischief, a bolt that bursts where it lands. {secs(mis_cd)}s recharge.",
               f"  Every enemy within {reach:g} blocks takes {blast} damage and floats for {secs(lift)}s. Fairies are spared.",
               f"Sneak and right click: Healing Light, regeneration for players within 5 blocks for {secs(heal)}s. {secs(heal_cd)}s recharge."],
@@ -345,7 +353,9 @@ def everdelle(t):
                                                                        spare(bolt("sparkle", 36, 1.4, "minecraft:end_rod",
                                                                                   model="minecraft:nether_star", model_scale=0.35,
                                                                                   spin=True, colour=pink))]},
-            hit("sparkle", [damage(spark), shape("burst", 12, 0.5, "hit", colour=pink)]),
+            # Fairy Fire (owner, 2026-11-11): 3s of burning and half armour, pink motes circling; a new bolt sets it again
+            hit("sparkle", [damage(spark), {"type": "fairy_fire", "ticks": 60, "armour": 0.5, "colour": pink},
+                            shape("burst", 12, 0.5, "hit", colour=pink)]),
             use("Mischief", mis_cd, [sound("minecraft:entity.evoker.cast_spell", 0.7, 1.8),
                                      spare(bolt("mischief", 36, 1.2, "minecraft:witch", model="minecraft:feather",
                                                 model_scale=0.6, spin=True, colour="#B48CFF", bursts=True))], False),

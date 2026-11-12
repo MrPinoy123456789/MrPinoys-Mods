@@ -220,7 +220,8 @@ def tide_net():
         key="tide_net", name="Tide Net", base="minecraft:prismarine_shard", rarity="uncommon",
         enchantable=(12, MAGIC_TAGS), race=("azurius", "Merfolk of Azurius"),
         lore=["Right click: throw a net, 24 blocks. 14s recharge.",
-              "A hit: 3 damage, slowed hard for 2.5s, and a flyer drops.",
+              "A hit: 3 damage, pulls them to you, slowed hard for 2.5s,",
+              "  and a flyer drops.",
               "Wet (in water or rain): it flies 32 blocks and slows for 3.5s.",
               "It passes Merfolk by."],
         mechanics=[
@@ -228,7 +229,11 @@ def tide_net():
              "actions": [sound("minecraft:entity.fishing_bobber.throw", 1.0, 0.6),
                          spare(bolt("net", 24, 1.2, "minecraft:splash", radius=0.8, wet_range=32,
                                     model="minecraft:cobweb", model_scale=0.6, spin=True, colour=sea))]},
+            # the pull (owner, 2026-11-11): a tenth of the distance a tick, 0.6 to 1.2, as a fishing rod reels;
+            # only what the net hurt, so protected land refuses it, and a boss or heavy mob comes a quarter as far
             hit("net", [damage(3), only_hurt(effect("minecraft:slow_falling", 20, 0, "hit")),
+                        {"type": "knockback", "strength": 0.6, "lift": 0.25, "target": "hit", "yank": True, "reel": 1.2,
+                         "only_hurt": True},
                         sound("minecraft:entity.player.splash", 1.0, 1.2),
                         shape("burst", 18, 0.8, "hit", particle="minecraft:splash")]),
             {"trigger": "on_bolt_hit", "tag": "net", "conditions": [{"type": "in_water", "value": False}],
@@ -249,11 +254,13 @@ def tidebreaker():
     return dict(
         key="tidebreaker", name="Tidebreaker", base="minecraft:iron_sword", rarity="rare",
         damage=6, speed=0.6, enchantable=(15, UNWORN_MACE_TAGS), race=("azurius", "Merfolk of Azurius"),
+        enchantments=["minecraft:lunge"],
         lore=["Swim hard, then strike: the blow carries the sea with it.",
               "The further you swam in the last 2s, the harder. Up to 30 more.",
               "Still counts for a second after you leave the water.",
               "A big crash slows and drags in all within 2 blocks. Merfolk are spared.",
               "Takes mace enchants: Density hits harder, Wind Burst throws you up.",
+              "Takes Lunge: a left click jabs you forward.",
               "Never wears."],
         mechanics=[
             # the bonus itself is in the blow (FoundryItem.getAttackDamageBonus reads this crash step); this is what follows
@@ -416,11 +423,15 @@ def thornglaive():
     return dict(
         key="thornglaive", name="Thornglaive", base="minecraft:iron_sword", rarity="rare",
         damage=6, speed=1.8, enchantable=(14, SWORD_TAGS), race=("faeloria", "Fae of Faeloria"),
+        # bow, crossbow and spear enchantments by id (owner, 2026-11-11), not by their tags: no Power or Multishot.
+        # Foundry makes each work on a blade (MeleeEnchants): Punch knocks further, Piercing cuts through armour, Lunge jabs
+        enchantments=["minecraft:piercing", "minecraft:punch", "minecraft:lunge"],
         lore=["Each hit leaves a thorn in them for 6s. The third blooms:",
               "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
               "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
               "  It ends your invisibility. Once every 8s.",
-              "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3."],
+              "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3.",
+              "Takes Punch, Piercing and Lunge."],
         mechanics=[
             # the ambush first, so its thorn and the blow's own make two
             {"name": "Ambush", "trigger": "on_hit_entity", "cooldown_ticks": 160,
@@ -431,7 +442,7 @@ def thornglaive():
             {"trigger": "on_hit_entity", "actions": [mark(1)]},
             {"trigger": "on_hit_entity", "conditions": [{"type": "bloomed", "name": "thorn"}],
              "actions": [damage(4, ignore_hit_delay=True), only_hurt(effect("minecraft:poison", 60, 0, "hit")),
-                         only_hurt(effect("minecraft:slowness", 30, 3, "hit")),
+                         dict(only_hurt(effect("minecraft:slowness", 30, 3, "hit")), root_guard=100),
                          sound("minecraft:block.azalea_leaves.break", 1.0, 0.6),
                          shape("burst", 20, 0.8, "hit", colour=green)]},
             {"name": "Briar Ward", "trigger": "on_use", "cooldown_ticks": 320,

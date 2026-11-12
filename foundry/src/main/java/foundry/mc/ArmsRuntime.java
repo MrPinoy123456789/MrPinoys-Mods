@@ -196,6 +196,8 @@ public final class ArmsRuntime {
             if (attacker.distanceToSqr(p) > 36) return;
             attacker.damageCooldownTime = 0;
             attacker.hurtServer(p.level(), p.level().damageSources().indirectMagic(p, p), w.amount());
+            // the glaive's Punch knocks the one the thorns struck back too
+            MeleeEnchants.punch(p, p.getMainHandItem(), attacker);
             p.level().sendParticles(new net.minecraft.core.particles.DustParticleOptions(0x3E8E3A, 1.0f),
                     attacker.getX(), attacker.getY() + attacker.getBbHeight() * 0.6, attacker.getZ(), 10, 0.3, 0.4, 0.3, 0.01);
         });

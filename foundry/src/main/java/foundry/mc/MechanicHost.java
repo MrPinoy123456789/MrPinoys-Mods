@@ -405,10 +405,12 @@ public final class MechanicHost implements MechanicRunner.Host {
                         if ("hit".equals(action.param("target", "self")) && hit != null) ticks = ticks * (4 + level(POTENCY)) / 4;
                         var instance = new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0));
                         boolean onlyHurt = Boolean.parseBoolean(action.param("only_hurt", "false"));
+                        int guard = action.intParam("root_guard", 0);
+                        int rootTicks = ticks;
                         if ("area".equals(action.param("target", "self")) && Boolean.parseBoolean(action.param("mobs", "false"))) {
                             // every living thing around the entity struck (the caster when nothing was), never the caster
                             for (LivingEntity e : around(action)) {
-                                if (!onlyHurt || hurt.contains(e)) e.addEffect(new MobEffectInstance(instance));
+                                if ((!onlyHurt || hurt.contains(e)) && RootGuard.allow(e, rootTicks, guard)) e.addEffect(new MobEffectInstance(instance));
                             }
                         } else if ("area".equals(action.param("target", "self"))) {
                             double r = action.decimalParam("radius", 1);
@@ -418,9 +420,11 @@ public final class MechanicHost implements MechanicRunner.Host {
                             for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class,
                                     player.getBoundingBox().inflate(r), p -> p.isAlive() && p.distanceToSqr(player) <= r * r)) {
                                 if (ownKingdom && p != player && !foundry.core.mechanics.Combat.sameKingdom(mine, kingdomOf.apply(p))) continue;
-                                if (passesFilters(action, p) && (!onlyHurt || hurt.contains(p))) p.addEffect(new MobEffectInstance(instance));
+                                if (passesFilters(action, p) && (!onlyHurt || hurt.contains(p)) && RootGuard.allow(p, rootTicks, guard)) {
+                                    p.addEffect(new MobEffectInstance(instance));
+                                }
                             }
-                        } else if (!onlyHurt || hurt.contains(target)) {
+                        } else if ((!onlyHurt || hurt.contains(target)) && RootGuard.allow(target, rootTicks, guard)) {
                             target.addEffect(instance);
                             // invisibility from one of our weapons hides the whole player, gear and race looks too
                             if (effect.is(net.minecraft.world.effect.MobEffects.INVISIBILITY) && target instanceof ServerPlayer p) {
@@ -532,6 +536,17 @@ public final class MechanicHost implements MechanicRunner.Host {
                 player.setInvisible(false);
             }
             case "thorns" -> ArmsRuntime.ward(player, action.intParam("window", 40), action.decimalParam("amount", 3));
+            case "bleed" -> {
+                if (hit != null && hurt.contains(hit)) {
+                    Bleed.cut(player, hit, action.decimalParam("per_stack", 0.5), action.intParam("seconds", 4),
+                            action.intParam("max_stacks", 3), colour(action, 0xB0101A));
+                }
+            }
+            case "fairy_fire" -> {
+                if (hit != null && hurt.contains(hit)) {
+                    FairyFire.light(hit, action.intParam("ticks", 60), action.decimalParam("armour", 0.5), colour(action, 0xF59AC4));
+                }
+            }
             case "steal" -> {
                 if (hit instanceof ServerPlayer victim && hurt.contains(hit) && victim != player) {
                     ArmsRuntime.steal(player, victim, action.intParam("cooldown", 100));
@@ -579,8 +594,11 @@ public final class MechanicHost implements MechanicRunner.Host {
                         // Potency stretches it, as on a struck target
                         int ticks = action.intParam("duration", 100) * (4 + level(POTENCY)) / 4;
                         boolean onlyHurt = Boolean.parseBoolean(action.param("only_hurt", "false"));
+                        int guard = action.intParam("root_guard", 0);
                         for (LivingEntity e : nearImpact(action)) {
-                            if (!onlyHurt || hurt.contains(e)) e.addEffect(new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0)));
+                            if ((!onlyHurt || hurt.contains(e)) && RootGuard.allow(e, ticks, guard)) {
+                                e.addEffect(new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0)));
+                            }
                         }
                     });
             case "damage" -> {
@@ -628,6 +646,16 @@ public final class MechanicHost implements MechanicRunner.Host {
     }
 
     /** Magic damage credited to the caster; what it actually harmed is remembered for ignite and only_hurt. */
+    /** An action's colour as RGB, or the fallback. */
+    private static int colour(Step action, int fallback) {
+        String c = action.param("colour", "");
+        try {
+            return c.startsWith("#") ? Integer.parseInt(c.substring(1), 16) : fallback;
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
     private void harm(ServerLevel level, LivingEntity e, float amount) {
         if (e.hurtServer(level, level.damageSources().indirectMagic(player, player), amount)) hurt.add(e);
     }

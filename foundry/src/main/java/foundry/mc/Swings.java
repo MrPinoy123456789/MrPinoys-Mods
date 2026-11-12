@@ -77,6 +77,8 @@ public final class Swings {
         if (now - SUPPRESSED_AT.getOrDefault(player.getUUID(), Long.MIN_VALUE / 2) <= WINDOW) return;
         // a swing at nothing spends the Tidebreaker's momentum, as a blow does
         Tidewater.swung(player);
+        // Lunge taken by id (the Thornglaive, the Tidebreaker): a left click throws the wielder forward, as a spear's jab
+        MeleeEnchants.lunge(player, now);
         if (player.getMainHandItem().getItem() instanceof FoundryItem item) item.fire(Trigger.ON_SWING, player, null);
     }
 }

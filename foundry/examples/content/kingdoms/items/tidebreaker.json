@@ -8,6 +8,7 @@
     "Still counts for a second after you leave the water.",
     "A big crash slows and drags in all within 2 blocks. Merfolk are spared.",
     "Takes mace enchants: Density hits harder, Wind Burst throws you up.",
+    "Takes Lunge: a left click jabs you forward.",
     "Never wears.",
     "Craft: trident, sea heart, heavy core, netherite, 2 shells. At a crafting table."
   ],
@@ -26,6 +27,9 @@
       "excellentenchants:swords_axes"
     ]
   },
+  "enchantments": [
+    "minecraft:lunge"
+  ],
   "handheld": true,
   "require_permission": "race:azurius",
   "locked_message": "Only the Merfolk of Azurius can wield this.",

@@ -87,7 +87,10 @@ public final class MechanicTypes {
                 Param.bool("only_hurt"),
                 // same_kingdom: target "area" reaches only the caster and players of the caster's own kingdom (Charter
                 // membership), so a war drum never cheers on the other side
-                Param.bool("same_kingdom"));
+                Param.bool("same_kingdom"),
+                // root_guard: a root (owner, 2026-11-11). A player it lands on cannot get another root_guard effect for this
+                // many ticks after it ends, so two roots never chain into a kill (mobs are not guarded)
+                Param.integer("root_guard", false, 0, 1200));
         // Takes one effect off the entity struck, and only what this power has already hurt in this run (as ignite), so
         // a protected target keeps it: the Gutting Knife's cut through a golden apple's Absorption and Regeneration.
         action("remove_effect", Param.id("effect"), Param.target());
@@ -195,6 +198,15 @@ public final class MechanicTypes {
         // For window ticks, a melee blow the acting player takes costs the attacker amount magic damage, credited to them
         // (on_use only; Briar Ward).
         action("thorns", Param.integer("window", true, 1, 200), Param.decimal("amount", true, 0.5, 20));
+        // A bleed on the entity struck (on_hit_entity; the Oathblade, owner 2026-11-11): each blow adds a stack, up to
+        // max_stacks, and sets the bleed to last seconds again; every second it does per_stack magic damage a stack,
+        // credited to the wielder, with red dust. It never knocks back and never takes a blow's hit delay.
+        action("bleed", Param.decimal("per_stack", true, 0.1, 4), Param.integer("seconds", true, 1, 20),
+                Param.integer("max_stacks", true, 1, 10), Param.colour("colour"));
+        // Fairy Fire on the entity struck (the Everdelle Wand's sparkle bolts, owner 2026-11-11): it burns and its armour is
+        // halved for ticks, with pink dust circling it; a new one sets the time again. Fire resistance stops the burn, not
+        // the armour cut. Only what this power has already hurt in this run.
+        action("fairy_fire", Param.integer("ticks", true, 20, 400), Param.decimal("armour", false, 0, 1), Param.colour("colour"));
         // The Sticky Shiv's Sticky Fingers (on_hit_entity only): from a player the blow hurt, one consumable from their
         // own inventory (never armour, a weapon, a totem or anything Foundry or bound), at most once in cooldown ticks
         // per target; into the wielder's inventory, or at their feet when it is full.

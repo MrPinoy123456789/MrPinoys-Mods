@@ -44,12 +44,22 @@ public final class Effects {
      * along the ground, so a flyer comes down to them; a glide ends. Knockback resistance counts, as for a shove.
      */
     public static void yank(ServerPlayer from, LivingEntity target, double speed, double lift) {
+        // a boss or a very heavy mob (100 health or more) is pulled a quarter as hard (the Tide Net, owner 2026-11-11)
+        if (heavy(target)) speed *= 0.25;
         Vec3 toward = from.position().subtract(target.position());
         toward = toward.lengthSqr() < 1.0E-4 ? Vec3.ZERO : toward.normalize().scale(speed * (1 - target.getAttributeValue(
                 net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)));
         if (target instanceof ServerPlayer glider && glider.isFallFlying()) glider.stopFallFlying();
         target.setDeltaMovement(toward.x, toward.y + lift, toward.z);
         target.syncVelocity = true;
+    }
+
+    /** A boss, or a mob with 100 health or more: pulled a quarter as hard. */
+    public static boolean heavy(LivingEntity target) {
+        var type = target.getType();
+        return type == net.minecraft.world.entity.EntityTypes.ENDER_DRAGON || type == net.minecraft.world.entity.EntityTypes.WITHER
+                || type == net.minecraft.world.entity.EntityTypes.WARDEN || type == net.minecraft.world.entity.EntityTypes.ELDER_GUARDIAN
+                || (!(target instanceof ServerPlayer) && target.getMaxHealth() >= 100);
     }
 
     /**

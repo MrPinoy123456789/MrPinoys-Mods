@@ -134,6 +134,161 @@ public final class RaceArmsGameTest {
                 helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key), stack);
     }
 
+    // ---- The 2026-11-11 weapon batch ----
+
+    /**
+     * The Thornglaive takes Piercing, Punch and Lunge by id, and nothing else from the bow and crossbow: Power and Multishot
+     * stay off. The Tidebreaker takes Lunge, and still never wears.
+     */
+    @GameTest(maxTicks = 20)
+    public void theGlaiveAndTheTidebreakerTakeTheirNewEnchants(GameTestHelper helper) {
+        var glaive = new ItemStack(item("kingdoms:thornglaive"));
+        helper.assertTrue(level(helper, anvil(helper, glaive.copy(), Enchantments.PIERCING, 4), Enchantments.PIERCING) == 4, "no Piercing IV on the glaive");
+        helper.assertTrue(level(helper, anvil(helper, glaive.copy(), Enchantments.PUNCH, 2), Enchantments.PUNCH) == 2, "no Punch II on the glaive");
+        helper.assertTrue(level(helper, anvil(helper, glaive.copy(), Enchantments.LUNGE, 3), Enchantments.LUNGE) == 3, "no Lunge III on the glaive");
+        helper.assertTrue(anvil(helper, glaive.copy(), Enchantments.POWER, 5).isEmpty(), "the glaive took Power");
+        helper.assertTrue(anvil(helper, glaive.copy(), Enchantments.MULTISHOT, 1).isEmpty(), "the glaive took Multishot");
+        var breaker = new ItemStack(item("kingdoms:tidebreaker"));
+        helper.assertTrue(level(helper, anvil(helper, breaker.copy(), Enchantments.LUNGE, 3), Enchantments.LUNGE) == 3, "no Lunge III on the Tidebreaker");
+        helper.assertFalse(breaker.isDamageableItem(), "the Tidebreaker wears");
+        helper.succeed();
+    }
+
+    /** Each of the glaive's new enchants does something: Punch knocks further, Piercing cuts armour, Lunge jabs forward. */
+    @GameTest(maxTicks = 20)
+    public void theGlaivesPunchPiercingAndLungeEachDoSomething(GameTestHelper helper) {
+        var p = player(helper, 1.5, 2, 1.5, "kingdoms:thornglaive");
+        var glaive = p.getMainHandItem();
+        enchant(helper, glaive, Enchantments.PUNCH, 2);
+        enchant(helper, glaive, Enchantments.PIERCING, 4);
+        enchant(helper, glaive, Enchantments.LUNGE, 3);
+        Mob target = still(helper, EntityTypes.ZOMBIE, 1.5, 2, 3.5);
+        target.setDeltaMovement(Vec3.ZERO);
+        foundry.mc.MeleeEnchants.punch(p, glaive, target);
+        double flat = Math.hypot(target.getDeltaMovement().x, target.getDeltaMovement().z);
+        helper.assertTrue(flat > 0.5, "Punch II did not knock the target back: " + target.getDeltaMovement());
+        float through = foundry.mc.ArmourPierce.adjust(helper.getLevel(), glaive, 1.0f);
+        helper.assertTrue(Math.abs(through - 0.6f) < 1e-4, "Piercing IV should let armour block 60%, got " + through);
+        // a plain glaive pierces nothing
+        helper.assertTrue(Math.abs(foundry.mc.ArmourPierce.adjust(helper.getLevel(), new ItemStack(item("kingdoms:thornglaive")), 1.0f) - 1.0f) < 1e-4,
+                "a plain glaive pierced");
+        // Lunge III: 0.458 a level along the look, flat, then not again until the attack cooldown is back
+        p.setYRot(0f);
+        p.setXRot(0f);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.getFoodData().setFoodLevel(20);
+        foundry.mc.MeleeEnchants.readyForTest(p);
+        long now = helper.getLevel().getServer().getTickCount();
+        helper.assertTrue(foundry.mc.MeleeEnchants.lunge(p, now), "Lunge did not fire");
+        var v = p.getDeltaMovement();
+        helper.assertTrue(Math.abs(Math.hypot(v.x, v.z) - 0.458 * 3) < 1e-3 && Math.abs(v.y) < 1e-6, "Lunge III threw " + v);
+        helper.assertFalse(foundry.mc.MeleeEnchants.lunge(p, now + 1), "Lunge fired again inside the attack cooldown");
+        foundry.mc.MeleeEnchants.readyForTest(p);
+        p.getFoodData().setFoodLevel(6);
+        helper.assertFalse(foundry.mc.MeleeEnchants.lunge(p, now + 100), "Lunge fired on 6 food");
+        helper.succeed();
+    }
+
+    /** The Tide Net pulls what it hit to the thrower; a boss or a mob of 100 health or more comes a quarter as far. */
+    @GameTest(maxTicks = 20)
+    public void theTideNetPullsAndHeavyMobsComeLess(GameTestHelper helper) {
+        var p = player(helper, 1.5, 2, 1.5, "kingdoms:tide_net");
+        Mob zombie = still(helper, EntityTypes.ZOMBIE, 1.5, 2, 7.5);
+        foundry.mc.Effects.yank(p, zombie, 1.0, 0.25);
+        helper.assertTrue(zombie.getDeltaMovement().z < -0.9, "the net did not pull the zombie in: " + zombie.getDeltaMovement());
+        Mob ravager = still(helper, EntityTypes.RAVAGER, 4.5, 2, 7.5);
+        helper.assertTrue(foundry.mc.Effects.heavy(ravager) && !foundry.mc.Effects.heavy(zombie) && !foundry.mc.Effects.heavy(p),
+                "who counts as heavy is wrong");
+        ravager.setDeltaMovement(Vec3.ZERO);
+        foundry.mc.Effects.yank(p, ravager, 1.0, 0.0);
+        double pulled = Math.hypot(ravager.getDeltaMovement().x, ravager.getDeltaMovement().z);
+        helper.assertTrue(pulled <= 0.25 + 1e-6, "a heavy mob was pulled " + pulled);
+        var net = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:tide_net"));
+        helper.assertTrue(net.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("knockback")
+                && "true".equals(a.param("yank", "false")) && "true".equals(a.param("only_hurt", "false"))),
+                "the net's hit has no pull that only lands on what it hurt");
+        helper.succeed();
+    }
+
+    /** The Oathblade's bleed: a stack a blow, three at most, 0.5 a stack a second, and no knockback from a bite. */
+    @GameTest(maxTicks = 140)
+    public void theOathbladeBleedStacksToThreeAndBites(GameTestHelper helper) {
+        var p = player(helper, 1.5, 2, 1.5, "kingdoms:aurelia_oathblade_1");
+        Mob target = golem(helper, 1.5, 2, 4.5);
+        for (int i = 0; i < 4; i++) foundry.mc.Bleed.cut(p, target, 0.5, 4, 3, 0xB0101A);
+        helper.assertValueEqual(foundry.mc.Bleed.stacks(target), 3, "stacks after four cuts");
+        helper.assertValueEqual(foundry.mc.Bleed.line(2, 3), "Bleed 2/3", "the action bar line");
+        float before = target.getHealth();
+        helper.runAfterDelay(23, () -> {
+            helper.assertTrue(Math.abs(before - target.getHealth() - 1.5f) < 0.01f, "one bite at 3 stacks should do 1.5, did " + (before - target.getHealth()));
+            helper.assertTrue(target.getDeltaMovement().horizontalDistanceSqr() < 1e-6, "a bite knocked the target back");
+        });
+        helper.runAfterDelay(4 * 20 + 25, () -> {
+            helper.assertValueEqual(foundry.mc.Bleed.stacks(target), 0, "the bleed outlasted 4s");
+            var blade = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:aurelia_oathblade_1"));
+            helper.assertTrue(blade.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("bleed")
+                    && a.param("max_stacks", "").equals("3") && a.param("per_stack", "").startsWith("0.5")), "the Oathblade has no bleed of 0.5 to 3 stacks");
+            helper.succeed();
+        });
+    }
+
+    /** The staff's root and poison are half again, and a rooted player cannot be rooted again for 5s after. */
+    @GameTest(maxTicks = 20)
+    public void theStaffRootIsLongerAndGuarded(GameTestHelper helper) {
+        var staff = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:faeloria_staff_1"));
+        var actions = staff.mechanics().stream().flatMap(m -> m.actions().stream()).toList();
+        helper.assertTrue(actions.stream().anyMatch(a -> a.type().equals("apply_effect") && a.param("effect", "").equals("minecraft:slowness")
+                && a.param("duration", "").equals("60") && a.param("root_guard", "").equals("100")), "the root is not 3s and guarded");
+        helper.assertTrue(actions.stream().anyMatch(a -> a.type().equals("apply_effect") && a.param("effect", "").equals("minecraft:poison")
+                && a.param("duration", "").equals("150")), "the burst's poison is not 7.5s");
+        helper.assertTrue(actions.stream().anyMatch(a -> a.type().equals("apply_effect") && a.param("effect", "").equals("minecraft:poison")
+                && a.param("duration", "").equals("90")), "the bolt's poison is not 4.5s");
+        var victim = player(helper, 1.5, 2, 1.5, null);
+        helper.assertTrue(foundry.mc.RootGuard.allow(victim, 60, 100), "the first root was refused");
+        helper.assertFalse(foundry.mc.RootGuard.allow(victim, 30, 100), "a second root chained onto the first");
+        Mob mob = still(helper, EntityTypes.ZOMBIE, 3.5, 2, 3.5);
+        helper.assertTrue(foundry.mc.RootGuard.allow(mob, 60, 100) && foundry.mc.RootGuard.allow(mob, 60, 100), "a mob was guarded");
+        helper.succeed();
+    }
+
+    /**
+     * Fairy Fire: the target burns and its armour is halved for the time, with fire resistance only the burn stops, and
+     * the armour comes back exactly when it ends.
+     */
+    @GameTest(maxTicks = 80)
+    public void fairyFireBurnsAndHalvesArmour(GameTestHelper helper) {
+        Mob zombie = still(helper, EntityTypes.ZOMBIE, 1.5, 2, 1.5);
+        zombie.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        Mob shielded = still(helper, EntityTypes.ZOMBIE, 4.5, 2, 1.5);
+        shielded.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        shielded.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.FIRE_RESISTANCE, 400));
+        helper.runAfterDelay(1, () -> {
+            double armour = zombie.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR);
+            helper.assertTrue(armour > 0, "the zombie has no armour to halve");
+            foundry.mc.FairyFire.light(zombie, 40, 0.5, 0xF59AC4);
+            foundry.mc.FairyFire.light(shielded, 40, 0.5, 0xF59AC4);
+            helper.assertTrue(Math.abs(zombie.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR) - armour / 2) < 1e-6,
+                    "Fairy Fire did not halve the armour");
+            helper.assertTrue(zombie.isOnFire() && foundry.mc.FairyFire.on(zombie), "Fairy Fire did not set it burning");
+        });
+        float[] hp = new float[1];
+        helper.runAfterDelay(2, () -> hp[0] = shielded.getHealth());
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(shielded.getHealth() >= hp[0], "fire resistance did not stop the burn");
+            helper.assertTrue(foundry.mc.FairyFire.on(shielded) && shielded.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR)
+                    < 7.0, "fire resistance stopped the armour cut too");
+        });
+        helper.runAfterDelay(45, () -> {
+            helper.assertFalse(foundry.mc.FairyFire.on(zombie), "Fairy Fire outlasted its time");
+            helper.assertTrue(zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).getModifier(foundry.mc.FairyFire.MODIFIER) == null,
+                    "the armour cut outlasted Fairy Fire");
+            var wand = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:everdelle_wand_1"));
+            helper.assertTrue(wand.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("fairy_fire")
+                    && a.param("ticks", "").equals("60")), "the sparkle bolt has no 3s Fairy Fire");
+            helper.succeed();
+        });
+    }
+
     // ---- Tidebreaker ----
 
     private static ServerPlayer merfolk(GameTestHelper helper, double x, double z) {

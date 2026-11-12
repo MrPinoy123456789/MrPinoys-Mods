@@ -4,6 +4,7 @@
   "display_name": "Oathblade III",
   "lore": [
     "Hit: 2 extra damage, and a 1 in 4 chance of Weakness for 4s.",
+    "Each hit bleeds: 0.5 a second for 4s, stacks up to 3.",
     "Right click: Mikiri, a 0.75s parry. The next melee hit or arrow is stopped.",
     "  You counter for 8 damage, Weakness and Slowness. 10s recharge, half back on a parry.",
     "Sneak, hold right click and let go: Quickdraw, a dash of up to 10 blocks.",
@@ -53,6 +54,18 @@
           "radius": 1.6,
           "colour": "#C9CED8",
           "size": 0.9
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "bleed",
+          "per_stack": 0.5,
+          "seconds": 4,
+          "max_stacks": 3,
+          "colour": "#B0101A"
         }
       ]
     },

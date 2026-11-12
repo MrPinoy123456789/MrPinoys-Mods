@@ -3,7 +3,8 @@
   "id": "kingdoms:everdelle_wand_3",
   "display_name": "Everdelle Wand III",
   "lore": [
-    "Left click: a sparkle bolt, 7 damage.",
+    "Left click: a sparkle bolt, 7 damage and Fairy Fire for 3s:",
+    "  they burn and their armour is halved.",
     "Right click: Mischief, a bolt that bursts where it lands. 10s recharge.",
     "  Every enemy within 4 blocks takes 7 damage and floats for 2.5s. Fairies are spared.",
     "Sneak and right click: Healing Light, regeneration for players within 5 blocks for 12s. 65s recharge.",
@@ -65,6 +66,12 @@
           "type": "damage",
           "amount": 7,
           "target": "hit"
+        },
+        {
+          "type": "fairy_fire",
+          "ticks": 60,
+          "armour": 0.5,
+          "colour": "#F59AC4"
         },
         {
           "type": "particle_shape",

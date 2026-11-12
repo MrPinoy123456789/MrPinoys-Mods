@@ -1446,6 +1446,12 @@ public final class CoreSuite {
                 check(def.enchantments().equals(java.util.List.of("minecraft:breach", "minecraft:power", "minecraft:punch",
                         "minecraft:quick_charge", "minecraft:flame")), "the Arquebus takes Breach, Power, Punch, Quick Charge, Flame");
                 check(def.enchantableAs().isEmpty(), "the Arquebus joins no enchantment tag (no Infinity, no Multishot)");
+            } else if (name.equals("thornglaive")) {
+                // owner, 2026-11-11: Piercing, Punch and Lunge by id (MeleeEnchants makes each work on a blade)
+                check(def.enchantments().equals(java.util.List.of("minecraft:piercing", "minecraft:punch", "minecraft:lunge")),
+                        "the Thornglaive takes Piercing, Punch and Lunge by id");
+            } else if (name.equals("tidebreaker")) {
+                check(def.enchantments().equals(java.util.List.of("minecraft:lunge")), "the Tidebreaker takes Lunge by id");
             } else {
                 check(def.enchantments().isEmpty(), name + " takes no enchantment by id");
             }

@@ -8,6 +8,7 @@
     "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
     "  It ends your invisibility. Once every 8s.",
     "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3.",
+    "Takes Punch, Piercing and Lunge.",
     "Craft: netherite sword, 2 berries, vine, amethyst block. At a crafting table."
   ],
   "base_item": "minecraft:iron_sword",
@@ -26,6 +27,11 @@
       "excellentenchants:swords_axes"
     ]
   },
+  "enchantments": [
+    "minecraft:piercing",
+    "minecraft:punch",
+    "minecraft:lunge"
+  ],
   "handheld": true,
   "require_permission": "race:faeloria",
   "locked_message": "Only the Fae of Faeloria can wield this.",
@@ -118,7 +124,8 @@
           "duration": 30,
           "amplifier": 3,
           "target": "hit",
-          "only_hurt": true
+          "only_hurt": true,
+          "root_guard": 100
         },
         {
           "type": "play_sound",

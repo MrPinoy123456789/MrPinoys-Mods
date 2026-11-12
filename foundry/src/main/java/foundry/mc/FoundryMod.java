@@ -164,6 +164,8 @@ public final class FoundryMod implements ModInitializer {
         WornDisplays.registerCommand();
         Swings.register();
         ArmourCloak.register();
+        Bleed.register();
+        FairyFire.register();
         Gate.register();
         Bonuses.register();
         Parry.register();
@@ -257,6 +259,10 @@ public final class FoundryMod implements ModInitializer {
             RocketBan.clear();
             CombatFlight.clear();
             ArmourCloak.clear();
+            Bleed.clear();
+            FairyFire.clear();
+            MeleeEnchants.clear();
+            RootGuard.clear();
             Tidewater.clear();
             ArmsRuntime.clear();
             Hints.clear();
