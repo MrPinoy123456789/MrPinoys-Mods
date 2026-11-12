@@ -97,7 +97,8 @@ public final class StationSitesGameTest {
         ServerPlayer lord = helper.makeMockServerPlayerInLevel();
         ServerPlayer other = helper.makeMockServerPlayerInLevel();
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
-        BlockPos table = helper.absolutePos(new BlockPos(2, 1, 1));
+        // Beside the Bank and in its chunk: the structure can sit on a chunk border, so step the way that stays in.
+        BlockPos table = (at.getX() + 1) >> 4 == at.getX() >> 4 ? at.east() : at.west();
         helper.getLevel().setBlockAndUpdate(at, Blocks.LODESTONE.defaultBlockState());
         helper.getLevel().setBlockAndUpdate(table, Blocks.SMITHING_TABLE.defaultBlockState());
         String site = BankSites.key(helper.getLevel(), at);

@@ -550,8 +550,9 @@ public final class Orders {
         p.add(place("build_stone_bricks", "minecraft:stone_bricks", 64, "Place stone bricks"));
         p.add(place("build_oak_planks", "minecraft:oak_planks", 64, "Place oak planks"));
         p.add(place("build_cobblestone", "minecraft:cobblestone", 64, "Place cobblestone"));
-        p.add(new PoolEntry("dungeon_clears", "deed", DUNGEON, null, null, 1, 25, 10,
-                "Clear wild dungeons, level 10+", 1));
+        // Any wild clear counts (owner, 2026-11-12). "minLevel" on this entry in orders.json raises the bar.
+        p.add(new PoolEntry("dungeon_clears", "deed", DUNGEON, null, null, 1, 25, 0,
+                "Clear wild dungeons", 1));
         p.add(new PoolEntry("supply_crates", "deed", OUTPOST_SUPPLY, null, null, 1, 25, 0,
                 "Deliver Supply Crates", 1));
         p.add(place("deed_stone_bricks", "minecraft:stone_bricks", 64, "Place stone bricks", "deed"));

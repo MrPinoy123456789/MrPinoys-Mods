@@ -357,7 +357,8 @@ Owner approved 2026-11-12 (design: `docs/2026-11-12-weekly-kingdom-orders.md` on
 
 Each kingdom's Order Board asks for six things a week, one a slot: crop, food, ore, craft, build, deed. Players
 right-click the board holding goods. Deeds count on their own: blocks placed on the player's own kingdom's land,
-wild dungeon clears (the `dungeon` earn source, level 10 and up), and Supply Crates Charter reports.
+wild dungeon clears (the `dungeon` earn source, any level; a pool entry's `minLevel` raises the bar), and Supply
+Crates Charter reports.
 
 - **Sizing.** An order asks `perMember` times the kingdom's active members, held between 3 and 12. Active means
   online in the last 7 days and in the kingdom 3 days or more (Charter's join date when its jar offers
