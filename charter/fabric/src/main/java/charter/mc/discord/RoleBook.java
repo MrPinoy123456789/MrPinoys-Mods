@@ -293,6 +293,27 @@ public final class RoleBook {
         return new Plan(create, rename, gone);
     }
 
+    /**
+     * A rank with no role yet takes its kingdom's seat title role of the same name: Azurius's Queen of Azurius was
+     * adopted as a title, and a Queen rank added later must hold that role, not get a second one. Bookkeeping only,
+     * nothing changes in Discord, so it runs in a dry run too. True when something was linked.
+     */
+    public synchronized boolean shareTitles(List<Kingdom> kingdoms) {
+        boolean changed = false;
+        for (Kingdom k : kingdoms) {
+            for (Ranks.Rank r : k.ranks()) {
+                if (r.id().equals(Ranks.DEFAULT) || r.id().equals(Ranks.TOP)) continue;
+                String key = rankKey(k.id(), r.id());
+                if (entries.containsKey(key)) continue;
+                Entry title = entries.get(titleKey(k.id(), r.name()));
+                if (title == null) continue;
+                entries.put(key, new Entry(title.role(), r.name() + "|" + k.name()));
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     /** After a rename went through: the entry now stands for the new name. */
     public synchronized void renamed(String key, String source) {
         Entry e = entries.get(key);

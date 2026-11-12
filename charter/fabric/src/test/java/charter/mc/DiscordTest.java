@@ -337,6 +337,18 @@ final class DiscordTest {
         check("ids: the title match ignores case", fb.wanted(faKing).contains("31"));
         var faMember = new charter.mc.discord.RoleBook.Who(fa, fa, "r2", null, false, false, false, false);
         check("ids: a member at the Queen rank still holds it", fb.wanted(faMember).contains("32"));
+
+        // Azurius, live 2026-11-12: Queen of Azurius is a seat title role; a Queen rank added later shares it.
+        var withQueen = new charter.mc.discord.RoleBook.Kingdom(az, "Azurius", 0, List.of(new charter.org.Ranks.Rank("lord", "King"),
+                new charter.org.Ranks.Rank("r5", "Queen"), new charter.org.Ranks.Rank("commoner", "Commoner")));
+        charter.mc.discord.RoleBook qb = new charter.mc.discord.RoleBook();
+        qb.adopt(map, List.of(azurius.apply("Azurius")), List.of(new charter.mc.discord.RoleBook.Race(az, "Azurius")), guild);
+        check("ids: a new rank named after a title shares its role", qb.shareTitles(List.of(withQueen))
+                && "13".equals(qb.role(charter.mc.discord.RoleBook.rankKey(az, "r5"))) && !qb.shareTitles(List.of(withQueen)));
+        var qp = qb.plan(List.of(withQueen), names);
+        check("ids: no second Queen role is made", qp.create().stream().noneMatch(c -> c.name().equals("Queen of Azurius")) && qp.rename().isEmpty());
+        var azQueenRank = new charter.mc.discord.RoleBook.Who(az, az, "r5", null, false, false, false, false);
+        check("ids: a member at that rank holds the title's role", qb.wanted(azQueenRank).contains("13"));
     }
 
     /** Every custom id on a message's buttons, row by row. */

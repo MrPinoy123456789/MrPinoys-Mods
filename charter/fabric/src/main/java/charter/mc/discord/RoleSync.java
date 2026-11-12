@@ -159,6 +159,7 @@ public final class RoleSync {
      */
     public void reconcile(List<RoleBook.Kingdom> kingdoms) {
         if (!ready() || !book.adopted()) return;
+        if (book.shareTitles(kingdoms)) book.save(bookDir, warn);
         RoleBook.Plan plan = book.plan(kingdoms, nameById);
         for (String key : plan.gone()) {
             if (told.add("gone:" + key)) info.accept("Discord role sync: " + key + " is gone from Charter; its role " + name(book.role(key)) + " is left for staff.");
