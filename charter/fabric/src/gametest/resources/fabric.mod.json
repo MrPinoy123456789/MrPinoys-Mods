@@ -68,6 +68,7 @@
       "charter.gametest.MercenaryToggleGameTest",
       "charter.gametest.LeaveRequestGameTest",
       "charter.gametest.TpaGameTest",
+      "charter.gametest.DiscordBookGameTest",
       "charter.gametest.BookGapsGameTest",
       "charter.gametest.AdminGapsGameTest",
       "charter.gametest.SpawnRulesGameTest",

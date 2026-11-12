@@ -69,6 +69,16 @@ public final class DiscordConfig {
      * its role above every role it hands out.
      */
     public String roleSync = "off";
+    /**
+     * The Charter book and Admin Book on Discord: {@code /me}, {@code /inbox}, {@code /members} for linked players and
+     * {@code /staff} for staff. Off by default.
+     */
+    public boolean book = false;
+    /**
+     * The Discord role that marks staff (its id: Developer Mode, Server Settings, Roles, right click, Copy Role ID).
+     * {@code /staff} also needs the member's linked player to be an operator. Blank: nobody can use {@code /staff}.
+     */
+    public String staffRoleId = "";
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
 

@@ -1,5 +1,6 @@
 package charter.mc.discord;
 
+import charter.id.OrgId;
 import charter.id.PlayerId;
 import charter.mc.CharterMod;
 import charter.mc.CharterRuntime;
@@ -54,6 +55,9 @@ public final class DiscordBridge {
     private static int tickCount;
     private static Path configDir;
     private static volatile RoleSync roles;
+    /** The staff pages, one per server start, so a confirm waiting for its Yes is kept. */
+    private static DiscordStaff staff;
+    private static long startedAt;
     private static Path linksDir;
     private static volatile DiscordRest rest;
     private static DiscordGateway gateway;
@@ -145,7 +149,8 @@ public final class DiscordBridge {
         }
         interactions = new DiscordInteractions(links, DiscordBridge::desk,
                 id -> CharterServer.running() ? CharterServer.runtime().describe.player(id) : Text.get("name.someone"),
-                System::currentTimeMillis, DiscordBridge::saveLinks);
+                System::currentTimeMillis, DiscordBridge::saveLinks).withExtras(DiscordBridge::bookPages);
+        startedAt = System.currentTimeMillis();
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
             if (entry.event() instanceof OrgEvents.Joined joined) toldOfJoin(joined);
@@ -166,10 +171,10 @@ public final class DiscordBridge {
                     boolean oneServer = config.guildId != null && !config.guildId.isBlank();
                     if (config.commandsInDms || !oneServer) {
                         // Everywhere, DMs included. Clear the server's own copy so the commands do not show twice.
-                        rest.putCommands(app, "", DiscordMessages.commands());
+                        rest.putCommands(app, "", DiscordMessages.commands(config.book));
                         if (oneServer) rest.putCommands(app, config.guildId, new com.google.gson.JsonArray());
                     } else {
-                        rest.putCommands(app, config.guildId, DiscordMessages.commands());
+                        rest.putCommands(app, config.guildId, DiscordMessages.commands(config.book));
                         // The application is Charter's alone: with the commands in one server, clear any
                         // global ones (a bot this application used to run left its own there).
                         rest.putCommands(app, "", new com.google.gson.JsonArray());
@@ -202,6 +207,7 @@ public final class DiscordBridge {
     }
 
     private static void stop() {
+        staff = null;
         roles = null;
         connected = false;
         if (CharterServer.running()) CharterServer.runtime().state.joinGate = p -> true;
@@ -235,8 +241,20 @@ public final class DiscordBridge {
         if (r == null || app == null) return;
         String id = interaction.get("id").getAsString();
         String token = interaction.get("token").getAsString();
-        boolean click = DiscordInteractions.type(interaction) == DiscordInteractions.TYPE_COMPONENT;
-        var deferred = r.defer(id, token, click);
+        int type = DiscordInteractions.type(interaction);
+        boolean click = type == DiscordInteractions.TYPE_COMPONENT;
+        if (click && config.book) {
+            // A button that opens a modal must answer with the modal itself, at once, before any acknowledgement.
+            String customId = interaction.getAsJsonObject("data").get("custom_id").getAsString();
+            JsonObject modal = customId.startsWith("cb:m:") ? DiscordBook.modal(customId)
+                    : customId.startsWith("cs:m:") ? DiscordStaff.modal(customId) : null;
+            if (modal != null) {
+                r.modal(id, token, modal);
+                return;
+            }
+        }
+        boolean update = click || (type == DiscordInteractions.TYPE_MODAL_SUBMIT && interaction.has("message"));
+        var deferred = r.defer(id, token, update);
         CompletableFuture<JsonObject> reply = new CompletableFuture<>();
         server.execute(() -> {
             try {
@@ -498,6 +516,51 @@ public final class DiscordBridge {
         ctx.getSource().sendSuccess(() -> Component.literal(Text.get(muted ? "admin.discord.who_muted" : "admin.discord.who",
                 "player", name, "discord", discord.get())).withStyle(ChatFormatting.AQUA), false);
         return 1;
+    }
+
+    // ---- the book on Discord ----
+
+    private static final java.util.Set<String> BOOK_COMMANDS = java.util.Set.of("me", "inbox", "members");
+
+    /** On the server thread: the book's commands, clicks and modals, or null for anything else. */
+    private static JsonObject bookPages(String user, JsonObject interaction) {
+        if (!config.book || !CharterServer.running()) return null;
+        int type = DiscordInteractions.type(interaction);
+        JsonObject data = interaction.has("data") ? interaction.getAsJsonObject("data") : new JsonObject();
+        String name = type == DiscordInteractions.TYPE_COMMAND && data.has("name") ? data.get("name").getAsString() : null;
+        String customId = type != DiscordInteractions.TYPE_COMMAND && data.has("custom_id") ? data.get("custom_id").getAsString() : null;
+        boolean forBook = (name != null && BOOK_COMMANDS.contains(name)) || (customId != null && customId.startsWith(DiscordBook.PREFIX));
+        boolean forStaff = "staff".equals(name) || (customId != null && customId.startsWith(DiscordStaff.PREFIX));
+        if (!forBook && !forStaff) return null;
+        var me = links.playerOf(user);
+        if (me.isEmpty()) return DiscordMessages.text(Text.get("discord.not_linked"));
+        CharterRuntime rt = CharterServer.runtime();
+        DiscordBook book = new DiscordBook(rt.state, rt.engine, rt.describe, DiscordBridge::chroniclePage, charter.mc.book.LeaderPages::doesNothing);
+        if (forBook) {
+            if (name == null) return book.click(me.get(), customId, data);
+            return switch (name) {
+                case "me" -> book.me(me.get());
+                case "inbox" -> book.inbox(me.get(), null);
+                default -> book.members(me.get(), 0, null);
+            };
+        }
+        MinecraftServer server = CharterServer.server();
+        String why = DiscordStaff.refusal(interaction, config.staffRoleId, me,
+                p -> server != null && DiscordStaff.isOp(server, p, rt.describe.player(p)));
+        if (why != null) return DiscordMessages.text(Text.get(why));
+        if (staff == null) staff = new DiscordStaff(server, rt, book);
+        if (name != null) return staff.menu(null);
+        return staff.click(user, me.get(), customId, data, startedAt);
+    }
+
+    /** The newest Chronicle page of a kingdom, or of the realm for null. */
+    private static String chroniclePage(OrgId kingdom) {
+        CharterRuntime rt = CharterServer.runtime();
+        var templates = charter.mc.chronicle.Chronicles.templates();
+        var volume = kingdom == null
+                ? charter.mc.chronicle.ChronicleBooks.realm(rt.state, templates, rt.knobs.chronicleShowAdmin, 1)
+                : charter.mc.chronicle.ChronicleBooks.faction(rt.state, templates, rt.knobs.chronicleShowAdmin, kingdom, 1);
+        return volume.pages().size() > 1 ? volume.pages().get(1) : null;
     }
 
     // ---- Discord roles ----

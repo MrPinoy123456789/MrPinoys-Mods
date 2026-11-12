@@ -55,6 +55,14 @@ public final class DiscordRest {
         return call("POST", "/interactions/" + interactionId + "/" + interactionToken + "/callback", body, false);
     }
 
+    /** Answers an interaction with a modal at once: a modal cannot follow an acknowledgement. */
+    public CompletableFuture<JsonElement> modal(String interactionId, String interactionToken, JsonObject modal) {
+        JsonObject body = new JsonObject();
+        body.addProperty("type", 9);
+        body.add("data", modal);
+        return call("POST", "/interactions/" + interactionId + "/" + interactionToken + "/callback", body, false);
+    }
+
     /** Puts the real reply in place of the acknowledgement. */
     public CompletableFuture<JsonElement> editReply(String applicationId, String interactionToken, JsonObject message) {
         return call("PATCH", "/webhooks/" + applicationId + "/" + interactionToken + "/messages/@original", message, false);

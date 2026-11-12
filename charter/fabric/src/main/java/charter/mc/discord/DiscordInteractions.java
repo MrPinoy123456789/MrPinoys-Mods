@@ -22,6 +22,19 @@ public final class DiscordInteractions {
 
     static final int TYPE_COMMAND = 2;
     static final int TYPE_COMPONENT = 3;
+    static final int TYPE_MODAL_SUBMIT = 5;
+
+    /** More pages on top of linking and join requests: the book. Returns null for an interaction it does not take. */
+    public interface Extras {
+        JsonObject handle(String user, JsonObject interaction);
+    }
+
+    private Extras extras;
+
+    public DiscordInteractions withExtras(Extras extras) {
+        this.extras = extras;
+        return this;
+    }
 
     private final LinkBook links;
     private final Supplier<JoinDesk> desk;
@@ -61,6 +74,10 @@ public final class DiscordInteractions {
         String user = userId(interaction);
         if (user == null) return DiscordMessages.text(Text.get("discord.unknown"));
         JsonObject data = interaction.has("data") ? interaction.getAsJsonObject("data") : new JsonObject();
+        if (extras != null) {
+            JsonObject taken = extras.handle(user, interaction);
+            if (taken != null) return taken;
+        }
         return switch (type(interaction)) {
             case TYPE_COMMAND -> command(user, string(data, "name"), data);
             case TYPE_COMPONENT -> click(user, string(data, "custom_id"));

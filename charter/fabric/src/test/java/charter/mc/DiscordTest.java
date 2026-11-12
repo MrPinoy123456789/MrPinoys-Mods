@@ -53,6 +53,8 @@ final class DiscordTest {
         oneLinkEachWay();
         staffPasteDiscordIds();
         rolesFollowCharter();
+        theBookOnDiscord();
+        onlyStaffGetStaffPages();
         linksSurviveARestart();
         aLordSeesAndAnswersRequests();
         aMemberWithoutThePowerCannotAnswer();
@@ -160,6 +162,64 @@ final class DiscordTest {
         links.link(player("alice"), "2");
         links.unlink(player("alice"));
         check("roles: every ended link is told, so its roles come off", ended.equals(java.util.List.of("1", "2")));
+    }
+
+    static void theBookOnDiscord() {
+        World w = new World();
+        charter.mc.discord.DiscordBook book = new charter.mc.discord.DiscordBook(w.state, w.engine, w.describe, k -> null, p -> false);
+        String notYours = Text.get("discord.book.members.not_yours");
+        check("book: a plain member has no members desk", book.members(w.member, 0, null).get("content").getAsString().equals(notYours));
+        check("book: a player with no kingdom has none", book.manages(w.dave).isEmpty());
+        book.release(w.member, w.lord);
+        check("book: a plain member cannot release the Lord", w.state.isMember(w.lord, w.org));
+        check("book: the Lord has the desk", book.manages(w.lord).isPresent());
+        String roster = book.members(w.lord, 0, null).get("content").getAsString();
+        check("book: the roster names every member", roster.contains("Lord") && roster.contains("Member"));
+
+        book.invite(w.lord, "carol");
+        check("book: invite by name, any case, while they are offline", w.state.invite(w.org, w.carol).isPresent());
+        String inbox = book.inbox(w.carol, null).get("content").getAsString();
+        check("book: the invite is in their inbox", inbox.contains("Oakvale"));
+        book.accept(w.carol, w.org);
+        check("book: accepting from Discord joins", w.state.isMember(w.carol, w.org));
+        book.invite(w.lord, "nobody-here");
+        check("book: an unknown name invites nobody", w.state.invites().isEmpty());
+
+        book.release(w.lord, w.carol);
+        check("book: the Lord releases an offline member", !w.state.isMember(w.carol, w.org));
+        JsonObject bad = book.click(w.lord, "cb:rel:not-a-uuid", new JsonObject());
+        check("book: a bad id is refused, not thrown", bad.get("content").getAsString().equals(Text.get("discord.unknown")));
+        JsonObject grant = book.grant(w.member, w.dave, "MANAGE_MEMBERS");
+        check("book: a plain member cannot give powers", grant.get("content").getAsString().equals(notYours));
+    }
+
+    private static JsonObject staffClick(boolean inGuild, String... roles) {
+        JsonObject i = new JsonObject();
+        if (inGuild) {
+            JsonObject member = new JsonObject();
+            JsonArray r = new JsonArray();
+            for (String role : roles) r.add(role);
+            member.add("roles", r);
+            i.add("member", member);
+        }
+        return i;
+    }
+
+    static void onlyStaffGetStaffPages() {
+        PlayerId op = player("op");
+        java.util.Optional<PlayerId> linked = java.util.Optional.of(op);
+        java.util.function.Predicate<PlayerId> isOp = p -> p.equals(op);
+        String role = "555555555555555555";
+        check("staff: no staff role set means no staff pages", "discord.staff.off".equals(charter.mc.discord.DiscordStaff.refusal(staffClick(true, role), "", linked, isOp)));
+        check("staff: never from a DM", "discord.staff.in_server".equals(charter.mc.discord.DiscordStaff.refusal(staffClick(false), role, linked, isOp)));
+        check("staff: a member without the role is refused", "discord.staff.no_role".equals(charter.mc.discord.DiscordStaff.refusal(staffClick(true, "1"), role, linked, isOp)));
+        check("staff: the role without a link is refused", "discord.not_linked".equals(charter.mc.discord.DiscordStaff.refusal(staffClick(true, role), role, java.util.Optional.empty(), isOp)));
+        check("staff: the role on a player who is not an operator is refused",
+                "discord.staff.not_op".equals(charter.mc.discord.DiscordStaff.refusal(staffClick(true, role), role, java.util.Optional.of(player("bob")), isOp)));
+        check("staff: the role and an operator get in", charter.mc.discord.DiscordStaff.refusal(staffClick(true, "1", role), role, linked, isOp) == null);
+        check("config: the book is off until turned on", !new DiscordConfig().book && new DiscordConfig().staffRoleId.isEmpty());
+        check("book: its commands are only offered when on",
+                DiscordMessages.commands(false).size() == 3 && DiscordMessages.commands(true).size() == 7);
     }
 
     static void oneLinkEachWay() {

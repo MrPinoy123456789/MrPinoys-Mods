@@ -72,6 +72,11 @@ public final class DiscordMessages {
 
     /** The bot's slash commands, for a bulk overwrite. Usable in a server and in the bot's DMs. */
     public static JsonArray commands() {
+        return commands(false);
+    }
+
+    /** The commands, with the book's own when {@code book} is on. */
+    public static JsonArray commands(boolean book) {
         JsonArray out = new JsonArray();
         JsonObject link = command("link", Text.get("discord.command.link"));
         JsonObject code = new JsonObject();
@@ -87,6 +92,12 @@ public final class DiscordMessages {
         out.add(link);
         out.add(command("unlink", Text.get("discord.command.unlink")));
         out.add(command("requests", Text.get("discord.command.requests")));
+        if (book) {
+            out.add(command("me", Text.get("discord.command.me")));
+            out.add(command("inbox", Text.get("discord.command.inbox")));
+            out.add(command("members", Text.get("discord.command.members")));
+            out.add(command("staff", Text.get("discord.command.staff")));
+        }
         return out;
     }
 
