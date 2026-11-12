@@ -19,6 +19,7 @@
       "chartercurrency.KingdomNamesGameTest",
       "chartercurrency.DepositSaveGameTest",
       "chartercurrency.RenownEarnGameTest",
+      "chartercurrency.EarnResultGameTest",
       "chartercurrency.StationSitesGameTest",
       "chartercurrency.MintAskGameTest",
       "chartercurrency.RenownRewardsGameTest",

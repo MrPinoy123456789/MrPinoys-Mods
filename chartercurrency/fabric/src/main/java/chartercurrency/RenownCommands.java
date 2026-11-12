@@ -113,6 +113,7 @@ final class RenownCommands {
 
     // ---- /chartercurrency earn ---------------------------------------------
 
+    /** Returns the Valor paid: 0 for +0 or a failure. Other mods read it; the line's wording is read too. */
     private int earn(CommandContext<CommandSourceStack> ctx, int level, String run) {
         CommandSourceStack source = ctx.getSource();
         String name = StringArgumentType.getString(ctx, "player");
@@ -164,7 +165,9 @@ final class RenownCommands {
                         .put("halved", r.halved()).put("hardCapped", r.hardCapped())
                         .put("renown", r.renown()).put("renownTo", r.renownTarget())
                         .put("outcome", String.valueOf(r.outcome())));
-        return 1;
+        // The result is the Valor paid, so a mod running this from the console reads the real amount without
+        // parsing the line (Wild Dungeons, 2026-11-12). +0 and every failure return 0.
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0, r.valor()));
     }
 
     /** The one line the player sees (SPEC 6.5). */
