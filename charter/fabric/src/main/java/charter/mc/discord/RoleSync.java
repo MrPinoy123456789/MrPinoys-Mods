@@ -31,7 +31,7 @@ public final class RoleSync {
     public record Report(Result result, List<String> added, List<String> removed) {
     }
 
-    private record Job(PlayerId player, String discord, Set<String> wanted, Consumer<Report> reply) {
+    private record Job(PlayerId player, String discord, Set<String> wanted, Set<String> keep, Consumer<Report> reply) {
     }
 
     private final DiscordRest rest;
@@ -225,7 +225,7 @@ public final class RoleSync {
         Set<String> wanted = new LinkedHashSet<>();
         for (String id : book.wanted(who)) if (nameById.containsKey(id)) wanted.add(id);
         if (!force && wanted.equals(pushed.get(player))) return;
-        queue.add(new Job(player, discord, wanted, reply));
+        queue.add(new Job(player, discord, wanted, book.keep(who), reply));
         pump();
     }
 
@@ -233,7 +233,7 @@ public final class RoleSync {
     public void cleared(PlayerId player, String discord) {
         pushed.remove(player);
         if (!ready()) return;
-        queue.add(new Job(null, discord, Set.of(), null));
+        queue.add(new Job(null, discord, Set.of(), Set.of(), null));
         pump();
     }
 
@@ -266,7 +266,9 @@ public final class RoleSync {
             }
             Set<String> held = new LinkedHashSet<>();
             for (JsonElement r : member.getAsJsonObject().getAsJsonArray("roles")) held.add(r.getAsString());
-            RoleMap.Plan plan = RoleMap.plan(held, job.wanted(), book.roleIds());
+            Set<String> managed = new LinkedHashSet<>(book.roleIds());
+            managed.removeAll(job.keep());
+            RoleMap.Plan plan = RoleMap.plan(held, job.wanted(), managed);
             List<String> added = names(plan.add());
             List<String> removed = names(plan.remove());
             if (plan.empty()) {

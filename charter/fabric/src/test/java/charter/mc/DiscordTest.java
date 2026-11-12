@@ -296,6 +296,15 @@ final class DiscordTest {
         check("ids: a member holds kingdom, race and rank roles", book.wanted(captain).equals(java.util.Set.of("10", "11", "14")));
         var queen = new charter.mc.discord.RoleBook.Who(az, az, "lord", "Queen", false, false, false, false);
         check("ids: a Lord with a seat title holds the title's role", book.wanted(queen).contains("13") && !book.wanted(queen).contains("12"));
+        var untitled = new charter.mc.discord.RoleBook.Who(az, az, "lord", null, false, false, false, false);
+        var keep = book.keep(untitled);
+        check("ids: a Lord with no title in Charter keeps the King or Queen role staff gave", keep.contains("12") && keep.contains("13"));
+        java.util.Set<String> managed = new java.util.LinkedHashSet<>(book.roleIds());
+        managed.removeAll(keep);
+        var lordPlan = charter.mc.discord.RoleMap.plan(java.util.Set.of("10", "11", "13", "15"), book.wanted(untitled), managed);
+        check("ids: so the Queen keeps Queen, and only a hand-given Commoners comes off", !lordPlan.remove().contains("13") && lordPlan.remove().equals(java.util.Set.of("15")));
+        check("ids: an untitled Lord is given no King role either (it might be a Queen)", !book.wanted(untitled).contains("12"));
+        check("ids: a titled Lord or a member keeps nothing extra", book.keep(queen).isEmpty() && book.keep(captain).isEmpty());
         var commoner = new charter.mc.discord.RoleBook.Who(az, az, "commoner", null, true, false, false, false);
         check("ids: the default rank is the Commoners role", book.wanted(commoner).equals(java.util.Set.of("10", "11", "15")));
         var clear = charter.mc.discord.RoleMap.plan(java.util.Set.of("16", "10"), java.util.Set.of(), book.roleIds());

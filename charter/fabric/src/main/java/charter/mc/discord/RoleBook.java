@@ -147,12 +147,34 @@ public final class RoleBook {
         if (w.kingdom() != null) {
             String byTitle = w.title() == null ? null : role(titleKey(w.kingdom(), w.title()));
             if (byTitle != null) add(out, byTitle);
-            else if (w.rank() != null && !w.defaultRank()) add(out, role(rankKey(w.kingdom(), w.rank())));
+            else if (w.rank() != null && !w.defaultRank() && !(Ranks.TOP.equals(w.rank()) && titled(w.kingdom()))) {
+                add(out, role(rankKey(w.kingdom(), w.rank())));
+            }
         }
         boolean commoner = w.kingdom() == null ? !w.mercenary() : w.defaultRank() && kingdomRole != null;
         if (commoner) add(out, role(specialKey("commoners")));
         if (w.prisoner()) add(out, role(specialKey("prisoner")));
         if (w.executed()) add(out, role(specialKey("executed")));
+        return out;
+    }
+
+    /** True when this kingdom's Lords have title roles (King, Queen): then the top rank gives none of its own. */
+    private boolean titled(OrgId kingdom) {
+        String prefix = "title:" + kingdom.value() + ":";
+        return entries.keySet().stream().anyMatch(k -> k.startsWith(prefix));
+    }
+
+    /**
+     * Roles a player keeps although Charter does not ask for them: a Lord whose seat carries no title in Charter keeps
+     * whichever of their kingdom's title roles (King, Queen, Emperor) staff gave them, and the top rank's role. Charter
+     * cannot tell a King from a Queen until the Lord picks a title, so it adds none of them and takes none away.
+     */
+    public synchronized Set<String> keep(Who w) {
+        Set<String> out = new LinkedHashSet<>();
+        if (w.kingdom() == null || !Ranks.TOP.equals(w.rank()) || w.title() != null) return out;
+        String prefix = "title:" + w.kingdom().value() + ":";
+        for (var e : entries.entrySet()) if (e.getKey().startsWith(prefix)) out.add(e.getValue().role());
+        add(out, role(rankKey(w.kingdom(), Ranks.TOP)));
         return out;
     }
 
