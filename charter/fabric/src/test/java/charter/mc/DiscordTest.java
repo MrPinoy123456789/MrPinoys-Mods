@@ -56,6 +56,7 @@ final class DiscordTest {
         rolesByCharterId();
         theBookOnDiscord();
         inboxAndMembersGoBack();
+        ranksOnDiscord();
         onlyStaffGetStaffPages();
         linksSurviveARestart();
         aLordSeesAndAnswersRequests();
@@ -388,6 +389,91 @@ final class DiscordTest {
         check("back: a full inbox stays within Discord's five rows", rows.size() <= 5);
         check("back: and still ends with Back", rows.get(rows.size() - 1).contains("cb:me"));
         check("back: the hidden invite is counted", full.get("content").getAsString().contains(Text.get("discord.requests.more", "count", 1)));
+    }
+
+    /** The book's Ranks page on Discord: a Lord changes the ladder through the same actions; a plain member cannot. */
+    static void ranksOnDiscord() {
+        World w = new World();
+        charter.mc.discord.DiscordBook book = new charter.mc.discord.DiscordBook(w.state, w.engine, w.describe, k -> null, p -> false);
+        check("ranks: the members page has a Ranks button", ids(book.members(w.lord, 0, null)).stream().anyMatch(r -> r.contains("cb:ranks")));
+        JsonObject page = book.ranks(w.lord, null);
+        List<String> all = ids(page).stream().flatMap(List::stream).toList();
+        check("ranks: a Lord may pick a rank, add one and set a title", all.contains("cb:rk") && all.contains("cb:m:radd") && all.contains("cb:m:title"));
+        check("ranks: the page stays in five rows and goes back to members", ids(page).size() <= 5 && all.contains("cb:mem:0"));
+
+        int before = w.state.ranks.ladder(w.org).size();
+        check("ranks: a plain member gets no ranks page", book.ranks(w.member, null).getAsJsonArray("components").isEmpty());
+        book.click(w.member, "cb:radd", modal("name", "Spy"));
+        check("ranks: a plain member cannot add a rank from Discord", w.state.ranks.ladder(w.org).size() == before);
+
+        book.click(w.lord, "cb:radd", modal("name", "Queen"));
+        var queen = w.state.ranks.find(w.org, "Queen");
+        check("ranks: a Lord adds a rank from Discord", queen.isPresent() && w.state.ranks.ladder(w.org).size() == before + 1);
+        String id = queen.get().id();
+        JsonObject rankPage = book.click(w.lord, "cb:rk", select(id));
+        List<String> rankIds = ids(rankPage).stream().flatMap(List::stream).toList();
+        check("ranks: a rank page renames, removes and sets powers", rankIds.contains("cb:m:rren:" + id) && rankIds.contains("cb:rrm?:" + id)
+                && rankIds.contains("cb:rpow:" + id) && ids(rankPage).size() <= 5);
+        book.click(w.lord, "cb:rpow:" + id, select("CLAIM"));
+        check("ranks: the Lord gives the rank a power", charter.org.Ranks.powers(w.state, w.clock.now(), w.org, id).contains(charter.grant.Power.CLAIM));
+        book.click(w.lord, "cb:rpow:" + id, select("CLAIM"));
+        check("ranks: and takes it back with the same pick", !charter.org.Ranks.powers(w.state, w.clock.now(), w.org, id).contains(charter.grant.Power.CLAIM));
+        book.setRank(w.lord, w.member, id);
+
+        // Role sync by id: the new rank gets its role at the next pass, and a rename renames it.
+        charter.mc.discord.RoleBook roles = new charter.mc.discord.RoleBook();
+        roles.put(charter.mc.discord.RoleBook.kingdomKey(w.org), "900", "Oakvale");
+        java.util.function.Supplier<List<charter.mc.discord.RoleBook.Kingdom>> kingdoms = () -> List.of(
+                new charter.mc.discord.RoleBook.Kingdom(w.org, "Oakvale", -1, w.state.ranks.ladder(w.org)));
+        var plan = roles.plan(kingdoms.get(), Map.of("900", "Oakvale"));
+        check("ranks: a rank added from Discord gets a role at the next pass",
+                plan.create().stream().anyMatch(c -> c.name().equals("Queen of Oakvale") && "900".equals(c.under())));
+        roles.put(charter.mc.discord.RoleBook.rankKey(w.org, id), "901", "Queen|Oakvale");
+        book.click(w.lord, "cb:rren:" + id, modal("name", "Duchess"));
+        check("ranks: a Lord renames a rank from Discord", w.state.ranks.rank(w.org, id).map(charter.org.Ranks.Rank::name).orElse("").equals("Duchess"));
+        var renamed = roles.plan(kingdoms.get(), Map.of("900", "Oakvale", "901", "Queen of Oakvale"));
+        check("ranks: and its role is renamed at the next pass",
+                renamed.rename().stream().anyMatch(r -> r.role().equals("901") && r.to().equals("Duchess of Oakvale")));
+
+        check("ranks: removing asks first", ids(book.click(w.lord, "cb:rrm?:" + id, new JsonObject())).stream().anyMatch(r -> r.contains("cb:rrm:" + id)));
+        book.click(w.lord, "cb:rrm:" + id, new JsonObject());
+        check("ranks: a Lord removes a rank and its holder drops to the default",
+                w.state.ranks.rank(w.org, id).isEmpty() && w.state.ranks.rankOf(w.state, w.member).map(charter.org.Ranks.Rank::id).orElse("").equals(charter.org.Ranks.DEFAULT));
+
+        book.click(w.lord, "cb:title", modal("title", "King"));
+        check("ranks: a Lord takes a seat title from Discord", w.state.ranks.title(w.state, w.lord).orElse("").equals("King"));
+        book.click(w.lord, "cb:title", modal("title", ""));
+        check("ranks: a blank title clears it", w.state.ranks.title(w.state, w.lord).isEmpty());
+        check("ranks: the modals open with no game state", charter.mc.discord.DiscordBook.modal("cb:m:radd") != null
+                && charter.mc.discord.DiscordBook.modal("cb:m:rren:r1").get("custom_id").getAsString().equals("cb:rren:r1")
+                && charter.mc.discord.DiscordBook.modal("cb:m:title") != null);
+    }
+
+    /** A select menu's answer: one value. */
+    private static JsonObject select(String value) {
+        JsonArray values = new JsonArray();
+        values.add(value);
+        JsonObject data = new JsonObject();
+        data.add("values", values);
+        return data;
+    }
+
+    /** A modal's answer: one text field. */
+    private static JsonObject modal(String field, String value) {
+        JsonObject input = new JsonObject();
+        input.addProperty("type", 4);
+        input.addProperty("custom_id", field);
+        input.addProperty("value", value);
+        JsonArray inner = new JsonArray();
+        inner.add(input);
+        JsonObject row = new JsonObject();
+        row.addProperty("type", 1);
+        row.add("components", inner);
+        JsonArray rows = new JsonArray();
+        rows.add(row);
+        JsonObject data = new JsonObject();
+        data.add("components", rows);
+        return data;
     }
 
     static void oneLinkEachWay() {

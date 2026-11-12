@@ -241,7 +241,8 @@ public final class DiscordBook {
         if (holds(me, org.get(), Power.MANAGE_MEMBERS)) m.button(DiscordUi.SUCCESS, Text.get("discord.book.members.invite"), "cb:m:invite");
         if (p > 0) m.button(DiscordUi.SECONDARY, Text.get("discord.book.prev"), "cb:mem:" + (p - 1));
         if (p < pages - 1) m.button(DiscordUi.SECONDARY, Text.get("discord.book.next"), "cb:mem:" + (p + 1));
-        m.row().button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:me");
+        m.row().button(DiscordUi.SECONDARY, Text.get("book.ranks.title"), "cb:ranks");
+        m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:me");
         return m.build();
     }
 
@@ -322,6 +323,203 @@ public final class DiscordBook {
                 : Text.get("grant.done", "to", describe.player(who), "power", Describe.power(power)));
     }
 
+    // ---- ranks: the book's Ranks page ----
+
+    /**
+     * The kingdom's ranks, top first, with who holds each and what each may do. Whoever may manage ranks picks one to
+     * change it and may add one; a Lord sets their own title. Read only for the rest of the desk.
+     */
+    public JsonObject ranks(PlayerId me, String notice) {
+        Optional<OrgId> found = kingdomOf(me);
+        if (found.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        OrgId kingdom = found.get();
+        var m = DiscordUi.msg();
+        if (notice != null) m.line(notice).line("");
+        ladderLines(m, state, describe, engine.now(), kingdom);
+        if (holds(me, kingdom, Power.MANAGE_RANKS)) {
+            List<DiscordUi.Option> options = new ArrayList<>();
+            for (Ranks.Rank r : state.ranks.ladder(kingdom)) {
+                options.add(new DiscordUi.Option(r.name(), r.id(), Text.get("discord.book.ranks.held", "n",
+                        state.ranks.holders(state, kingdom, r.id()).size())));
+            }
+            m.select("cb:rk", Text.get("discord.book.ranks.pick"), options);
+            if (state.ranks.ladder(kingdom).size() < Ranks.MAX_RANKS) m.button(DiscordUi.SUCCESS, Text.get("book.ranks.add"), "cb:m:radd");
+        }
+        if (Ranks.isRuler(state, me, kingdom)) m.button(DiscordUi.PRIMARY, Text.get("book.ranks.my_title"), "cb:m:title");
+        m.row().button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:mem:0");
+        return m.build();
+    }
+
+    /** The ladder as lines: "Royal Guard: Bob, Ann. Powers: claim land." Shared with the staff page. */
+    static void ladderLines(DiscordUi.Msg m, CharterState state, Describe describe, long now, OrgId kingdom) {
+        m.bold(Text.get("discord.book.ranks.title", "kingdom", describe.org(kingdom)));
+        for (Ranks.Rank r : state.ranks.ladder(kingdom)) {
+            List<PlayerId> who = state.ranks.holders(state, kingdom, r.id());
+            List<String> names = new ArrayList<>();
+            for (PlayerId p : who.subList(0, Math.min(4, who.size()))) {
+                String name = describe.player(p);
+                names.add(state.ranks.title(state, p).map(t -> Text.get("book.ranks.holder_titled", "player", name, "title", t)).orElse(name));
+            }
+            String held = who.isEmpty() ? Text.get("book.ranks.nobody") : String.join(", ", names)
+                    + (who.size() > 4 ? " " + Text.get("book.faction.and_more", "n", who.size() - 4) : "");
+            String line = Text.get("book.ranks.line", "rank", "**" + r.name() + "**", "who", held);
+            if (!r.id().equals(Ranks.TOP)) line += ". " + powersLine(state, now, kingdom, r.id());
+            m.line(line);
+        }
+    }
+
+    /** "Powers: declaring war, claiming land." or "Carries no powers.", as the book says it. */
+    static String powersLine(CharterState state, long now, OrgId kingdom, String rankId) {
+        if (rankId.equals(Ranks.TOP)) return Text.get("book.ranks.top_powers");
+        java.util.Set<Power> powers = Ranks.powers(state, now, kingdom, rankId);
+        if (powers.isEmpty()) return Text.get("book.ranks.no_powers");
+        List<String> names = new ArrayList<>();
+        for (Power power : powers) names.add(Text.get("book.power." + power.name().toLowerCase(Locale.ROOT)));
+        return Text.get("book.ranks.has_powers", "powers", String.join(", ", names));
+    }
+
+    /** One rank: rename, move, remove and, for the Lord, what it may do. */
+    public JsonObject rank(PlayerId me, String rankId, String notice) {
+        Optional<OrgId> found = kingdomOf(me);
+        if (found.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        OrgId kingdom = found.get();
+        if (!holds(me, kingdom, Power.MANAGE_RANKS)) return ranks(me, Text.get("book.ranks.not_yours"));
+        Optional<Ranks.Rank> rank = state.ranks.rank(kingdom, rankId);
+        if (rank.isEmpty()) return ranks(me, notice != null ? notice : Text.get("book.ranks.gone"));
+        var m = DiscordUi.msg();
+        if (notice != null) m.line(notice).line("");
+        rankAbout(m, state, engine.now(), kingdom, rank.get());
+        int at = state.ranks.position(kingdom, rankId);
+        int size = state.ranks.ladder(kingdom).size();
+        boolean middle = !rankId.equals(Ranks.TOP) && !rankId.equals(Ranks.DEFAULT);
+        m.button(DiscordUi.PRIMARY, Text.get("book.ranks.rename"), "cb:m:rren:" + rankId);
+        if (middle && at > 1) m.button(DiscordUi.SECONDARY, Text.get("book.ranks.up"), "cb:rup:" + rankId);
+        if (middle && at < size - 2) m.button(DiscordUi.SECONDARY, Text.get("book.ranks.down"), "cb:rdn:" + rankId);
+        if (middle) m.button(DiscordUi.DANGER, Text.get("book.ranks.remove"), "cb:rrm?:" + rankId);
+        if (!rankId.equals(Ranks.TOP) && Ranks.isRuler(state, me, kingdom)) {
+            java.util.Set<Power> has = Ranks.powers(state, engine.now(), kingdom, rankId);
+            AuthorityResolver authority = new AuthorityResolver(state, engine.now());
+            List<DiscordUi.Option> powers = new ArrayList<>();
+            for (Power power : rankPowers(doesNothing)) {
+                if (!authority.resolve(new Who.AsPlayer(me), kingdom, power, ScopeNeed.NONE, true).ok()) continue;
+                powers.add(powerOption(power, has.contains(power)));
+            }
+            m.select("cb:rpow:" + rankId, Text.get("discord.book.ranks.power_pick"), powers);
+        }
+        m.row().button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:ranks");
+        return m.build();
+    }
+
+    /** What a rank page says first: its name, place, holders, note and powers. Shared with the staff page. */
+    static void rankAbout(DiscordUi.Msg m, CharterState state, long now, OrgId kingdom, Ranks.Rank rank) {
+        String id = rank.id();
+        m.bold(rank.name());
+        m.line(Text.get("book.ranks.about", "rank", rank.name(), "place", state.ranks.position(kingdom, id) + 1,
+                "of", state.ranks.ladder(kingdom).size(), "n", state.ranks.holders(state, kingdom, id).size()));
+        if (id.equals(Ranks.TOP)) m.line(Text.get("book.ranks.top_note"));
+        else if (id.equals(Ranks.DEFAULT)) m.line(Text.get("book.ranks.default_note"));
+        m.line(powersLine(state, now, kingdom, id));
+    }
+
+    /** The powers a rank may ever carry, in the book's order: never a forbidden one, never one that does nothing here. */
+    static List<Power> rankPowers(Predicate<Power> doesNothing) {
+        List<Power> out = new ArrayList<>();
+        for (LeaderPages.Group g : LeaderPages.GROUPS) {
+            for (Power power : g.powers()) {
+                if (!Ranks.FORBIDDEN.contains(power) && !doesNothing.test(power)) out.add(power);
+            }
+        }
+        return out;
+    }
+
+    /** "Claim land: on" with the power's name as the value; picking it turns it the other way. */
+    static DiscordUi.Option powerOption(Power power, boolean on) {
+        String label = Text.get(on ? "book.ranks.power_on" : "book.ranks.power_off",
+                "power", Text.get("book.grant.power." + power.name().toLowerCase(Locale.ROOT)));
+        return new DiscordUi.Option(label, power.name(), null);
+    }
+
+    Predicate<Power> doesNothing() {
+        return doesNothing;
+    }
+
+    private String rankName(OrgId kingdom, String rankId) {
+        return state.ranks.rank(kingdom, rankId).map(Ranks.Rank::name).orElse(rankId);
+    }
+
+    public JsonObject addRank(PlayerId me, String typed) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        if (typed == null || typed.isBlank()) return ranks(me, Text.get("book.ranks.no_name"));
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new charter.org.actions.AddRank(kingdom.get(), typed));
+        return ranks(me, ran.line() != null ? ran.line() : Text.get("book.ranks.added", "rank", Ranks.clean(typed).orElse(typed)));
+    }
+
+    public JsonObject renameRank(PlayerId me, String rankId, String typed) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        if (typed == null || typed.isBlank()) return rank(me, rankId, Text.get("book.ranks.no_name"));
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new charter.org.actions.RenameRank(kingdom.get(), rankId, typed));
+        return rank(me, rankId, ran.line() != null ? ran.line() : Text.get("book.ranks.renamed", "rank", Ranks.clean(typed).orElse(typed)));
+    }
+
+    public JsonObject moveRank(PlayerId me, String rankId, boolean up) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new charter.org.actions.MoveRank(kingdom.get(), rankId, up));
+        return rank(me, rankId, ran.line() != null ? ran.line() : Text.get("book.ranks.moved"));
+    }
+
+    public JsonObject askRemoveRank(PlayerId me, String rankId) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        Optional<Ranks.Rank> rank = state.ranks.rank(kingdom.get(), rankId);
+        if (rank.isEmpty()) return ranks(me, Text.get("book.ranks.gone"));
+        List<Ranks.Rank> ladder = state.ranks.ladder(kingdom.get());
+        return DiscordUi.msg().line(Text.get("book.ranks.remove_confirm", "rank", rank.get().name(),
+                        "n", state.ranks.holders(state, kingdom.get(), rankId).size(), "default", ladder.get(ladder.size() - 1).name()))
+                .button(DiscordUi.DANGER, Text.get("book.ranks.remove_verb", "rank", rank.get().name()), "cb:rrm:" + rankId)
+                .button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:rk:" + rankId).build();
+    }
+
+    public JsonObject removeRank(PlayerId me, String rankId) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        String name = rankName(kingdom.get(), rankId);
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new charter.org.actions.RemoveRank(kingdom.get(), rankId));
+        if (ran.proposed()) return ranks(me, ran.line());
+        if (ran.line() != null) return rank(me, rankId, ran.line());
+        return ranks(me, Text.get("book.ranks.removed", "rank", name));
+    }
+
+    public JsonObject rankPower(PlayerId me, String rankId, String powerName) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        Power power;
+        try {
+            power = Power.valueOf(powerName);
+        } catch (IllegalArgumentException bad) {
+            return rank(me, rankId, Text.get("discord.unknown"));
+        }
+        boolean on = !Ranks.powers(state, engine.now(), kingdom.get(), rankId).contains(power);
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new charter.org.actions.SetRankPower(kingdom.get(), rankId, power, on));
+        String what = Text.get("book.grant.power." + power.name().toLowerCase(Locale.ROOT));
+        return rank(me, rankId, ran.line() != null ? ran.line() : Text.get(on ? "book.ranks.power_given" : "book.ranks.power_taken", "power", what));
+    }
+
+    /** A Lord's own seat title (King, Queen); blank goes back to the top rank's name. */
+    public JsonObject seatTitle(PlayerId me, String typed) {
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isEmpty() || manages(me).isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
+        String title = typed == null ? "" : typed.strip();
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new charter.org.actions.SetSeatTitle(kingdom.get(), me, title));
+        if (ran.line() != null) return ranks(me, ran.line());
+        String name = describe.player(me);
+        String top = state.ranks.ladder(kingdom.get()).get(0).name();
+        return ranks(me, title.isEmpty() ? Text.get("book.ranks.title_cleared", "player", name, "top", top)
+                : Text.get("book.ranks.title_set", "player", name, "shown", state.ranks.shown(state, me).map(Ranks.Rank::name).orElse(title)));
+    }
+
     /** Invite by name: any player the server knows, online or not. */
     public JsonObject invite(PlayerId me, String typed) {
         Optional<OrgId> org = manages(me);
@@ -400,6 +598,17 @@ public final class DiscordBook {
                 case "rel?" -> askRelease(me, player(p[2]));
                 case "rel" -> release(me, player(p[2]));
                 case "invite" -> invite(me, DiscordUi.field(data, "name"));
+                case "ranks" -> ranks(me, null);
+                case "rk" -> p.length > 2 ? rank(me, p[2], null)
+                        : DiscordUi.values(data).isEmpty() ? ranks(me, null) : rank(me, DiscordUi.values(data).get(0), null);
+                case "radd" -> addRank(me, DiscordUi.field(data, "name"));
+                case "rren" -> renameRank(me, p[2], DiscordUi.field(data, "name"));
+                case "rup" -> moveRank(me, p[2], true);
+                case "rdn" -> moveRank(me, p[2], false);
+                case "rrm?" -> askRemoveRank(me, p[2]);
+                case "rrm" -> removeRank(me, p[2]);
+                case "rpow" -> DiscordUi.values(data).isEmpty() ? rank(me, p[2], null) : rankPower(me, p[2], DiscordUi.values(data).get(0));
+                case "title" -> seatTitle(me, DiscordUi.field(data, "title"));
                 default -> DiscordMessages.text(Text.get("discord.unknown"));
             };
         } catch (RuntimeException bad) {
@@ -412,6 +621,18 @@ public final class DiscordBook {
         if ("cb:m:invite".equals(id)) {
             return DiscordUi.modal(INVITE_MODAL, Text.get("discord.book.members.invite"),
                     List.<String[]>of(new String[] {"name", Text.get("discord.book.members.invite_name")}));
+        }
+        if ("cb:m:radd".equals(id)) {
+            return DiscordUi.modal("cb:radd", Text.get("book.ranks.add"),
+                    List.<String[]>of(new String[] {"name", Text.get("discord.book.ranks.name")}));
+        }
+        if (id.startsWith("cb:m:rren:")) {
+            return DiscordUi.modal("cb:rren:" + id.substring(10), Text.get("book.ranks.rename_title"),
+                    List.<String[]>of(new String[] {"name", Text.get("discord.book.ranks.new_name")}));
+        }
+        if ("cb:m:title".equals(id)) {
+            return DiscordUi.modal("cb:title", Text.get("book.ranks.my_title"),
+                    List.<String[]>of(new String[] {"title", Text.get("discord.book.ranks.title_field"), "optional"}));
         }
         return null;
     }

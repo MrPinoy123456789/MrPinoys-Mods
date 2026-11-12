@@ -46,7 +46,7 @@ public final class DiscordStaff {
     static final long CONFIRM_MILLIS = 5 * 60_000L;
 
     /** A command waiting for its Yes. */
-    record Pending(String discord, String command, String what, PlayerId target, long expires) {
+    record Pending(String discord, String command, String what, PlayerId target, OrgId kingdom, long expires) {
     }
 
     private final MinecraftServer server;
@@ -108,6 +108,7 @@ public final class DiscordStaff {
         m.row();
         m.button(DiscordUi.PRIMARY, Text.get("discord.staff.ledger"), "cs:m:ledger");
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.orphans"), "cs:orphans");
+        m.button(DiscordUi.SECONDARY, Text.get("book.ranks.title"), "cs:kr");
         return m.build();
     }
 
@@ -182,13 +183,19 @@ public final class DiscordStaff {
 
     /** Shows exactly what will run and a Yes that runs only that. */
     JsonObject confirm(String discord, String command, String what, PlayerId target) {
+        return confirm(discord, command, what, target, null);
+    }
+
+    /** As above; with a kingdom, Back and the answer go to that kingdom's ranks. */
+    JsonObject confirm(String discord, String command, String what, PlayerId target, OrgId kingdom) {
         long now = System.currentTimeMillis();
         pending.values().removeIf(p -> p.expires() <= now);
         String token = Long.toString(random.nextLong() & Long.MAX_VALUE, 36);
-        pending.put(token, new Pending(discord, command, what, target, now + CONFIRM_MILLIS));
+        pending.put(token, new Pending(discord, command, what, target, kingdom, now + CONFIRM_MILLIS));
         var m = DiscordUi.msg().line(what).line("`/" + command + "`");
         m.button(DiscordUi.DANGER, Text.get("discord.staff.yes"), "cs:do:" + token);
-        m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), target != null ? "cs:who:" + target.value() : "cs:menu");
+        m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), target != null ? "cs:who:" + target.value()
+                : kingdom != null ? "cs:kranks:" + kingdom.value() : "cs:menu");
         return m.build();
     }
 
@@ -200,7 +207,8 @@ public final class DiscordStaff {
         if (p.expires() <= System.currentTimeMillis()) return menu(Text.get("discord.staff.expired"));
         List<String> out = run(staff, p.command());
         String said = out.isEmpty() ? Text.get("discord.staff.done") : String.join("\n", out);
-        return p.target() != null ? card(p.target(), said) : menu(said);
+        if (p.target() != null) return card(p.target(), said);
+        return p.kingdom() != null ? kingdomRanks(p.kingdom(), said) : menu(said);
     }
 
     /** Runs one of this class's own commands as {@code staff}, offline or not, and returns what it said. */
@@ -292,6 +300,16 @@ public final class DiscordStaff {
                     return card(player(p[2]), null);
                 case "do":
                     return yes(discord, staff, p[2]);
+                case "kr":
+                    return kingdomPick(null);
+                case "krk":
+                    return DiscordUi.values(data).isEmpty() ? kingdomPick(null) : kingdomRanks(org(DiscordUi.values(data).get(0)), null);
+                case "kranks":
+                    return kingdomRanks(org(p[2]), null);
+                case "krank":
+                    return DiscordUi.values(data).isEmpty() ? kingdomRanks(org(p[2]), null) : kingdomRank(org(p[2]), DiscordUi.values(data).get(0), null);
+                case "kadd": case "kren": case "kup": case "kdn": case "krm": case "kpow": case "ktitle":
+                    return rankAsk(discord, verb, org(p[2]), p.length > 3 ? p[3] : null, data);
                 default:
                     return target(discord, staff, verb, player(p[2]), data);
             }
@@ -386,6 +404,131 @@ public final class DiscordStaff {
             default:
                 return menu(Text.get("discord.unknown"));
         }
+    }
+
+    // ---- ranks of any kingdom ----
+
+    private JsonObject kingdomPick(String notice) {
+        var m = DiscordUi.msg();
+        if (notice != null) m.line(notice).line("");
+        m.bold(Text.get("book.ranks.title"));
+        List<DiscordUi.Option> options = new ArrayList<>();
+        for (Organization o : kingdoms()) options.add(new DiscordUi.Option(o.name(), o.id.value().toString(), null));
+        m.select("cs:krk", Text.get("discord.staff.ranks_pick"), options);
+        return m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cs:menu").build();
+    }
+
+    /** A kingdom's ladder, a rank to pick, Add a rank, and a title button for each Lord. */
+    JsonObject kingdomRanks(OrgId kingdom, String notice) {
+        var st = rt.state;
+        if (st.org(kingdom).isEmpty()) return kingdomPick(Text.get("discord.unknown"));
+        var m = DiscordUi.msg();
+        if (notice != null) m.line(notice).line("");
+        DiscordBook.ladderLines(m, st, rt.describe, rt.clock.now(), kingdom);
+        List<DiscordUi.Option> options = new ArrayList<>();
+        for (Ranks.Rank r : st.ranks.ladder(kingdom)) {
+            options.add(new DiscordUi.Option(r.name(), r.id(), Text.get("discord.book.ranks.held", "n", st.ranks.holders(st, kingdom, r.id()).size())));
+        }
+        m.select("cs:krank:" + kingdom.value(), Text.get("discord.book.ranks.pick"), options);
+        if (st.ranks.ladder(kingdom).size() < Ranks.MAX_RANKS) m.button(DiscordUi.SUCCESS, Text.get("book.ranks.add"), "cs:m:kadd:" + kingdom.value());
+        for (var seat : charter.gov.Deciders.of(st, kingdom).map(o -> o.holders()).orElse(List.of())) {
+            m.button(DiscordUi.PRIMARY, Text.get("book.ranks.title_of", "player", rt.describe.player(seat.player())),
+                    "cs:m:ktitle:" + kingdom.value() + ":" + seat.player().value());
+        }
+        m.row().button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cs:kr");
+        return m.build();
+    }
+
+    /** One rank of any kingdom: rename, move, remove and what it may do. */
+    JsonObject kingdomRank(OrgId kingdom, String rankId, String notice) {
+        var st = rt.state;
+        Optional<Ranks.Rank> rank = st.ranks.rank(kingdom, rankId);
+        if (rank.isEmpty()) return kingdomRanks(kingdom, Text.get("book.ranks.gone"));
+        var m = DiscordUi.msg();
+        if (notice != null) m.line(notice).line("");
+        DiscordBook.rankAbout(m, st, rt.clock.now(), kingdom, rank.get());
+        int at = st.ranks.position(kingdom, rankId);
+        int size = st.ranks.ladder(kingdom).size();
+        boolean middle = !rankId.equals(Ranks.TOP) && !rankId.equals(Ranks.DEFAULT);
+        String ids = kingdom.value() + ":" + rankId;
+        m.button(DiscordUi.PRIMARY, Text.get("book.ranks.rename"), "cs:m:kren:" + ids);
+        if (middle && at > 1) m.button(DiscordUi.SECONDARY, Text.get("book.ranks.up"), "cs:kup:" + ids);
+        if (middle && at < size - 2) m.button(DiscordUi.SECONDARY, Text.get("book.ranks.down"), "cs:kdn:" + ids);
+        if (middle) m.button(DiscordUi.DANGER, Text.get("book.ranks.remove"), "cs:krm:" + ids);
+        if (!rankId.equals(Ranks.TOP)) {
+            java.util.Set<charter.grant.Power> has = Ranks.powers(st, rt.clock.now(), kingdom, rankId);
+            List<DiscordUi.Option> powers = new ArrayList<>();
+            for (charter.grant.Power power : DiscordBook.rankPowers(book.doesNothing())) powers.add(DiscordBook.powerOption(power, has.contains(power)));
+            m.select("cs:kpow:" + ids, Text.get("discord.book.ranks.power_pick"), powers);
+        }
+        m.row().button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cs:kranks:" + kingdom.value());
+        return m.build();
+    }
+
+    /** Each rank change as the admin rank command it is, asked first like every staff action. */
+    private JsonObject rankAsk(String discord, String verb, OrgId kingdom, String rankId, JsonObject data) {
+        var st = rt.state;
+        if (st.org(kingdom).isEmpty()) return kingdomPick(Text.get("discord.unknown"));
+        String kname = rt.describe.org(kingdom);
+        String base = "charter admin faction title " + StringArgumentType.escapeIfRequired(kname) + " ";
+        boolean byRank = !verb.equals("kadd") && !verb.equals("ktitle");
+        String rank = byRank ? st.ranks.rank(kingdom, rankId).map(Ranks.Rank::name).orElse(null) : null;
+        if (byRank && rank == null) return kingdomRanks(kingdom, Text.get("book.ranks.gone"));
+        switch (verb) {
+            case "kadd": {
+                String name = typedName(DiscordUi.field(data, "name"));
+                if (name == null) return kingdomRanks(kingdom, Text.get("book.ranks.no_name"));
+                return confirm(discord, base + "add " + name, Text.get("discord.staff.rank_add_ask", "rank", name, "kingdom", kname), null, kingdom);
+            }
+            case "kren": {
+                String name = typedName(DiscordUi.field(data, "name"));
+                if (name == null) return kingdomRank(kingdom, rankId, Text.get("book.ranks.no_name"));
+                return confirm(discord, base + "rename " + rankId + " " + name,
+                        Text.get("discord.staff.rank_rename_ask", "rank", rank, "kingdom", kname, "name", name), null, kingdom);
+            }
+            case "kup":
+            case "kdn":
+                return confirm(discord, base + (verb.equals("kup") ? "up " : "down ") + rankId,
+                        Text.get(verb.equals("kup") ? "discord.staff.rank_up_ask" : "discord.staff.rank_down_ask", "rank", rank, "kingdom", kname), null, kingdom);
+            case "krm": {
+                List<Ranks.Rank> ladder = st.ranks.ladder(kingdom);
+                return confirm(discord, base + "remove " + rankId, Text.get("discord.staff.rank_remove_ask", "rank", rank, "kingdom", kname,
+                        "n", st.ranks.holders(st, kingdom, rankId).size(), "default", ladder.get(ladder.size() - 1).name()), null, kingdom);
+            }
+            case "kpow": {
+                List<String> picked = DiscordUi.values(data);
+                if (picked.isEmpty()) return kingdomRank(kingdom, rankId, null);
+                charter.grant.Power power = charter.grant.Power.valueOf(picked.get(0));
+                boolean on = !Ranks.powers(st, rt.clock.now(), kingdom, rankId).contains(power);
+                return confirm(discord, base + "power " + rankId + " " + power.name().toLowerCase(Locale.ROOT) + (on ? " on" : " off"),
+                        Text.get(on ? "discord.staff.rank_power_on_ask" : "discord.staff.rank_power_off_ask", "rank", rank, "kingdom", kname,
+                                "power", charter.mc.Describe.power(power)), null, kingdom);
+            }
+            case "ktitle": {
+                PlayerId lord = player(rankId);
+                String who = rt.describe.player(lord);
+                String top = st.ranks.ladder(kingdom).get(0).name();
+                String typed = DiscordUi.field(data, "title");
+                String title = typed == null || typed.isBlank() ? "" : typedName(typed);
+                if (title == null) return kingdomRanks(kingdom, Text.get("book.ranks.no_title", "top", top));
+                return confirm(discord, base + "lordtitle " + lord.value() + (title.isEmpty() ? "" : " " + title),
+                        title.isEmpty() ? Text.get("discord.staff.title_clear_ask", "player", who, "top", top)
+                                : Text.get("discord.staff.title_ask", "player", who, "title", title), null, kingdom);
+            }
+            default:
+                return menu(Text.get("discord.unknown"));
+        }
+    }
+
+    /** A typed rank name or title on one line, or null when there is nothing usable. The command checks it again. */
+    static String typedName(String typed) {
+        if (typed == null) return null;
+        String s = typed.strip().replaceAll("\\s+", " ");
+        return s.isEmpty() || s.length() > 64 ? null : s;
+    }
+
+    private static OrgId org(String s) {
+        return new OrgId(UUID.fromString(s));
     }
 
     // ---- answers that come later ----
@@ -507,6 +650,18 @@ public final class DiscordStaff {
                     new String[] {"who", Text.get("discord.staff.ledger_who"), "optional"},
                     new String[] {"where", Text.get("discord.staff.ledger_where"), "optional"},
                     new String[] {"since", Text.get("discord.staff.ledger_since"), "optional"}));
+        }
+        if (id.startsWith("cs:m:kadd:")) {
+            return DiscordUi.modal("cs:kadd:" + id.substring(10), Text.get("book.ranks.add"),
+                    List.<String[]>of(new String[] {"name", Text.get("discord.book.ranks.name")}));
+        }
+        if (id.startsWith("cs:m:kren:")) {
+            return DiscordUi.modal("cs:kren:" + id.substring(10), Text.get("book.ranks.rename_title"),
+                    List.<String[]>of(new String[] {"name", Text.get("discord.book.ranks.new_name")}));
+        }
+        if (id.startsWith("cs:m:ktitle:")) {
+            return DiscordUi.modal("cs:ktitle:" + id.substring(12), Text.get("book.ranks.title_form"),
+                    List.<String[]>of(new String[] {"title", Text.get("discord.book.ranks.title_field"), "optional"}));
         }
         if (id.startsWith("cs:m:give:") || id.startsWith("cs:m:take:")) {
             String verb = id.substring(5, 9);

@@ -592,7 +592,7 @@ public final class DiscordBridge {
     }
 
     /** The kingdoms players belong to, with their ranks, as the role book sees them. On the server thread. */
-    static java.util.List<RoleBook.Kingdom> kingdoms(CharterRuntime rt) {
+    public static java.util.List<RoleBook.Kingdom> kingdoms(CharterRuntime rt) {
         java.util.List<RoleBook.Kingdom> out = new java.util.ArrayList<>();
         for (var org : rt.state.orgs()) {
             if (!org.isTopLevel() || !org.exists() || org.npc || org.adminKingdom || org.raceOnly) continue;
