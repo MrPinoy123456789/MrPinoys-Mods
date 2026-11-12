@@ -83,6 +83,12 @@ public final class CharterState {
      */
     public charter.api.PaymentPort payment = new charter.api.NoPayment();
 
+    /**
+     * Who may come into a kingdom they are not already in, by asking, an invite or an answer (an admin's act is never
+     * gated). Never saved: the host installs it (Charter's Discord link rule) and by default everyone may.
+     */
+    public java.util.function.Predicate<PlayerId> joinGate = p -> true;
+
     private final Map<OrgId, Organization> orgs = new LinkedHashMap<>();
     private final Map<PlayerId, PlayerRecord> players = new LinkedHashMap<>();
     private final Map<PlayerId, MemberRecord> memberships = new LinkedHashMap<>();

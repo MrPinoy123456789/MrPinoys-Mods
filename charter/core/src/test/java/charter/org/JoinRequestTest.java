@@ -7,8 +7,10 @@ import charter.history.HistoryEvent;
 import charter.id.OrgId;
 import charter.id.PlayerId;
 import charter.org.actions.AcceptInvite;
+import charter.org.actions.AddMember;
 import charter.org.actions.Admit;
 import charter.org.actions.Apply;
+import charter.org.actions.Expel;
 import charter.org.actions.InviteMember;
 import charter.org.actions.Reject;
 
@@ -35,6 +37,7 @@ public final class JoinRequestTest {
         anInviteAcceptedClearsTheRequest();
         everyRouteIntoAKingdomClearsTheRequest();
         anOperatorCanRejectARequest();
+        theJoinGateNeedsALink();
     }
 
     private static OrgId world(Fixture f) {
@@ -155,5 +158,22 @@ public final class JoinRequestTest {
         check("8: the request is gone", f.state.joinRequestOf(DEE).isEmpty());
         check("8: nobody joined", !f.state.isMember(DEE, org));
         eq("8: a second reject finds nothing", OrgReasons.NO_REQUEST.key(), f.admin(new Reject(org, DEE)).reasonKey());
+    }
+
+    /** The host's join gate (Charter's Discord link rule): it turns away asking, invites and answers, never an admin. */
+    static void theJoinGateNeedsALink() {
+        Fixture f = new Fixture();
+        OrgId org = world(f);
+        f.as(DEE, new Apply(DEE, org));
+        f.state.joinGate = p -> !p.equals(DEE);
+        eq("gate: an old request cannot be admitted", "they_not_linked", f.as(KRIS, new Admit(org, DEE)).reasonKey());
+        f.as(KRIS, new Reject(org, DEE));
+        eq("gate: asking is refused", "not_linked", f.as(DEE, new Apply(DEE, org)).reasonKey());
+        eq("gate: inviting is refused", "they_not_linked", f.as(KRIS, new InviteMember(org, DEE)).reasonKey());
+        check("gate: an admin still adds", f.admin(new AddMember(org, DEE)).done());
+        check("gate: Dee is in", f.state.isMember(DEE, org));
+        f.state.joinGate = p -> true;
+        f.admin(new Expel(org, DEE));
+        check("gate: open again, asking works", f.as(DEE, new Apply(DEE, org)).done());
     }
 }

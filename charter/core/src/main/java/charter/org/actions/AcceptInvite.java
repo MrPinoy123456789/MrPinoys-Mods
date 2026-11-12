@@ -40,6 +40,7 @@ public record AcceptInvite(PlayerId player, OrgId org) implements Action {
         if (ctx.state.org(org).isEmpty()) return Outcome.refuse(charter.engine.Reason.NO_SUCH_ORG);
         if (ctx.state.invite(org, player).isEmpty()) return Outcome.refuse(OrgReasons.NO_INVITE);
         if (Joining.closed(ctx, org)) return Outcome.refuse(OrgReasons.CLOSED);
+        if (Joining.gated(ctx, player, org)) return Outcome.refuse(OrgReasons.NOT_LINKED);
         Optional<MemberRecord> current = ctx.state.membership(player);
         if (current.isPresent()) {
             if (current.get().org().equals(org)) return Outcome.refuse(OrgReasons.ALREADY_MEMBER);

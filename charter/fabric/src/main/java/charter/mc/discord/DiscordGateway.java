@@ -36,6 +36,10 @@ public final class DiscordGateway {
 
         /** A slash command or a button click. */
         void interaction(JsonObject interaction);
+
+        /** Discord closed the connection for good (a bad token): it stays down until the server restarts. */
+        default void stopped(int code) {
+        }
     }
 
     static final String GATEWAY = "wss://gateway.discord.gg/?v=10&encoding=json";
@@ -291,6 +295,7 @@ public final class DiscordGateway {
                             + (code == 4004 ? "The bot token is wrong. " : "") + "Discord stays off until the server restarts.");
                     stopped = true;
                     cancelHeartbeat();
+                    safely(() -> listener.stopped(code));
                     return;
                 }
                 if (FRESH.contains(code)) forgetSession();

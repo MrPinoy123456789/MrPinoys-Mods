@@ -57,6 +57,12 @@ public final class DiscordConfig {
      * announced in one message afterwards. 0 messages every request at once.
      */
     public int quietMinutes = 10;
+    /**
+     * A player must link Discord before they ask to join a kingdom, accept an invite or are admitted. Admins adding
+     * someone are never stopped, and members already in a kingdom stay. Only enforced while the bot is connected, so a
+     * bad token never locks joining.
+     */
+    public boolean linkRequiredToJoin = false;
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
 

@@ -23,6 +23,15 @@ final class Joining {
         return ctx.state.org(ctx.state.root(org)).map(o -> o.adminKingdom || o.raceOnly).orElse(false);
     }
 
+    /**
+     * True when the join gate turns this player away: not an admin's act, not a move inside the kingdom they are
+     * already in, and the host's gate says no ({@link charter.state.CharterState#joinGate}).
+     */
+    static boolean gated(ActionContext ctx, PlayerId player, OrgId org) {
+        if (ctx.admin() || ctx.state.joinGate.test(player)) return false;
+        return ctx.state.membership(player).map(m -> !ctx.state.root(m.org()).equals(ctx.state.root(org))).orElse(true);
+    }
+
     static List<HistoryEvent> join(ActionContext ctx, PlayerId player, OrgId org) {
         OrgId from = ctx.state.membership(player).map(MemberRecord::org).orElse(null);
         List<HistoryEvent> events = new ArrayList<>();

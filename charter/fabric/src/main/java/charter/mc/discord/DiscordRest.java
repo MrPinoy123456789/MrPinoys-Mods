@@ -72,6 +72,12 @@ public final class DiscordRest {
         });
     }
 
+    /** Members of the server whose username or nickname starts with {@code query}: up to {@code limit}. */
+    public CompletableFuture<JsonElement> searchMembers(String guildId, String query, int limit) {
+        String q = java.net.URLEncoder.encode(query, java.nio.charset.StandardCharsets.UTF_8);
+        return call("GET", "/guilds/" + guildId.strip() + "/members/search?query=" + q + "&limit=" + limit, null, true);
+    }
+
     // ---- plumbing ----
 
     private CompletableFuture<JsonElement> call(String method, String path, JsonElement body, boolean authed) {

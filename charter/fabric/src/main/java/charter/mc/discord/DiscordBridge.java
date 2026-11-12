@@ -57,6 +57,8 @@ public final class DiscordBridge {
     private static DiscordGateway gateway;
     private static volatile DiscordInteractions interactions;
     private static volatile String applicationId;
+    /** True from the gateway's READY until a fatal close or the server stopping: only then is the join gate enforced. */
+    private static volatile boolean connected;
 
     private DiscordBridge() {
     }
@@ -67,6 +69,7 @@ public final class DiscordBridge {
         ServerLifecycleEvents.SERVER_STARTED.register(DiscordBridge::start);
         ServerLifecycleEvents.AFTER_SAVE.register((s, flush, force) -> saveLinks());
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> stop());
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> remind(handler.player));
         ServerTickEvents.END_SERVER_TICK.register(s -> {
             if (++tickCount % 200 == 0) sendDigests();
         });
@@ -125,6 +128,7 @@ public final class DiscordBridge {
                 System::currentTimeMillis, DiscordBridge::saveLinks);
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
+            if (entry.event() instanceof OrgEvents.Joined joined) toldOfJoin(joined);
             if (entry.event() instanceof charter.raid.RaidEvents.RaidStarted raid) toldOfRaid(raid);
             if (entry.event() instanceof charter.season.SeasonEvents.OutpostHorned horn) toldOfHorn(horn);
         });
@@ -133,6 +137,7 @@ public final class DiscordBridge {
             public void ready(String app, String botName) {
                 boolean first = applicationId == null;
                 applicationId = app;
+                connected = true;
                 if (first) {
                     boolean oneServer = config.guildId != null && !config.guildId.isBlank();
                     if (config.commandsInDms || !oneServer) {
@@ -153,11 +158,28 @@ public final class DiscordBridge {
             public void interaction(JsonObject interaction) {
                 answer(server, interaction);
             }
+
+            @Override
+            public void stopped(int code) {
+                connected = false;
+            }
         }, CharterMod.LOG::info, CharterMod.LOG::warn);
         gateway.start();
+        if (config.linkRequiredToJoin) {
+            LinkBook book = links;
+            CharterServer.runtime().state.joinGate = p -> !connected || book.discordOf(p).isPresent();
+            CharterMod.LOG.info("Discord: joining a kingdom needs a linked account (once the bot is connected).");
+        }
+    }
+
+    /** The join gate is being enforced right now. */
+    public static boolean gateOn() {
+        return config.linkRequiredToJoin && connected && links != null;
     }
 
     private static void stop() {
+        connected = false;
+        if (CharterServer.running()) CharterServer.runtime().state.joinGate = p -> true;
         if (gateway != null) gateway.stop();
         saveLinks();
         gateway = null;
@@ -219,6 +241,32 @@ public final class DiscordBridge {
             if (gate.forMember(member, now) != NoticeGate.Verdict.SEND) continue;
             links.discordOf(member).ifPresent(user -> rest.directMessage(user, DiscordMessages.requests(d.answerable(member), notice)));
         }
+    }
+
+    /** On the server thread: someone came into a kingdom with no link while the gate is on, so an admin added them. Say so. */
+    private static void toldOfJoin(OrgEvents.Joined joined) {
+        if (!gateOn() || links.discordOf(joined.player()).isPresent() || !CharterServer.running()) return;
+        var rt = CharterServer.runtime();
+        if (joined.from() != null && rt.state.root(joined.from()).equals(rt.state.root(joined.org()))) return;
+        MinecraftServer server = CharterServer.server();
+        if (server == null) return;
+        String line = Text.get("discord.joined_unlinked", "player", rt.describe.player(joined.player()), "kingdom", rt.describe.org(joined.org()));
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (charter.mc.CharterPerms.admin(p)) p.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.GRAY));
+        }
+        ServerPlayer joiner = server.getPlayerList().getPlayer(joined.player().value());
+        if (joiner != null) remind(joiner);
+    }
+
+    /** On login: a kingdom member with no link is told how to link, while the gate is on. */
+    private static void remind(ServerPlayer player) {
+        if (!gateOn() || !CharterServer.running()) return;
+        PlayerId id = new PlayerId(player.getUUID());
+        if (links.discordOf(id).isPresent() || CharterServer.runtime().state.membership(id).isEmpty()) return;
+        String line = Text.get("discord.link_reminder");
+        player.sendOverlayMessage(Component.literal(line).withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.GOLD)
+                .withStyle(s -> s.withClickEvent(new ClickEvent.SuggestCommand("/charter discord link"))));
     }
 
     /** On the server thread: a mercenary blew a raid horn; message every linked member of the kingdom who has not muted Charter. */
@@ -368,8 +416,25 @@ public final class DiscordBridge {
     private static int adminLink(CommandContext<CommandSourceStack> ctx) {
         PlayerId player = adminTarget(ctx);
         if (player == null) return 0;
-        String discord = LinkBook.discordId(StringArgumentType.getString(ctx, "discord"));
-        if (discord == null) return adminFail(ctx, Text.get("admin.discord.bad_id"));
+        String typed = StringArgumentType.getString(ctx, "discord");
+        String discord = LinkBook.discordId(typed);
+        if (discord != null) return adminLinkTo(ctx, player, discord);
+        String name = LinkBook.discordUsername(typed);
+        if (name == null) return adminFail(ctx, Text.get("admin.discord.bad_id"));
+        if (config.guildId == null || config.guildId.isBlank()) return adminFail(ctx, Text.get("admin.discord.no_guild"));
+        DiscordRest r = rest;
+        MinecraftServer server = ctx.getSource().getServer();
+        r.searchMembers(config.guildId, name, 10).thenAccept(found -> server.execute(() -> {
+            if (!on()) return;
+            java.util.List<String> ids = LinkBook.exactUsername(found, name);
+            if (ids.isEmpty()) adminFail(ctx, Text.get("admin.discord.no_member", "name", name));
+            else if (ids.size() > 1) adminFail(ctx, Text.get("admin.discord.many", "name", name));
+            else adminLinkTo(ctx, player, ids.get(0));
+        }));
+        return 1;
+    }
+
+    private static int adminLinkTo(CommandContext<CommandSourceStack> ctx, PlayerId player, String discord) {
         var describe = CharterServer.runtime().describe;
         String name = describe.player(player);
         if (links.discordOf(player).filter(discord::equals).isPresent()) {

@@ -119,6 +119,7 @@ HTTP and WebSocket clients. Code: `charter.mc.discord`; tests: `DiscordTest`.
    | `commandsInDms` | `true` | `/link` and `/requests` also work in a DM with the bot (the commands are registered everywhere, and `guildId`'s server has its own copy cleared). `false` keeps them to the `guildId` server only |
    | `notifyJoinRequests` | `true` | DM linked members who may take players in when someone asks to join |
    | `notifyRaids` | `true` | DM every linked member of a kingdom when a Raid Horn or outpost horn sounds there (only while raids or the outpost season are on) |
+   | `linkRequiredToJoin` | `false` | A player must link Discord before asking to join a kingdom, accepting an invite or being admitted. Admin adds and members already in stay as they are; members with no link get a reminder at login. Only enforced while the bot is connected |
    | `linkCodeMinutes` | `10` | How long a link code works |
    | `applicantCooldownMinutes` | `60` | The same player asking the same faction again within this long is not announced again. `0` turns it off |
    | `quietMinutes` | `10` | After a member is messaged, requests for the next this long are held and announced in one message. `0` messages every request |
@@ -137,7 +138,7 @@ asked sees it. Five wrong codes from one Discord account make it wait 15 minutes
 One Discord account per player: linking again replaces the old link. Links are
 kept in the world's `charter/discord-links.json`; codes are not saved.
 
-**Staff**: `/charter admin discord link <player> <discord id>` links a player by hand (the id, or a pasted `<@id>` mention; Developer Mode, right click the user, Copy User ID). It replaces any old link on either side and says so. `/charter admin discord unlink <player>` and `/charter admin discord who <player>` undo and check it. Needs `charter.admin`, and each use is in the siege log.
+**Staff**: `/charter admin discord link <player> <discord id>` links a player by hand: their Discord username (needs `guildId`; nicknames never count), user id or a pasted `<@id>` mention. It replaces any old link on either side and says so. `/charter admin discord unlink <player>` and `/charter admin discord who <player>` undo and check it. Needs `charter.admin`, and each use is in the siege log.
 
 **Quiet or loud**: `/charter discord notify off` in game stops every Discord DM for that player: join requests, raid and outpost horn alerts (`/requests` still works); `notify on` brings them back. Mutes are kept in `charter/discord-mutes.json`.
 

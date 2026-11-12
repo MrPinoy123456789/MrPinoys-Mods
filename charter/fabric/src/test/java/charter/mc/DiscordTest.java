@@ -110,6 +110,14 @@ final class DiscordTest {
         check("discord id: too short is refused", LinkBook.discordId("12345") == null);
         check("discord id: a role mention is refused", LinkBook.discordId("<@&218460489120874498>") == null);
         check("discord id: blank is refused", LinkBook.discordId("") == null && LinkBook.discordId(null) == null);
+        check("username: plain, @ and case", "thepiesman".equals(LinkBook.discordUsername(" @ThePiesMan ")));
+        check("username: dots and underscores", "lisha_.9".equals(LinkBook.discordUsername("lisha_.9")));
+        check("username: spaces are not usernames", LinkBook.discordUsername("Lisha Fairy") == null);
+        com.google.gson.JsonArray found = com.google.gson.JsonParser.parseString("[{\"user\":{\"id\":\"111111111111111111\",\"username\":\"milo\"}},"
+                + "{\"user\":{\"id\":\"222222222222222222\",\"username\":\"milo2\",\"global_name\":\"milo\"},\"nick\":\"milo\"}]").getAsJsonArray();
+        check("username: only the exact username counts, never a nickname", LinkBook.exactUsername(found, "milo").equals(java.util.List.of("111111111111111111")));
+        check("username: a failed search finds nobody", LinkBook.exactUsername(null, "milo").isEmpty());
+        check("config: joining needs no link until turned on", !new charter.mc.discord.DiscordConfig().linkRequiredToJoin);
     }
 
     static void oneLinkEachWay() {

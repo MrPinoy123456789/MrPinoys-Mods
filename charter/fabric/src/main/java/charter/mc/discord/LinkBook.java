@@ -155,6 +155,32 @@ public final class LinkBook {
         return s.matches("\\d{17,20}") ? s : null;
     }
 
+    /** A Discord username as staff type it (an {@code @} in front is fine), lower case; null when it cannot be one. */
+    public static String discordUsername(String typed) {
+        if (typed == null) return null;
+        String s = typed.strip();
+        if (s.startsWith("@")) s = s.substring(1);
+        s = s.toLowerCase(Locale.ROOT);
+        return s.matches("[a-z0-9_.]{2,32}") ? s : null;
+    }
+
+    /**
+     * The user ids in a member search result whose username is exactly {@code username}. Nicknames and display names
+     * never count: anyone can set those to look like someone else.
+     */
+    public static java.util.List<String> exactUsername(JsonElement found, String username) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (found == null || !found.isJsonArray()) return out;
+        for (JsonElement e : found.getAsJsonArray()) {
+            if (!e.isJsonObject() || !e.getAsJsonObject().has("user")) continue;
+            JsonObject user = e.getAsJsonObject().getAsJsonObject("user");
+            if (user.has("username") && user.has("id") && user.get("username").getAsString().equalsIgnoreCase(username)) {
+                out.add(user.get("id").getAsString());
+            }
+        }
+        return out;
+    }
+
     /** Upper case, with spaces and dashes a player might add taken out. */
     static String normalise(String typed) {
         if (typed == null) return "";
