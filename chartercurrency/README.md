@@ -382,6 +382,13 @@ Crates Charter reports.
 | `/chartercurrency orders progress "<kingdom>" outpost_supply <crates> <player>` | Charter runs it on each Supply Crate put in an outpost store. Returns 1 when it counted |
 | `/chartercurrency orders reload` | Reads `orders.json` again. Boards drawn this week keep their orders |
 
+**Season points.** `onFilledCommand` in `orders.json` (empty by default) is a console line run once when an order
+fills, with `%kingdom%` (org id), `%kingdom_name%`, `%order%` and `%player%`. Each order records that it ran, so
+a reload or restart never sends it again; a failure is logged, not retried. While it is set, every board shows
+`War effort: N of 6` (`effortLabel`), N being the orders the kingdom filled this week.
+
+Who is online is recorded while orders are off too, so the first week after switching on is sized by real members.
+
 A Supply Crate order is drawn only for a kingdom holding an outpost at the draw, read from Charter's
 `<world>/charter/outposts.json` (`[{name, holder, crates, hoursLeft}]`, holder by kingdom name or id). The board
 then names the hungriest outpost ("Midgard needs 3 crates"). Without the file, no crate orders are drawn.

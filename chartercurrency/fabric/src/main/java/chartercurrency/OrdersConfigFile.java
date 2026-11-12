@@ -28,9 +28,18 @@ final class OrdersConfigFile {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** The game side's own settings: when the week starts, and where Charter writes its outposts. */
-    record Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile) {
+    /**
+     * {@code onFilledCommand}: a console line run once when an order fills (season points; owner, 2026-11-12),
+     * with %kingdom% (org id), %kingdom_name%, %order% and %player%. Empty runs nothing and hides the board's
+     * effort line. {@code effortLabel} names that line.
+     */
+    record Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel) {
         static Timing defaults() {
-            return new Timing(DayOfWeek.MONDAY, ZoneId.of("UTC"), "charter/outposts.json");
+            return new Timing(DayOfWeek.MONDAY, ZoneId.of("UTC"), "charter/outposts.json", "", "War effort");
+        }
+
+        boolean effortOn() {
+            return onFilledCommand != null && !onFilledCommand.isBlank();
         }
     }
 
@@ -77,6 +86,10 @@ final class OrdersConfigFile {
                 zone = t.resetZone();
             }
             String outposts = s.has("outpostsFile") ? s.get("outpostsFile").getAsString() : t.outpostsFile();
+            String onFilled = s.has("onFilledCommand") && !s.get("onFilledCommand").isJsonNull()
+                    ? s.get("onFilledCommand").getAsString().trim() : t.onFilledCommand();
+            if (onFilled.startsWith("/")) onFilled = onFilled.substring(1);
+            String effortLabel = s.has("effortLabel") ? s.get("effortLabel").getAsString() : t.effortLabel();
 
             List<Orders.PoolEntry> pool = new ArrayList<>();
             if (root.has("pool")) {
@@ -95,7 +108,7 @@ final class OrdersConfigFile {
             } else {
                 pool = defaults.pool();
             }
-            return new Loaded(settings, pool, new Timing(day, zone, outposts));
+            return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel));
         } catch (IOException | RuntimeException e) {
             CharterCurrencyMod.LOG.warn("orders.json could not be read; Kingdom Orders stay off", e);
             return defaults;
@@ -120,6 +133,8 @@ final class OrdersConfigFile {
         settings.addProperty("shoutOut", s.shoutOut());
         settings.addProperty("dungeonDeeds", s.dungeonDeeds());
         settings.addProperty("outpostsFile", l.timing().outpostsFile());
+        settings.addProperty("onFilledCommand", l.timing().onFilledCommand());
+        settings.addProperty("effortLabel", l.timing().effortLabel());
         JsonArray slots = new JsonArray();
         for (String slot : s.slots()) slots.add(slot);
         settings.add("slots", slots);

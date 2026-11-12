@@ -118,10 +118,12 @@ final class KingdomOrders {
         this.server = server;
         int t = server.getTickCount();
         if (t % WEEK_CHECK_TICKS == 0) roll();
-        if (!enabled()) return;
+        // Who is online is kept while orders are off too, so the first week after switching them on is sized by
+        // the kingdoms' real members rather than the floor.
         if (t % PRESENCE_TICKS == 0) {
             for (ServerPlayer p : server.getPlayerList().getPlayers()) seen(p);
         }
+        if (!enabled()) return;
         if (t % DISPLAY_TICKS == 0) refreshDisplays(server);
     }
 
@@ -132,7 +134,6 @@ final class KingdomOrders {
     }
 
     void seen(ServerPlayer player) {
-        if (!enabled()) return;
         UUID id = player.getUUID();
         String kingdom;
         Long since;
@@ -214,6 +215,13 @@ final class KingdomOrders {
         if (board == null) {
             out.append(Component.literal("\nNo orders this week").withStyle(ChatFormatting.GRAY));
             return out;
+        }
+        OrdersConfigFile.Timing tm = timing;
+        if (tm.effortOn()) {
+            int filled = 0;
+            for (Orders.Order o : board.orders) if (o.filled) filled++;
+            out.append(Component.literal("\n" + tm.effortLabel() + ": " + filled + " of " + board.orders.size())
+                    .withStyle(ChatFormatting.YELLOW));
         }
         for (Orders.Order o : board.orders) {
             String line = "\n" + o.label + "  " + o.have + "/" + o.need;
@@ -444,11 +452,55 @@ final class KingdomOrders {
                             .player(player, name).kingdom(kingdom).currency("renown").amount(g.renown())
                             .put("order", label));
         }
+        if (g.filled()) effort(kingdom, g.index(), name);
         if (g.boardDone() && orders.settings().shoutOut() && server != null) {
             server.getPlayerList().broadcastSystemMessage(Component.literal(name(kingdom) + " filled its orders this week.")
                     .withStyle(ChatFormatting.GOLD), false);
         }
         if (g.filled() && server != null) refreshDisplays(server);
+    }
+
+    /**
+     * Runs {@code onFilledCommand} for an order that just filled (season points), once: the order records that it
+     * ran, so a reload or restart never sends it again. A command that fails is logged, never retried.
+     */
+    private void effort(String kingdom, int index, String player) {
+        OrdersConfigFile.Timing tm = timing;
+        if (!tm.effortOn() || server == null) return;
+        if (!orders.markEffort(kingdom, index)) return;
+        String key = orders.peek(kingdom).map(b -> b.orders.get(index).key).orElse("");
+        String line = tm.onFilledCommand()
+                .replace("%kingdom_name%", name(kingdom))
+                .replace("%kingdom%", kingdom)
+                .replace("%order%", key)
+                .replace("%player%", player == null ? "" : player);
+        int result;
+        try {
+            result = server.getCommands().getDispatcher().execute(line,
+                    server.createCommandSourceStack().withSuppressedOutput());
+        } catch (Exception e) {
+            CharterCurrencyMod.LOG.warn("Kingdom Orders on-filled command failed ({}): {}", e.getMessage(), line);
+            result = -1;
+        }
+        lastEffortLine = line;
+        effortRuns++;
+        s.log.tx(KingdomNames.traced(s.kingdoms.source(), kingdom) + " filled order " + key
+                        + "; ran '" + line + "' (" + result + ")",
+                Analytics.Event.of(Analytics.ORDER_FILLED).kingdom(kingdom).put("order", key).put("effort", line)
+                        .put("result", result));
+    }
+
+    /** The last on-filled line run and how many have run, for tests. */
+    volatile String lastEffortLine;
+    volatile int effortRuns;
+
+    /** Tests swap the game side settings (the on-filled command) without a file. */
+    void timingForTest(OrdersConfigFile.Timing t) {
+        this.timing = t;
+    }
+
+    OrdersConfigFile.Timing timing() {
+        return timing;
     }
 
     // ---- outposts (Charter's file) ------------------------------------------------------------

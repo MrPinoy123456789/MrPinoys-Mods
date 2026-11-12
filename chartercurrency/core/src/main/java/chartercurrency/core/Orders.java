@@ -115,6 +115,8 @@ public final class Orders {
         /** Per player UUID: Valor already settled for what they brought (paid, or lost to the weekly cap). */
         public Map<String, Long> settled = new LinkedHashMap<>();
         public boolean filled;
+        /** The on-filled command (season points) has run for this order; never again this week. */
+        public boolean effortSent;
 
         public Order() {}
 
@@ -432,6 +434,35 @@ public final class Orders {
         return Math.multiplyExact(brought, o.share) / o.perMember;
     }
 
+    /**
+     * Marks the on-filled command as run for a filled order. True only the first time, so the command runs once
+     * per order per week whatever reloads or restarts happen.
+     */
+    public boolean markEffort(String kingdom, int index) {
+        String k = norm(kingdom);
+        synchronized (lock) {
+            Board b = state.boards.get(k);
+            if (b == null || b.week != state.week || index < 0 || index >= b.orders.size()) return false;
+            Order o = b.orders.get(index);
+            if (!o.filled || o.effortSent) return false;
+            o.effortSent = true;
+        }
+        onChange.run();
+        return true;
+    }
+
+    /** Orders a kingdom has filled this week. */
+    public int filledCount(String kingdom) {
+        String k = norm(kingdom);
+        synchronized (lock) {
+            Board b = state.boards.get(k);
+            if (b == null || b.week != state.week) return 0;
+            int n = 0;
+            for (Order o : b.orders) if (o.filled) n++;
+            return n;
+        }
+    }
+
     /** A copy of a kingdom's board this week, for display. */
     public Optional<Board> peek(String kingdom) {
         String k = norm(kingdom);
@@ -487,6 +518,7 @@ public final class Orders {
             x.by = new LinkedHashMap<>(o.by);
             x.settled = new LinkedHashMap<>(o.settled);
             x.filled = o.filled;
+            x.effortSent = o.effortSent;
             c.orders.add(x);
         }
         return c;

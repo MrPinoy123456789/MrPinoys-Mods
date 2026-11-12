@@ -226,6 +226,50 @@ public final class OrdersGameTest {
     }
 
     @GameTest(maxTicks = 100)
+    public void aFilledOrderSendsItsSeasonPointOnce(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000a6";
+        ServerPlayer amy = helper.makeMockServerPlayerInLevel();
+        ServerPlayer bob = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "Effort Hold", Set.of(amy.getUUID(), bob.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("crop")), List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM,
+                "minecraft:wheat", null, 1, 20, 0, "Wheat", 1)));
+        OrdersConfigFile.Timing before = s.orders.timing();
+        // A command that exists on any server and changes nothing that matters: the line it ran is what is checked.
+        s.orders.timingForTest(new OrdersConfigFile.Timing(before.resetDay(), before.resetZone(), before.outpostsFile(),
+                "say effort %kingdom_name% %order%", "War effort"));
+        BlockPos at = board(helper, s, kingdom);
+        try {
+            int runs = s.orders.effortRuns;
+            helper.assertTrue(s.orders.text(kingdom, s.orders.board(kingdom).orElseThrow()).getString()
+                    .contains("War effort: 0 of 1"), "The board has no effort line");
+            amy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 2));
+            bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 2));
+            click(helper, amy, at);
+            helper.assertTrue(s.orders.effortRuns == runs, "An open order sent a season point");
+            click(helper, bob, at);
+            helper.assertTrue(s.orders.effortRuns == runs + 1, "The filled order sent no season point");
+            helper.assertTrue("say effort Effort Hold wheat".equals(s.orders.lastEffortLine),
+                    "The line was not filled in: " + s.orders.lastEffortLine);
+            click(helper, bob, at);
+            s.orders.reload();
+            s.orders.timingForTest(new OrdersConfigFile.Timing(before.resetDay(), before.resetZone(), before.outpostsFile(),
+                    "say effort %kingdom_name% %order%", "War effort"));
+            s.orders.orders.configure(on(List.of("crop")), List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM,
+                    "minecraft:wheat", null, 1, 20, 0, "Wheat", 1)));
+            click(helper, bob, at);
+            helper.assertTrue(s.orders.effortRuns == runs + 1, "A second click or a reload sent the point again");
+            helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
+                    .contains("War effort: 1 of 1"), "The board does not count the filled order");
+        } finally {
+            s.orders.timingForTest(before);
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
+            reset(s);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
     public void aFramedBoardShowsMoreLines(GameTestHelper helper) {
         Services s = Services.current;
         String kingdom = "org:0rders00-0000-0000-0000-0000000000a5";

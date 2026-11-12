@@ -2049,6 +2049,12 @@ public final class EconomyTest {
         check("the second player fills it and is charged only what was left",
                 last.taken() == 24 && last.filled() && last.renown() == 50 && last.valor() == 30);
         check("a filled order takes nothing more", o.give("org:az", 0, b, 5).status() == Orders.Status.FILLED);
+        check("the season point for a filled order is sent once, never again",
+                o.markEffort("org:az", 0) && !o.markEffort("org:az", 0) && o.filledCount("org:az") == 1);
+        check("an open order sends no season point", !o.markEffort("org:az", 1));
+        check("a board opened on Saturday 14 November belongs to the week that resets Monday 16 November",
+                Orders.weekOf(java.time.Instant.parse("2026-11-14T20:00:00Z"), java.time.ZoneOffset.UTC,
+                        java.time.DayOfWeek.MONDAY) + 7 == java.time.LocalDate.parse("2026-11-16").toEpochDay());
 
         Orders.Order deed = board.orders.get(1);
         o.give("org:az", 1, a, 10);
