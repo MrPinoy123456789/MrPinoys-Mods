@@ -112,6 +112,35 @@ public final class DiscordRest {
                 .thenApply(r -> r == null ? 0 : r.statusCode());
     }
 
+    /** Makes a role with no permissions, not shown apart, not mentionable. Returns its id, or null. */
+    public CompletableFuture<String> createRole(String guildId, String name, int colour) {
+        JsonObject body = new JsonObject();
+        body.addProperty("name", name);
+        if (colour >= 0) body.addProperty("color", colour & 0xFFFFFF);
+        body.addProperty("permissions", "0");
+        body.addProperty("hoist", false);
+        body.addProperty("mentionable", false);
+        return call("POST", "/guilds/" + guildId.strip() + "/roles", body, true)
+                .thenApply(r -> r != null && r.isJsonObject() && r.getAsJsonObject().has("id") ? r.getAsJsonObject().get("id").getAsString() : null);
+    }
+
+    /** Renames a role. True when Discord took it. */
+    public CompletableFuture<Boolean> renameRole(String guildId, String roleId, String name) {
+        JsonObject body = new JsonObject();
+        body.addProperty("name", name);
+        return call("PATCH", "/guilds/" + guildId.strip() + "/roles/" + roleId, body, true).thenApply(r -> r != null);
+    }
+
+    /** Puts a role at a position; the role that was there and those above move up. True when Discord took it. */
+    public CompletableFuture<Boolean> moveRole(String guildId, String roleId, int position) {
+        com.google.gson.JsonArray body = new com.google.gson.JsonArray();
+        JsonObject one = new JsonObject();
+        one.addProperty("id", roleId);
+        one.addProperty("position", position);
+        body.add(one);
+        return call("PATCH", "/guilds/" + guildId.strip() + "/roles", body, true).thenApply(r -> r != null);
+    }
+
     // ---- plumbing ----
 
     /** A bodiless call that hands back the response as it is (after one wait on a 429), or null if it never arrived. */

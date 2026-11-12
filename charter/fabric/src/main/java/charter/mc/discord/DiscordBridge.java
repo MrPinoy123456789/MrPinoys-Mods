@@ -140,7 +140,9 @@ public final class DiscordBridge {
         if (!config.roleMode().equals("off")) {
             RoleMap map = RoleMap.readOrCreate(configDir, CharterMod.LOG::info, CharterMod.LOG::warn);
             if (map != null) {
-                roles = new RoleSync(rest, config.guildId, config.roleMode().equals("dry"), map, CharterMod.LOG::info, CharterMod.LOG::warn);
+                RoleBook book = new RoleBook();
+                book.load(linksDir, CharterMod.LOG::warn);
+                roles = new RoleSync(rest, config.guildId, config.roleMode().equals("dry"), map, book, linksDir, CharterMod.LOG::info, CharterMod.LOG::warn);
                 links.onUnlinked((player, discord) -> {
                     RoleSync r = roles;
                     if (r != null) r.cleared(player, discord);
@@ -571,18 +573,39 @@ public final class DiscordBridge {
 
     // ---- Discord roles ----
 
-    /** What Charter knows of this player for their Discord roles. On the server thread. */
-    static RoleMap.Facts facts(CharterRuntime rt, PlayerId p) {
+    /** What Charter knows of this player for their Discord roles, by Charter ids. On the server thread. */
+    static RoleBook.Who facts(CharterRuntime rt, PlayerId p) {
         var st = rt.state;
-        String kingdom = st.membership(p).map(m -> st.root(m.org())).flatMap(st::org).map(charter.org.Organization::name).orElse(null);
-        String race = st.raceOf(p).flatMap(st::org).map(charter.org.Organization::name).orElse(null);
-        String rank = st.ranks.shown(st, p).map(charter.org.Ranks.Rank::name).orElse(null);
-        boolean defaultRank = st.ranks.rankOf(st, p).map(r -> r.id().equals(charter.org.Ranks.DEFAULT)).orElse(false);
+        OrgId kingdom = st.membership(p).map(m -> st.root(m.org())).orElse(null);
+        OrgId race = st.raceOf(p).orElse(null);
+        String rank = st.ranks.rankOf(st, p).map(charter.org.Ranks.Rank::id).orElse(null);
+        String title = st.ranks.title(st, p).orElse(null);
+        boolean defaultRank = charter.org.Ranks.DEFAULT.equals(rank);
         long now = rt.clock.now();
         boolean prisoner = st.contracts.custodyOf(p).map(c -> charter.contract.Justice.custodyLive(c, rt.knobs, now)).orElse(false)
                 || charter.contract.Justice.holding(st, rt.knobs, p, now).isPresent();
         boolean executed = charter.mc.justice.Executions.waiting(p.value());
-        return new RoleMap.Facts(kingdom, race, rank, defaultRank, charter.guild.Guild.mercenary(st, p), prisoner, executed);
+        return new RoleBook.Who(kingdom, race, rank, title, defaultRank, charter.guild.Guild.mercenary(st, p), prisoner, executed);
+    }
+
+    /** The kingdoms players belong to, with their ranks, as the role book sees them. On the server thread. */
+    static java.util.List<RoleBook.Kingdom> kingdoms(CharterRuntime rt) {
+        java.util.List<RoleBook.Kingdom> out = new java.util.ArrayList<>();
+        for (var org : rt.state.orgs()) {
+            if (!org.isTopLevel() || !org.exists() || org.npc || org.adminKingdom || org.raceOnly) continue;
+            int colour = charter.mc.map.MapView.parseColour(rt.knobs.tagColors.get(charter.mc.map.MapView.colourKey(org.name())));
+            out.add(new RoleBook.Kingdom(org.id, org.name(), colour, rt.state.ranks.ladder(org.id)));
+        }
+        return out;
+    }
+
+    /** Every race a player can have: kingdoms' own and those with no kingdom. */
+    static java.util.List<RoleBook.Race> races(CharterRuntime rt) {
+        java.util.List<RoleBook.Race> out = new java.util.ArrayList<>();
+        for (var org : rt.state.orgs()) {
+            if (org.isTopLevel() && org.exists() && !org.npc) out.add(new RoleBook.Race(org.id, org.name()));
+        }
+        return out;
     }
 
     /** Every half minute: queue each linked player whose roles should change. */
@@ -590,6 +613,8 @@ public final class DiscordBridge {
         RoleSync r = roles;
         if (r == null || !r.ready() || links == null || !CharterServer.running()) return;
         CharterRuntime rt = CharterServer.runtime();
+        r.adoptIfNew(kingdoms(rt), races(rt));
+        r.reconcile(kingdoms(rt));
         for (var e : links.all().entrySet()) r.offer(e.getKey(), e.getValue(), facts(rt, e.getKey()), false, null);
     }
 
@@ -653,28 +678,36 @@ public final class DiscordBridge {
         if (!r.ready()) return adminFail(ctx, Text.get("admin.discord.sync.not_ready"));
         CharterRuntime rt = CharterServer.runtime();
         var st = rt.state;
-        RoleMap map = r.map();
+        r.adoptIfNew(kingdoms(rt), races(rt));
+        RoleBook book = r.book();
         var src = ctx.getSource();
         src.sendSuccess(() -> Component.literal(Text.get(r.dryRun() ? "admin.discord.roles.title_dry" : "admin.discord.roles.title"))
                 .withStyle(ChatFormatting.GOLD), false);
-        for (var org : st.orgs()) {
-            if (!org.isTopLevel() || !org.exists() || org.npc) continue;
-            String k = org.name();
-            StringBuilder line = new StringBuilder(k).append(": ").append(shown(r, RoleMap.find(map.kingdoms, k)))
-                    .append(", race ").append(shown(r, RoleMap.find(map.races, k)));
-            java.util.Map<String, String> ladder = java.util.Map.of();
-            for (var e : map.ranks.entrySet()) if (e.getKey().strip().equalsIgnoreCase(k)) ladder = e.getValue();
-            java.util.Set<String> names = new java.util.LinkedHashSet<>();
-            for (var rank : st.ranks.ladder(org.id)) names.add(rank.name());
-            names.addAll(st.ranks.titles(st, org.id).values());
-            for (String rank : names) line.append("; ").append(rank).append(" ").append(shown(r, RoleMap.find(ladder, rank)));
+        for (RoleBook.Kingdom k : kingdoms(rt)) {
+            StringBuilder line = new StringBuilder(k.name()).append(": ").append(held(r, book.role(RoleBook.kingdomKey(k.id()))))
+                    .append(", race ").append(held(r, book.role(RoleBook.raceKey(k.id()))));
+            for (var rank : k.ranks()) {
+                String role = rank.id().equals(charter.org.Ranks.DEFAULT) ? book.role(RoleBook.specialKey("commoners"))
+                        : book.role(RoleBook.rankKey(k.id(), rank.id()));
+                line.append("; ").append(rank.name()).append(" ").append(held(r, role));
+            }
+            for (String title : st.ranks.titles(st, k.id()).values()) {
+                line.append("; ").append(title).append(" ").append(held(r, book.role(RoleBook.titleKey(k.id(), title))));
+            }
             String text = line.toString();
             src.sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GRAY), false);
         }
-        String rest = Text.get("admin.discord.roles.rest", "mercenary", shown(r, map.mercenary), "commoners", shown(r, map.commoners),
-                "prisoner", shown(r, map.prisoner), "executed", shown(r, map.executed));
+        String rest = Text.get("admin.discord.roles.rest", "mercenary", held(r, book.role(RoleBook.specialKey("mercenary"))),
+                "commoners", held(r, book.role(RoleBook.specialKey("commoners"))),
+                "prisoner", held(r, book.role(RoleBook.specialKey("prisoner"))), "executed", held(r, book.role(RoleBook.specialKey("executed"))));
         src.sendSuccess(() -> Component.literal(rest).withStyle(ChatFormatting.GRAY), false);
         return 1;
+    }
+
+    /** A role from the book as staff should read it: its name, or that it will be made (or not yet). */
+    private static String held(RoleSync r, String id) {
+        if (id == null) return Text.get("admin.discord.roles.none");
+        return r.id(id) == null ? Text.get("admin.discord.roles.unknown", "role", id) : r.name(id);
     }
 
     /** A role from the file as the admin should read it: its name, missing, or not in the server. */

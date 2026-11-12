@@ -38,21 +38,33 @@ public final class RoleSync {
     private final String guild;
     private final boolean dryRun;
     private final RoleMap map;
+    private final RoleBook book;
+    private final java.nio.file.Path bookDir;
     private final Consumer<String> info;
     private final Consumer<String> warn;
 
     private volatile Map<String, String> idByName = Map.of();
     private volatile Map<String, String> nameById = Map.of();
+    private volatile Map<String, Integer> positionById = Map.of();
+    private final Set<String> told = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean reconciling = new AtomicBoolean();
     private final Map<PlayerId, Set<String>> pushed = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<Job> queue = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean busy = new AtomicBoolean();
     private final Set<String> refused = ConcurrentHashMap.newKeySet();
 
-    public RoleSync(DiscordRest rest, String guild, boolean dryRun, RoleMap map, Consumer<String> info, Consumer<String> warn) {
+    /**
+     * @param book    the roles by Charter id ({@link RoleBook}), loaded already; adopted from {@code map} on first use
+     * @param bookDir where the book is saved (the world's charter folder)
+     */
+    public RoleSync(DiscordRest rest, String guild, boolean dryRun, RoleMap map, RoleBook book, java.nio.file.Path bookDir,
+                    Consumer<String> info, Consumer<String> warn) {
         this.rest = rest;
         this.guild = guild;
         this.dryRun = dryRun;
         this.map = map;
+        this.book = book;
+        this.bookDir = bookDir;
         this.info = info;
         this.warn = warn;
     }
@@ -63,6 +75,10 @@ public final class RoleSync {
 
     public RoleMap map() {
         return map;
+    }
+
+    public RoleBook book() {
+        return book;
     }
 
     /** True once the server's roles have been read. */
@@ -79,19 +95,24 @@ public final class RoleSync {
             }
             Map<String, String> byName = new ConcurrentHashMap<>();
             Map<String, String> byId = new ConcurrentHashMap<>();
+            Map<String, Integer> positions = new ConcurrentHashMap<>();
             for (JsonElement e : found.getAsJsonArray()) {
                 var o = e.getAsJsonObject();
                 String id = o.get("id").getAsString();
                 String name = o.get("name").getAsString();
                 byId.put(id, name);
+                positions.put(id, o.has("position") ? o.get("position").getAsInt() : 0);
                 byName.putIfAbsent(RoleMap.lower(name), id);
             }
+            positionById = positions;
             nameById = byId;
             idByName = byName;
-            List<String> missing = new ArrayList<>();
-            for (String ref : map.named()) if (id(ref) == null) missing.add(ref);
-            if (!missing.isEmpty()) warn.accept("Discord role sync: no role in the server for " + String.join(", ", missing) + ".");
-            info.accept("Discord role sync " + (dryRun ? "(dry run) " : "") + "knows " + byId.size() + " roles.");
+            if (told.add("loaded")) {
+                List<String> missing = new ArrayList<>();
+                for (String ref : map.named()) if (id(ref) == null) missing.add(ref);
+                if (!missing.isEmpty()) warn.accept("Discord role sync: no role in the server for " + String.join(", ", missing) + ".");
+                info.accept("Discord role sync " + (dryRun ? "(dry run) " : "") + "knows " + byId.size() + " roles.");
+            }
         });
     }
 
@@ -116,10 +137,93 @@ public final class RoleSync {
         return out;
     }
 
+    /** The server's roles as the book reads them. */
+    public List<RoleBook.GuildRole> guildRoles() {
+        List<RoleBook.GuildRole> out = new ArrayList<>();
+        for (var e : nameById.entrySet()) out.add(new RoleBook.GuildRole(e.getKey(), e.getValue(), positionById.getOrDefault(e.getKey(), 0)));
+        return out;
+    }
+
+    /** On the server thread, once the roles are read: on the very first run, fill the book from the names file. */
+    public void adoptIfNew(List<RoleBook.Kingdom> kingdoms, List<RoleBook.Race> races) {
+        if (!ready() || book.adopted()) return;
+        book.adopt(map, kingdoms, races, guildRoles());
+        book.save(bookDir, warn);
+        info.accept("Discord role sync adopted " + book.size() + " roles from " + RoleMap.FILE_NAME + " by id.");
+    }
+
+    /**
+     * On the server thread: make a role for every kingdom and rank that has none, and rename a role whose kingdom or
+     * rank was renamed in Charter. A dry run only logs it (each change once). Roles are never deleted; a kingdom or
+     * rank that is gone keeps its role, with one log line.
+     */
+    public void reconcile(List<RoleBook.Kingdom> kingdoms) {
+        if (!ready() || !book.adopted()) return;
+        RoleBook.Plan plan = book.plan(kingdoms, nameById);
+        for (String key : plan.gone()) {
+            if (told.add("gone:" + key)) info.accept("Discord role sync: " + key + " is gone from Charter; its role " + name(book.role(key)) + " is left for staff.");
+        }
+        if (plan.empty()) return;
+        if (dryRun) {
+            for (RoleBook.Create c : plan.create()) {
+                if (told.add("create:" + c.key() + ":" + c.name())) info.accept("Discord roles (dry run): would make the role " + c.name() + ".");
+            }
+            for (RoleBook.Rename r : plan.rename()) {
+                if (told.add("rename:" + r.key() + ":" + r.to())) info.accept("Discord roles (dry run): would rename " + r.from() + " to " + r.to() + ".");
+            }
+            return;
+        }
+        if (!reconciling.compareAndSet(false, true)) return;
+        CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+        int[] count = {nameById.size()};
+        for (RoleBook.Create c : plan.create()) {
+            chain = chain.thenCompose(x -> {
+                if (count[0] >= RoleBook.ROLE_CAP) {
+                    if (told.add("cap")) warn.accept("Discord role sync: the server has " + count[0] + " roles; no new ones past " + RoleBook.ROLE_CAP + ".");
+                    return CompletableFuture.completedFuture(null);
+                }
+                return rest.createRole(guild, c.name(), c.colour()).thenCompose(made -> {
+                    if (made == null) return CompletableFuture.completedFuture(null);
+                    count[0]++;
+                    book.put(c.key(), made, c.source());
+                    info.accept("Discord role sync made the role " + c.name() + ".");
+                    String under = c.under() != null ? c.under() : lowestKingdomRole();
+                    Integer at = under == null ? null : positionById.get(under);
+                    return at == null ? CompletableFuture.completedFuture(null) : rest.moveRole(guild, made, at).thenApply(ok -> null);
+                });
+            });
+        }
+        for (RoleBook.Rename r : plan.rename()) {
+            chain = chain.thenCompose(x -> rest.renameRole(guild, r.role(), r.to()).thenApply(ok -> {
+                if (Boolean.TRUE.equals(ok)) {
+                    book.renamed(r.key(), r.source());
+                    info.accept("Discord role sync renamed " + r.from() + " to " + r.to() + ".");
+                }
+                return null;
+            }));
+        }
+        chain.whenComplete((x, e) -> {
+            if (e != null) warn.accept("Discord role sync could not finish making roles: " + e);
+            book.save(bookDir, warn);
+            loadRoles().whenComplete((y, f) -> reconciling.set(false));
+        });
+    }
+
+    /** The lowest role that stands for a kingdom: new kingdoms go just under it. */
+    private String lowestKingdomRole() {
+        String best = null;
+        for (String id : book.kingdomRoles()) {
+            Integer p = positionById.get(id);
+            if (p != null && (best == null || p < positionById.get(best))) best = id;
+        }
+        return best;
+    }
+
     /** On the server thread: queue this player if what they should hold changed (or always, when forced). */
-    public void offer(PlayerId player, String discord, RoleMap.Facts facts, boolean force, Consumer<Report> reply) {
-        if (!ready()) return;
-        Set<String> wanted = ids(map.wanted(facts));
+    public void offer(PlayerId player, String discord, RoleBook.Who who, boolean force, Consumer<Report> reply) {
+        if (!ready() || !book.adopted()) return;
+        Set<String> wanted = new LinkedHashSet<>();
+        for (String id : book.wanted(who)) if (nameById.containsKey(id)) wanted.add(id);
         if (!force && wanted.equals(pushed.get(player))) return;
         queue.add(new Job(player, discord, wanted, reply));
         pump();
@@ -162,7 +266,7 @@ public final class RoleSync {
             }
             Set<String> held = new LinkedHashSet<>();
             for (JsonElement r : member.getAsJsonObject().getAsJsonArray("roles")) held.add(r.getAsString());
-            RoleMap.Plan plan = RoleMap.plan(held, job.wanted(), ids(map.named()));
+            RoleMap.Plan plan = RoleMap.plan(held, job.wanted(), book.roleIds());
             List<String> added = names(plan.add());
             List<String> removed = names(plan.remove());
             if (plan.empty()) {

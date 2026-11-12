@@ -53,6 +53,7 @@ final class DiscordTest {
         oneLinkEachWay();
         staffPasteDiscordIds();
         rolesFollowCharter();
+        rolesByCharterId();
         theBookOnDiscord();
         onlyStaffGetStaffPages();
         linksSurviveARestart();
@@ -241,6 +242,72 @@ final class DiscordTest {
         check("config: the book is off until turned on", !new DiscordConfig().book && new DiscordConfig().staffRoleId.isEmpty());
         check("book: its commands are only offered when on",
                 DiscordMessages.commands(false).size() == 3 && DiscordMessages.commands(true).size() == 7);
+    }
+
+    static void rolesByCharterId() throws Exception {
+        charter.mc.discord.RoleMap map = charter.mc.discord.RoleMap.kingdomsOfFantasy();
+        OrgId az = new OrgId(UUID.nameUUIDFromBytes("azurius".getBytes(StandardCharsets.UTF_8)));
+        java.util.function.Function<String, charter.mc.discord.RoleBook.Kingdom> azurius = name -> new charter.mc.discord.RoleBook.Kingdom(az, name, 0x89CFF0,
+                List.of(new charter.org.Ranks.Rank("lord", "King"), new charter.org.Ranks.Rank("cap", "Royal Guard Captain"),
+                        new charter.org.Ranks.Rank("diver", "Diver"), new charter.org.Ranks.Rank("commoner", "Commoner")));
+        List<charter.mc.discord.RoleBook.GuildRole> guild = List.of(
+                new charter.mc.discord.RoleBook.GuildRole("10", "Azurius", 64), new charter.mc.discord.RoleBook.GuildRole("11", "Merfolk", 46),
+                new charter.mc.discord.RoleBook.GuildRole("12", "King of Azurius", 54), new charter.mc.discord.RoleBook.GuildRole("13", "Queen of Azurius", 53),
+                new charter.mc.discord.RoleBook.GuildRole("14", "Royal Guard Captain of Azurius", 48), new charter.mc.discord.RoleBook.GuildRole("15", "Commoners", 10),
+                new charter.mc.discord.RoleBook.GuildRole("16", "Mods", 68));
+        Map<String, String> names = new java.util.HashMap<>();
+        for (var g : guild) names.put(g.id(), g.name());
+        charter.mc.discord.RoleBook book = new charter.mc.discord.RoleBook();
+        book.adopt(map, List.of(azurius.apply("Azurius")), List.of(new charter.mc.discord.RoleBook.Race(az, "Azurius")), guild);
+        check("ids: today's roles are adopted by id", "10".equals(book.role(charter.mc.discord.RoleBook.kingdomKey(az)))
+                && "11".equals(book.role(charter.mc.discord.RoleBook.raceKey(az))) && "12".equals(book.role(charter.mc.discord.RoleBook.rankKey(az, "lord")))
+                && "14".equals(book.role(charter.mc.discord.RoleBook.rankKey(az, "cap"))));
+        check("ids: a seat title with no rank of its own is kept as a title", "13".equals(book.role(charter.mc.discord.RoleBook.titleKey(az, "queen"))));
+        check("ids: the book never owns a role it was not given", !book.roleIds().contains("16"));
+
+        var plan = book.plan(List.of(azurius.apply("Azurius")), names);
+        check("ids: a rank with no role gets one, under its kingdom", plan.create().size() == 1
+                && plan.create().get(0).name().equals("Diver of Azurius") && "10".equals(plan.create().get(0).under()));
+        check("ids: nothing adopted is renamed or made twice", plan.rename().isEmpty());
+        book.put(plan.create().get(0).key(), "17", plan.create().get(0).source());
+        names.put("17", "Diver of Azurius");
+
+        var renamedRank = List.of(new charter.mc.discord.RoleBook.Kingdom(az, "Azurius", 0, List.of(new charter.org.Ranks.Rank("lord", "King"),
+                new charter.org.Ranks.Rank("cap", "Guard Captain"), new charter.org.Ranks.Rank("diver", "Diver"), new charter.org.Ranks.Rank("commoner", "Commoner"))));
+        var rr = book.plan(renamedRank, names);
+        check("ids: a renamed rank renames its role", rr.create().isEmpty() && rr.rename().size() == 1
+                && rr.rename().get(0).role().equals("14") && rr.rename().get(0).to().equals("Guard Captain of Azurius"));
+
+        var rk = book.plan(List.of(azurius.apply("Azuria")), names);
+        check("ids: a renamed kingdom renames its role and its ranks' roles",
+                rk.rename().stream().anyMatch(x -> x.role().equals("10") && x.to().equals("Azuria"))
+                        && rk.rename().stream().anyMatch(x -> x.role().equals("12") && x.to().equals("King of Azuria")));
+
+        var dropped = List.of(new charter.mc.discord.RoleBook.Kingdom(az, "Azurius", 0, List.of(new charter.org.Ranks.Rank("lord", "King"),
+                new charter.org.Ranks.Rank("cap", "Royal Guard Captain"), new charter.org.Ranks.Rank("commoner", "Commoner"))));
+        var dp = book.plan(dropped, names);
+        check("ids: a deleted rank's role is left alone and reported", dp.create().isEmpty() && dp.rename().isEmpty()
+                && dp.gone().contains(charter.mc.discord.RoleBook.rankKey(az, "diver")) && book.roleIds().contains("17"));
+
+        names.remove("17");
+        check("ids: a role deleted by hand in Discord is made again", book.plan(List.of(azurius.apply("Azurius")), names).create().size() == 1);
+
+        var captain = new charter.mc.discord.RoleBook.Who(az, az, "cap", null, false, false, false, false);
+        check("ids: a member holds kingdom, race and rank roles", book.wanted(captain).equals(java.util.Set.of("10", "11", "14")));
+        var queen = new charter.mc.discord.RoleBook.Who(az, az, "lord", "Queen", false, false, false, false);
+        check("ids: a Lord with a seat title holds the title's role", book.wanted(queen).contains("13") && !book.wanted(queen).contains("12"));
+        var commoner = new charter.mc.discord.RoleBook.Who(az, az, "commoner", null, true, false, false, false);
+        check("ids: the default rank is the Commoners role", book.wanted(commoner).equals(java.util.Set.of("10", "11", "15")));
+        var clear = charter.mc.discord.RoleMap.plan(java.util.Set.of("16", "10"), java.util.Set.of(), book.roleIds());
+        check("ids: unlinking takes only the book's roles", clear.remove().equals(java.util.Set.of("10")));
+
+        Path dir = Files.createTempDirectory("charter-role-ids");
+        book.save(dir, w -> { });
+        charter.mc.discord.RoleBook back = new charter.mc.discord.RoleBook();
+        back.load(dir, w -> { });
+        check("ids: the book comes back after a restart, adopted", back.adopted() && back.roleIds().equals(book.roleIds())
+                && back.plan(renamedRank, names).rename().size() == book.plan(renamedRank, names).rename().size());
+        check("ids: new roles stop well short of Discord's 250", charter.mc.discord.RoleBook.ROLE_CAP <= 200);
     }
 
     static void oneLinkEachWay() {

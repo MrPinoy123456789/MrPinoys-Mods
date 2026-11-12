@@ -1239,7 +1239,7 @@
   "admin.discord.sync.all_dry": "Dry run: checking roles for {count} linked players. The server log lists every change it would make.",
   "admin.discord.roles.title": "Discord roles (sync on)",
   "admin.discord.roles.title_dry": "Discord roles (dry run)",
-  "admin.discord.roles.none": "no role",
+  "admin.discord.roles.none": "no role yet",
   "admin.discord.roles.unknown": "{role} (not in Discord)",
   "admin.discord.roles.rest": "Mercenary: {mercenary}. Commoners: {commoners}. Prisoner: {prisoner}. Executed: {executed}.",
   "admin.discord.linked": "Linked {player} to Discord {discord}.",
