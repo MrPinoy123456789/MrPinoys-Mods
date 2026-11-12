@@ -320,6 +320,23 @@ final class DiscordTest {
         check("ids: the book comes back after a restart, adopted", back.adopted() && back.roleIds().equals(book.roleIds())
                 && back.plan(renamedRank, names).rename().size() == book.plan(renamedRank, names).rename().size());
         check("ids: new roles stop well short of Discord's 250", charter.mc.discord.RoleBook.ROLE_CAP <= 200);
+
+        // Faeloria, live 2026-11-12: its ladder holds ordinary ranks named King and Queen, so those roles are adopted
+        // as ranks; a Lord titled Queen must still hold Queen of Faeloria.
+        OrgId fa = new OrgId(UUID.nameUUIDFromBytes("faeloria".getBytes(StandardCharsets.UTF_8)));
+        var faeloria = new charter.mc.discord.RoleBook.Kingdom(fa, "Faeloria", 0, List.of(new charter.org.Ranks.Rank("lord", "Lord"),
+                new charter.org.Ranks.Rank("r1", "King"), new charter.org.Ranks.Rank("r2", "Queen"), new charter.org.Ranks.Rank("commoner", "Commoner")));
+        charter.mc.discord.RoleBook fb = new charter.mc.discord.RoleBook();
+        fb.adopt(map, List.of(faeloria), List.of(new charter.mc.discord.RoleBook.Race(fa, "Faeloria")), List.of(
+                new charter.mc.discord.RoleBook.GuildRole("30", "Faeloria", 60), new charter.mc.discord.RoleBook.GuildRole("31", "King of Faeloria", 55),
+                new charter.mc.discord.RoleBook.GuildRole("32", "Queen of Faeloria", 54), new charter.mc.discord.RoleBook.GuildRole("15", "Commoners", 10)));
+        check("ids: a rank named Queen is adopted as that rank", "32".equals(fb.role(charter.mc.discord.RoleBook.rankKey(fa, "r2"))));
+        var faQueen = new charter.mc.discord.RoleBook.Who(fa, fa, "lord", "Queen", false, false, false, false);
+        check("ids: a Lord titled after a rank holds that rank's role", fb.wanted(faQueen).contains("32") && !fb.wanted(faQueen).contains("31"));
+        var faKing = new charter.mc.discord.RoleBook.Who(fa, fa, "lord", "king", false, false, false, false);
+        check("ids: the title match ignores case", fb.wanted(faKing).contains("31"));
+        var faMember = new charter.mc.discord.RoleBook.Who(fa, fa, "r2", null, false, false, false, false);
+        check("ids: a member at the Queen rank still holds it", fb.wanted(faMember).contains("32"));
     }
 
     /** Every custom id on a message's buttons, row by row. */

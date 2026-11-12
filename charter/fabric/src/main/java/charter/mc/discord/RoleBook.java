@@ -145,7 +145,7 @@ public final class RoleBook {
         if (w.kingdom() == null && w.mercenary()) add(out, role(specialKey("mercenary")));
         if (w.race() != null) add(out, role(raceKey(w.race())));
         if (w.kingdom() != null) {
-            String byTitle = w.title() == null ? null : role(titleKey(w.kingdom(), w.title()));
+            String byTitle = w.title() == null ? null : titleRole(w.kingdom(), w.title());
             if (byTitle != null) add(out, byTitle);
             else if (w.rank() != null && !w.defaultRank() && !(Ranks.TOP.equals(w.rank()) && titled(w.kingdom()))) {
                 add(out, role(rankKey(w.kingdom(), w.rank())));
@@ -157,6 +157,26 @@ public final class RoleBook {
         if (w.prisoner()) add(out, role(specialKey("prisoner")));
         if (w.executed()) add(out, role(specialKey("executed")));
         return out;
+    }
+
+    /**
+     * The role for a Lord's seat title. A title the book adopted as one ("title:"), else the role of an ordinary rank
+     * of the same kingdom with that name: Faeloria's ladder holds ranks named King and Queen, so its King and Queen
+     * roles were adopted as ranks, and a Lord titled Queen must still hold Queen of Faeloria.
+     */
+    private String titleRole(OrgId kingdom, String title) {
+        String byTitle = role(titleKey(kingdom, title));
+        if (byTitle != null) return byTitle;
+        String prefix = "rank:" + kingdom.value() + ":";
+        String want = RoleMap.lower(title);
+        for (var e : entries.entrySet()) {
+            if (!e.getKey().startsWith(prefix)) continue;
+            String source = e.getValue().source();
+            int bar = source.indexOf('|');
+            String rankName = bar < 0 ? source : source.substring(0, bar);
+            if (RoleMap.lower(rankName).equals(want)) return e.getValue().role();
+        }
+        return null;
     }
 
     /** True when this kingdom's Lords have title roles (King, Queen): then the top rank gives none of its own. */
