@@ -129,7 +129,7 @@ async function channels() {
     (data.byId[a.parent_id]?.position ?? -1) - (data.byId[b.parent_id]?.position ?? -1) || a.position - b.position)
   for (const c of rows) {
     const last = c.last_message_id ? new Date(Number(BigInt(c.last_message_id) >> 22n) + 1420070400000).toISOString().slice(0, 16) : '-'
-    console.log(`${c.id}  ${(TYPES[c.type] ?? c.type).padEnd(12)}  last ${last}  ${data.label(c)}`)
+    console.log(`${c.id}  ${String(TYPES[c.type] ?? c.type).padEnd(12)}  last ${last}  ${data.label(c)}`)
   }
 }
 
@@ -159,14 +159,30 @@ async function history(channelId, limit, since) {
   return out.reverse()
 }
 
+/** Every archived thread of one kind (public or private), paged by archive time. */
+async function archivedOf(channel, kind) {
+  const out = []
+  let before = ''
+  for (;;) {
+    const page = await get(`/channels/${channel.id}/threads/archived/${kind}?limit=100${before}`)
+    if (!page?.threads?.length) break
+    out.push(...page.threads)
+    if (!page.has_more) break
+    before = `&before=${encodeURIComponent(page.threads[page.threads.length - 1].thread_metadata.archive_timestamp)}`
+  }
+  return out
+}
+
 async function threadsOf(channel, active) {
-  const archived = await get(`/channels/${channel.id}/threads/archived/public?limit=50`)
-  return [...active.filter(t => t.parent_id === channel.id), ...(archived?.threads ?? [])]
+  const seen = new Set()
+  const all = [...active.filter(t => t.parent_id === channel.id), ...await archivedOf(channel, 'public'), ...await archivedOf(channel, 'private')]
+  return all.filter(t => !seen.has(t.id) && seen.add(t.id))
 }
 
 async function read(args) {
   const target = args[0] ?? fail('read needs a channel name, id, or all.')
   const limit = Number(flag(args, '--limit', 100))
+  if (!Number.isInteger(limit) || limit < 1) fail('--limit needs a whole number, 1 or more.')
   const since = flag(args, '--since')
   const out = flag(args, '--out')
   const data = await guildData()

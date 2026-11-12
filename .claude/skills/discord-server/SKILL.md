@@ -45,8 +45,8 @@ node tools/discord/kof.mjs perms <channel>        # overwrites and who can remov
   `announcements` and `microsoft-user` channel, so a bare name that repeats is
   refused; use `category/name`.
 - `read` on a forum (`suggestions`, `race-info`, `major-kingdoms`, the kingdom
-  suggestion forums) reads every active and recent archived post as its own
-  section. On a text channel it also reads that channel's active threads.
+  suggestion forums) reads every active and archived post (public and private,
+  paged) as its own section. On a text channel it also reads that channel's active threads.
 - `--limit` is per channel or post (default 100, paged). `--since` takes an ISO
   date or time in UTC and stops at older messages.
 - For a catch-up, `read all --since <last time> --out <scratchpad>/discord.txt`,
