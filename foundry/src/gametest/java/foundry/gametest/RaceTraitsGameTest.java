@@ -81,12 +81,37 @@ public class RaceTraitsGameTest {
         foundry.mc.FairyFlight.leap(fairy, f);
         helper.assertTrue(fairy.getDeltaMovement().y == f.leap(), "The leap did not throw the Fairy up: " + fairy.getDeltaMovement());
         fairy.setDeltaMovement(0.2, -0.9, 0);
+        fairy.setKnownMovement(new net.minecraft.world.phys.Vec3(0.2, -0.9, 0));
         fairy.setYRot(0f);
         fairy.setXRot(0f);
         foundry.mc.FairyFlight.beat(fairy, f, 2);
         var v = fairy.getDeltaMovement();
         helper.assertTrue(v.y == f.beatLift() && v.z > 0.25, "The wingbeat should lift and push the way the Fairy looks: " + v);
         helper.assertTrue(fairy.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), "Something went in the chest slot");
+        helper.succeed();
+    }
+
+    /**
+     * A wingbeat builds on the motion the Fairy's client reports, not the server's own copy (which the server never moves
+     * for a player). Voidaimbot, 2026-11-12: "flying and then it abruptly stopped". Gliding south at 2.5 blocks a tick
+     * with the server's copy at rest, a beat used to set them to the push alone (0.3); now they keep 2.5 and rise.
+     */
+    @GameTest(maxTicks = 40)
+    public void aWingbeatKeepsAFastGlide(GameTestHelper helper) {
+        ServerPlayer fairy = player(helper, 2.5, 2, 2.5);
+        var f = trait("race:everdelle").flight();
+        fairy.setYRot(0f);
+        fairy.setXRot(0f);
+        fairy.setDeltaMovement(0, 0, 0);
+        fairy.setKnownMovement(new net.minecraft.world.phys.Vec3(0, -0.3, 2.5));
+        foundry.mc.FairyFlight.beat(fairy, f, 2);
+        var v = fairy.getDeltaMovement();
+        helper.assertTrue(Math.abs(v.horizontalDistance() - 2.5) < 1e-6 && v.z > 2.4 && v.y == f.beatLift(),
+                "The beat should keep the 2.5 glide and lift: " + v);
+        // and a second beat does not stack the climb on the server's stale copy
+        fairy.setKnownMovement(new net.minecraft.world.phys.Vec3(0, 0.1, 1.0));
+        foundry.mc.FairyFlight.beat(fairy, f, 1);
+        helper.assertTrue(fairy.getDeltaMovement().y == 0.1 + f.beatLift(), "The climb stacked: " + fairy.getDeltaMovement());
         helper.succeed();
     }
 

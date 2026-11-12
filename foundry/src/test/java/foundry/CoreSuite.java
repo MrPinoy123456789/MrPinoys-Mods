@@ -401,6 +401,9 @@ public final class CoreSuite {
         check(up[1] == f.beatLift() && Math.abs(up[0] - 0.8) < 1e-9, "a beat cancels the fall, lifts, and pushes the way they look");
         double[] fast = foundry.core.WingFlight.beat(1.15, 0, 0, 1, 0, f, f.maxSpeed());
         check(Math.abs(Math.hypot(fast[0], fast[2]) - f.maxSpeed()) < 1e-9, "beats never push past the speed cap (far below a rocket's)");
+        double[] dive = foundry.core.WingFlight.beat(0, -0.3, 2.5, 0, 1, f, f.maxSpeed());
+        check(Math.abs(Math.hypot(dive[0], dive[2]) - 2.5) < 1e-9 && dive[1] == f.beatLift(),
+                "a beat out of a fast dive keeps the speed: it adds none and never brakes (" + dive[2] + ")");
         check(!foundry.core.RaceTraits.parse("{\"race:everdelle\":{\"flight\":{\"beats\":50}}}").problems().isEmpty(),
                 "too many wingbeats are reported");
     }

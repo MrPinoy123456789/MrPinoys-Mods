@@ -165,7 +165,7 @@ public final class DoubleJump {
     public static void burst(ServerPlayer player, RaceTraits.Dash dash) {
         LAST_BURST.put(player.getUUID(), (long) player.level().getServer().getTickCount());
         boolean diving = diving(player);
-        Vec3 v = player.getDeltaMovement();
+        Vec3 v = PlayerMotion.of(player);
         double[] after = diving ? WingDash.dive(v.x, v.y, v.z, player.getYRot(), player.getXRot(), dash)
                 : WingDash.burst(v.x, v.y, v.z, player.getYRot(), player.getXRot(), dash, overCeiling(player, dash.ceiling()));
         player.setDeltaMovement(after[0], after[1], after[2]);
@@ -259,7 +259,7 @@ public final class DoubleJump {
 
     /** Lifts the player and tells their client, with leaves and a rustle; public so a test can drive it. */
     public static void hop(ServerPlayer player, double[] push) {
-        Vec3 now = player.getDeltaMovement();
+        Vec3 now = PlayerMotion.of(player);
         // keep a little of the motion they already had, so a hop while running carries on
         player.setDeltaMovement(now.x * 0.4 + push[0], push[1], now.z * 0.4 + push[2]);
         player.syncVelocity = true;

@@ -656,6 +656,7 @@ public final class WornGameTest {
             fae.setYRot(0f);
             fae.setXRot(0f);
             fae.setDeltaMovement(0, -0.3, 0);
+            fae.setKnownMovement(new net.minecraft.world.phys.Vec3(0, -0.3, 0));
             fae.fallDistance = 6;
             helper.assertFalse(foundry.mc.DoubleJump.overCeiling(fae, d.ceiling()), "The floor below is not found");
             foundry.mc.DoubleJump.burst(fae, d);
@@ -706,6 +707,7 @@ public final class WornGameTest {
             fae.setYRot(0f);
             fae.setXRot(-90f);
             fae.setDeltaMovement(0, -0.6, 0);
+            fae.setKnownMovement(new net.minecraft.world.phys.Vec3(0, -0.6, 0));
             fae.fallDistance = 8;
             foundry.mc.DoubleJump.burst(fae, d);
             var v = fae.getDeltaMovement();
@@ -714,6 +716,7 @@ public final class WornGameTest {
             fae.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
             helper.assertFalse(foundry.mc.DoubleJump.diving(fae), "A sword counts as a mace");
             fae.setDeltaMovement(0, -0.6, 0);
+            fae.setKnownMovement(new net.minecraft.world.phys.Vec3(0, -0.6, 0));
             foundry.mc.DoubleJump.burst(fae, d);
             helper.assertTrue(Math.abs(fae.getDeltaMovement().y - d.up()) < 1e-6 && fae.fallDistance == 0,
                     "Without the mace a burst looking up should lift and reset the fall: " + fae.getDeltaMovement());

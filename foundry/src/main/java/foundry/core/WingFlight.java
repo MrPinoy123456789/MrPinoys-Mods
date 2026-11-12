@@ -129,16 +129,18 @@ public final class WingFlight {
      * The motion after a wingbeat, as {x, y, z}, from the motion before it and the way the Fairy looks ({@code lookX},
      * {@code lookZ}, the horizontal part of the look). The lift sets the climb (any fall is cancelled first, so a beat
      * always rises), the push adds speed the way they look, and the horizontal speed is capped at {@code maxSpeed} so
-     * beats never stack into rocket speed.
+     * beats never stack into rocket speed. A Fairy already faster than the cap (out of a dive) keeps their speed: a beat
+     * adds none, and never brakes them (2026-11-12, "flying and then it abruptly stopped").
      */
     public static double[] beat(double vx, double vy, double vz, double lookX, double lookZ, RaceTraits.Flight f, double maxSpeed) {
         double len = Math.sqrt(lookX * lookX + lookZ * lookZ);
         double nx = len == 0 ? 0 : lookX / len, nz = len == 0 ? 0 : lookZ / len;
         double x = vx + nx * f.beatPush(), z = vz + nz * f.beatPush();
         double h = Math.sqrt(x * x + z * z);
-        if (h > maxSpeed) {
-            x = x / h * maxSpeed;
-            z = z / h * maxSpeed;
+        double cap = Math.max(maxSpeed, Math.sqrt(vx * vx + vz * vz));
+        if (h > cap) {
+            x = x / h * cap;
+            z = z / h * cap;
         }
         return new double[] {x, Math.max(0, vy) + f.beatLift(), z};
     }

@@ -78,7 +78,7 @@ public final class FairyFlight {
                 case NONE -> { }
             }
             // glide from the top of the leap
-            if (RISING.contains(player.getUUID()) && !player.onGround() && player.getDeltaMovement().y <= 0.05) {
+            if (RISING.contains(player.getUUID()) && !player.onGround() && PlayerMotion.of(player).y <= 0.05) {
                 RISING.remove(player.getUUID());
                 if (!player.isFallFlying() && !player.isInWater()) player.startFallFlying();
             } else if (RISING.contains(player.getUUID()) && player.onGround() && state.leapWait(now) < f.leapCooldown() - 10) {
@@ -92,7 +92,7 @@ public final class FairyFlight {
         Hints.learn(player, foundry.core.HintBook.LEAP);
         climbedFrom(player);
         flapped(player);
-        Vec3 v = player.getDeltaMovement();
+        Vec3 v = PlayerMotion.of(player);
         player.setDeltaMovement(v.x, f.leap(), v.z);
         player.syncVelocity = true;
         player.resetFallDistance();
@@ -108,7 +108,7 @@ public final class FairyFlight {
     public static void beat(ServerPlayer player, RaceTraits.Flight f, int left) {
         climbedFrom(player);
         flapped(player);
-        Vec3 v = player.getDeltaMovement();
+        Vec3 v = PlayerMotion.of(player);
         Vec3 look = player.getLookAngle();
         double[] after = WingFlight.beat(v.x, v.y, v.z, look.x, look.z, f, f.maxSpeed());
         player.setDeltaMovement(after[0], after[1], after[2]);
