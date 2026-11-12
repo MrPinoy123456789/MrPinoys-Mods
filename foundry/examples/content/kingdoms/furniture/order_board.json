@@ -7,7 +7,8 @@
   },
   "block_model": "kingdoms:block/order_board",
   "station": {
-    "on_place": "execute if block %x% %y% %z% kingdoms:order_board"
+    "on_place": "execute if block %x% %y% %z% kingdoms:order_board",
+    "on_break": "chartercurrency orders board remove %x% %y% %z%"
   },
   "scale": 1.0,
   "solid": true,

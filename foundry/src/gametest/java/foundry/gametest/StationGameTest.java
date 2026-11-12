@@ -157,7 +157,8 @@ public final class StationGameTest {
 
     /**
      * The Order Board (2026-11-12) is Currency's Kingdom Orders block: Currency binds it by position and takes the click,
-     * so Foundry only places it. An admin's board stands; anyone else's is refused, and only an admin breaks it.
+     * so Foundry only places it and, when it goes, tells Currency to unbind it. An admin's board stands; anyone else's is
+     * refused, and only an admin breaks it.
      */
     @GameTest
     public void theOrderBoardStandsForAdminsOnly(GameTestHelper helper) {
@@ -176,7 +177,9 @@ public final class StationGameTest {
         place(helper, player, other);
         helper.assertFalse(helper.getLevel().getBlockState(helper.absolutePos(other)).getBlock() instanceof FurnitureBlock,
                 "a player cannot place one");
-        helper.assertTrue(admin.gameMode.destroyBlock(pos), "an admin breaks it");
+        helper.assertTrue(admin.gameMode.destroyBlock(pos), "an admin breaks it, though nothing was bound there (0)");
+        helper.assertTrue(StationStubs.CALLS.contains("currency orders board remove " + pos.toShortString()),
+                "Currency was told to unbind it: " + StationStubs.CALLS);
         helper.succeed();
     }
 

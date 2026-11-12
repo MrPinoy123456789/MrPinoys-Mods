@@ -57,6 +57,9 @@ public final class StationStubs implements ModInitializer {
             dispatcher.register(Commands.literal("chartercurrency")
                     .then(pair(Commands.literal("bank"), "currency bank", "add", "remove", true))
                     .then(pair(Commands.literal("mint"), "currency mint", "bind", "unbind", false)));
+            // the Order Board (Kingdom Orders): Currency binds it by kingdom itself; Foundry only unbinds it on break
+            dispatcher.register(Commands.literal("chartercurrency").then(Commands.literal("orders").then(Commands.literal("board")
+                    .then(Commands.literal("remove").then(xyzRun("currency orders board remove", false))))));
         });
     }
 
