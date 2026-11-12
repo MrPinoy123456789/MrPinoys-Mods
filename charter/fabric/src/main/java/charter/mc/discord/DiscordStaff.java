@@ -134,6 +134,8 @@ public final class DiscordStaff {
             m.button(DiscordUi.DANGER, Text.get("discord.staff.release"), "cs:rel:" + who.value());
         }
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.pardon"), "cs:pardon:" + who.value());
+        m.button(DiscordUi.DANGER, Text.get("discord.staff.hold"), "cs:m:hold:" + who.value());
+        m.button(DiscordUi.SUCCESS, Text.get("discord.staff.free"), "cs:free:" + who.value());
         m.row();
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.balance"), "cs:bal:" + who.value());
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.payments"), "cs:pay:" + who.value());
@@ -301,7 +303,7 @@ public final class DiscordStaff {
             case "add": {
                 if (picked.isEmpty()) return card(who, null);
                 OrgId k = new OrgId(UUID.fromString(picked.get(0)));
-                return confirm(discord, "charter admin faction add " + k.value() + " " + uuid,
+                return confirm(discord, "charter admin faction add " + quoted(k) + " " + uuid,
                         Text.get("discord.staff.add_ask", "player", name, "kingdom", rt.describe.org(k)), who);
             }
             case "rank": {
@@ -333,13 +335,28 @@ public final class DiscordStaff {
             }
             case "lord": {
                 if (org.isEmpty()) return card(who, null);
-                return confirm(discord, "charter admin faction leader " + org.get().value() + " " + uuid,
+                return confirm(discord, "charter admin faction leader " + quoted(org.get()) + " " + uuid,
                         Text.get("discord.staff.lord_ask", "player", name, "kingdom", rt.describe.org(org.get())), who);
             }
             case "rel": {
                 if (org.isEmpty()) return card(who, null);
-                return confirm(discord, "charter admin faction remove " + org.get().value() + " " + uuid,
+                return confirm(discord, "charter admin faction remove " + quoted(org.get()) + " " + uuid,
                         Text.get("discord.staff.release_ask", "player", name, "kingdom", rt.describe.org(org.get())), who);
+            }
+            case "free":
+                return confirm(discord, "charter admin justice free " + uuid, Text.get("discord.staff.free_ask", "player", name), who);
+            case "hold": {
+                String kname = DiscordUi.field(data, "kingdom");
+                Optional<Organization> k = kingdoms().stream().filter(o -> kname != null && o.name().equalsIgnoreCase(kname.strip())).findFirst();
+                if (k.isEmpty()) return card(who, Text.get("discord.staff.no_kingdom", "kingdom", String.valueOf(kname)));
+                String time = DiscordUi.field(data, "time");
+                if (time == null || !time.strip().toLowerCase(Locale.ROOT).matches("(\\d{1,4}[smhdw])+")) return card(who, Text.get("discord.staff.hold_bad"));
+                String cell = DiscordUi.field(data, "cell");
+                boolean inCell = cell != null && !cell.isBlank();
+                String command = "charter admin justice " + (inCell ? "prisoner " : "bond ") + uuid + " " + quoted(k.get().id)
+                        + (inCell ? " " + StringArgumentType.escapeIfRequired(cell.strip()) : "") + " " + time.strip().toLowerCase(Locale.ROOT);
+                return confirm(discord, command, Text.get(inCell ? "discord.staff.hold_cell_ask" : "discord.staff.hold_bond_ask",
+                        "player", name, "kingdom", k.get().name(), "cell", inCell ? cell.strip() : "", "time", time.strip()), who);
             }
             case "pardon":
                 return confirm(discord, "charter admin pardon " + uuid, Text.get("discord.staff.pardon_ask", "player", name), who);
@@ -449,6 +466,11 @@ public final class DiscordStaff {
 
     static final int LEDGER_RANGE = 8;
 
+    /** A faction as the admin commands read it: its id, "org:<uuid>", quoted. */
+    static String quoted(OrgId org) {
+        return StringArgumentType.escapeIfRequired(org.toString());
+    }
+
     /** A whole number of Sovereigns from 1 to 10,000, or 0. */
     static long amount(String typed) {
         if (typed == null) return 0;
@@ -465,6 +487,12 @@ public final class DiscordStaff {
         if ("cs:m:find".equals(id)) {
             return DiscordUi.modal("cs:find", Text.get("discord.staff.find"),
                     List.<String[]>of(new String[] {"name", Text.get("discord.book.members.invite_name")}));
+        }
+        if (id.startsWith("cs:m:hold:")) {
+            return DiscordUi.modal("cs:hold:" + id.substring(10), Text.get("discord.staff.hold"), List.<String[]>of(
+                    new String[] {"kingdom", Text.get("discord.staff.hold_kingdom")},
+                    new String[] {"cell", Text.get("discord.staff.hold_cell"), "optional"},
+                    new String[] {"time", Text.get("discord.staff.hold_time")}));
         }
         if ("cs:m:ledger".equals(id)) {
             return DiscordUi.modal("cs:ledger", Text.get("discord.staff.ledger"), List.<String[]>of(

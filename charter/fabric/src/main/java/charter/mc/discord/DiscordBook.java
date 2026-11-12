@@ -90,6 +90,10 @@ public final class DiscordBook {
         m.button(DiscordUi.SECONDARY, Text.get("discord.book.chronicle"), "cb:chron");
         m.button(DiscordUi.SECONDARY, Text.get("discord.book.inbox"), "cb:inbox");
         if (manages(me).isPresent()) m.button(DiscordUi.SECONDARY, Text.get("discord.book.members"), "cb:mem:0");
+        if (kingdom.isPresent() && !isLord(me, kingdom.get())) {
+            if (state.leaveRequestOf(me).isPresent()) m.line(Text.get("book.leave.asked_line"));
+            else m.button(DiscordUi.SECONDARY, Text.get("book.leave.ask"), "cb:leave?");
+        }
         return m.build();
     }
 
@@ -129,25 +133,60 @@ public final class DiscordBook {
         List<Invite> mine = invitesOf(me);
         JoinDesk desk = new JoinDesk(state, engine, describe);
         int requests = desk.answerable(me).size();
-        if (mine.isEmpty() && requests == 0) {
-            m.line(Text.get("discord.book.inbox.empty"));
-        }
+        boolean waiting = !mine.isEmpty() || requests > 0;
         for (Invite inv : mine.subList(0, Math.min(4, mine.size()))) {
             m.line(Text.get("discord.book.inbox.invite", "kingdom", describe.org(inv.org())));
             m.row().button(DiscordUi.SUCCESS, Text.get("discord.book.inbox.accept", "kingdom", describe.org(inv.org())),
                     "cb:acc:" + inv.org().value());
             m.button(DiscordUi.SECONDARY, Text.get("discord.book.inbox.decline"), "cb:dec:" + inv.org().value());
         }
+        Optional<OrgId> kingdom = kingdomOf(me);
+        if (kingdom.isPresent() && isLord(me, kingdom.get())) {
+            List<charter.org.LeaveRequest> leaving = state.leaveRequests().stream().filter(r -> r.kingdom().equals(kingdom.get())).toList();
+            for (charter.org.LeaveRequest r : leaving.subList(0, Math.min(2, leaving.size()))) {
+                String name = describe.player(r.player());
+                m.line(Text.get("book.leave.answer_body", "player", name));
+                m.row().button(DiscordUi.DANGER, Text.get("book.leave.release", "player", name), "cb:lrel:" + r.player().value());
+                m.button(DiscordUi.SECONDARY, Text.get("book.leave.keep", "player", name), "cb:lkeep:" + r.player().value());
+            }
+            if (leaving.size() > 2) m.line(Text.get("discord.requests.more", "count", leaving.size() - 2));
+            if (!leaving.isEmpty()) waiting = true;
+        }
         if (requests > 0) {
             m.line(Text.get("discord.book.inbox.requests", "count", requests));
             m.row().button(DiscordUi.PRIMARY, Text.get("discord.book.inbox.answer"), DiscordMessages.LIST);
         }
+        if (!waiting) m.line(Text.get("discord.book.inbox.empty"));
         return m.build();
     }
 
     public JsonObject accept(PlayerId me, OrgId org) {
         String refused = ActAs.run(state, engine, describe, me, new AcceptInvite(me, org));
         return inbox(me, refused != null ? refused : Text.get("discord.book.inbox.joined", "kingdom", describe.org(org)));
+    }
+
+    /** A Lord answers a request to leave: Release or Keep, as the book's Needs page does. */
+    public JsonObject answerLeave(PlayerId me, PlayerId asker, boolean release) {
+        Optional<charter.org.LeaveRequest> request = state.leaveRequestOf(asker);
+        if (request.isEmpty()) return inbox(me, Text.get("book.leave.answer_gone"));
+        String name = describe.player(asker);
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new charter.org.actions.AnswerLeave(request.get().kingdom(), asker, release));
+        if (ran.line() != null) return inbox(me, ran.line());
+        return inbox(me, Text.get(release ? "book.leave.released" : "book.leave.kept", "player", name));
+    }
+
+    public JsonObject askLeave(PlayerId me) {
+        String kingdom = kingdomOf(me).map(describe::org).orElse("");
+        return DiscordUi.msg().line(Text.get("book.leave.ask_confirm", "org", kingdom))
+                .button(DiscordUi.DANGER, Text.get("book.leave.ask_yes"), "cb:leave")
+                .button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:me").build();
+    }
+
+    public JsonObject leave(PlayerId me) {
+        String refused = ActAs.run(state, engine, describe, me, new charter.org.actions.AskToLeave(me));
+        var card = me(me);
+        if (refused == null) return card;
+        return DiscordUi.msg().line(refused).line("").line(card.get("content").getAsString()).build();
     }
 
     public JsonObject decline(PlayerId me, OrgId org) {
@@ -340,6 +379,10 @@ public final class DiscordBook {
                 case "inbox" -> inbox(me, null);
                 case "acc" -> accept(me, org(p[2]));
                 case "dec" -> decline(me, org(p[2]));
+                case "lrel" -> answerLeave(me, player(p[2]), true);
+                case "lkeep" -> answerLeave(me, player(p[2]), false);
+                case "leave?" -> askLeave(me);
+                case "leave" -> leave(me);
                 case "stand" -> stand(me);
                 case "mem" -> members(me, Integer.parseInt(p[2]), null);
                 case "pick" -> DiscordUi.values(data).isEmpty() ? members(me, 0, null) : member(me, player(DiscordUi.values(data).get(0)), null);

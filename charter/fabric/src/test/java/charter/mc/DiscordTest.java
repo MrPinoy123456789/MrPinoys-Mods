@@ -188,6 +188,14 @@ final class DiscordTest {
         book.invite(w.lord, "dave");
         book.decline(w.dave, w.org);
         check("book: an invite can be turned down from Discord", w.state.invite(w.org, w.dave).isEmpty() && !w.state.isMember(w.dave, w.org));
+        w.knobs.membersCanLeave = false;
+        book.leave(w.carol);
+        check("book: a member asks to leave from Discord", w.state.leaveRequestOf(w.carol).isPresent());
+        check("book: the Lord sees it in the inbox", book.inbox(w.lord, null).get("content").getAsString().contains("Carol"));
+        book.answerLeave(w.member, w.carol, true);
+        check("book: a plain member cannot answer it", w.state.isMember(w.carol, w.org));
+        book.answerLeave(w.lord, w.carol, false);
+        check("book: the Lord keeps them", w.state.isMember(w.carol, w.org) && w.state.leaveRequestOf(w.carol).isEmpty());
         book.release(w.lord, w.carol);
         check("book: the Lord releases an offline member", !w.state.isMember(w.carol, w.org));
         JsonObject bad = book.click(w.lord, "cb:rel:not-a-uuid", new JsonObject());
