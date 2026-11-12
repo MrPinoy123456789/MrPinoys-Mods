@@ -259,7 +259,7 @@ public final class ForgeGameTest {
 
     /**
      * The Forge is sold in the shop (owner, 2026-11-12), so any player places it, without foundry:place_station, and
-     * may break it (land protection still decides where, as for any block). Broken, it drops itself.
+     * may break it (land protection still decides where, as for any block). Broken by hand in survival, it drops itself; a tap with a weapon in hand opens it.
      */
     @GameTest
     public void anyPlayerPlacesAndBreaksAForgeAndItDropsItself(GameTestHelper helper) {
@@ -274,9 +274,27 @@ public final class ForgeGameTest {
         var state = helper.getLevel().getBlockState(at);
         helper.assertTrue(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("kingdoms:the_forge"), "a player without the admin node places it");
         helper.assertTrue(state.getDestroyProgress(player, helper.getLevel(), at) > 0f, "and can break it");
-        var drops = net.minecraft.world.level.block.Block.getDrops(state, helper.getLevel(), at, null);
-        helper.assertTrue(drops.size() == 1 && drops.get(0).is(item("kingdoms:the_forge")), "it drops itself: " + drops);
-        helper.assertTrue(player.gameMode.destroyBlock(at) && helper.getLevel().getBlockState(at).isAir(), "broken by its placer");
-        helper.succeed();
+        // a survival player holding a weapon taps it: the block takes the click (its on_use runs, so the weapon's own
+        // power does not fire), and the menu opens for that player. A mock player is not in the player list, so the
+        // open command cannot find it by UUID here; the menu is opened directly instead.
+        player.setGameMode(GameType.SURVIVAL);
+        var weapon = new ItemStack(item("kingdoms:azurius_trident_1"));
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
+        var face = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.NORTH, at, false);
+        var took = player.gameMode.useItemOn(player, helper.getLevel(), weapon, net.minecraft.world.InteractionHand.MAIN_HAND, face);
+        helper.assertTrue(took.consumesAction(), "the Forge takes a tap with a weapon in hand: " + took);
+        ForgeMenu.open(player, at);
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(player.containerMenu != player.inventoryMenu, "the Forge menu is open");
+            player.closeContainer();
+            // broken by hand in survival, it drops itself where it stood
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            helper.assertTrue(player.gameMode.destroyBlock(at) && helper.getLevel().getBlockState(at).isAir(), "broken by its placer");
+            var dropped = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(at).inflate(1.5), e -> e.getItem().is(item("kingdoms:the_forge")));
+            helper.assertValueEqual(dropped.size(), 1, "the Forge item dropped");
+            dropped.forEach(e -> e.discard());
+            helper.succeed();
+        });
     }
 }
