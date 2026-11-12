@@ -296,7 +296,7 @@ public final class StationGameTest {
         var expected = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
         var actual = new java.util.LinkedHashMap<String, Object>();
         var all = new java.util.HashSet<String>();
-        for (String id : new String[] {"kingdoms:bounty_board", "kingdoms:fortune_machine", "kingdoms:guild_board", "kingdoms:order_board"}) {
+        for (String id : new String[] {"kingdoms:bounty_board", "kingdoms:fortune_machine", "kingdoms:guild_board", "kingdoms:order_board", "kingdoms:the_forge"}) {
             var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(id));
             helper.assertTrue(block instanceof foundry.mc.TexturedFurnitureBlock, id + " is not a real block");
             var t = (foundry.mc.TexturedFurnitureBlock) block;
@@ -315,7 +315,7 @@ public final class StationGameTest {
                     id + " is not a full solid block");
             actual.put(id, cube ? byFacing.get("north") : byFacing);
         }
-        helper.assertValueEqual(all.size(), 7, "no two pieces share a state");
+        helper.assertValueEqual(all.size(), 8, "no two pieces share a state");
         for (var e : actual.entrySet()) {
             var want = expected.get(e.getKey());
             boolean ok;

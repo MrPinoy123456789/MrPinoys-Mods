@@ -18,6 +18,9 @@ dependencies {
     // The server ships polymer-bundled; compile against it, never shade it.
     implementation("eu.pb4:polymer-bundled:0.18.5+26.3")
     // Worn slots for trinkets (Patbox's Trinkets Updated). Foundry starts without it, so it is never shaded into the jar.
+    // The Forge's chest menu. Charter and Currency bundle this same version on the server; Fabric keeps one copy.
+    implementation("eu.pb4:sgui:2.2.1+26.3")
+    include("eu.pb4:sgui:2.2.1+26.3")
     implementation("eu.pb4:trinkets:4.2.1+26.3")
     // Geyser's API, for the race looks in Bedrock players' skins (GeyserSkins). The server ships Geyser; compile only.
     compileOnly("org.geysermc.geyser:api:2.12.1-SNAPSHOT")

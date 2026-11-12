@@ -145,9 +145,9 @@ public final class Stations {
         return station.anyonePlaces() || holds(player, station.placePermission());
     }
 
-    /** True when the player may break station blocks: holds foundry:place_station, or is an op. */
-    static boolean mayBreak(ServerPlayer player) {
-        return holds(player, Station.DEFAULT_PERMISSION);
+    /** True when the player may break this kind of station: anyone for "*" (land protection decides), else holds its node, or is an op. */
+    static boolean mayBreak(ServerPlayer player, Station station) {
+        return station.anyoneBreaks() || holds(player, station.breakPermission());
     }
 
     private static boolean holds(ServerPlayer player, String node) {

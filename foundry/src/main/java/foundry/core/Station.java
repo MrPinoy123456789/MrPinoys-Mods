@@ -11,8 +11,9 @@ import java.util.Map;
  * player's name carries a prefix. The owner keeps the station listed by position, so a click it already
  * answers needs no {@code onUse}. A placement whose {@code onPlace} fails is taken back. Only holders of
  * {@code placePermission} (ops by default) may place one; {@link #ANYONE} lets anyone try, and the owner's on_place
- * decides (a Bank: only the land's Lord). Breaking one always takes {@link #DEFAULT_PERMISSION}. Empty strings mean no
- * command.
+ * decides (a Bank: only the land's Lord). Breaking one takes {@code breakPermission}, {@link #DEFAULT_PERMISSION}
+ * unless the JSON says otherwise; {@link #ANYONE} leaves breaking to the land's protection, like any block (the Forge,
+ * which players buy and place themselves). Empty strings mean no command.
  *
  * <p>{@code swapFrom} is the vanilla block an existing station of this kind stands on (a lectern terminal, a vault
  * Bank): {@code /foundry station swap} turns that block into this one in place and back, keeping the owner's
@@ -23,11 +24,22 @@ import java.util.Map;
  * the block (Currency's rebind). Empty when unused.
  */
 public record Station(String onPlace, String onBreak, String onUse, String placePermission, String swapFrom,
-                      String swapCheck, int swapCheckExpect, String onSwap) {
+                      String swapCheck, int swapCheckExpect, String onSwap, String breakPermission) {
 
-    /** A station with no swap. */
+    /** A station with no swap, broken by admins only. */
     public Station(String onPlace, String onBreak, String onUse, String placePermission) {
-        this(onPlace, onBreak, onUse, placePermission, "", "", ANY_POSITIVE, "");
+        this(onPlace, onBreak, onUse, placePermission, "", "", ANY_POSITIVE, "", DEFAULT_PERMISSION);
+    }
+
+    /** A station broken by admins only. */
+    public Station(String onPlace, String onBreak, String onUse, String placePermission, String swapFrom,
+                   String swapCheck, int swapCheckExpect, String onSwap) {
+        this(onPlace, onBreak, onUse, placePermission, swapFrom, swapCheck, swapCheckExpect, onSwap, DEFAULT_PERMISSION);
+    }
+
+    /** True when anyone may break it (land protection still decides, as for any block). */
+    public boolean anyoneBreaks() {
+        return ANYONE.equals(breakPermission);
     }
 
     /** A swap_check_expect meaning any result above zero (the JSON names no value). */

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:the_forge",
+  "placed_by": "kingdoms:the_forge",
+  "display_name": "Forge",
+  "display": {
+    "item": "kingdoms:the_forge"
+  },
+  "block_model": "kingdoms:block/the_forge",
+  "station": {
+    "on_use": "foundry forge open %uuid% %x% %y% %z%",
+    "place_permission": "*",
+    "break_permission": "*"
+  },
+  "scale": 1.0,
+  "solid": true,
+  "material": "stone",
+  "hardness": 3.0
+}

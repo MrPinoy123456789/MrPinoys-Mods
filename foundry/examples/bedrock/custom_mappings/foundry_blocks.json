@@ -138,6 +138,24 @@
             }
           },
           "destructible_by_mining": 2.0
+        },
+        "instrument=harp,note=4,powered=true": {
+          "display_name": "Forge",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_the_forge",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "kingdoms_the_forge_top",
+              "render_method": "opaque"
+            },
+            "down": {
+              "texture": "kingdoms_the_forge_top",
+              "render_method": "opaque"
+            }
+          },
+          "destructible_by_mining": 3.0
         }
       }
     }

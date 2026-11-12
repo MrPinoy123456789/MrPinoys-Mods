@@ -1,4 +1,4 @@
-"""The station blocks as plain cubes (the Bounty Board, Guild Board and Order Board; the Bank strongbox, Mint
+"""The station blocks as plain cubes (the Bounty Board, Guild Board, Order Board and Forge; the Bank strongbox, Mint
 press, Charter desk and Fortune machine keep their look, owner's picks) (owner, 2026-11-11: "it should just be a block representing the board face since
 players can just construct the board around that block", "full block all sides the same").
 
@@ -84,6 +84,26 @@ FACES = {
         "FfCcCCCcCCCcCCfF",
         "FffffffffffffffF",
         "FFFFFFFFFFFFFFFF"]),
+    # the Forge (2026-11-12): a stone hearth, an anvil on its ledge and the coals glowing in the firebox under it
+    "the_forge": ({
+        "S": "#4b4b4f", "s": "#5f5f64", "d": "#262629", "A": "#7a808a", "a": "#9aa0aa", "h": "#c9ced6", "K": "#141416",
+        "O": "#e8761c", "Y": "#ffc23a", "R": "#a8321a"}, [
+        "SSSSSSSSSSSSSSSS",
+        "SsssssssssssssdS",
+        "SsdddddddddddddS",
+        "SsdhhhhhhhhhhddS",
+        "SsdaAAAAAAAAadsS",
+        "SsddddAAAAddddsS",
+        "SsddddAAAAddddsS",
+        "SsdddaAAAAaddssS",
+        "SsddaAAAAAAadssS",
+        "SssddddddddddsdS",
+        "SdKKKKKKKKKKKKdS",
+        "SdKRORYOROYRORdS",
+        "SdKOYOROYOROYOdS",
+        "SdKRORYORYORORdS",
+        "SddddddddddddddS",
+        "SSSSSSSSSSSSSSSS"]),
 }
 
 
@@ -143,6 +163,24 @@ TOPS = {
         "FfffffnffffffffF",
         "FffffffffffffffF",
         "FFFFFFFFFFFFFFFF"]),
+    # the Forge's hearth stone: stone bricks, staggered, with dark mortar
+    "the_forge": ({"S": "#5f5f64", "s": "#4b4b4f", "m": "#36363a"}, [
+        "SSSSSSSmSSSSSSSm",
+        "SsSSSSSmSSSsSSSm",
+        "SSSSSSSmSSSSSSSm",
+        "mmmmmmmmmmmmmmmm",
+        "SSSmSSSSSSSmSSSS",
+        "SSSmSSsSSSSmSSsS",
+        "SSSmSSSSSSSmSSSS",
+        "mmmmmmmmmmmmmmmm",
+        "SSSSSSSmSSSSSSSm",
+        "SSsSSSSmSSSSSsSm",
+        "SSSSSSSmSSSSSSSm",
+        "mmmmmmmmmmmmmmmm",
+        "SSSmSSSSSSSmSSSS",
+        "SsSmSSSSSsSmSSSS",
+        "SSSmSSSSSSSmSSSS",
+        "mmmmmmmmmmmmmmmm"]),
 }
 
 
