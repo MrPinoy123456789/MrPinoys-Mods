@@ -232,11 +232,11 @@ public final class CharterState {
     }
 
     /**
-     * When this player joined their kingdom, in epoch millis, or empty for a player in none. For now the date of
-     * their current membership, which a move to a sub-faction inside the same kingdom resets (so it errs late).
+     * When this player joined their kingdom, in epoch millis, or empty for a player in none: the war roster's
+     * {@link MemberRecord#inKingdomSince}, kept across moves inside the kingdom.
      */
     public java.util.OptionalLong memberSince(PlayerId player) {
-        return membership(player).map(m -> java.util.OptionalLong.of(m.joinedAt())).orElse(java.util.OptionalLong.empty());
+        return membership(player).map(m -> java.util.OptionalLong.of(m.inKingdomSince())).orElse(java.util.OptionalLong.empty());
     }
 
     public List<MemberRecord> members(OrgId org) {
