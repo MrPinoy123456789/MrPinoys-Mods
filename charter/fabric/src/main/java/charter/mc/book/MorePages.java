@@ -45,6 +45,7 @@ public final class MorePages {
         // Members are kept in unless the knob lets them leave: only a Lord sees Leave then (owner, 2026-11-11).
         boolean mayLeave = charter.mc.cmd.LeaveRule.mayLeaveAlone(rt, new charter.id.PlayerId(player.getUUID()));
         if (mayLeave) buttons.add(BookDialogs.act(player, Text.get("book.leave.button"), null, MemberPages::leaveConfirm).icon(BookIcons.LEAVE));
+        else buttons.add(LeavePages.askButton(player));
         if (rt.knobs.playerFounding && rt.knobs.membersCanLeave) buttons.add(BreakawayPages.button(player));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.more.title"), BookDialogs.withNotice(notice, List.of()), buttons,
                 BookDialogs.back(player, p -> MemberPages.home(p, null))));

@@ -52,6 +52,8 @@ public final class CoreTypes {
                 .register("org.accept_invite", AcceptInvite.class)
                 .register("org.choose_mercenary_race", ChooseMercenaryRace.class)
                 .register("org.leave", Leave.class)
+                .register("org.ask_leave", charter.org.actions.AskToLeave.class)
+                .register("org.answer_leave", charter.org.actions.AnswerLeave.class)
                 .register("org.set_race", SetRace.class)
                 .register("org.found_keep", charter.org.actions.FoundKeep.class)
                 .register("org.create_kingdom", charter.org.actions.CreateKingdom.class)
@@ -113,6 +115,7 @@ public final class CoreTypes {
         RankTypes.register(actions, events);
         GuestTypes.register(actions, events);
         Persistence.block(CoreBlocks.block("join_requests", CoreTypes::writeRequests, CoreTypes::readRequests));
+        Persistence.block(CoreBlocks.block("leave_requests", CoreTypes::writeLeaveRequests, CoreTypes::readLeaveRequests));
         Persistence.block(CoreBlocks.block("breakaways", CoreTypes::writeBreakaways, CoreTypes::readBreakaways));
         Persistence.block(CoreBlocks.block("npc", CoreTypes::writeNpc, CoreTypes::readNpc));
         Persistence.block(CoreBlocks.block("wars", CoreTypes::writeWars, CoreTypes::readWars));
@@ -134,6 +137,27 @@ public final class CoreTypes {
                 continue;
             }
             state.addJoinRequest(request);
+        }
+    }
+
+    private static com.google.gson.JsonElement writeLeaveRequests(charter.state.CharterState state, com.google.gson.Gson gson) {
+        com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+        root.add("requests", gson.toJsonTree(state.leaveRequests()));
+        return root;
+    }
+
+    private static void readLeaveRequests(com.google.gson.JsonObject json, charter.state.CharterState state, com.google.gson.Gson gson, Repairs repairs) {
+        if (!json.has("requests")) return;
+        java.util.List<charter.org.LeaveRequest> read = gson.fromJson(json.get("requests"),
+                new com.google.gson.reflect.TypeToken<java.util.List<charter.org.LeaveRequest>>() { }.getType());
+        for (charter.org.LeaveRequest request : read) {
+            // A request outlives nothing: the member must still be in that kingdom.
+            boolean still = state.membership(request.player()).map(m -> state.root(m.org()).equals(request.kingdom())).orElse(false);
+            if (!still) {
+                repairs.note("leave_request_dropped", "a request of " + request.player() + " to leave " + request.kingdom() + ", no longer a member");
+                continue;
+            }
+            state.addLeaveRequest(request);
         }
     }
 

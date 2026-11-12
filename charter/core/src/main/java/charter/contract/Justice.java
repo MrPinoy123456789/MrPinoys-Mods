@@ -199,7 +199,20 @@ public final class Justice {
         return plan(ctx, faction, prisoner, asked, false);
     }
 
+    /**
+     * Staff set a prisoner or bonded status (AdminImprison): no arrest, and neither the kingdom's cooldown nor the
+     * weekly total stops staff. The term caps, one hold and a usable cell of {@code faction} still apply.
+     */
+    public static Plan planStaff(ActionContext ctx, OrgId faction, PlayerId prisoner, List<Term> asked) {
+        if (holding(ctx.state, ctx.knobs, prisoner, ctx.now).isPresent()) return Plan.refuse(ContractReasons.ALREADY_HELD);
+        return plan(ctx, faction, prisoner, asked, false, false);
+    }
+
     private static Plan plan(ActionContext ctx, OrgId faction, PlayerId prisoner, List<Term> asked, boolean needCustody) {
+        return plan(ctx, faction, prisoner, asked, needCustody, true);
+    }
+
+    private static Plan plan(ActionContext ctx, OrgId faction, PlayerId prisoner, List<Term> asked, boolean needCustody, boolean limits) {
         CharterState state = ctx.state;
         Knobs knobs = ctx.knobs;
         OrgId root = state.root(faction);
@@ -208,10 +221,10 @@ public final class Justice {
         if (needCustody && (custody.isEmpty() || !state.root(custody.get().faction()).equals(root) || !custodyLive(custody.get(), knobs, ctx.now))) {
             return Plan.refuse(ContractReasons.NO_CUSTODY);
         }
-        if (state.contracts.punishments.coolingDown(root, prisoner, ctx.now, knobs)) return Plan.refuse(ContractReasons.COOLDOWN);
+        if (limits && state.contracts.punishments.coolingDown(root, prisoner, ctx.now, knobs)) return Plan.refuse(ContractReasons.COOLDOWN);
 
         int holds = 0;
-        long remaining = state.contracts.punishments.remaining(prisoner, ctx.now, knobs);
+        long remaining = limits ? state.contracts.punishments.remaining(prisoner, ctx.now, knobs) : Long.MAX_VALUE / 4;
         boolean cut = false;
         boolean refusedByWeek = false;
         List<Term> out = new ArrayList<>();

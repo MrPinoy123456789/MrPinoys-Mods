@@ -87,6 +87,7 @@ public final class JusticeMod {
         });
         Protection.addActorRule(JusticeMod::actorRule);
         JusticeCommands.register();
+        StaffJusticeCommands.register();
     }
 
     private static void onTick(MinecraftServer server) {

@@ -93,6 +93,8 @@ public final class Knobs {
      * off, so only a Lord leaves alone and everyone else is released by their Lord or staff. On brings the old way back.
      */
     public boolean membersCanLeave = false;
+    /** Hours a member waits to ask to leave again after a Lord kept them (AskToLeave). Owner, 2026-11-12. */
+    public int leaveRequestCooldownHours = 24;
     /**
      * Whether a player with no kingdom may choose to become a mercenary (owner, 2026-11-12: "temporarily (add a toggle)
      * remove the option to become a mercenary as we don't have the server population to justify them yet"). On is the

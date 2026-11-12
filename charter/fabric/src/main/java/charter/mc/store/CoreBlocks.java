@@ -184,6 +184,7 @@ public final class CoreBlocks {
             if (p.firstSeen > 0) o.addProperty("firstSeen", p.firstSeen);
             if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
             if (p.notMercenary) o.addProperty("notMercenary", true);
+            if (p.leaveKeptAt > 0) o.addProperty("leaveKeptAt", p.leaveKeptAt);
             if (p.formerKingdom != null) o.add("formerKingdom", gson.toJsonTree(p.formerKingdom));
             if (p.honour > 0) o.addProperty("honour", p.honour);
             // An operator's execution wait and builder time outlive a restart (review 2026-11-08, H2).
@@ -214,6 +215,7 @@ public final class CoreBlocks {
             p.firstSeen = num(o, "firstSeen");
             p.mercSince = num(o, "mercSince");
             p.notMercenary = bool(o, "notMercenary");
+            p.leaveKeptAt = num(o, "leaveKeptAt");
             p.formerKingdom = get(o, "formerKingdom", OrgId.class, gson);
             p.honour = num(o, "honour");
             p.executedUntil = num(o, "executedUntil");

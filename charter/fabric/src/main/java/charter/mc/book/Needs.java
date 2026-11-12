@@ -32,7 +32,7 @@ import java.util.function.Consumer;
  */
 public final class Needs {
 
-    public enum Kind { VOTE, REQUEST, INVITE, WAR, CUSTODY }
+    public enum Kind { VOTE, REQUEST, INVITE, WAR, CUSTODY, LEAVE }
 
     /** One waiting thing: a short label (24 characters at most) and what pressing it opens. */
     public record Need(Kind kind, String label, Consumer<ServerPlayer> open) {
@@ -71,6 +71,14 @@ public final class Needs {
                 PlayerId applicant = request.player();
                 out.add(new Need(Kind.REQUEST, Text.get("book.needs.request", "player", BookDialogs.clip(rt.describe.player(applicant), 9)),
                         p -> LeaderPages.request(p, applicant, true)));
+            }
+        }
+        // Requests to leave wait for whoever may release: the kingdom's Lords (charter.org.Release).
+        if (charter.org.Release.lordOf(rt.state, org, me)) {
+            for (charter.org.LeaveRequest request : LeavePages.waiting(rt, org)) {
+                PlayerId asker = request.player();
+                out.add(new Need(Kind.LEAVE, Text.get("book.needs.leave", "player", BookDialogs.clip(rt.describe.player(asker), 9)),
+                        p -> LeavePages.answer(p, asker, NeedsPages::page)));
             }
         }
         OrgId nation = rt.state.root(org);

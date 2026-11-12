@@ -97,6 +97,7 @@ public final class CharterState {
     private final Map<VoteId, Vote> votes = new LinkedHashMap<>();
     private final List<Invite> invites = new ArrayList<>();
     private final List<JoinRequest> joinRequests = new ArrayList<>();
+    private final List<charter.org.LeaveRequest> leaveRequests = new ArrayList<>();
     private final List<charter.org.Breakaway> breakaways = new ArrayList<>();
 
     // land block (M2): cores and claims
@@ -271,6 +272,7 @@ public final class CharterState {
             if (!record.noRace && (record.race == null || !orgs.containsKey(record.race))) record.race = root(gone.org());
             record.formerKingdom = root(gone.org());
             memberships.remove(player);
+            leaveRequests.removeIf(r -> r.player().equals(player));
             // A rank belongs to the kingdom; whoever comes back starts at its default rank.
             ranks.forget(player);
             for (Office office : offices(gone.org())) {
@@ -303,6 +305,24 @@ public final class CharterState {
     }
 
     // ---- join requests ----
+
+    /** Open requests to be let out of a kingdom, oldest first (AskToLeave, AnswerLeave). */
+    public List<charter.org.LeaveRequest> leaveRequests() {
+        return Collections.unmodifiableList(leaveRequests);
+    }
+
+    public Optional<charter.org.LeaveRequest> leaveRequestOf(PlayerId player) {
+        return leaveRequests.stream().filter(r -> r.player().equals(player)).findFirst();
+    }
+
+    public void addLeaveRequest(charter.org.LeaveRequest request) {
+        leaveRequests.removeIf(r -> r.player().equals(request.player()));
+        leaveRequests.add(request);
+    }
+
+    public void removeLeaveRequest(PlayerId player) {
+        leaveRequests.removeIf(r -> r.player().equals(player));
+    }
 
     public List<JoinRequest> joinRequests() {
         return Collections.unmodifiableList(joinRequests);

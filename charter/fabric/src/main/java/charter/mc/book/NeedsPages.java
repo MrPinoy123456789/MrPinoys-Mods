@@ -39,6 +39,7 @@ public final class NeedsPages {
             case REQUEST, INVITE -> BookIcons.JOIN;
             case WAR -> BookIcons.WAR;
             case CUSTODY -> BookIcons.JUSTICE;
+            case LEAVE -> BookIcons.LEAVE;
         };
     }
 }

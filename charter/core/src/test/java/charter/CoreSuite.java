@@ -46,6 +46,7 @@ public final class CoreSuite {
         charter.org.ReleaseTest.run();
         charter.grant.PersonalGrantsTest.run();
         charter.org.MercenaryToggleTest.run();
+        charter.org.LeaveRequestTest.run();
         charter.bounty.BountyTest.run();
         charter.grant.AuthorityTest.run();
         charter.land.LandTest.run();

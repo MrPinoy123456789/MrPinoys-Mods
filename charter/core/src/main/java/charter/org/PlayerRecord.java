@@ -43,6 +43,8 @@ public final class PlayerRecord {
      * staff make them a mercenary.
      */
     public boolean notMercenary;
+    /** Wall time their last request to leave was kept (turned down); the wait before asking again counts from it. */
+    public long leaveKeptAt;
     /** The kingdom they last left; null if none is known. */
     public charter.id.OrgId formerKingdom;
     /** Personal Honour from contracts honoured at the Mercenary Guild. It is never any kingdom's Renown. */

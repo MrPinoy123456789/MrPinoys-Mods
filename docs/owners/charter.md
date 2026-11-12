@@ -75,6 +75,26 @@ Knobs, all at their proposed live values already: `captureEnabled` false (turn o
 
 ## Built, not shipped
 
+### Leave requests and staff prisoner status (`feature/leave-requests-prisoners`, off 42fd40f8 plus docs)
+
+Owner, 2026-11-12, for the Discord book work too.
+
+- **Asking to leave** (`charter.org.LeaveRequest`, saved as the `leave_requests` block; `AskToLeave`, `AnswerLeave`).
+  A member who may not leave alone (membersCanLeave off and not a Lord) asks from the book (More, "Ask to leave");
+  a Lord just leaves instead. One open request each; Discord reads `state.leaveRequests()`. The kingdom's Lords
+  answer from Needs ("{player} asks to leave"): **Release** lets them out exactly as an expel does (personal grants
+  end, notMercenary while mercenaries are closed, OrgEvents.Left); **Keep** turns it down and starts
+  `leaveRequestCooldownHours` (24) before they may ask again (`PlayerRecord.leaveKeptAt`). Who may answer is
+  `Release.expelProblem`: Lords as players or as their council's seats, and staff; an officer with manage members
+  is refused. Any other way out of the kingdom drops the request. No Chronicle line for asking or keeping.
+- **Staff prisoner and bonded status** (war rules decision 2026-11-10: prisoner and bonded, never "slave"):
+  `/charter admin justice prisoner <player> "<kingdom>" "<cell>" <time>`, `/charter admin justice bond <player>
+  "<kingdom>" <time>` (needs `labourTerms`), `/charter admin justice free <player>`. `AdminImprison` uses
+  `Justice.planStaff`: no arrest, and the kingdom's cooldown and the weekly total do not stop staff; the term caps,
+  one hold and a usable cell still apply. `AdminFree` ends every live custody sentence (told as a pardon by the
+  kingdom that gave it) and any arrest. Each goes to the siege log; the Chronicle tells them as a sentence and a pardon.
+- Tests: `LeaveRequestTest` (core), `LeaveRequestGameTest`.
+
 ### Mercenaries closed for now (`feature/mercenary-toggle`, off live 932cdd10)
 
 Owner, 2026-11-12: "temporarily (add a toggle) remove the option to become a mercenary as we don't have the server
