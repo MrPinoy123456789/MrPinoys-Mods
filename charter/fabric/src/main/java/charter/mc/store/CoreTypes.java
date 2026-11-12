@@ -50,6 +50,7 @@ public final class CoreTypes {
         actions.register("org.found", Found.class)
                 .register("org.invite", InviteMember.class)
                 .register("org.accept_invite", AcceptInvite.class)
+                .register("org.decline_invite", charter.org.actions.DeclineInvite.class)
                 .register("org.choose_mercenary_race", ChooseMercenaryRace.class)
                 .register("org.leave", Leave.class)
                 .register("org.ask_leave", charter.org.actions.AskToLeave.class)

@@ -38,6 +38,10 @@ public final class OrgEvents {
     public record Rejected(long at, OrgId org, PlayerId player) implements HistoryEvent {
     }
 
+    /** The invited player said no. */
+    public record InviteDeclined(long at, OrgId org, PlayerId player) implements HistoryEvent {
+    }
+
     /** A request waited longer than joinRequestDays. */
     public record RequestLapsed(long at, OrgId org, PlayerId player) implements HistoryEvent {
     }

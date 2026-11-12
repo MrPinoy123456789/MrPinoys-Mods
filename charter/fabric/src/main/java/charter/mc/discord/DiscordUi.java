@@ -50,6 +50,22 @@ public final class DiscordUi {
             return this;
         }
 
+        /** A button that opens a web page. */
+        public Msg link(String label, String url) {
+            if (buttons == null || buttons.size() >= 5) {
+                if (rows.size() >= 5) return this;
+                buttons = new JsonArray();
+                rows.add(row(buttons));
+            }
+            JsonObject b = new JsonObject();
+            b.addProperty("type", 2);
+            b.addProperty("style", 5);
+            b.addProperty("label", clip(label, 80));
+            b.addProperty("url", url);
+            buttons.add(b);
+            return this;
+        }
+
         /** Ends the current row of buttons, so the next one starts a new row. */
         public Msg row() {
             buttons = null;
@@ -131,7 +147,7 @@ public final class DiscordUi {
             input.addProperty("custom_id", f[0]);
             input.addProperty("label", clip(f[1], 45));
             input.addProperty("style", 1);
-            input.addProperty("required", true);
+            input.addProperty("required", f.length < 3 || !"optional".equals(f[2]));
             input.addProperty("max_length", 64);
             JsonArray one = new JsonArray();
             one.add(input);

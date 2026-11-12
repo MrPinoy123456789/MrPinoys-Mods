@@ -2,6 +2,9 @@ package charter.mc.discord;
 
 import charter.api.Coin;
 import charter.engine.ActionEngine;
+import charter.gov.PowerGroup;
+import charter.gov.Standing;
+import charter.mc.book.StandingText;
 import charter.grant.AuthorityResolver;
 import charter.grant.GrantScope;
 import charter.grant.Holder;
@@ -47,6 +50,7 @@ public final class DiscordBook {
 
     public static final String PREFIX = "cb:";
     public static final String INVITE_MODAL = "cb:invite";
+    public static final String HANDBOOK = "https://kof-guide.pages.dev/handbook/";
     static final int PAGE = 15;
 
     private final CharterState state;
@@ -79,10 +83,33 @@ public final class DiscordBook {
         state.ranks.shown(state, me).ifPresent(r -> m.line(Text.get("discord.book.me.rank", "rank", r.name())));
         long marks = state.payment.balanceOfPlayer(me.value());
         m.line(Text.get("discord.book.me.coin", "amount", Coin.words(marks)));
-        m.button(DiscordUi.PRIMARY, Text.get("discord.book.chronicle"), "cb:chron");
+        state.payment.valorOfPlayer(me.value()).ifPresent(v -> m.line(Text.get("discord.book.me.valor", "amount", v)));
+        kingdom.ifPresent(k -> state.payment.renownOf(k.toString())
+                .ifPresent(r -> m.line(Text.get("discord.book.me.renown", "kingdom", describe.org(k), "amount", r))));
+        m.button(DiscordUi.PRIMARY, Text.get("book.stand.title"), "cb:stand");
+        m.button(DiscordUi.SECONDARY, Text.get("discord.book.chronicle"), "cb:chron");
         m.button(DiscordUi.SECONDARY, Text.get("discord.book.inbox"), "cb:inbox");
         if (manages(me).isPresent()) m.button(DiscordUi.SECONDARY, Text.get("discord.book.members"), "cb:mem:0");
         return m.build();
+    }
+
+    /** Where I stand: what this player may do, who decides the rest, and the handbook. */
+    public JsonObject stand(PlayerId me) {
+        var m = DiscordUi.msg().bold(Text.get("book.stand.title"));
+        Optional<Standing.View> found = Standing.of(state, engine, me, engine.now());
+        if (found.isEmpty()) {
+            m.line(Text.get("discord.book.stand.none"));
+        } else {
+            Standing.View v = found.get();
+            List<String> may = StandingText.joined(v.rights().stream().filter(l -> l.group() != PowerGroup.CHARTER).toList());
+            List<String> decides = StandingText.joined(v.freedoms().stream().filter(l -> l.group() != PowerGroup.CHARTER).toList());
+            m.line("").bold(Text.get("book.stand.may"));
+            for (String l : may.isEmpty() ? List.of(Text.get("book.rights.none")) : may.subList(0, Math.min(12, may.size()))) m.line(l);
+            m.line("").bold(Text.get("book.stand.decides"));
+            for (String l : decides.isEmpty() ? List.of(Text.get("book.freedoms.none")) : decides.subList(0, Math.min(12, decides.size()))) m.line(l);
+        }
+        m.link(Text.get("discord.book.handbook"), HANDBOOK);
+        return m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cb:me").build();
     }
 
     public JsonObject chronicle(PlayerId me) {
@@ -109,6 +136,7 @@ public final class DiscordBook {
             m.line(Text.get("discord.book.inbox.invite", "kingdom", describe.org(inv.org())));
             m.row().button(DiscordUi.SUCCESS, Text.get("discord.book.inbox.accept", "kingdom", describe.org(inv.org())),
                     "cb:acc:" + inv.org().value());
+            m.button(DiscordUi.SECONDARY, Text.get("discord.book.inbox.decline"), "cb:dec:" + inv.org().value());
         }
         if (requests > 0) {
             m.line(Text.get("discord.book.inbox.requests", "count", requests));
@@ -120,6 +148,11 @@ public final class DiscordBook {
     public JsonObject accept(PlayerId me, OrgId org) {
         String refused = ActAs.run(state, engine, describe, me, new AcceptInvite(me, org));
         return inbox(me, refused != null ? refused : Text.get("discord.book.inbox.joined", "kingdom", describe.org(org)));
+    }
+
+    public JsonObject decline(PlayerId me, OrgId org) {
+        String refused = ActAs.run(state, engine, describe, me, new charter.org.actions.DeclineInvite(me, org));
+        return inbox(me, refused != null ? refused : Text.get("discord.book.inbox.declined", "kingdom", describe.org(org)));
     }
 
     // ---- /members ----
@@ -211,8 +244,10 @@ public final class DiscordBook {
     public JsonObject release(PlayerId me, PlayerId who) {
         Optional<OrgId> org = manages(me);
         if (org.isEmpty()) return DiscordMessages.text(Text.get("discord.book.members.not_yours"));
-        String refused = ActAs.run(state, engine, describe, me, new Expel(org.get(), who));
-        if (refused != null) return member(me, who, refused);
+        OrgId theirs = state.membership(who).map(MemberRecord::org).orElse(org.get());
+        ActAs.Ran ran = ActAs.runDetailed(state, engine, describe, me, new Expel(theirs, who));
+        if (ran.proposed()) return members(me, 0, ran.line());
+        if (ran.line() != null) return member(me, who, ran.line());
         return members(me, 0, Text.get("discord.book.members.released", "player", describe.player(who)));
     }
 
@@ -304,6 +339,8 @@ public final class DiscordBook {
                 case "chron" -> chronicle(me);
                 case "inbox" -> inbox(me, null);
                 case "acc" -> accept(me, org(p[2]));
+                case "dec" -> decline(me, org(p[2]));
+                case "stand" -> stand(me);
                 case "mem" -> members(me, Integer.parseInt(p[2]), null);
                 case "pick" -> DiscordUi.values(data).isEmpty() ? members(me, 0, null) : member(me, player(DiscordUi.values(data).get(0)), null);
                 case "who" -> member(me, player(p[2]), null);

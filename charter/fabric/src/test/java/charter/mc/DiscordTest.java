@@ -185,6 +185,9 @@ final class DiscordTest {
         book.invite(w.lord, "nobody-here");
         check("book: an unknown name invites nobody", w.state.invites().isEmpty());
 
+        book.invite(w.lord, "dave");
+        book.decline(w.dave, w.org);
+        check("book: an invite can be turned down from Discord", w.state.invite(w.org, w.dave).isEmpty() && !w.state.isMember(w.dave, w.org));
         book.release(w.lord, w.carol);
         check("book: the Lord releases an offline member", !w.state.isMember(w.carol, w.org));
         JsonObject bad = book.click(w.lord, "cb:rel:not-a-uuid", new JsonObject());
@@ -217,6 +220,16 @@ final class DiscordTest {
         check("staff: the role on a player who is not an operator is refused",
                 "discord.staff.not_op".equals(charter.mc.discord.DiscordStaff.refusal(staffClick(true, role), role, java.util.Optional.of(player("bob")), isOp)));
         check("staff: the role and an operator get in", charter.mc.discord.DiscordStaff.refusal(staffClick(true, "1", role), role, linked, isOp) == null);
+        java.util.List<String> page = java.util.List.of("------ Searching logs ------",
+                "2h ago Grief broke Oak Log 10 64 -20", "2h ago Grief broke Oak Log 12 65 -22", "3h ago Grief placed TNT 11 64 -21",
+                "something odd", "------- << [Page 1 of 3] >> -------");
+        check("ledger: a page is finished at its footer", charter.mc.discord.LedgerSummary.finished(page));
+        String sum = charter.mc.discord.LedgerSummary.summary(page);
+        check("ledger: who did what, counted", sum.contains("Grief broke Oak Log x2") && sum.contains("Grief placed TNT"));
+        check("ledger: the area and the pages", sum.contains("10 64 -22") && sum.contains("12 65 -20") && sum.contains("3"));
+        check("ledger: odd lines are counted, not lost", sum.contains("1"));
+        check("ledger: nothing found", charter.mc.discord.LedgerSummary.summary(java.util.List.of("No results for that search"))
+                .equals(Text.get("discord.staff.ledger_none")));
         check("config: the book is off until turned on", !new DiscordConfig().book && new DiscordConfig().staffRoleId.isEmpty());
         check("book: its commands are only offered when on",
                 DiscordMessages.commands(false).size() == 3 && DiscordMessages.commands(true).size() == 7);

@@ -145,6 +145,7 @@ public final class ChronicleTest {
                 IN + "3 left Riverside and founded Ashfall.");
         golden(events, expected, new OrgEvents.Asked(AT, ASHFALL, GIL), "(hidden)");
         golden(events, expected, new OrgEvents.Rejected(AT, ASHFALL, GIL), "(hidden)");
+        golden(events, expected, new OrgEvents.InviteDeclined(AT, ASHFALL, GIL), "(hidden)");
         golden(events, expected, new OrgEvents.RequestLapsed(AT, ASHFALL, GIL), "(hidden)");
         golden(events, expected, new GovEvents.SeatsChanged(AT, TREASURER, RIVERSIDE, 3, charter.gov.Office.Deciding.TOGETHER),
                 IN + "Riverside changed how it is ruled: 3 seats, deciding together.");

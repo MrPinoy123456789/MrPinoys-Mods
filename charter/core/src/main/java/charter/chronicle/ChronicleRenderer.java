@@ -274,6 +274,7 @@ public final class ChronicleRenderer {
         return event instanceof charter.siege.SiegeEvents.FoodDeposited f && !f.underSiege()
                 || event instanceof charter.org.OrgEvents.Asked
                 || event instanceof charter.org.OrgEvents.Rejected
+                || event instanceof charter.org.OrgEvents.InviteDeclined
                 || event instanceof charter.org.OrgEvents.RequestLapsed;
     }
 

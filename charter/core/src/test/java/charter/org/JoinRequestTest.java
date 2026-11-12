@@ -38,6 +38,7 @@ public final class JoinRequestTest {
         everyRouteIntoAKingdomClearsTheRequest();
         anOperatorCanRejectARequest();
         theJoinGateNeedsALink();
+        anInviteCanBeDeclined();
     }
 
     private static OrgId world(Fixture f) {
@@ -175,5 +176,15 @@ public final class JoinRequestTest {
         f.state.joinGate = p -> true;
         f.admin(new Expel(org, DEE));
         check("gate: open again, asking works", f.as(DEE, new Apply(DEE, org)).done());
+    }
+
+    static void anInviteCanBeDeclined() {
+        Fixture f = new Fixture();
+        OrgId org = world(f);
+        f.as(KRIS, new InviteMember(org, DEE));
+        eq("decline: only the invited player", "not_you", f.as(GIL, new charter.org.actions.DeclineInvite(DEE, org)).reasonKey());
+        check("decline: Dee says no", f.as(DEE, new charter.org.actions.DeclineInvite(DEE, org)).done());
+        check("decline: the invite is gone", f.state.invite(org, DEE).isEmpty() && !f.state.isMember(DEE, org));
+        eq("decline: nothing left to decline", "no_invite", f.as(DEE, new charter.org.actions.DeclineInvite(DEE, org)).reasonKey());
     }
 }

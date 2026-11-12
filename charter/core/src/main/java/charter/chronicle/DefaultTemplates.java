@@ -63,6 +63,7 @@ public final class DefaultTemplates {
         // Routine (ChronicleRenderer.routine hides them); the templates keep the coverage rule whole.
         t.put("OrgEvents.Asked", "On {when}, {player} asked to join {org}.", "{player} asked to join {org}.", QUIET);
         t.put("OrgEvents.Rejected", "On {when}, {org} turned {player} away.", "{org} turned {player} away.", QUIET);
+        t.put("OrgEvents.InviteDeclined", "On {when}, {player} turned down {org}.", "{player} turned down {org}.", QUIET);
         t.put("OrgEvents.RequestLapsed", "On {when}, the request of {player} to join {org} lapsed.",
                 "{player} waited too long on {org}.", QUIET);
 

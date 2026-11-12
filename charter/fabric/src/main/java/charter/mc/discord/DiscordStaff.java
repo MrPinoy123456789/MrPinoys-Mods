@@ -97,6 +97,9 @@ public final class DiscordStaff {
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.online"), "cs:online");
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.status"), "cs:status");
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.cores"), "cs:cores");
+        m.row();
+        m.button(DiscordUi.PRIMARY, Text.get("discord.staff.ledger"), "cs:m:ledger");
+        m.button(DiscordUi.SECONDARY, Text.get("discord.staff.orphans"), "cs:orphans");
         return m.build();
     }
 
@@ -133,6 +136,7 @@ public final class DiscordStaff {
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.pardon"), "cs:pardon:" + who.value());
         m.row();
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.balance"), "cs:bal:" + who.value());
+        m.button(DiscordUi.SECONDARY, Text.get("discord.staff.payments"), "cs:pay:" + who.value());
         m.button(DiscordUi.SUCCESS, Text.get("discord.staff.give"), "cs:m:give:" + who.value());
         m.button(DiscordUi.DANGER, Text.get("discord.staff.take"), "cs:m:take:" + who.value());
         m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cs:menu");
@@ -191,9 +195,25 @@ public final class DiscordStaff {
 
     /** Runs one of this class's own commands as {@code staff}, offline or not, and returns what it said. */
     List<String> run(PlayerId staff, String command) {
+        List<String> lines = new ArrayList<>();
+        execute(staff, command, lines, Vec3.ZERO);
+        List<String> clipped = new ArrayList<>();
+        int size = 0;
+        for (String l : lines) {
+            if (size + l.length() > 1500) {
+                clipped.add("...");
+                break;
+            }
+            clipped.add(l);
+            size += l.length() + 1;
+        }
+        return clipped;
+    }
+
+    /** Runs the command as {@code staff} at {@code at} in the overworld, every line it says going into {@code lines}. */
+    private void execute(PlayerId staff, String command, List<String> lines, Vec3 at) {
         String name = rt.describe.player(staff);
         rt.siegeLog.admin(rt.clock.now(), "discord:" + name, command);
-        List<String> lines = new ArrayList<>();
         CommandSource sink = new CommandSource() {
             @Override
             public void sendSystemMessage(Component message) {
@@ -216,7 +236,7 @@ public final class DiscordStaff {
             }
         };
         LevelBasedPermissionSet perms = server.getProfilePermissions(new NameAndId(staff.value(), name));
-        CommandSourceStack source = new CommandSourceStack(sink, Vec3.ZERO, Vec2.ZERO, server.overworld(), perms,
+        CommandSourceStack source = new CommandSourceStack(sink, at, Vec2.ZERO, server.overworld(), perms,
                 Component.literal(name), server);
         try {
             server.getCommands().getDispatcher().execute(command, source);
@@ -225,17 +245,6 @@ public final class DiscordStaff {
         } catch (RuntimeException e) {
             lines.add(Text.get("discord.failed"));
         }
-        List<String> clipped = new ArrayList<>();
-        int size = 0;
-        for (String l : lines) {
-            if (size + l.length() > 1500) {
-                clipped.add("...");
-                break;
-            }
-            clipped.add(l);
-            size += l.length() + 1;
-        }
-        return clipped;
     }
 
     // ---- clicks ----
@@ -258,6 +267,10 @@ public final class DiscordStaff {
                     m.button(DiscordUi.DANGER, Text.get("discord.staff.cores_fix"), "cs:coresfix");
                     return m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cs:menu").build();
                 }
+                case "orphans":
+                    return confirm(discord, "charter admin grants orphans clear", Text.get("discord.staff.orphans_ask"), null);
+                case "ledger":
+                    return ledger(staff, DiscordUi.field(data, "who"), DiscordUi.field(data, "where"), DiscordUi.field(data, "since"));
                 case "coresfix":
                     return confirm(discord, "charter admin keeps cores fix", Text.get("discord.staff.cores_fix_ask"), null);
                 case "find": {
@@ -330,6 +343,10 @@ public final class DiscordStaff {
             }
             case "pardon":
                 return confirm(discord, "charter admin pardon " + uuid, Text.get("discord.staff.pardon_ask", "player", name), who);
+            case "pay": {
+                later = rt.state.payment.paymentsOfPlayer(who.value(), 15).thenApply(rows -> payments(who, name, rows));
+                return DiscordUi.msg().line(Text.get("discord.staff.looking")).build();
+            }
             case "bal":
                 return card(who, String.join("\n", run(staff, "chartercurrency balance " + name)));
             case "give":
@@ -344,6 +361,85 @@ public final class DiscordStaff {
                 return menu(Text.get("discord.unknown"));
         }
     }
+
+    // ---- answers that come later ----
+
+    private java.util.concurrent.CompletableFuture<JsonObject> later;
+
+    /** A reply that needs more time (a payment history, a Ledger search), set by the last click; taken once. */
+    public java.util.concurrent.CompletableFuture<JsonObject> takeLater() {
+        var l = later;
+        later = null;
+        return l;
+    }
+
+    private JsonObject payments(PlayerId who, String name, List<Map<String, Object>> rows) {
+        var m = DiscordUi.msg().bold(Text.get("discord.staff.payments_of", "player", name));
+        if (rows.isEmpty()) m.line(Text.get("discord.staff.payments_none"));
+        long now = System.currentTimeMillis();
+        for (Map<String, Object> r : rows) {
+            long at = r.get("at") instanceof Number n ? n.longValue() : now;
+            long marks = r.get("marks") instanceof Number n ? n.longValue() : 0;
+            boolean in = "in".equals(r.get("direction"));
+            String other = r.get("other") == null ? "" : String.valueOf(r.get("other"));
+            m.line(Text.get(in ? "discord.staff.payment_in" : "discord.staff.payment_out", "ago", ago(now - at),
+                    "amount", Coin.words(marks), "other", other, "kind", String.valueOf(r.get("kind"))));
+        }
+        return m.button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cs:who:" + who.value()).build();
+    }
+
+    static String ago(long millis) {
+        long minutes = Math.max(0, millis / 60_000);
+        if (minutes < 60) return minutes + "m";
+        if (minutes < 48 * 60) return (minutes / 60) + "h";
+        return (minutes / (24 * 60)) + "d";
+    }
+
+    /**
+     * A Ledger search by player, by place (x y z in the overworld), or both, since a time ("2h", "1d"). Ledger answers
+     * on its own thread, so the summary follows once its first page arrives.
+     */
+    JsonObject ledger(PlayerId staff, String who, String where, String since) {
+        StringBuilder cmd = new StringBuilder("ledger search");
+        if (who != null && !who.isBlank()) {
+            if (!who.strip().matches("[A-Za-z0-9_.]{1,32}")) return menu(Text.get("discord.staff.ledger_bad"));
+            cmd.append(" source:").append(who.strip());
+        }
+        Vec3 at = Vec3.ZERO;
+        if (where != null && !where.isBlank()) {
+            String[] xyz = where.strip().replace(",", " ").split("\\s+");
+            if (xyz.length != 3) return menu(Text.get("discord.staff.ledger_bad"));
+            try {
+                at = new Vec3(Integer.parseInt(xyz[0]) + 0.5, Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]) + 0.5);
+            } catch (NumberFormatException bad) {
+                return menu(Text.get("discord.staff.ledger_bad"));
+            }
+            cmd.append(" range:").append(LEDGER_RANGE);
+        }
+        if (cmd.length() == "ledger search".length()) return menu(Text.get("discord.staff.ledger_bad"));
+        String span = since == null || since.isBlank() ? "1d" : since.strip().toLowerCase(Locale.ROOT);
+        if (!span.matches("\\d{1,3}[smhdw]")) return menu(Text.get("discord.staff.ledger_bad"));
+        cmd.append(" after:").append(span);
+        List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
+        String command = cmd.toString();
+        execute(staff, command, lines, at);
+        later = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            long until = System.currentTimeMillis() + 10_000;
+            while (System.currentTimeMillis() < until && !LedgerSummary.finished(lines)) {
+                try {
+                    Thread.sleep(250);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            return DiscordUi.msg().bold(Text.get("discord.staff.ledger")).line("`/" + command + "`")
+                    .line(LedgerSummary.summary(lines)).button(DiscordUi.SECONDARY, Text.get("discord.button.back"), "cs:menu").build();
+        });
+        return DiscordUi.msg().line(Text.get("discord.staff.looking")).build();
+    }
+
+    static final int LEDGER_RANGE = 8;
 
     /** A whole number of Sovereigns from 1 to 10,000, or 0. */
     static long amount(String typed) {
@@ -361,6 +457,12 @@ public final class DiscordStaff {
         if ("cs:m:find".equals(id)) {
             return DiscordUi.modal("cs:find", Text.get("discord.staff.find"),
                     List.<String[]>of(new String[] {"name", Text.get("discord.book.members.invite_name")}));
+        }
+        if ("cs:m:ledger".equals(id)) {
+            return DiscordUi.modal("cs:ledger", Text.get("discord.staff.ledger"), List.<String[]>of(
+                    new String[] {"who", Text.get("discord.staff.ledger_who"), "optional"},
+                    new String[] {"where", Text.get("discord.staff.ledger_where"), "optional"},
+                    new String[] {"since", Text.get("discord.staff.ledger_since"), "optional"}));
         }
         if (id.startsWith("cs:m:give:") || id.startsWith("cs:m:take:")) {
             String verb = id.substring(5, 9);

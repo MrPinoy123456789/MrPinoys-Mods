@@ -256,6 +256,7 @@ public final class DiscordBridge {
         boolean update = click || (type == DiscordInteractions.TYPE_MODAL_SUBMIT && interaction.has("message"));
         var deferred = r.defer(id, token, update);
         CompletableFuture<JsonObject> reply = new CompletableFuture<>();
+        CompletableFuture<CompletableFuture<JsonObject>> followUp = new CompletableFuture<>();
         server.execute(() -> {
             try {
                 DiscordInteractions handler = interactions;
@@ -264,8 +265,13 @@ public final class DiscordBridge {
                 CharterMod.LOG.warn("Discord interaction failed", e);
                 reply.complete(DiscordMessages.text(Text.get("discord.failed")));
             }
+            DiscordStaff s = staff;
+            followUp.complete(s == null ? null : s.takeLater());
         });
-        deferred.thenCombine(reply, (ack, message) -> message).thenCompose(message -> r.editReply(app, token, message));
+        deferred.thenCombine(reply, (ack, message) -> message).thenCompose(message -> r.editReply(app, token, message))
+                .thenCombine(followUp, (x, later) -> later)
+                .thenCompose(later -> later == null ? CompletableFuture.completedFuture(null)
+                        : later.exceptionally(e -> DiscordMessages.text(Text.get("discord.failed"))).thenCompose(m -> r.editReply(app, token, m)));
     }
 
     // ---- the game to Discord ----
