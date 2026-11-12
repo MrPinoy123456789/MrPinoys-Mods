@@ -231,6 +231,14 @@ public final class CharterState {
         return membership(player).map(m -> m.org().equals(org)).orElse(false);
     }
 
+    /**
+     * When this player joined their kingdom, in epoch millis, or empty for a player in none. For now the date of
+     * their current membership, which a move to a sub-faction inside the same kingdom resets (so it errs late).
+     */
+    public java.util.OptionalLong memberSince(PlayerId player) {
+        return membership(player).map(m -> java.util.OptionalLong.of(m.joinedAt())).orElse(java.util.OptionalLong.empty());
+    }
+
     public List<MemberRecord> members(OrgId org) {
         return memberships.values().stream().filter(m -> m.org().equals(org)).toList();
     }

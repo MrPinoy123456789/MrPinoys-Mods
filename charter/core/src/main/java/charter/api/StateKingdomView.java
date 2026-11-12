@@ -77,6 +77,12 @@ public final class StateKingdomView implements KingdomView {
     }
 
     @Override
+    public java.util.OptionalLong memberSince(UUID player) {
+        if (player == null) return java.util.OptionalLong.empty();
+        return state.memberSince(new PlayerId(player));
+    }
+
+    @Override
     public String displayName(String orgId) {
         return find(orgId).map(Organization::name).orElse("");
     }

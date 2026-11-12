@@ -30,6 +30,14 @@ public interface KingdomView {
         return false;
     }
 
+    /**
+     * When this player joined their kingdom, in epoch millis, or empty for a player in none. Default empty, so an
+     * older view answers nothing and the caller falls back to its own record.
+     */
+    default java.util.OptionalLong memberSince(UUID player) {
+        return java.util.OptionalLong.empty();
+    }
+
     String displayName(String orgId);
 
     Collection<String> orgIds();

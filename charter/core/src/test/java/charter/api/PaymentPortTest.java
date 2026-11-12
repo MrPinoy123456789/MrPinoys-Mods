@@ -155,6 +155,15 @@ public final class PaymentPortTest {
         eq("view: the sub-faction's own Lord", java.util.Optional.of(BOB.value()), view.lordOf(sub.toString()));
         eq("view: the display name", "Ashfall", view.displayName(guard.toString()));
         check("view: every organization is listed by id", view.orgIds().containsAll(List.of(ashfall.toString(), sub.toString())));
+        check("view: a member has a join date", view.memberSince(KRIS.value()).isPresent()
+                && view.memberSince(KRIS.value()).getAsLong() == f.state.membership(KRIS).orElseThrow().joinedAt());
+        check("view: a stranger has none", view.memberSince(player("Nobody").value()).isEmpty());
+        check("view: an older view answers nothing", new KingdomView() {
+            public java.util.Optional<String> kingdomOf(java.util.UUID p) { return java.util.Optional.empty(); }
+            public java.util.Optional<java.util.UUID> lordOf(String o) { return java.util.Optional.empty(); }
+            public String displayName(String o) { return ""; }
+            public java.util.Collection<String> orgIds() { return List.of(); }
+        }.memberSince(KRIS.value()).isEmpty());
         eq("view: an unknown id has no Lord", java.util.Optional.empty(), view.lordOf("org:not-a-uuid"));
         eq("view: and no name", "", view.displayName("nonsense"));
     }
