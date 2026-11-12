@@ -52,6 +52,8 @@ public final class DiscordBridge {
     private static LinkBook links;
     private static NoticeGate gate;
     private static int tickCount;
+    private static Path configDir;
+    private static volatile RoleSync roles;
     private static Path linksDir;
     private static volatile DiscordRest rest;
     private static DiscordGateway gateway;
@@ -64,7 +66,7 @@ public final class DiscordBridge {
     }
 
     public static void register() {
-        Path configDir = FabricLoader.getInstance().getConfigDir().resolve(CharterMod.MOD_ID);
+        configDir = FabricLoader.getInstance().getConfigDir().resolve(CharterMod.MOD_ID);
         config = DiscordConfig.readOrCreate(configDir, CharterMod.LOG::info, CharterMod.LOG::warn);
         ServerLifecycleEvents.SERVER_STARTED.register(DiscordBridge::start);
         ServerLifecycleEvents.AFTER_SAVE.register((s, flush, force) -> saveLinks());
@@ -72,6 +74,8 @@ public final class DiscordBridge {
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> remind(handler.player));
         ServerTickEvents.END_SERVER_TICK.register(s -> {
             if (++tickCount % 200 == 0) sendDigests();
+            if (tickCount % 72_000 == 0 && roles != null) roles.forget();
+            if (tickCount % 600 == 0) sweepRoles();
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter").then(Commands.literal("discord")
@@ -93,6 +97,12 @@ public final class DiscordBridge {
                                         .then(Commands.argument("player", StringArgumentType.string())
                                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
                                                 .executes(DiscordBridge::adminUnlink)))
+                                .then(Commands.literal("sync")
+                                        .then(Commands.literal("all").executes(DiscordBridge::adminSyncAll))
+                                        .then(Commands.argument("player", StringArgumentType.string())
+                                                .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
+                                                .executes(DiscordBridge::adminSync)))
+                                .then(Commands.literal("roles").executes(DiscordBridge::adminRoles))
                                 .then(Commands.literal("who")
                                         .then(Commands.argument("player", StringArgumentType.string())
                                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
@@ -123,6 +133,16 @@ public final class DiscordBridge {
         gate = new NoticeGate(config.applicantCooldownMinutes, config.quietMinutes);
         gate.load(linksDir, CharterMod.LOG::warn);
         rest = new DiscordRest(token, CharterMod.LOG::warn);
+        if (!config.roleMode().equals("off")) {
+            RoleMap map = RoleMap.readOrCreate(configDir, CharterMod.LOG::info, CharterMod.LOG::warn);
+            if (map != null) {
+                roles = new RoleSync(rest, config.guildId, config.roleMode().equals("dry"), map, CharterMod.LOG::info, CharterMod.LOG::warn);
+                links.onUnlinked((player, discord) -> {
+                    RoleSync r = roles;
+                    if (r != null) r.cleared(player, discord);
+                });
+            }
+        }
         interactions = new DiscordInteractions(links, DiscordBridge::desk,
                 id -> CharterServer.running() ? CharterServer.runtime().describe.player(id) : Text.get("name.someone"),
                 System::currentTimeMillis, DiscordBridge::saveLinks);
@@ -138,6 +158,10 @@ public final class DiscordBridge {
                 boolean first = applicationId == null;
                 applicationId = app;
                 connected = true;
+                if (first && roles != null) {
+                    RoleSync r = roles;
+                    r.loadRoles().thenRun(() -> server.execute(DiscordBridge::sweepRoles));
+                }
                 if (first) {
                     boolean oneServer = config.guildId != null && !config.guildId.isBlank();
                     if (config.commandsInDms || !oneServer) {
@@ -178,6 +202,7 @@ public final class DiscordBridge {
     }
 
     private static void stop() {
+        roles = null;
         connected = false;
         if (CharterServer.running()) CharterServer.runtime().state.joinGate = p -> true;
         if (gateway != null) gateway.stop();
@@ -445,6 +470,7 @@ public final class DiscordBridge {
         links.link(player, discord);
         saveLinks();
         adminSaid(ctx, Text.get("admin.discord.linked", "player", name, "discord", discord));
+        syncOne(ctx, player, true);
         hadOther.ifPresent(old -> ctx.getSource().sendSuccess(() -> Component.literal(
                 Text.get("admin.discord.dropped", "discord", old)).withStyle(ChatFormatting.GRAY), false));
         otherPlayer.ifPresent(old -> ctx.getSource().sendSuccess(() -> Component.literal(
@@ -472,6 +498,121 @@ public final class DiscordBridge {
         ctx.getSource().sendSuccess(() -> Component.literal(Text.get(muted ? "admin.discord.who_muted" : "admin.discord.who",
                 "player", name, "discord", discord.get())).withStyle(ChatFormatting.AQUA), false);
         return 1;
+    }
+
+    // ---- Discord roles ----
+
+    /** What Charter knows of this player for their Discord roles. On the server thread. */
+    static RoleMap.Facts facts(CharterRuntime rt, PlayerId p) {
+        var st = rt.state;
+        String kingdom = st.membership(p).map(m -> st.root(m.org())).flatMap(st::org).map(charter.org.Organization::name).orElse(null);
+        String race = st.raceOf(p).flatMap(st::org).map(charter.org.Organization::name).orElse(null);
+        String rank = st.ranks.shown(st, p).map(charter.org.Ranks.Rank::name).orElse(null);
+        boolean defaultRank = st.ranks.rankOf(st, p).map(r -> r.id().equals(charter.org.Ranks.DEFAULT)).orElse(false);
+        long now = rt.clock.now();
+        boolean prisoner = st.contracts.custodyOf(p).map(c -> charter.contract.Justice.custodyLive(c, rt.knobs, now)).orElse(false)
+                || charter.contract.Justice.holding(st, rt.knobs, p, now).isPresent();
+        boolean executed = charter.mc.justice.Executions.waiting(p.value());
+        return new RoleMap.Facts(kingdom, race, rank, defaultRank, charter.guild.Guild.mercenary(st, p), prisoner, executed);
+    }
+
+    /** Every half minute: queue each linked player whose roles should change. */
+    private static void sweepRoles() {
+        RoleSync r = roles;
+        if (r == null || !r.ready() || links == null || !CharterServer.running()) return;
+        CharterRuntime rt = CharterServer.runtime();
+        for (var e : links.all().entrySet()) r.offer(e.getKey(), e.getValue(), facts(rt, e.getKey()), false, null);
+    }
+
+    /** Sync one player now; tell the admin who asked what came of it. */
+    private static boolean syncOne(CommandContext<CommandSourceStack> ctx, PlayerId player, boolean quietWhenOff) {
+        RoleSync r = roles;
+        if (r == null) {
+            if (!quietWhenOff) adminFail(ctx, Text.get("admin.discord.sync.off"));
+            return false;
+        }
+        if (!r.ready()) {
+            adminFail(ctx, Text.get("admin.discord.sync.not_ready"));
+            return false;
+        }
+        var discord = links.discordOf(player);
+        CharterRuntime rt = CharterServer.runtime();
+        String name = rt.describe.player(player);
+        if (discord.isEmpty()) {
+            adminFail(ctx, Text.get("admin.discord.none", "player", name));
+            return false;
+        }
+        MinecraftServer server = ctx.getSource().getServer();
+        r.offer(player, discord.get(), facts(rt, player), true, report -> server.execute(() -> {
+            String add = report.added().isEmpty() ? Text.get("admin.discord.sync.nothing") : String.join(", ", report.added());
+            String remove = report.removed().isEmpty() ? Text.get("admin.discord.sync.nothing") : String.join(", ", report.removed());
+            String key = switch (report.result()) {
+                case CHANGED -> "admin.discord.sync.done";
+                case WOULD_CHANGE -> "admin.discord.sync.would";
+                case SAME -> "admin.discord.sync.same";
+                case NOT_MEMBER -> "admin.discord.sync.not_member";
+                case FAILED -> "admin.discord.sync.failed";
+            };
+            ctx.getSource().sendSuccess(() -> Component.literal(Text.get(key, "player", name, "add", add, "remove", remove))
+                    .withStyle(ChatFormatting.AQUA), false);
+        }));
+        return true;
+    }
+
+    private static int adminSync(CommandContext<CommandSourceStack> ctx) {
+        PlayerId player = adminTarget(ctx);
+        if (player == null) return 0;
+        return syncOne(ctx, player, false) ? 1 : 0;
+    }
+
+    private static int adminSyncAll(CommandContext<CommandSourceStack> ctx) {
+        if (!on()) return adminFail(ctx, Text.get("discord.off"));
+        RoleSync r = roles;
+        if (r == null) return adminFail(ctx, Text.get("admin.discord.sync.off"));
+        if (!r.ready()) return adminFail(ctx, Text.get("admin.discord.sync.not_ready"));
+        r.forget();
+        sweepRoles();
+        adminSaid(ctx, Text.get(r.dryRun() ? "admin.discord.sync.all_dry" : "admin.discord.sync.all", "count", links.size()));
+        return 1;
+    }
+
+    /** Which role each kingdom, race and rank gets, as the server's roles stand: for filling in discord-roles.json. */
+    private static int adminRoles(CommandContext<CommandSourceStack> ctx) {
+        if (!on()) return adminFail(ctx, Text.get("discord.off"));
+        RoleSync r = roles;
+        if (r == null) return adminFail(ctx, Text.get("admin.discord.sync.off"));
+        if (!r.ready()) return adminFail(ctx, Text.get("admin.discord.sync.not_ready"));
+        CharterRuntime rt = CharterServer.runtime();
+        var st = rt.state;
+        RoleMap map = r.map();
+        var src = ctx.getSource();
+        src.sendSuccess(() -> Component.literal(Text.get(r.dryRun() ? "admin.discord.roles.title_dry" : "admin.discord.roles.title"))
+                .withStyle(ChatFormatting.GOLD), false);
+        for (var org : st.orgs()) {
+            if (!org.isTopLevel() || !org.exists() || org.npc) continue;
+            String k = org.name();
+            StringBuilder line = new StringBuilder(k).append(": ").append(shown(r, RoleMap.find(map.kingdoms, k)))
+                    .append(", race ").append(shown(r, RoleMap.find(map.races, k)));
+            java.util.Map<String, String> ladder = java.util.Map.of();
+            for (var e : map.ranks.entrySet()) if (e.getKey().strip().equalsIgnoreCase(k)) ladder = e.getValue();
+            java.util.Set<String> names = new java.util.LinkedHashSet<>();
+            for (var rank : st.ranks.ladder(org.id)) names.add(rank.name());
+            names.addAll(st.ranks.titles(st, org.id).values());
+            for (String rank : names) line.append("; ").append(rank).append(" ").append(shown(r, RoleMap.find(ladder, rank)));
+            String text = line.toString();
+            src.sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GRAY), false);
+        }
+        String rest = Text.get("admin.discord.roles.rest", "mercenary", shown(r, map.mercenary), "commoners", shown(r, map.commoners),
+                "prisoner", shown(r, map.prisoner), "executed", shown(r, map.executed));
+        src.sendSuccess(() -> Component.literal(rest).withStyle(ChatFormatting.GRAY), false);
+        return 1;
+    }
+
+    /** A role from the file as the admin should read it: its name, missing, or not in the server. */
+    private static String shown(RoleSync r, String ref) {
+        if (ref == null || ref.isBlank()) return Text.get("admin.discord.roles.none");
+        String id = r.id(ref);
+        return id == null ? Text.get("admin.discord.roles.unknown", "role", ref) : r.name(id);
     }
 
     // ---- in game ----

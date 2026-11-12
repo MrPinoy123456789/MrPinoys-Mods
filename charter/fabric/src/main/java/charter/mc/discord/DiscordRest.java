@@ -78,7 +78,55 @@ public final class DiscordRest {
         return call("GET", "/guilds/" + guildId.strip() + "/members/search?query=" + q + "&limit=" + limit, null, true);
     }
 
+    /** The server's roles. */
+    public CompletableFuture<JsonElement> roles(String guildId) {
+        return call("GET", "/guilds/" + guildId.strip() + "/roles", null, true);
+    }
+
+    /** One member of the server, or null when they are not in it (no warning for that). */
+    public CompletableFuture<JsonElement> member(String guildId, String userId) {
+        return raw("GET", "/guilds/" + guildId.strip() + "/members/" + userId, true).thenApply(r -> {
+            if (r == null || r.statusCode() / 100 != 2) {
+                if (r != null && r.statusCode() != 404) warn.accept("Discord GET member answered " + r.statusCode() + ": " + clip(r.body()));
+                return null;
+            }
+            return JsonParser.parseString(r.body());
+        });
+    }
+
+    /**
+     * Gives or takes one role. Returns the HTTP status (204 is done; 403 means the bot's own role sits below that
+     * role or lacks Manage Roles), or 0 when Discord could not be reached. Nothing is logged here: the caller says
+     * it once.
+     */
+    public CompletableFuture<Integer> setRole(String guildId, String userId, String roleId, boolean give) {
+        return raw(give ? "PUT" : "DELETE", "/guilds/" + guildId.strip() + "/members/" + userId + "/roles/" + roleId, true)
+                .thenApply(r -> r == null ? 0 : r.statusCode());
+    }
+
     // ---- plumbing ----
+
+    /** A bodiless call that hands back the response as it is (after one wait on a 429), or null if it never arrived. */
+    private CompletableFuture<HttpResponse<String>> raw(String method, String path, boolean mayRetry) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(API + path))
+                .timeout(Duration.ofSeconds(15))
+                .header("User-Agent", USER_AGENT)
+                .header("Authorization", "Bot " + token)
+                .header("X-Audit-Log-Reason", "Charter role sync")
+                .method(method, HttpRequest.BodyPublishers.noBody())
+                .build();
+        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenCompose(response -> {
+            if (response.statusCode() == 429 && mayRetry) {
+                long waitMillis = retryAfterMillis(response.body());
+                return CompletableFuture.supplyAsync(() -> null, CompletableFuture.delayedExecutor(waitMillis, TimeUnit.MILLISECONDS))
+                        .thenCompose(x -> raw(method, path, false));
+            }
+            return CompletableFuture.completedFuture(response);
+        }).exceptionally(e -> {
+            warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
+            return null;
+        });
+    }
 
     private CompletableFuture<JsonElement> call(String method, String path, JsonElement body, boolean authed) {
         return send(method, path, body, authed, true);

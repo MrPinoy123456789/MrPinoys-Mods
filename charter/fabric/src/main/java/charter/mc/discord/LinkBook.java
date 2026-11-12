@@ -64,6 +64,19 @@ public final class LinkBook {
     private final RandomGenerator random;
     private final long codeLifetimeMillis;
 
+    private java.util.function.BiConsumer<PlayerId, String> unlinked = (p, u) -> {
+    };
+
+    /** Told of every link that ends, by unlinking or by a new link replacing it: the player and the old Discord account. */
+    public void onUnlinked(java.util.function.BiConsumer<PlayerId, String> listener) {
+        this.unlinked = listener;
+    }
+
+    /** Every link, as a copy. */
+    public Map<PlayerId, String> all() {
+        return new LinkedHashMap<>(discordOf);
+    }
+
     public LinkBook(RandomGenerator random, long codeLifetimeMillis) {
         this.random = random;
         this.codeLifetimeMillis = codeLifetimeMillis;
@@ -96,6 +109,7 @@ public final class LinkBook {
         String user = discordOf.remove(player);
         if (user == null) return false;
         playerOf.remove(user);
+        unlinked.accept(player, user);
         return true;
     }
 
@@ -104,6 +118,7 @@ public final class LinkBook {
         PlayerId player = playerOf.remove(discordUser);
         if (player == null) return false;
         discordOf.remove(player);
+        unlinked.accept(player, discordUser);
         return true;
     }
 

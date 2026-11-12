@@ -52,6 +52,7 @@ final class DiscordTest {
         wrongCodesSlowAnAccountDown();
         oneLinkEachWay();
         staffPasteDiscordIds();
+        rolesFollowCharter();
         linksSurviveARestart();
         aLordSeesAndAnswersRequests();
         aMemberWithoutThePowerCannotAnswer();
@@ -118,6 +119,47 @@ final class DiscordTest {
         check("username: only the exact username counts, never a nickname", LinkBook.exactUsername(found, "milo").equals(java.util.List.of("111111111111111111")));
         check("username: a failed search finds nobody", LinkBook.exactUsername(null, "milo").isEmpty());
         check("config: joining needs no link until turned on", !new charter.mc.discord.DiscordConfig().linkRequiredToJoin);
+    }
+
+    static void rolesFollowCharter() {
+        charter.mc.discord.RoleMap m = charter.mc.discord.RoleMap.kingdomsOfFantasy();
+        var lord = new charter.mc.discord.RoleMap.Facts("Azurius", "Azurius", "King", false, false, false, false);
+        check("roles: a king gets kingdom, race and title", m.wanted(lord).equals(java.util.Set.of("Azurius", "Merfolk", "King of Azurius")));
+        var commoner = new charter.mc.discord.RoleMap.Facts("faeloria", "Faeloria", "Commoner", true, false, false, false);
+        check("roles: names match without case; the default rank is a Commoner",
+                m.wanted(commoner).equals(java.util.Set.of("Faeloria", "Fae", "Commoners")));
+        var nobody = new charter.mc.discord.RoleMap.Facts(null, null, null, false, false, false, false);
+        check("roles: no kingdom is a Commoner", m.wanted(nobody).equals(java.util.Set.of("Commoners")));
+        var merc = new charter.mc.discord.RoleMap.Facts(null, "Azrak", null, false, true, false, true);
+        check("roles: a mercenary is no Commoner; executed shows", m.wanted(merc).equals(java.util.Set.of("Mercenary", "Dwarfs", "Executed")));
+        var staff = new charter.mc.discord.RoleMap.Facts("Hey Dol Hollow", null, "Commoner", true, false, false, false);
+        check("roles: a kingdom not in the file gives no Commoners", m.wanted(staff).isEmpty());
+        var guard = new charter.mc.discord.RoleMap.Facts("Azrak", "Azrak", "Royal Guard", false, false, true, false);
+        check("roles: an odd title name maps", m.wanted(guard).contains("Azrak Royal Guard") && m.wanted(guard).contains("Prisoner"));
+        check("roles: every default role is named", m.named().contains("Commoners") && m.named().contains("High Lady of Everdelle"));
+
+        var plan = charter.mc.discord.RoleMap.plan(java.util.Set.of("Mods", "Aurelia", "Commoners"), java.util.Set.of("Azurius", "Commoners"),
+                java.util.Set.of("Aurelia", "Azurius", "Commoners"));
+        check("roles: add what is missing", plan.add().equals(java.util.Set.of("Azurius")));
+        check("roles: take what is named and not wanted", plan.remove().equals(java.util.Set.of("Aurelia")));
+        var clear = charter.mc.discord.RoleMap.plan(java.util.Set.of("Mods", "Server Booster", "Aurelia"), java.util.Set.of(),
+                java.util.Set.of("Aurelia"));
+        check("roles: a role the file does not name is never taken", clear.remove().equals(java.util.Set.of("Aurelia")) && clear.add().isEmpty());
+
+        check("config: role sync is off until set", new DiscordConfig().roleMode().equals("off") && new DiscordConfig().problems().isEmpty());
+        DiscordConfig bad = new DiscordConfig();
+        bad.roleSync = "dry";
+        check("config: role sync needs a guild", bad.problems().stream().anyMatch(x -> x.contains("guildId")));
+        bad.roleSync = "maybe";
+        check("config: role sync is off, dry or on", bad.problems().stream().anyMatch(x -> x.contains("off, dry or on")));
+
+        LinkBook links = book();
+        java.util.List<String> ended = new java.util.ArrayList<>();
+        links.onUnlinked((pl, u) -> ended.add(u));
+        links.link(player("alice"), "1");
+        links.link(player("alice"), "2");
+        links.unlink(player("alice"));
+        check("roles: every ended link is told, so its roles come off", ended.equals(java.util.List.of("1", "2")));
     }
 
     static void oneLinkEachWay() {

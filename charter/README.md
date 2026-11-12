@@ -120,6 +120,7 @@ HTTP and WebSocket clients. Code: `charter.mc.discord`; tests: `DiscordTest`.
    | `notifyJoinRequests` | `true` | DM linked members who may take players in when someone asks to join |
    | `notifyRaids` | `true` | DM every linked member of a kingdom when a Raid Horn or outpost horn sounds there (only while raids or the outpost season are on) |
    | `linkRequiredToJoin` | `false` | A player must link Discord before asking to join a kingdom, accepting an invite or being admitted. Admin adds and members already in stay as they are; members with no link get a reminder at login. Only enforced while the bot is connected |
+   | `roleSync` | `off` | Keep linked members' Discord roles in step with Charter from `discord-roles.json`: `off`, `dry` (log and report only) or `on`. Needs `guildId` |
    | `linkCodeMinutes` | `10` | How long a link code works |
    | `applicantCooldownMinutes` | `60` | The same player asking the same faction again within this long is not announced again. `0` turns it off |
    | `quietMinutes` | `10` | After a member is messaged, requests for the next this long are held and announced in one message. `0` messages every request |
@@ -139,6 +140,10 @@ One Discord account per player: linking again replaces the old link. Links are
 kept in the world's `charter/discord-links.json`; codes are not saved.
 
 **Staff**: `/charter admin discord link <player> <discord id>` links a player by hand: their Discord username (needs `guildId`; nicknames never count), user id or a pasted `<@id>` mention. It replaces any old link on either side and says so. `/charter admin discord unlink <player>` and `/charter admin discord who <player>` undo and check it. Needs `charter.admin`, and each use is in the siege log.
+
+**Discord roles**: with `roleSync` set, Charter keeps each linked member's kingdom, race, title (rank), Mercenary, Commoners, Prisoner and Executed roles in step, from `config/charter/discord-roles.json` (written on first start with the Kingdoms Of Fantasy roles). Charter wins for the roles named in that file; a role the file does not name is never touched. Titles match the rank as players see it, so a King's seat title maps to `King of <kingdom>`. Commoners goes to a kingdom's default rank and to players with no kingdom who are not mercenaries.
+
+The bot needs Manage Roles, and its role must sit above every role it hands out (Server Settings, Roles, drag it up). A role it may not touch is logged once and skipped. It checks every linked player every 30 seconds and changes only what moved; once an hour it re-reads everyone, which also undoes hand edits. Start with `dry`: `/charter admin discord roles` shows which role each kingdom, race and rank gets, `/charter admin discord sync <player>` says what would change for one player, and `sync all` writes every planned change to the server log. When it looks right, set `on` and restart.
 
 **Quiet or loud**: `/charter discord notify off` in game stops every Discord DM for that player: join requests, raid and outpost horn alerts (`/requests` still works); `notify on` brings them back. Mutes are kept in `charter/discord-mutes.json`.
 

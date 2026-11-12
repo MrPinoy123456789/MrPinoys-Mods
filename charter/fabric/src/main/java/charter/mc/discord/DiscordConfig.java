@@ -63,6 +63,12 @@ public final class DiscordConfig {
      * bad token never locks joining.
      */
     public boolean linkRequiredToJoin = false;
+    /**
+     * Keep linked members' Discord roles in step with Charter, from {@code discord-roles.json}: {@code off}, {@code dry}
+     * (only log and report what would change) or {@code on}. Needs {@code guildId}, and the bot needs Manage Roles with
+     * its role above every role it hands out.
+     */
+    public String roleSync = "off";
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
 
@@ -73,11 +79,21 @@ public final class DiscordConfig {
         return fromEnv == null ? "" : fromEnv.strip();
     }
 
+    /** {@code off}, {@code dry} or {@code on}. */
+    public String roleMode() {
+        return roleSync == null ? "off" : roleSync.strip().toLowerCase(java.util.Locale.ROOT);
+    }
+
     public List<String> problems() {
         List<String> out = new ArrayList<>();
         if (linkCodeMinutes < 1 || linkCodeMinutes > 24 * 60) out.add("linkCodeMinutes must be 1 to 1440, was " + linkCodeMinutes);
         if (applicantCooldownMinutes < 0 || applicantCooldownMinutes > 24 * 60) out.add("applicantCooldownMinutes must be 0 to 1440, was " + applicantCooldownMinutes);
         if (quietMinutes < 0 || quietMinutes > 24 * 60) out.add("quietMinutes must be 0 to 1440, was " + quietMinutes);
+        if (roleSync == null || !java.util.Set.of("off", "dry", "on").contains(roleSync.strip().toLowerCase(java.util.Locale.ROOT))) {
+            out.add("roleSync must be off, dry or on, was " + roleSync);
+        } else if (!roleMode().equals("off") && (guildId == null || guildId.isBlank())) {
+            out.add("roleSync needs guildId");
+        }
         if (guildId != null && !guildId.isBlank() && !guildId.strip().matches("\\d{5,25}")) {
             out.add("guildId must be the server's numeric id (Developer Mode, right click the server, Copy Server ID), was " + guildId);
         }
