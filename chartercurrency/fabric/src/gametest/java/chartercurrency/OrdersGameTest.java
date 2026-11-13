@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -62,6 +63,29 @@ public final class OrdersGameTest {
         @Override
         public Optional<String> landOwner(String dimension, int chunkX, int chunkZ) {
             return Optional.of(kingdom);
+        }
+    }
+
+    /** Two kingdoms; each player is in one of them or in none. */
+    private record Two(Map<UUID, String> members, Map<String, String> names) implements KingdomSource {
+        @Override
+        public Optional<String> kingdomOf(UUID player) {
+            return Optional.ofNullable(members.get(player));
+        }
+
+        @Override
+        public Optional<UUID> lordOf(String kingdomId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public String displayName(String kingdomId) {
+            return names.getOrDefault(kingdomId, kingdomId);
+        }
+
+        @Override
+        public Collection<String> kingdomIds() {
+            return names.keySet();
         }
     }
 
@@ -324,6 +348,74 @@ public final class OrdersGameTest {
                     "The framed board should add the reset and top lines");
         } finally {
             s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
+            reset(s);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void anyBoardServesTheClickersOwnKingdom(GameTestHelper helper) {
+        Services s = Services.current;
+        String north = "org:0rders00-0000-0000-0000-0000000000b1";
+        String south = "org:0rders00-0000-0000-0000-0000000000b2";
+        ServerPlayer amy = helper.makeMockServerPlayerInLevel();
+        ServerPlayer bob = helper.makeMockServerPlayerInLevel();
+        ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Two(Map.of(amy.getUUID(), north, bob.getUUID(), south),
+                Map.of(north, "North Hold", south, "South Hold")), "gametest");
+        s.orders.orders.configure(on(List.of("crop")), List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM,
+                "minecraft:wheat", null, 16, 20, 0, "Wheat", 1)));
+        OrdersConfigFile.Timing before = s.orders.timing();
+        // A lodestone stands in for Foundry's board block, which a test server does not have.
+        s.orders.timingForTest(before.withBoardBlocks(java.util.Set.of("minecraft:lodestone")));
+        BlockPos plain = helper.absolutePos(new BlockPos(3, 1, 1));
+        BlockPos bound = helper.absolutePos(new BlockPos(1, 1, 3));
+        helper.getLevel().setBlockAndUpdate(plain, Blocks.LODESTONE.defaultBlockState());
+        // A board bound to North before boards were universal, on a block that is not a board block.
+        helper.getLevel().setBlockAndUpdate(bound, Blocks.CRAFTING_TABLE.defaultBlockState());
+        s.orders.boards.add(helper.getLevel(), bound, north, "minecraft:crafting_table");
+        try {
+            helper.assertTrue(!s.orders.boards.remembered(helper.getLevel(), plain), "The plain board was known before a click");
+            amy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 16));
+            helper.assertTrue(click(helper, amy, plain) == InteractionResult.CONSUME, "An unbound board did not take the click");
+            helper.assertTrue(s.orders.orders.peek(north).orElseThrow().orders.get(0).have == 16,
+                    "North's wheat did not count at an unbound board");
+            helper.assertTrue(s.orders.boards.remembered(helper.getLevel(), plain), "The first click did not remember the board");
+
+            bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 16));
+            click(helper, bob, plain);
+            helper.assertTrue(s.orders.orders.peek(south).orElseThrow().orders.get(0).have == 16,
+                    "South's wheat at the same board did not count for South");
+            helper.assertTrue(s.orders.orders.peek(north).orElseThrow().orders.get(0).have == 16,
+                    "South's hand-in counted for North");
+
+            bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 8));
+            helper.assertTrue(click(helper, bob, bound) == InteractionResult.CONSUME, "The old North board refused South");
+            helper.assertTrue(s.orders.orders.peek(south).orElseThrow().orders.get(0).have == 24,
+                    "The old North board did not serve South");
+
+            guest.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 16));
+            click(helper, guest, plain);
+            helper.assertTrue(guest.getMainHandItem().getCount() == 16, "A player with no kingdom handed in");
+
+            String sign = s.orders.sign(true).getString();
+            helper.assertTrue(sign.startsWith("Kingdom Orders") && sign.contains("Right-click for your orders")
+                    && sign.contains("Resets in") && !sign.contains("North") && !sign.contains("South"),
+                    "The sign names a kingdom or lacks its lines: " + sign);
+
+            helper.getLevel().setBlockAndUpdate(plain, Blocks.AIR.defaultBlockState());
+            PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), amy, plain,
+                    Blocks.LODESTONE.defaultBlockState(), null);
+            helper.assertTrue(!s.orders.boards.remembered(helper.getLevel(), plain), "Breaking the board did not forget it");
+            String add = "chartercurrency orders board add " + bound.getX() + " " + bound.getY() + " " + bound.getZ();
+            helper.assertTrue(console(helper, add) == 1 && console(helper, add) == 1,
+                    "Adding a board known already returned 0, which Foundry's on_place would read as a refusal");
+            helper.assertTrue(console(helper, "chartercurrency orders board remove " + bound.getX() + " " + bound.getY()
+                    + " " + bound.getZ()) == 1, "Foundry's on_break line did not forget the old board");
+        } finally {
+            s.orders.timingForTest(before);
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), plain));
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), bound));
             reset(s);
         }
         helper.succeed();

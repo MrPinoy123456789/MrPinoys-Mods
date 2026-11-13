@@ -6,15 +6,20 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * The bound Order Boards ({@code order_boards.json}): a position, the block bound there and the kingdom it serves.
- * Bound by an operator with {@code chartercurrency orders board add <x y z> "<kingdom>"}, like the Bank and Mint
- * by position. A board answers only while the block it was bound on still stands.
+ * Order Boards are universal (owner, 2026-11-13): every board serves the kingdom of the player who clicks it.
+ * Any block whose id is in {@code boardBlocks} (orders.json, default {@code kingdoms:order_board}) is a board with
+ * no binding. {@code order_boards.json} only remembers where boards are, so the plain sign over each can be drawn
+ * and cleared: a board is remembered on its first click or by {@code chartercurrency orders board add <x y z>}.
+ * A site bound before the change (any block, with a kingdom) still works as a plain board while its block
+ * stands; the kingdom it names is kept in the file and ignored.
  */
 final class OrderBoards {
 
     public static final class Site {
+        /** The kingdom a board was bound to before boards were universal; kept, never read. */
         public String kingdom;
         public String block;
 
@@ -45,11 +50,12 @@ final class OrderBoards {
         return MintSites.key(level, pos);
     }
 
+    /** Remembers a board here. False when one with this block is remembered already. */
     synchronized boolean add(Level level, BlockPos pos, String kingdom, String blockId) {
         String key = key(level, pos);
         Site was = file.sites.get(key);
-        if (was != null && kingdom.equals(was.kingdom) && blockId.equals(was.block)) return false;
-        file.sites.put(key, new Site(kingdom, blockId));
+        if (was != null && blockId.equals(was.block)) return false;
+        file.sites.put(key, new Site(was != null && kingdom == null ? was.kingdom : kingdom, blockId));
         onChange.run();
         return true;
     }
@@ -60,14 +66,18 @@ final class OrderBoards {
         return removed;
     }
 
-    /** The kingdom a board here serves, when one is bound here and its block still stands. */
-    synchronized String kingdomAt(Level level, BlockPos pos, BlockState state) {
+    /**
+     * A board stands here: the block is a board block, or a site remembered here still has the block it was
+     * bound on (a board bound before boards were universal, on any block).
+     */
+    synchronized boolean isBoard(Level level, BlockPos pos, BlockState state, Set<String> boardBlocks) {
+        String id = MintSites.blockId(state);
+        if (boardBlocks.contains(id)) return true;
         Site site = file.sites.get(key(level, pos));
-        if (site == null) return null;
-        return site.block != null && site.block.equals(MintSites.blockId(state)) ? site.kingdom : null;
+        return site != null && site.block != null && site.block.equals(id);
     }
 
-    synchronized boolean isBoard(Level level, BlockPos pos) {
+    synchronized boolean remembered(Level level, BlockPos pos) {
         return file.sites.containsKey(key(level, pos));
     }
 

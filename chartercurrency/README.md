@@ -355,8 +355,12 @@ one off a player: `lp user <name> meta removesuffix 10`.
 Owner approved 2026-11-12 (design: `docs/2026-11-12-weekly-kingdom-orders.md` on `feature/kingdom-orders-design`).
 **Off** until `orders.json` says `"enabled": true` and `/chartercurrency orders reload` is run.
 
-Each kingdom's Order Board asks for six things a week, one a slot: crop, food, ore, craft, build, deed. Players
-right-click the board holding goods. Deeds count on their own: blocks placed on the player's own kingdom's land,
+Each kingdom has six orders a week, one a slot: crop, food, ore, craft, build, deed. **Boards are universal**
+(owner, 2026-11-13): any Order Board (`boardBlocks` in `orders.json`, default `kingdoms:order_board`) serves the
+kingdom of the player who clicks it, with no binding. Right-click with goods to hand in, or with an empty hand to
+see the orders in chat. The sign over a board is the same for everyone: "Kingdom Orders", "Right-click for your
+orders", and in a frame the time to the reset. A player with no kingdom is told "Orders are for kingdoms. Join
+one to help." Deeds count on their own: blocks placed on the player's own kingdom's land,
 wild dungeon clears (the `dungeon` earn source, any level; a pool entry's `minLevel` raises the bar), and Supply
 Crates Charter reports.
 
@@ -375,17 +379,18 @@ Crates Charter reports.
 | Command | Does |
 |---|---|
 | `/orders` | The player's own kingdom's board in chat, and their Valor from orders this week |
-| `/chartercurrency orders` | On or off, boards bound, the numbers |
-| `/chartercurrency orders board add <x y z> "<kingdom>"` | Binds the block standing there (Foundry's Order Board, or any block) as that kingdom's board |
-| `/chartercurrency orders board remove <x y z>` / `board list` | Unbinds; lists. Breaking the block also unbinds |
+| `/chartercurrency orders` | On or off, boards known, the numbers |
+| `/chartercurrency orders board add <x y z>` | Makes the block there a board (any block) and shows its sign before anyone clicks it. A kingdom typed after it is ignored |
+| `/chartercurrency orders board remove <x y z>` / `board list` | Forgets a board and clears its sign; lists the boards known. Breaking the block also forgets it |
 | `/chartercurrency orders show "<kingdom>"` / `redraw "<kingdom>"` | A look at a board; throws this week's away so the next look draws it again |
 | `/chartercurrency orders progress "<kingdom>" outpost_supply <crates> <player>` | Charter runs it on each Supply Crate put in an outpost store. Returns 1 when it counted |
 | `/chartercurrency orders reload` | Reads `orders.json` again. Boards drawn this week keep their orders |
 
 **Season points.** `onFilledCommand` in `orders.json` (empty by default) is a console line run once when an order
 fills, with `%kingdom%` (org id), `%kingdom_name%`, `%order%` and `%player%`. Each order records that it ran, so
-a reload or restart never sends it again; a failure is logged, not retried. While it is set, every board shows
-`War effort: N of 6` (`effortLabel`), N being the orders the kingdom filled this week.
+a reload or restart never sends it again; a failure is logged, not retried. While it is set, the orders in chat
+(a board click, `/orders`) show `War effort: N of 6` (`effortLabel`), N being the orders the kingdom filled this
+week. Every credit goes to the clicking player's kingdom, never to where the board stands.
 
 Who is online is recorded while orders are off too, so the first week after switching on is sized by real members.
 
@@ -429,7 +434,7 @@ then names the hungriest outpost ("Midgard needs 3 crates"). Without the file, n
 | `mints.json` | Bound Mint blocks |
 | `orders.json` | Kingdom Orders settings and pool (off by default) |
 | `orders_state.json` | This week's boards, who brought what, Valor from orders this week, when each player was last seen in their kingdom |
-| `order_boards.json` | Bound Order Boards: position, block, kingdom |
+| `order_boards.json` | Order Boards known, for their signs: position, block (and the kingdom a board was bound to before boards were universal, ignored) |
 | `accounts.json` | Player coin and Valor. Refuses to load over a bad file |
 | `players.json` | Mint state and tax counters, earn caps, probation clocks, daily totals, shop limit counts. Refuses to load over a bad file |
 | `kingdoms_state.json` | Per organization: treasury, Renown, the week's pledges, purchases, last 500 ledger lines. Refuses to load over a bad file |

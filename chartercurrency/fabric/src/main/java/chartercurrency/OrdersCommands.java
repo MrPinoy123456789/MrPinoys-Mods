@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Kingdom Orders commands. Staff, under {@code /chartercurrency orders}: binding boards, a look at a kingdom's
+ * Kingdom Orders commands. Staff, under {@code /chartercurrency orders}: remembering boards, a look at a kingdom's
  * board, a redraw, a reload, and {@code progress}, the line Charter runs for each Supply Crate delivered.
  * Everyone: {@code /orders}, the player's own kingdom's board in chat.
  */
@@ -41,6 +41,9 @@ final class OrdersCommands {
                         .then(Commands.literal("board")
                                 .then(Commands.literal("add")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                                .executes(this::boardAdd)
+                                                // Boards are universal: a kingdom typed out of habit is accepted
+                                                // and ignored.
                                                 .then(kingdom().executes(this::boardAdd))))
                                 .then(Commands.literal("remove")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -76,7 +79,8 @@ final class OrdersCommands {
         Orders.Settings cfg = o.orders.settings();
         ctx.getSource().sendSuccess(() -> Messages.title("Kingdom Orders"), false);
         ctx.getSource().sendSuccess(() -> Messages.body((cfg.enabled() ? "On" : "Off (orders.json enabled)")
-                + ". " + o.boards.all().size() + " boards bound, " + o.orders.kingdomsWithBoards().size()
+                + ". " + o.boards.all().size() + " boards known (any " + String.join(", ", o.timing().boardBlocks())
+                + " works), " + o.orders.kingdomsWithBoards().size()
                 + " drawn this week. Valor cap " + cfg.valorWeeklyCap() + " a week, " + cfg.renownPerOrder()
                 + " Renown an order, " + cfg.renownBoardBonus() + " for a full board."), false);
         return 1;
@@ -91,9 +95,12 @@ final class OrdersCommands {
         return 1;
     }
 
+    /**
+     * Remembers a board here so its sign shows before anyone clicks it. Any block can be made a board this way;
+     * a {@code boardBlocks} block is a board without it. It serves every kingdom. A board known already returns
+     * 1 too: Foundry can run this as a board's on_place, and a 0 there would take the board back out.
+     */
     private int boardAdd(CommandContext<CommandSourceStack> ctx) {
-        Optional<String> org = kingdomArg(ctx);
-        if (org.isEmpty()) return 0;
         ServerLevel level = ctx.getSource().getLevel();
         BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
         String at = xyz(pos);
@@ -102,21 +109,20 @@ final class OrdersCommands {
             return 0;
         }
         String block = MintSites.blockId(level.getBlockState(pos));
-        if (!s.orders.boards.add(level, pos, org.get(), block)) {
-            ctx.getSource().sendFailure(Messages.bad("The block at " + at + " is that kingdom's board already."));
-            return 0;
+        if (!s.orders.boards.add(level, pos, null, block)) {
+            ctx.getSource().sendSuccess(() -> Messages.body("The block at " + at + " is a board already."), false);
+            return 1;
         }
-        String name = KingdomNames.name(s.kingdoms.source(), org.get());
-        ctx.getSource().sendSuccess(() -> Messages.good("Bound " + name + "'s Order Board at " + at + " (" + block + ")."), true);
-        s.log.admin(ctx.getSource().getTextName() + " bound an Order Board for "
-                + KingdomNames.traced(s.kingdoms.source(), org.get()) + " at " + OrderBoards.key(level, pos));
+        ctx.getSource().sendSuccess(() -> Messages.good("Order Board at " + at + " (" + block
+                + "). It serves every kingdom."), true);
+        s.log.admin(ctx.getSource().getTextName() + " added an Order Board at " + OrderBoards.key(level, pos));
         return 1;
     }
 
     private int boardRemove(CommandContext<CommandSourceStack> ctx) {
         ServerLevel level = ctx.getSource().getLevel();
         BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
-        if (!s.orders.boards.remove(OrderBoards.key(level, pos))) {
+        if (!s.orders.forget(level, pos)) {
             ctx.getSource().sendFailure(Messages.bad("There is no Order Board at " + xyz(pos) + "."));
             return 0;
         }
@@ -129,8 +135,7 @@ final class OrdersCommands {
         Map<String, OrderBoards.Site> all = s.orders.boards.all();
         ctx.getSource().sendSuccess(() -> Messages.title("Order Boards: " + all.size()), false);
         for (Map.Entry<String, OrderBoards.Site> e : all.entrySet()) {
-            String line = "  " + e.getKey() + "  " + KingdomNames.name(s.kingdoms.source(), e.getValue().kingdom)
-                    + " (" + e.getValue().block + ")";
+            String line = "  " + e.getKey() + "  (" + e.getValue().block + ")";
             ctx.getSource().sendSuccess(() -> Messages.body(line), false);
         }
         return 1;
@@ -203,7 +208,7 @@ final class OrdersCommands {
             return 0;
         }
         if (kingdom.isEmpty()) {
-            ctx.getSource().sendFailure(Messages.bad("Join a kingdom to fill its orders."));
+            ctx.getSource().sendSuccess(() -> Messages.body(KingdomOrders.NO_KINGDOM), false);
             return 0;
         }
         if (!s.orders.enabled()) {

@@ -15,8 +15,10 @@ import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * {@code orders.json}: Weekly Kingdom Orders settings and the pool boards draw from. Written with the shipped
@@ -33,9 +35,25 @@ final class OrdersConfigFile {
      * with %kingdom% (org id), %kingdom_name%, %order% and %player%. Empty runs nothing and hides the board's
      * effort line. {@code effortLabel} names that line.
      */
-    record Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel) {
+    record Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel,
+                  Set<String> boardBlocks) {
+        /** Foundry's Order Board. Any block listed in {@code boardBlocks} is a board for every kingdom. */
+        static final Set<String> DEFAULT_BOARDS = Set.of("kingdoms:order_board");
+
+        Timing {
+            boardBlocks = boardBlocks == null ? DEFAULT_BOARDS : Set.copyOf(boardBlocks);
+        }
+
+        Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel) {
+            this(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, DEFAULT_BOARDS);
+        }
+
         static Timing defaults() {
             return new Timing(DayOfWeek.MONDAY, ZoneId.of("UTC"), "charter/outposts.json", "", "War effort");
+        }
+
+        Timing withBoardBlocks(Set<String> blocks) {
+            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, blocks);
         }
 
         boolean effortOn() {
@@ -90,6 +108,11 @@ final class OrdersConfigFile {
                     ? s.get("onFilledCommand").getAsString().trim() : t.onFilledCommand();
             if (onFilled.startsWith("/")) onFilled = onFilled.substring(1);
             String effortLabel = s.has("effortLabel") ? s.get("effortLabel").getAsString() : t.effortLabel();
+            Set<String> boardBlocks = new LinkedHashSet<>();
+            if (s.has("boardBlocks") && s.get("boardBlocks").isJsonArray()) {
+                for (JsonElement e : s.getAsJsonArray("boardBlocks")) boardBlocks.add(e.getAsString().trim());
+            }
+            if (boardBlocks.isEmpty()) boardBlocks = t.boardBlocks();
 
             List<Orders.PoolEntry> pool = new ArrayList<>();
             if (root.has("pool")) {
@@ -108,7 +131,7 @@ final class OrdersConfigFile {
             } else {
                 pool = defaults.pool();
             }
-            return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel));
+            return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel, boardBlocks));
         } catch (IOException | RuntimeException e) {
             CharterCurrencyMod.LOG.warn("orders.json could not be read; Kingdom Orders stay off", e);
             return defaults;
@@ -135,6 +158,9 @@ final class OrdersConfigFile {
         settings.addProperty("outpostsFile", l.timing().outpostsFile());
         settings.addProperty("onFilledCommand", l.timing().onFilledCommand());
         settings.addProperty("effortLabel", l.timing().effortLabel());
+        JsonArray boardBlocks = new JsonArray();
+        for (String b : l.timing().boardBlocks()) boardBlocks.add(b);
+        settings.add("boardBlocks", boardBlocks);
         JsonArray slots = new JsonArray();
         for (String slot : s.slots()) slots.add(slot);
         settings.add("slots", slots);

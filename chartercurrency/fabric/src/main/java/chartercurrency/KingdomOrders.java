@@ -27,6 +27,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.nio.charset.StandardCharsets;
@@ -41,7 +42,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Weekly Kingdom Orders in the game: the bound Order Boards, handing in by right-clicking one with goods, deeds
+ * Weekly Kingdom Orders in the game: the Order Boards (universal: each serves the clicker's kingdom), handing in by right-clicking one with goods, deeds
  * counted as they happen (blocks placed on the kingdom's own land, wild dungeon clears, Supply Crates delivered
  * to an outpost by Charter's {@code orders progress} line), the pay, and the text above each board.
  *
@@ -51,6 +52,8 @@ import java.util.UUID;
 final class KingdomOrders {
 
     static final String EARN_SOURCE = "orders";
+    /** What a player with no kingdom sees on a board or with {@code /orders}: not an error. */
+    static final String NO_KINGDOM = "Orders are for kingdoms. Join one to help.";
     private static final int WEEK_CHECK_TICKS = 200;
     private static final int DISPLAY_TICKS = 100;
     private static final int PRESENCE_TICKS = 6000;
@@ -84,21 +87,30 @@ final class KingdomOrders {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
             BlockPos pos = hit.getBlockPos();
-            if (!boards.isBoard(level, pos)) return InteractionResult.PASS;
-            String kingdom = boards.kingdomAt(level, pos, level.getBlockState(pos));
-            if (kingdom == null) return InteractionResult.PASS;
-            if (hand == InteractionHand.MAIN_HAND) handIn(sp, kingdom);
+            BlockState state = level.getBlockState(pos);
+            if (!boards.isBoard(level, pos, state, timing.boardBlocks())) return InteractionResult.PASS;
+            if (hand == InteractionHand.MAIN_HAND) {
+                // Remembered so the plain sign over it is drawn and cleared; the board needs no binding.
+                if (enabled() && !boards.remembered(level, pos)) boards.add(level, pos, null, MintSites.blockId(state));
+                handIn(sp);
+            }
             return InteractionResult.CONSUME;
         });
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return;
-            if (boards.isBoard(level, pos)) {
-                displays.clear(level, OrderBoards.key(level, pos), pos);
-                boards.remove(OrderBoards.key(level, pos));
+            if (boards.remembered(level, pos) || timing.boardBlocks().contains(MintSites.blockId(state))) {
+                forget(level, pos);
                 return;
             }
             broken(sp, level, pos, MintSites.blockId(state));
         });
+    }
+
+    /** Clears the sign over a board and forgets the board. True when one was remembered there. */
+    boolean forget(Level level, BlockPos pos) {
+        displays.clear(level, OrderBoards.key(level, pos), pos);
+        framed.remove(OrderBoards.key(level, pos));
+        return boards.remove(OrderBoards.key(level, pos));
     }
 
     void reload() {
@@ -161,15 +173,29 @@ final class KingdomOrders {
                 continue;
             }
             if (!level.hasChunkAt(pos)) continue;
-            if (boards.kingdomAt(level, pos, level.getBlockState(pos)) == null) continue;
+            if (!boards.isBoard(level, pos, level.getBlockState(pos), timing.boardBlocks())) {
+                // The board was taken away without a break event (a command, an explosion): drop its sign.
+                forget(level, pos);
+                continue;
+            }
             Boolean inFrame = framed.get(e.getKey());
             if (inFrame == null || server.getTickCount() % FRAME_TICKS == 0) {
                 inFrame = framed(level, pos);
                 framed.put(e.getKey(), inFrame);
             }
-            Optional<Orders.Board> board = board(e.getValue().kingdom);
-            displays.show(level, e.getKey(), pos, text(e.getValue().kingdom, board.orElse(null), inFrame), inFrame);
+            displays.show(level, e.getKey(), pos, sign(inFrame), inFrame);
         }
+    }
+
+    /**
+     * The sign over every board: the same for all, since each player sees their own kingdom's orders on a click.
+     * A framed board adds when the week resets. Bedrock shows the same lines (Geyser draws them as a name tag).
+     */
+    Component sign(boolean inFrame) {
+        MutableComponent out = Component.literal("Kingdom Orders").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+        out.append(Component.literal("\nRight-click for your orders").withStyle(ChatFormatting.GRAY));
+        if (inFrame) out.append(Component.literal("\nResets in " + untilReset()).withStyle(ChatFormatting.GRAY));
+        return out;
     }
 
     /**
@@ -284,8 +310,11 @@ final class KingdomOrders {
 
     // ---- handing in ---------------------------------------------------------------------------
 
-    /** A right-click on a board: hand in what is in the main hand, or show the board in chat. */
-    void handIn(ServerPlayer player, String boardKingdom) {
+    /**
+     * A right-click on any board: the clicker's own kingdom's orders. Hand in what is in the main hand, or show
+     * the board in chat with an empty hand.
+     */
+    void handIn(ServerPlayer player) {
         if (!enabled()) {
             say(player, "The Order Board is closed for now.", ChatFormatting.RED);
             return;
@@ -298,11 +327,7 @@ final class KingdomOrders {
             return;
         }
         if (kingdom == null) {
-            say(player, "Join a kingdom to fill its orders.", ChatFormatting.RED);
-            return;
-        }
-        if (!kingdom.equalsIgnoreCase(boardKingdom)) {
-            say(player, "This is " + name(boardKingdom) + "'s board.", ChatFormatting.RED);
+            say(player, NO_KINGDOM, ChatFormatting.GRAY);
             return;
         }
         seen(player);
