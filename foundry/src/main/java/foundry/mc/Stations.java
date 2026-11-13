@@ -186,7 +186,18 @@ public final class Stations {
                 });
         if (player != null) source = source.withSource(new ToPlayer(player));
         else source = source.withSuppressedOutput();
-        level.getServer().getCommands().performPrefixedCommand(source, command);
+        // a template that does not parse (a bad argument, a missing mod) is a fault in the content, not the player's: log
+        // it and tell them plainly, rather than showing them the raw command error
+        var commands = level.getServer().getCommands();
+        var parsed = commands.getDispatcher().parse(command, source);
+        var problem = net.minecraft.commands.Commands.getParseException(parsed);
+        if (problem != null) {
+            FoundryMod.LOG.info("Foundry: station command does not parse at {}: {} ({})", pos.toShortString(), command,
+                    problem.getMessage());
+            if (player != null) player.sendSystemMessage(Component.literal(BROKEN), true);
+            return 0;
+        }
+        commands.performCommand(parsed, command);
         if (result[0] == 0) {
             FoundryMod.LOG.debug("Foundry: station command queued, taken as done: {}", command);
             return null;
@@ -194,6 +205,9 @@ public final class Stations {
         if (result[1] <= 0) FoundryMod.LOG.info("Foundry: station command refused at {}: {}", pos.toShortString(), command);
         return result[1];
     }
+
+    /** What a player is told when a station's command is broken (the content's fault, logged for staff). */
+    public static final String BROKEN = "This doesn't work right now. Tell staff.";
 
     /** Sends a command's feedback to one player, and to nobody else. */
     private record ToPlayer(ServerPlayer player) implements CommandSource {

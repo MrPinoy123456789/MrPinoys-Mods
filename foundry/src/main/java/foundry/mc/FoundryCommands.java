@@ -65,6 +65,37 @@ final class FoundryCommands {
         return 1;
     }
 
+    /** {@code /foundry forge open <uuid or name> [pos]}: finds the player, then opens their Forge. */
+    private static int forge(CommandSourceStack src, String who, net.minecraft.core.BlockPos pos) {
+        ServerPlayer player = findPlayer(src.getServer(), who);
+        if (player == null) {
+            src.sendFailure(Component.literal("Foundry: no player " + who + " here."));
+            return 0;
+        }
+        return forge(player, pos);
+    }
+
+    /**
+     * An online player by UUID or by name, as a station command names them ({@code %uuid%} or {@code %player%}). The
+     * player list first, then each level's players (a gametest's mock player is in a level but not the list).
+     */
+    static ServerPlayer findPlayer(net.minecraft.server.MinecraftServer server, String who) {
+        java.util.UUID id = null;
+        try {
+            id = java.util.UUID.fromString(who);
+        } catch (IllegalArgumentException notAUuid) {
+            // a name
+        }
+        ServerPlayer found = id != null ? server.getPlayerList().getPlayer(id) : server.getPlayerList().getPlayerByName(who);
+        if (found != null) return found;
+        for (var level : server.getAllLevels()) {
+            for (ServerPlayer p : level.players()) {
+                if (id != null ? p.getUUID().equals(id) : p.getGameProfile().name().equalsIgnoreCase(who)) return p;
+            }
+        }
+        return null;
+    }
+
     /** Opens the Forge for a player: the Forge block's on_use, or staff with no block (no walk away check then). */
     private static int forge(ServerPlayer player, net.minecraft.core.BlockPos pos) {
         // the next tick: a menu opened inside a block click is closed again by the click's own reply
@@ -129,10 +160,12 @@ final class FoundryCommands {
                                                         com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "station")))))
                                 .then(Commands.literal("unswap").executes(ctx -> unswap(ctx.getSource()))))
                         .then(Commands.literal("forge").then(Commands.literal("open")
-                                .then(Commands.argument("target", EntityArgument.player())
-                                        .executes(ctx -> forge(EntityArgument.getPlayer(ctx, "target"), null))
+                                // a UUID or a name (a Bedrock name keeps its dot): the Forge's on_use sends %uuid%, which
+                                // EntityArgument.player() refuses at parse time (2026-11-13, the Forge never opened)
+                                .then(Commands.argument("target", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> forge(ctx.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "target"), null))
                                         .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
-                                                .executes(ctx -> forge(EntityArgument.getPlayer(ctx, "target"),
+                                                .executes(ctx -> forge(ctx.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "target"),
                                                         net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx, "pos")))))))
                         .then(Commands.literal("give")
                                 .then(Commands.argument("target", EntityArgument.player())

@@ -250,10 +250,15 @@ public final class ForgeGameTest {
         var def = foundry.mc.Furniture.block(foundry.core.Ident.parse("kingdoms:the_forge")).definition();
         helper.assertTrue(def.station() != null && def.station().onUse().startsWith("foundry forge open %uuid% %x% %y% %z%"),
                 "on_use opens the Forge for the clicker");
-        // the command parses for a player and a position (it opens the menu on the next tick)
-        var parse = helper.getLevel().getServer().getCommands().getDispatcher().parse(
-                "foundry forge open @s 1 2 3", helper.getLevel().getServer().createCommandSourceStack());
-        helper.assertTrue(!parse.getReader().canRead() && parse.getExceptions().isEmpty(), "the open command parses");
+        // the template as a station fills it parses: a real UUID (EntityArgument refused one, 2026-11-13, so the Forge
+        // never opened live), and a Bedrock name with its leading dot
+        var server = helper.getLevel().getServer();
+        for (String who : new String[] {"ef533120-7a20-4e2e-8072-66decf8bbc0b", ".Jokerboi131039", "Steve"}) {
+            String command = foundry.core.Station.fill(def.station().onUse(), java.util.Map.of("uuid", who, "player", who,
+                    "x", "1", "y", "2", "z", "3"));
+            var parse = server.getCommands().getDispatcher().parse(command, server.createCommandSourceStack());
+            helper.assertTrue(net.minecraft.commands.Commands.getParseException(parse) == null, "it parses: " + command);
+        }
         helper.succeed();
     }
 
@@ -274,18 +279,16 @@ public final class ForgeGameTest {
         var state = helper.getLevel().getBlockState(at);
         helper.assertTrue(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("kingdoms:the_forge"), "a player without the admin node places it");
         helper.assertTrue(state.getDestroyProgress(player, helper.getLevel(), at) > 0f, "and can break it");
-        // a survival player holding a weapon taps it: the block takes the click (its on_use runs, so the weapon's own
-        // power does not fire), and the menu opens for that player. A mock player is not in the player list, so the
-        // open command cannot find it by UUID here; the menu is opened directly instead.
+        // a survival player holding a weapon taps it: the block takes the click, its on_use command runs with their
+        // UUID, and the menu opens for them on the next tick (the real path, end to end)
         player.setGameMode(GameType.SURVIVAL);
         var weapon = new ItemStack(item("kingdoms:azurius_trident_1"));
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, weapon);
         var face = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.NORTH, at, false);
         var took = player.gameMode.useItemOn(player, helper.getLevel(), weapon, net.minecraft.world.InteractionHand.MAIN_HAND, face);
         helper.assertTrue(took.consumesAction(), "the Forge takes a tap with a weapon in hand: " + took);
-        ForgeMenu.open(player, at);
         helper.runAfterDelay(3, () -> {
-            helper.assertTrue(player.containerMenu != player.inventoryMenu, "the Forge menu is open");
+            helper.assertTrue(player.containerMenu != player.inventoryMenu, "a right click on the placed Forge opens its menu");
             player.closeContainer();
             // broken by hand in survival, it drops itself where it stood
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
