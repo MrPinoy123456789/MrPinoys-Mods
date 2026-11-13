@@ -134,6 +134,20 @@ public final class SpawnTurnInsGameTest {
             ServerPlayer other = helper.makeMockServerPlayerInLevel();
             helper.assertTrue(t.viewerText(IRON, other).getString().endsWith("\n0/2"), "Another player's line does not read 0/2");
 
+            // A survival, non-op player's click goes the whole way through the callback (review 2): Fabric's fake
+            // player is neither creative nor an operator, unlike the gametest mock.
+            net.fabricmc.fabric.api.entity.FakePlayer fake = net.fabricmc.fabric.api.entity.FakePlayer.get(helper.getLevel());
+            fake.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            fake.getInventory().clearContent();
+            fake.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+            helper.assertTrue(!fake.isCreative() && !SpawnTurnIns.staff(fake), "The fake player is creative or staff");
+            InteractionResult fr = UseBlockCallback.EVENT.invoker().interact(fake, helper.getLevel(),
+                    InteractionHand.MAIN_HAND, hit);
+            helper.assertTrue(fr == InteractionResult.CONSUME
+                    && SpawnTurnIns.plainCount(fake.getInventory(), Items.IRON_INGOT) == 0,
+                    "A survival non-op's click did not sell");
+            fake.getInventory().clearContent();
+
             helper.getLevel().setBlockAndUpdate(chest, Blocks.AIR.defaultBlockState());
             PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), seller, chest,
                     Blocks.CHEST.defaultBlockState(), null);

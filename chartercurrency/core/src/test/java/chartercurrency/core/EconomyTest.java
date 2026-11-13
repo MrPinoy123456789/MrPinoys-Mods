@@ -2228,14 +2228,24 @@ public final class EconomyTest {
         fae.orders.add(iron5);
         oldWeek.boards.put("org:fae", fae);
         Orders conv = new Orders(oldWeek, on, pool, () -> { });
-        check("the switch keeps the old figure: 48 wheat (12) and 5 iron (5) still make 17, not the 8 one turn-in gives",
-                conv.pointsThisWeek("org:fae") == 17 && oldWeek.rule == 2);
-        check("what is brought after counts the new way on top", conv.give("org:fae", 1, b, 3).filled()
-                && conv.pointsThisWeek("org:fae") == 27);
+        check("the switch keeps a done player's old figure: 48 wheat was 12, its turn-in counts 8 and 4 is banked",
+                conv.pointsThisWeek("org:fae") == 12 && oldWeek.rule == 2);
+        check("an order saved with no points keeps none in the file (a rollback finds it as it was)",
+                w48.points == -1 && Orders.pointsOf(w48) == 8);
+        check("a partial old hand-in is not counted twice: 5 iron banks nothing, finishing it counts the 10 once",
+                conv.give("org:fae", 1, b, 3).filled() && conv.pointsThisWeek("org:fae") == 22);
         Orders again = new Orders(oldWeek, on, pool, () -> { });
-        check("the conversion runs once", again.pointsThisWeek("org:fae") == 27);
+        check("the conversion runs once", again.pointsThisWeek("org:fae") == 22);
         again.keepOldWeekPoints(false);
-        check("keepOldWeekPoints false drops the old figure: two turn-ins, 8 and 10", again.pointsThisWeek("org:fae") == 18);
+        check("keepOldWeekPoints false stops counting the old figure: two turn-ins, 8 and 10",
+                again.pointsThisWeek("org:fae") == 18);
+        again.keepOldWeekPoints(true);
+        check("and turning it on again counts it again", again.pointsThisWeek("org:fae") == 22);
+        again.keepOldWeekPoints(false);
+        again.redraw("org:fae", now, k -> false);
+        again.keepOldWeekPoints(true);
+        check("a redraw keeps the old figure, the switch and the order that left (iron still counts 10)",
+                again.pointsThisWeek("org:fae") == 22);
 
         // Review A5: a redraw carries progress and paid Valor by key; nothing is lost and nothing is redone.
         Orders rd = new Orders(null, on, pool, () -> { });
@@ -2243,11 +2253,44 @@ public final class EconomyTest {
         rd.board("org:rd", now, k -> false).orElseThrow();
         rd.give("org:rd", 0, a, 16);
         long rdBefore = rd.pointsThisWeek("org:rd");
-        rd.redraw("org:rd");
-        rd.board("org:rd", now, k -> false).orElseThrow();
+        rd.redraw("org:rd", now, k -> false);
         check("a redraw keeps the kingdom's points and owes nothing early", rd.pointsThisWeek("org:rd") == rdBefore
                 && rdBefore == 8 && rd.renownDue().isEmpty());
         check("and the player cannot do the order again", rd.give("org:rd", 0, a, 16).status() == Orders.Status.FILLED);
+        long rdWeek = rd.week();
+        rd.roll(rdWeek + 7);
+        check("a redraw followed straight by the reset still pays the board", rd.renownDue().getOrDefault("org:rd", 0L) == 8);
+
+        // Review 2, item 5: a key that leaves and comes back keeps its progress and its paid Valor.
+        List<Orders.PoolEntry> noWheat = List.of(pool.get(1), pool.get(2));
+        Orders mint = new Orders(null, on, pool, () -> { });
+        mint.roll(4);
+        mint.board("org:m", now, k -> false).orElseThrow();
+        mint.give("org:m", 0, a, 16);
+        mint.give("org:m", 0, b, 10);
+        mint.configure(on, noWheat);
+        mint.redraw("org:m", now, k -> false);
+        check("an order taken off the board still counts its turn-ins", mint.pointsThisWeek("org:m") == 8);
+        mint.configure(on, pool);
+        mint.redraw("org:m", now, k -> false);
+        check("the order back on the board is still done for the player, who is not paid again",
+                mint.give("org:m", 0, a, 16).status() == Orders.Status.FILLED && mint.pointsThisWeek("org:m") == 8);
+        mint.configure(on, List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM, "minecraft:wheat", null, 8, 20, 0,
+                "Wheat", 1), pool.get(1), pool.get(2)));
+        mint.redraw("org:m", now, k -> false);
+        Orders.Given rest8 = mint.give("org:m", 0, b, 5);
+        check("a smaller turn-in never marks a part-way player done unpaid: 10 of 16 becomes 7 of 8, one more pays",
+                rest8.taken() == 1 && rest8.filled() && rest8.valor() == 20);
+
+        // Review 2, item 7: placing and breaking the same blocks earns once, on one order or on two.
+        Orders pl = new Orders(null, on, pool, () -> { });
+        check("new blocks earn", pl.placeCredit("org:p", a, "minecraft:stone_bricks")
+                && pl.placeCredit("org:p", a, "minecraft:stone_bricks"));
+        pl.breakDebit("org:p", a, "minecraft:stone_bricks");
+        pl.breakDebit("org:p", a, "minecraft:stone_bricks");
+        check("the same blocks placed again earn nothing", !pl.placeCredit("org:p", a, "minecraft:stone_bricks")
+                && !pl.placeCredit("org:p", a, "minecraft:stone_bricks"));
+        check("a third block earns", pl.placeCredit("org:p", a, "minecraft:stone_bricks"));
 
         // Review A6: two orders on the same item both stay reachable.
         Orders.State twin = new Orders.State();

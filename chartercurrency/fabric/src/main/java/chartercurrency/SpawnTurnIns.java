@@ -119,10 +119,11 @@ final class SpawnTurnIns {
         this.buyer = buyer;
         this.sites = sites == null ? new Sites() : sites;
         if (this.sites.shops == null) this.sites.shops = new LinkedHashMap<>();
-        // A hand-edited entry with no item or a key that is not "dimension x y z" is dropped, never ticked (B11).
+        // A hand-edited entry with no item, a block that is not a plain chest, or a key that is not "dimension x y z"
+        // is dropped, never ticked (B11, review 2 item 3).
         this.sites.shops.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null
-                || e.getValue().item == null || e.getValue().block == null || e.getKey().indexOf(' ') < 1
-                || posOf(e.getKey()) == null);
+                || e.getValue().item == null || !"minecraft:chest".equals(e.getValue().block)
+                || e.getKey().indexOf(' ') < 1 || posOf(e.getKey()) == null);
         this.sitesChanged = sitesChanged;
         this.flushCounts = flushCounts == null ? () -> { } : flushCounts;
     }
@@ -164,11 +165,29 @@ final class SpawnTurnIns {
             boolean perItem = root.has("perItem") && root.get("perItem").getAsBoolean();
             List<SpawnBuyer.Item> items = new ArrayList<>();
             if (root.has("items")) {
+                int n = 0;
                 for (JsonElement el : root.getAsJsonArray("items")) {
+                    n++;
+                    if (!el.isJsonObject()) return new Read(null, "item " + n + " is not an object");
                     JsonObject o = el.getAsJsonObject();
-                    SpawnBuyer.Item item = new SpawnBuyer.Item(str(o, "key"), str(o, "item"), str(o, "label"),
-                            o.has("sovereigns") ? o.get("sovereigns").getAsLong() : 0,
-                            o.has("stacksPerTurnIn") ? o.get("stacksPerTurnIn").getAsInt() : 1);
+                    SpawnBuyer.Item item;
+                    String field = "key";
+                    try {
+                        String key = str(o, "key");
+                        field = "item";
+                        String id = str(o, "item");
+                        field = "label";
+                        String label = str(o, "label");
+                        field = "sovereigns";
+                        long sovereigns = o.has("sovereigns") ? o.get("sovereigns").getAsLong() : 0;
+                        field = "stacksPerTurnIn";
+                        int per = o.has("stacksPerTurnIn") ? o.get("stacksPerTurnIn").getAsInt() : 1;
+                        item = new SpawnBuyer.Item(key, id, label, sovereigns, per);
+                    } catch (RuntimeException bad) {
+                        // A wrong type fails the file closed, naming where (review 2, item 9).
+                        return new Read(null, "item " + n + " (" + str(o, "key") + "): \"" + field
+                                + "\" is not understood");
+                    }
                     boolean repeat = false;
                     for (SpawnBuyer.Item seen : items) repeat |= seen.key().equals(item.key());
                     if (item.key().isEmpty() || item.item() == null || ItemBank.resolve(item.item()).isEmpty()
@@ -435,7 +454,7 @@ final class SpawnTurnIns {
     /** A buyer stays a single chest: one placed beside another would join it into a double chest. */
     private static void single(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return;
+        if (!state.hasProperty(ChestBlock.TYPE) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return;
         Direction toOther = ChestBlock.getConnectedDirection(state);
         BlockPos other = pos.relative(toOther);
         level.setBlock(pos, state.setValue(ChestBlock.TYPE, ChestType.SINGLE), Block.UPDATE_CLIENTS);
@@ -536,6 +555,7 @@ final class SpawnTurnIns {
         int t = server.getTickCount();
         if (t % TEXT_TICKS != 0) return;
         boolean resend = t % RESEND_TICKS == 0;
+        java.util.Set<String> live = new java.util.HashSet<>();
         for (Map.Entry<String, Shop> e : all().entrySet()) {
             ServerLevel level = levelOf(server, e.getKey());
             BlockPos pos = posOf(e.getKey());
@@ -546,11 +566,13 @@ final class SpawnTurnIns {
                 continue;
             }
             // A chest placed beside a buyer joins it into a double chest: split it again (review A9).
-            if (level.getBlockState(pos).getValue(ChestBlock.TYPE) != ChestType.SINGLE) single(level, pos);
+            BlockState now = level.getBlockState(pos);
+            if (now.hasProperty(ChestBlock.TYPE) && now.getValue(ChestBlock.TYPE) != ChestType.SINGLE) single(level, pos);
             draw(level, e.getKey(), pos, e.getValue());
             Optional<SpawnBuyer.Item> item = item(e.getValue().item);
             Display.TextDisplay display = displays.entity(e.getKey());
             if (item.isEmpty() || display == null) continue;
+            live.add(display.getId() + "|");
             for (ServerPlayer p : level.players()) {
                 String key = display.getId() + "|" + p.getUUID();
                 boolean near = p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
@@ -564,6 +586,12 @@ final class SpawnTurnIns {
                     }
                 }
                 if (resend || was == null || !was.equals(countLine(item.get(), p))) sendLine(p, e.getKey(), item.get());
+            }
+        }
+        if (resend) {
+            // A chunk reload gives a display a new id: lines sent for the old one are dropped (review 2, item 10).
+            synchronized (sent) {
+                sent.keySet().removeIf(k -> !live.contains(k.substring(0, k.indexOf('|') + 1)));
             }
         }
     }
@@ -599,6 +627,8 @@ final class SpawnTurnIns {
             say(player, "No turn-ins left today.", ChatFormatting.RED);
             return Sale.NO_TURN_INS;
         }
+        // The count is written first: a crash after this keeps the turn-in used, never hands it back (review 2, 8a).
+        flushCounts.run();
         removePlain(inv, want.get(), SpawnBuyer.STACK);
         // The goods leave the inventory and the player is saved before the money moves (as deposits do).
         s.saveInventory(player);
@@ -606,6 +636,7 @@ final class SpawnTurnIns {
         var paid = s.economy.deposit(player.getUUID(), s.coin(), marks);
         if (!paid.ok()) {
             player.getInventory().add(new ItemStack(want.get(), SpawnBuyer.STACK));
+            s.saveInventory(player);
             buyer.undo(who, item.key(), day);
             flushCounts.run();
             say(player, "The bank could not pay. Your items are back.", ChatFormatting.RED);
@@ -618,7 +649,6 @@ final class SpawnTurnIns {
                         .currency(Analytics.COIN).amount(marks).balanceAfter(paid.actorBalance())
                         .put("item", item.item()).put("count", SpawnBuyer.STACK));
         s.flushMoney.run();
-        flushCounts.run();
         int left = buyer.left(who, item.key(), day);
         say(player, "+" + item.sovereigns() + " Sovereigns for " + SpawnBuyer.STACK + " " + item.label() + ". "
                 + (left == 0 ? "No turn-ins left today." : left + " left today."), ChatFormatting.GREEN);

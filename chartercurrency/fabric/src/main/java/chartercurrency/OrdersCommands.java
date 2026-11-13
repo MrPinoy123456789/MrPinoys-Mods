@@ -160,9 +160,9 @@ final class OrdersCommands {
     private int redraw(CommandContext<CommandSourceStack> ctx) {
         Optional<String> org = kingdomArg(ctx);
         if (org.isEmpty()) return 0;
-        boolean had = s.orders.orders.redraw(org.get());
+        boolean had = s.orders.redraw(org.get());
         String name = KingdomNames.name(s.kingdoms.source(), org.get());
-        ctx.getSource().sendSuccess(() -> Messages.good(had ? "Threw away " + name + "'s board; the next look draws it again."
+        ctx.getSource().sendSuccess(() -> Messages.good(had ? "Drew " + name + "'s board again; this week's progress is kept."
                 : name + " had no board this week."), true);
         if (had) s.log.admin(ctx.getSource().getTextName() + " redrew the order board of "
                 + KingdomNames.traced(s.kingdoms.source(), org.get()));

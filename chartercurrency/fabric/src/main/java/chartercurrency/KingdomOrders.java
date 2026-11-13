@@ -488,6 +488,8 @@ final class KingdomOrders {
         if (board(kingdom).isEmpty()) return;
         int index = orders.find(kingdom, player.getUUID().toString(), o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
         if (index < 0) return;
+        // Only a block above the most this player has had standing earns: break and place again earns nothing.
+        if (!orders.placeCredit(kingdom, player.getUUID().toString(), blockId)) return;
         Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), 1);
         if (g.status() != Orders.Status.OK) return;
         String label = labelOf(kingdom, index);
@@ -500,7 +502,14 @@ final class KingdomOrders {
         String kingdom = ownLand(player, level, pos);
         if (kingdom == null) return;
         int index = orders.find(kingdom, player.getUUID().toString(), o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
-        if (index >= 0) orders.takeBack(kingdom, index, player.getUUID().toString(), 1);
+        // Never moves progress between orders (review 2, item 7): it only lowers the count of blocks standing.
+        if (index >= 0) orders.breakDebit(kingdom, player.getUUID().toString(), blockId);
+    }
+
+    /** Draws a kingdom's board again at once, keeping the week's progress. */
+    boolean redraw(String kingdom) {
+        roll();
+        return orders.redraw(kingdom, System.currentTimeMillis(), this::holdsOutpost);
     }
 
     /** The player's kingdom when this block stands on that kingdom's land, else null. */

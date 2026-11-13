@@ -118,8 +118,13 @@ public final class Orders {
          * brought counted), 2 for per-player turn-ins. Old weeks are converted once, at load.
          */
         public int rule = 0;
-        /** Per kingdom: a board thrown away by a redraw this week, whose progress the next draw carries over. */
+        /** Written by an earlier build that drew a redrawn board later; read only so its points are still paid. */
         public Map<String, Board> redrawn = new LinkedHashMap<>();
+        /**
+         * Per kingdom, player and block: blocks placed less broken, and the most that ever stood. A place earns credit
+         * only above that mark, so breaking and placing the same blocks never counts twice (review 2, item 7).
+         */
+        public Map<String, Placed> placed = new LinkedHashMap<>();
 
         public State() {}
     }
@@ -136,6 +141,13 @@ public final class Orders {
          * the new board no longer has. Paid as Renown at the reset with the rest.
          */
         public long legacyPoints;
+        /** The owner switched the old week's points off (orders.json keepOldWeekPoints false): kept, not counted. */
+        public boolean legacyOff;
+        /**
+         * Orders a redraw took off this board, kept for the week with who brought what and the Valor paid: their
+         * turn-ins still count, and if the key comes back its progress comes back (review 2, item 5).
+         */
+        public List<Order> retired = new ArrayList<>();
 
         public Board() {}
     }
@@ -153,6 +165,11 @@ public final class Orders {
         public long share;
         /** Kingdom points a turn-in earns; -1 on an order saved before points existed. */
         public long points = -1;
+        /**
+         * For an order with no points saved: the points of the pool entry with its key, worked out at load and never
+         * written, so a rollback to an older build finds the order as it left it (review 2, item 4).
+         */
+        public transient long resolvedPoints = -1;
         public long need;
         public long have;
         /** Per player UUID: what they brought. */
@@ -168,6 +185,13 @@ public final class Orders {
         public long left() {
             return Math.max(0, need - have);
         }
+    }
+
+    public static final class Placed {
+        public long net;
+        public long high;
+
+        public Placed() {}
     }
 
     public static final class Seen {
@@ -207,12 +231,17 @@ public final class Orders {
         this.pool = pool == null ? List.of() : List.copyOf(pool);
         this.onChange = onChange == null ? () -> { } : onChange;
         if (state.redrawn == null) state.redrawn = new LinkedHashMap<>();
-        Map<String, Long> legacy = oldRulePoints();
+        if (state.placed == null) state.placed = new LinkedHashMap<>();
+        for (Board b : state.boards.values()) if (b != null && b.retired == null) b.retired = new ArrayList<>();
         backfillPoints();
-        convertOldWeek(legacy);
+        convertOldWeek(oldRulePoints());
     }
 
-    /** Old-rule points of each current board, before per-player counting: everything brought, 4 or 8 a turn-in. */
+    /**
+     * What each current board banks from the old rule (everything brought, 4 or 8 a turn-in by slot): for each player,
+     * only the excess of their old figure over one turn-in's points, so a turn-in done or still to come never counts
+     * twice (review 2, item 6).
+     */
     private Map<String, Long> oldRulePoints() {
         Map<String, Long> out = new LinkedHashMap<>();
         synchronized (lock) {
@@ -222,8 +251,12 @@ public final class Orders {
                 if (b == null || b.week != state.week) continue;
                 long sum = 0;
                 for (Order o : b.orders) {
-                    long pts = o.points >= 0 ? o.points : ("crop".equals(o.slot) || "food".equals(o.slot) ? 4 : 8);
-                    if (o.perMember > 0) sum += Math.multiplyExact(o.have, pts) / o.perMember;
+                    if (o.perMember <= 0) continue;
+                    long old = o.points >= 0 ? o.points : ("crop".equals(o.slot) || "food".equals(o.slot) ? 4 : 8);
+                    long turnIn = pointsOf(o);
+                    for (long brought : o.by.values()) {
+                        sum += Math.max(0, Math.multiplyExact(brought, old) / o.perMember - turnIn);
+                    }
                 }
                 out.put(e.getKey(), sum);
             }
@@ -241,10 +274,7 @@ public final class Orders {
             if (state.rule >= 2) return;
             for (Map.Entry<String, Long> e : legacy.entrySet()) {
                 Board b = state.boards.get(e.getKey());
-                if (b == null) continue;
-                long now = 0;
-                for (Order o : b.orders) now += points(o);
-                b.legacyPoints = Math.max(0, e.getValue() - now);
+                if (b != null) b.legacyPoints = Math.max(0, e.getValue());
             }
             state.rule = 2;
             changed = true;
@@ -254,15 +284,15 @@ public final class Orders {
 
     /**
      * Whether a board from before per-player orders keeps its old points (orders.json {@code keepOldWeekPoints}, on
-     * unless the owner says no). Off drops them from every board this week.
+     * unless the owner says no). Off stops counting them; they are kept, so turning it on again counts them again
+     * (review 2, item 2).
      */
     public void keepOldWeekPoints(boolean keep) {
-        if (keep) return;
         boolean changed = false;
         synchronized (lock) {
             for (Board b : state.boards.values()) {
-                if (b != null && b.legacyPoints != 0) {
-                    b.legacyPoints = 0;
+                if (b != null && b.legacyOff == keep) {
+                    b.legacyOff = !keep;
                     changed = true;
                 }
             }
@@ -292,11 +322,14 @@ public final class Orders {
     private void backfillPoints() {
         synchronized (lock) {
             for (Board b : state.boards.values()) {
-                for (Order o : b.orders) {
+                if (b == null) continue;
+                List<Order> all = new ArrayList<>(b.orders);
+                if (b.retired != null) all.addAll(b.retired);
+                for (Order o : all) {
                     if (o.points >= 0) continue;
                     long pts = defaultPoints(o.share);
                     for (PoolEntry e : pool) if (e.key().equals(o.key)) pts = e.points();
-                    o.points = pts;
+                    o.resolvedPoints = pts;
                 }
             }
         }
@@ -323,14 +356,19 @@ public final class Orders {
             if (state.week == week) return false;
             // The week's points become Renown owed before its boards are thrown away.
             if (state.renownDue == null) state.renownDue = new LinkedHashMap<>();
-            for (Board b : state.boards.values()) {
-                if (b.week != state.week) continue;
+            List<Board> paying = new ArrayList<>(state.boards.values());
+            // A board an earlier build left waiting after a redraw is paid too (review 2, item 1).
+            if (state.redrawn != null) paying.addAll(state.redrawn.values());
+            for (Board b : paying) {
+                if (b == null || b.week != state.week) continue;
                 long renown = points(b);
                 if (renown > 0) state.renownDue.merge(b.kingdom, renown, Long::sum);
             }
             state.week = week;
             state.boards.clear();
             state.valorThisWeek.clear();
+            if (state.redrawn != null) state.redrawn.clear();
+            if (state.placed != null) state.placed.clear();
         }
         onChange.run();
         return true;
@@ -338,8 +376,9 @@ public final class Orders {
 
     /** A board's points: each completed turn-in earns its order's points. */
     public static long points(Board b) {
-        long sum = Math.max(0, b.legacyPoints);
+        long sum = b.legacyOff ? 0 : Math.max(0, b.legacyPoints);
         for (Order o : b.orders) sum += points(o);
+        if (b.retired != null) for (Order o : b.retired) sum += points(o);
         return sum;
     }
 
@@ -359,7 +398,8 @@ public final class Orders {
 
     /** An order's points a turn-in. Orders drawn before points existed (no value saved) take the slot's default. */
     public static long pointsOf(Order o) {
-        return o.points >= 0 ? o.points : defaultPoints(o.share);
+        if (o.points >= 0) return o.points;
+        return o.resolvedPoints >= 0 ? o.resolvedPoints : defaultPoints(o.share);
     }
 
     /** A kingdom's points this week so far, 0 with no board. */
@@ -452,8 +492,6 @@ public final class Orders {
         synchronized (lock) {
             Board raced = state.boards.get(k);
             if (raced != null && raced.week == state.week) return Optional.of(raced);
-            Board old = state.redrawn.remove(k);
-            if (old != null && old.week == state.week) carry(old, drawn);
             state.boards.put(k, drawn);
         }
         onChange.run();
@@ -662,39 +700,92 @@ public final class Orders {
 
     /** Throws this week's board away, so the next look draws it again (staff, after a pool change). */
     /**
-     * Throws a kingdom's board away so the next look draws it again (a changed pool). Nothing done is lost: the next
-     * board carries each order's progress and paid Valor by key, and banks the points of orders it no longer has.
+     * Draws a kingdom's board again at once (a changed pool), keeping everything done this week (review 2, items 1
+     * and 5): an order that stays keeps who brought what and the Valor paid; one that leaves is kept aside and still
+     * counts, and comes back with its progress if its key returns. A player part way through an order whose turn-in
+     * got smaller is never marked done without being paid: they bring one more. False when there is no board.
      */
-    public boolean redraw(String kingdom) {
-        boolean removed;
+    public boolean redraw(String kingdom, long now, Predicate<String> holdsOutpost) {
+        String k = norm(kingdom);
+        Board old;
         synchronized (lock) {
-            Board b = state.boards.remove(norm(kingdom));
-            removed = b != null;
-            if (b != null && b.week == state.week) state.redrawn.put(norm(kingdom), b);
+            old = state.boards.get(k);
         }
-        if (removed) onChange.run();
-        return removed;
+        if (old == null) return false;
+        if (old.week != state.week) {
+            synchronized (lock) {
+                state.boards.remove(k);
+            }
+            onChange.run();
+            return true;
+        }
+        Board drawn = draw(k, state.week, activeMembers(k, now), holdsOutpost != null && holdsOutpost.test(k));
+        if (drawn.orders.isEmpty()) return false;
+        synchronized (lock) {
+            Board current = state.boards.get(k);
+            if (current != null && current.week == state.week) carry(current, drawn);
+            state.boards.put(k, drawn);
+        }
+        backfillPoints();
+        onChange.run();
+        return true;
     }
 
-    /** Carries a redrawn board's progress into the new one: same keys keep who brought what; the rest is banked. */
+    /** Carries a board's week into its redrawn board. */
     private static void carry(Board old, Board drawn) {
-        long banked = Math.max(0, old.legacyPoints);
-        for (Order o : old.orders) {
+        drawn.legacyPoints = old.legacyPoints;
+        drawn.legacyOff = old.legacyOff;
+        List<Order> all = new ArrayList<>(old.orders);
+        if (old.retired != null) all.addAll(old.retired);
+        for (Order o : all) {
             Order same = null;
             for (Order n : drawn.orders) if (n.key != null && n.key.equals(o.key)) same = n;
             if (same == null) {
-                banked += points(o);
+                drawn.retired.add(o);
                 continue;
             }
-            same.by.putAll(o.by);
+            long have = 0;
+            for (Map.Entry<String, Long> e : o.by.entrySet()) {
+                boolean wasDone = e.getValue() >= o.perMember;
+                long by = wasDone ? Math.max(e.getValue(), same.perMember) : Math.min(e.getValue(), same.perMember - 1L);
+                same.by.put(e.getKey(), by);
+                have += by;
+            }
             same.settled.putAll(o.settled);
-            same.have = o.have;
+            same.have = have;
             same.filled = o.filled;
             same.effortSent = o.effortSent;
-            // The points the old order earned at its own rate, less what the new one counts for the same people.
-            banked += Math.max(0, points(o) - points(same));
         }
-        drawn.legacyPoints = banked;
+    }
+
+    // ---- placed blocks ----------------------------------------------------------------------
+
+    /**
+     * A block placed toward a "place" order: true when it is new, above the most of this block this player has had
+     * standing this week. Breaking and placing the same blocks never earns twice, on one order or on two.
+     */
+    public boolean placeCredit(String kingdom, String player, String block) {
+        String key = norm(kingdom) + "|" + player.toLowerCase(Locale.ROOT) + "|" + block;
+        boolean credit;
+        synchronized (lock) {
+            Placed pl = state.placed.computeIfAbsent(key, x -> new Placed());
+            pl.net++;
+            credit = pl.net > pl.high;
+            if (credit) pl.high = pl.net;
+        }
+        onChange.run();
+        return credit;
+    }
+
+    /** A block of a "place" order broken: one fewer standing. Progress already earned stays. */
+    public void breakDebit(String kingdom, String player, String block) {
+        String key = norm(kingdom) + "|" + player.toLowerCase(Locale.ROOT) + "|" + block;
+        synchronized (lock) {
+            Placed pl = state.placed.get(key);
+            if (pl == null) return;
+            pl.net--;
+        }
+        onChange.run();
     }
 
     public long valorThisWeek(String player) {
@@ -716,6 +807,8 @@ public final class Orders {
         c.active = b.active;
         c.done = b.done;
         c.legacyPoints = b.legacyPoints;
+        c.legacyOff = b.legacyOff;
+        c.retired = b.retired == null ? new ArrayList<>() : new ArrayList<>(b.retired);
         for (Order o : b.orders) {
             Order x = new Order();
             x.key = o.key;

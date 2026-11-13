@@ -252,8 +252,16 @@ public final class OrdersGameTest {
                     "Another block counted toward the bricks");
             PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), mason, spot,
                     Blocks.STONE_BRICKS.defaultBlockState(), null);
-            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 0,
-                    "Breaking the brick did not take it back");
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 1,
+                    "Breaking the brick took back progress already earned");
+            OrdersHooks.placedNow(mason, helper.getLevel(), spot, (BlockItem) Items.STONE_BRICKS);
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 1,
+                    "The same brick placed again counted twice");
+            BlockPos spot2 = spot.east();
+            helper.getLevel().setBlockAndUpdate(spot2, Blocks.STONE_BRICKS.defaultBlockState());
+            OrdersHooks.placedNow(mason, helper.getLevel(), spot2, (BlockItem) Items.STONE_BRICKS);
+            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 2,
+                    "A second new brick did not count");
         } finally {
             reset(s);
         }

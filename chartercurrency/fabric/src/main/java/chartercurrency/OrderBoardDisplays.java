@@ -167,7 +167,11 @@ final class OrderBoardDisplays {
             for (double[] s : spots) {
                 if (e.distanceToSqr(s[0], s[1], s[2]) <= EXACT * EXACT) return true;
             }
-            return false;
+            // An untagged sign from before site tags, on any side of this block (a board turned since it was drawn):
+            // taken once, then tagged as this site's (review 2, item 11).
+            double dx = Math.abs(e.getX() - (pos.getX() + 0.5));
+            double dz = Math.abs(e.getZ() - (pos.getZ() + 0.5));
+            return dx <= 1.2 && dz <= 1.2 && e.getY() >= pos.getY() - 0.5 && e.getY() <= pos.getY() + 2.2;
         });
     }
 
