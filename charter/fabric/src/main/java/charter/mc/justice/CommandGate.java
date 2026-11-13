@@ -22,6 +22,12 @@ public final class CommandGate {
     public static boolean blocked(CommandSourceStack source, String command) {
         ServerPlayer player = source.getPlayer();
         if (player == null || !charter.mc.CharterServer.running()) return false;
+        // Frozen by staff: chat and private messages only, so no /home, /spawn or another mod's teleport.
+        if (charter.mc.moderation.Freeze.frozen(player)) {
+            if (charter.mc.moderation.Freeze.mayRun(command)) return false;
+            charter.mc.moderation.Freeze.remind(player);
+            return true;
+        }
         if (CommandRule.allowed(command)) return false;
         // A raider is held to /charter too, until the raid ends: no /bank, no /tpa, no /home of another mod.
         if (charter.mc.raid.RaidWorld.raiding(player)) {

@@ -36,6 +36,7 @@ public final class LordModeration {
         });
         ServerTickEvents.END_SERVER_TICK.register(LordModeration::tick);
         LordGroup.register();
+        Freeze.register();
     }
 
     private static void tick(MinecraftServer server) {

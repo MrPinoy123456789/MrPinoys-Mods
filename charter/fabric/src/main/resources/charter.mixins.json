@@ -39,6 +39,7 @@
     "BoundSlotMixin",
     "BoundBundleMixin",
     "BoundDropMixin",
+    "FreezePickupMixin",
     "ChatRankMixin",
     "ShieldPlayerMixin",
     "ShieldFoodDataMixin",

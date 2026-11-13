@@ -182,6 +182,10 @@ public final class CoreBlocks {
             if (p.fugitiveOf != null) o.add("fugitiveOf", gson.toJsonTree(p.fugitiveOf));
             if (p.ledgerUntil > 0) o.addProperty("ledgerUntil", p.ledgerUntil);
             if (p.lordGroup) o.addProperty("lordGroup", true);
+            if (p.frozenBy != null && !p.frozenBy.isEmpty()) {
+                o.addProperty("frozenBy", p.frozenBy);
+                o.addProperty("frozenAt", p.frozenAt);
+            }
             if (p.firstSeen > 0) o.addProperty("firstSeen", p.firstSeen);
             if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
             if (p.notMercenary) o.addProperty("notMercenary", true);
@@ -216,6 +220,8 @@ public final class CoreBlocks {
             p.fugitiveOf = get(o, "fugitiveOf", OrgId.class, gson);
             p.ledgerUntil = num(o, "ledgerUntil");
             p.lordGroup = bool(o, "lordGroup");
+            p.frozenBy = o.has("frozenBy") ? str(o, "frozenBy") : "";
+            p.frozenAt = num(o, "frozenAt");
             p.firstSeen = num(o, "firstSeen");
             p.mercSince = num(o, "mercSince");
             p.notMercenary = bool(o, "notMercenary");

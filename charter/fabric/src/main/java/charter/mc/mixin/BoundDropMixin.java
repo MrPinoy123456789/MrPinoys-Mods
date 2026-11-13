@@ -18,5 +18,6 @@ public abstract class BoundDropMixin {
             at = @At("HEAD"), cancellable = true)
     private void charter$liftedNexusStays(ItemStack stack, boolean thrown, Prediction prediction, CallbackInfoReturnable<ItemEntity> cir) {
         if (BoundItems.refusesDrop((ServerPlayer) (Object) this, stack)) cir.setReturnValue(null);
+        else if (charter.mc.moderation.Freeze.refusesDrop((ServerPlayer) (Object) this, stack)) cir.setReturnValue(null);
     }
 }

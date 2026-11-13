@@ -146,6 +146,9 @@ public final class DiscordStaff {
         m.button(DiscordUi.DANGER, Text.get("discord.staff.hold"), "cs:m:hold:" + who.value());
         m.button(DiscordUi.SUCCESS, Text.get("discord.staff.free"), "cs:free:" + who.value());
         m.row();
+        if (charter.mc.moderation.Freeze.frozen(who)) m.button(DiscordUi.SUCCESS, Text.get("discord.staff.unfreeze"), "cs:unfreeze:" + who.value());
+        else m.button(DiscordUi.DANGER, Text.get("discord.staff.freeze"), "cs:freeze:" + who.value());
+        m.row();
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.balance"), "cs:bal:" + who.value());
         m.button(DiscordUi.SECONDARY, Text.get("discord.staff.payments"), "cs:pay:" + who.value());
         m.button(DiscordUi.SUCCESS, Text.get("discord.staff.give"), "cs:m:give:" + who.value());
@@ -371,6 +374,10 @@ public final class DiscordStaff {
             }
             case "free":
                 return confirm(discord, "charter admin justice free " + uuid, Text.get("discord.staff.free_ask", "player", name), who);
+            case "freeze":
+                return confirm(discord, "charter admin freeze " + uuid, Text.get("discord.staff.freeze_ask", "player", name), who);
+            case "unfreeze":
+                return confirm(discord, "charter admin unfreeze " + uuid, Text.get("discord.staff.unfreeze_ask", "player", name), who);
             case "hold": {
                 String kname = DiscordUi.field(data, "kingdom");
                 Optional<Organization> k = kingdoms().stream().filter(o -> kname != null && o.name().equalsIgnoreCase(kname.strip())).findFirst();

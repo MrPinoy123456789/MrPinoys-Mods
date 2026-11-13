@@ -239,7 +239,7 @@ public final class Capture {
 
     /** Whether a teleport must wait: a captive or a captor. */
     public static boolean holdsTeleport(ServerPlayer player) {
-        return busy(player) || carrying(player);
+        return busy(player) || carrying(player) || charter.mc.moderation.Freeze.frozen(player);
     }
 
     /** The game mode the server holds for the player (a mock player's gameMode() does not follow it). */
