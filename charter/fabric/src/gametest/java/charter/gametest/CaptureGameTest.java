@@ -267,17 +267,20 @@ public final class CaptureGameTest {
     /**
      * Economy's checks: a delivery pays the bounty once, and nothing after pays it again. The death in the cell finds no
      * bounty, and the claim's cooldown keeps a new one from going up, so a release and a recapture inside it pay nothing.
-     * Mercenaries carry no bounties, so the prisoner here is a citizen the Lord takes with a sneaking hit.
+     * Mercenaries carry no bounties and a kingdom mate's capture claims nothing (owner, 2026-11-13), so the prisoner here
+     * is another kingdom's Lord, downed and taken on the war hour field.
      */
     @GameTest(maxTicks = 100)
     public void aDeliveryPaysTheBountyOnceAndNothingAfterPaysAgain(GameTestHelper helper) {
         Rig r = new Rig(helper, false);
+        Field f = new Field(r);
         var rt = r.rt;
         boolean enabled = rt.knobs.bountyEnabled;
         int known = rt.knobs.bountyMinKnownHours;
         rt.knobs.bountyEnabled = true;
         rt.knobs.bountyMinKnownHours = 0;
-        ServerPlayer citizen = r.citizen();
+        ServerPlayer citizen = enemy(r, "BountyBlues");
+        rt.engine.recordSystem(charter.season.battle.Battles.start(rt.state, rt.knobs, rt.clock.now(), 30));
         PlayerId c = new PlayerId(citizen.getUUID());
         PlayerId l = new PlayerId(r.lord.getUUID());
         try {
@@ -295,10 +298,11 @@ public final class CaptureGameTest {
             helper.assertTrue(rt.state.bounties.on(c).isPresent(), "The bounty did not go up");
 
             r.stand(citizen, r.kit.pos(-9, 1));
-            r.lord.setShiftKeyDown(true);
-            boolean landed = ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(citizen, r.kit.level.damageSources().playerAttack(r.lord), 1.0F);
-            r.lord.setShiftKeyDown(false);
-            helper.assertTrue(!landed && Capture.carried(citizen), "The Lord's sneaking hit did not take the citizen: " + Capture.whyNot(r.lord, citizen));
+            citizen.hurtServer(r.kit.level, r.kit.level.damageSources().playerAttack(r.lord), 1000.0F);
+            helper.assertTrue(Capture.downed(citizen), "The Lord's killing blow did not down the enemy: " + Capture.whyNot(r.lord, citizen));
+            Capture.skipGrace(citizen);
+            boolean landed = sneakHit(r, citizen);
+            helper.assertTrue(!landed && Capture.carried(citizen), "The Lord's sneaking hit did not take the enemy: " + Capture.whyNot(r.lord, citizen));
             helper.assertTrue(port.wallet(l) == 0, "The capture paid before the cell: " + port.wallet(l));
             r.stand(citizen, r.corner.offset(1, 0, 1));
             Capture.left(citizen);
@@ -308,7 +312,9 @@ public final class CaptureGameTest {
 
             // A death in the cell at a player's hand: nothing more.
             citizen.resetLastActionTime();
-            citizen.hurtServer(r.kit.level, r.kit.level.damageSources().playerAttack(poster), 1000.0F);
+            // The down blow left a hurt cooldown: clear it and hit harder than that blow, or the hit is swallowed.
+            citizen.setInvulnerableTime(0);
+            citizen.hurtServer(r.kit.level, r.kit.level.damageSources().playerAttack(poster), 5000.0F);
             helper.assertTrue(!citizen.isAlive(), "The prisoner did not die in the cell");
             helper.assertTrue(port.wallet(l) == 640 && port.wallet(p) == 64L * 100 - 64, "A death after the delivery paid again: captor "
                     + port.wallet(l) + ", poster " + port.wallet(p));
@@ -324,7 +330,133 @@ public final class CaptureGameTest {
             rt.knobs.bountyEnabled = enabled;
             rt.knobs.bountyMinKnownHours = known;
             Capture.forget(citizen);
+            f.book.battle.running = false;
+            f.close();
             r.close();
+        }
+    }
+
+    // ---- war fights (owner, 2026-11-13): a beef war and the war hour ----
+
+    /** The field around the rig, two camps on it, and the season book put back by {@link #close}. */
+    private static final class Field implements AutoCloseable {
+        final CharterRuntime rt;
+        final charter.season.SeasonBook book;
+        final charter.season.SeasonBook.Battle was;
+        final java.util.List<charter.season.SeasonBook.Beef> beefsWas;
+        final OrgId drumWas;
+        final long drumUntilWas;
+        final int daysWas;
+
+        Field(Rig r) {
+            this.rt = r.rt;
+            this.book = rt.state.season;
+            this.was = book.battle;
+            this.beefsWas = new java.util.ArrayList<>(book.beefs);
+            this.drumWas = book.drumWinner;
+            this.drumUntilWas = book.drumUntil;
+            this.daysWas = rt.knobs.warMemberDays;
+            rt.knobs.warMemberDays = 0;
+            book.battle = new charter.season.SeasonBook.Battle();
+            book.beefs.clear();
+            BlockPos mid = r.kit.pos(-10, 0);
+            charter.season.battle.Battles.setField(rt.state, charter.mc.land.Protection.dimension(r.kit.level), mid.getX(), mid.getZ(), 40);
+            charter.season.battle.Battles.addCamp(rt.state, mid.getX() - 4, mid.getY(), mid.getZ());
+            charter.season.battle.Battles.addCamp(rt.state, mid.getX() + 4, mid.getY(), mid.getZ());
+        }
+
+        @Override
+        public void close() {
+            book.battle = was;
+            book.beefs.clear();
+            book.beefs.addAll(beefsWas);
+            book.drumWinner = drumWas;
+            book.drumUntil = drumUntilWas;
+            rt.knobs.warMemberDays = daysWas;
+        }
+    }
+
+    /** A Lord of another kingdom, standing where the rig's mercenary stands and treated as if captures were on. */
+    private static ServerPlayer enemy(Rig r, String label) {
+        ServerPlayer enemy = r.kit.faction(label);
+        Rig.loaded(enemy);
+        Capture.scope(enemy.getUUID());
+        r.stand(enemy, r.kit.pos(-9, 0));
+        return enemy;
+    }
+
+    private static boolean sneakHit(Rig r, ServerPlayer victim) {
+        r.lord.setShiftKeyDown(true);
+        try {
+            return ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(victim, r.kit.level.damageSources().playerAttack(r.lord), 1.0F);
+        } finally {
+            r.lord.setShiftKeyDown(false);
+        }
+    }
+
+    /**
+     * A downed beef fighter is still in the fight, so the other side's sneaking hit captures them; the capture puts them
+     * out like a kill, and with their side empty the beef is called (it used to put them out at the down, and the
+     * sneaking hit then said "Can't capture them").
+     */
+    @GameTest(maxTicks = 100)
+    public void aDownedBeefFighterIsCapturedAndTheCaptureIsTheirOut(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, false); Field f = new Field(r)) {
+            ServerPlayer blue = enemy(r, "CapBlues");
+            PlayerId b = new PlayerId(blue.getUUID());
+            OrgId blues = r.rt.state.root(r.kit.orgOf(blue));
+            try {
+                charter.season.SeasonBook.Beef beef = new charter.season.SeasonBook.Beef();
+                beef.id = 9100 + r.kit.rx;
+                beef.attacker = r.org;
+                beef.defender = blues;
+                beef.stage = charter.season.battle.Beefs.FIGHT;
+                beef.slotAt = r.rt.clock.now() - 1;
+                beef.answerBy = beef.slotAt;
+                beef.fighters.put(new PlayerId(r.lord.getUUID()), r.org);
+                beef.fighters.put(b, blues);
+                f.book.beefs.add(beef);
+
+                blue.hurtServer(r.kit.level, r.kit.level.damageSources().playerAttack(r.lord), 1000.0F);
+                helper.assertTrue(blue.isAlive() && Capture.downed(blue), "A killing blow in the beef did not down: " + Capture.whyNot(r.lord, blue));
+                helper.assertTrue(!beef.out.contains(b) && charter.season.battle.Beefs.FIGHT.equals(beef.stage),
+                        "The down put the fighter out or settled the beef: " + beef.stage);
+                Capture.skipGrace(blue);
+                helper.assertTrue(!sneakHit(r, blue) && Capture.carried(blue), "The other side's sneaking hit did not capture the downed fighter: "
+                        + Capture.whyNot(r.lord, blue));
+                helper.assertTrue(beef.out.contains(b), "The capture did not put the fighter out");
+                helper.assertTrue(charter.season.battle.Beefs.DONE.equals(beef.stage) && r.org.equals(beef.winner),
+                        "With the defenders all out the attackers did not win: " + beef.stage + " " + beef.result);
+                r.stand(blue, r.corner.offset(1, 0, 1));
+                Capture.left(blue);
+                helper.assertTrue(Jail.holding(b).isPresent(), "The beef prisoner was not jailed");
+            } finally {
+                Capture.forget(blue);
+            }
+            helper.succeed();
+        }
+    }
+
+    /** On the war hour field a killing blow on another kingdom downs, a sneaking hit captures, and the capture scores the kill. */
+    @GameTest(maxTicks = 100)
+    public void aWarHourCaptureDownsCapturesAndScores(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, false); Field f = new Field(r)) {
+            ServerPlayer blue = enemy(r, "HourBlues");
+            try {
+                r.rt.engine.recordSystem(charter.season.battle.Battles.start(r.rt.state, r.rt.knobs, r.rt.clock.now(), 30));
+                helper.assertTrue(charter.mc.season.battle.BattleWorld.onField(r.rt, r.lord) && charter.mc.season.battle.BattleWorld.onField(r.rt, blue),
+                        "The two are not on the field");
+                blue.hurtServer(r.kit.level, r.kit.level.damageSources().playerAttack(r.lord), 1000.0F);
+                helper.assertTrue(blue.isAlive() && Capture.downed(blue), "A killing blow in the war hour did not down: " + Capture.whyNot(r.lord, blue));
+                Capture.skipGrace(blue);
+                helper.assertTrue(!sneakHit(r, blue) && Capture.carried(blue), "The sneaking hit did not capture in the war hour: " + Capture.whyNot(r.lord, blue));
+                helper.assertTrue(Capture.scoredAtCapture(blue), "The war hour capture did not score");
+                helper.assertTrue(f.book.battle.kills.getOrDefault(r.org, 0) == 1, "The capture is not one kill for the captor's kingdom: " + f.book.battle.kills);
+            } finally {
+                f.book.battle.running = false;
+                Capture.forget(blue);
+            }
+            helper.succeed();
         }
     }
 

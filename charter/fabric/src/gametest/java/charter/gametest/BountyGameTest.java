@@ -103,6 +103,51 @@ public final class BountyGameTest {
         }
     }
 
+    /**
+     * Owner, 2026-11-13: a kingdom mate's kill claims nothing, even with friendly fire on so the kill lands. The bounty
+     * stands, nobody pays, no claim cooldown starts, and a stranger can still collect it after.
+     */
+    @GameTest(maxTicks = 200)
+    public void aKingdomMatesKillClaimsNothingAndTheBountyStands(GameTestHelper helper) {
+        try (Stage s = new Stage(helper)) {
+            CharterRuntime rt = s.rt;
+            ServerPlayer lord = s.kit.faction("BountyMates");
+            var org = s.kit.orgOf(lord);
+            for (ServerPlayer mate : new ServerPlayer[] {s.target, s.hunter}) {
+                helper.assertTrue(rt.engine.run(new charter.engine.Actor.Admin("test"), new charter.org.actions.AddMember(org, id(mate))).done(),
+                        "A mate did not join");
+            }
+            boolean fireWas = rt.knobs.kingdomFriendlyFire;
+            rt.knobs.kingdomFriendlyFire = true;
+            try {
+                s.run(s.poster, "bounty post " + s.target.getUUID() + " 10");
+                helper.assertTrue(rt.state.bounties.on(id(s.target)).isPresent(), "/bounty post did not post on a kingdom member");
+                long targetBank = s.port.wallet(id(s.target));
+                long posterBank = s.port.wallet(id(s.poster));
+
+                clientLoaded(s.target);
+                clientLoaded(s.hunter);
+                s.target.resetLastActionTime();
+                s.target.hurtServer(s.kit.level, s.kit.level.damageSources().playerAttack(s.hunter), 1000f);
+                helper.assertTrue(!s.target.isAlive(), "With friendly fire on the mate's kill did not land");
+                helper.assertTrue(s.port.wallet(id(s.hunter)) == 0, "A kingdom mate collected the bounty: " + s.port.wallet(id(s.hunter)));
+                helper.assertTrue(s.port.wallet(id(s.target)) == targetBank && s.port.wallet(id(s.poster)) == posterBank,
+                        "Coin moved on a mate's kill: target " + s.port.wallet(id(s.target)) + ", poster " + s.port.wallet(id(s.poster)));
+                helper.assertTrue(rt.state.bounties.on(id(s.target)).isPresent(), "The bounty came down on a mate's kill");
+                helper.assertTrue(!rt.state.bounties.claimedAt.containsKey(id(s.target)), "A mate's kill used up the claim");
+                helper.assertTrue(Bounties.kill(rt.state, rt.knobs, rt.clock.now(), id(s.hunter), id(s.target)).isEmpty(),
+                        "The rule paid a mate's claim");
+                ServerPlayer stranger = s.kit.outsider();
+                rt.state.touch(id(stranger), "", rt.clock.now());
+                helper.assertTrue(!Bounties.kill(rt.state, rt.knobs, rt.clock.now(), id(stranger), id(s.target)).isEmpty(),
+                        "After a mate's kill a stranger could not collect");
+                helper.succeed();
+            } finally {
+                rt.knobs.kingdomFriendlyFire = fireWas;
+            }
+        }
+    }
+
     @GameTest(maxTicks = 200)
     public void anActiveTargetOutlivesTheClockAndKeepsHalf(GameTestHelper helper) {
         try (Stage s = new Stage(helper)) {

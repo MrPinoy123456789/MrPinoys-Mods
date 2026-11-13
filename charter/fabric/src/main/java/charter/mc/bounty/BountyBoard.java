@@ -88,7 +88,14 @@ public final class BountyBoard {
         CharterRuntime rt = CharterServer.runtime();
         if (killer == null || killer == victim || !rt.knobs.bountyEnabled) return;
         if (net.minecraft.util.Util.getMillis() - victim.getLastActionTime() > Durations.minutes(rt.knobs.presenceAfkMinutes)) return;
-        rt.engine.recordSystem(Bounties.kill(rt.state, rt.knobs, rt.clock.now(), new PlayerId(killer.getUUID()), new PlayerId(victim.getUUID())));
+        PlayerId k = new PlayerId(killer.getUUID());
+        PlayerId v = new PlayerId(victim.getUUID());
+        // A mate's head pays nothing (owner, 2026-11-13); one line on the killer's action bar says why, nothing in chat.
+        if (rt.state.bounties.on(v).isPresent() && Bounties.sameKingdom(rt.state, k, v)) {
+            if (killer instanceof ServerPlayer sp) charter.mc.book.Cues.actionBar(sp, charter.mc.Text.get("bounty.mate"), net.minecraft.ChatFormatting.GRAY);
+            return;
+        }
+        rt.engine.recordSystem(Bounties.kill(rt.state, rt.knobs, rt.clock.now(), k, v));
     }
 
     // ---- the clock ----

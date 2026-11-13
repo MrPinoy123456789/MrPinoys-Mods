@@ -2244,6 +2244,7 @@
   "admin.season.status": "Season running: {running}. Spots: {spots}. Standing: {standing}. Next count: {count}.",
   "admin.season.standing.line": "{name} at {x}, {z}: {holder}{state}",
   "bounty.shut": "The bounty board is closed.",
+  "bounty.mate": "No bounty for a kingdom mate",
   "bounty.open_offline": "{player} isn't online.",
   "terminal.kind.0": "No terminal there.",
   "terminal.kind.1": "An operator's terminal.",

@@ -113,6 +113,8 @@ public final class Bounties {
      */
     public static List<HistoryEvent> kill(CharterState state, Knobs knobs, long wall, PlayerId killer, PlayerId victim) {
         if (!knobs.bountyEnabled || killer == null || killer.equals(victim)) return List.of();
+        // A kingdom mate's kill or capture claims nothing (owner, 2026-11-13): the bounty stands, no claim is used up.
+        if (sameKingdom(state, killer, victim)) return List.of();
         // The war week's rest day: nobody collects a head (normal PvP goes on).
         if (charter.season.WarWeek.restDay(knobs, wall)) return List.of();
         BountyBook book = state.bounties;
@@ -129,6 +131,16 @@ public final class Bounties {
         book.claimedAt.put(victim, wall);
         book.touched();
         return List.of(new BountyEvents.BountyClaimed(wall, b.id, victim, killer, b.poster, pay, back));
+    }
+
+    /**
+     * Whether the two belong to the same kingdom, compared at the top: then the one cannot collect a bounty on the other.
+     * With friendly fire on, mates could otherwise clear an enemy's bounty between them and keep the coin in the kingdom.
+     */
+    public static boolean sameKingdom(CharterState state, PlayerId a, PlayerId b) {
+        var ma = state.membership(a);
+        var mb = state.membership(b);
+        return ma.isPresent() && mb.isPresent() && state.root(ma.get().org()).equals(state.root(mb.get().org()));
     }
 
     // ---- the pass ----

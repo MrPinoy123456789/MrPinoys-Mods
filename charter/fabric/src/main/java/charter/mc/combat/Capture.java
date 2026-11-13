@@ -431,9 +431,8 @@ public final class Capture {
             Cues.actionBar(attacker, Text.get("capture.staff_prompt"), ChatFormatting.GOLD);
             return;
         }
-        // A beef fighter who goes down has lost the fight: out now, so last kingdom standing can be called.
-        CharterRuntime rt = rt();
-        rt.engine.recordSystem(Beefs.gone(rt.state, rt.knobs, rt.clock.now(), new PlayerId(victim.getUUID())));
+        // A downed beef fighter is still in until the down ends (owner, 2026-11-13): a finish or the bleed out is a death,
+        // which puts them out; a capture puts them out too (capture()). Out at the down, no sneaking hit could take them.
         CombatLog.tag(victim);
         CombatLog.tag(attacker);
         Cues.actionBar(attacker, Text.get("capture.prompt"), ChatFormatting.GOLD);
@@ -519,6 +518,8 @@ public final class Capture {
             if (scored != null) SCORED.add(prisoner.getUUID());
             if (scored != null) Cues.actionBar(captor, Text.get("battle.kill", "kingdom", rt.describe.org(scored)), ChatFormatting.GOLD);
         }
+        // A beef fighter taken is out, as a kill would put them: last kingdom standing can be called now.
+        rt.engine.recordSystem(Beefs.gone(rt.state, rt.knobs, rt.clock.now(), p));
         title(prisoner, Text.get("capture.taken_title"), Text.get("capture.taken_by", "player", captor.getName().getString()));
         Cues.actionBar(captor, Text.get("capture.carry", "time", clock(carry.until)), ChatFormatting.GOLD);
     }
