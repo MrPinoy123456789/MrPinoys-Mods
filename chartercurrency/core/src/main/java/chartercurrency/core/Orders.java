@@ -44,7 +44,7 @@ public final class Orders {
     /** One line a board can draw. {@code target} is an item or block id; {@code potion} narrows a potion item. */
     /**
      * {@code share} is the Valor a turn-in pays the player; {@code points} what it earns the kingdom (Renown at the
-     * reset). Left out of orders.json, points come from the slot: {@link #defaultPoints}.
+     * reset). Left out of orders.json, points follow the share: {@link #defaultPoints}.
      */
     public record PoolEntry(String key, String slot, String kind, String target, String potion, int perMember,
                             long share, int minLevel, String label, int weight, long points) {
@@ -58,13 +58,16 @@ public final class Orders {
             perMember = Math.max(1, perMember);
             share = Math.max(0, share);
             weight = Math.max(1, weight);
-            points = points < 0 ? defaultPoints(slot) : points;
+            points = points < 0 ? defaultPoints(share) : points;
         }
     }
 
-    /** Kingdom points a turn-in earns when orders.json does not say: 4 for crops and food, 8 for the rest. */
-    public static long defaultPoints(String slot) {
-        return "crop".equals(slot) || "food".equals(slot) ? 4 : 8;
+    /**
+     * Kingdom points a turn-in earns when orders.json does not say: they follow the Valor (owner, 2026-11-13: easy is
+     * 10 Valor and 4 Renown, hard is 20 Valor and 8 Renown), so 2 for every 5 Valor.
+     */
+    public static long defaultPoints(long share) {
+        return Math.max(0, share) * 2 / 5;
     }
 
     /** {@code orders.json} settings. */
@@ -190,6 +193,7 @@ public final class Orders {
         this.settings = settings == null ? Settings.defaults() : settings;
         this.pool = pool == null ? List.of() : List.copyOf(pool);
         this.onChange = onChange == null ? () -> { } : onChange;
+        backfillPoints();
     }
 
     public Settings settings() {
@@ -204,6 +208,24 @@ public final class Orders {
     public void configure(Settings settings, List<PoolEntry> pool) {
         this.settings = settings == null ? Settings.defaults() : settings;
         this.pool = pool == null ? List.of() : List.copyOf(pool);
+        backfillPoints();
+    }
+
+    /**
+     * An order saved before points existed takes the points of the pool entry with its key (the live orders.json),
+     * else what its Valor gives. Only the points: the Valor an order was drawn with stays until the reset.
+     */
+    private void backfillPoints() {
+        synchronized (lock) {
+            for (Board b : state.boards.values()) {
+                for (Order o : b.orders) {
+                    if (o.points >= 0) continue;
+                    long pts = defaultPoints(o.share);
+                    for (PoolEntry e : pool) if (e.key().equals(o.key)) pts = e.points();
+                    o.points = pts;
+                }
+            }
+        }
     }
 
     /** JSON-able state, under the lock. */
@@ -263,7 +285,7 @@ public final class Orders {
 
     /** An order's points a turn-in. Orders drawn before points existed (no value saved) take the slot's default. */
     public static long pointsOf(Order o) {
-        return o.points >= 0 ? o.points : defaultPoints(o.slot);
+        return o.points >= 0 ? o.points : defaultPoints(o.share);
     }
 
     /** A kingdom's points this week so far, 0 with no board. */
@@ -645,26 +667,26 @@ public final class Orders {
         p.add(item("baked_potatoes", "food", "minecraft:baked_potato", 8, 10, "Baked potatoes"));
         p.add(item("cooked_cod", "food", "minecraft:cooked_cod", 8, 10, "Cooked cod"));
         p.add(item("cooked_beef", "food", "minecraft:cooked_beef", 8, 10, "Steak"));
-        p.add(item("iron", "ore", "minecraft:iron_ingot", 8, 25, "Iron ingots"));
-        p.add(item("copper", "ore", "minecraft:copper_ingot", 16, 25, "Copper ingots"));
-        p.add(item("coal", "ore", "minecraft:coal", 16, 25, "Coal"));
-        p.add(item("redstone", "ore", "minecraft:redstone", 16, 25, "Redstone"));
-        p.add(item("lapis", "ore", "minecraft:lapis_lazuli", 8, 25, "Lapis"));
-        p.add(new PoolEntry("healing", "craft", ITEM, "minecraft:potion", "minecraft:healing", 2, 25,
+        p.add(item("iron", "ore", "minecraft:iron_ingot", 8, 10, "Iron ingots"));
+        p.add(item("copper", "ore", "minecraft:copper_ingot", 16, 10, "Copper ingots"));
+        p.add(item("coal", "ore", "minecraft:coal", 16, 10, "Coal"));
+        p.add(item("redstone", "ore", "minecraft:redstone", 16, 10, "Redstone"));
+        p.add(item("lapis", "ore", "minecraft:lapis_lazuli", 8, 20, "Lapis"));
+        p.add(new PoolEntry("healing", "craft", ITEM, "minecraft:potion", "minecraft:healing", 2, 20,
                 0, "Potions of Healing", 1));
-        p.add(new PoolEntry("swiftness", "craft", ITEM, "minecraft:potion", "minecraft:swiftness", 2, 25,
+        p.add(new PoolEntry("swiftness", "craft", ITEM, "minecraft:potion", "minecraft:swiftness", 2, 20,
                 0, "Potions of Swiftness", 1));
-        p.add(item("bookshelves", "craft", "minecraft:bookshelf", 4, 25, "Bookshelves"));
-        p.add(item("lanterns", "craft", "minecraft:lantern", 4, 25, "Lanterns"));
-        p.add(item("arrows", "craft", "minecraft:arrow", 16, 25, "Arrows"));
+        p.add(item("bookshelves", "craft", "minecraft:bookshelf", 4, 20, "Bookshelves"));
+        p.add(item("lanterns", "craft", "minecraft:lantern", 4, 10, "Lanterns"));
+        p.add(item("arrows", "craft", "minecraft:arrow", 16, 10, "Arrows"));
         // Building blocks are handed in like any goods (owner, 2026-11-13: "'placing' is a dumb task").
-        p.add(item("build_stone_bricks", "build", "minecraft:stone_bricks", 64, 25, "Stone bricks"));
-        p.add(item("build_oak_planks", "build", "minecraft:oak_planks", 64, 25, "Oak planks"));
-        p.add(item("build_cobblestone", "build", "minecraft:cobblestone", 64, 25, "Cobblestone"));
+        p.add(item("build_stone_bricks", "build", "minecraft:stone_bricks", 64, 10, "Stone bricks"));
+        p.add(item("build_oak_planks", "build", "minecraft:oak_planks", 64, 10, "Oak planks"));
+        p.add(item("build_cobblestone", "build", "minecraft:cobblestone", 64, 10, "Cobblestone"));
         // Any wild clear counts (owner, 2026-11-12). "minLevel" on this entry in orders.json raises the bar.
-        p.add(new PoolEntry("dungeon_clears", "deed", DUNGEON, null, null, 1, 25, 0,
+        p.add(new PoolEntry("dungeon_clears", "deed", DUNGEON, null, null, 1, 20, 0,
                 "Clear wild dungeons", 1));
-        p.add(new PoolEntry("supply_crates", "deed", OUTPOST_SUPPLY, null, null, 1, 25, 0,
+        p.add(new PoolEntry("supply_crates", "deed", OUTPOST_SUPPLY, null, null, 1, 20, 0,
                 "Deliver Supply Crates", 1));
         return p;
     }

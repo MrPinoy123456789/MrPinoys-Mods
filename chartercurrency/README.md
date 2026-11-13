@@ -357,9 +357,9 @@ Owner approved 2026-11-12 (design: `docs/2026-11-12-weekly-kingdom-orders.md` on
 
 Each kingdom has six orders a week, one a slot: crop, food, ore, craft, build, deed. **Orders are per player**
 (owner, 2026-11-13): every member does each order on their own, once a week. Bringing the order's `perMember`
-(over as many visits as they like) is their turn-in. Completing it pays them the order's `share` of Valor (10 for
-crops and food, 25 for the rest) through the `orders` earn source, and earns the kingdom the order's `points` (4
-and 8). After that the order is done for them. There is no kingdom-wide amount to fill.
+(over as many visits as they like) is their turn-in. Completing it pays them the order's `share` of Valor through the
+`orders` earn source and earns the kingdom the order's `points` in Renown. Two tiers (owner, 2026-11-13): easy is 10
+Valor and 4 Renown, hard (lapis, potions, bookshelves, dungeon clears, Supply Crates) is 20 Valor and 8 Renown. After that the order is done for them. There is no kingdom-wide amount to fill.
 
 **Boards are universal**: any Order Board (`boardBlocks` in `orders.json`, default `kingdoms:order_board`) serves
 the kingdom of the player who clicks it, with no binding. Right-click with goods to hand in, or with an empty
@@ -371,8 +371,8 @@ Deeds count on their own: wild dungeon clears (the `dungeon` earn source, any le
 raises the bar), Supply Crates Charter reports, and blocks placed on the player's own kingdom's land when a pool
 entry asks for placing (none in the shipped pool).
 
-- **Kingdom points.** Each completed turn-in earns its order's points (`points` in a pool entry; 4 for crops and
-  food and 8 for the rest when left out). 10 members doing all six make 400. At the weekly reset each point is 1
+- **Kingdom points.** Each completed turn-in earns its order's points (`points` in a pool entry; left out, points
+  follow the Valor, 2 for every 5: 10 gives 4, 20 gives 8). 10 members doing all six make 10 times one member's 24 to 48. At the weekly reset each point is 1
   earned Renown (counts on `/renown top`), with a shout-out when `shoutOut` is on. Renown owed is kept in
   `orders_state.json` until paid, so a restart across the reset still pays it. At most 150 Valor a week from
   orders. No coin.

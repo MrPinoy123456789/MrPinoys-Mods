@@ -156,7 +156,7 @@ public final class OrdersGameTest {
             helper.assertTrue(s.treasury.renownLifetime(kingdom) == renown,
                     "A turn-in paid Renown on the spot; it is paid from points at the reset");
             helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
-                    .contains("Renown this week: 8 (paid "), "Two completed wheat turn-ins are not 8 Renown (4 each)");
+                    .contains("Renown this week: 16 (paid "), "Two completed 20 Valor wheat turn-ins are not 16 Renown (8 each)");
             String line = KingdomOrders.handInLine("Wheat", new Orders.Given(Orders.Status.OK, 0, 16, 10, false, 0,
                     true, false, 0), 4, "Aurelia").getString();
             helper.assertTrue("+16 Wheat. Done. +10 Valor. +4 Renown for Aurelia.".equals(line), "The done line reads: " + line);
