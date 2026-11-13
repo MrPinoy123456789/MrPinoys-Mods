@@ -370,10 +370,13 @@ Crates Charter reports.
 - **Sizing.** An order asks `perMember` times the kingdom's active members, held between 3 and 12. Active means
   online in the last 7 days and in the kingdom 3 days or more (Charter's join date when its jar offers
   `memberSince`, else the first time Currency saw them there).
-- **Pay.** A player earns one share of Valor (`share`, 20 for crops and food, 25 for the rest) for each
-  `perMember` they bring, through the `orders` earn source. At most 150 Valor a week from orders. A filled order
+- **Pay.** Each member has their own turn-in on each order: bringing `perMember` pays them the order's `share`
+  of Valor once (owner, 2026-11-13: 10 for crops and food, 25 for the rest), pro rata below it, through the
+  `orders` earn source. Goods brought past the turn-in still count toward the order, for no more Valor. The chat
+  view (an empty-hand click, `/orders`) shows each player's own turn-in: `You 4/16 (10 Valor)` or `You: done`.
+  At most 150 Valor a week from orders. A filled order
   pays the kingdom 50 Renown, the whole board 100 more, as earned Renown (counts on `/renown top`). No coin.
-- **Rules.** One player brings at most half of any order. No gold or golden item is ever asked for: the loader
+- **Rules.** One player can complete an order (`maxShareOfOrder` 1.0; below 1 brings back a limit). No gold or golden item is ever asked for: the loader
   leaves such a pool entry out. A player with no kingdom is told to join one. Items carrying custom data (Foundry
   items, coin) are refused.
 - **The week** starts Monday 00:00 UTC (`resetDay`, `resetZone`). Boards are drawn the first time anyone looks,
