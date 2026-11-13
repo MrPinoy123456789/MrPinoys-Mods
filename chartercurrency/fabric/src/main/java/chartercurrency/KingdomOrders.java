@@ -81,6 +81,7 @@ final class KingdomOrders {
         this.orders = orders;
         this.boards = boards;
         this.timing = timing;
+        orders.keepOldWeekPoints(timing.keepOldWeekPoints());
     }
 
     void register() {
@@ -117,6 +118,7 @@ final class KingdomOrders {
         OrdersConfigFile.Loaded l = OrdersConfigFile.load(configDir);
         orders.configure(l.settings(), l.pool());
         timing = l.timing();
+        orders.keepOldWeekPoints(timing.keepOldWeekPoints());
         outpostsReadAt = 0;
     }
 
@@ -210,7 +212,8 @@ final class KingdomOrders {
             } catch (NumberFormatException bad) {
                 continue;
             }
-            if (!level.hasChunkAt(pos)) continue;
+            // Blocks can be loaded before the chunk's entities: drawing then would spawn a second sign (review A8b).
+            if (!level.hasChunkAt(pos) || !level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(pos))) continue;
             if (!boards.isBoard(level, pos, level.getBlockState(pos), timing.boardBlocks())) {
                 // The board was taken away without a break event (a command, an explosion): drop its sign.
                 forget(level, pos);
@@ -409,7 +412,7 @@ final class KingdomOrders {
         }
         String itemId = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
         String potion = potionOf(held);
-        int index = orders.find(kingdom, o -> Orders.ITEM.equals(o.kind) && itemId.equals(o.target)
+        int index = orders.find(kingdom, player.getUUID().toString(), o -> Orders.ITEM.equals(o.kind) && itemId.equals(o.target)
                 && (o.potion == null || o.potion.equals(potion)));
         if (index < 0) {
             say(player, "This board does not want that.", ChatFormatting.RED);
@@ -425,7 +428,12 @@ final class KingdomOrders {
         s.saveInventory(player);
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index), name(kingdom)), true);
+        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index), name(kingdom), dayName()), true);
+    }
+
+    /** The day the kingdom's Renown is paid, for lines that name it. */
+    String payDay() {
+        return dayName();
     }
 
     private long pointsOf(String kingdom, int index) {
@@ -433,14 +441,14 @@ final class KingdomOrders {
     }
 
     static Component handInLine(String label, Orders.Given g) {
-        return handInLine(label, g, 0, null);
+        return handInLine(label, g, 0, null, null);
     }
 
     /**
      * {@code +10 Coal. 6 to go.} on the way, {@code +16 Wheat. Done. +10 Valor. +4 Renown for Aurelia.} on the
      * hand-in that completes the player's turn-in (the kingdom's Renown is paid Monday).
      */
-    static Component handInLine(String label, Orders.Given g, long renown, String kingdomName) {
+    static Component handInLine(String label, Orders.Given g, long renown, String kingdomName, String payDay) {
         StringBuilder b = new StringBuilder("+" + g.taken() + " " + label + ".");
         if (!g.filled()) {
             b.append(" ").append(g.left()).append(" to go.");
@@ -450,7 +458,9 @@ final class KingdomOrders {
         if (g.valor() > 0) b.append(" +").append(g.valor()).append(" Valor").append(g.valorCapped() ? " (weekly cap)." : ".");
         else if (g.valorCapped()) b.append(" Weekly Valor cap reached.");
         if (renown > 0) {
-            b.append(" +").append(renown).append(" Renown").append(kingdomName == null ? "" : " for " + kingdomName).append(".");
+            // The kingdom's Renown is paid at the reset, so the line says when (review B14).
+            b.append(" +").append(renown).append(" Renown").append(kingdomName == null ? "" : " for " + kingdomName)
+                    .append(payDay == null ? "" : " on " + payDay).append(".");
         }
         return Component.literal(b.toString()).withStyle(ChatFormatting.GOLD);
     }
@@ -476,20 +486,20 @@ final class KingdomOrders {
         String kingdom = ownLand(player, level, pos);
         if (kingdom == null) return;
         if (board(kingdom).isEmpty()) return;
-        int index = orders.find(kingdom, o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
+        int index = orders.find(kingdom, player.getUUID().toString(), o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
         if (index < 0) return;
         Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), 1);
         if (g.status() != Orders.Status.OK) return;
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index), name(kingdom)), true);
+        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index), name(kingdom), dayName()), true);
     }
 
     private void broken(ServerPlayer player, Level level, BlockPos pos, String blockId) {
         if (!enabled()) return;
         String kingdom = ownLand(player, level, pos);
         if (kingdom == null) return;
-        int index = orders.find(kingdom, o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
+        int index = orders.find(kingdom, player.getUUID().toString(), o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
         if (index >= 0) orders.takeBack(kingdom, index, player.getUUID().toString(), 1);
     }
 
@@ -512,7 +522,7 @@ final class KingdomOrders {
     void dungeonCleared(UUID player, String name, String kingdom, int level) {
         if (!enabled() || kingdom == null) return;
         if (board(kingdom).isEmpty()) return;
-        int index = orders.find(kingdom, o -> Orders.DUNGEON.equals(o.kind) && level >= o.minLevel);
+        int index = orders.find(kingdom, player.toString(), o -> Orders.DUNGEON.equals(o.kind) && level >= o.minLevel);
         if (index < 0) return;
         Orders.Given g = orders.give(kingdom, index, player.toString(), 1);
         if (g.status() == Orders.Status.OK) settle(player, name, kingdom, labelOf(kingdom, index), g);
@@ -526,7 +536,7 @@ final class KingdomOrders {
         if (!enabled()) return new Orders.Given(Orders.Status.OFF, -1, 0, 0, false, 0, false, false, 0);
         if (board(kingdom).isEmpty()) return new Orders.Given(Orders.Status.NO_BOARD, -1, 0, 0, false, 0, false, false, 0);
         String k = kind.toLowerCase(Locale.ROOT);
-        int index = orders.find(kingdom, o -> k.equals(o.kind) || k.equals(o.key));
+        int index = orders.find(kingdom, player.toString(), o -> k.equals(o.kind) || k.equals(o.key));
         if (index < 0) return new Orders.Given(Orders.Status.NO_ORDER, -1, 0, 0, false, 0, false, false, 0);
         Orders.Given g = orders.give(kingdom, index, player.toString(), count);
         if (g.status() == Orders.Status.OK) settle(player, name, kingdom, labelOf(kingdom, index), g);

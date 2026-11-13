@@ -119,12 +119,16 @@ public final class SpawnTurnInsGameTest {
 
             ServerPlayer seller = helper.makeMockServerPlayerInLevel();
             seller.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+            // Mock players are creative and stay so: the click is checked as a refusal, the sale itself directly.
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(chest), Direction.SOUTH, chest, false);
             InteractionResult r = UseBlockCallback.EVENT.invoker().interact(seller, helper.getLevel(),
                     InteractionHand.MAIN_HAND, hit);
             helper.assertTrue(r == InteractionResult.CONSUME, "The chest click was not taken (it would open)");
-            helper.assertTrue(SpawnTurnIns.plainCount(seller.getInventory(), Items.IRON_INGOT) == 0,
-                    "Clicking the chest did not sell the stack");
+            helper.assertTrue(seller.isCreative() && SpawnTurnIns.plainCount(seller.getInventory(), Items.IRON_INGOT) == 64,
+                    "A creative player sold to a buyer");
+            helper.assertTrue(t.sell(seller, IRON) == SpawnTurnIns.Sale.SOLD
+                    && SpawnTurnIns.plainCount(seller.getInventory(), Items.IRON_INGOT) == 0, "The stack did not sell");
+            t.sendLine(seller, site, IRON);
             helper.assertTrue("1/2".equals(t.sentLine(seller, site)), "The seller's own line does not read 1/2: "
                     + t.sentLine(seller, site));
             ServerPlayer other = helper.makeMockServerPlayerInLevel();

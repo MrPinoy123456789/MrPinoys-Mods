@@ -184,7 +184,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         buyerFile.bind(() -> buyerCore.locked(JsonStateFile::toJson));
         buyerSitesFile = new JsonStateFile<>(configDir, "buyer_sites.json", SpawnTurnIns.Sites.class);
         services.turnIns = new SpawnTurnIns(services, configDir, catalog, buyerCore, buyerSitesFile.load(),
-                buyerSitesFile::markDirty);
+                buyerSitesFile::markDirty, buyerFile::flushNow);
         buyerSitesFile.bind(services.turnIns::json);
         services.turnIns.register();
         RenownCommands renownCommands = new RenownCommands(services, treasuryCommands);

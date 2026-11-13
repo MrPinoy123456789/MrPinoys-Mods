@@ -392,6 +392,12 @@ entry asks for placing (none in the shipped pool).
 | `/chartercurrency orders progress "<kingdom>" outpost_supply <crates> <player>` | Charter runs it on each Supply Crate put in an outpost store. Returns 1 when it counted |
 | `/chartercurrency orders reload` | Reads `orders.json` again. Boards drawn this week keep their orders |
 
+**The week of the switch** (review, 2026-11-13). A week written before per-player orders keeps the points the old
+rule gave for goods already brought, so no kingdom's figure goes down; what is brought after counts the new way on
+top. `"keepOldWeekPoints": false` in `orders.json` settings, then `/chartercurrency orders reload`, drops them.
+`orders redraw` carries each order's progress and paid Valor by key and banks the points of orders the new board
+no longer has.
+
 **Season points.** `onFilledCommand` in `orders.json` (empty by default) is a console line run once when an order
 fills, with `%kingdom%` (org id), `%kingdom_name%`, `%order%` and `%player%`. Each order records that it ran, so
 a reload or restart never sends it again; a failure is logged, not retried. While it is set, the orders in chat
@@ -427,6 +433,11 @@ Sovereigns paid straight into the seller's account. No rotation, no kingdom, no 
   it make one turn-in). Shipped (owner, 2026-11-13): diamonds 1600, iron ingots 100, copper ingots 50, coal 40 (4 a
   turn-in), wheat 20 and pumpkins 20 (8 a turn-in). Mixes count in whole stacks. An item the shop sells for less than the buyer pays is switched off with a log warning, so
   nothing can be bought and sold back.
+- The resale guard compares the exact item id against this mod's shop only: another mod's shop, or a block that
+  crafts back into the item (iron blocks, hay bales), is not checked.
+- A broken `buyer.json` fails closed: at boot the buyers buy nothing and the log says why; a bad `buyer reload`
+  keeps the settings that were working and tells the sender what is wrong. Only survival and adventure players
+  can sell. The day's counts are written at once after every sale.
 - The day turns over with the shop's daily limits. Each sale is logged
   (`X sold 64 Iron ingots at spawn for 200 Sovereigns`, analytics `spawn_turn_in`). Counts are in `buyer_state.json`,
   sites in `buyer_sites.json`.

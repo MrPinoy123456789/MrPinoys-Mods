@@ -36,13 +36,22 @@ final class OrdersConfigFile {
      * effort line. {@code effortLabel} names that line.
      */
     record Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel,
-                  Set<String> boardBlocks, Sign sign) {
+                  Set<String> boardBlocks, Sign sign, boolean keepOldWeekPoints) {
         /** Foundry's Order Board. Any block listed in {@code boardBlocks} is a board for every kingdom. */
         static final Set<String> DEFAULT_BOARDS = Set.of("kingdoms:order_board");
 
         Timing {
             boardBlocks = boardBlocks == null ? DEFAULT_BOARDS : Set.copyOf(boardBlocks);
             sign = sign == null ? Sign.DEFAULT : sign;
+        }
+
+        /**
+         * {@code keepOldWeekPoints}: a week written before per-player orders keeps the points the old rule gave for
+         * goods already brought (review A2, 2026-11-13). On unless orders.json says false.
+         */
+        Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel,
+               Set<String> boardBlocks, Sign sign) {
+            this(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, boardBlocks, sign, true);
         }
 
         Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel) {
@@ -55,7 +64,8 @@ final class OrdersConfigFile {
         }
 
         Timing withSign(Sign s) {
-            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, boardBlocks, s);
+            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, boardBlocks, s,
+                    keepOldWeekPoints);
         }
 
         static Timing defaults() {
@@ -63,7 +73,8 @@ final class OrdersConfigFile {
         }
 
         Timing withBoardBlocks(Set<String> blocks) {
-            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, blocks, sign);
+            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, blocks, sign,
+                    keepOldWeekPoints);
         }
 
         boolean effortOn() {
@@ -164,7 +175,9 @@ final class OrdersConfigFile {
             } else {
                 pool = defaults.pool();
             }
-            return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel, boardBlocks, sign));
+            boolean keepOld = !s.has("keepOldWeekPoints") || s.get("keepOldWeekPoints").getAsBoolean();
+            return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel, boardBlocks, sign,
+                    keepOld));
         } catch (IOException | RuntimeException e) {
             CharterCurrencyMod.LOG.warn("orders.json could not be read; Kingdom Orders stay off", e);
             return defaults;

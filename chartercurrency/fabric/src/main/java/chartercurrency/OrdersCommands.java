@@ -190,7 +190,7 @@ final class OrdersCommands {
         }
         if (online != null) online.sendSystemMessage(KingdomOrders.handInLine("Supply Crates", g,
                 s.orders.orders.peek(org.get()).map(b -> Orders.pointsOf(b.orders.get(g.index()))).orElse(0L),
-                KingdomNames.name(s.kingdoms.source(), org.get())), true);
+                KingdomNames.name(s.kingdoms.source(), org.get()), s.orders.payDay()), true);
         ctx.getSource().sendSuccess(() -> Messages.good("Counted " + g.taken() + " toward " + kind + "; " + g.left()
                 + " to go, +" + g.valor() + " Valor to " + name + "."), false);
         return 1;

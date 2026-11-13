@@ -2143,6 +2143,7 @@ public final class EconomyTest {
         // A week saved by the old build (kingdom-wide orders): what each player brought carries over as their own.
         Orders.State saved = new Orders.State();
         saved.week = 50;
+        saved.rule = 2;
         Orders.Board oldBoard = new Orders.Board();
         oldBoard.kingdom = "org:old";
         oldBoard.week = 50;
@@ -2182,6 +2183,7 @@ public final class EconomyTest {
         check("and the old week then counts both turn-ins: 10 plus 8", carried.pointsThisWeek("org:old") == 18);
         Orders.State saved2 = new Orders.State();
         saved2.week = 50;
+        saved2.rule = 2;
         Orders.Board b2 = new Orders.Board();
         b2.kingdom = "org:old2";
         b2.week = 50;
@@ -2197,6 +2199,80 @@ public final class EconomyTest {
                 null, 16, 10, 0, "Wheat", 1, 4)), () -> { });
         check("an old order takes its points from the pool entry with its key (live orders.json), not its old Valor",
                 keyed.pointsThisWeek("org:old2") == 4);
+
+        // Review A2: a week written before per-player orders keeps the old rule's points for what was brought.
+        Orders.State oldWeek = new Orders.State();
+        oldWeek.week = 60;
+        Orders.Board fae = new Orders.Board();
+        fae.kingdom = "org:fae";
+        fae.week = 60;
+        Orders.Order w48 = new Orders.Order();
+        w48.key = "wheat";
+        w48.slot = "crop";
+        w48.kind = Orders.ITEM;
+        w48.target = "minecraft:wheat";
+        w48.perMember = 16;
+        w48.share = 20;
+        w48.have = 48;
+        w48.by.put(a, 48L);
+        Orders.Order iron5 = new Orders.Order();
+        iron5.key = "iron";
+        iron5.slot = "ore";
+        iron5.kind = Orders.ITEM;
+        iron5.target = "minecraft:iron_ingot";
+        iron5.perMember = 8;
+        iron5.share = 25;
+        iron5.have = 5;
+        iron5.by.put(b, 5L);
+        fae.orders.add(w48);
+        fae.orders.add(iron5);
+        oldWeek.boards.put("org:fae", fae);
+        Orders conv = new Orders(oldWeek, on, pool, () -> { });
+        check("the switch keeps the old figure: 48 wheat (12) and 5 iron (5) still make 17, not the 8 one turn-in gives",
+                conv.pointsThisWeek("org:fae") == 17 && oldWeek.rule == 2);
+        check("what is brought after counts the new way on top", conv.give("org:fae", 1, b, 3).filled()
+                && conv.pointsThisWeek("org:fae") == 27);
+        Orders again = new Orders(oldWeek, on, pool, () -> { });
+        check("the conversion runs once", again.pointsThisWeek("org:fae") == 27);
+        again.keepOldWeekPoints(false);
+        check("keepOldWeekPoints false drops the old figure: two turn-ins, 8 and 10", again.pointsThisWeek("org:fae") == 18);
+
+        // Review A5: a redraw carries progress and paid Valor by key; nothing is lost and nothing is redone.
+        Orders rd = new Orders(null, on, pool, () -> { });
+        rd.roll(3);
+        rd.board("org:rd", now, k -> false).orElseThrow();
+        rd.give("org:rd", 0, a, 16);
+        long rdBefore = rd.pointsThisWeek("org:rd");
+        rd.redraw("org:rd");
+        rd.board("org:rd", now, k -> false).orElseThrow();
+        check("a redraw keeps the kingdom's points and owes nothing early", rd.pointsThisWeek("org:rd") == rdBefore
+                && rdBefore == 8 && rd.renownDue().isEmpty());
+        check("and the player cannot do the order again", rd.give("org:rd", 0, a, 16).status() == Orders.Status.FILLED);
+
+        // Review A6: two orders on the same item both stay reachable.
+        Orders.State twin = new Orders.State();
+        twin.week = 70;
+        twin.rule = 2;
+        Orders.Board tb = new Orders.Board();
+        tb.kingdom = "org:twin";
+        tb.week = 70;
+        for (String key : List.of("build_bricks", "deed_bricks")) {
+            Orders.Order o2 = new Orders.Order();
+            o2.key = key;
+            o2.slot = "build";
+            o2.kind = Orders.ITEM;
+            o2.target = "minecraft:stone_bricks";
+            o2.perMember = 1;
+            o2.share = 10;
+            tb.orders.add(o2);
+        }
+        twin.boards.put("org:twin", tb);
+        Orders tw = new Orders(twin, on, pool, () -> { });
+        java.util.function.Predicate<Orders.Order> twinMatch = o3 -> "minecraft:stone_bricks".equals(o3.target);
+        tw.give("org:twin", tw.find("org:twin", a, twinMatch), a, 1);
+        check("after the first, find gives the second order on the same item", tw.find("org:twin", a, twinMatch) == 1);
+        tw.give("org:twin", 1, a, 1);
+        check("with both done, find gives the first, which answers done", tw.find("org:twin", a, twinMatch) == 0);
 
         Orders outpost = new Orders(null, on, pool, () -> { });
         outpost.roll(5);

@@ -43,6 +43,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -104,30 +105,58 @@ final class SpawnTurnIns {
     final ShopCatalog shop;
     private final Sites sites;
     private final Runnable sitesChanged;
+    /** Writes the day's counts at once: a sale's count must not be lost to a crash (review A4). */
+    private final Runnable flushCounts;
     private final OrderBoardDisplays displays = new OrderBoardDisplays("chartercurrency_buyer");
-    /** Per player and buyer: the last fourth line sent to them while they were near. */
+    /** Per display entity and player: the last fourth line sent while they were near (review B12). */
     private final Map<String, String> sent = new HashMap<>();
 
     SpawnTurnIns(Services services, Path configDir, ShopCatalog shop, SpawnBuyer buyer, Sites sites,
-                 Runnable sitesChanged) {
+                 Runnable sitesChanged, Runnable flushCounts) {
         this.s = services;
         this.configDir = configDir;
         this.shop = shop;
         this.buyer = buyer;
         this.sites = sites == null ? new Sites() : sites;
         if (this.sites.shops == null) this.sites.shops = new LinkedHashMap<>();
+        // A hand-edited entry with no item or a key that is not "dimension x y z" is dropped, never ticked (B11).
+        this.sites.shops.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null
+                || e.getValue().item == null || e.getValue().block == null || e.getKey().indexOf(' ') < 1
+                || posOf(e.getKey()) == null);
         this.sitesChanged = sitesChanged;
+        this.flushCounts = flushCounts == null ? () -> { } : flushCounts;
     }
 
     // ---- buyer.json ------------------------------------------------------------------------
 
-    /** Reads {@code buyer.json}, writing the defaults when it is missing. An item that does not exist is left out. */
+    /** What reading buyer.json gave: settings, or why the file could not be used. */
+    record Read(SpawnBuyer.Settings settings, String error) {}
+
+    /** Buys nothing: what a broken buyer.json gives at boot, so nothing is bought at the wrong price. */
+    static final SpawnBuyer.Settings CLOSED = new SpawnBuyer.Settings(0, false, List.of());
+
+    /**
+     * buyer.json at boot. A broken file fails closed: the buyers buy nothing and the log says why loudly (review
+     * A3); fix the file and run {@code buyer reload}.
+     */
     static SpawnBuyer.Settings load(Path dir) {
+        Read r = read(dir);
+        if (r.error() == null) return r.settings();
+        CharterCurrencyMod.LOG.error("buyer.json is broken, so the spawn buyers buy NOTHING until it is fixed and "
+                + "reloaded: {}", r.error());
+        return CLOSED;
+    }
+
+    /**
+     * Reads {@code buyer.json}, writing the defaults when it is missing. A file that cannot be read gives an error and
+     * no settings; one item that is not understood (or repeats a key) is left out with a warning.
+     */
+    static Read read(Path dir) {
         Path file = dir.resolve("buyer.json");
         SpawnBuyer.Settings d = SpawnBuyer.Settings.defaults();
         if (!Files.exists(file)) {
             write(file, d);
-            return d;
+            return new Read(d, null);
         }
         try {
             JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -140,8 +169,10 @@ final class SpawnTurnIns {
                     SpawnBuyer.Item item = new SpawnBuyer.Item(str(o, "key"), str(o, "item"), str(o, "label"),
                             o.has("sovereigns") ? o.get("sovereigns").getAsLong() : 0,
                             o.has("stacksPerTurnIn") ? o.get("stacksPerTurnIn").getAsInt() : 1);
+                    boolean repeat = false;
+                    for (SpawnBuyer.Item seen : items) repeat |= seen.key().equals(item.key());
                     if (item.key().isEmpty() || item.item() == null || ItemBank.resolve(item.item()).isEmpty()
-                            || item.sovereigns() <= 0) {
+                            || item.sovereigns() <= 0 || repeat) {
                         CharterCurrencyMod.LOG.warn("buyer.json: item '{}' ({}) is not understood; left out",
                                 item.key(), item.item());
                         continue;
@@ -149,12 +180,12 @@ final class SpawnTurnIns {
                     items.add(item);
                 }
             } else {
-                items = d.items();
+                return new Read(null, "it has no \"items\" list");
             }
-            return new SpawnBuyer.Settings(perDay, perItem, items);
+            if (perDay < 0) return new Read(null, "perDay is below 0");
+            return new Read(new SpawnBuyer.Settings(perDay, perItem, items), null);
         } catch (IOException | RuntimeException e) {
-            CharterCurrencyMod.LOG.warn("buyer.json could not be read; the spawn buyer uses its defaults", e);
-            return d;
+            return new Read(null, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         }
     }
 
@@ -185,8 +216,14 @@ final class SpawnTurnIns {
      * Reads buyer.json again and redraws every loaded buyer's text (a price or label may have changed). A buyer whose
      * item was removed loses its text and says "This shop is closed." until the item comes back.
      */
-    void reload(MinecraftServer server) {
-        buyer.configure(load(configDir));
+    String reload(MinecraftServer server) {
+        Read r = read(configDir);
+        if (r.error() != null) {
+            // A bad reload keeps what was working (review A3).
+            CharterCurrencyMod.LOG.error("buyer.json not reloaded, the old settings stay: {}", r.error());
+            return r.error();
+        }
+        buyer.configure(r.settings());
         for (SpawnBuyer.Item i : buyer.settings().items()) {
             String why = resold(i);
             if (why != null) CharterCurrencyMod.LOG.warn("buyer.json: {} is not bought: {}", i.key(), why);
@@ -195,12 +232,19 @@ final class SpawnTurnIns {
             for (Map.Entry<String, Shop> e : all().entrySet()) {
                 ServerLevel level = levelOf(server, e.getKey());
                 BlockPos pos = posOf(e.getKey());
-                if (level != null && pos != null && level.hasChunkAt(pos)) draw(level, e.getKey(), pos, e.getValue());
+                if (level != null && pos != null && loaded(level, pos)) draw(level, e.getKey(), pos, e.getValue());
             }
         }
         synchronized (sent) {
             sent.clear();
         }
+        return null;
+    }
+
+    /** The chunk's blocks AND entities are loaded: drawing before the entities arrive would make a second text (A8b). */
+    private static boolean loaded(Level level, BlockPos pos) {
+        return level.hasChunkAt(pos) && level instanceof ServerLevel server
+                && server.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(pos));
     }
 
     /**
@@ -255,7 +299,7 @@ final class SpawnTurnIns {
 
     /** A kit chest has been placed. Staff get a working buyer; anyone else keeps an ordinary chest. */
     void placed(ServerPlayer player, Level level, BlockPos pos, String key) {
-        if (!(level instanceof ServerLevel server) || !(level.getBlockState(pos).getBlock() instanceof ChestBlock)) return;
+        if (!(level instanceof ServerLevel server) || !level.getBlockState(pos).is(Blocks.CHEST)) return;
         if (!staff(player)) {
             say(player, "Only staff can set up a buyer.", ChatFormatting.RED);
             return;
@@ -272,16 +316,30 @@ final class SpawnTurnIns {
     // ---- buyers in the world ---------------------------------------------------------------
 
     void register() {
-        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+        // Answers before every default listener, Charter's spawn guard among them, so a non-op's click on a buyer
+        // at spawn is a sale and not a refusal (review A1).
+        net.minecraft.resources.Identifier phase =
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("chartercurrency", "spawn_buyers");
+        UseBlockCallback.EVENT.addPhaseOrdering(phase, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        UseBlockCallback.EVENT.register(phase, (player, level, hand, hit) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
-            String chest = shopAt(level, hit.getBlockPos());
-            if (chest == null) return InteractionResult.PASS;
+            BlockPos pos = hit.getBlockPos();
+            String chest = shopAt(level, pos);
+            if (chest == null) {
+                // The other half of a chest joined to a buyer would open both: kept shut and split (review A9).
+                String partner = partnerBuyer(level, pos);
+                if (partner == null) return InteractionResult.PASS;
+                if (level instanceof ServerLevel server) single(server, pos);
+                return InteractionResult.CONSUME;
+            }
             // The chest never opens: every click on it is a sale attempt.
             if (hand == InteractionHand.MAIN_HAND) {
                 Shop at = shopOf(chest);
                 Optional<SpawnBuyer.Item> item = at == null ? Optional.empty() : item(at.item);
                 if (item.isEmpty()) {
                     say(sp, "This shop is closed.", ChatFormatting.RED);
+                } else if (sp.isCreative() || sp.isSpectator()) {
+                    say(sp, "Switch to survival to sell.", ChatFormatting.RED);
                 } else {
                     sell(sp, item.get());
                     sendLine(sp, chest, item.get());
@@ -289,6 +347,13 @@ final class SpawnTurnIns {
             }
             return InteractionResult.CONSUME;
         });
+        // A player's own line is sent again after they rejoin, respawn or change world (review B12).
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                forget(handler.getPlayer().getUUID().toString()));
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
+                forget(newPlayer.getUUID().toString()));
+        net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+                (player, origin, destination) -> forget(player.getUUID().toString()));
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
             if (level.isClientSide()) return;
             String chest = MintSites.key(level, pos);
@@ -296,6 +361,20 @@ final class SpawnTurnIns {
                 unbind(level, chest, pos);
             }
         });
+    }
+
+    /** Drops what was sent to a player, so their line is sent again. */
+    private void forget(String player) {
+        synchronized (sent) {
+            sent.keySet().removeIf(k -> k.endsWith("|" + player));
+        }
+    }
+
+    /** The buyer a chest at this position is joined to as a double chest, or null. */
+    private String partnerBuyer(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return null;
+        return shopAt(level, pos.relative(ChestBlock.getConnectedDirection(state)));
     }
 
     /** The site key of a buyer whose chest stands at this position, or null. */
@@ -334,7 +413,11 @@ final class SpawnTurnIns {
         Optional<SpawnBuyer.Item> item = item(itemKey);
         if (item.isEmpty()) return "No item '" + itemKey + "' in buyer.json.";
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof ChestBlock)) return "That is not a chest.";
+        // A plain chest only: a copper chest weathers into another block and would silently stop (review B13).
+        if (!state.is(Blocks.CHEST)) return "Only a plain chest can be a buyer.";
+        if (level.getBlockEntity(pos) instanceof net.minecraft.world.Container box && !box.isEmpty()) {
+            return "Empty the chest first.";
+        }
         single(level, pos);
         String key = MintSites.key(level, pos);
         Shop shop = new Shop(MintSites.blockId(level.getBlockState(pos)), item.get().key());
@@ -391,10 +474,15 @@ final class SpawnTurnIns {
         return out;
     }
 
-    /** The fourth line, a player's own count today: {@code sold/limit}. */
+    /**
+     * The fourth line, a player's own count today: {@code sold/limit}, the limit being what this player can really
+     * reach today (sold plus what is left), so a day spent on other items reads true (review A7).
+     */
     String countLine(SpawnBuyer.Item item, ServerPlayer viewer) {
-        int sold = buyer.sold(viewer.getUUID().toString(), item.key(), s.settings.today());
-        return sold + "/" + buyer.limit(item.key());
+        String who = viewer.getUUID().toString();
+        long day = s.settings.today();
+        int sold = buyer.sold(who, item.key(), day);
+        return sold + "/" + (sold + buyer.left(who, item.key(), day));
     }
 
     /** What one player sees: the three lines and their own count. */
@@ -421,14 +509,16 @@ final class SpawnTurnIns {
         player.connection.send(new ClientboundSetEntityDataPacket(display.getId(),
                 List.of(SynchedEntityData.DataValue.create(TextDisplayAccessor.chartercurrency$textId(), text))));
         synchronized (sent) {
-            sent.put(player.getUUID() + "|" + chest, countLine(item, player));
+            sent.put(display.getId() + "|" + player.getUUID(), countLine(item, player));
         }
     }
 
     /** The last count sent to a player for a buyer, for tests. */
     String sentLine(ServerPlayer player, String chest) {
+        Display.TextDisplay display = displays.entity(chest);
+        if (display == null) return null;
         synchronized (sent) {
-            return sent.get(player.getUUID() + "|" + chest);
+            return sent.get(display.getId() + "|" + player.getUUID());
         }
     }
 
@@ -449,17 +539,20 @@ final class SpawnTurnIns {
         for (Map.Entry<String, Shop> e : all().entrySet()) {
             ServerLevel level = levelOf(server, e.getKey());
             BlockPos pos = posOf(e.getKey());
-            if (level == null || pos == null || !level.hasChunkAt(pos)) continue;
+            if (level == null || pos == null || !loaded(level, pos)) continue;
             if (shopAt(level, pos) == null) {
                 // The chest went without a break event (an explosion, a command): drop the buyer and its text.
                 unbind(level, e.getKey(), pos);
                 continue;
             }
+            // A chest placed beside a buyer joins it into a double chest: split it again (review A9).
+            if (level.getBlockState(pos).getValue(ChestBlock.TYPE) != ChestType.SINGLE) single(level, pos);
             draw(level, e.getKey(), pos, e.getValue());
             Optional<SpawnBuyer.Item> item = item(e.getValue().item);
-            if (item.isEmpty()) continue;
+            Display.TextDisplay display = displays.entity(e.getKey());
+            if (item.isEmpty() || display == null) continue;
             for (ServerPlayer p : level.players()) {
-                String key = p.getUUID() + "|" + e.getKey();
+                String key = display.getId() + "|" + p.getUUID();
                 boolean near = p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
                         <= TEXT_RANGE * TEXT_RANGE;
                 String was;
@@ -494,7 +587,10 @@ final class SpawnTurnIns {
         if (want.isEmpty()) return Sale.NOT_BOUGHT;
         Inventory inv = player.getInventory();
         if (plainCount(inv, want.get()) < SpawnBuyer.STACK) {
-            say(player, "You need " + SpawnBuyer.STACK + " " + item.label() + ".", ChatFormatting.RED);
+            // Holding enough but renamed or enchanted: say why it does not count (review B14).
+            say(player, anyCount(inv, want.get()) >= SpawnBuyer.STACK
+                    ? "Only plain " + item.label() + " count, not renamed or enchanted."
+                    : "You need " + SpawnBuyer.STACK + " " + item.label() + ".", ChatFormatting.RED);
             return Sale.NO_STACK;
         }
         String who = player.getUUID().toString();
@@ -511,6 +607,7 @@ final class SpawnTurnIns {
         if (!paid.ok()) {
             player.getInventory().add(new ItemStack(want.get(), SpawnBuyer.STACK));
             buyer.undo(who, item.key(), day);
+            flushCounts.run();
             say(player, "The bank could not pay. Your items are back.", ChatFormatting.RED);
             return Sale.NOT_PAID;
         }
@@ -521,6 +618,7 @@ final class SpawnTurnIns {
                         .currency(Analytics.COIN).amount(marks).balanceAfter(paid.actorBalance())
                         .put("item", item.item()).put("count", SpawnBuyer.STACK));
         s.flushMoney.run();
+        flushCounts.run();
         int left = buyer.left(who, item.key(), day);
         say(player, "+" + item.sovereigns() + " Sovereigns for " + SpawnBuyer.STACK + " " + item.label() + ". "
                 + (left == 0 ? "No turn-ins left today." : left + " left today."), ChatFormatting.GREEN);
@@ -530,6 +628,14 @@ final class SpawnTurnIns {
     /** Plain items only: nothing renamed, enchanted or damaged, no custom data. */
     static boolean plain(ItemStack stack, Item item) {
         return !stack.isEmpty() && stack.is(item) && stack.getComponentsPatch().isEmpty();
+    }
+
+    static int anyCount(Inventory inv, Item item) {
+        int n = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(item)) n += inv.getItem(i).getCount();
+        }
+        return n;
     }
 
     static int plainCount(Inventory inv, Item item) {
@@ -645,7 +751,11 @@ final class SpawnTurnIns {
     }
 
     private int reloadCommand(CommandContext<CommandSourceStack> ctx) {
-        reload(ctx.getSource().getServer());
+        String error = reload(ctx.getSource().getServer());
+        if (error != null) {
+            ctx.getSource().sendFailure(Messages.bad("buyer.json not reloaded, the old settings stay: " + error));
+            return 0;
+        }
         int n = 0;
         for (SpawnBuyer.Item i : buyer.settings().items()) if (resold(i) == null) n++;
         int bought = n;
