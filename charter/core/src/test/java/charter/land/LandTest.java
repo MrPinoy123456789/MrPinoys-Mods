@@ -46,6 +46,7 @@ public final class LandTest {
 
     public static void run() {
         freeClaimBesideTheKeep();
+        freeClaimAtLiveSize();
         keepAndPerimeter();
         bigPlotKeep();
         opsSetKingdoms();
@@ -228,6 +229,77 @@ public final class LandTest {
         org.adminKingdom = true;
         eq("free claim: an admin kingdom gets none (it claims freely)", 0, g.freeClaims(w.ashfall));
         org.adminKingdom = false;
+    }
+
+    /**
+     * The review of 2026-11-13, at the live keep size (13 by 13, range 8): the reach counts from the plot's edge, the
+     * keep holds exactly its allowance, a plain member cannot claim, the shown count is the rule's count, contested
+     * claims come back within the allowance, and the member cap at 0 blocks nothing on the keep side.
+     */
+    static void freeClaimAtLiveSize() {
+        World w = world();
+        w.f.knobs.keepClaims = false;
+        w.f.knobs.claimsPerActiveMember = 0;
+        w.f.knobs.freeKeepClaims = 1;
+        w.f.knobs.keepRadiusChunks = 6;
+        w.f.knobs.keepRangeHops = 8;
+        LandGraph g = new LandGraph(w.f.state, w.f.knobs);
+        check("live size: the 13 by 13 keep is placed", keep(w, 0, 0).done());
+        eq("live size: 0 of 1 used", 0, g.keepSideUsed(w.ashfall));
+        check("live size: a plain member cannot claim", w.f.as(BOB, new ClaimLand(w.ashfall, ch(7, 6))).refused());
+        check("live size: a plain member's try changed nothing", at(w, 7, 6) == null);
+        check("live size: beside the plot's far corner, one hop from its edge", claim(w, 7, 6).done());
+        eq("live size: 1 of 1 used", 1, g.keepSideUsed(w.ashfall));
+        eq("live size: a second is refused", "keep_side_full", claim(w, 7, 5).reasonKey());
+        RenownLand.grant(w.f.state, w.ashfall, 20);
+        eq("live size: 1 of 21", 21, g.keepSideAllowance(w.ashfall));
+        check("live size: the other corners reach too", claim(w, -7, -6).done() && claim(w, 6, -7).done() && claim(w, -6, 7).done());
+        for (int x = 7; x <= 14; x++) {
+            Outcome o = claim(w, x, 0);
+            check("live size: " + (x - 6) + " hops beyond the plot is held: " + o, o.done());
+        }
+        eq("live size: nine hops beyond the plot is too far", "out_of_range", claim(w, 15, 0).reasonKey());
+        int used = g.keepSideUsed(w.ashfall);
+        eq("live size: the shown count is every keep side claim", 12, used);
+        check("live size: the member cap at 0 blocked nothing on the keep side", g.countedClaims(w.ashfall) == 0);
+
+        check("live size: unclaim gives one back", w.f.as(KRIS, new charter.land.actions.Unclaim(w.ashfall, ch(14, 0))).done() && at(w, 14, 0) == null);
+        eq("live size: 11 used", 11, g.keepSideUsed(w.ashfall));
+        check("live size: and it can be claimed again", claim(w, 14, 0).done());
+
+        // Fewer allowed than held (a staff change): the far ones go contested, never more than allowed on the keep.
+        w.f.state.org(w.ashfall).orElseThrow().renownLandClaims = 4;
+        g.reconcile(w.ashfall, w.f.clock.now());
+        eq("contested: the keep keeps exactly its allowance", 5, g.keepSideClaims(w.ashfall));
+        eq("contested: the shown count matches", 5, g.keepSideUsed(w.ashfall));
+        check("contested: a new claim is refused while full", !claim(w, -7, 0).done());
+        w.f.state.org(w.ashfall).orElseThrow().renownLandClaims = 20;
+        g.reconcile(w.ashfall, w.f.clock.now());
+        check("contested: with the allowance back they come back, within it",
+                g.keepSideClaims(w.ashfall) == 12 && g.keepSideClaims(w.ashfall) <= g.keepSideAllowance(w.ashfall));
+
+        // A camp's claims never pass to the keep past the allowance.
+        World c = world();
+        c.f.knobs.keepClaims = false;
+        c.f.knobs.freeKeepClaims = 1;
+        c.f.knobs.claimsPerActiveMember = 10;
+        LandGraph cg = new LandGraph(c.f.state, c.f.knobs);
+        check("camp: the keep is placed", keep(c, 0, 0).done());
+        legacyCamp(c, c.ashfall, 4, 0);
+        check("camp: two chunks between the keep and the camp", claim(c, 3, 0).done() && claim(c, 2, 0).done());
+        Core camp = c.f.state.coresOf(c.ashfall).stream().filter(k -> !k.isKeep()).findFirst().orElseThrow();
+        c.f.state.removeCore(camp.id);
+        cg.reconcile(c.ashfall, c.f.clock.now());
+        check("camp: with the camp gone the keep takes only its allowance", cg.keepSideClaims(c.ashfall) <= cg.keepSideAllowance(c.ashfall));
+
+        // NPC and race only kingdoms get no free claim; with keep claims on nobody does.
+        var org = w.f.state.org(w.ashfall).orElseThrow();
+        org.npc = true;
+        eq("npc: no free claim", 0, g.freeClaims(w.ashfall));
+        org.npc = false;
+        w.f.knobs.keepClaims = true;
+        eq("keep claims on: the free claim does not apply", 0, g.freeClaims(w.ashfall));
+        w.f.knobs.keepClaims = false;
     }
 
     static void boughtLandSitsBesideTheKeep() {

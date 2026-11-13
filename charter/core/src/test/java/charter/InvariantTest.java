@@ -99,7 +99,19 @@ public final class InvariantTest {
         check("invariants: arrests and sentences really happen in the random worlds", JUSTICE_DONE.getOrDefault("Arrest", 0) > 0
                 && JUSTICE_DONE.getOrDefault("Confine", 0) + JUSTICE_DONE.getOrDefault("Sentence", 0) + JUSTICE_DONE.getOrDefault("Execute", 0) > 0);
         check("invariants: wars really get declared in the random worlds", JUSTICE_DONE.getOrDefault("DeclareWar", 0) > 0);
+        // Once more with the live land rules, so the free claim and the keep side allowance meet the chaos too.
+        liveLand = true;
+        try {
+            for (int seed = 1; seed <= Math.min(3, SEEDS); seed++) {
+                if (runSeed(1000 + seed) == null) return;
+            }
+        } finally {
+            liveLand = false;
+        }
     }
+
+    /** Set for the extra seeds that run with the live land rules. */
+    static boolean liveLand;
 
     // ---- one world ----
 
@@ -117,6 +129,12 @@ public final class InvariantTest {
                     .put("minecraft:carrot", 3, ShelfClass.FRESH));
             for (int i = 0; i < 8; i++) players.add(Fixture.player("chaos" + i));
             f.knobs.campRaisingHours = 0.25;
+            if (liveLand) {
+                // The live land rules (2026-11-13): keep claims off, one free claim, no member allowance.
+                f.knobs.keepClaims = false;
+                f.knobs.freeKeepClaims = 1;
+                f.knobs.claimsPerActiveMember = 0;
+            }
             // A weekly cap above the per-sentence caps, so each cap can be broken (and caught) on its own.
             f.knobs.weeklyPunishmentCapHours = 48;
             // Random presence, so some wars are held, some lapse and some are captured.

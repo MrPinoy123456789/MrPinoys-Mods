@@ -374,7 +374,7 @@ public final class MemberPages {
         }
         if (organization.parent() == null && !rt.knobs.keepClaims && !organization.adminKingdom && !organization.npc && !organization.raceOnly) {
             var graph = new charter.land.LandGraph(rt.state, rt.knobs);
-            land.add(Text.get("book.faction.claims", "used", graph.keepSideClaims(org), "allowed", graph.keepSideAllowance(org)));
+            land.add(Text.get("book.faction.claims", "used", graph.keepSideUsed(org), "allowed", graph.keepSideAllowance(org)));
         }
 
         List<Object> body = new ArrayList<>();

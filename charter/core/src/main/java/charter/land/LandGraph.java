@@ -121,14 +121,27 @@ public final class LandGraph {
     public static final int UNLIMITED = Integer.MAX_VALUE / 4;
 
     public int capacity(Core core) {
-        if (state.org(state.root(core.owner)).map(o -> o.adminKingdom).orElse(false)) return UNLIMITED;
+        if (adminKingdom(state.root(core.owner))) return UNLIMITED;
         if (!core.isKeep()) return knobs.campCapacityClaims;
-        // The free claim and land bought with Renown sit beside the keep, so the keep can hold that much more.
-        return knobs.keepCapacityClaims + keepSideAllowance(state.root(core.owner));
+        // Keep claims off: a keep holds exactly the free claims and the land bought with Renown, nothing more, so no
+        // claim can reach it some other way (a camp's land passing to the keep, a contested claim coming back).
+        if (!knobs.keepClaims) return keepSideAllowance(state.root(core.owner));
+        int bought = state.org(state.root(core.owner)).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
+        return knobs.keepCapacityClaims + bought;
     }
 
-    /** The free claims a kingdom gets beside its keep: player kingdoms only (owner, 2026-11-13). */
+    private boolean adminKingdom(OrgId faction) {
+        return state.org(faction).map(o -> o.adminKingdom).orElse(false);
+    }
+
+    /** Whether this kingdom's keep side is held to its allowance: keep claims off, and not an admin kingdom. */
+    public boolean heldToAllowance(OrgId faction) {
+        return !knobs.keepClaims && !adminKingdom(faction);
+    }
+
+    /** The free claims a kingdom gets beside its keep while keep claims are off: player kingdoms only (owner, 2026-11-13). */
     public int freeClaims(OrgId faction) {
+        if (knobs.keepClaims) return 0;
         return state.org(faction).filter(o -> o.isTopLevel() && !o.npc && !o.raceOnly && !o.adminKingdom)
                 .map(o -> Math.max(0, knobs.freeKeepClaims)).orElse(0);
     }
@@ -136,6 +149,21 @@ public final class LandGraph {
     /** How many claims may sit beside the kingdom's keep with keep claims off: the free ones plus land bought with Renown. */
     public int keepSideAllowance(OrgId faction) {
         return freeClaims(faction) + state.org(faction).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
+    }
+
+    /**
+     * The keep side claims the rules count against the allowance: every claim the assignment puts on a keep now,
+     * contested claims that would come back included. The same count the claim check uses, so the shown line agrees.
+     */
+    public int keepSideUsed(OrgId faction) {
+        Plan plan = plan(faction, null);
+        int n = 0;
+        for (Claim claim : state.claimsOf(faction)) {
+            if (claim.fixed()) continue;
+            CoreId to = plan.assigned.get(claim.chunk);
+            if (to != null && state.core(to).map(Core::isKeep).orElse(false)) n++;
+        }
+        return n;
     }
 
     /** Claims of this faction beside a keep: outlying land assigned to one of its keeps. */
@@ -180,17 +208,28 @@ public final class LandGraph {
         return active;
     }
 
+    /**
+     * The member cap: the allowance per active member and any staff bonus. With keep claims off, the keep side has
+     * its own allowance (free and bought claims) and neither counts here; with them on, bought land adds here.
+     */
     public int landCap(OrgId faction, long wallNow) {
-        if (state.org(faction).map(o -> o.adminKingdom).orElse(false)) return UNLIMITED;
-        int bonus = state.org(faction).map(o -> o.claimBonus + RenownLand.bonus(o, knobs)).orElse(0) + freeClaims(faction);
+        if (adminKingdom(faction)) return UNLIMITED;
+        int bought = knobs.keepClaims ? state.org(faction).map(o -> RenownLand.bonus(o, knobs)).orElse(0) : 0;
+        int bonus = state.org(faction).map(o -> o.claimBonus).orElse(0) + bought;
         return Math.max(0, knobs.claimsPerActiveMember * activeMembers(faction, wallNow) + bonus);
     }
 
-    /** Claims counted against the member cap: everything except the chunks that make up a core. */
+    /**
+     * Claims counted against the member cap: everything except the chunks that make up a core, and, with the keep
+     * side held to its allowance, except the claims on a keep.
+     */
     public int countedClaims(OrgId faction) {
+        boolean held = heldToAllowance(faction);
         int n = 0;
         for (Claim claim : state.claims()) {
-            if (!claim.fixed() && faction(claim.owner).equals(faction)) n++;
+            if (claim.fixed() || !faction(claim.owner).equals(faction)) continue;
+            if (held && claim.core() != null && state.core(claim.core()).map(Core::isKeep).orElse(false)) continue;
+            n++;
         }
         return n;
     }
@@ -345,25 +384,26 @@ public final class LandGraph {
         boolean touches = neighbours(chunk).stream().anyMatch(n -> state.claimAt(n).map(c -> c.owner.equals(owner)).orElse(false));
         if (!touches) return Optional.of(LandReasons.NOT_ADJACENT);
 
+        OrgId faction = faction(owner);
+        // Keep claims off: the keep's capacity is the allowance (free and bought claims), so the plan itself counts
+        // every claim the keep would hold, contested ones coming back included (owner, 2026-11-13). An admin kingdom
+        // (the spawn town) claims beside its keep freely.
+        boolean held = heldToAllowance(faction);
         Plan plan = plan(owner, chunk);
-        if (plan.assigned.get(chunk) == null) {
-            return Optional.of(plan.reachable.contains(chunk) ? LandReasons.CORE_FULL : LandReasons.OUT_OF_RANGE);
-        }
-        // An admin kingdom (the spawn town) claims beside its keep freely (owner, 2026-11-13); only it is exempt.
-        boolean admin = state.org(faction(owner)).map(o -> o.adminKingdom).orElse(false);
-        if (!admin && !knobs.keepClaims && state.core(plan.assigned.get(chunk)).map(Core::isKeep).orElse(false)) {
-            // With keep claims off, only the free claim and land bought with Renown may sit beside the keep.
-            int allowed = keepSideAllowance(faction(owner));
-            if (keepSideClaims(faction(owner)) + 1 > allowed) {
-                return Optional.of(allowed > 0 ? LandReasons.KEEP_SIDE_FULL : LandReasons.KEEP_PLOT_ONLY);
+        CoreId to = plan.assigned.get(chunk);
+        if (to == null) {
+            if (held && plan.keepReachable.contains(chunk)) {
+                return Optional.of(keepSideAllowance(faction) > 0 ? LandReasons.KEEP_SIDE_FULL : LandReasons.KEEP_PLOT_ONLY);
             }
+            return Optional.of(plan.reachable.contains(chunk) ? LandReasons.CORE_FULL : LandReasons.OUT_OF_RANGE);
         }
         for (ChunkKey orphan : plan.orphans) {
             boolean alreadyContested = state.claimAt(orphan).map(Claim::contested).orElse(false);
             if (!alreadyContested) return Optional.of(LandReasons.CORE_FULL);
         }
-        OrgId faction = faction(owner);
-        if (countedClaims(faction) + 1 > landCap(faction, wallNow)) return Optional.of(LandReasons.MEMBER_CAP);
+        boolean toKeep = state.core(to).map(Core::isKeep).orElse(false);
+        // The keep side has its own allowance; only the rest counts against the member cap.
+        if (!(held && toKeep) && countedClaims(faction) + 1 > landCap(faction, wallNow)) return Optional.of(LandReasons.MEMBER_CAP);
         return Optional.empty();
     }
 
@@ -546,7 +586,7 @@ public final class LandGraph {
 
     /** A computed assignment of every chunk an owner holds, plus an optional chunk about to be added. */
     private record Plan(Map<ChunkKey, CoreId> assigned, Map<ChunkKey, Integer> hops, Set<ChunkKey> reachable,
-                        List<ChunkKey> orphans) {
+                        Set<ChunkKey> keepReachable, List<ChunkKey> orphans) {
     }
 
     private Plan plan(OrgId owner, ChunkKey extra) {
@@ -570,17 +610,32 @@ public final class LandGraph {
 
         List<Core> cores = state.coresOf(owner).stream().filter(c -> c.isKeep() || c.phase() != CampPhase.PACKED).sorted(Comparator.comparingLong(c -> c.order)).toList();
         Map<CoreId, Map<ChunkKey, Integer>> distances = new HashMap<>();
-        for (Core core : cores) distances.put(core.id, distancesFrom(core.center, chunks));
+        // Keep claims off: a keep's reach counts from the edge of its plot, so keepRangeHops is that many chunks
+        // beyond the plot whatever the plot's size (review 2026-11-13). Otherwise, and for a camp, from its center.
+        for (Core core : cores) {
+            List<ChunkKey> starts = new ArrayList<>();
+            if (core.isKeep() && !knobs.keepClaims) {
+                for (Claim claim : state.claimsOf(owner)) {
+                    if (claim.fixed() && core.id.equals(claim.core())) starts.add(claim.chunk);
+                }
+            }
+            if (starts.isEmpty()) starts.add(core.center);
+            distances.put(core.id, distancesFrom(starts, chunks));
+        }
 
         // Candidates for each loose chunk: cores within range, nearest first, older first on a tie.
         Map<ChunkKey, List<Core>> candidates = new HashMap<>();
         Map<ChunkKey, Integer> nearest = new HashMap<>();
         Set<ChunkKey> reachable = new HashSet<>();
+        Set<ChunkKey> keepReachable = new HashSet<>();
         for (ChunkKey chunk : loose) {
             List<Core> within = new ArrayList<>();
             for (Core core : cores) {
                 Integer d = distances.get(core.id).get(chunk);
-                if (d != null && d >= 1 && d <= range(core)) within.add(core);
+                if (d != null && d >= 1 && d <= range(core)) {
+                    within.add(core);
+                    if (core.isKeep()) keepReachable.add(chunk);
+                }
             }
             within.sort(Comparator.<Core>comparingInt(c -> distances.get(c.id).get(chunk)).thenComparingLong(c -> c.order));
             candidates.put(chunk, within);
@@ -592,7 +647,9 @@ public final class LandGraph {
 
         // Nearest claims fill a core first, so the farthest are the ones that drop.
         List<ChunkKey> order = new ArrayList<>(reachable);
-        order.sort(Comparator.<ChunkKey>comparingInt(nearest::get).thenComparingInt(ChunkKey::x).thenComparingInt(ChunkKey::z));
+        // A chunk about to be claimed queues behind the land already held, so a claim never pushes a held one out.
+        order.sort(Comparator.<ChunkKey>comparingInt(c -> c.equals(extra) ? 1 : 0).thenComparingInt(nearest::get)
+                .thenComparingInt(ChunkKey::x).thenComparingInt(ChunkKey::z));
         Map<CoreId, Integer> used = new HashMap<>();
         for (ChunkKey chunk : order) {
             for (Core core : candidates.get(chunk)) {
@@ -610,15 +667,16 @@ public final class LandGraph {
         }
         // The extra chunk is reported through assigned/reachable, not as an orphan to explain away.
         if (extra != null) orphans.remove(extra);
-        return new Plan(assigned, hops, reachable, orphans);
+        return new Plan(assigned, hops, reachable, keepReachable, orphans);
     }
 
-    /** Edge-adjacent hop counts from a start chunk through the given chunks. */
-    private static Map<ChunkKey, Integer> distancesFrom(ChunkKey start, Set<ChunkKey> chunks) {
+    /** Edge-adjacent hop counts from the start chunks (each at 0) through the given chunks. */
+    private static Map<ChunkKey, Integer> distancesFrom(List<ChunkKey> starts, Set<ChunkKey> chunks) {
         Map<ChunkKey, Integer> dist = new HashMap<>();
         Deque<ChunkKey> queue = new ArrayDeque<>();
-        dist.put(start, 0);
-        queue.add(start);
+        for (ChunkKey start : starts) {
+            if (dist.putIfAbsent(start, 0) == null) queue.add(start);
+        }
         while (!queue.isEmpty()) {
             ChunkKey at = queue.poll();
             for (ChunkKey next : neighbours(at)) {

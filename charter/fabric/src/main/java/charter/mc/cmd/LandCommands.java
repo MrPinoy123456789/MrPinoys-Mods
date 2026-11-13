@@ -68,6 +68,7 @@ public final class LandCommands {
                 Commands.literal("charter")
                         .then(Commands.literal("map").executes(ctx -> map(ctx)))
                         .then(Commands.literal("claim").executes(LandCommands::claimHere))
+                        .then(Commands.literal("unclaim").executes(LandCommands::unclaimHere))
                         .then(admin())));
     }
 
@@ -203,11 +204,12 @@ public final class LandCommands {
         int hereX = player.chunkPosition().x();
         int hereZ = player.chunkPosition().z();
 
+        java.util.function.Predicate<ChunkKey> claimable = claimable(rt, player);
         player.sendSystemMessage(Chat.header(Text.get("map.header", "x", centerX, "z", centerZ)));
         for (int dz = -MAP_RADIUS; dz <= MAP_RADIUS; dz++) {
             MutableComponent row = Component.empty();
             for (int dx = -MAP_RADIUS; dx <= MAP_RADIUS; dx++) {
-                row.append(cell(rt, player, home, new ChunkKey(dimension, centerX + dx, centerZ + dz), hereX, hereZ));
+                row.append(cell(rt, player, home, new ChunkKey(dimension, centerX + dx, centerZ + dz), hereX, hereZ, claimable));
             }
             player.sendSystemMessage(row);
         }
@@ -226,8 +228,25 @@ public final class LandCommands {
         return Chat.act(player, Text.get(key), Text.get("map.recentre_hover", "x", x, "z", z), p -> showMap(p, x, z));
     }
 
+    /**
+     * The chunks this player could claim right now: they hold the claim power and the land rules say yes (reach, the
+     * keep side allowance, capacity, the member cap). The map marks only these (review 2026-11-13).
+     */
+    static java.util.function.Predicate<ChunkKey> claimable(CharterRuntime rt, ServerPlayer player) {
+        Optional<OrgId> org = CharterCommands.orgOf(rt, player);
+        if (org.isEmpty()) return chunk -> false;
+        long now = rt.clock.now();
+        boolean may = new charter.grant.AuthorityResolver(rt.state, now)
+                .resolve(new charter.grant.Who.AsPlayer(new PlayerId(player.getUUID())), org.get(), charter.grant.Power.CLAIM,
+                        charter.grant.ScopeNeed.NONE, false).ok();
+        if (!may) return chunk -> false;
+        var graph = new charter.land.LandGraph(rt.state, rt.knobs);
+        return chunk -> graph.claimProblem(org.get(), chunk, now).isEmpty();
+    }
+
     /** One chunk: a symbol, coloured by who holds it, with a hover and, where an action applies, a click. */
-    private static MutableComponent cell(CharterRuntime rt, ServerPlayer player, OrgId home, ChunkKey chunk, int hereX, int hereZ) {
+    private static MutableComponent cell(CharterRuntime rt, ServerPlayer player, OrgId home, ChunkKey chunk, int hereX, int hereZ,
+                                         java.util.function.Predicate<ChunkKey> claimable) {
         var ref = rt.claims.at(chunk);
         boolean here = chunk.x() == hereX && chunk.z() == hereZ;
         String symbol;
@@ -240,7 +259,7 @@ public final class LandCommands {
                     .anyMatch(n -> {
                         var next = rt.claims.at(n);
                         return next != null && rt.state.root(next.owner()).equals(home);
-                    });
+                    }) && claimable.test(chunk);
             symbol = beside ? "+" : ".";
             colour = beside ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY;
             hover = Text.get(beside ? "map.free_claimable" : "map.free", "x", chunk.x(), "z", chunk.z());
@@ -298,41 +317,48 @@ public final class LandCommands {
         if (kingdom == null || rt.knobs.keepClaims) return null;
         if (rt.state.org(kingdom).map(o -> o.adminKingdom || o.npc || o.raceOnly).orElse(true)) return null;
         var graph = new charter.land.LandGraph(rt.state, rt.knobs);
-        return Text.get("map.claims_used", "used", graph.keepSideClaims(kingdom), "allowed", graph.keepSideAllowance(kingdom));
+        return Text.get("map.claims_used", "used", graph.keepSideUsed(kingdom), "allowed", graph.keepSideAllowance(kingdom));
     }
 
     /** {@code /charter claim}: claims the chunk the player stands in, for players who cannot click the map (Bedrock). */
     private static int claimHere(CommandContext<CommandSourceStack> ctx) {
         ServerPlayer player = ctx.getSource().getPlayer();
         if (player == null || !CharterServer.running()) return 0;
-        String dimension = Protection.dimension(player.level());
-        claim(player, new ChunkKey(dimension, player.chunkPosition().x(), player.chunkPosition().z()));
-        return 1;
+        return claim(player, new ChunkKey(Protection.dimension(player.level()), player.chunkPosition().x(), player.chunkPosition().z()));
     }
 
-    private static void claim(ServerPlayer player, ChunkKey chunk) {
+    /** {@code /charter unclaim}: gives up the chunk the player stands in, the map's unclaim for Bedrock. */
+    private static int unclaimHere(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null || !CharterServer.running()) return 0;
+        return unclaim(player, new ChunkKey(Protection.dimension(player.level()), player.chunkPosition().x(), player.chunkPosition().z()));
+    }
+
+    private static int claim(ServerPlayer player, ChunkKey chunk) {
         CharterRuntime rt = rt();
         Optional<OrgId> org = CharterCommands.orgOf(rt, player);
         if (org.isEmpty()) {
             player.sendSystemMessage(Chat.bad(Text.get("page.no_org")));
-            return;
+            return 0;
         }
         // An admin kingdom's land is spawn land the moment it is claimed: one line says so.
         boolean spawn = rt.state.org(rt.state.root(org.get())).map(o -> o.adminKingdom).orElse(false);
         int done = CharterCommands.perform(player, new ClaimLand(org.get(), chunk),
                 Text.get(spawn ? "map.claimed_done_spawn" : "map.claimed_done", "x", chunk.x(), "z", chunk.z()));
         if (done == 1) showMap(player, player.chunkPosition().x(), player.chunkPosition().z());
+        return done;
     }
 
-    private static void unclaim(ServerPlayer player, ChunkKey chunk) {
+    private static int unclaim(ServerPlayer player, ChunkKey chunk) {
         CharterRuntime rt = rt();
         Optional<OrgId> org = CharterCommands.orgOf(rt, player);
         if (org.isEmpty()) {
             player.sendSystemMessage(Chat.bad(Text.get("page.no_org")));
-            return;
+            return 0;
         }
         int done = CharterCommands.perform(player, new Unclaim(org.get(), chunk), Text.get("map.unclaimed_done", "x", chunk.x(), "z", chunk.z()));
         if (done == 1) showMap(player, player.chunkPosition().x(), player.chunkPosition().z());
+        return done;
     }
 
     // ---- operator tools ----
