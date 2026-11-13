@@ -290,13 +290,13 @@ def glimmerlance():
         enchantable=(10, SPEAR_TAGS), race=("everdelle", "Fairies of Everdelle"),
         lore=["A netherite spear. On the ground it is just that.",
               "Glide and charge: a trail of fairy dust behind you.",
-              "Skewer and Soar: a gliding charge hit does 5 more,",
+              "Skewer and Soar: a gliding charge hit does 3 more,",
               "  gives a wingbeat back and pops you up. Once every 1.5s.",
               "They glow for 3s and drift down for 1s."],
         mechanics=[
-            # magic since 2026-11-13 (owner): through armour in full, no armour wear; the 9 Nov 5, no longer physical
+            # magic since 2026-11-13 (owner): through armour in full, no armour wear; the 9 Nov design, as a magic 3
             {"name": "Skewer and Soar", "trigger": "on_hit_entity", "cooldown_ticks": 30, "conditions": soaring,
-             "actions": [dict(damage(5), ignore_hit_delay=True),
+             "actions": [dict(damage(3), ignore_hit_delay=True),
                          {"type": "refund_wingbeat", "count": 1}, {"type": "lift", "strength": 0.6},
                          sound("minecraft:entity.phantom.flap", 0.8, 1.8),
                          sound("minecraft:block.amethyst_block.chime", 1.0, 1.4),

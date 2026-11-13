@@ -512,7 +512,7 @@ public final class RaceArmsGameTest {
         var lance = p.getMainHandItem();
         float before = target.getHealth();
         lance.getItem().hurtEnemy(lance, target, p);
-        helper.assertTrue(before - target.getHealth() >= 4.9f, "a gliding charge hit does 5 more, did " + (before - target.getHealth()));
+        helper.assertTrue(before - target.getHealth() >= 2.9f, "a gliding charge hit does 3 more, did " + (before - target.getHealth()));
         helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(p), most, "the hit gave it back");
         helper.assertTrue(p.getDeltaMovement().y >= 0.59 && p.fallDistance == 0, "and popped the Fairy up: " + p.getDeltaMovement());
         var glow = target.getEffect(MobEffects.GLOWING);
@@ -526,7 +526,7 @@ public final class RaceArmsGameTest {
     }
 
     /**
-     * Skewer and Soar's 5 (owner, 2026-11-13: the 9 Nov design, as magic) is magic: it goes through armour in full and wears none of it, where the old
+     * Skewer and Soar's 3 (owner, 2026-11-13: the 9 Nov design, as magic) is magic: it goes through armour in full and wears none of it, where the old
      * physical 5 lost most of itself to armour and cost each piece a point (Ferny: "does no dmg", armour "melting").
      */
     @GameTest(maxTicks = 20)
@@ -546,7 +546,7 @@ public final class RaceArmsGameTest {
         float before = target.getHealth();
         lance.getItem().hurtEnemy(lance, target, p);
         float took = before - target.getHealth();
-        helper.assertTrue(Math.abs(took - 5f) < 0.01f, "through full netherite the bonus lands in full, 5, did " + took);
+        helper.assertTrue(Math.abs(took - 3f) < 0.01f, "through full netherite the bonus lands in full, 3, did " + took);
         var source = target.getLastDamageSource();
         helper.assertTrue(source != null && source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR),
                 "the bonus is magic: " + source);
