@@ -275,10 +275,10 @@ final class KingdomOrders {
     }
 
     /**
-     * The lines over a board. Short, a line an order, filled ones green (player-text rules). A framed board adds
-     * the time to the reset, each order's Valor a share, and the week's top helpers. With a {@code viewer} (a
-     * player UUID), each open order also says that player's own turn-in: {@code You 4/16 (10 Valor)} or
-     * {@code You: done}.
+     * A kingdom's orders in chat. Short, a line an order (player-text rules). With a {@code viewer} (a player UUID)
+     * each line is that player's own turn-in, nothing about the kingdom (owner, 2026-11-13): {@code Kelp 0/16
+     * (+10 Valor)}, then {@code Kelp done}. Without one (staff) each line says how many members are done. A framed
+     * board adds the time to the reset, each order's Valor, and the week's top helpers.
      */
     Component text(String kingdom, Orders.Board board, boolean inFrame, String viewer) {
         MutableComponent out = Component.literal(name(kingdom) + " Orders").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
@@ -291,26 +291,32 @@ final class KingdomOrders {
                 .withStyle(ChatFormatting.YELLOW));
         OrdersConfigFile.Timing tm = timing;
         if (tm.effortOn()) {
+            // An order counts for the season once any member has done it.
             int filled = 0;
             for (Orders.Order o : board.orders) if (o.filled) filled++;
             out.append(Component.literal("\n" + tm.effortLabel() + ": " + filled + " of " + board.orders.size())
                     .withStyle(ChatFormatting.YELLOW));
         }
+        boolean allMine = viewer != null;
         for (Orders.Order o : board.orders) {
-            String line = "\n" + o.label + "  " + o.have + "/" + o.need;
-            out.append(Component.literal(line).withStyle(o.filled ? ChatFormatting.GREEN : ChatFormatting.WHITE));
-            if (inFrame && o.share > 0) {
-                out.append(Component.literal("  " + o.share + " Valor").withStyle(ChatFormatting.AQUA));
-            }
-            if (viewer != null) {
-                if (Orders.turnInDone(o, viewer)) {
-                    out.append(Component.literal("  You: done").withStyle(ChatFormatting.GREEN));
-                } else if (!o.filled) {
-                    out.append(Component.literal("  You " + Orders.broughtBy(o, viewer) + "/" + o.perMember
-                            + (o.share > 0 ? " (" + o.share + " Valor)" : "")).withStyle(ChatFormatting.AQUA));
+            boolean mine = viewer != null && Orders.turnInDone(o, viewer);
+            allMine &= mine;
+            if (viewer == null) {
+                out.append(Component.literal("\n" + o.label + ": " + Orders.doneCount(o) + " done")
+                        .withStyle(ChatFormatting.WHITE));
+            } else if (mine) {
+                out.append(Component.literal("\n" + o.label + " done").withStyle(ChatFormatting.GREEN));
+            } else {
+                out.append(Component.literal("\n" + o.label + " " + Orders.broughtBy(o, viewer) + "/" + o.perMember)
+                        .withStyle(ChatFormatting.WHITE));
+                if (o.share > 0) {
+                    out.append(Component.literal(" (+" + o.share + " Valor)").withStyle(ChatFormatting.AQUA));
                 }
             }
-            if (Orders.OUTPOST_SUPPLY.equals(o.kind) && !o.filled) {
+            if (inFrame && viewer == null && o.share > 0) {
+                out.append(Component.literal("  " + o.share + " Valor").withStyle(ChatFormatting.AQUA));
+            }
+            if (Orders.OUTPOST_SUPPLY.equals(o.kind) && !mine) {
                 String hungry = hungriest(kingdom);
                 if (hungry != null) out.append(Component.literal("\n" + hungry).withStyle(ChatFormatting.YELLOW));
             }
@@ -319,7 +325,7 @@ final class KingdomOrders {
             String top = topHelpers(board, 3);
             if (!top.isEmpty()) out.append(Component.literal("\nTop: " + top).withStyle(ChatFormatting.YELLOW));
         }
-        out.append(Component.literal(board.done ? "\nAll filled. Back " + dayName() : "\nRight-click with goods")
+        out.append(Component.literal(allMine ? "\nAll done. Back " + dayName() : "\nRight-click with goods")
                 .withStyle(ChatFormatting.GRAY));
         return out;
     }
@@ -408,9 +414,7 @@ final class KingdomOrders {
             say(player, "This board does not want that.", ChatFormatting.RED);
             return;
         }
-        String who = player.getUUID().toString();
-        boolean doneBefore = turnInDone(kingdom, index, who);
-        Orders.Given g = orders.give(kingdom, index, who, held.getCount());
+        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), held.getCount());
         if (g.status() != Orders.Status.OK) {
             refused(player, g);
             return;
@@ -420,38 +424,38 @@ final class KingdomOrders {
         s.saveInventory(player);
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        player.sendSystemMessage(handInLine(label, g, turnInNote(doneBefore, turnInDone(kingdom, index, who))), true);
+        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index)), true);
     }
 
-    private boolean turnInDone(String kingdom, int index, String player) {
-        return orders.peek(kingdom).map(b -> Orders.turnInDone(b.orders.get(index), player)).orElse(false);
-    }
-
-    /** {@code Turn-in done.} the first time, {@code Your Valor is paid.} on goods brought after it, else null. */
-    static String turnInNote(boolean doneBefore, boolean doneNow) {
-        if (doneBefore) return "Your Valor is paid.";
-        return doneNow ? "Turn-in done." : null;
+    private long pointsOf(String kingdom, int index) {
+        return orders.peek(kingdom).map(b -> Orders.pointsOf(b.orders.get(index))).orElse(0L);
     }
 
     static Component handInLine(String label, Orders.Given g) {
-        return handInLine(label, g, null);
+        return handInLine(label, g, 0);
     }
 
-    /** {@code +16 Wheat. 32 to go. +10 Valor. Turn-in done.}, or the filled line. */
-    static Component handInLine(String label, Orders.Given g, String note) {
-        StringBuilder b = new StringBuilder("+" + g.taken() + " " + label + ".");
-        if (g.filled()) b.append(" Order filled!");
-        else b.append(" ").append(g.left()).append(" to go.");
-        if (g.valor() > 0) b.append(" +").append(g.valor()).append(" Valor").append(g.valorCapped() ? " (weekly cap)." : ".");
-        else if (g.valorCapped()) b.append(" Weekly Valor cap reached.");
-        if (note != null && !(g.valor() > 0 && note.startsWith("Your"))) b.append(" ").append(note);
-        return Component.literal(b.toString()).withStyle(g.filled() ? ChatFormatting.GOLD : ChatFormatting.GREEN);
+    /**
+     * {@code +8 Kelp. 8 to go.} on the way, {@code Kelp done! +10 Valor, +4 kingdom points.} on the hand-in that
+     * completes the player's turn-in.
+     */
+    static Component handInLine(String label, Orders.Given g, long points) {
+        if (!g.filled()) {
+            return Component.literal("+" + g.taken() + " " + label + ". " + g.left() + " to go.")
+                    .withStyle(ChatFormatting.GREEN);
+        }
+        StringBuilder b = new StringBuilder(label + " done!");
+        List<String> got = new ArrayList<>();
+        if (g.valor() > 0) got.add("+" + g.valor() + " Valor" + (g.valorCapped() ? " (weekly cap)" : ""));
+        if (points > 0) got.add("+" + points + " kingdom points");
+        if (!got.isEmpty()) b.append(" ").append(String.join(", ", got)).append(".");
+        if (g.valor() == 0 && g.valorCapped()) b.append(" Weekly Valor cap reached.");
+        return Component.literal(b.toString()).withStyle(ChatFormatting.GOLD);
     }
 
     private void refused(ServerPlayer player, Orders.Given g) {
         switch (g.status()) {
-            case FILLED -> say(player, "That order is filled. Try another.", ChatFormatting.GRAY);
-            case HALF_LIMIT -> say(player, "You brought half of this one. Leave the rest to your kingdom.", ChatFormatting.YELLOW);
+            case FILLED -> say(player, "You did this one this week. Try another.", ChatFormatting.GRAY);
             case OFF -> say(player, "The Order Board is closed for now.", ChatFormatting.RED);
             default -> say(player, "No order wants that right now.", ChatFormatting.GRAY);
         }
@@ -472,15 +476,11 @@ final class KingdomOrders {
         if (board(kingdom).isEmpty()) return;
         int index = orders.find(kingdom, o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
         if (index < 0) return;
-        String who = player.getUUID().toString();
-        boolean doneBefore = turnInDone(kingdom, index, who);
-        Orders.Given g = orders.give(kingdom, index, who, 1);
+        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), 1);
         if (g.status() != Orders.Status.OK) return;
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        // One block at a time: only the moment the turn-in is reached is worth a word.
-        boolean doneNow = turnInDone(kingdom, index, who);
-        player.sendSystemMessage(handInLine(label, g, !doneBefore && doneNow ? "Turn-in done." : null), true);
+        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index)), true);
     }
 
     private void broken(ServerPlayer player, Level level, BlockPos pos, String blockId) {
@@ -554,6 +554,7 @@ final class KingdomOrders {
                             .put("order", label));
         }
         if (g.filled()) effort(kingdom, g.index(), name);
+        // A board is never "done" for a whole kingdom any more (orders are per player), so this never fires.
         if (g.boardDone() && orders.settings().shoutOut() && server != null) {
             server.getPlayerList().broadcastSystemMessage(Component.literal(name(kingdom) + " filled its orders this week.")
                     .withStyle(ChatFormatting.GOLD), false);

@@ -17,14 +17,12 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * Weekly Kingdom Orders (owner, 2026-11-12, docs/2026-11-12-weekly-kingdom-orders.md): each kingdom's board asks
- * for goods and deeds once a week. Each member has their own turn-in on each order: bringing the order's
- * {@code perMember} pays them its share of Valor once (owner, 2026-11-13: 10 for easy things, 25 for hard), pro rata
- * below that. A player may keep bringing past their turn-in so the order gets finished (one player can complete it),
- * for no more Valor. Everything brought earns the kingdom points: each order is worth {@link PoolEntry#points} a
- * turn-in (4 for easy things, 8 for hard), so 16 wheat on a 16 wheat order is 4 points, and 10 members doing all six
- * orders come to 400. At the weekly reset each point is 1 Renown (owner, 2026-11-13: what the board shows is what
- * is paid). That replaced the Renown once paid the moment an order or a board filled.
+ * Weekly Kingdom Orders (owner, 2026-11-12, docs/2026-11-12-weekly-kingdom-orders.md; per player since 2026-11-13):
+ * each kingdom's board lists six orders a week. Every member does each order on their own: bringing the order's
+ * {@code perMember} (over as many visits as they like) is their turn-in, and completing it pays them the order's
+ * {@code share} of Valor (10 easy, 25 hard) and earns the kingdom the order's {@code points} (4 easy, 8 hard). After
+ * that the order is done for them this week. There is no kingdom-wide amount to fill. At the weekly reset each
+ * kingdom point is 1 Renown, so 10 members doing all six come to 400.
  *
  * <p>Pure rules and state. The game side decides which order a held item or a deed belongs to, pays the Valor
  * through the earn endpoint and the Renown through the treasury, and draws the board.
@@ -242,21 +240,29 @@ public final class Orders {
         return true;
     }
 
-    /** A board's points: everything brought toward each order, at that order's points a turn-in. */
+    /** A board's points: each completed turn-in earns its order's points. */
     public static long points(Board b) {
         long sum = 0;
         for (Order o : b.orders) sum += points(o);
         return sum;
     }
 
-    /** An order's points: what was brought toward it, its points for each {@code perMember}, in whole points. */
+    /** An order's points: its points for each member who completed their turn-in. */
     public static long points(Order o) {
-        if (o.perMember <= 0) return 0;
-        return Math.multiplyExact(o.have, pointsOf(o)) / o.perMember;
+        long done = 0;
+        for (long brought : o.by.values()) if (brought >= o.perMember) done++;
+        return Math.multiplyExact(done, pointsOf(o));
+    }
+
+    /** How many members have completed their turn-in on the order. */
+    public static int doneCount(Order o) {
+        int done = 0;
+        for (long brought : o.by.values()) if (brought >= o.perMember) done++;
+        return done;
     }
 
     /** An order's points a turn-in. Orders drawn before points existed (no value saved) take the slot's default. */
-    static long pointsOf(Order o) {
+    public static long pointsOf(Order o) {
         return o.points >= 0 ? o.points : defaultPoints(o.slot);
     }
 
@@ -420,21 +426,19 @@ public final class Orders {
         synchronized (lock) {
             Board b = state.boards.get(k);
             if (b == null || b.week != state.week) return -1;
-            int firstFilled = -1;
             for (int i = 0; i < b.orders.size(); i++) {
-                Order o = b.orders.get(i);
-                if (!matches.test(o)) continue;
-                if (!o.filled) return i;
-                if (firstFilled < 0) firstFilled = i;
+                if (matches.test(b.orders.get(i))) return i;
             }
-            return firstFilled;
+            return -1;
         }
     }
 
     /**
-     * A player brings up to {@code offered} toward order {@code index} on their kingdom's board. Takes only what the
-     * order still needs and what this player may still bring under the half rule; pays Valor by share, capped per
-     * week; pays the kingdom's Renown when the order, then the board, fills.
+     * A player brings up to {@code offered} toward their own turn-in on order {@code index}. Takes only what their
+     * turn-in still needs. Completing it pays the order's share of Valor (less any Valor this player was already paid
+     * on this order, so nothing is paid twice), capped per week, and from then on the order is done for them
+     * ({@link Status#FILLED}). The kingdom's points come from completed turn-ins, counted at the reset.
+     * {@code filled} in the answer is this player's turn-in completing now; {@code left} what their turn-in needs.
      */
     public Given give(String kingdom, int index, String player, long offered) {
         Settings cfg = settings;
@@ -448,46 +452,36 @@ public final class Orders {
             if (b == null || b.week != state.week) return Given.of(Status.NO_BOARD);
             if (index < 0 || index >= b.orders.size()) return Given.of(Status.NO_ORDER);
             Order o = b.orders.get(index);
-            if (o.filled) return new Given(Status.FILLED, index, 0, 0, false, 0, false, false, 0);
             long mine = o.by.getOrDefault(p, 0L);
-            long allowed = (long) Math.ceil(o.need * cfg.maxShareOfOrder());
-            long room = Math.min(o.left(), allowed - mine);
-            if (room <= 0) return new Given(Status.HALF_LIMIT, index, 0, 0, false, 0, false, false, o.left());
+            long room = o.perMember - mine;
+            if (room <= 0) return new Given(Status.FILLED, index, 0, 0, false, 0, false, false, 0);
             long take = Math.min(offered, room);
             mine += take;
             o.by.put(p, mine);
             o.have += take;
 
-            long earned = valorFor(mine, o);
-            long due = Math.max(0, earned - o.settled.getOrDefault(p, 0L));
-            o.settled.put(p, Math.max(earned, o.settled.getOrDefault(p, 0L)));
-            long week = state.valorThisWeek.getOrDefault(p, 0L);
-            long pay = Math.min(due, Math.max(0, cfg.valorWeeklyCap() - week));
-            state.valorThisWeek.put(p, week + pay);
-
-            // No Renown here: the kingdom's points pay it at the weekly reset.
-            long renown = 0;
-            boolean filledNow = false;
-            boolean doneNow = false;
-            if (o.have >= o.need) {
+            boolean doneNow = mine >= o.perMember;
+            long pay = 0;
+            long due = 0;
+            if (doneNow) {
+                long settled = o.settled.getOrDefault(p, 0L);
+                due = Math.max(0, o.share - settled);
+                o.settled.put(p, Math.max(o.share, settled));
+                long week = state.valorThisWeek.getOrDefault(p, 0L);
+                pay = Math.min(due, Math.max(0, cfg.valorWeeklyCap() - week));
+                state.valorThisWeek.put(p, week + pay);
+                // Some member of the kingdom has done this order: what the season point counts (once an order).
                 o.filled = true;
-                filledNow = true;
-                boolean all = true;
-                for (Order x : b.orders) all &= x.filled;
-                if (all && !b.done) {
-                    b.done = true;
-                    doneNow = true;
-                }
             }
-            out = new Given(Status.OK, index, take, pay, pay < due, renown, filledNow, doneNow, o.left());
+            out = new Given(Status.OK, index, take, pay, pay < due, 0, doneNow, false, o.perMember - mine);
         }
         onChange.run();
         return out;
     }
 
     /**
-     * A placed block taken back down: the build order loses it again, so breaking and placing the same block
-     * counts once. Valor already settled is not taken back, and is not paid twice when the block goes back up.
+     * A placed block taken back down: the player's turn-in loses it again, so breaking and placing the same block
+     * counts once. A completed turn-in stays completed: its Valor and points are already counted.
      */
     public boolean takeBack(String kingdom, int index, String player, long count) {
         if (count <= 0) return false;
@@ -498,22 +492,13 @@ public final class Orders {
             if (b == null || b.week != state.week || index < 0 || index >= b.orders.size()) return false;
             Order o = b.orders.get(index);
             long mine = o.by.getOrDefault(p, 0L);
-            if (o.filled || mine <= 0) return false;
+            if (mine >= o.perMember || mine <= 0) return false;
             long back = Math.min(count, mine);
             o.by.put(p, mine - back);
             o.have = Math.max(0, o.have - back);
         }
         onChange.run();
         return true;
-    }
-
-    /**
-     * Valor for bringing {@code brought} toward an order: the player's own turn-in is {@code perMember} and pays one
-     * share, pro rata below it. Bringing more finishes the order but pays no more.
-     */
-    static long valorFor(long brought, Order o) {
-        if (o.perMember <= 0) return 0;
-        return Math.multiplyExact(Math.min(brought, (long) o.perMember), o.share) / o.perMember;
     }
 
     /** True when this player has brought their own turn-in on the order. */
@@ -672,15 +657,15 @@ public final class Orders {
         p.add(item("bookshelves", "craft", "minecraft:bookshelf", 4, 25, "Bookshelves"));
         p.add(item("lanterns", "craft", "minecraft:lantern", 4, 25, "Lanterns"));
         p.add(item("arrows", "craft", "minecraft:arrow", 16, 25, "Arrows"));
-        p.add(place("build_stone_bricks", "minecraft:stone_bricks", 64, "Place stone bricks"));
-        p.add(place("build_oak_planks", "minecraft:oak_planks", 64, "Place oak planks"));
-        p.add(place("build_cobblestone", "minecraft:cobblestone", 64, "Place cobblestone"));
+        // Building blocks are handed in like any goods (owner, 2026-11-13: "'placing' is a dumb task").
+        p.add(item("build_stone_bricks", "build", "minecraft:stone_bricks", 64, 25, "Stone bricks"));
+        p.add(item("build_oak_planks", "build", "minecraft:oak_planks", 64, 25, "Oak planks"));
+        p.add(item("build_cobblestone", "build", "minecraft:cobblestone", 64, 25, "Cobblestone"));
         // Any wild clear counts (owner, 2026-11-12). "minLevel" on this entry in orders.json raises the bar.
         p.add(new PoolEntry("dungeon_clears", "deed", DUNGEON, null, null, 1, 25, 0,
                 "Clear wild dungeons", 1));
         p.add(new PoolEntry("supply_crates", "deed", OUTPOST_SUPPLY, null, null, 1, 25, 0,
                 "Deliver Supply Crates", 1));
-        p.add(place("deed_stone_bricks", "minecraft:stone_bricks", 64, "Place stone bricks", "deed"));
         return p;
     }
 
@@ -688,13 +673,6 @@ public final class Orders {
         return new PoolEntry(key, slot, ITEM, id, null, perMember, share, 0, label, 1);
     }
 
-    private static PoolEntry place(String key, String id, int perMember, String label) {
-        return place(key, id, perMember, label, "build");
-    }
-
-    private static PoolEntry place(String key, String id, int perMember, String label, String slot) {
-        return new PoolEntry(key, slot, PLACE, id, null, perMember, 25, 0, label, 1);
-    }
 
     static String norm(String kingdom) {
         return kingdom == null ? "" : kingdom.toLowerCase(Locale.ROOT);

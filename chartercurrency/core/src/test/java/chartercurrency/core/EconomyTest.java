@@ -2040,47 +2040,47 @@ public final class EconomyTest {
         check("the same board is drawn again for the same kingdom and week",
                 o.board("org:az", now, k -> false).orElseThrow() == board);
 
-        Orders.Given g = o.give("org:az", 0, a, 64);
-        check("takes at most half the order from one player", g.status() == Orders.Status.OK && g.taken() == 24);
-        check("a turn-in is 16 wheat for one share: 24 wheat pays 20 Valor, not 30", g.valor() == 20);
-        check("a second try from the same player hits the half rule",
-                o.give("org:az", 0, a, 1).status() == Orders.Status.HALF_LIMIT);
-        Orders.Given last = o.give("org:az", 0, b, 30);
-        check("the second player fills it and is charged only what was left",
-                last.taken() == 24 && last.filled() && last.renown() == 0 && last.valor() == 20);
-        check("a filled order takes nothing more", o.give("org:az", 0, b, 5).status() == Orders.Status.FILLED);
-        check("the season point for a filled order is sent once, never again",
+        String c = "00000000-0000-0000-0000-00000000000c";
+        Orders.Given g = o.give("org:az", 0, a, 10);
+        check("part of a turn-in counts and pays nothing yet", g.status() == Orders.Status.OK && g.taken() == 10
+                && g.valor() == 0 && !g.filled() && g.left() == 6);
+        Orders.Given g2 = o.give("org:az", 0, a, 64);
+        check("the rest of the turn-in is all it takes, and completing it pays the share",
+                g2.taken() == 6 && g2.filled() && g2.valor() == 20 && g2.renown() == 0 && g2.left() == 0);
+        check("once a player's turn-in is done the order takes nothing more from them",
+                o.give("org:az", 0, a, 5).status() == Orders.Status.FILLED);
+        Orders.Given gb = o.give("org:az", 0, b, 16);
+        check("another member has their own turn-in on the same order", gb.filled() && gb.valor() == 20);
+        check("there is no kingdom-wide amount: a third member can still do it",
+                o.give("org:az", 0, c, 16).filled());
+        check("the season point is sent once for an order any member has done",
                 o.markEffort("org:az", 0) && !o.markEffort("org:az", 0) && o.filledCount("org:az") == 1);
-        check("an open order sends no season point", !o.markEffort("org:az", 1));
+        check("an order no member has done sends no season point", !o.markEffort("org:az", 1));
         check("a board opened on Saturday 14 November belongs to the week that resets Monday 16 November",
                 Orders.weekOf(java.time.Instant.parse("2026-11-14T20:00:00Z"), java.time.ZoneOffset.UTC,
                         java.time.DayOfWeek.MONDAY) + 7 == java.time.LocalDate.parse("2026-11-16").toEpochDay());
 
-        Orders.Order deed = board.orders.get(1);
         o.give("org:az", 1, a, 10);
-        check("taking a placed block back lowers the order", o.takeBack("org:az", 1, a, 4)
-                && o.peek("org:az").orElseThrow().orders.get(1).have == 6);
-        long before = o.valorThisWeek(a);
-        o.give("org:az", 1, a, 4);
-        check("placing it again pays no Valor twice", o.valorThisWeek(a) == before);
-        o.give("org:az", 1, a, deed.need);
-        Orders.Given rest = o.give("org:az", 1, b, deed.need);
-        check("the last order fills the board and pays no Renown on the spot", rest.boardDone() && rest.renown() == 0);
-        check("everything brought is kingdom points: 48 wheat at 4 a 16 is 12, 192 bricks at 8 a 64 is 24",
-                o.pointsThisWeek("org:az") == 36);
+        check("taking a placed block back lowers the player's own count", o.takeBack("org:az", 1, a, 4)
+                && Orders.broughtBy(o.peek("org:az").orElseThrow().orders.get(1), a) == 6);
+        Orders.Given bricks = o.give("org:az", 1, a, 58);
+        check("64 bricks complete the turn-in and pay 25 Valor", bricks.filled() && bricks.valor() == 25);
+        check("a completed turn-in is never taken back", !o.takeBack("org:az", 1, a, 1));
+        check("kingdom points are the completed turn-ins: 3 wheat at 4 and 1 bricks at 8 is 20",
+                o.pointsThisWeek("org:az") == 20);
         check("no Renown is owed before the reset", o.renownDue().isEmpty());
         long thisWeek = o.week();
         o.roll(thisWeek + 7);
         check("the reset turns the week's points into Renown owed, 1 a point",
-                o.renownDue().getOrDefault("org:az", 0L) == 36 && o.pointsThisWeek("org:az") == 0);
+                o.renownDue().getOrDefault("org:az", 0L) == 20 && o.pointsThisWeek("org:az") == 0);
         o.paid("org:az");
         check("paid Renown is owed no more", o.renownDue().isEmpty());
         o.roll(thisWeek + 14);
         check("a week with no board owes nothing", o.renownDue().isEmpty());
+
         Orders ten = new Orders(null, new Orders.Settings(true, 7, 0, 3, 12, 0, 0, 150, 1.0, 14, true, true,
                 Orders.Settings.defaults().slots()), Orders.defaultPool(), () -> { });
         ten.roll(1);
-        for (int m = 0; m < 10; m++) ten.see(String.format("00000000-0000-0000-0000-0000000001%02d", m), "org:ten", now, null);
         Orders.Board tenBoard = ten.board("org:ten", now, k -> false).orElseThrow();
         for (int i = 0; i < tenBoard.orders.size(); i++) {
             Orders.Order x = ten.peek("org:ten").orElseThrow().orders.get(i);
@@ -2093,12 +2093,47 @@ public final class EconomyTest {
         ten.roll(8);
         check("and 400 points pay 400 Renown: what the board shows is what is paid",
                 ten.renownDue().getOrDefault("org:ten", 0L) == 400);
-        Orders.Order old = new Orders.Order();
-        old.slot = "ore";
-        old.perMember = 8;
-        old.have = 16;
-        check("an order saved before points existed takes its slot's points: 16 of 8 on ore is 16",
-                Orders.points(old) == 16);
+
+        // A week saved by the old build (kingdom-wide orders): what each player brought carries over as their own.
+        Orders.State saved = new Orders.State();
+        saved.week = 50;
+        Orders.Board oldBoard = new Orders.Board();
+        oldBoard.kingdom = "org:old";
+        oldBoard.week = 50;
+        Orders.Order heal = new Orders.Order();
+        heal.key = "healing";
+        heal.slot = "craft";
+        heal.kind = Orders.ITEM;
+        heal.target = "minecraft:potion";
+        heal.perMember = 2;
+        heal.share = 25;
+        heal.need = 6;
+        heal.have = 5;
+        heal.by.put(a, 5L);
+        heal.settled.put(a, 62L);
+        Orders.Order carrots = new Orders.Order();
+        carrots.key = "carrots";
+        carrots.slot = "crop";
+        carrots.kind = Orders.ITEM;
+        carrots.target = "minecraft:carrot";
+        carrots.perMember = 16;
+        carrots.share = 20;
+        carrots.need = 48;
+        carrots.have = 4;
+        carrots.by.put(b, 4L);
+        carrots.settled.put(b, 5L);
+        oldBoard.orders.add(heal);
+        oldBoard.orders.add(carrots);
+        saved.boards.put("org:old", oldBoard);
+        Orders carried = new Orders(saved, on, pool, () -> { });
+        check("an old week's progress counts per player: 5 of 2 potions is done, 4 of 16 carrots is not",
+                carried.pointsThisWeek("org:old") == 8);
+        Orders.Given rest = carried.give("org:old", 1, b, 12);
+        check("finishing an old partial turn-in pays the share less what was paid before: 20 less 5 is 15",
+                rest.filled() && rest.taken() == 12 && rest.valor() == 15);
+        check("a player already done on an old order cannot bring more",
+                carried.give("org:old", 0, a, 1).status() == Orders.Status.FILLED);
+        check("and the old week then counts both turn-ins: 8 plus 4", carried.pointsThisWeek("org:old") == 12);
 
         Orders outpost = new Orders(null, on, pool, () -> { });
         outpost.roll(5);
@@ -2119,8 +2154,8 @@ public final class EconomyTest {
         capped.roll(1);
         capped.board("org:k", now, k -> false).orElseThrow();
         Orders.Given first = capped.give("org:k", 0, a, 12);
-        check("one player can fill a whole order, and is paid one turn-in for it",
-                first.filled() && first.taken() == 12 && first.valor() == 100);
+        check("a turn-in takes only its own amount, and pays its share", first.filled() && first.taken() == 1
+                && first.valor() == 100);
         Orders.Given big = capped.give("org:k", 1, a, 1);
         check("Valor stops at 150 a week, and says it was capped", big.valor() == 50 && big.valorCapped());
         capped.roll(2);
@@ -2140,10 +2175,15 @@ public final class EconomyTest {
         for (Orders.PoolEntry e : Orders.defaultPool()) poolClean &= Orders.refusal(e) == null;
         check("the shipped pool passes its own rules", poolClean);
         boolean light = true;
+        boolean placing = false;
         for (Orders.PoolEntry e : Orders.defaultPool()) {
-            if (Orders.ITEM.equals(e.kind())) light &= e.perMember() >= 2 && e.perMember() <= 16;
+            if (Orders.ITEM.equals(e.kind())) {
+                light &= "build".equals(e.slot()) ? e.perMember() == 64 : e.perMember() >= 2 && e.perMember() <= 16;
+            }
+            placing |= Orders.PLACE.equals(e.kind());
         }
-        check("item asks stay light: 16 a member at most", light);
+        check("item asks stay light: 16 a member at most, a stack of building blocks", light);
+        check("the shipped pool asks for no placing (owner, 2026-11-13)", !placing);
         Orders full = new Orders(null, new Orders.Settings(true, 7, 0, 3, 12, 50, 100, 150, 0.5, 14, true, true,
                 Orders.Settings.defaults().slots()), Orders.defaultPool(), () -> { });
         full.roll(9);

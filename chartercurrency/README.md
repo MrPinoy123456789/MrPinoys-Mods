@@ -355,34 +355,28 @@ one off a player: `lp user <name> meta removesuffix 10`.
 Owner approved 2026-11-12 (design: `docs/2026-11-12-weekly-kingdom-orders.md` on `feature/kingdom-orders-design`).
 **Off** until `orders.json` says `"enabled": true` and `/chartercurrency orders reload` is run.
 
-Each kingdom has six orders a week, one a slot: crop, food, ore, craft, build, deed. **Boards are universal**
-(owner, 2026-11-13): any Order Board (`boardBlocks` in `orders.json`, default `kingdoms:order_board`) serves the
-kingdom of the player who clicks it, with no binding. Right-click with goods to hand in, or with an empty hand to
-see the orders in chat. The sign over a board is the same for everyone: "Kingdom Orders", "Right-click for your
-orders", and in a frame the time to the reset. On a board that faces a way (Foundry's keeps its placement
-facing) the sign sits just off the front face, low and fixed to it: `signOut` (0.05 blocks off the face),
-`signHeight` (0.2 above the foot) and `signScale` (1.0, Java only) in `orders.json`. A block with no facing keeps
-the sign above it. A player with no kingdom is told "Orders are for kingdoms. Join
-one to help." Deeds count on their own: blocks placed on the player's own kingdom's land,
-wild dungeon clears (the `dungeon` earn source, any level; a pool entry's `minLevel` raises the bar), and Supply
-Crates Charter reports.
+Each kingdom has six orders a week, one a slot: crop, food, ore, craft, build, deed. **Orders are per player**
+(owner, 2026-11-13): every member does each order on their own, once a week. Bringing the order's `perMember`
+(over as many visits as they like) is their turn-in. Completing it pays them the order's `share` of Valor (10 for
+crops and food, 25 for the rest) through the `orders` earn source, and earns the kingdom the order's `points` (4
+and 8). After that the order is done for them. There is no kingdom-wide amount to fill.
 
-- **Sizing.** An order asks `perMember` times the kingdom's active members, held between 3 and 12. Active means
-  online in the last 7 days and in the kingdom 3 days or more (Charter's join date when its jar offers
-  `memberSince`, else the first time Currency saw them there).
-- **Pay.** Each member has their own turn-in on each order: bringing `perMember` pays them the order's `share`
-  of Valor once (owner, 2026-11-13: 10 for crops and food, 25 for the rest), pro rata below it, through the
-  `orders` earn source. Goods brought past the turn-in still count toward the order, for no more Valor. The chat
-  view (an empty-hand click, `/orders`) shows each player's own turn-in: `You 4/16 (10 Valor)` or `You: done`.
-  At most 150 Valor a week from orders.
-- **Kingdom points.** Everything brought toward an order (past a turn-in too) earns the kingdom points: each
-  order is worth `points` a turn-in (pool entries, 4 for crops and food and 8 for the rest when left out), so 16
-  wheat on a 16 wheat order is 4 points and 10 members doing all six orders make 400. The chat view shows
-  `Kingdom points: N`. At the weekly reset each point is 1 earned Renown (counts on `/renown top`), with a
-  shout-out when `shoutOut` is on (owner, 2026-11-13). Nothing is paid the moment an order fills;
-  `renownPerOrder` and `renownBoardBonus` are still read from old files and ignored. Renown owed is kept in
-  `orders_state.json` until paid, so a restart across the reset still pays it. No coin.
-- **Rules.** One player can complete an order (`maxShareOfOrder` 1.0; below 1 brings back a limit). No gold or golden item is ever asked for: the loader
+**Boards are universal**: any Order Board (`boardBlocks` in `orders.json`, default `kingdoms:order_board`) serves
+the kingdom of the player who clicks it, with no binding. Right-click with goods to hand in, or with an empty
+hand to see your orders in chat: `Kelp 0/16 (+10 Valor)`, then `Kelp done`, and `Kingdom points: N. Renown
+Monday`. The sign over a board is the same for everyone. A player with no kingdom is told "Orders are for
+kingdoms. Join one to help."
+
+Deeds count on their own: wild dungeon clears (the `dungeon` earn source, any level; a pool entry's `minLevel`
+raises the bar), Supply Crates Charter reports, and blocks placed on the player's own kingdom's land when a pool
+entry asks for placing (none in the shipped pool).
+
+- **Kingdom points.** Each completed turn-in earns its order's points (`points` in a pool entry; 4 for crops and
+  food and 8 for the rest when left out). 10 members doing all six make 400. At the weekly reset each point is 1
+  earned Renown (counts on `/renown top`), with a shout-out when `shoutOut` is on. Renown owed is kept in
+  `orders_state.json` until paid, so a restart across the reset still pays it. At most 150 Valor a week from
+  orders. No coin.
+- **Rules.** No gold or golden item is ever asked for: the loader
   leaves such a pool entry out. A player with no kingdom is told to join one. Items carrying custom data (Foundry
   items, coin) are refused.
 - **The week** starts Monday 00:00 UTC (`resetDay`, `resetZone`). Boards are drawn the first time anyone looks,

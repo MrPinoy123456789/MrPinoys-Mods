@@ -188,7 +188,8 @@ final class OrdersCommands {
             ctx.getSource().sendSuccess(() -> Messages.body("Nothing counted: " + g.status().name().toLowerCase(java.util.Locale.ROOT) + "."), false);
             return 0;
         }
-        if (online != null) online.sendSystemMessage(KingdomOrders.handInLine("Supply Crates", g), true);
+        if (online != null) online.sendSystemMessage(KingdomOrders.handInLine("Supply Crates", g,
+                s.orders.orders.peek(org.get()).map(b -> Orders.pointsOf(b.orders.get(g.index()))).orElse(0L)), true);
         ctx.getSource().sendSuccess(() -> Messages.good("Counted " + g.taken() + " toward " + kind + "; " + g.left()
                 + " to go, +" + g.valor() + " Valor to " + name + "."), false);
         return 1;

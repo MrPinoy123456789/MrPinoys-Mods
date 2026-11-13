@@ -134,29 +134,29 @@ public final class OrdersGameTest {
             long renown = s.treasury.renownLifetime(kingdom);
             amy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 64));
             helper.assertTrue(click(helper, amy, at) == InteractionResult.CONSUME, "The board did not take the click");
-            helper.assertTrue(amy.getMainHandItem().getCount() == 40,
-                    "Half of a 48 wheat order is 24; the hand holds " + amy.getMainHandItem().getCount());
+            helper.assertTrue(amy.getMainHandItem().getCount() == 48,
+                    "A 16 wheat turn-in took more than 16; the hand holds " + amy.getMainHandItem().getCount());
             helper.assertTrue(s.economy.getBalance(amy.getUUID(), s.valor()) == valor + 20,
-                    "24 wheat on a 16 wheat turn-in at 20 Valor did not pay just the one turn-in");
+                    "A completed turn-in did not pay its 20 Valor");
             helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow(), false,
-                    amy.getUUID().toString()).getString().contains("You: done"), "The chat view does not say the turn-in is done");
-            helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow(), false,
-                    bob.getUUID().toString()).getString().contains("You 0/16 (20 Valor)"), "The chat view does not show Bob's turn-in");
+                    amy.getUUID().toString()).getString().contains("Wheat done"), "The chat view does not say Amy is done");
+            String bobs = s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow(), false,
+                    bob.getUUID().toString()).getString();
+            helper.assertTrue(bobs.contains("Wheat 0/16 (+20 Valor)") && !bobs.contains("/48"),
+                    "The chat view does not show only Bob's own turn-in: " + bobs);
             click(helper, amy, at);
-            helper.assertTrue(amy.getMainHandItem().getCount() == 40, "The half rule let the same player bring more");
+            helper.assertTrue(amy.getMainHandItem().getCount() == 48, "A done turn-in took more wheat");
 
+            bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 10));
+            click(helper, bob, at);
+            helper.assertTrue(bob.getMainHandItem().getCount() == 0, "Part of a turn-in was not taken");
             bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 64));
             click(helper, bob, at);
-            helper.assertTrue(bob.getMainHandItem().getCount() == 40, "The second player was not charged only the rest");
+            helper.assertTrue(bob.getMainHandItem().getCount() == 58, "The rest of Bob's turn-in was not 6");
             helper.assertTrue(s.treasury.renownLifetime(kingdom) == renown,
-                    "A filled board paid Renown on the spot; it is paid from points at the reset");
+                    "A turn-in paid Renown on the spot; it is paid from points at the reset");
             helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
-                    .contains("Kingdom points: 12"), "The chat view does not show 48 wheat as 12 points (4 a 16)");
-            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().done, "The board is not done");
-
-            bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 8));
-            click(helper, bob, at);
-            helper.assertTrue(bob.getMainHandItem().getCount() == 8, "A filled order took more wheat");
+                    .contains("Kingdom points: 8"), "Two completed wheat turn-ins are not 8 points (4 each)");
         } finally {
             s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
             reset(s);
@@ -213,10 +213,8 @@ public final class OrdersGameTest {
                     "A kingdom holding an outpost did not draw a 3 crate order: " + crates.kind + " " + crates.need);
             helper.assertTrue(s.economy.getBalance(carrier.getUUID(), s.valor()) == valor + 25,
                     "One crate, one share, did not pay 25 Valor");
-            helper.assertTrue(console(helper, line + "5 " + carrier.getUUID()) == 1, "A second delivery was refused");
-            helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().orders.get(0).have == 2,
-                    "The half rule did not stop one carrier at 2 of 3");
-            helper.assertTrue(console(helper, line + "1 " + carrier.getUUID()) == 0, "Past the half rule still counted");
+            helper.assertTrue(console(helper, line + "5 " + carrier.getUUID()) == 0,
+                    "A carrier whose crate turn-in is done still counted");
             helper.assertTrue(console(helper, "chartercurrency orders progress \"Crate Hold\" dungeon 1 "
                     + carrier.getUUID()) == 0, "A kind with no order counted");
             helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
@@ -276,9 +274,9 @@ public final class OrdersGameTest {
             amy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 2));
             bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 2));
             click(helper, amy, at);
-            helper.assertTrue(s.orders.effortRuns == runs, "An open order sent a season point");
+            helper.assertTrue(s.orders.effortRuns == runs + 1, "The first member's turn-in sent no season point");
             click(helper, bob, at);
-            helper.assertTrue(s.orders.effortRuns == runs + 1, "The filled order sent no season point");
+            helper.assertTrue(s.orders.effortRuns == runs + 1, "A second member's turn-in sent the point again");
             helper.assertTrue("say effort Effort Hold wheat".equals(s.orders.lastEffortLine),
                     "The line was not filled in: " + s.orders.lastEffortLine);
             click(helper, bob, at);
@@ -397,8 +395,10 @@ public final class OrdersGameTest {
 
             bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 8));
             helper.assertTrue(click(helper, bob, bound) == InteractionResult.CONSUME, "The old North board refused South");
-            helper.assertTrue(s.orders.orders.peek(south).orElseThrow().orders.get(0).have == 24,
-                    "The old North board did not serve South");
+            helper.assertTrue(bob.getMainHandItem().getCount() == 8
+                    && s.orders.orders.peek(south).orElseThrow().orders.get(0).have == 16
+                    && s.orders.orders.peek(north).orElseThrow().orders.get(0).have == 16,
+                    "The old North board did not answer as South's (Bob's turn-in is done there)");
 
             guest.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 16));
             click(helper, guest, plain);
