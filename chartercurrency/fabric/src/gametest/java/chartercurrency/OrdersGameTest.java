@@ -148,8 +148,10 @@ public final class OrdersGameTest {
             bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 64));
             click(helper, bob, at);
             helper.assertTrue(bob.getMainHandItem().getCount() == 40, "The second player was not charged only the rest");
-            helper.assertTrue(s.treasury.renownLifetime(kingdom) == renown + 150,
-                    "The filled board did not pay 50 Renown and the 100 bonus");
+            helper.assertTrue(s.treasury.renownLifetime(kingdom) == renown,
+                    "A filled board paid Renown on the spot; it is paid from points at the reset");
+            helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
+                    .contains("Kingdom points: 60"), "The chat view does not show the kingdom's 60 points");
             helper.assertTrue(s.orders.orders.peek(kingdom).orElseThrow().done, "The board is not done");
 
             bob.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 8));

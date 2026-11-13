@@ -2047,7 +2047,7 @@ public final class EconomyTest {
                 o.give("org:az", 0, a, 1).status() == Orders.Status.HALF_LIMIT);
         Orders.Given last = o.give("org:az", 0, b, 30);
         check("the second player fills it and is charged only what was left",
-                last.taken() == 24 && last.filled() && last.renown() == 50 && last.valor() == 20);
+                last.taken() == 24 && last.filled() && last.renown() == 0 && last.valor() == 20);
         check("a filled order takes nothing more", o.give("org:az", 0, b, 5).status() == Orders.Status.FILLED);
         check("the season point for a filled order is sent once, never again",
                 o.markEffort("org:az", 0) && !o.markEffort("org:az", 0) && o.filledCount("org:az") == 1);
@@ -2065,8 +2065,25 @@ public final class EconomyTest {
         check("placing it again pays no Valor twice", o.valorThisWeek(a) == before);
         o.give("org:az", 1, a, deed.need);
         Orders.Given rest = o.give("org:az", 1, b, deed.need);
-        check("the last order fills the board: 50 plus the 100 bonus",
-                rest.boardDone() && rest.renown() == 150);
+        check("the last order fills the board and pays no Renown on the spot", rest.boardDone() && rest.renown() == 0);
+        check("everything brought is kingdom points: 48 wheat at 20 a 16 is 60, 192 bricks at 25 a 64 is 75",
+                o.pointsThisWeek("org:az") == 135);
+        check("no Renown is owed before the reset", o.renownDue().isEmpty());
+        long thisWeek = o.week();
+        o.roll(thisWeek + 7);
+        check("the reset turns the week's points into Renown owed, 1 a point",
+                o.renownDue().getOrDefault("org:az", 0L) == 135 && o.pointsThisWeek("org:az") == 0);
+        o.paid("org:az");
+        check("paid Renown is owed no more", o.renownDue().isEmpty());
+        o.roll(thisWeek + 14);
+        check("a week with no board owes nothing", o.renownDue().isEmpty());
+        Orders half = new Orders(null, new Orders.Settings(true, 7, 3, 3, 12, 0, 0, 150, 1.0, 14, true, true,
+                List.of("crop"), 0.5), pool, () -> { });
+        half.roll(1);
+        half.board("org:h", now, k -> false).orElseThrow();
+        half.give("org:h", 0, a, 16);
+        half.roll(8);
+        check("renownPerPoint scales it: 20 points at 0.5 is 10 Renown", half.renownDue().getOrDefault("org:h", 0L) == 10);
 
         Orders outpost = new Orders(null, on, pool, () -> { });
         outpost.roll(5);

@@ -139,10 +139,38 @@ final class KingdomOrders {
         if (t % DISPLAY_TICKS == 0) refreshDisplays(server);
     }
 
-    /** Starts a new week when the reset time has passed. */
+    /** Starts a new week when the reset time has passed, and pays last week's points as Renown. */
     boolean roll() {
         OrdersConfigFile.Timing tm = timing;
-        return orders.roll(Orders.weekOf(Instant.now(), tm.resetZone(), tm.resetDay()));
+        boolean rolled = orders.roll(Orders.weekOf(Instant.now(), tm.resetZone(), tm.resetDay()));
+        payRenownDue();
+        return rolled;
+    }
+
+    /**
+     * Pays each kingdom the Renown its points earned last week, as earned Renown (counts on {@code /renown top}),
+     * then marks it paid. Owed Renown is kept in the orders state, so a restart in between still pays it.
+     */
+    void payRenownDue() {
+        Map<String, Long> due = orders.renownDue();
+        if (due.isEmpty()) return;
+        for (Map.Entry<String, Long> e : due.entrySet()) {
+            String kingdom = e.getKey();
+            long renown = e.getValue();
+            if (!s.treasury.creditRenown(kingdom, renown, "earned", "Kingdom Orders", EARN_SOURCE + " week")) {
+                CharterCurrencyMod.LOG.warn("Kingdom Orders could not pay {} Renown to {}; kept for the next try",
+                        renown, kingdom);
+                continue;
+            }
+            orders.paid(kingdom);
+            s.log.tx(KingdomNames.traced(s.kingdoms.source(), kingdom) + " earned " + renown
+                            + " Renown from last week's orders",
+                    Analytics.Event.of(Analytics.ORDERS_WEEK_RENOWN).kingdom(kingdom).currency("renown").amount(renown));
+            if (orders.settings().shoutOut() && server != null) {
+                server.getPlayerList().broadcastSystemMessage(Component.literal(name(kingdom) + " earned " + renown
+                        + " Renown from last week's orders.").withStyle(ChatFormatting.GOLD), false);
+            }
+        }
     }
 
     void seen(ServerPlayer player) {
@@ -259,6 +287,8 @@ final class KingdomOrders {
             out.append(Component.literal("\nNo orders this week").withStyle(ChatFormatting.GRAY));
             return out;
         }
+        out.append(Component.literal("\nKingdom points: " + Orders.points(board) + ". Renown " + dayName())
+                .withStyle(ChatFormatting.YELLOW));
         OrdersConfigFile.Timing tm = timing;
         if (tm.effortOn()) {
             int filled = 0;

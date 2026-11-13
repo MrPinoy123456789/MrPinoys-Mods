@@ -21,7 +21,9 @@ import java.util.function.Predicate;
  * for goods and deeds once a week. Each member has their own turn-in on each order: bringing the order's
  * {@code perMember} pays them its share of Valor once (owner, 2026-11-13: 10 for easy things, 25 for hard), pro rata
  * below that. A player may keep bringing past their turn-in so the order gets finished (one player can complete it),
- * for no more Valor. A filled order pays the kingdom a flat Renown, and the whole board a bonus.
+ * for no more Valor. Everything brought earns the kingdom points at the order's rate (16 wheat on a 10 order is
+ * 10 points); at the weekly reset the week's points turn into Renown, {@link Settings#renownPerPoint} a point
+ * (owner, 2026-11-13). That replaced the Renown once paid the moment an order or a board filled.
  *
  * <p>Pure rules and state. The game side decides which order a held item or a deed belongs to, pays the Valor
  * through the earn endpoint and the Renown through the treasury, and draws the board.
@@ -52,10 +54,23 @@ public final class Orders {
     }
 
     /** {@code orders.json} settings. */
+    /**
+     * {@code renownPerOrder} and {@code renownBoardBonus} are kept so old orders.json files read, and are no longer
+     * paid: Renown comes from the week's points at the reset ({@code renownPerPoint}).
+     */
     public record Settings(boolean enabled, int activeDays, int minDaysInKingdom, int minActive, int maxActive,
                            long renownPerOrder, long renownBoardBonus, long valorWeeklyCap, double maxShareOfOrder,
-                           int crateMax, boolean shoutOut, boolean dungeonDeeds, List<String> slots) {
+                           int crateMax, boolean shoutOut, boolean dungeonDeeds, List<String> slots,
+                           double renownPerPoint) {
+        public Settings(boolean enabled, int activeDays, int minDaysInKingdom, int minActive, int maxActive,
+                        long renownPerOrder, long renownBoardBonus, long valorWeeklyCap, double maxShareOfOrder,
+                        int crateMax, boolean shoutOut, boolean dungeonDeeds, List<String> slots) {
+            this(enabled, activeDays, minDaysInKingdom, minActive, maxActive, renownPerOrder, renownBoardBonus,
+                    valorWeeklyCap, maxShareOfOrder, crateMax, shoutOut, dungeonDeeds, slots, 1.0);
+        }
+
         public Settings {
+            renownPerPoint = Double.isNaN(renownPerPoint) ? 1.0 : Math.max(0, renownPerPoint);
             activeDays = Math.max(1, activeDays);
             minDaysInKingdom = Math.max(0, minDaysInKingdom);
             minActive = Math.max(1, minActive);
@@ -85,6 +100,11 @@ public final class Orders {
         public Map<String, Seen> seen = new LinkedHashMap<>();
         /** Per player UUID: Valor paid by orders this week. */
         public Map<String, Long> valorThisWeek = new LinkedHashMap<>();
+        /**
+         * Per kingdom: Renown earned by last week's points, set at the reset and cleared once the game side has
+         * paid it, so a restart between the two still pays it.
+         */
+        public Map<String, Long> renownDue = new LinkedHashMap<>();
 
         public State() {}
     }
@@ -198,12 +218,55 @@ public final class Orders {
     public boolean roll(long week) {
         synchronized (lock) {
             if (state.week == week) return false;
+            // The week's points become Renown owed before its boards are thrown away.
+            if (state.renownDue == null) state.renownDue = new LinkedHashMap<>();
+            for (Board b : state.boards.values()) {
+                if (b.week != state.week) continue;
+                long renown = Math.round(points(b) * settings.renownPerPoint());
+                if (renown > 0) state.renownDue.merge(b.kingdom, renown, Long::sum);
+            }
             state.week = week;
             state.boards.clear();
             state.valorThisWeek.clear();
         }
         onChange.run();
         return true;
+    }
+
+    /** A board's points: everything brought toward each order, at that order's rate (share per perMember). */
+    public static long points(Board b) {
+        long sum = 0;
+        for (Order o : b.orders) sum += points(o);
+        return sum;
+    }
+
+    /** An order's points: what was brought toward it, {@code share} for each {@code perMember}. */
+    public static long points(Order o) {
+        if (o.perMember <= 0) return 0;
+        return Math.multiplyExact(o.have, o.share) / o.perMember;
+    }
+
+    /** A kingdom's points this week so far, 0 with no board. */
+    public long pointsThisWeek(String kingdom) {
+        synchronized (lock) {
+            Board b = state.boards.get(norm(kingdom));
+            return b == null || b.week != state.week ? 0 : points(b);
+        }
+    }
+
+    /** Renown owed from past weeks, per kingdom, without clearing it. */
+    public Map<String, Long> renownDue() {
+        synchronized (lock) {
+            return state.renownDue == null ? Map.of() : new LinkedHashMap<>(state.renownDue);
+        }
+    }
+
+    /** Marks a kingdom's owed Renown as paid. */
+    public void paid(String kingdom) {
+        synchronized (lock) {
+            if (state.renownDue == null || state.renownDue.remove(norm(kingdom)) == null) return;
+        }
+        onChange.run();
     }
 
     public long week() {
@@ -387,19 +450,18 @@ public final class Orders {
             long pay = Math.min(due, Math.max(0, cfg.valorWeeklyCap() - week));
             state.valorThisWeek.put(p, week + pay);
 
+            // No Renown here: the kingdom's points pay it at the weekly reset.
             long renown = 0;
             boolean filledNow = false;
             boolean doneNow = false;
             if (o.have >= o.need) {
                 o.filled = true;
                 filledNow = true;
-                renown += cfg.renownPerOrder();
                 boolean all = true;
                 for (Order x : b.orders) all &= x.filled;
                 if (all && !b.done) {
                     b.done = true;
                     doneNow = true;
-                    renown += cfg.renownBoardBonus();
                 }
             }
             out = new Given(Status.OK, index, take, pay, pay < due, renown, filledNow, doneNow, o.left());

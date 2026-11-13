@@ -117,7 +117,8 @@ final class OrdersConfigFile {
                     (int) num(s, "crateMax", d.crateMax()),
                     bool(s, "shoutOut", d.shoutOut()),
                     bool(s, "dungeonDeeds", d.dungeonDeeds()),
-                    slots.isEmpty() ? d.slots() : slots);
+                    slots.isEmpty() ? d.slots() : slots,
+                    dbl(s, "renownPerPoint", d.renownPerPoint()));
             Timing t = defaults.timing();
             DayOfWeek day = t.resetDay();
             ZoneId zone = t.resetZone();
@@ -179,6 +180,7 @@ final class OrdersConfigFile {
         settings.addProperty("maxActive", s.maxActive());
         settings.addProperty("renownPerOrder", s.renownPerOrder());
         settings.addProperty("renownBoardBonus", s.renownBoardBonus());
+        settings.addProperty("renownPerPoint", s.renownPerPoint());
         settings.addProperty("valorWeeklyCap", s.valorWeeklyCap());
         settings.addProperty("maxShareOfOrder", s.maxShareOfOrder());
         settings.addProperty("crateMax", s.crateMax());

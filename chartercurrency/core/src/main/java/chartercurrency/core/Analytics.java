@@ -50,6 +50,8 @@ public final class Analytics {
     public static final String ORDER_FILLED = "order_filled";
     /** Kingdom Orders: the last order on a board filled, its Renown with the bonus. */
     public static final String ORDERS_BOARD_DONE = "orders_board_done";
+    /** A kingdom's week of orders paid as Renown at the reset. */
+    public static final String ORDERS_WEEK_RENOWN = "orders_week_renown";
     /** Valor a player turned into their kingdom's Renown. */
     public static final String VALOR_PLEDGE = "valor_pledge";
     public static final String RENOWN_BUY = "renown_buy";
