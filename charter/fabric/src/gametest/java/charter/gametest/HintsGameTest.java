@@ -139,7 +139,7 @@ public final class HintsGameTest {
                 BookScreen screen = BookDialogs.LAST.get(fresh.getUUID());
                 helper.assertTrue(screen != null && screen.title().equals("The Primer"), "The Primer page did not open");
                 helper.assertTrue(screen.bodyText().getFirst().equals(charter.mc.Text.get("primer.intro")),
-                        "The first line should point at the race book: " + screen.bodyText());
+                        "The first line should point at the Races page: " + screen.bodyText());
                 helper.assertTrue(screen.bodyText().get(1).contains("The wild"), "The page does not say the wild is written: " + screen.bodyText());
                 helper.assertTrue(screen.buttons().size() == 4, "Four sections expected, got " + screen.buttons().size());
 

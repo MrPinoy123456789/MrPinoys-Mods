@@ -557,6 +557,18 @@ public final class Knobs {
     /** Whether books also tell admin events, with the clerk's voice (PLAN.md section 3). Off keeps test scenarios out of the story. */
     public boolean chronicleShowAdmin = false;
     /**
+     * Whether lecterns in a keep's core chunk, and Realm Chronicle lecterns, hold the Chronicle as a written book that
+     * comes back when taken. Off (owner, 2026-11-13: the lectern books are annoying): no lectern is filled, and the
+     * Chronicle books Charter put on lecterns are taken off. The Chronicle is still read from the Charter menu,
+     * {@code /charter chronicle} and the Discord feed.
+     */
+    public boolean chronicleLecterns = false;
+    /**
+     * Whether an old Primer lectern's book (Foundry's {@code foundry_primer_lectern} tag) still hands out race Primers
+     * when right-clicked. Off (owner, 2026-11-13): a right-click takes that book off the lectern and hands nothing.
+     */
+    public boolean primerLecternBooks = false;
+    /**
      * Whether the told Chronicle is also appended to {@code <world>/charter/chronicle-feed.jsonl}, one JSON object per
      * happening, for whoever drafts the Discord Chronicle (docs/2026-11-04-chronicle-design.md 5.1). Admin and quiet
      * entries never reach it.

@@ -108,6 +108,7 @@ public final class Chronicles {
     /** Writes the current Chronicle into every lectern that should hold it. Returns how many books were replaced. */
     public static int refresh(MinecraftServer server, CharterRuntime rt) {
         boolean admin = rt.knobs.chronicleShowAdmin;
+        boolean fill = rt.knobs.chronicleLecterns;
         Map<OrgId, ChronicleBooks.Volume> factions = new HashMap<>();
         ChronicleBooks.Volume[] realm = new ChronicleBooks.Volume[1];
         int replaced = 0;
@@ -127,6 +128,10 @@ public final class Chronicles {
                 if (!(be instanceof LecternBlockEntity lectern)) continue;
                 // A Charter terminal opens the menu when clicked, so a Chronicle on it could never be read.
                 if (charter.mc.terminal.Terminals.isTerminal(level, lectern.getBlockPos())) continue;
+                if (!fill) {
+                    if (takeOff(level, lectern)) replaced++;
+                    continue;
+                }
                 ChronicleBooks.Volume volume = factions.computeIfAbsent(core.owner,
                         o -> ChronicleBooks.faction(rt.state, templates, admin, o, 1));
                 if (install(level, lectern, "org:" + core.owner.value(), volume)) replaced++;
@@ -139,6 +144,10 @@ public final class Chronicles {
             if (level == null || level.getChunkSource().getChunkNow(spot.x() >> 4, spot.z() >> 4) == null) continue;
             if (!(level.getBlockEntity(new BlockPos(spot.x(), spot.y(), spot.z())) instanceof LecternBlockEntity lectern)) {
                 realms.remove(spot);
+                continue;
+            }
+            if (!fill) {
+                if (takeOff(level, lectern)) replaced++;
                 continue;
             }
             if (realm[0] == null) realm[0] = ChronicleBooks.realm(rt.state, templates, admin, 1);
@@ -163,6 +172,28 @@ public final class Chronicles {
         }
         lectern.setBook(book(volume, scope));
         return true;
+    }
+
+    /**
+     * With {@code chronicleLecterns} off: takes a Chronicle book Charter put on this lectern off it, leaving an empty
+     * lectern. A book a player wrote, or any other book, stays. Returns whether one was taken.
+     */
+    static boolean takeOff(ServerLevel level, LecternBlockEntity lectern) {
+        if (!isChronicle(lectern.getBook())) return false;
+        lectern.setBook(ItemStack.EMPTY);
+        BlockPos pos = lectern.getBlockPos();
+        BlockState state = level.getBlockState(pos);
+        if (state.hasProperty(LecternBlock.HAS_BOOK) && state.getValue(LecternBlock.HAS_BOOK)) {
+            level.setBlock(pos, state.setValue(LecternBlock.HAS_BOOK, false), 3);
+        }
+        return true;
+    }
+
+    /** True for a Chronicle book Charter wrote (it carries the scope key). */
+    public static boolean isChronicle(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && !data.copyTag().getStringOr(SCOPE_KEY, "").isEmpty();
     }
 
     /** The written book for a volume. */

@@ -121,7 +121,7 @@ final class HintBookTest {
 
     static void sectionsFitABedrockPage() {
         Map<String, String> text = Text.defaults();
-        check("primer: the first line is the pointer to the race book", "Your race is in the book you were handed. Lost it? Get your race book here.".equals(text.get("primer.intro")));
+        check("primer: the first line points at the Races page", "Your race and its powers: kof-guide.pages.dev/races/".equals(text.get("primer.intro")));
         check("primer: the unwritten line", "Not yet written.".equals(text.get("primer.unwritten")));
         check("primer: the new page line", "The Primer has a new page.".equals(text.get("primer.new_page")));
         check("primer: the wild fits", text.get("primer.wild").length() < HintBook.SECTION_MAX);

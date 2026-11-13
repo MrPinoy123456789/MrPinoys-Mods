@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 
 /**
  * The Primer page of the Charter book (docs/2026-11-04-world-hints-and-primer-tab.md, part 2): reached from Home and
- * the newcomer pages, its first line points at the race book Foundry handed the player, then four sections (Your keep,
+ * the newcomer pages, its first line points at the guide's Races page (owner, 2026-11-13: no race books), then four sections (Your keep,
  * The wild, War, The Chronicle), each "Not yet written." until the matching hint is learned. Each section is its own
  * short screen so it reads on a Bedrock form, and every one is built from live state on each open, so the Lord's
  * name is never stale. When a section fills in, {@link #announce} says so on the action bar with a page turn, to that
@@ -63,33 +63,11 @@ public final class PrimerPage {
         body.add(BookDialogs.text(Component.literal(written.isEmpty() ? Text.get("primer.none_written")
                 : Text.get("primer.written", "list", String.join(", ", written))).withStyle(ChatFormatting.GRAY)));
         List<BookButton> buttons = new ArrayList<>();
-        if (raceBookOffered(player)) {
-            buttons.add(BookDialogs.act(player, Text.get("primer.race_book"), null, p -> open(p, raceBook(p), parent)).icon(BookIcons.NEW_BOOK));
-        }
         for (String s : HintBook.SECTIONS) {
             buttons.add(BookDialogs.act(player, Text.get("primer.section." + s), null, p -> section(p, s, parent)).icon(BookIcons.WORDS));
         }
         BookDialogs.show(player, BookDialogs.list(Text.get("primer.title"), BookDialogs.withNotice(notice, body), buttons,
                 BookDialogs.back(player, p -> parent.accept(p, null))));
-    }
-
-    /** Foundry is in and has its Primer command: the button that used to be a lectern in the keep hall. */
-    static boolean raceBookOffered(ServerPlayer player) {
-        var server = player.level().getServer();
-        var foundry = server.getCommands().getDispatcher().getRoot().getChild("foundry");
-        return foundry != null && foundry.getChild("primer") != null;
-    }
-
-    /** Hands the player their own race book, every earned page written, through Foundry. The line to show. */
-    static String raceBook(ServerPlayer player) {
-        var server = player.level().getServer();
-        try {
-            int done = server.getCommands().getDispatcher().execute("foundry primer " + player.getUUID(),
-                    server.createCommandSourceStack().withSuppressedOutput());
-            return done > 0 ? charter.mc.book.BookResult.ok(Text.get("primer.race_book_given")) : Text.get("primer.race_book_none");
-        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
-            return Text.get("primer.race_book_none");
-        }
     }
 
     /** One section on its own screen; Back returns to the Primer page. */

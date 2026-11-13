@@ -53,7 +53,13 @@ public final class ChronicleGameTest {
     }
 
     private static void refresh(LandKit kit) {
-        Chronicles.refresh(kit.server, kit.rt);
+        boolean was = kit.rt.knobs.chronicleLecterns;
+        kit.rt.knobs.chronicleLecterns = true;
+        try {
+            Chronicles.refresh(kit.server, kit.rt);
+        } finally {
+            kit.rt.knobs.chronicleLecterns = was;
+        }
     }
 
     /** A keep for the kit's faction and a rival to besiege it, both with their lords. */
@@ -112,6 +118,9 @@ public final class ChronicleGameTest {
     @GameTest(maxTicks = 200)
     public void theBookIsRegeneratedWhenAnEventArrives(GameTestHelper helper) {
         LandKit kit = new LandKit(helper);
+        // The tick refreshes the lecterns here, so the lectern books stay on until the check (owner turned them off by default).
+        boolean lecternsWas = kit.rt.knobs.chronicleLecterns;
+        kit.rt.knobs.chronicleLecterns = true;
         try {
             Duel d = duel(kit);
             BlockPos lectern = lecternAt(kit);
@@ -129,10 +138,12 @@ public final class ChronicleGameTest {
                     helper.assertTrue(!after.equals(String.join("\n", before)), "The book is the same as before");
                     helper.succeed();
                 } finally {
+                    kit.rt.knobs.chronicleLecterns = lecternsWas;
                     kit.close();
                 }
             });
         } catch (RuntimeException | Error e) {
+            kit.rt.knobs.chronicleLecterns = lecternsWas;
             kit.close();
             throw e;
         }
@@ -210,6 +221,8 @@ public final class ChronicleGameTest {
             kit.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
             RealmLecterns realms = RealmLecterns.of(kit.rt.state);
             RealmLecterns.Spot spot = new RealmLecterns.Spot("minecraft:overworld", pos.getX(), pos.getY(), pos.getZ());
+            boolean lecternsWas = kit.rt.knobs.chronicleLecterns;
+            kit.rt.knobs.chronicleLecterns = true;
             try {
                 kit.server.getCommands().performPrefixedCommand(
                         kit.server.createCommandSourceStack().withLevel(kit.level).withPosition(Vec3.atCenterOf(pos)),
@@ -224,6 +237,7 @@ public final class ChronicleGameTest {
                 helper.assertTrue(pages.size() <= ChronicleBooks.VOLUME_PAGES, "The realm book is too long");
                 helper.succeed();
             } finally {
+                kit.rt.knobs.chronicleLecterns = lecternsWas;
                 realms.remove(spot);
                 kit.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
             }
@@ -244,6 +258,80 @@ public final class ChronicleGameTest {
             refresh(kit);
             List<String> pages = pagesOf(kit, lectern);
             helper.assertTrue(pages.size() == 1 && pages.getFirst().equals("Do not touch."), "A player's book was overwritten: " + pages);
+            helper.succeed();
+        }
+    }
+
+    // ---- lectern books off (owner, 2026-11-13: "the books that come from lecterns are annoying") ----
+
+    /**
+     * With {@code chronicleLecterns} off (the default) a keep lectern is never filled, a Chronicle book Charter put on one
+     * is taken off at the next refresh, and a book a player wrote stays.
+     */
+    @GameTest(maxTicks = 100)
+    public void withLecternBooksOffTheChronicleLeavesTheLecterns(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            Duel d = duel(kit);
+            shortUpkeep(kit, d);
+            BlockPos lectern = lecternAt(kit);
+            refresh(kit);
+            helper.assertTrue(!pagesOf(kit, lectern).isEmpty(), "With the switch on the lectern got no Chronicle");
+            boolean was = kit.rt.knobs.chronicleLecterns;
+            kit.rt.knobs.chronicleLecterns = false;
+            try {
+                Chronicles.refresh(kit.server, kit.rt);
+                LecternBlockEntity be = (LecternBlockEntity) kit.level.getBlockEntity(lectern);
+                helper.assertTrue(!be.hasBook() && !kit.level.getBlockState(lectern).getValue(LecternBlock.HAS_BOOK),
+                        "With the switch off the Chronicle book stayed on the lectern");
+                Chronicles.refresh(kit.server, kit.rt);
+                helper.assertTrue(!be.hasBook(), "With the switch off an empty lectern was filled again");
+
+                ItemStack own = new ItemStack(Items.WRITTEN_BOOK);
+                own.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
+                        net.minecraft.server.network.Filterable.passThrough("My Notes"), "Someone", 0,
+                        List.of(net.minecraft.server.network.Filterable.passThrough(net.minecraft.network.chat.Component.literal("Mine."))), true));
+                kit.level.setBlockAndUpdate(lectern, kit.level.getBlockState(lectern).setValue(LecternBlock.HAS_BOOK, true));
+                be.setBook(own);
+                Chronicles.refresh(kit.server, kit.rt);
+                helper.assertTrue(be.hasBook() && pagesOf(kit, lectern).equals(List.of("Mine.")), "With the switch off a player's book was taken");
+            } finally {
+                kit.rt.knobs.chronicleLecterns = was;
+            }
+            helper.succeed();
+        }
+    }
+
+    /**
+     * With {@code primerLecternBooks} off (the default) a right-click on an old Primer lectern takes its book off and is
+     * used up, so Foundry hands no race Primer; with it on the click passes to Foundry and the book stays.
+     */
+    @GameTest(maxTicks = 100)
+    public void anOldPrimerLecternLosesItsBookOnTheFirstClick(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("PrimerGone");
+            kit.keep(lord);
+            BlockPos at = lecternAt(kit);
+            LecternBlockEntity be = (LecternBlockEntity) kit.level.getBlockEntity(at);
+            kit.level.setBlockAndUpdate(at, kit.level.getBlockState(at).setValue(LecternBlock.HAS_BOOK, true));
+            be.setBook(charter.mc.hints.PrimerLecterns.book("race:test", "Old"));
+            var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at, false);
+            var use = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker();
+            boolean was = kit.rt.knobs.primerLecternBooks;
+            try {
+                kit.rt.knobs.primerLecternBooks = true;
+                var kept = use.interact(lord, kit.level, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                helper.assertTrue(be.hasBook(), "With the switch on the Primer book was taken: " + kept);
+
+                kit.rt.knobs.primerLecternBooks = false;
+                var taken = use.interact(lord, kit.level, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                helper.assertTrue(taken == net.minecraft.world.InteractionResult.SUCCESS, "The click on an old Primer lectern was not used up: " + taken);
+                helper.assertTrue(!be.hasBook() && !kit.level.getBlockState(at).getValue(LecternBlock.HAS_BOOK),
+                        "The old Primer lectern still holds its book");
+                helper.assertTrue(lord.getInventory().getNonEquipmentItems().stream().noneMatch(charter.mc.hints.PrimerLecterns::isLecternBook),
+                        "The click handed the Lord a Primer lectern book");
+            } finally {
+                kit.rt.knobs.primerLecternBooks = was;
+            }
             helper.succeed();
         }
     }

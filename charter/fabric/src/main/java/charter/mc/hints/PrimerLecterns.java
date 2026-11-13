@@ -39,9 +39,9 @@ import java.util.Optional;
 /**
  * The old Primer lecterns, retired (owner, 2026-11-11: "primer lectern is also annoying, it should just be part of the
  * main kingdom lectern. The old primer lecterns also can't be destroyed"). Keeps no longer get one: the Primer is a
- * page of the Charter menu, which the keep's own lectern opens, and its "Your race book" button hands the race book
- * over. Every old Primer lectern is unregistered once when the server starts ({@link #retire}), so it is an ordinary
- * lectern that the keep's rules let its Lords, builders and staff break. Its book stays on it.
+ * page of the Charter menu, which the keep's own lectern opens. Every old Primer lectern is unregistered once when the
+ * server starts ({@link #retire}), so it is an ordinary lectern that the keep's rules let its Lords, builders and staff
+ * break. With {@code primerLecternBooks} off (owner, 2026-11-13: no Primers) its book comes off at the first right-click.
  */
 public final class PrimerLecterns {
 
@@ -53,8 +53,32 @@ public final class PrimerLecterns {
     private PrimerLecterns() {
     }
 
+    /** Runs before Foundry's lectern handler, which hands a race Primer from a tagged book. */
+    public static final net.minecraft.resources.Identifier PHASE = net.minecraft.resources.Identifier.fromNamespaceAndPath("charter", "primer_books");
+
     static void register() {
         ServerTickEvents.END_SERVER_TICK.register(PrimerLecterns::tick);
+        var use = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT;
+        use.addPhaseOrdering(PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        use.register(PHASE, (player, level, hand, hit) ->
+                player instanceof ServerPlayer && level instanceof ServerLevel server && takeBook(server, hit.getBlockPos())
+                        ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.PASS);
+    }
+
+    /**
+     * With {@code primerLecternBooks} off (owner, 2026-11-13): an old Primer lectern's book is taken off it, so the lectern
+     * hands nothing and is a plain empty lectern after. True when a book was taken (the click is used up).
+     */
+    public static boolean takeBook(ServerLevel level, BlockPos pos) {
+        if (!CharterServer.running() || CharterServer.runtime().knobs.primerLecternBooks) return false;
+        if (!(level.getBlockEntity(pos) instanceof LecternBlockEntity lectern) || !lectern.hasBook()) return false;
+        if (!isLecternBook(lectern.getBook())) return false;
+        lectern.setBook(ItemStack.EMPTY);
+        BlockState state = level.getBlockState(pos);
+        if (state.hasProperty(LecternBlock.HAS_BOOK) && state.getValue(LecternBlock.HAS_BOOK)) {
+            level.setBlock(pos, state.setValue(LecternBlock.HAS_BOOK, false), 3);
+        }
+        return true;
     }
 
     /** The race node a keep's lectern names: the kingdom's own race, or for a mixed kingdom the placer's. */
