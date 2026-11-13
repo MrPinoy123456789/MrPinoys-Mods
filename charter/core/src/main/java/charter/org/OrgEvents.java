@@ -74,4 +74,8 @@ public final class OrgEvents {
 
     public record Renamed(long at, OrgId org, String from, String to) implements HistoryEvent {
     }
+
+    /** A kingdom's banner was {@code raised} (set), or {@code cleared} back to plain white; one of the two is true. */
+    public record BannerSet(long at, OrgId org, boolean raised, boolean cleared) implements HistoryEvent {
+    }
 }

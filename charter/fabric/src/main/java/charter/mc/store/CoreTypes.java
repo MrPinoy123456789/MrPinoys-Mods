@@ -72,6 +72,7 @@ public final class CoreTypes {
                 .register("org.reject", charter.org.actions.Reject.class)
                 .register("org.expel", Expel.class)
                 .register("org.rename", Rename.class)
+                .register("org.set_banner", charter.org.actions.SetBanner.class)
                 .register("org.create_suborg", CreateSubOrg.class)
                 .register("gov.create_office", CreateOffice.class)
                 .register("gov.appoint", Appoint.class)

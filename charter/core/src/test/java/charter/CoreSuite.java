@@ -50,6 +50,7 @@ public final class CoreSuite {
         charter.grant.PersonalGrantsTest.run();
         charter.org.MercenaryToggleTest.run();
         charter.org.LeaveRequestTest.run();
+        charter.org.BannerTest.run();
         charter.siege.StaffPrisonerTest.run();
         charter.tpa.TpaBookTest.run();
         charter.bounty.BountyTest.run();

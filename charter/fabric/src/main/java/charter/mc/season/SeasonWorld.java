@@ -431,6 +431,13 @@ public final class SeasonWorld {
      * The last champion's banner at the operator's spot, in the kingdom's own patterns. It changes when a season ends with
      * a new winner and comes down when one ends with none. Only once that block is loaded; spawn usually is.
      */
+    /** A kingdom's banner changed: every standing flag, and the champion's banner, is put up again on the next pass. */
+    public static void redress() {
+        DRESSED.clear();
+        CharterRuntime rt = rt();
+        if (rt != null && rt.state.season.champion != null) rt.state.season.bannerShown = null;
+    }
+
     public static void championBanner(MinecraftServer server, CharterRuntime rt) {
         SeasonBook book = rt.state.season;
         SeasonBook.BannerSpot at = book.bannerSpot;

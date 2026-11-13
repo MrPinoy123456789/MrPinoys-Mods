@@ -231,6 +231,11 @@ public final class HillWorld {
         dressed = null;
     }
 
+    /** A kingdom's banner changed: the hill's flag is put up again on the next pass. */
+    public static void redress() {
+        dressed = null;
+    }
+
     /** The banner shows the holder, grey while a raise runs, white before anyone holds it. */
     private static void dress(MinecraftServer server, CharterRuntime rt, ServerLevel level, HillBook h) {
         BlockPos at = pos(h);

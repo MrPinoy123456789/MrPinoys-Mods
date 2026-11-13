@@ -258,6 +258,12 @@ public final class AdminPages {
         if (org.isTopLevel()) buttons.add(go(player, Text.get("admin.kingdom.button.move"), null, p -> moveAsk(p, id)));
         if (org.isTopLevel() && !org.npc) buttons.add(go(player, Text.get("admin.kingdom.button.nexus"), null, p -> nexusAsk(p, id)));
         if (org.isTopLevel() && !org.npc) buttons.add(AdminPeoplePages.lecternButton(player, id));
+        if (org.isTopLevel()) {
+            buttons.add(go(player, Text.get("banner.button.set"), null, p -> ran(p, "charter admin faction banner " + ref, again)));
+            if (!org.people.banner.isEmpty()) {
+                buttons.add(go(player, Text.get("banner.button.clear"), null, p -> ran(p, "charter admin faction banner " + ref + " clear", again)));
+            }
+        }
         buttons.add(go(player, Text.get("admin.kingdom.button.dissolve"), null, p -> dissolveAsk(p, id)));
         BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.settings.title", "kingdom", name), with(notice, List.of()), buttons,
                 BookDialogs.back(player, p -> kingdom(p, id, null))));

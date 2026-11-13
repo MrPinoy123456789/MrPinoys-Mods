@@ -113,6 +113,8 @@ public final class ChronicleTest {
                 IN + "Gil was expelled from Ashfall.");
         golden(events, expected, new OrgEvents.Renamed(AT, ASHFALL, "Ashfall", "Free Ashfall"),
                 IN + "Ashfall took the name Free Ashfall.");
+        golden(events, expected, new OrgEvents.BannerSet(AT, ASHFALL, true, false),
+                IN + "Ashfall raised a new banner.");
         golden(events, expected, new GovEvents.VoteOpened(AT, VOTE, RIVERSIDE, Vote.Kind.MOTION, "spend 30 diamond", KRIS, AT + Durations.days(1)),
                 IN + "Kris put a motion before Riverside: spend 30 diamond. The members may vote until the second week of Eclipse.");
         golden(events, expected, new GovEvents.VotePassed(AT, VOTE, RIVERSIDE, 3, 1, 0),

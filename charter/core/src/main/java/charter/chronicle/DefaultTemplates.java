@@ -48,6 +48,8 @@ public final class DefaultTemplates {
                 "{org} showed {player} the door.", KINGDOM);
         t.put("OrgEvents.Renamed", "On {when}, {from} took the name {to}.",
                 "{from} is now called {to}.", REALM);
+        t.put("OrgEvents.BannerSet", "On {when}, {org} {raised?raised a new banner}{cleared?took down its banner}.",
+                "{org} {raised?flies a new banner}{cleared?took down its banner}.", KINGDOM);
         t.put("OrgEvents.Dissolved", "On {when}, {org} was dissolved. {members#member} went free{keeps?, and its keeps fell}.",
                 "{org} is no more. {members#member} went free.", REALM);
         t.put("OrgEvents.BreakawayBegan", "On {when}, {org} began to break away.",

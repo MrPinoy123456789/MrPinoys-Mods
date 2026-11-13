@@ -392,6 +392,15 @@ public final class MemberPages {
                 buttons.add(go(player, Text.get("book.faction.elect"), p -> elect(p, deciders.id)).icon(BookIcons.VOTE));
             }
         }
+        // The Lords fly the kingdom's banner: the one in their hand, copied (owner, 2026-11-12).
+        Office rulers = deciders(org);
+        if (rt.state.org(org).map(Organization::isTopLevel).orElse(false) && rulers != null
+                && rulers.holders().stream().anyMatch(seat -> seat.player().equals(me))) {
+            buttons.add(go(player, Text.get("banner.button.set"), p -> {
+                String why = charter.mc.cmd.BannerCommands.setOwn(p);
+                faction(p, why == null ? BookResult.ok(Text.get("banner.set", "kingdom", v.orgName())) : why);
+            }).icon(BookIcons.WAR));
+        }
         buttons.add(go(player, Text.get("book.button.war"), p -> WarPages.page(p, null, MemberPages::faction)).icon(BookIcons.WAR));
         buttons.add(go(player, Text.get("book.button.chronicle"), p -> ChroniclePages.page(p, MemberPages::faction)).icon(BookIcons.CHRONICLE));
         BookButton renown = RenownPages.button(player, MemberPages::faction);
