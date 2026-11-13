@@ -156,7 +156,13 @@ public final class OrdersGameTest {
             helper.assertTrue(s.treasury.renownLifetime(kingdom) == renown,
                     "A turn-in paid Renown on the spot; it is paid from points at the reset");
             helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow()).getString()
-                    .contains("Kingdom points: 8"), "Two completed wheat turn-ins are not 8 points (4 each)");
+                    .contains("Renown this week: 8 (paid "), "Two completed wheat turn-ins are not 8 Renown (4 each)");
+            String line = KingdomOrders.handInLine("Wheat", new Orders.Given(Orders.Status.OK, 0, 16, 10, false, 0,
+                    true, false, 0), 4, "Aurelia").getString();
+            helper.assertTrue("+16 Wheat. Done. +10 Valor. +4 Renown for Aurelia.".equals(line), "The done line reads: " + line);
+            String part = KingdomOrders.handInLine("Coal", new Orders.Given(Orders.Status.OK, 0, 10, 0, false, 0,
+                    false, false, 6), 8, "Aurelia").getString();
+            helper.assertTrue("+10 Coal. 6 to go.".equals(part), "The part line reads: " + part);
         } finally {
             s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
             reset(s);

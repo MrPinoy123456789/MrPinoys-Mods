@@ -81,8 +81,8 @@ final class OrdersCommands {
         ctx.getSource().sendSuccess(() -> Messages.body((cfg.enabled() ? "On" : "Off (orders.json enabled)")
                 + ". " + o.boards.all().size() + " boards known (any " + String.join(", ", o.timing().boardBlocks())
                 + " works), " + o.orders.kingdomsWithBoards().size()
-                + " drawn this week. Valor cap " + cfg.valorWeeklyCap() + " a week. Each kingdom point is 1 Renown"
-                + " at the reset."), false);
+                + " drawn this week. Valor cap " + cfg.valorWeeklyCap() + " a week. Each kingdom's Renown this week"
+                + " is paid at the reset."), false);
         return 1;
     }
 
@@ -189,7 +189,8 @@ final class OrdersCommands {
             return 0;
         }
         if (online != null) online.sendSystemMessage(KingdomOrders.handInLine("Supply Crates", g,
-                s.orders.orders.peek(org.get()).map(b -> Orders.pointsOf(b.orders.get(g.index()))).orElse(0L)), true);
+                s.orders.orders.peek(org.get()).map(b -> Orders.pointsOf(b.orders.get(g.index()))).orElse(0L),
+                KingdomNames.name(s.kingdoms.source(), org.get())), true);
         ctx.getSource().sendSuccess(() -> Messages.good("Counted " + g.taken() + " toward " + kind + "; " + g.left()
                 + " to go, +" + g.valor() + " Valor to " + name + "."), false);
         return 1;

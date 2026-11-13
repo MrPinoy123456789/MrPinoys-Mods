@@ -363,8 +363,8 @@ and 8). After that the order is done for them. There is no kingdom-wide amount t
 
 **Boards are universal**: any Order Board (`boardBlocks` in `orders.json`, default `kingdoms:order_board`) serves
 the kingdom of the player who clicks it, with no binding. Right-click with goods to hand in, or with an empty
-hand to see your orders in chat: `Kelp 0/16 (+10 Valor)`, then `Kelp done`, and `Kingdom points: N. Renown
-Monday`. The sign over a board is the same for everyone. A player with no kingdom is told "Orders are for
+hand to see your orders in chat: `Kelp 0/16 (+10 Valor)`, then `Kelp done`, and `Renown this week: N (paid
+Monday)` (players never see "points": a point is 1 Renown). The sign over a board is the same for everyone. A player with no kingdom is told "Orders are for
 kingdoms. Join one to help."
 
 Deeds count on their own: wild dungeon clears (the `dungeon` earn source, any level; a pool entry's `minLevel`

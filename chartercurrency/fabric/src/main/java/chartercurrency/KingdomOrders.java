@@ -287,7 +287,8 @@ final class KingdomOrders {
             out.append(Component.literal("\nNo orders this week").withStyle(ChatFormatting.GRAY));
             return out;
         }
-        out.append(Component.literal("\nKingdom points: " + Orders.points(board) + ". Renown " + dayName())
+        // Players never see "points" (owner, 2026-11-13): a point is 1 Renown, so the Renown is what is shown.
+        out.append(Component.literal("\nRenown this week: " + Orders.points(board) + " (paid " + dayName() + ")")
                 .withStyle(ChatFormatting.YELLOW));
         OrdersConfigFile.Timing tm = timing;
         if (tm.effortOn()) {
@@ -424,7 +425,7 @@ final class KingdomOrders {
         s.saveInventory(player);
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index)), true);
+        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index), name(kingdom)), true);
     }
 
     private long pointsOf(String kingdom, int index) {
@@ -432,24 +433,25 @@ final class KingdomOrders {
     }
 
     static Component handInLine(String label, Orders.Given g) {
-        return handInLine(label, g, 0);
+        return handInLine(label, g, 0, null);
     }
 
     /**
-     * {@code +8 Kelp. 8 to go.} on the way, {@code Kelp done! +10 Valor, +4 kingdom points.} on the hand-in that
-     * completes the player's turn-in.
+     * {@code +10 Coal. 6 to go.} on the way, {@code +16 Wheat. Done. +10 Valor. +4 Renown for Aurelia.} on the
+     * hand-in that completes the player's turn-in (the kingdom's Renown is paid Monday).
      */
-    static Component handInLine(String label, Orders.Given g, long points) {
+    static Component handInLine(String label, Orders.Given g, long renown, String kingdomName) {
+        StringBuilder b = new StringBuilder("+" + g.taken() + " " + label + ".");
         if (!g.filled()) {
-            return Component.literal("+" + g.taken() + " " + label + ". " + g.left() + " to go.")
-                    .withStyle(ChatFormatting.GREEN);
+            b.append(" ").append(g.left()).append(" to go.");
+            return Component.literal(b.toString()).withStyle(ChatFormatting.GREEN);
         }
-        StringBuilder b = new StringBuilder(label + " done!");
-        List<String> got = new ArrayList<>();
-        if (g.valor() > 0) got.add("+" + g.valor() + " Valor" + (g.valorCapped() ? " (weekly cap)" : ""));
-        if (points > 0) got.add("+" + points + " kingdom points");
-        if (!got.isEmpty()) b.append(" ").append(String.join(", ", got)).append(".");
-        if (g.valor() == 0 && g.valorCapped()) b.append(" Weekly Valor cap reached.");
+        b.append(" Done.");
+        if (g.valor() > 0) b.append(" +").append(g.valor()).append(" Valor").append(g.valorCapped() ? " (weekly cap)." : ".");
+        else if (g.valorCapped()) b.append(" Weekly Valor cap reached.");
+        if (renown > 0) {
+            b.append(" +").append(renown).append(" Renown").append(kingdomName == null ? "" : " for " + kingdomName).append(".");
+        }
         return Component.literal(b.toString()).withStyle(ChatFormatting.GOLD);
     }
 
@@ -480,7 +482,7 @@ final class KingdomOrders {
         if (g.status() != Orders.Status.OK) return;
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index)), true);
+        player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index), name(kingdom)), true);
     }
 
     private void broken(ServerPlayer player, Level level, BlockPos pos, String blockId) {
