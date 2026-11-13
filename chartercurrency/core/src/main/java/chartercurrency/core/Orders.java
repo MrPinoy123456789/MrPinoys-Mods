@@ -18,15 +18,17 @@ import java.util.function.Predicate;
 
 /**
  * Weekly Kingdom Orders (owner, 2026-11-12, docs/2026-11-12-weekly-kingdom-orders.md): each kingdom's board asks
- * for goods and deeds once a week. A player who brings part of an order earns Valor by share; a filled order pays
- * the kingdom a flat Renown, and the whole board a bonus.
+ * for goods and deeds once a week. Each member has their own turn-in on each order: bringing the order's
+ * {@code perMember} pays them its share of Valor once (owner, 2026-11-13: 10 for easy things, 25 for hard), pro rata
+ * below that. A player may keep bringing past their turn-in so the order gets finished (one player can complete it),
+ * for no more Valor. A filled order pays the kingdom a flat Renown, and the whole board a bonus.
  *
  * <p>Pure rules and state. The game side decides which order a held item or a deed belongs to, pays the Valor
  * through the earn endpoint and the Renown through the treasury, and draws the board.
  *
  * <p>Sizing: an order asks for {@code perMember x shares}, where shares is the kingdom's active members held
- * between {@link Settings#minActive} and {@link Settings#maxActive}. A share pays {@link PoolEntry#share} Valor,
- * so one member's share of every order pays the same in a small kingdom as in a big one. Renown is flat.
+ * between {@link Settings#minActive} and {@link Settings#maxActive}. A turn-in pays {@link PoolEntry#share} Valor,
+ * so one member's turn-in on every order pays the same in a small kingdom as in a big one. Renown is flat.
  */
 public final class Orders {
 
@@ -68,7 +70,7 @@ public final class Orders {
 
         /** The owner's numbers (2026-11-12) and the recommended defaults, switched off. */
         public static Settings defaults() {
-            return new Settings(false, 7, 3, 3, 12, 50, 100, 150, 0.5, 14, true, true,
+            return new Settings(false, 7, 3, 3, 12, 50, 100, 150, 1.0, 14, true, true,
                     List.of("crop", "food", "ore", "craft", "build", "deed"));
         }
     }
@@ -428,10 +430,23 @@ public final class Orders {
         return true;
     }
 
-    /** Valor for bringing {@code brought} toward an order: one share per {@code perMember}, pro rata. */
+    /**
+     * Valor for bringing {@code brought} toward an order: the player's own turn-in is {@code perMember} and pays one
+     * share, pro rata below it. Bringing more finishes the order but pays no more.
+     */
     static long valorFor(long brought, Order o) {
         if (o.perMember <= 0) return 0;
-        return Math.multiplyExact(brought, o.share) / o.perMember;
+        return Math.multiplyExact(Math.min(brought, (long) o.perMember), o.share) / o.perMember;
+    }
+
+    /** True when this player has brought their own turn-in on the order. */
+    public static boolean turnInDone(Order o, String player) {
+        return player != null && o.by.getOrDefault(player.toLowerCase(Locale.ROOT), 0L) >= o.perMember;
+    }
+
+    /** What this player has brought toward the order. */
+    public static long broughtBy(Order o, String player) {
+        return player == null ? 0 : o.by.getOrDefault(player.toLowerCase(Locale.ROOT), 0L);
     }
 
     /**
@@ -557,16 +572,16 @@ public final class Orders {
     /** The shipped pool: light asks (dailyquests rule, 4 to 16 a member), no gold, common ores only. */
     public static List<PoolEntry> defaultPool() {
         List<PoolEntry> p = new ArrayList<>();
-        p.add(item("wheat", "crop", "minecraft:wheat", 16, 20, "Wheat"));
-        p.add(item("carrots", "crop", "minecraft:carrot", 16, 20, "Carrots"));
-        p.add(item("potatoes", "crop", "minecraft:potato", 16, 20, "Potatoes"));
-        p.add(item("pumpkins", "crop", "minecraft:pumpkin", 8, 20, "Pumpkins"));
-        p.add(item("sugar_cane", "crop", "minecraft:sugar_cane", 16, 20, "Sugar cane"));
-        p.add(item("kelp", "crop", "minecraft:kelp", 16, 20, "Kelp"));
-        p.add(item("bread", "food", "minecraft:bread", 8, 20, "Bread"));
-        p.add(item("baked_potatoes", "food", "minecraft:baked_potato", 8, 20, "Baked potatoes"));
-        p.add(item("cooked_cod", "food", "minecraft:cooked_cod", 8, 20, "Cooked cod"));
-        p.add(item("cooked_beef", "food", "minecraft:cooked_beef", 8, 20, "Steak"));
+        p.add(item("wheat", "crop", "minecraft:wheat", 16, 10, "Wheat"));
+        p.add(item("carrots", "crop", "minecraft:carrot", 16, 10, "Carrots"));
+        p.add(item("potatoes", "crop", "minecraft:potato", 16, 10, "Potatoes"));
+        p.add(item("pumpkins", "crop", "minecraft:pumpkin", 8, 10, "Pumpkins"));
+        p.add(item("sugar_cane", "crop", "minecraft:sugar_cane", 16, 10, "Sugar cane"));
+        p.add(item("kelp", "crop", "minecraft:kelp", 16, 10, "Kelp"));
+        p.add(item("bread", "food", "minecraft:bread", 8, 10, "Bread"));
+        p.add(item("baked_potatoes", "food", "minecraft:baked_potato", 8, 10, "Baked potatoes"));
+        p.add(item("cooked_cod", "food", "minecraft:cooked_cod", 8, 10, "Cooked cod"));
+        p.add(item("cooked_beef", "food", "minecraft:cooked_beef", 8, 10, "Steak"));
         p.add(item("iron", "ore", "minecraft:iron_ingot", 8, 25, "Iron ingots"));
         p.add(item("copper", "ore", "minecraft:copper_ingot", 16, 25, "Copper ingots"));
         p.add(item("coal", "ore", "minecraft:coal", 16, 25, "Coal"));

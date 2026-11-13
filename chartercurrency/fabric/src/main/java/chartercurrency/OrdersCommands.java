@@ -144,16 +144,16 @@ final class OrdersCommands {
     private int show(CommandContext<CommandSourceStack> ctx) {
         Optional<String> org = kingdomArg(ctx);
         if (org.isEmpty()) return 0;
-        return showBoard(ctx.getSource(), org.get());
+        return showBoard(ctx.getSource(), org.get(), null);
     }
 
-    private int showBoard(CommandSourceStack source, String kingdom) {
+    private int showBoard(CommandSourceStack source, String kingdom, String viewer) {
         if (!s.orders.enabled()) {
             source.sendFailure(Messages.bad("Kingdom Orders are off."));
             return 0;
         }
         Optional<Orders.Board> board = s.orders.board(kingdom);
-        source.sendSuccess(() -> s.orders.text(kingdom, board.orElse(null)), false);
+        source.sendSuccess(() -> s.orders.text(kingdom, board.orElse(null), false, viewer), false);
         return 1;
     }
 
@@ -216,7 +216,7 @@ final class OrdersCommands {
             return 0;
         }
         s.orders.seen(player);
-        int shown = showBoard(ctx.getSource(), kingdom.get());
+        int shown = showBoard(ctx.getSource(), kingdom.get(), player.getUUID().toString());
         long valor = s.orders.orders.valorThisWeek(player.getUUID().toString());
         long cap = s.orders.orders.settings().valorWeeklyCap();
         ctx.getSource().sendSuccess(() -> Messages.body(valor + "/" + cap + " Valor from orders this week."), false);

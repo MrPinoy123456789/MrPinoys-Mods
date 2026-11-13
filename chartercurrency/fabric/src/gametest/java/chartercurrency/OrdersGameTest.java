@@ -136,8 +136,12 @@ public final class OrdersGameTest {
             helper.assertTrue(click(helper, amy, at) == InteractionResult.CONSUME, "The board did not take the click");
             helper.assertTrue(amy.getMainHandItem().getCount() == 40,
                     "Half of a 48 wheat order is 24; the hand holds " + amy.getMainHandItem().getCount());
-            helper.assertTrue(s.economy.getBalance(amy.getUUID(), s.valor()) == valor + 30,
-                    "24 wheat at 20 Valor a 16 did not pay 30 Valor");
+            helper.assertTrue(s.economy.getBalance(amy.getUUID(), s.valor()) == valor + 20,
+                    "24 wheat on a 16 wheat turn-in at 20 Valor did not pay just the one turn-in");
+            helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow(), false,
+                    amy.getUUID().toString()).getString().contains("You: done"), "The chat view does not say the turn-in is done");
+            helper.assertTrue(s.orders.text(kingdom, s.orders.orders.peek(kingdom).orElseThrow(), false,
+                    bob.getUUID().toString()).getString().contains("You 0/16 (20 Valor)"), "The chat view does not show Bob's turn-in");
             click(helper, amy, at);
             helper.assertTrue(amy.getMainHandItem().getCount() == 40, "The half rule let the same player bring more");
 

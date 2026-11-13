@@ -239,14 +239,20 @@ final class KingdomOrders {
 
     /** The lines over a plain board. */
     Component text(String kingdom, Orders.Board board) {
-        return text(kingdom, board, false);
+        return text(kingdom, board, false, null);
+    }
+
+    Component text(String kingdom, Orders.Board board, boolean inFrame) {
+        return text(kingdom, board, inFrame, null);
     }
 
     /**
      * The lines over a board. Short, a line an order, filled ones green (player-text rules). A framed board adds
-     * the time to the reset, each order's Valor a share, and the week's top helpers.
+     * the time to the reset, each order's Valor a share, and the week's top helpers. With a {@code viewer} (a
+     * player UUID), each open order also says that player's own turn-in: {@code You 4/16 (10 Valor)} or
+     * {@code You: done}.
      */
-    Component text(String kingdom, Orders.Board board, boolean inFrame) {
+    Component text(String kingdom, Orders.Board board, boolean inFrame, String viewer) {
         MutableComponent out = Component.literal(name(kingdom) + " Orders").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
         if (inFrame) out.append(Component.literal("\nResets in " + untilReset()).withStyle(ChatFormatting.GRAY));
         if (board == null) {
@@ -265,6 +271,14 @@ final class KingdomOrders {
             out.append(Component.literal(line).withStyle(o.filled ? ChatFormatting.GREEN : ChatFormatting.WHITE));
             if (inFrame && o.share > 0) {
                 out.append(Component.literal("  " + o.share + " Valor").withStyle(ChatFormatting.AQUA));
+            }
+            if (viewer != null) {
+                if (Orders.turnInDone(o, viewer)) {
+                    out.append(Component.literal("  You: done").withStyle(ChatFormatting.GREEN));
+                } else if (!o.filled) {
+                    out.append(Component.literal("  You " + Orders.broughtBy(o, viewer) + "/" + o.perMember
+                            + (o.share > 0 ? " (" + o.share + " Valor)" : "")).withStyle(ChatFormatting.AQUA));
+                }
             }
             if (Orders.OUTPOST_SUPPLY.equals(o.kind) && !o.filled) {
                 String hungry = hungriest(kingdom);
@@ -349,7 +363,7 @@ final class KingdomOrders {
         }
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty()) {
-            player.sendSystemMessage(text(kingdom, board.get()));
+            player.sendSystemMessage(text(kingdom, board.get(), false, player.getUUID().toString()));
             return;
         }
         if (held.has(DataComponents.CUSTOM_DATA)) {
@@ -364,7 +378,9 @@ final class KingdomOrders {
             say(player, "This board does not want that.", ChatFormatting.RED);
             return;
         }
-        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), held.getCount());
+        String who = player.getUUID().toString();
+        boolean doneBefore = turnInDone(kingdom, index, who);
+        Orders.Given g = orders.give(kingdom, index, who, held.getCount());
         if (g.status() != Orders.Status.OK) {
             refused(player, g);
             return;
@@ -374,16 +390,31 @@ final class KingdomOrders {
         s.saveInventory(player);
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        player.sendSystemMessage(handInLine(label, g), true);
+        player.sendSystemMessage(handInLine(label, g, turnInNote(doneBefore, turnInDone(kingdom, index, who))), true);
     }
 
-    /** {@code +24 Wheat. 24 to go. +30 Valor}, or the filled line. */
+    private boolean turnInDone(String kingdom, int index, String player) {
+        return orders.peek(kingdom).map(b -> Orders.turnInDone(b.orders.get(index), player)).orElse(false);
+    }
+
+    /** {@code Turn-in done.} the first time, {@code Your Valor is paid.} on goods brought after it, else null. */
+    static String turnInNote(boolean doneBefore, boolean doneNow) {
+        if (doneBefore) return "Your Valor is paid.";
+        return doneNow ? "Turn-in done." : null;
+    }
+
     static Component handInLine(String label, Orders.Given g) {
+        return handInLine(label, g, null);
+    }
+
+    /** {@code +16 Wheat. 32 to go. +10 Valor. Turn-in done.}, or the filled line. */
+    static Component handInLine(String label, Orders.Given g, String note) {
         StringBuilder b = new StringBuilder("+" + g.taken() + " " + label + ".");
         if (g.filled()) b.append(" Order filled!");
         else b.append(" ").append(g.left()).append(" to go.");
-        if (g.valor() > 0) b.append(" +").append(g.valor()).append(" Valor");
-        if (g.valorCapped()) b.append(" (weekly cap)");
+        if (g.valor() > 0) b.append(" +").append(g.valor()).append(" Valor").append(g.valorCapped() ? " (weekly cap)." : ".");
+        else if (g.valorCapped()) b.append(" Weekly Valor cap reached.");
+        if (note != null && !(g.valor() > 0 && note.startsWith("Your"))) b.append(" ").append(note);
         return Component.literal(b.toString()).withStyle(g.filled() ? ChatFormatting.GOLD : ChatFormatting.GREEN);
     }
 
@@ -411,11 +442,15 @@ final class KingdomOrders {
         if (board(kingdom).isEmpty()) return;
         int index = orders.find(kingdom, o -> Orders.PLACE.equals(o.kind) && blockId.equals(o.target));
         if (index < 0) return;
-        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), 1);
+        String who = player.getUUID().toString();
+        boolean doneBefore = turnInDone(kingdom, index, who);
+        Orders.Given g = orders.give(kingdom, index, who, 1);
         if (g.status() != Orders.Status.OK) return;
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
-        player.sendSystemMessage(handInLine(label, g), true);
+        // One block at a time: only the moment the turn-in is reached is worth a word.
+        boolean doneNow = turnInDone(kingdom, index, who);
+        player.sendSystemMessage(handInLine(label, g, !doneBefore && doneNow ? "Turn-in done." : null), true);
     }
 
     private void broken(ServerPlayer player, Level level, BlockPos pos, String blockId) {

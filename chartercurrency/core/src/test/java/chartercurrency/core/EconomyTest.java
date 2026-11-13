@@ -2042,12 +2042,12 @@ public final class EconomyTest {
 
         Orders.Given g = o.give("org:az", 0, a, 64);
         check("takes at most half the order from one player", g.status() == Orders.Status.OK && g.taken() == 24);
-        check("16 wheat is one share: 24 wheat pays 30 Valor", g.valor() == 30);
+        check("a turn-in is 16 wheat for one share: 24 wheat pays 20 Valor, not 30", g.valor() == 20);
         check("a second try from the same player hits the half rule",
                 o.give("org:az", 0, a, 1).status() == Orders.Status.HALF_LIMIT);
         Orders.Given last = o.give("org:az", 0, b, 30);
         check("the second player fills it and is charged only what was left",
-                last.taken() == 24 && last.filled() && last.renown() == 50 && last.valor() == 30);
+                last.taken() == 24 && last.filled() && last.renown() == 50 && last.valor() == 20);
         check("a filled order takes nothing more", o.give("org:az", 0, b, 5).status() == Orders.Status.FILLED);
         check("the season point for a filled order is sent once, never again",
                 o.markEffort("org:az", 0) && !o.markEffort("org:az", 0) && o.filledCount("org:az") == 1);
@@ -2081,12 +2081,16 @@ public final class EconomyTest {
                 crates.board("org:big", now, k -> true).orElseThrow().orders.get(0).need == 14);
 
         Orders capped = new Orders(null, new Orders.Settings(true, 7, 0, 12, 12, 50, 100, 150, 1.0, 14, true,
-                true, List.of("crop")), List.of(new Orders.PoolEntry("w", "crop", Orders.ITEM, "minecraft:wheat",
-                null, 1, 100, 0, "W", 1)), () -> { });
+                true, List.of("crop", "food")), List.of(new Orders.PoolEntry("w", "crop", Orders.ITEM, "minecraft:wheat",
+                null, 1, 100, 0, "W", 1), new Orders.PoolEntry("b", "food", Orders.ITEM, "minecraft:bread",
+                null, 1, 100, 0, "B", 1)), () -> { });
         capped.roll(1);
         capped.board("org:k", now, k -> false).orElseThrow();
-        Orders.Given big = capped.give("org:k", 0, a, 12);
-        check("Valor stops at 150 a week, and says it was capped", big.valor() == 150 && big.valorCapped());
+        Orders.Given first = capped.give("org:k", 0, a, 12);
+        check("one player can fill a whole order, and is paid one turn-in for it",
+                first.filled() && first.taken() == 12 && first.valor() == 100);
+        Orders.Given big = capped.give("org:k", 1, a, 1);
+        check("Valor stops at 150 a week, and says it was capped", big.valor() == 50 && big.valorCapped());
         capped.roll(2);
         check("a new week clears the board and the weekly Valor",
                 capped.valorThisWeek(a) == 0 && capped.peek("org:k").isEmpty());
@@ -2115,7 +2119,14 @@ public final class EconomyTest {
         check("the shipped slots draw six orders", six.orders.size() == 6);
         long shareSum = 0;
         for (Orders.Order x : six.orders) shareSum += x.share;
-        check("one share of every order pays 140 Valor (owner: about 150 a week)", shareSum == 140);
+        check("one turn-in on every order pays 120 Valor (owner, 2026-11-13: 10 easy, 25 hard)", shareSum == 120);
+        boolean tiers = true;
+        for (Orders.PoolEntry e : Orders.defaultPool()) {
+            boolean easy = "crop".equals(e.slot()) || "food".equals(e.slot());
+            tiers &= e.share() == (easy ? 10 : 25);
+        }
+        check("the shipped pool pays 10 for crops and food, 25 for the rest", tiers);
+        check("the shipped settings have no half limit", Orders.Settings.defaults().maxShareOfOrder() == 1.0);
     }
 
     private static void analytics() {
