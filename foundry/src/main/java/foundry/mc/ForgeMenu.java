@@ -33,15 +33,19 @@ public final class ForgeMenu extends SimpleGui {
     static final int DEBOUNCE = 4;
     static final double REACH = 6.0;
 
-    enum View { CRAFT, RECIPE, ENCHANT, PICK_ITEM, PICK_BOOK }
+    enum View { CRAFT, RECIPE, ENCHANT }
+
+    /** Things listed on the anvil screen at a time (rows 4 and 5). */
+    public static final int ANVIL_PER_PAGE = 18;
 
     private final ResourceKey<Level> dimension;
     private final BlockPos pos;
     View view = View.CRAFT;
     int page;
     ResourceKey<Recipe<?>> recipe;
-    int itemSlot = -1, bookSlot = -1;
-    ItemStack itemSeen = ItemStack.EMPTY, bookSeen = ItemStack.EMPTY;
+    /** The anvil's two inputs: inventory slots and the stacks as they were put in (nothing moves until the result is taken). */
+    int firstSlot = -1, secondSlot = -1;
+    ItemStack firstSeen = ItemStack.EMPTY, secondSeen = ItemStack.EMPTY;
     private long lastPress = -100;
     private int age;
 
@@ -101,24 +105,31 @@ public final class ForgeMenu extends SimpleGui {
             case CRAFT -> drawCraft();
             case RECIPE -> drawRecipe();
             case ENCHANT -> drawEnchant();
-            case PICK_ITEM -> drawPick(false);
-            case PICK_BOOK -> drawPick(true);
         }
     }
 
+    /**
+     * The two big tabs across the top row (owner, 2026-11-13: the small icons were confusing): four crafting tables for
+     * "Make something", four anvils for "Enchant something". The open one glows.
+     */
     private void tabs() {
         boolean craft = view == View.CRAFT || view == View.RECIPE;
-        setSlot(0, new GuiElementBuilder(Items.CRAFTING_TABLE).setName(text("Craft", craft ? ChatFormatting.GOLD : ChatFormatting.GRAY))
-                .glow(craft).setCallback((i, t, a, g) -> { if (press()) show(View.CRAFT); }));
-        setSlot(1, new GuiElementBuilder(Items.ANVIL).setName(text("Enchant", craft ? ChatFormatting.GRAY : ChatFormatting.GOLD))
-                .glow(!craft).setCallback((i, t, a, g) -> { if (press()) show(View.ENCHANT); }));
+        for (int i = 0; i < 4; i++) {
+            setSlot(i, new GuiElementBuilder(Items.CRAFTING_TABLE)
+                    .setName(text("Make something", craft ? ChatFormatting.GOLD : ChatFormatting.GRAY))
+                    .addLoreLine(text("Weapons and upgrades", ChatFormatting.DARK_GRAY))
+                    .glow(craft).setCallback((n, t, a, g) -> { if (press()) show(View.CRAFT); }));
+            setSlot(5 + i, new GuiElementBuilder(Items.ANVIL)
+                    .setName(text("Enchant something", craft ? ChatFormatting.GRAY : ChatFormatting.GOLD))
+                    .addLoreLine(text("Books, repairs, combining", ChatFormatting.DARK_GRAY))
+                    .glow(!craft).setCallback((n, t, a, g) -> { if (press()) show(View.ENCHANT); }));
+        }
     }
 
     // ---- craft ----
 
     private void drawCraft() {
         tabs();
-        setSlot(8, new GuiElementBuilder(Items.BOOK).setName(text("Tap a weapon to see what it takes.", ChatFormatting.GRAY)));
         List<ForgeRules.Plan> plans = new ArrayList<>();
         for (var h : ForgeRules.recipesFor(player)) plans.add(ForgeRules.plan(player, h));
         plans.sort((a, b) -> Boolean.compare(!a.ready(), !b.ready()));
@@ -202,89 +213,158 @@ public final class ForgeMenu extends SimpleGui {
         setSlot(49, button);
     }
 
-    // ---- enchant ----
+    // ---- enchant: one anvil screen ----
+    //
+    //  row 1   the tabs
+    //  row 2   .  [first] + [second] = [result]  .
+    //  row 3   [hint]  .  .  .  .  [cost]  .  .
+    //  row 4-5 the player's own things, tap one to put it in (18 a page)
+    //  row 6   < Prev        Page        Next >
+    //
+    // Every step is a tap on a chest slot (known to work through Geyser); nothing reads taps in the player's own rows.
 
-    /** Forgets a pick whose stack moved or changed since. */
+    public static final int FIRST = 11, PLUS = 12, SECOND = 13, EQUALS = 14, RESULT = 15, HINT = 18, COST = 24, LIST = 27;
+
+    /** Forgets an input whose stack moved or changed since it was put in. */
     private void recheck() {
         var inv = player.getInventory();
-        if (itemSlot >= 0 && !ItemStack.matches(inv.getItem(itemSlot), itemSeen)) { itemSlot = -1; itemSeen = ItemStack.EMPTY; }
-        if (bookSlot >= 0 && !ItemStack.matches(inv.getItem(bookSlot), bookSeen)) { bookSlot = -1; bookSeen = ItemStack.EMPTY; }
+        if (firstSlot >= 0 && !ItemStack.matches(inv.getItem(firstSlot), firstSeen)) { firstSlot = -1; firstSeen = ItemStack.EMPTY; }
+        if (secondSlot >= 0 && !ItemStack.matches(inv.getItem(secondSlot), secondSeen)) { secondSlot = -1; secondSeen = ItemStack.EMPTY; }
+    }
+
+    /** The inventory slots worth showing: with no first yet, what can go first; with one, what it combines with. */
+    List<Integer> candidates() {
+        var inv = player.getInventory();
+        List<Integer> out = new ArrayList<>();
+        for (int s = 0; s < ForgeRules.SLOTS; s++) {
+            if (s == firstSlot || s == secondSlot) continue;
+            ItemStack stack = inv.getItem(s);
+            if (stack.isEmpty()) continue;
+            if (firstSlot < 0) {
+                if (ForgeRules.enchantableItem(stack)) out.add(s);
+            } else {
+                var c = ForgeRules.preview(player, firstSeen, stack);
+                if (c.ok() || "Too expensive".equals(c.problem())) out.add(s);
+            }
+        }
+        return out;
+    }
+
+    /** Puts an inventory slot into the first empty input (the second is replaced when both are full). */
+    void putIn(int slot, ItemStack seen) {
+        if (!ItemStack.matches(player.getInventory().getItem(slot), seen)) return;
+        if (firstSlot < 0) {
+            firstSlot = slot;
+            firstSeen = seen;
+        } else {
+            secondSlot = slot;
+            secondSeen = seen;
+        }
     }
 
     private void drawEnchant() {
         tabs();
         recheck();
-        setSlot(8, new GuiElementBuilder(Items.BOOK).setName(text("Pick an item and a book.", ChatFormatting.GRAY)));
-        setSlot(19, itemSlot < 0
-                ? new GuiElementBuilder(Items.STAINED_GLASS_PANE.lightGray()).setName(text("Pick an item", ChatFormatting.YELLOW))
-                        .setCallback((i, t, a, g) -> { if (press()) show(View.PICK_ITEM); })
-                : GuiElementBuilder.from(itemSeen.copy()).addLoreLine(text("Tap to change", ChatFormatting.YELLOW))
-                        .setCallback((i, t, a, g) -> { if (press()) show(View.PICK_ITEM); }));
-        setSlot(21, new GuiElementBuilder(Items.PAPER).setName(text("+", ChatFormatting.GRAY)));
-        setSlot(23, bookSlot < 0
-                ? new GuiElementBuilder(Items.STAINED_GLASS_PANE.lightGray()).setName(text("Pick a book", ChatFormatting.YELLOW))
-                        .setCallback((i, t, a, g) -> { if (press()) show(View.PICK_BOOK); })
-                : GuiElementBuilder.from(bookSeen.copy()).addLoreLine(text("Tap to change", ChatFormatting.YELLOW))
-                        .setCallback((i, t, a, g) -> { if (press()) show(View.PICK_BOOK); }));
-        setSlot(24, new GuiElementBuilder(Items.PAPER).setName(text("=", ChatFormatting.GRAY)));
-        if (itemSlot < 0 || bookSlot < 0) return;
-        var c = ForgeRules.preview(player, itemSeen, bookSeen);
-        if (!c.ok()) {
-            setSlot(25, new GuiElementBuilder(Items.BARRIER).setName(text(c.problem(), ChatFormatting.RED)));
+        setSlot(FIRST, firstSlot < 0
+                ? new GuiElementBuilder(Items.STAINED_GLASS_PANE.lightGray()).setName(text("First: tap a thing below", ChatFormatting.YELLOW))
+                : GuiElementBuilder.from(firstSeen.copy()).addLoreLine(text("Tap to take it out", ChatFormatting.YELLOW))
+                        .setCallback((i, t, a, g) -> {
+                            if (!press()) return;
+                            firstSlot = -1;
+                            firstSeen = ItemStack.EMPTY;
+                            secondSlot = -1;
+                            secondSeen = ItemStack.EMPTY;
+                            draw();
+                        }));
+        setSlot(PLUS, new GuiElementBuilder(Items.STAINED_GLASS_PANE.gray()).setName(text("+", ChatFormatting.GRAY)));
+        setSlot(SECOND, secondSlot < 0
+                ? new GuiElementBuilder(Items.STAINED_GLASS_PANE.lightGray()).setName(text(firstSlot < 0
+                        ? "Second: a book or item" : "Second: tap a thing below", ChatFormatting.YELLOW))
+                : GuiElementBuilder.from(secondSeen.copy()).addLoreLine(text("Tap to take it out", ChatFormatting.YELLOW))
+                        .setCallback((i, t, a, g) -> {
+                            if (!press()) return;
+                            secondSlot = -1;
+                            secondSeen = ItemStack.EMPTY;
+                            draw();
+                        }));
+        setSlot(EQUALS, new GuiElementBuilder(Items.STAINED_GLASS_PANE.gray()).setName(text("=", ChatFormatting.GRAY)));
+        setSlot(HINT, new GuiElementBuilder(Items.BOOK).setName(text("Tap your things below", ChatFormatting.GRAY))
+                .addLoreLine(text("Books, gear, or repair stuff", ChatFormatting.DARK_GRAY)));
+        drawResult();
+        drawList();
+    }
+
+    private void drawResult() {
+        if (firstSlot < 0 || secondSlot < 0) {
+            setSlot(RESULT, new GuiElementBuilder(Items.STAINED_GLASS_PANE.lightGray()).setName(text("Result shows here", ChatFormatting.GRAY)));
             return;
         }
-        setSlot(25, GuiElementBuilder.from(c.result().copy()));
+        var c = ForgeRules.preview(player, firstSeen, secondSeen);
+        if (!c.ok()) {
+            setSlot(RESULT, new GuiElementBuilder(Items.BARRIER).setName(text(c.problem(), ChatFormatting.RED)));
+            return;
+        }
         boolean afford = player.hasInfiniteMaterials() || player.experienceLevel >= c.cost();
+        setSlot(RESULT, GuiElementBuilder.from(c.result().copy())
+                .addLoreLine(text(afford ? "Tap to take it" : "Not enough levels", afford ? ChatFormatting.GREEN : ChatFormatting.RED))
+                .setCallback((i, t, a, g) -> {
+                    if (!press()) return;
+                    takeResult();
+                }));
         var cost = new GuiElementBuilder(Items.EXPERIENCE_BOTTLE)
                 .setName(text(c.cost() + (c.cost() == 1 ? " level" : " levels"), afford ? ChatFormatting.GREEN : ChatFormatting.RED));
         if (!afford) cost.addLoreLine(text("You have " + player.experienceLevel, ChatFormatting.RED));
-        setSlot(40, cost);
-        setSlot(49, new GuiElementBuilder((Item) (afford ? Items.CONCRETE.lime() : Items.CONCRETE.gray()))
-                .setName(text("Enchant it", afford ? ChatFormatting.GREEN : ChatFormatting.GRAY))
-                .setCallback((i, t, a, g) -> {
-                    if (!press()) return;
-                    var out = ForgeRules.enchant(player, itemSlot, itemSeen, bookSlot, bookSeen);
-                    if (out.done()) {
-                        player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8f, 1.0f);
-                        itemSeen = player.getInventory().getItem(itemSlot).copy();
-                        bookSlot = -1;
-                        bookSeen = ItemStack.EMPTY;
-                    }
-                    tell(out);
-                    draw();
-                }));
+        setSlot(COST, cost);
     }
 
-    private void drawPick(boolean books) {
-        setSlot(0, new GuiElementBuilder(Items.ARROW).setName(text("Back", ChatFormatting.YELLOW))
-                .setCallback((i, t, a, g) -> { if (press()) { view = View.ENCHANT; draw(); } }));
-        setSlot(4, new GuiElementBuilder(books ? Items.ENCHANTED_BOOK : Items.IRON_SWORD)
-                .setName(text(books ? "Pick a book" : "Pick an item", ChatFormatting.GOLD)));
-        var inv = player.getInventory();
-        List<Integer> found = new ArrayList<>();
-        for (int s = 0; s < ForgeRules.SLOTS; s++) {
-            ItemStack stack = inv.getItem(s);
-            if (books ? ForgeRules.isBook(stack) && s != itemSlot : ForgeRules.enchantableItem(stack) && s != bookSlot) found.add(s);
+    /** The result tapped: the anvil works on the two stacks, and the result stays in, ready for another book. */
+    public ForgeRules.Outcome takeResult() {
+        int slot = firstSlot;
+        var out = ForgeRules.combine(player, firstSlot, firstSeen, secondSlot, secondSeen);
+        if (out.done()) {
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8f, 1.0f);
+            firstSeen = player.getInventory().getItem(slot).copy();
+            secondSlot = -1;
+            secondSeen = ItemStack.EMPTY;
         }
+        tell(out);
+        draw();
+        return out;
+    }
+
+    private void drawList() {
+        var inv = player.getInventory();
+        List<Integer> found = candidates();
         if (found.isEmpty()) {
-            setSlot(22, new GuiElementBuilder(Items.BARRIER)
-                    .setName(text(books ? "No enchanted books on you" : "Nothing to enchant on you", ChatFormatting.GRAY)));
+            setSlot(LIST + 4, new GuiElementBuilder(Items.STAINED_GLASS_PANE.gray()).setName(text(firstSlot < 0
+                    ? "Nothing here to work on" : "Nothing goes with that", ChatFormatting.GRAY)));
             return;
         }
-        int pages = (found.size() + PER_PAGE - 1) / PER_PAGE;
+        int pages = (found.size() + ANVIL_PER_PAGE - 1) / ANVIL_PER_PAGE;
         page = Math.max(0, Math.min(page, pages - 1));
-        for (int n = 0; n < PER_PAGE && page * PER_PAGE + n < found.size(); n++) {
-            int slot = found.get(page * PER_PAGE + n);
+        for (int n = 0; n < ANVIL_PER_PAGE && page * ANVIL_PER_PAGE + n < found.size(); n++) {
+            int slot = found.get(page * ANVIL_PER_PAGE + n);
             ItemStack seen = inv.getItem(slot).copy();
-            setSlot(9 + n, GuiElementBuilder.from(seen.copy()).setCallback((i, t, a, g) -> {
-                if (!press()) return;
-                if (!ItemStack.matches(player.getInventory().getItem(slot), seen)) { draw(); return; }
-                if (books) { bookSlot = slot; bookSeen = seen; } else { itemSlot = slot; itemSeen = seen; }
-                view = View.ENCHANT;
-                draw();
-            }));
+            setSlot(LIST + n, GuiElementBuilder.from(seen.copy()).addLoreLine(text("Tap to put it in", ChatFormatting.YELLOW))
+                    .setCallback((i, t, a, g) -> {
+                        if (!press()) return;
+                        putIn(slot, seen);
+                        draw();
+                    }));
         }
         pager(pages);
+    }
+
+    /** Taps the screen's slot as a player would (for tests): runs that slot's button. */
+    public void tap(int slot) {
+        lastPress = -100;
+        var element = getGuiElement(slot);
+        if (element != null) element.getGuiCallback().click(slot, eu.pb4.sgui.api.ClickType.MOUSE_LEFT, net.minecraft.world.inventory.ContainerInput.PICKUP, this);
+    }
+
+    /** Shows the Enchant screen (for tests). */
+    public void showEnchant() {
+        show(View.ENCHANT);
     }
 
     private void tell(ForgeRules.Outcome out) {

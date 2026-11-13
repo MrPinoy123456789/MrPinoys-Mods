@@ -241,39 +241,54 @@ public final class ForgeRules {
         if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
     }
 
-    // ---- enchanting ----
+    // ---- the anvil ----
 
-    /** May this stack go in the Forge's item slot: anything enchantable or already enchanted, or an enchanted book. */
+    /** Worth listing on the anvil screen as a first thing: anything enchantable, enchanted, worn, or an enchanted book. */
     public static boolean enchantableItem(ItemStack stack) {
-        return !stack.isEmpty() && (stack.has(DataComponents.ENCHANTABLE) || stack.isEnchanted() || isBook(stack));
+        return !stack.isEmpty() && (stack.has(DataComponents.ENCHANTABLE) || stack.isEnchanted() || isBook(stack)
+                || stack.isDamageableItem());
     }
 
-    /** May this stack go in the book slot: an enchanted book. */
+    /** An enchanted book. */
     public static boolean isBook(ItemStack stack) {
         return stack.is(Items.ENCHANTED_BOOK);
     }
 
-    /** An anvil's answer for an item and a book: the result (empty when none), the level cost, and why not. */
-    public record Combine(ItemStack result, int cost, String problem) {
+    /**
+     * An anvil's answer for two stacks: the result (empty when none), the level cost, why not, and how many of the
+     * second it takes (a repair takes some of a stack of material; anything else takes the whole second stack, as a
+     * vanilla anvil does: -1).
+     */
+    public record Combine(ItemStack result, int cost, String problem, int takes) {
+        public Combine(ItemStack result, int cost, String problem) {
+            this(result, cost, problem, -1);
+        }
+
         public boolean ok() {
             return problem == null;
         }
     }
 
-    /** What the anvil would make of these two, without touching the player's items. */
-    public static Combine preview(ServerPlayer player, ItemStack item, ItemStack book) {
-        if (item.isEmpty() || book.isEmpty()) return new Combine(ItemStack.EMPTY, 0, "Pick an item and a book");
+    /**
+     * What an anvil would make of these two, without touching the player's items: book onto item, book with book,
+     * item with item, and repair with material, all by the server's own anvil, so every enchantment's items, max level
+     * and exclusions apply, custom ones included. Its level cap is the server anvil's own (none while the
+     * anvil-too-expensive-fix mod is installed). No renaming: the first keeps its name.
+     */
+    public static Combine preview(ServerPlayer player, ItemStack first, ItemStack second) {
+        if (first.isEmpty() || second.isEmpty()) return new Combine(ItemStack.EMPTY, 0, "Put two things in");
         AnvilMenu anvil = new AnvilMenu(0, player.getInventory());
         try {
-            anvil.getSlot(AnvilMenu.INPUT_SLOT).set(item.copyWithCount(1));
-            anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(book.copyWithCount(1));
+            anvil.getSlot(AnvilMenu.INPUT_SLOT).set(first.copy());
+            anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(second.copy());
             // the anvil strips a custom name it was not told to keep: tell it the name it has
-            if (item.has(DataComponents.CUSTOM_NAME)) anvil.setItemName(item.getHoverName().getString());
+            if (first.has(DataComponents.CUSTOM_NAME)) anvil.setItemName(first.getHoverName().getString());
             anvil.createResult();
             ItemStack result = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().copy();
             int cost = anvil.getCost();
             if (result.isEmpty()) return new Combine(ItemStack.EMPTY, cost, cost >= 40 ? "Too expensive" : "Can't combine");
-            return new Combine(result, cost, null);
+            int count = ((foundry.mixin.AnvilRepairCount) anvil).foundry$repairCount();
+            return new Combine(result, cost, null, count > 0 ? count : -1);
         } finally {
             // never call removed(): it would hand the copies to the player. Empty the slots instead.
             anvil.getSlot(AnvilMenu.INPUT_SLOT).set(ItemStack.EMPTY);
@@ -283,35 +298,37 @@ public final class ForgeRules {
     }
 
     /**
-     * Puts the book on the item, from the inventory as it is now. {@code itemSeen} and {@code bookSeen} are the stacks
-     * the player picked: if either slot changed since, nothing happens. Takes the levels and the book, and the result
-     * takes the item's slot.
+     * Works the anvil on two of the player's own stacks, as they are now. {@code firstSeen} and {@code secondSeen} are
+     * the stacks the player put in: if either slot changed since, nothing happens. Only now does anything leave the
+     * inventory: the levels, the first (its slot takes the result) and the second (some of a repair material, else all
+     * of it).
      */
-    public static Outcome enchant(ServerPlayer player, int itemSlot, ItemStack itemSeen, int bookSlot, ItemStack bookSeen) {
+    public static Outcome combine(ServerPlayer player, int firstSlot, ItemStack firstSeen, int secondSlot, ItemStack secondSeen) {
         Inventory inv = player.getInventory();
-        if (itemSlot < 0 || bookSlot < 0 || itemSlot >= SLOTS || bookSlot >= SLOTS || itemSlot == bookSlot) {
-            return new Outcome(false, "Pick an item and a book");
+        if (firstSlot < 0 || secondSlot < 0 || firstSlot >= SLOTS || secondSlot >= SLOTS || firstSlot == secondSlot) {
+            return new Outcome(false, "Put two things in");
         }
-        ItemStack item = inv.getItem(itemSlot), book = inv.getItem(bookSlot);
-        if (!ItemStack.matches(item, itemSeen) || !ItemStack.matches(book, bookSeen) || !isBook(book) || !enchantableItem(item)) {
+        ItemStack first = inv.getItem(firstSlot), second = inv.getItem(secondSlot);
+        if (!ItemStack.matches(first, firstSeen) || !ItemStack.matches(second, secondSeen)) {
             return new Outcome(false, "Something changed. Try again.");
         }
-        Combine c = preview(player, item, book);
+        Combine c = preview(player, first, second);
         if (!c.ok()) return new Outcome(false, c.problem());
         if (!player.hasInfiniteMaterials() && player.experienceLevel < c.cost()) {
             return new Outcome(false, "Needs " + c.cost() + " levels");
         }
         if (!player.hasInfiniteMaterials()) player.giveExperienceLevels(-c.cost());
-        book.shrink(1);
-        if (item.getCount() > 1) {
-            item.shrink(1);
-            give(player, c.result());
-        } else {
-            inv.setItem(itemSlot, c.result());
-        }
+        if (c.takes() > 0) second.shrink(c.takes());
+        else inv.setItem(secondSlot, ItemStack.EMPTY);
+        inv.setItem(firstSlot, c.result());
         inv.setChanged();
         player.containerMenu.broadcastChanges();
         player.inventoryMenu.broadcastChanges();
-        return new Outcome(true, "Enchanted " + c.result().getHoverName().getString());
+        return new Outcome(true, "Done: " + c.result().getHoverName().getString());
+    }
+
+    /** {@link #combine} for a book onto an item (kept for the older callers and tests). */
+    public static Outcome enchant(ServerPlayer player, int itemSlot, ItemStack itemSeen, int bookSlot, ItemStack bookSeen) {
+        return combine(player, itemSlot, itemSeen, bookSlot, bookSeen);
     }
 }

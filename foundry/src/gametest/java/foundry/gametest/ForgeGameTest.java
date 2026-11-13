@@ -300,4 +300,130 @@ public final class ForgeGameTest {
             helper.succeed();
         });
     }
+
+    // ---- the one screen anvil (owner, 2026-11-13) ----
+
+    private static int listed(ForgeMenu menu, Item item, int skip) {
+        for (int n = 0; n < ForgeMenu.ANVIL_PER_PAGE; n++) {
+            var e = menu.getGuiElement(ForgeMenu.LIST + n);
+            if (e != null && e.getItemStack().is(item) && skip-- == 0) return ForgeMenu.LIST + n;
+        }
+        return -1;
+    }
+
+    private static ForgeMenu anvil(ServerPlayer player) {
+        var menu = ForgeMenu.of(player, null);
+        menu.showEnchant();
+        return menu;
+    }
+
+    /** Book onto item, all by taps on the chest: tap the sword, tap the book, tap the result. Nothing moves before that. */
+    @GameTest
+    public void theAnvilScreenPutsABookOnByTaps(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+        player.getInventory().setItem(7, book(helper, Enchantments.SHARPNESS, 3));
+        var menu = anvil(player);
+        int sword = listed(menu, Items.IRON_SWORD, 0);
+        helper.assertTrue(sword >= 0 && listed(menu, Items.ENCHANTED_BOOK, 0) >= 0, "the sword and the book are listed");
+        menu.tap(sword);
+        helper.assertTrue(menu.getGuiElement(ForgeMenu.FIRST).getItemStack().is(Items.IRON_SWORD), "the sword is first");
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        helper.assertTrue(menu.getGuiElement(ForgeMenu.SECOND).getItemStack().is(Items.ENCHANTED_BOOK), "the book is second");
+        var shown = menu.getGuiElement(ForgeMenu.RESULT).getItemStack();
+        helper.assertTrue(shown.is(Items.IRON_SWORD) && shown.getEnchantments().getLevel(ench(helper, Enchantments.SHARPNESS)) == 3,
+                "the result shows the sharp sword: " + shown);
+        helper.assertTrue(player.getInventory().getItem(0).is(Items.IRON_SWORD) && player.getInventory().getItem(0).getEnchantments().isEmpty()
+                && player.getInventory().getItem(7).is(Items.ENCHANTED_BOOK), "nothing has moved yet");
+        // a tap on a filled slot takes it back out
+        menu.tap(ForgeMenu.SECOND);
+        helper.assertFalse(menu.getGuiElement(ForgeMenu.SECOND).getItemStack().is(Items.ENCHANTED_BOOK), "tapped, the book comes out");
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        int levels = player.experienceLevel;
+        var out = menu.takeResult();
+        helper.assertTrue(out.done(), "taken: " + out.message());
+        helper.assertTrue(player.getInventory().getItem(0).getEnchantments().getLevel(ench(helper, Enchantments.SHARPNESS)) == 3,
+                "the sword in its own slot is sharp");
+        helper.assertTrue(player.getInventory().getItem(7).isEmpty() && player.experienceLevel < levels, "the book and the levels are spent");
+        helper.assertTrue(menu.getGuiElement(ForgeMenu.FIRST).getItemStack().is(Items.IRON_SWORD), "the sword stays in, ready for more");
+        helper.succeed();
+    }
+
+    /** Book with book: two Sharpness III books make one Sharpness IV book. */
+    @GameTest
+    public void theAnvilScreenJoinsTwoBooks(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        player.getInventory().setItem(0, book(helper, Enchantments.SHARPNESS, 3));
+        player.getInventory().setItem(1, book(helper, Enchantments.SHARPNESS, 3));
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        var out = menu.takeResult();
+        helper.assertTrue(out.done(), "joined: " + out.message());
+        var made = player.getInventory().getItem(0).get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+        helper.assertTrue(made != null && made.getLevel(ench(helper, Enchantments.SHARPNESS)) == 4, "a Sharpness IV book: " + made);
+        helper.assertTrue(player.getInventory().getItem(1).isEmpty(), "the second book is used");
+        helper.succeed();
+    }
+
+    /** Item with item: two worn iron swords make one less worn, as an anvil does. */
+    @GameTest
+    public void theAnvilScreenJoinsTwoItems(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        var a = new ItemStack(Items.IRON_SWORD);
+        a.setDamageValue(200);
+        var b = new ItemStack(Items.IRON_SWORD);
+        b.setDamageValue(200);
+        player.getInventory().setItem(0, a);
+        player.getInventory().setItem(1, b);
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        var out = menu.takeResult();
+        helper.assertTrue(out.done(), "joined: " + out.message());
+        helper.assertTrue(player.getInventory().getItem(0).getDamageValue() < 200 && player.getInventory().getItem(1).isEmpty(),
+                "one sword, less worn: " + player.getInventory().getItem(0).getDamageValue());
+        helper.succeed();
+    }
+
+    /** Repair with material: a worn iron sword and iron ingots; only the ingots the anvil needs are taken. */
+    @GameTest
+    public void theAnvilScreenRepairsWithMaterial(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        var sword = new ItemStack(Items.IRON_SWORD);
+        sword.setDamageValue(sword.getMaxDamage() - 10);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().setItem(1, new ItemStack(Items.IRON_INGOT, 10));
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        helper.assertTrue(listed(menu, Items.IRON_INGOT, 0) >= 0, "with a sword in, the ingots are listed");
+        menu.tap(listed(menu, Items.IRON_INGOT, 0));
+        var out = menu.takeResult();
+        helper.assertTrue(out.done(), "repaired: " + out.message());
+        int left = player.getInventory().getItem(1).getCount();
+        helper.assertTrue(left > 0 && left < 10, "only some ingots used, " + left + " left");
+        helper.assertTrue(player.getInventory().getItem(0).getDamageValue() < sword.getMaxDamage() - 10, "the sword is mended");
+        helper.succeed();
+    }
+
+    /** Closing with things put in loses nothing: they never left the inventory. */
+    @GameTest
+    public void closingTheAnvilScreenLosesNothing(GameTestHelper helper) {
+        var player = player(helper);
+        var sword = new ItemStack(Items.IRON_SWORD);
+        var book = book(helper, Enchantments.SHARPNESS, 3);
+        player.getInventory().setItem(0, sword.copy());
+        player.getInventory().setItem(1, book.copy());
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        menu.close();
+        helper.assertTrue(ItemStack.matches(player.getInventory().getItem(0), sword)
+                && ItemStack.matches(player.getInventory().getItem(1), book), "both still in the inventory, unchanged");
+        helper.succeed();
+    }
 }
