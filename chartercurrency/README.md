@@ -413,15 +413,18 @@ Sovereigns paid straight into the seller's account. No rotation, no kingdom, no 
   opens a one-row chest menu (Bedrock gets it through Geyser). It answers while that block stands; breaking it or
   `/chartercurrency buyer remove <x y z>` unbinds it. `buyer list` shows the sites and the items; `buyer reload`
   reads `buyer.json` again. More than one buyer can exist.
-- **The menu.** Each item: its name, `64 for 25 Sovereigns`, and `3 turn-ins left today`. A tap sells one stack of
-  plain items (nothing renamed, enchanted or damaged) and says `+25 Sovereigns for 64 Iron ingots. 3 left today.`
+- **The menu.** Each item: its name, `64 for 200 Sovereigns`, and how many more stacks of it the player
+  can sell today (`3 left today`). A tap sells one stack of
+  plain items (nothing renamed, enchanted or damaged) and says `+200 Sovereigns for 64 Iron ingots. 3 left today.`
   Refusals: `You need 64 Iron ingots.`, `No turn-ins left today.`
 - **`buyer.json`.** `perDay` (4) turn-ins a day per player, across all items, or for each item when `perItem` is
-  true. `items`: key, item, label, sovereigns a stack, up to 8. Shipped: iron ingots 25, steak 20, coal 15, bones 15,
-  wheat 10, pumpkins 10. An item the shop sells for less than the buyer pays is switched off with a log warning, so
+  true. `items`: key, item, label, sovereigns a stack, and `stacksPerTurnIn` (1 when left out: how many stacks of
+  it make one turn-in), up to 8. Shipped (owner, 2026-11-13): diamonds 2000, iron ingots 200, steak 160, coal 160,
+  pumpkins 160, wheat 80 with `stacksPerTurnIn` 2, so 8 wheat stacks fill the day like 4 of anything else. Mixes
+  count in whole stacks (three wheat and an iron leave room for one wheat or no iron). An item the shop sells for less than the buyer pays is switched off with a log warning, so
   nothing can be bought and sold back.
 - The day turns over with the shop's daily limits. Each sale is logged
-  (`X sold 64 Iron ingots at spawn for 25 Sovereigns`, analytics `spawn_turn_in`). Counts are in `buyer_state.json`,
+  (`X sold 64 Iron ingots at spawn for 200 Sovereigns`, analytics `spawn_turn_in`). Counts are in `buyer_state.json`,
   sites in `buyer_sites.json`.
 
 ## Setting up a server

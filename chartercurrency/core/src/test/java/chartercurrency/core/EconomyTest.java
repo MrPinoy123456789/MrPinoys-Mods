@@ -2008,22 +2008,35 @@ public final class EconomyTest {
         section("Spawn turn-ins");
         String p = "00000000-0000-0000-0000-0000000000aa";
         SpawnBuyer b = new SpawnBuyer(null, new SpawnBuyer.Settings(4, false, SpawnBuyer.Settings.defaults().items()), () -> { });
-        check("4 turn-ins a day to start", b.left(p, "iron", 10) == 4);
+        check("4 turn-ins a day to start, and 8 stacks of wheat (2 a turn-in)",
+                b.left(p, "iron", 10) == 4 && b.left(p, "wheat", 10) == 8);
+        b.take(p, "wheat", 10);
+        b.take(p, "wheat", 10);
+        check("two wheat stacks use one turn-in", b.left(p, "iron", 10) == 3 && b.left(p, "wheat", 10) == 6);
+        b.take(p, "wheat", 10);
+        check("one more wheat leaves half a turn-in: whole numbers only, 2 iron or 5 wheat",
+                b.left(p, "iron", 10) == 2 && b.left(p, "wheat", 10) == 5);
         b.take(p, "iron", 10);
         b.take(p, "coal", 10);
-        b.take(p, "coal", 10);
-        check("they count across every item", b.left(p, "wheat", 10) == 1);
-        check("the fourth is taken and a fifth is not", b.take(p, "wheat", 10) && !b.take(p, "iron", 10));
+        check("three wheat, an iron and a coal leave half a turn-in: one wheat, no iron",
+                b.left(p, "iron", 10) == 0 && b.left(p, "wheat", 10) == 1 && !b.take(p, "iron", 10));
+        check("the last wheat is taken and the day is full", b.take(p, "wheat", 10) && !b.take(p, "wheat", 10));
         check("a new day starts fresh", b.left(p, "iron", 11) == 4);
         b.configure(new SpawnBuyer.Settings(4, true, SpawnBuyer.Settings.defaults().items()));
         b.take(p, "iron", 11);
-        check("perItem counts each item on its own", b.left(p, "iron", 11) == 3 && b.left(p, "coal", 11) == 4);
+        check("perItem counts each item on its own", b.left(p, "iron", 11) == 3 && b.left(p, "coal", 11) == 4
+                && b.left(p, "wheat", 11) == 8);
         b.undo(p, "iron", 11);
         check("a sale that failed to pay gives its turn-in back", b.left(p, "iron", 11) == 4);
-        boolean shipped = SpawnBuyer.Settings.defaults().items().size() == 6
-                && SpawnBuyer.Settings.defaults().items().get(0).item().equals("minecraft:iron_ingot")
-                && SpawnBuyer.Settings.defaults().items().get(0).sovereigns() == 25;
-        check("the shipped list is six items, iron first at 25 Sovereigns a stack, 4 a day in all", shipped
+        List<SpawnBuyer.Item> items = SpawnBuyer.Settings.defaults().items();
+        boolean shipped = items.size() == 6 && items.get(0).item().equals("minecraft:diamond")
+                && items.get(0).sovereigns() == 2000 && items.get(1).sovereigns() == 200
+                && items.get(5).item().equals("minecraft:wheat") && items.get(5).sovereigns() == 80
+                && items.get(5).stacksPerTurnIn() == 2;
+        boolean noBones = true;
+        for (SpawnBuyer.Item i : items) noBones &= !i.item().equals("minecraft:bone");
+        check("the shipped list: diamonds 2000, iron 200, steak, coal and pumpkins 160, wheat 80 at 2 a turn-in, "
+                + "no bones, 4 a day in all", shipped && noBones
                 && SpawnBuyer.Settings.defaults().perDay() == 4 && !SpawnBuyer.Settings.defaults().perItem());
     }
 

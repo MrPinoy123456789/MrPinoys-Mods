@@ -17,11 +17,19 @@ public final class SpawnBuyer {
     /** A turn-in is always one full stack. */
     public static final int STACK = 64;
 
-    /** One item the buyer takes: a stack of {@code item} pays {@code sovereigns}. */
-    public record Item(String key, String item, String label, long sovereigns) {
+    /**
+     * One item the buyer takes: a stack of {@code item} pays {@code sovereigns}. {@code stacksPerTurnIn} stacks of it
+     * make one turn-in (owner, 2026-11-13: wheat pays half and may be sold twice as often, so 2), 1 for most.
+     */
+    public record Item(String key, String item, String label, long sovereigns, int stacksPerTurnIn) {
+        public Item(String key, String item, String label, long sovereigns) {
+            this(key, item, label, sovereigns, 1);
+        }
+
         public Item {
             key = key == null ? "" : key.toLowerCase(Locale.ROOT);
             sovereigns = Math.max(0, sovereigns);
+            stacksPerTurnIn = Math.max(1, stacksPerTurnIn);
         }
     }
 
@@ -32,15 +40,41 @@ public final class SpawnBuyer {
             items = items == null ? List.of() : List.copyOf(items);
         }
 
-        /** The owner's ask: iron (iron farms), and five more nobody can buy in the shop. 4 turn-ins a day in all. */
+        /**
+         * The owner's numbers (2026-11-13): diamonds pay most, iron for the iron farms, wheat at half the rest but
+         * twice as many stacks. 4 turn-ins a day in all.
+         */
         public static Settings defaults() {
             return new Settings(4, false, List.of(
-                    new Item("iron", "minecraft:iron_ingot", "Iron ingots", 25),
-                    new Item("steak", "minecraft:cooked_beef", "Steak", 20),
-                    new Item("coal", "minecraft:coal", "Coal", 15),
-                    new Item("bones", "minecraft:bone", "Bones", 15),
-                    new Item("wheat", "minecraft:wheat", "Wheat", 10),
-                    new Item("pumpkins", "minecraft:pumpkin", "Pumpkins", 10)));
+                    new Item("diamonds", "minecraft:diamond", "Diamonds", 2000),
+                    new Item("iron", "minecraft:iron_ingot", "Iron ingots", 200),
+                    new Item("steak", "minecraft:cooked_beef", "Steak", 160),
+                    new Item("coal", "minecraft:coal", "Coal", 160),
+                    new Item("pumpkins", "minecraft:pumpkin", "Pumpkins", 160),
+                    new Item("wheat", "minecraft:wheat", "Wheat", 80, 2)));
+        }
+
+        /** The stacks of this key that make one turn-in; 1 for a key no longer listed. */
+        int stacksPerTurnIn(String key) {
+            for (Item i : items) if (i.key().equals(key)) return i.stacksPerTurnIn();
+            return 1;
+        }
+
+        /** The least common multiple of every item's stacks per turn-in: the day is counted in these parts. */
+        long parts() {
+            long l = 1;
+            for (Item i : items) l = lcm(l, i.stacksPerTurnIn());
+            return l;
+        }
+
+        private static long lcm(long a, long b) {
+            long x = a, y = b;
+            while (y != 0) {
+                long t = x % y;
+                x = y;
+                y = t;
+            }
+            return a / x * b;
         }
     }
 
@@ -72,18 +106,32 @@ public final class SpawnBuyer {
         this.settings = settings == null ? Settings.defaults() : settings;
     }
 
-    /** Turn-ins this player has left today for this item (all items count together unless {@code perItem}). */
+    /**
+     * Stacks of this item this player may still sell today, a whole number. A stack uses 1/{@code stacksPerTurnIn}
+     * of a turn-in, so two wheat then three iron is fine and the day is full at {@code perDay} turn-ins' worth. With
+     * {@code perItem} each item has {@code perDay} turn-ins of its own.
+     */
     public int left(String player, String key, long day) {
         Settings cfg = settings;
+        String k = key.toLowerCase(Locale.ROOT);
+        int per = cfg.stacksPerTurnIn(k);
         synchronized (lock) {
             roll(day);
             Map<String, Integer> mine = state.sold.get(player.toLowerCase(Locale.ROOT));
-            int used = 0;
-            if (mine != null) {
-                if (cfg.perItem()) used = mine.getOrDefault(key.toLowerCase(Locale.ROOT), 0);
-                else for (int n : mine.values()) used += n;
+            if (cfg.perItem()) {
+                int used = mine == null ? 0 : mine.getOrDefault(k, 0);
+                return Math.max(0, cfg.perDay() * per - used);
             }
-            return Math.max(0, cfg.perDay() - used);
+            // Counted in parts so mixes stay whole: with wheat at 2, a wheat stack is 1 part and the rest 2.
+            long parts = cfg.parts();
+            long used = 0;
+            if (mine != null) {
+                for (Map.Entry<String, Integer> e : mine.entrySet()) {
+                    used += (long) e.getValue() * (parts / cfg.stacksPerTurnIn(e.getKey()));
+                }
+            }
+            long room = (long) cfg.perDay() * parts - used;
+            return (int) Math.max(0, room / (parts / per));
         }
     }
 

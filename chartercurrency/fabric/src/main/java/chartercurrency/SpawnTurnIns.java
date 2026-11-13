@@ -100,7 +100,8 @@ final class SpawnTurnIns {
                 for (JsonElement el : root.getAsJsonArray("items")) {
                     JsonObject o = el.getAsJsonObject();
                     SpawnBuyer.Item item = new SpawnBuyer.Item(str(o, "key"), str(o, "item"), str(o, "label"),
-                            o.has("sovereigns") ? o.get("sovereigns").getAsLong() : 0);
+                            o.has("sovereigns") ? o.get("sovereigns").getAsLong() : 0,
+                            o.has("stacksPerTurnIn") ? o.get("stacksPerTurnIn").getAsInt() : 1);
                     if (item.key().isEmpty() || item.item() == null || ItemBank.resolve(item.item()).isEmpty()
                             || item.sovereigns() <= 0) {
                         CharterCurrencyMod.LOG.warn("buyer.json: item '{}' ({}) is not understood; left out",
@@ -135,6 +136,7 @@ final class SpawnTurnIns {
             o.addProperty("item", i.item());
             o.addProperty("label", i.label());
             o.addProperty("sovereigns", i.sovereigns());
+            if (i.stacksPerTurnIn() != 1) o.addProperty("stacksPerTurnIn", i.stacksPerTurnIn());
             items.add(o);
         }
         root.add("items", items);
@@ -247,7 +249,7 @@ final class SpawnTurnIns {
                     .setLore(List.of(
                             Component.literal(SpawnBuyer.STACK + " for " + item.sovereigns() + " Sovereigns")
                                     .withStyle(ChatFormatting.GOLD),
-                            left > 0 ? Component.literal(left + (left == 1 ? " turn-in" : " turn-ins") + " left today")
+                            left > 0 ? Component.literal(left + " left today")
                                     .withStyle(ChatFormatting.GRAY)
                                     : Component.literal("No turn-ins left today").withStyle(ChatFormatting.RED)))
                     .setCallback((i, t, a, g) -> {
