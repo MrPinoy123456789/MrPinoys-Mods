@@ -512,7 +512,7 @@ public final class RaceArmsGameTest {
         var lance = p.getMainHandItem();
         float before = target.getHealth();
         lance.getItem().hurtEnemy(lance, target, p);
-        helper.assertTrue(before - target.getHealth() >= 4.9f, "a gliding charge hit does 5 more, did " + (before - target.getHealth()));
+        helper.assertTrue(before - target.getHealth() >= 5.9f, "a gliding charge hit does 6 more, did " + (before - target.getHealth()));
         helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(p), most, "the hit gave it back");
         helper.assertTrue(p.getDeltaMovement().y >= 0.59 && p.fallDistance == 0, "and popped the Fairy up: " + p.getDeltaMovement());
         var glow = target.getEffect(MobEffects.GLOWING);
@@ -522,6 +522,37 @@ public final class RaceArmsGameTest {
         foundry.mc.FairyFlight.spend(p);
         lance.getItem().hurtEnemy(lance, target, p);
         helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(p), most - 1, "a second hit inside 1.5s gives nothing back");
+        helper.succeed();
+    }
+
+    /**
+     * Skewer and Soar's 6 (owner, 2026-11-13) is magic: it goes through armour in full and wears none of it, where the old
+     * physical 5 lost most of itself to armour and cost each piece a point (Ferny: "does no dmg", armour "melting").
+     */
+    @GameTest(maxTicks = 20)
+    public void skewerAndSoarGoesThroughArmourAndWearsNone(GameTestHelper helper) {
+        var p = fairy(helper, 1.5, 4, 1.5);
+        Mob target = still(helper, EntityTypes.HUSK, 1.5, 2, 3.5);
+        var armour = new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.FEET};
+        var pieces = new net.minecraft.world.item.Item[] {net.minecraft.world.item.Items.NETHERITE_HELMET,
+                net.minecraft.world.item.Items.NETHERITE_CHESTPLATE, net.minecraft.world.item.Items.NETHERITE_LEGGINGS,
+                net.minecraft.world.item.Items.NETHERITE_BOOTS};
+        for (int i = 0; i < 4; i++) target.setItemSlot(armour[i], new ItemStack(pieces[i]));
+        p.startFallFlying();
+        item("kingdoms:glimmerlance").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        var lance = p.getMainHandItem();
+        float before = target.getHealth();
+        lance.getItem().hurtEnemy(lance, target, p);
+        float took = before - target.getHealth();
+        helper.assertTrue(Math.abs(took - 6f) < 0.01f, "through full netherite the bonus lands in full, 6, did " + took);
+        var source = target.getLastDamageSource();
+        helper.assertTrue(source != null && source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR),
+                "the bonus is magic: " + source);
+        for (int i = 0; i < 4; i++) {
+            helper.assertValueEqual(target.getItemBySlot(armour[i]).getDamageValue(), 0, armour[i] + " wore");
+        }
         helper.succeed();
     }
 
