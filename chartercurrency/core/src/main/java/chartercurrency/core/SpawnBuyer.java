@@ -41,17 +41,17 @@ public final class SpawnBuyer {
         }
 
         /**
-         * The owner's numbers (2026-11-13): diamonds pay most, iron for the iron farms, wheat at half the rest but
-         * twice as many stacks. 4 turn-ins a day in all.
+         * The owner's numbers (2026-11-13): diamonds pay most, iron for the iron farms, and cheap farm goods sold
+         * more often (a coal stack is a quarter of a turn-in, wheat and pumpkins an eighth). 4 turn-ins a day in all.
          */
         public static Settings defaults() {
             return new Settings(4, false, List.of(
-                    new Item("diamonds", "minecraft:diamond", "Diamonds", 2000),
-                    new Item("iron", "minecraft:iron_ingot", "Iron ingots", 200),
-                    new Item("steak", "minecraft:cooked_beef", "Steak", 160),
-                    new Item("coal", "minecraft:coal", "Coal", 160),
-                    new Item("pumpkins", "minecraft:pumpkin", "Pumpkins", 160),
-                    new Item("wheat", "minecraft:wheat", "Wheat", 80, 2)));
+                    new Item("diamonds", "minecraft:diamond", "Diamonds", 1600),
+                    new Item("iron", "minecraft:iron_ingot", "Iron ingots", 100),
+                    new Item("copper", "minecraft:copper_ingot", "Copper ingots", 50),
+                    new Item("coal", "minecraft:coal", "Coal", 40, 4),
+                    new Item("wheat", "minecraft:wheat", "Wheat", 20, 8),
+                    new Item("pumpkins", "minecraft:pumpkin", "Pumpkins", 20, 8)));
         }
 
         /** The stacks of this key that make one turn-in; 1 for a key no longer listed. */
@@ -133,6 +133,21 @@ public final class SpawnBuyer {
             long room = (long) cfg.perDay() * parts - used;
             return (int) Math.max(0, room / (parts / per));
         }
+    }
+
+    /** Stacks of this item the player has sold today. */
+    public int sold(String player, String key, long day) {
+        synchronized (lock) {
+            roll(day);
+            Map<String, Integer> mine = state.sold.get(player.toLowerCase(Locale.ROOT));
+            return mine == null ? 0 : mine.getOrDefault(key.toLowerCase(Locale.ROOT), 0);
+        }
+    }
+
+    /** The most stacks of this item a player can sell in a day: {@code perDay} turn-ins of it. */
+    public int limit(String key) {
+        Settings cfg = settings;
+        return cfg.perDay() * cfg.stacksPerTurnIn(key.toLowerCase(Locale.ROOT));
     }
 
     /** Counts one turn-in, when one is left. False when the day's turn-ins are used up. */

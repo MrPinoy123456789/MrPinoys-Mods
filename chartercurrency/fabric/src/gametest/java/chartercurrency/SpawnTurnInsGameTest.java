@@ -5,7 +5,16 @@ import chartercurrency.core.ShopEntry;
 import chartercurrency.core.SpawnBuyer;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -14,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -70,7 +80,7 @@ public final class SpawnTurnInsGameTest {
             ShopEntry cheap = ShopEntry.of("gt_cheap_iron", "minecraft:iron_ingot", 64, s.coin(), 64L, "Test");
             t.shop.put(cheap);
             try {
-                helper.assertTrue(t.resold(IRON) != null && !t.offered().contains(IRON),
+                helper.assertTrue(t.resold(IRON) != null,
                         "Iron the shop sells for 1 Sovereign a stack is still bought for 25");
             } finally {
                 t.shop.remove("gt_cheap_iron");
@@ -83,22 +93,55 @@ public final class SpawnTurnInsGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    public void aBoundBlockOpensTheTurnInsUntilItIsBroken(GameTestHelper helper) {
+    public void aChestWithASignSellsAndShowsEachPlayerTheirOwnCount(GameTestHelper helper) {
         Services s = Services.current;
         SpawnTurnIns t = s.turnIns;
-        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
-        helper.getLevel().setBlockAndUpdate(at, Blocks.BARREL.defaultBlockState());
+        SpawnBuyer.Settings before = t.buyer.settings();
+        t.buyer.configure(new SpawnBuyer.Settings(2, false, List.of(IRON, COAL)));
+        BlockPos chest = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos sign = chest.south();
+        helper.getLevel().setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        helper.getLevel().setBlockAndUpdate(sign, Blocks.OAK_WALL_SIGN.defaultBlockState()
+                .setValue(WallSignBlock.FACING, Direction.SOUTH));
+        String site = MintSites.key(helper.getLevel(), chest);
         try {
-            helper.assertTrue(!t.stands(helper.getLevel(), at), "An unbound barrel is a buyer");
-            helper.assertTrue(t.add(helper.getLevel(), at, "minecraft:barrel") && t.stands(helper.getLevel(), at),
-                    "A bound barrel is not a buyer");
-            ServerPlayer player = helper.makeMockServerPlayerInLevel();
-            PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), player, at,
-                    Blocks.BARREL.defaultBlockState(), null);
-            helper.assertTrue(!t.stands(helper.getLevel(), at) && !t.all().containsKey(MintSites.key(helper.getLevel(), at)),
-                    "Breaking the barrel did not unbind it");
+            helper.assertTrue(t.shopAt(helper.getLevel(), chest) == null, "An unbound chest is a shop");
+            helper.assertTrue(t.bind(helper.getLevel(), chest, "nothing") != null, "An unknown item was bound");
+            String why = t.bind(helper.getLevel(), chest, "iron");
+            helper.assertTrue(why == null, "The chest and its sign were not bound: " + why);
+            helper.assertTrue(site.equals(t.shopAt(helper.getLevel(), chest)) && site.equals(t.shopAt(helper.getLevel(), sign)),
+                    "The chest or the sign does not answer as the shop");
+            SignBlockEntity be = (SignBlockEntity) helper.getLevel().getBlockEntity(sign);
+            List<String> lines = new ArrayList<>();
+            for (Component c : be.getText(SignTextSlot.FRONT).getMessages(false)) lines.add(c.getString());
+            helper.assertTrue(lines.equals(List.of("[ SELL ]", "64 Iron ingots", "25 Sovereigns", "0/2")),
+                    "The sign reads " + lines);
+            helper.assertTrue(be.isWaxed(), "The sign can be edited");
+
+            ServerPlayer seller = helper.makeMockServerPlayerInLevel();
+            seller.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(sign), Direction.SOUTH, sign, false);
+            InteractionResult r = UseBlockCallback.EVENT.invoker().interact(seller, helper.getLevel(),
+                    InteractionHand.MAIN_HAND, hit);
+            helper.assertTrue(r == InteractionResult.CONSUME, "The sign click was not taken");
+            helper.assertTrue(SpawnTurnIns.plainCount(seller.getInventory(), Items.IRON_INGOT) == 0,
+                    "Clicking the sign did not sell the stack");
+            helper.assertTrue("1/2".equals(t.sentLine(seller, site)), "The seller's own sign does not read 1/2: "
+                    + t.sentLine(seller, site));
+            ServerPlayer other = helper.makeMockServerPlayerInLevel();
+            helper.assertTrue(t.lines(IRON, other).get(3).equals("0/2"), "Another player's sign does not read 0/2");
+
+            BlockHitResult chestHit = new BlockHitResult(Vec3.atCenterOf(chest), Direction.UP, chest, false);
+            helper.assertTrue(UseBlockCallback.EVENT.invoker().interact(other, helper.getLevel(), InteractionHand.MAIN_HAND,
+                    chestHit) == InteractionResult.CONSUME, "The shop chest was let open");
+
+            helper.getLevel().setBlockAndUpdate(sign, Blocks.AIR.defaultBlockState());
+            PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), seller, sign,
+                    Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH), null);
+            helper.assertTrue(t.shopOf(site) == null, "Breaking the sign did not unbind the shop");
         } finally {
-            t.remove(helper.getLevel(), at);
+            t.unbind(site);
+            t.buyer.configure(before);
         }
         helper.succeed();
     }

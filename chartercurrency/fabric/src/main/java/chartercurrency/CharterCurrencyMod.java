@@ -234,6 +234,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             loginSnapshot.tick(server, server.getTickCount());
             analytics.tick(server);
             services.orders.tick(server);
+            services.turnIns.tick(server);
             // Coin from an older release (other lore) would not stack with new coin, so
             // carried coin is brought up to date every few seconds. Unchanged stacks cost
             // one comparison each.
@@ -283,7 +284,7 @@ public final class CharterCurrencyMod implements ModInitializer {
                     catalog.size(), kingdoms.activeName());
             analytics.started(server);
             // The shop is loaded now, so a turn-in the shop undersells can be named.
-            services.turnIns.reload();
+            services.turnIns.reload(server);
         });
 
         LOG.info("Charter Currency initialised (server-side only)");

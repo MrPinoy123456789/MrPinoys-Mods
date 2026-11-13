@@ -409,19 +409,20 @@ then names the hungriest outpost ("Midgard needs 3 crates"). Without the file, n
 Owner approved 2026-11-13. A fixed list of items the server buys at spawn, one full stack (64) at a time, for whole
 Sovereigns paid straight into the seller's account. No rotation, no kingdom, no Valor or Renown; anyone can use it.
 
-- **Where.** Staff bind any block: `/chartercurrency buyer add <x y z>` (a barrel or chest is fine). Right-clicking it
-  opens a one-row chest menu (Bedrock gets it through Geyser). It answers while that block stands; breaking it or
-  `/chartercurrency buyer remove <x y z>` unbinds it. `buyer list` shows the sites and the items; `buyer reload`
-  reads `buyer.json` again. More than one buyer can exist.
-- **The menu.** Each item: its name, `64 for 200 Sovereigns`, and how many more stacks of it the player
-  can sell today (`3 left today`). A tap sells one stack of
-  plain items (nothing renamed, enchanted or damaged) and says `+200 Sovereigns for 64 Iron ingots. 3 left today.`
-  Refusals: `You need 64 Iron ingots.`, `No turn-ins left today.`
+- **Chest shops** (owner, 2026-11-13). One chest per item with a sign on it (on its side or on top). Staff bind
+  it with `/chartercurrency buyer add <x y z> <item key>` (the chest or the sign), which writes the sign and waxes
+  it. Right-clicking the sign or the chest with a full stack of plain items in the inventory sells it; the chest
+  never opens. Breaking the chest or the sign, or `buyer remove <x y z>`, unbinds it. `buyer list` shows the shops
+  and items; `buyer reload` reads `buyer.json` again and rewrites the signs.
+- **The sign.** `[ SELL ]` / `64 Wheat` / `20 Sovereigns` / `0/32`. The last line is each player's own count today
+  (stacks of that item sold / that item's stacks a day), sent to them as their own copy of the sign when they come
+  within 32 blocks, after each sale, and again every 10 seconds. A line too wide for a sign is warned about in the
+  log. Sales say `+20 Sovereigns for 64 Wheat. 31 left today.`; refusals `You need 64 Wheat.` and
+  `No turn-ins left today.`
 - **`buyer.json`.** `perDay` (4) turn-ins a day per player, across all items, or for each item when `perItem` is
   true. `items`: key, item, label, sovereigns a stack, and `stacksPerTurnIn` (1 when left out: how many stacks of
-  it make one turn-in), up to 8. Shipped (owner, 2026-11-13): diamonds 2000, iron ingots 200, steak 160, coal 160,
-  pumpkins 160, wheat 80 with `stacksPerTurnIn` 2, so 8 wheat stacks fill the day like 4 of anything else. Mixes
-  count in whole stacks (three wheat and an iron leave room for one wheat or no iron). An item the shop sells for less than the buyer pays is switched off with a log warning, so
+  it make one turn-in). Shipped (owner, 2026-11-13): diamonds 1600, iron ingots 100, copper ingots 50, coal 40 (4 a
+  turn-in), wheat 20 and pumpkins 20 (8 a turn-in). Mixes count in whole stacks. An item the shop sells for less than the buyer pays is switched off with a log warning, so
   nothing can be bought and sold back.
 - The day turns over with the shop's daily limits. Each sale is logged
   (`X sold 64 Iron ingots at spawn for 200 Sovereigns`, analytics `spawn_turn_in`). Counts are in `buyer_state.json`,

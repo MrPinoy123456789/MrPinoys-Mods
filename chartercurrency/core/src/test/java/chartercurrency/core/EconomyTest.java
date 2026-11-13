@@ -2007,7 +2007,10 @@ public final class EconomyTest {
     private static void spawnBuyer() {
         section("Spawn turn-ins");
         String p = "00000000-0000-0000-0000-0000000000aa";
-        SpawnBuyer b = new SpawnBuyer(null, new SpawnBuyer.Settings(4, false, SpawnBuyer.Settings.defaults().items()), () -> { });
+        List<SpawnBuyer.Item> two = List.of(new SpawnBuyer.Item("iron", "minecraft:iron_ingot", "Iron ingots", 100),
+                new SpawnBuyer.Item("coal", "minecraft:coal", "Coal", 40),
+                new SpawnBuyer.Item("wheat", "minecraft:wheat", "Wheat", 20, 2));
+        SpawnBuyer b = new SpawnBuyer(null, new SpawnBuyer.Settings(4, false, two), () -> { });
         check("4 turn-ins a day to start, and 8 stacks of wheat (2 a turn-in)",
                 b.left(p, "iron", 10) == 4 && b.left(p, "wheat", 10) == 8);
         b.take(p, "wheat", 10);
@@ -2021,22 +2024,24 @@ public final class EconomyTest {
         check("three wheat, an iron and a coal leave half a turn-in: one wheat, no iron",
                 b.left(p, "iron", 10) == 0 && b.left(p, "wheat", 10) == 1 && !b.take(p, "iron", 10));
         check("the last wheat is taken and the day is full", b.take(p, "wheat", 10) && !b.take(p, "wheat", 10));
+        check("sold counts each item's stacks today", b.sold(p, "wheat", 10) == 4 && b.sold(p, "iron", 10) == 1);
         check("a new day starts fresh", b.left(p, "iron", 11) == 4);
-        b.configure(new SpawnBuyer.Settings(4, true, SpawnBuyer.Settings.defaults().items()));
+        check("and the sold counts start at 0", b.sold(p, "wheat", 11) == 0);
+        check("an item's daily limit is perDay turn-ins of it", b.limit("wheat") == 8 && b.limit("iron") == 4);
+        b.configure(new SpawnBuyer.Settings(4, true, two));
         b.take(p, "iron", 11);
         check("perItem counts each item on its own", b.left(p, "iron", 11) == 3 && b.left(p, "coal", 11) == 4
                 && b.left(p, "wheat", 11) == 8);
         b.undo(p, "iron", 11);
         check("a sale that failed to pay gives its turn-in back", b.left(p, "iron", 11) == 4);
         List<SpawnBuyer.Item> items = SpawnBuyer.Settings.defaults().items();
-        boolean shipped = items.size() == 6 && items.get(0).item().equals("minecraft:diamond")
-                && items.get(0).sovereigns() == 2000 && items.get(1).sovereigns() == 200
-                && items.get(5).item().equals("minecraft:wheat") && items.get(5).sovereigns() == 80
-                && items.get(5).stacksPerTurnIn() == 2;
-        boolean noBones = true;
-        for (SpawnBuyer.Item i : items) noBones &= !i.item().equals("minecraft:bone");
-        check("the shipped list: diamonds 2000, iron 200, steak, coal and pumpkins 160, wheat 80 at 2 a turn-in, "
-                + "no bones, 4 a day in all", shipped && noBones
+        SpawnBuyer shipped = new SpawnBuyer(null, SpawnBuyer.Settings.defaults(), () -> { });
+        boolean prices = items.size() == 6 && items.get(0).sovereigns() == 1600 && items.get(1).sovereigns() == 100
+                && items.get(2).sovereigns() == 50 && items.get(3).sovereigns() == 40 && items.get(4).sovereigns() == 20
+                && items.get(5).sovereigns() == 20;
+        check("the shipped list: diamonds 1600, iron 100, copper 50, coal 40 (16 a day), wheat and pumpkins 20 "
+                + "(32 a day), 4 turn-ins a day in all", prices && shipped.limit("diamonds") == 4
+                && shipped.limit("coal") == 16 && shipped.limit("wheat") == 32 && shipped.limit("pumpkins") == 32
                 && SpawnBuyer.Settings.defaults().perDay() == 4 && !SpawnBuyer.Settings.defaults().perItem());
     }
 
