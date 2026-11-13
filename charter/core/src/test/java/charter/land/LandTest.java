@@ -45,6 +45,7 @@ public final class LandTest {
     }
 
     public static void run() {
+        freeClaimBesideTheKeep();
         keepAndPerimeter();
         bigPlotKeep();
         opsSetKingdoms();
@@ -205,6 +206,30 @@ public final class LandTest {
      * Land bought with Renown (owner's pick A, 2026-11-11): with keep claims off, a kingdom may claim as many chunks
      * beside its keep plot as it bought, and no more. The live knobs: keep claims off, the member cap well clear.
      */
+    static void freeClaimBesideTheKeep() {
+        World w = world();
+        w.f.knobs.keepClaims = false;
+        w.f.knobs.claimsPerActiveMember = 0;
+        w.f.knobs.freeKeepClaims = 1;
+        LandGraph g = new LandGraph(w.f.state, w.f.knobs);
+        check("free claim: the keep is placed", keep(w, 0, 0).done());
+        eq("free claim: one allowed, none used", 1, g.keepSideAllowance(w.ashfall));
+        check("free claim: one chunk beside the keep", claim(w, 2, 0).done());
+        eq("free claim: a second is refused", "keep_side_full", claim(w, 3, 0).reasonKey());
+        RenownLand.grant(w.f.state, w.ashfall, 4);
+        eq("free claim: bought land is kept apart from it", 4, w.f.state.org(w.ashfall).orElseThrow().renownLandClaims);
+        for (int x = 3; x <= 6; x++) check("free claim: bought chunk " + x, claim(w, x, 0).done());
+        eq("free claim: one free and four bought", 5, g.keepSideClaims(w.ashfall));
+        eq("free claim: the sixth is refused", "keep_side_full", claim(w, 7, 0).reasonKey());
+        var org = w.f.state.org(w.ashfall).orElseThrow();
+        org.raceOnly = true;
+        eq("free claim: a race only kingdom gets none", 0, g.freeClaims(w.ashfall));
+        org.raceOnly = false;
+        org.adminKingdom = true;
+        eq("free claim: an admin kingdom gets none (it claims freely)", 0, g.freeClaims(w.ashfall));
+        org.adminKingdom = false;
+    }
+
     static void boughtLandSitsBesideTheKeep() {
         World w = world();
         w.f.knobs.keepClaims = false;

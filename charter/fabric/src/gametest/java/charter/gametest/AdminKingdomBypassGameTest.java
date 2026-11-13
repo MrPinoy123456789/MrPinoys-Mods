@@ -89,9 +89,12 @@ public final class AdminKingdomBypassGameTest {
         kit.keep(lord);
         var org = kit.rt.state.org(kit.rt.state.root(kit.orgOf(lord))).orElseThrow();
         boolean claimsWas = kit.rt.knobs.keepClaims;
+        int freeWas = kit.rt.knobs.freeKeepClaims;
         boolean rulesWas = kit.rt.knobs.spawnRulesEnabled;
         try {
             kit.rt.knobs.keepClaims = false;
+            // An ordinary kingdom with no free claim (2026-11-13): FreeClaim lives in LandTest.
+            kit.rt.knobs.freeKeepClaims = 0;
             kit.rt.knobs.spawnRulesEnabled = true;
             var keep = kit.rt.state.coresOf(org.id).stream().filter(charter.land.Core::isKeep).findFirst().orElseThrow();
             int r = new charter.land.LandGraph(kit.rt.state, kit.rt.knobs).radiusOf(org.id);
@@ -110,6 +113,7 @@ public final class AdminKingdomBypassGameTest {
         } finally {
             org.adminKingdom = false;
             kit.rt.knobs.keepClaims = claimsWas;
+            kit.rt.knobs.freeKeepClaims = freeWas;
             kit.rt.knobs.spawnRulesEnabled = rulesWas;
             charter.mc.land.SpawnRules.refresh();
             kit.close();

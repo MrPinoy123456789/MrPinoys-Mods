@@ -67,6 +67,7 @@ public final class LandCommands {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter")
                         .then(Commands.literal("map").executes(ctx -> map(ctx)))
+                        .then(Commands.literal("claim").executes(LandCommands::claimHere))
                         .then(admin())));
     }
 
@@ -211,6 +212,8 @@ public final class LandCommands {
             player.sendSystemMessage(row);
         }
         player.sendSystemMessage(Chat.dim(Text.get("map.legend")));
+        String used = claimsLine(rt, home);
+        if (used != null) player.sendSystemMessage(Chat.line(used));
         MutableComponent moves = Component.literal("  ");
         moves.append(recentre(player, "map.north", centerX, centerZ - 2 * MAP_RADIUS - 1)).append(" ");
         moves.append(recentre(player, "map.south", centerX, centerZ + 2 * MAP_RADIUS + 1)).append(" ");
@@ -288,6 +291,23 @@ public final class LandCommands {
             return rt.state.core(claim.core()).map(c -> c.phase() == CampPhase.RAISING ? Text.get("map.raising") : "").orElse("");
         }
         return "";
+    }
+
+    /** "Claims: 0 of 1 used" for a kingdom held to its keep side, or null where it does not apply. */
+    public static String claimsLine(CharterRuntime rt, OrgId kingdom) {
+        if (kingdom == null || rt.knobs.keepClaims) return null;
+        if (rt.state.org(kingdom).map(o -> o.adminKingdom || o.npc || o.raceOnly).orElse(true)) return null;
+        var graph = new charter.land.LandGraph(rt.state, rt.knobs);
+        return Text.get("map.claims_used", "used", graph.keepSideClaims(kingdom), "allowed", graph.keepSideAllowance(kingdom));
+    }
+
+    /** {@code /charter claim}: claims the chunk the player stands in, for players who cannot click the map (Bedrock). */
+    private static int claimHere(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        if (player == null || !CharterServer.running()) return 0;
+        String dimension = Protection.dimension(player.level());
+        claim(player, new ChunkKey(dimension, player.chunkPosition().x(), player.chunkPosition().z()));
+        return 1;
     }
 
     private static void claim(ServerPlayer player, ChunkKey chunk) {

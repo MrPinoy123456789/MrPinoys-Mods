@@ -137,6 +137,11 @@ public final class Knobs {
     public boolean devTools = false;
     /** Whether land can be claimed beside a keep. Off (the default): a keep is its plot and extra land comes only from outposts. */
     public boolean keepClaims = false;
+    /**
+     * Claims every player kingdom may place beside its keep for free while {@code keepClaims} is off (owner,
+     * 2026-11-13), on top of land bought with Renown and apart from it. Admin, race only and NPC kingdoms get none.
+     */
+    public int freeKeepClaims = 1;
     /** Whether the game may generate structures (dungeons, villages) that overlap land a keep or outpost holds. Off keeps them out. */
     public boolean structuresInKingdoms = false;
     /** Blocks around a Nether portal, in the Nether, where players cannot hurt each other or wreck the portal. 0 is off. */

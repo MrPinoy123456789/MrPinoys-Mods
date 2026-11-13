@@ -372,6 +372,10 @@ public final class MemberPages {
         if (rt.state.coresOf(org).stream().noneMatch(Core::isKeep) && organization.parent() == null) {
             land.add(Text.get("book.faction.no_keep"));
         }
+        if (organization.parent() == null && !rt.knobs.keepClaims && !organization.adminKingdom && !organization.npc && !organization.raceOnly) {
+            var graph = new charter.land.LandGraph(rt.state, rt.knobs);
+            land.add(Text.get("book.faction.claims", "used", graph.keepSideClaims(org), "allowed", graph.keepSideAllowance(org)));
+        }
 
         List<Object> body = new ArrayList<>();
         body.add(members);

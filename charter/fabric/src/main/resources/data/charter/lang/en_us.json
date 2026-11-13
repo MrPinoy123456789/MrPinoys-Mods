@@ -515,6 +515,8 @@
   "renown.land.can": "{name} can buy {claims} more claims beside its keep.",
   "renown.land.granted": "+{claims} claims beside the keep of {name}.",
   "map.header": "Land map around chunk {x}, {z}",
+  "book.faction.claims": "Claims: {used} of {allowed} used. Claim with /charter claim.",
+  "map.claims_used": "Claims: {used} of {allowed} used. Stand in a chunk beside your land and type /charter claim, or click it above.",
   "map.legend": "  @ you   K keep core   k keep   C outpost   o farm   + free and next to your land (click to claim)   . free   green yours, red theirs",
   "map.north": "north",
   "map.south": "south",

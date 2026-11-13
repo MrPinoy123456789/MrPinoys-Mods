@@ -55,6 +55,8 @@ public final class Fixture {
         k.playerFounding = true;
         k.devTools = true;
         k.keepClaims = true;
+        // Written before the free claim beside the keep (2026-11-13); LandTest.freeClaimBesideTheKeep covers it.
+        k.freeKeepClaims = 0;
         // Written before leaving and expelling became Lords only (2026-11-11); ReleaseTest covers the shipped values.
         k.membersCanLeave = true;
         k.expelLordsOnly = false;

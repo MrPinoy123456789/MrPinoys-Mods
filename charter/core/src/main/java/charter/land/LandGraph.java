@@ -123,9 +123,19 @@ public final class LandGraph {
     public int capacity(Core core) {
         if (state.org(state.root(core.owner)).map(o -> o.adminKingdom).orElse(false)) return UNLIMITED;
         if (!core.isKeep()) return knobs.campCapacityClaims;
-        // Land bought with Renown sits beside the keep, so the keep can hold that much more.
-        int bought = state.org(state.root(core.owner)).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
-        return knobs.keepCapacityClaims + bought;
+        // The free claim and land bought with Renown sit beside the keep, so the keep can hold that much more.
+        return knobs.keepCapacityClaims + keepSideAllowance(state.root(core.owner));
+    }
+
+    /** The free claims a kingdom gets beside its keep: player kingdoms only (owner, 2026-11-13). */
+    public int freeClaims(OrgId faction) {
+        return state.org(faction).filter(o -> o.isTopLevel() && !o.npc && !o.raceOnly && !o.adminKingdom)
+                .map(o -> Math.max(0, knobs.freeKeepClaims)).orElse(0);
+    }
+
+    /** How many claims may sit beside the kingdom's keep with keep claims off: the free ones plus land bought with Renown. */
+    public int keepSideAllowance(OrgId faction) {
+        return freeClaims(faction) + state.org(faction).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
     }
 
     /** Claims of this faction beside a keep: outlying land assigned to one of its keeps. */
@@ -172,7 +182,7 @@ public final class LandGraph {
 
     public int landCap(OrgId faction, long wallNow) {
         if (state.org(faction).map(o -> o.adminKingdom).orElse(false)) return UNLIMITED;
-        int bonus = state.org(faction).map(o -> o.claimBonus + RenownLand.bonus(o, knobs)).orElse(0);
+        int bonus = state.org(faction).map(o -> o.claimBonus + RenownLand.bonus(o, knobs)).orElse(0) + freeClaims(faction);
         return Math.max(0, knobs.claimsPerActiveMember * activeMembers(faction, wallNow) + bonus);
     }
 
@@ -342,10 +352,10 @@ public final class LandGraph {
         // An admin kingdom (the spawn town) claims beside its keep freely (owner, 2026-11-13); only it is exempt.
         boolean admin = state.org(faction(owner)).map(o -> o.adminKingdom).orElse(false);
         if (!admin && !knobs.keepClaims && state.core(plan.assigned.get(chunk)).map(Core::isKeep).orElse(false)) {
-            // With keep claims off, only land bought with Renown may sit beside the keep (owner, 2026-11-11).
-            int bought = state.org(faction(owner)).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
-            if (keepSideClaims(faction(owner)) + 1 > bought) {
-                return Optional.of(bought > 0 ? LandReasons.KEEP_SIDE_FULL : LandReasons.KEEP_PLOT_ONLY);
+            // With keep claims off, only the free claim and land bought with Renown may sit beside the keep.
+            int allowed = keepSideAllowance(faction(owner));
+            if (keepSideClaims(faction(owner)) + 1 > allowed) {
+                return Optional.of(allowed > 0 ? LandReasons.KEEP_SIDE_FULL : LandReasons.KEEP_PLOT_ONLY);
             }
         }
         for (ChunkKey orphan : plan.orphans) {
