@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:order_board",
+  "placed_by": "kingdoms:order_board",
+  "display": {
+    "item": "kingdoms:order_board"
+  },
+  "block_model": "kingdoms:block/order_board",
+  "station": {
+    "on_place": "execute if block %x% %y% %z% kingdoms:order_board",
+    "on_break": "chartercurrency orders board remove %x% %y% %z%"
+  },
+  "scale": 1.0,
+  "solid": true,
+  "material": "wood",
+  "hardness": 2.0
+}

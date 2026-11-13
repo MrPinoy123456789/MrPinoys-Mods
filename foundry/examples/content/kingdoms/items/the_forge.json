@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:the_forge",
+  "display_name": "Forge",
+  "lore": [
+    "Place it: a Forge anyone can use.",
+    "Forge upgrades and put books on gear."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:block/the_forge",
+  "stack_size": 1,
+  "rarity": "rare"
+}

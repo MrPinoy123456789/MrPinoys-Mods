@@ -6,5 +6,7 @@
     "south": "minecraft:note_block[instrument=harp,note=2,powered=true]",
     "west": "minecraft:note_block[instrument=harp,note=2,powered=false]"
   },
-  "kingdoms:guild_board": "minecraft:note_block[instrument=harp,note=3,powered=true]"
+  "kingdoms:guild_board": "minecraft:note_block[instrument=harp,note=3,powered=true]",
+  "kingdoms:order_board": "minecraft:note_block[instrument=harp,note=3,powered=false]",
+  "kingdoms:the_forge": "minecraft:note_block[instrument=harp,note=4,powered=true]"
 }

@@ -112,8 +112,14 @@ public final class FurnitureParser {
                     out.add(Problem.warning(source, "station.swap_from", "swap_check and on_swap do nothing without swap_from.",
                             "Add swap_from, or remove them."));
                 }
+                String breaker = text(st, "break_permission", source, out);
+                if (breaker.isEmpty()) breaker = Station.DEFAULT_PERMISSION;
+                if (!breaker.equals(Station.ANYONE) && Ident.parse(breaker) == null) {
+                    out.add(Problem.error(source, "station.break_permission", "\"" + breaker + "\" is not a permission node.",
+                            "Use a node such as " + Station.DEFAULT_PERMISSION + ", or \"*\" to leave it to land protection."));
+                }
                 int expect = st.has("swap_check_expect") ? number(st, "swap_check_expect", 0, source, out) : Station.ANY_POSITIVE;
-                station = new Station(onPlace, onBreak, onUse, permission, swapFrom, swapCheck, expect, onSwap);
+                station = new Station(onPlace, onBreak, onUse, permission, swapFrom, swapCheck, expect, onSwap, breaker);
             }
         }
         range(scale, 0.1, 4.0, "scale", source, out);

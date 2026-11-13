@@ -65,6 +65,14 @@ final class FoundryCommands {
         return 1;
     }
 
+    /** Opens the Forge for a player: the Forge block's on_use, or staff with no block (no walk away check then). */
+    private static int forge(ServerPlayer player, net.minecraft.core.BlockPos pos) {
+        // the next tick: a menu opened inside a block click is closed again by the click's own reply
+        var server = player.level().getServer();
+        server.schedule(new net.minecraft.server.TickTask(server.getTickCount(), () -> ForgeMenu.open(player, pos)));
+        return 1;
+    }
+
     static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("foundry").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -120,6 +128,12 @@ final class FoundryCommands {
                                                 .executes(ctx -> swap(ctx.getSource(),
                                                         com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "station")))))
                                 .then(Commands.literal("unswap").executes(ctx -> unswap(ctx.getSource()))))
+                        .then(Commands.literal("forge").then(Commands.literal("open")
+                                .then(Commands.argument("target", EntityArgument.player())
+                                        .executes(ctx -> forge(EntityArgument.getPlayer(ctx, "target"), null))
+                                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                .executes(ctx -> forge(EntityArgument.getPlayer(ctx, "target"),
+                                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx, "pos")))))))
                         .then(Commands.literal("give")
                                 .then(Commands.argument("target", EntityArgument.player())
                                         .then(Commands.argument("id", IdentifierArgument.id())

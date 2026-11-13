@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "kingdoms:block/the_forge",
+    "end": "kingdoms:block/the_forge_top"
+  }
+}
