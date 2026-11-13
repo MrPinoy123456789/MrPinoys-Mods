@@ -81,8 +81,8 @@ final class OrdersCommands {
         ctx.getSource().sendSuccess(() -> Messages.body((cfg.enabled() ? "On" : "Off (orders.json enabled)")
                 + ". " + o.boards.all().size() + " boards known (any " + String.join(", ", o.timing().boardBlocks())
                 + " works), " + o.orders.kingdomsWithBoards().size()
-                + " drawn this week. Valor cap " + cfg.valorWeeklyCap() + " a week. Kingdom points pay "
-                + cfg.renownPerPoint() + " Renown a point at the reset."), false);
+                + " drawn this week. Valor cap " + cfg.valorWeeklyCap() + " a week. Each kingdom point is 1 Renown"
+                + " at the reset."), false);
         return 1;
     }
 

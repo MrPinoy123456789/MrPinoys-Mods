@@ -21,9 +21,10 @@ import java.util.function.Predicate;
  * for goods and deeds once a week. Each member has their own turn-in on each order: bringing the order's
  * {@code perMember} pays them its share of Valor once (owner, 2026-11-13: 10 for easy things, 25 for hard), pro rata
  * below that. A player may keep bringing past their turn-in so the order gets finished (one player can complete it),
- * for no more Valor. Everything brought earns the kingdom points at the order's rate (16 wheat on a 10 order is
- * 10 points); at the weekly reset the week's points turn into Renown, {@link Settings#renownPerPoint} a point
- * (owner, 2026-11-13). That replaced the Renown once paid the moment an order or a board filled.
+ * for no more Valor. Everything brought earns the kingdom points: each order is worth {@link PoolEntry#points} a
+ * turn-in (4 for easy things, 8 for hard), so 16 wheat on a 16 wheat order is 4 points, and 10 members doing all six
+ * orders come to 400. At the weekly reset each point is 1 Renown (owner, 2026-11-13: what the board shows is what
+ * is paid). That replaced the Renown once paid the moment an order or a board filled.
  *
  * <p>Pure rules and state. The game side decides which order a held item or a deed belongs to, pays the Valor
  * through the earn endpoint and the Renown through the treasury, and draws the board.
@@ -43,34 +44,40 @@ public final class Orders {
     public static final String OUTPOST_SUPPLY = "outpost_supply";
 
     /** One line a board can draw. {@code target} is an item or block id; {@code potion} narrows a potion item. */
+    /**
+     * {@code share} is the Valor a turn-in pays the player; {@code points} what it earns the kingdom (Renown at the
+     * reset). Left out of orders.json, points come from the slot: {@link #defaultPoints}.
+     */
     public record PoolEntry(String key, String slot, String kind, String target, String potion, int perMember,
-                            long share, int minLevel, String label, int weight) {
+                            long share, int minLevel, String label, int weight, long points) {
+        public PoolEntry(String key, String slot, String kind, String target, String potion, int perMember,
+                         long share, int minLevel, String label, int weight) {
+            this(key, slot, kind, target, potion, perMember, share, minLevel, label, weight, -1);
+        }
+
         public PoolEntry {
             kind = kind == null ? ITEM : kind.toLowerCase(Locale.ROOT);
             perMember = Math.max(1, perMember);
             share = Math.max(0, share);
             weight = Math.max(1, weight);
+            points = points < 0 ? defaultPoints(slot) : points;
         }
+    }
+
+    /** Kingdom points a turn-in earns when orders.json does not say: 4 for crops and food, 8 for the rest. */
+    public static long defaultPoints(String slot) {
+        return "crop".equals(slot) || "food".equals(slot) ? 4 : 8;
     }
 
     /** {@code orders.json} settings. */
     /**
      * {@code renownPerOrder} and {@code renownBoardBonus} are kept so old orders.json files read, and are no longer
-     * paid: Renown comes from the week's points at the reset ({@code renownPerPoint}).
+     * paid: Renown comes from the week's points at the reset, 1 a point.
      */
     public record Settings(boolean enabled, int activeDays, int minDaysInKingdom, int minActive, int maxActive,
                            long renownPerOrder, long renownBoardBonus, long valorWeeklyCap, double maxShareOfOrder,
-                           int crateMax, boolean shoutOut, boolean dungeonDeeds, List<String> slots,
-                           double renownPerPoint) {
-        public Settings(boolean enabled, int activeDays, int minDaysInKingdom, int minActive, int maxActive,
-                        long renownPerOrder, long renownBoardBonus, long valorWeeklyCap, double maxShareOfOrder,
-                        int crateMax, boolean shoutOut, boolean dungeonDeeds, List<String> slots) {
-            this(enabled, activeDays, minDaysInKingdom, minActive, maxActive, renownPerOrder, renownBoardBonus,
-                    valorWeeklyCap, maxShareOfOrder, crateMax, shoutOut, dungeonDeeds, slots, 1.0);
-        }
-
+                           int crateMax, boolean shoutOut, boolean dungeonDeeds, List<String> slots) {
         public Settings {
-            renownPerPoint = Double.isNaN(renownPerPoint) ? 1.0 : Math.max(0, renownPerPoint);
             activeDays = Math.max(1, activeDays);
             minDaysInKingdom = Math.max(0, minDaysInKingdom);
             minActive = Math.max(1, minActive);
@@ -130,6 +137,8 @@ public final class Orders {
         public int perMember;
         public int shares;
         public long share;
+        /** Kingdom points a turn-in earns; -1 on an order saved before points existed. */
+        public long points = -1;
         public long need;
         public long have;
         /** Per player UUID: what they brought. */
@@ -222,7 +231,7 @@ public final class Orders {
             if (state.renownDue == null) state.renownDue = new LinkedHashMap<>();
             for (Board b : state.boards.values()) {
                 if (b.week != state.week) continue;
-                long renown = Math.round(points(b) * settings.renownPerPoint());
+                long renown = points(b);
                 if (renown > 0) state.renownDue.merge(b.kingdom, renown, Long::sum);
             }
             state.week = week;
@@ -233,17 +242,22 @@ public final class Orders {
         return true;
     }
 
-    /** A board's points: everything brought toward each order, at that order's rate (share per perMember). */
+    /** A board's points: everything brought toward each order, at that order's points a turn-in. */
     public static long points(Board b) {
         long sum = 0;
         for (Order o : b.orders) sum += points(o);
         return sum;
     }
 
-    /** An order's points: what was brought toward it, {@code share} for each {@code perMember}. */
+    /** An order's points: what was brought toward it, its points for each {@code perMember}, in whole points. */
     public static long points(Order o) {
         if (o.perMember <= 0) return 0;
-        return Math.multiplyExact(o.have, o.share) / o.perMember;
+        return Math.multiplyExact(o.have, pointsOf(o)) / o.perMember;
+    }
+
+    /** An order's points a turn-in. Orders drawn before points existed (no value saved) take the slot's default. */
+    static long pointsOf(Order o) {
+        return o.points >= 0 ? o.points : defaultPoints(o.slot);
     }
 
     /** A kingdom's points this week so far, 0 with no board. */
@@ -377,6 +391,7 @@ public final class Orders {
             o.perMember = pick.perMember();
             o.shares = shares;
             o.share = pick.share();
+            o.points = pick.points();
             long need = (long) pick.perMember() * shares;
             if (OUTPOST_SUPPLY.equals(pick.kind())) need = Math.min(need, cfg.crateMax());
             o.need = Math.max(1, need);
@@ -590,6 +605,7 @@ public final class Orders {
             x.perMember = o.perMember;
             x.shares = o.shares;
             x.share = o.share;
+            x.points = o.points;
             x.need = o.need;
             x.have = o.have;
             x.by = new LinkedHashMap<>(o.by);

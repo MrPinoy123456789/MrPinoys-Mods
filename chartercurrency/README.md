@@ -375,9 +375,10 @@ Crates Charter reports.
   `orders` earn source. Goods brought past the turn-in still count toward the order, for no more Valor. The chat
   view (an empty-hand click, `/orders`) shows each player's own turn-in: `You 4/16 (10 Valor)` or `You: done`.
   At most 150 Valor a week from orders.
-- **Kingdom points.** Everything brought toward an order (past a turn-in too) earns the kingdom points at the
-  order's rate: 16 wheat on a 10 order is 10 points. The chat view shows `Kingdom points: N`. At the weekly reset
-  the week's points turn into earned Renown (counts on `/renown top`), `renownPerPoint` (1.0) a point, with a
+- **Kingdom points.** Everything brought toward an order (past a turn-in too) earns the kingdom points: each
+  order is worth `points` a turn-in (pool entries, 4 for crops and food and 8 for the rest when left out), so 16
+  wheat on a 16 wheat order is 4 points and 10 members doing all six orders make 400. The chat view shows
+  `Kingdom points: N`. At the weekly reset each point is 1 earned Renown (counts on `/renown top`), with a
   shout-out when `shoutOut` is on (owner, 2026-11-13). Nothing is paid the moment an order fills;
   `renownPerOrder` and `renownBoardBonus` are still read from old files and ignored. Renown owed is kept in
   `orders_state.json` until paid, so a restart across the reset still pays it. No coin.

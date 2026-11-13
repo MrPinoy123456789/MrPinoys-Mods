@@ -2066,24 +2066,39 @@ public final class EconomyTest {
         o.give("org:az", 1, a, deed.need);
         Orders.Given rest = o.give("org:az", 1, b, deed.need);
         check("the last order fills the board and pays no Renown on the spot", rest.boardDone() && rest.renown() == 0);
-        check("everything brought is kingdom points: 48 wheat at 20 a 16 is 60, 192 bricks at 25 a 64 is 75",
-                o.pointsThisWeek("org:az") == 135);
+        check("everything brought is kingdom points: 48 wheat at 4 a 16 is 12, 192 bricks at 8 a 64 is 24",
+                o.pointsThisWeek("org:az") == 36);
         check("no Renown is owed before the reset", o.renownDue().isEmpty());
         long thisWeek = o.week();
         o.roll(thisWeek + 7);
         check("the reset turns the week's points into Renown owed, 1 a point",
-                o.renownDue().getOrDefault("org:az", 0L) == 135 && o.pointsThisWeek("org:az") == 0);
+                o.renownDue().getOrDefault("org:az", 0L) == 36 && o.pointsThisWeek("org:az") == 0);
         o.paid("org:az");
         check("paid Renown is owed no more", o.renownDue().isEmpty());
         o.roll(thisWeek + 14);
         check("a week with no board owes nothing", o.renownDue().isEmpty());
-        Orders half = new Orders(null, new Orders.Settings(true, 7, 3, 3, 12, 0, 0, 150, 1.0, 14, true, true,
-                List.of("crop"), 0.5), pool, () -> { });
-        half.roll(1);
-        half.board("org:h", now, k -> false).orElseThrow();
-        half.give("org:h", 0, a, 16);
-        half.roll(8);
-        check("renownPerPoint scales it: 20 points at 0.5 is 10 Renown", half.renownDue().getOrDefault("org:h", 0L) == 10);
+        Orders ten = new Orders(null, new Orders.Settings(true, 7, 0, 3, 12, 0, 0, 150, 1.0, 14, true, true,
+                Orders.Settings.defaults().slots()), Orders.defaultPool(), () -> { });
+        ten.roll(1);
+        for (int m = 0; m < 10; m++) ten.see(String.format("00000000-0000-0000-0000-0000000001%02d", m), "org:ten", now, null);
+        Orders.Board tenBoard = ten.board("org:ten", now, k -> false).orElseThrow();
+        for (int i = 0; i < tenBoard.orders.size(); i++) {
+            Orders.Order x = ten.peek("org:ten").orElseThrow().orders.get(i);
+            for (int m = 0; m < 10; m++) {
+                ten.give("org:ten", i, String.format("00000000-0000-0000-0000-0000000001%02d", m), x.perMember);
+            }
+        }
+        check("10 members doing all six turn-ins earn the kingdom 400 points (owner: about 400)",
+                ten.pointsThisWeek("org:ten") == 400);
+        ten.roll(8);
+        check("and 400 points pay 400 Renown: what the board shows is what is paid",
+                ten.renownDue().getOrDefault("org:ten", 0L) == 400);
+        Orders.Order old = new Orders.Order();
+        old.slot = "ore";
+        old.perMember = 8;
+        old.have = 16;
+        check("an order saved before points existed takes its slot's points: 16 of 8 on ore is 16",
+                Orders.points(old) == 16);
 
         Orders outpost = new Orders(null, on, pool, () -> { });
         outpost.roll(5);

@@ -117,8 +117,10 @@ final class OrdersConfigFile {
                     (int) num(s, "crateMax", d.crateMax()),
                     bool(s, "shoutOut", d.shoutOut()),
                     bool(s, "dungeonDeeds", d.dungeonDeeds()),
-                    slots.isEmpty() ? d.slots() : slots,
-                    dbl(s, "renownPerPoint", d.renownPerPoint()));
+                    slots.isEmpty() ? d.slots() : slots);
+            if (s.has("renownPerPoint")) {
+                CharterCurrencyMod.LOG.info("orders.json: renownPerPoint is no longer used; each kingdom point is 1 Renown");
+            }
             Timing t = defaults.timing();
             DayOfWeek day = t.resetDay();
             ZoneId zone = t.resetZone();
@@ -150,7 +152,8 @@ final class OrdersConfigFile {
                     JsonObject o = el.getAsJsonObject();
                     Orders.PoolEntry e = new Orders.PoolEntry(str(o, "key"), str(o, "slot"), str(o, "kind"),
                             str(o, "target"), str(o, "potion"), (int) num(o, "perMember", 1), num(o, "share", 20),
-                            (int) num(o, "minLevel", 0), str(o, "label"), (int) num(o, "weight", 1));
+                            (int) num(o, "minLevel", 0), str(o, "label"), (int) num(o, "weight", 1),
+                            num(o, "points", -1));
                     String why = Orders.refusal(e);
                     if (why != null) {
                         CharterCurrencyMod.LOG.warn("orders.json: pool entry '{}' {}; left out", e.key(), why);
@@ -180,7 +183,6 @@ final class OrdersConfigFile {
         settings.addProperty("maxActive", s.maxActive());
         settings.addProperty("renownPerOrder", s.renownPerOrder());
         settings.addProperty("renownBoardBonus", s.renownBoardBonus());
-        settings.addProperty("renownPerPoint", s.renownPerPoint());
         settings.addProperty("valorWeeklyCap", s.valorWeeklyCap());
         settings.addProperty("maxShareOfOrder", s.maxShareOfOrder());
         settings.addProperty("crateMax", s.crateMax());
@@ -208,6 +210,7 @@ final class OrdersConfigFile {
             if (e.potion() != null) o.addProperty("potion", e.potion());
             o.addProperty("perMember", e.perMember());
             o.addProperty("share", e.share());
+            o.addProperty("points", e.points());
             if (e.minLevel() > 0) o.addProperty("minLevel", e.minLevel());
             o.addProperty("label", e.label());
             if (e.weight() != 1) o.addProperty("weight", e.weight());
