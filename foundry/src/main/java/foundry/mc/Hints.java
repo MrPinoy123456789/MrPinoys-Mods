@@ -47,6 +47,22 @@ import net.minecraft.world.level.block.entity.LecternBlockEntity;
 public final class Hints {
     static final String FILE = "hints.json";
     static final String PRIMER_FILE = "primer.json";
+    /**
+     * {@code config/foundry/primer_switch.json}, {@code {"enabled": true}}: the Primer books are handed out and kept up to
+     * date. Off when the file is missing (owner, 2026-11-13: "Now that I have webpages with information, I don't need
+     * primers"). Read every 5 s, so a change applies without a restart. Off, no Primer is handed over, rewritten or
+     * handed back by a lectern; each player is told once where their race is written up instead. Hints and their marks
+     * keep working either way, so turning it back on later gives every page a player earned.
+     */
+    static final String SWITCH_FILE = "primer_switch.json";
+    /** The one line a player gets in place of the Primer. */
+    public static final String GUIDE = "https://kof-guide.pages.dev/races/";
+    /** The mark for that line having been sent. */
+    public static final String GUIDE_TOLD = "race_guide_told";
+    private static volatile boolean primersOn;
+    private static long switchStamp = Long.MIN_VALUE;
+    /** Per player overrides of the switch, for tests that run side by side. */
+    private static final Map<UUID, Boolean> OVERRIDE = new java.util.concurrent.ConcurrentHashMap<>();
     /** The custom data key on a player's Primer: its value is the race node. */
     public static final String TAG = "foundry_primer";
     /** The custom data key on a lectern's book that hands Primers out: its value is the race node, for the record. */
@@ -96,6 +112,10 @@ public final class Hints {
                 sp.sendSystemMessage(Component.literal(NOTHING_YET), true);
                 return InteractionResult.SUCCESS;
             }
+            if (!primersOn(sp)) {
+                sp.sendSystemMessage(guideLine());
+                return InteractionResult.SUCCESS;
+            }
             give(sp, node);
             AbilityBar.play(sp, PAGE_TURN, 1.0f, 1.0f);
             return InteractionResult.SUCCESS;
@@ -107,7 +127,10 @@ public final class Hints {
     static void tick(MinecraftServer s) {
         server = s;
         long now = s.getTickCount();
-        if (now % 100 == 0) reloadPrimer();
+        if (now % 100 == 0) {
+            reloadPrimer();
+            reloadSwitch();
+        }
         for (ServerPlayer player : s.getPlayerList().getPlayers()) tickPlayer(player, now);
         WATCH.keySet().removeIf(id -> s.getPlayerList().getPlayer(id) == null);
     }
@@ -134,9 +157,14 @@ public final class Hints {
                 w.node = node;
             }
             if (!player.isAlive() || player.isSpectator()) return;
-            if (!book.learned(HintBook.PRIMER_GIVEN)) {
-                give(player, node);
-                learn(player, HintBook.PRIMER_GIVEN);
+            if (primersOn(player)) {
+                if (!book.learned(HintBook.PRIMER_GIVEN)) {
+                    give(player, node);
+                    learn(player, HintBook.PRIMER_GIVEN);
+                }
+            } else if (book.learn(GUIDE_TOLD)) {
+                player.sendSystemMessage(guideLine());
+                save();
             }
             boolean ground = player.onGround() && !player.isInWater();
             w.sprint = ground && player.isSprinting() ? w.sprint + 1 : 0;
@@ -202,7 +230,8 @@ public final class Hints {
     }
 
     private static void show(ServerPlayer player, String hint, long now, boolean busy) {
-        show(player, hint, HintBook.LINES.get(hint), now, busy);
+        String line = hint.equals(HintBook.FIRST_BLADE) && !primersOn(player) ? HintBook.FIRST_BLADE_NO_PRIMER : HintBook.LINES.get(hint);
+        show(player, hint, line, now, busy);
     }
 
     private static void show(ServerPlayer player, String hint, String line, long now, boolean busy) {
@@ -220,7 +249,7 @@ public final class Hints {
         boolean page = HintBook.MOVEMENT.contains(hint) ? book.learn(HintBook.STRIDE)
                 : hint.equals(HintBook.STRIDE) || hint.equals(HintBook.SENSE) || hint.equals(HintBook.FIRST_BLADE);
         save();
-        if (page) rebuild(player, true);
+        if (page && primersOn(player)) rebuild(player, true);
     }
 
     /** As {@link #learn(ServerPlayer, String)} for a player known by id; nothing happens while they are offline. */
@@ -413,7 +442,7 @@ public final class Hints {
     public static void reset(ServerPlayer player, String hint) {
         book(player.getUUID()).reset(hint);
         save();
-        rebuild(player, false);
+        if (primersOn(player)) rebuild(player, false);
     }
 
     private static Path file() {
@@ -464,6 +493,48 @@ public final class Hints {
         }
     }
 
+    /** True when Primers are handed out and kept up to date for this player (the switch, or a test's override). */
+    public static boolean primersOn(ServerPlayer player) {
+        Boolean o = OVERRIDE.get(player.getUUID());
+        return o != null ? o : primersOn;
+    }
+
+    /** Sets the switch for one player only, or clears that with null (for tests). */
+    public static void overrideForTest(UUID player, Boolean on) {
+        if (on == null) OVERRIDE.remove(player);
+        else OVERRIDE.put(player, on);
+    }
+
+    /** "Your race, its powers and its weapons: <link>", the link clickable on Java and readable on Bedrock. */
+    public static Component guideLine() {
+        return Component.literal("Your race, its powers and its weapons: ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(GUIDE).withStyle(s -> s.withColor(ChatFormatting.AQUA).withUnderlined(true)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(java.net.URI.create(GUIDE)))));
+    }
+
+    private static void reloadSwitch() {
+        Path path = FoundryMod.contentRoot().resolveSibling(SWITCH_FILE);
+        long stamp;
+        try {
+            stamp = Files.isRegularFile(path) ? Files.getLastModifiedTime(path).toMillis() : -1L;
+        } catch (IOException e) {
+            return;
+        }
+        if (stamp == switchStamp) return;
+        switchStamp = stamp;
+        boolean on = false;
+        if (stamp >= 0) {
+            try {
+                var o = com.google.gson.JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+                on = o.has("enabled") && o.get("enabled").getAsBoolean();
+            } catch (Exception e) {
+                FoundryMod.LOG.warn("Foundry: {} unreadable, Primers stay off: {}", SWITCH_FILE, e.toString());
+            }
+        }
+        if (on != primersOn) FoundryMod.LOG.info("Foundry: Primers are {}", on ? "on" : "off");
+        primersOn = on;
+    }
+
     /** The races' words now in force (for tests). */
     public static Map<String, Primer.Race> races() {
         return races;
@@ -478,6 +549,8 @@ public final class Hints {
         BOOKS.clear();
         loaded = false;
         primerStamp = Long.MIN_VALUE;
+        switchStamp = Long.MIN_VALUE;
+        primersOn = false;
         races = Primer.defaults();
         server = null;
     }

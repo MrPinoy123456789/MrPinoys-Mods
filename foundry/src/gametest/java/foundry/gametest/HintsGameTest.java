@@ -36,6 +36,8 @@ public class HintsGameTest {
         var at = helper.absoluteVec(new Vec3(x, y, z));
         player.snapTo(at.x, at.y, at.z, 0f, 0f);
         player.getInventory().clearContent();
+        // Primers are off by default since 2026-11-13; these tests cover the books, so each player has them on
+        Hints.overrideForTest(player.getUUID(), true);
         Hints.reset(player, null);
         if (node != null) {
             TestPerms.grant(player, node);
@@ -188,6 +190,57 @@ public class HintsGameTest {
         Hints.reset(human, null);
         helper.assertTrue(Hints.book(human.getUUID()).isEmpty(), "every mark forgotten");
         helper.assertTrue(pages(primer(human)).get(1).endsWith(Primer.UNWRITTEN), "the Primer in hand is blank again");
+        helper.succeed();
+    }
+
+    /**
+     * Primers off (the default since 2026-11-13, owner: the guide pages replace them). A new player of a race gets no
+     * book, is sent the races page once, and still earns their marks by doing, so nothing is lost if Primers return.
+     */
+    @GameTest(maxTicks = 40)
+    public void withPrimersOffANewPlayerGetsTheGuideLineOnceAndNoBook(GameTestHelper helper) {
+        ServerPlayer human = player(helper, "race:aurelia", 2.5, 2, 2.5);
+        Hints.overrideForTest(human.getUUID(), null);
+        helper.assertFalse(Hints.primersOn(human), "Primers are off with no primer_switch.json");
+        tick(human);
+        tick(human);
+        helper.assertTrue(primer(human).isEmpty(), "no Primer is handed over");
+        helper.assertFalse(Hints.learned(human.getUUID(), HintBook.PRIMER_GIVEN), "the hand over is not marked, so turning Primers on later still gives one");
+        helper.assertTrue(Hints.learned(human.getUUID(), Hints.GUIDE_TOLD), "the races page was sent, once");
+        helper.assertTrue(Hints.guideLine().getString().endsWith("https://kof-guide.pages.dev/races/"), "the line ends with the link");
+        foundry.mc.HumanSlide.slide(human, RaceTraits.defaults().of("race:aurelia").slide());
+        helper.assertTrue(Hints.learned(human.getUUID(), HintBook.STRIDE), "a page is still earned by doing");
+        helper.assertTrue(primer(human).isEmpty(), "and still no book appears");
+        helper.succeed();
+    }
+
+    /**
+     * Primers off: a Primer already carried is left as it is (not rewritten), and a keep lectern hands no book back. On
+     * again, the player's next Primer has every page they earned while they were off.
+     */
+    @GameTest(maxTicks = 40)
+    public void withPrimersOffOldBooksStayAndLecternsGiveNone(GameTestHelper helper) {
+        BlockPos lectern = new BlockPos(2, 2, 4);
+        helper.setBlock(lectern, Blocks.LECTERN);
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(lectern);
+        helper.assertTrue(LecternBlock.tryPlaceBook(null, level, at, level.getBlockState(at), Hints.lecternBook("race:aurelia")),
+                "the lectern book should go on the lectern");
+        ServerPlayer human = player(helper, "race:aurelia", 2.5, 2, 2.5);
+        tick(human);
+        ItemStack old = primer(human).copy();
+        helper.assertTrue(!old.isEmpty(), "with Primers on, one was handed over");
+        Hints.overrideForTest(human.getUUID(), false);
+        foundry.mc.HumanSlide.slide(human, RaceTraits.defaults().of("race:aurelia").slide());
+        helper.assertTrue(ItemStack.matches(primer(human), old), "the old book is not rewritten while Primers are off");
+        human.getInventory().clearContent();
+        var hit = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false);
+        var result = UseBlockCallback.EVENT.invoker().interact(human, level, InteractionHand.MAIN_HAND, hit);
+        helper.assertTrue(result.consumesAction() && primer(human).isEmpty(), "the lectern hands no book back: " + result);
+        Hints.overrideForTest(human.getUUID(), true);
+        Hints.give(human, "race:aurelia");
+        helper.assertTrue(pages(primer(human)).get(1).contains("Sneak while sprinting to slide"),
+                "back on, the page earned while off is written: " + pages(primer(human)));
         helper.succeed();
     }
 }

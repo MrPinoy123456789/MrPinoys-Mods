@@ -52,6 +52,9 @@ public final class HintBook {
             FIRST_BLADE, "Your first blade: the Primer shows the shape.",
             RANK_TWO, "It is wearing out. Rank 2 is crafted from this one.");
 
+    /** The first blade hint while Primers are off (Hints.primersOn): the recipe book shows the shape instead. */
+    public static final String FIRST_BLADE_NO_PRIMER = "Your first blade: it's in your recipe book.";
+
     /** The sense hint, built per race: "Ore sense: follow the dust. Only Dwarves have it." */
     public static String senseLine(String senseName, String people) {
         return senseName + ": follow the dust. Only " + people + " have it.";

@@ -170,6 +170,13 @@ final class FoundryCommands {
             src.sendFailure(Component.literal("Foundry: " + player.getGameProfile().name() + " has no race yet, so no Primer."));
             return 0;
         }
+        if (!Hints.primersOn(player)) {
+            // Primers are off (primer_switch.json): an old Charter "race book" button lands here too, so it gets the link
+            player.sendSystemMessage(Hints.guideLine());
+            src.sendSuccess(() -> Component.literal("Foundry: Primers are off, so " + player.getGameProfile().name()
+                    + " was sent the races page instead. config/foundry/primer_switch.json {\"enabled\": true} turns them on."), true);
+            return 1;
+        }
         Hints.give(player, node);
         src.sendSuccess(() -> Component.literal("Foundry: Primer handed to " + player.getGameProfile().name() + "."), true);
         return 1;
