@@ -5,7 +5,7 @@
   "lore": [
     "A netherite spear. On the ground it is just that.",
     "Glide and charge: a trail of fairy dust behind you.",
-    "Skewer and Soar: a gliding charge hit does 7 more,",
+    "Skewer and Soar: a gliding charge hit does 5 more,",
     "  gives a wingbeat back and pops you up. Once every 1.5s.",
     "They glow for 3s and drift down for 1s.",
     "Craft: netherite spear, 2 membranes, amethyst block. Fits the 2 by 2 grid."
@@ -45,7 +45,7 @@
       "actions": [
         {
           "type": "damage",
-          "amount": 7,
+          "amount": 5,
           "target": "hit",
           "ignore_hit_delay": true
         },
