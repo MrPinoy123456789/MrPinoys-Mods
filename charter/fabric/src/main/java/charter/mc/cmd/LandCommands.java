@@ -297,7 +297,10 @@ public final class LandCommands {
             player.sendSystemMessage(Chat.bad(Text.get("page.no_org")));
             return;
         }
-        int done = CharterCommands.perform(player, new ClaimLand(org.get(), chunk), Text.get("map.claimed_done", "x", chunk.x(), "z", chunk.z()));
+        // An admin kingdom's land is spawn land the moment it is claimed: one line says so.
+        boolean spawn = rt.state.org(rt.state.root(org.get())).map(o -> o.adminKingdom).orElse(false);
+        int done = CharterCommands.perform(player, new ClaimLand(org.get(), chunk),
+                Text.get(spawn ? "map.claimed_done_spawn" : "map.claimed_done", "x", chunk.x(), "z", chunk.z()));
         if (done == 1) showMap(player, player.chunkPosition().x(), player.chunkPosition().z());
     }
 

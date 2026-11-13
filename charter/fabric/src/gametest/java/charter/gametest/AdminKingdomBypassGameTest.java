@@ -77,4 +77,42 @@ public final class AdminKingdomBypassGameTest {
             kit.close();
         }
     }
+
+    /**
+     * Owner, 2026-11-13: an admin kingdom claims the chunk beside its keep plot with keep claims off, and it is spawn
+     * land at once; an ordinary kingdom is still held to its plot ("A keep is its plot and cannot grow").
+     */
+    @GameTest(maxTicks = 100)
+    public void anAdminKingdomClaimsBesideItsKeepAndItIsSpawnLand(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        ServerPlayer lord = kit.faction("AdmLand");
+        kit.keep(lord);
+        var org = kit.rt.state.org(kit.rt.state.root(kit.orgOf(lord))).orElseThrow();
+        boolean claimsWas = kit.rt.knobs.keepClaims;
+        boolean rulesWas = kit.rt.knobs.spawnRulesEnabled;
+        try {
+            kit.rt.knobs.keepClaims = false;
+            kit.rt.knobs.spawnRulesEnabled = true;
+            var keep = kit.rt.state.coresOf(org.id).stream().filter(charter.land.Core::isKeep).findFirst().orElseThrow();
+            int r = new charter.land.LandGraph(kit.rt.state, kit.rt.knobs).radiusOf(org.id);
+            charter.id.ChunkKey beside = keep.center.offset(r + 1, 0);
+            PlayerId me = new PlayerId(lord.getUUID());
+            var refused = kit.rt.engine.run(new Actor.Player(me), new charter.land.actions.ClaimLand(org.id, beside));
+            helper.assertTrue(!refused.done() && kit.rt.state.claimAt(beside).isEmpty(), "An ordinary kingdom claimed beside its keep");
+
+            org.adminKingdom = true;
+            charter.mc.land.SpawnRules.refresh();
+            var done = kit.rt.engine.run(new Actor.Player(me), new charter.land.actions.ClaimLand(org.id, beside));
+            helper.assertTrue(done.done() && kit.rt.state.claimAt(beside).isPresent(), "The admin kingdom could not claim beside its keep: " + done);
+            BlockPos inside = new BlockPos(beside.x() * 16 + 8, kit.y, beside.z() * 16 + 8);
+            helper.assertTrue(charter.mc.land.SpawnRules.inSpawn(kit.level, inside), "The admin kingdom's new chunk is not spawn land");
+            helper.succeed();
+        } finally {
+            org.adminKingdom = false;
+            kit.rt.knobs.keepClaims = claimsWas;
+            kit.rt.knobs.spawnRulesEnabled = rulesWas;
+            charter.mc.land.SpawnRules.refresh();
+            kit.close();
+        }
+    }
 }

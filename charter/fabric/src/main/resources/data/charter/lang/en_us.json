@@ -532,6 +532,7 @@
   "map.contested": "(contested, no core)",
   "map.raising": "(raising)",
   "map.claimed_done": "Claimed chunk {x}, {z}.",
+  "map.claimed_done_spawn": "Claimed chunk {x}, {z}. It is spawn land now.",
   "map.unclaimed_done": "Gave up chunk {x}, {z}.",
 
   "granary.title": "Granary",

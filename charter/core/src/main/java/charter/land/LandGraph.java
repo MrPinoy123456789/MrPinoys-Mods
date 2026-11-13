@@ -339,7 +339,9 @@ public final class LandGraph {
         if (plan.assigned.get(chunk) == null) {
             return Optional.of(plan.reachable.contains(chunk) ? LandReasons.CORE_FULL : LandReasons.OUT_OF_RANGE);
         }
-        if (!knobs.keepClaims && state.core(plan.assigned.get(chunk)).map(Core::isKeep).orElse(false)) {
+        // An admin kingdom (the spawn town) claims beside its keep freely (owner, 2026-11-13); only it is exempt.
+        boolean admin = state.org(faction(owner)).map(o -> o.adminKingdom).orElse(false);
+        if (!admin && !knobs.keepClaims && state.core(plan.assigned.get(chunk)).map(Core::isKeep).orElse(false)) {
             // With keep claims off, only land bought with Renown may sit beside the keep (owner, 2026-11-11).
             int bought = state.org(faction(owner)).map(o -> RenownLand.bonus(o, knobs)).orElse(0);
             if (keepSideClaims(faction(owner)) + 1 > bought) {

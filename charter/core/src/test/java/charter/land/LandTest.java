@@ -49,6 +49,7 @@ public final class LandTest {
         bigPlotKeep();
         opsSetKingdoms();
         outpostOnlyClaims();
+        anAdminKingdomClaimsBesideItsKeep();
         boughtLandSitsBesideTheKeep();
         placementRefusals();
         rangeCapacityAndMemberCap();
@@ -174,6 +175,30 @@ public final class LandTest {
                 at(w, 21, 0).core() != null && w.f.state.core(at(w, 21, 0).core()).map(c -> !c.isKeep()).orElse(false));
         w.f.knobs.keepClaims = true;
         check("outposts only: with the setting off a claim beside the keep works again", claim(w, 2, 0).done());
+    }
+
+    /**
+     * Owner, 2026-11-13: an admin kingdom (the spawn town) claims beside its keep with keep claims off; an ordinary
+     * kingdom is still held to its plot, and nobody claims another kingdom's chunk.
+     */
+    static void anAdminKingdomClaimsBesideItsKeep() {
+        World w = world();
+        w.f.knobs.keepClaims = false;
+        check("admin keep claims: the keep is placed", keep(w, 0, 0).done());
+        eq("admin keep claims: an ordinary kingdom is held to its plot", "keep_plot_only", claim(w, 2, 0).reasonKey());
+        w.f.state.org(w.ashfall).orElseThrow().adminKingdom = true;
+        try {
+            check("admin keep claims: the admin kingdom claims beside its keep", claim(w, 2, 0).done() && at(w, 2, 0) != null);
+            check("admin keep claims: and the land is the keep's", w.f.state.core(at(w, 2, 0).core()).map(Core::isKeep).orElse(false));
+            check("admin keep claims: then the next chunk out", claim(w, 3, 0).done());
+            eq("admin keep claims: a chunk not touching its land is still refused", "not_adjacent", claim(w, 9, 9).reasonKey());
+            check("admin keep claims: another kingdom's keep is placed", w.f.as(ZED, new PlaceNexus(w.brine, ch(14, 0))).done());
+            for (int x = 4; x <= 12; x++) claim(w, x, 0);
+            eq("admin keep claims: another kingdom's chunk is refused", "claimed", claim(w, 13, 0).reasonKey());
+            check("admin keep claims: an unclaim gives it back", w.f.as(KRIS, new charter.land.actions.Unclaim(w.ashfall, ch(12, 0))).done() && at(w, 12, 0) == null);
+        } finally {
+            w.f.state.org(w.ashfall).orElseThrow().adminKingdom = false;
+        }
     }
 
     /**
