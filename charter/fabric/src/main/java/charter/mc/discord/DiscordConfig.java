@@ -63,6 +63,19 @@ public final class DiscordConfig {
      * bad token never locks joining.
      */
     public boolean linkRequiredToJoin = false;
+    /** At login, a player with no link gets a chat tip with a clickable Link button. */
+    public boolean linkTip = true;
+    /**
+     * The Valor the tip promises for linking; 0 pays nothing and leaves it out of the tip. Paid once per Minecraft
+     * player and once per Discord account, when the player is online, through {@link #linkRewardCommand}.
+     */
+    public int linkRewardValor = 20;
+    /**
+     * Pays the reward, run from the console: {@code {player}} is the name, {@code {run}} a key Currency uses to refuse
+     * a second award. The amount is the {@code discord_link} source in Currency's earn.json. Marked paid only when the
+     * command succeeds, so a missing source pays later instead of never.
+     */
+    public String linkRewardCommand = "chartercurrency earn {player} discord_link 0 {run}";
     /**
      * Keep linked members' Discord roles in step with Charter, from {@code discord-roles.json}: {@code off}, {@code dry}
      * (only log and report what would change) or {@code on}. Needs {@code guildId}, and the bot needs Manage Roles with

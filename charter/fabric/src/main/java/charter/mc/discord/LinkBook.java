@@ -104,6 +104,24 @@ public final class LinkBook {
         playerOf.put(discordUser, player);
     }
 
+    // ---- the reward for linking: once per Minecraft player and once per Discord account ----
+
+    private final java.util.Set<String> paidPlayers = new java.util.LinkedHashSet<>();
+    private final java.util.Set<String> paidDiscord = new java.util.LinkedHashSet<>();
+
+    /** True when this player is linked now and neither they nor their Discord account was ever paid for linking. */
+    public boolean owed(PlayerId player) {
+        String user = discordOf.get(player);
+        return user != null && !paidPlayers.contains(player.value().toString()) && !paidDiscord.contains(user);
+    }
+
+    /** The reward for this link was paid: never again for this player or this Discord account. */
+    public void paid(PlayerId player) {
+        paidPlayers.add(player.value().toString());
+        String user = discordOf.get(player);
+        if (user != null) paidDiscord.add(user);
+    }
+
     /** True if the player had a link. */
     public boolean unlink(PlayerId player) {
         String user = discordOf.remove(player);
@@ -213,10 +231,19 @@ public final class LinkBook {
                 JsonObject o = e.getAsJsonObject();
                 link(new PlayerId(UUID.fromString(o.get("player").getAsString())), o.get("discord").getAsString());
             }
+            if (root.getAsJsonObject().has("paid")) {
+                for (JsonElement e : root.getAsJsonObject().getAsJsonArray("paid")) {
+                    JsonObject o = e.getAsJsonObject();
+                    if (o.has("player")) paidPlayers.add(o.get("player").getAsString());
+                    if (o.has("discord")) paidDiscord.add(o.get("discord").getAsString());
+                }
+            }
         } catch (IOException | RuntimeException e) {
             warn.accept("Could not read " + file + " (" + e.getMessage() + "); Discord links start empty. The file was left as it is.");
             discordOf.clear();
             playerOf.clear();
+            paidPlayers.clear();
+            paidDiscord.clear();
         }
     }
 
@@ -230,6 +257,19 @@ public final class LinkBook {
         }
         JsonObject root = new JsonObject();
         root.add("links", links);
+        // Paid rewards: each entry a player or a Discord account (or both) that was paid for linking.
+        JsonArray paid = new JsonArray();
+        for (String p : paidPlayers) {
+            JsonObject o = new JsonObject();
+            o.addProperty("player", p);
+            paid.add(o);
+        }
+        for (String d : paidDiscord) {
+            JsonObject o = new JsonObject();
+            o.addProperty("discord", d);
+            paid.add(o);
+        }
+        root.add("paid", paid);
         Path file = dir.resolve(FILE_NAME);
         try {
             Files.createDirectories(dir);

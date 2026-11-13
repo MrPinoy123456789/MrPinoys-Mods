@@ -59,6 +59,7 @@ final class DiscordTest {
         ranksOnDiscord();
         onlyStaffGetStaffPages();
         linksSurviveARestart();
+        theLinkRewardIsPaidOnce();
         aLordSeesAndAnswersRequests();
         aMemberWithoutThePowerCannotAnswer();
         interactionsLinkAndAnswer();
@@ -486,6 +487,41 @@ final class DiscordTest {
         links.link(bob, "2");
         check("link: an account linked to someone new leaves the old player", links.discordOf(alice).isEmpty() && links.playerOf("2").orElse(null).equals(bob));
         check("link: unlink from either side", links.unlinkDiscord("2") && links.discordOf(bob).isEmpty() && !links.unlink(bob));
+    }
+
+    /** The reward for linking: once per player and once per Discord account, kept across a restart; and the tip. */
+    static void theLinkRewardIsPaidOnce() throws Exception {
+        LinkBook links = book();
+        PlayerId alice = player("alice");
+        PlayerId bob = player("bob");
+        check("reward: nobody unlinked is owed it", !links.owed(alice));
+        links.link(alice, "1");
+        check("reward: a new link is owed it", links.owed(alice));
+        links.paid(alice);
+        check("reward: once paid, not again", !links.owed(alice));
+        links.unlink(alice);
+        links.link(alice, "2");
+        check("reward: unlinking and linking a new account pays nothing", !links.owed(alice));
+        links.link(bob, "1");
+        check("reward: a paid Discord account linked to an alt pays nothing", !links.owed(bob));
+        PlayerId carol = player("carol");
+        links.link(carol, "3");
+        Path dir = Files.createTempDirectory("charter-discord-paid");
+        links.save(dir, w -> { });
+        LinkBook back = book();
+        back.load(dir, w -> { });
+        check("reward: who was paid comes back after a restart", !back.owed(alice) && !back.owed(bob) && back.owed(carol));
+
+        String tip = charter.mc.discord.DiscordBridge.linkTip(20).getString();
+        check("tip: it says what linking gets and the Valor", tip.contains(Text.get("discord.tip.title")) && tip.contains("20 Valor"));
+        check("tip: Bedrock players can type the command", tip.contains("/charter discord link"));
+        boolean[] clicks = {false};
+        charter.mc.discord.DiscordBridge.linkTip(20).visit((style, text) -> {
+            if (style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.RunCommand(String c) && c.equals("/charter discord link")) clicks[0] = true;
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        check("tip: the button runs the link command", clicks[0]);
+        check("tip: with no reward set, no Valor is promised", !charter.mc.discord.DiscordBridge.linkTip(0).getString().contains("Valor"));
     }
 
     static void linksSurviveARestart() throws Exception {

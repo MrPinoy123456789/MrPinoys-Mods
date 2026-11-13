@@ -53,6 +53,9 @@ public final class DiscordBridge {
     private static LinkBook links;
     private static NoticeGate gate;
     private static int tickCount;
+    static final int LOGIN_DELAY_TICKS = 100;
+    /** Players who logged in, and the tick their link tip or reward is due. Server thread only. */
+    private static final java.util.Map<java.util.UUID, Integer> atLogin = new java.util.HashMap<>();
     private static Path configDir;
     private static volatile RoleSync roles;
     /** The staff pages, one per server start, so a confirm waiting for its Yes is kept. */
@@ -75,9 +78,15 @@ public final class DiscordBridge {
         ServerLifecycleEvents.SERVER_STARTED.register(DiscordBridge::start);
         ServerLifecycleEvents.AFTER_SAVE.register((s, flush, force) -> saveLinks());
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> stop());
-        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> remind(handler.player));
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
+            remind(handler.player);
+            // The tip and the reward wait a few seconds, so they land after the join messages instead of under them.
+            atLogin.put(handler.player.getUUID(), tickCount + LOGIN_DELAY_TICKS);
+        });
         ServerTickEvents.END_SERVER_TICK.register(s -> {
-            if (++tickCount % 200 == 0) sendDigests();
+            ++tickCount;
+            if (!atLogin.isEmpty()) loginTips(s);
+            if (tickCount % 200 == 0) sendDigests();
             if (tickCount % 72_000 == 0 && roles != null) roles.forget();
             if (tickCount % 600 == 0) sweepRoles();
         });
@@ -151,7 +160,7 @@ public final class DiscordBridge {
         }
         interactions = new DiscordInteractions(links, DiscordBridge::desk,
                 id -> CharterServer.running() ? CharterServer.runtime().describe.player(id) : Text.get("name.someone"),
-                System::currentTimeMillis, DiscordBridge::saveLinks).withExtras(DiscordBridge::bookPages);
+                System::currentTimeMillis, DiscordBridge::linksChanged).withExtras(DiscordBridge::bookPages);
         startedAt = System.currentTimeMillis();
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
@@ -316,9 +325,75 @@ public final class DiscordBridge {
         if (links.discordOf(id).isPresent() || CharterServer.runtime().state.membership(id).isEmpty()) return;
         String line = Text.get("discord.link_reminder");
         player.sendOverlayMessage(Component.literal(line).withStyle(ChatFormatting.GOLD));
+        // With the login tip on, the tip carries the chat line and the button.
+        if (config.linkTip) return;
         player.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.GOLD)
                 .withStyle(s -> s.withClickEvent(new ClickEvent.SuggestCommand("/charter discord link"))));
     }
+
+    /** Due login tips: a player with no link gets the tip; a linked player still owed the reward gets paid. */
+    private static void loginTips(MinecraftServer server) {
+        var due = atLogin.entrySet().iterator();
+        while (due.hasNext()) {
+            var e = due.next();
+            if (e.getValue() > tickCount) continue;
+            due.remove();
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null || links == null || !CharterServer.running()) continue;
+            if (links.discordOf(new PlayerId(p.getUUID())).isPresent()) payLinkReward(server, p);
+            else if (config.linkTip) p.sendSystemMessage(linkTip(config.linkRewardValor));
+        }
+    }
+
+    /**
+     * The login tip: what linking gets them, a Link button that runs the command for their code, and the command
+     * typed out for Bedrock players, who cannot click chat.
+     */
+    public static Component linkTip(int valor) {
+        String button = valor > 0 ? Text.get("discord.tip.button_reward", "valor", valor) : Text.get("discord.tip.button");
+        return Component.empty()
+                .append(Component.literal(Text.get("discord.tip.title")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                .append(Component.literal("\n" + Text.get("discord.tip.body") + "\n").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(button).withStyle(s -> s.withColor(ChatFormatting.GREEN).withBold(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/charter discord link"))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("discord.tip.hover"))))))
+                .append(Component.literal(" " + Text.get("discord.tip.typed")).withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    /** After any link is made: save, and pay everyone online who is owed the reward. */
+    private static void linksChanged() {
+        saveLinks();
+        MinecraftServer server = CharterServer.server();
+        if (server == null) return;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) payLinkReward(server, p);
+    }
+
+    /**
+     * Pays the reward for linking if this player is owed it: once per player and once per Discord account, only while
+     * they are online (Currency tells them), and marked paid only when Currency took the award.
+     */
+    private static void payLinkReward(MinecraftServer server, ServerPlayer player) {
+        if (links == null || config.linkRewardValor <= 0 || config.linkRewardCommand == null || config.linkRewardCommand.isBlank()) return;
+        PlayerId id = new PlayerId(player.getUUID());
+        if (!links.owed(id)) return;
+        String command = config.linkRewardCommand.replace("{player}", player.getGameProfile().name())
+                .replace("{run}", "dlink" + player.getUUID().toString().replace("-", ""));
+        int result = 0;
+        try {
+            result = server.getCommands().getDispatcher().execute(command, server.createCommandSourceStack().withSuppressedOutput());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
+            CharterMod.LOG.warn("Discord link reward not paid to {}: {}", player.getGameProfile().name(), e.getMessage());
+        }
+        if (result <= 0) {
+            if (rewardWarned.add(command.split(" ")[0])) CharterMod.LOG.warn("Discord link reward command did nothing: {}", command);
+            return;
+        }
+        links.paid(id);
+        saveLinks();
+        player.sendSystemMessage(Component.literal(Text.get("discord.tip.thanks")).withStyle(ChatFormatting.GREEN));
+    }
+
+    private static final java.util.Set<String> rewardWarned = new java.util.HashSet<>();
 
     /** On the server thread: a mercenary blew a raid horn; message every linked member of the kingdom who has not muted Charter. */
     private static void toldOfRaid(charter.raid.RaidEvents.RaidStarted raid) {
@@ -497,7 +572,7 @@ public final class DiscordBridge {
         var hadOther = links.discordOf(player);
         var otherPlayer = links.playerOf(discord);
         links.link(player, discord);
-        saveLinks();
+        linksChanged();
         adminSaid(ctx, Text.get("admin.discord.linked", "player", name, "discord", discord));
         syncOne(ctx, player, true);
         hadOther.ifPresent(old -> ctx.getSource().sendSuccess(() -> Component.literal(
