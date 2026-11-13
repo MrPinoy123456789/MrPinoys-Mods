@@ -46,6 +46,17 @@ final class OrderBoardDisplays {
     /** How near a tagged display must be to a board's spot to count as that board's. */
     private static final double ADOPT_RADIUS = 0.6;
 
+    /** The tag on this set's displays; the spawn buyers use their own, so neither adopts the other's text. */
+    private final String tag;
+
+    OrderBoardDisplays() {
+        this(TAG);
+    }
+
+    OrderBoardDisplays(String tag) {
+        this.tag = tag;
+    }
+
     /** Where a sign sits and which way it reads. {@code yaw} is NaN for one that turns to the viewer. */
     record Spot(double x, double y, double z, float yaw, double scale) {
         boolean fixed() {
@@ -130,7 +141,7 @@ final class OrderBoardDisplays {
     }
 
     /** Tagged displays at a board's spot, at the old spot above it, or on any of its four faces. */
-    private static List<Display.TextDisplay> near(Level level, BlockPos pos, Spot at) {
+    private List<Display.TextDisplay> near(Level level, BlockPos pos, Spot at) {
         AABB box = new AABB(pos.getX() - 1.0, pos.getY() - 1.5, pos.getZ() - 1.0,
                 pos.getX() + 2.0, pos.getY() + 3.0, pos.getZ() + 2.0);
         double cx = pos.getX() + 0.5;
@@ -139,7 +150,7 @@ final class OrderBoardDisplays {
         spots.add(new double[] {cx, pos.getY() + ABOVE, cz});
         if (at != null) spots.add(new double[] {at.x(), at.y(), at.z()});
         return level.getEntitiesOfClass(Display.TextDisplay.class, box, e -> {
-            if (!e.entityTags().contains(TAG)) return false;
+            if (!e.entityTags().contains(tag)) return false;
             for (double[] s : spots) {
                 if (e.distanceToSqr(s[0], s[1], s[2]) <= ADOPT_RADIUS * ADOPT_RADIUS) return true;
             }
@@ -151,13 +162,13 @@ final class OrderBoardDisplays {
         });
     }
 
-    private static Display.TextDisplay adopt(ServerLevel level, BlockPos pos, Spot at) {
+    private Display.TextDisplay adopt(ServerLevel level, BlockPos pos, Spot at) {
         List<Display.TextDisplay> found = near(level, pos, at);
         for (int i = 1; i < found.size(); i++) found.get(i).discard();
         return found.isEmpty() ? null : found.getFirst();
     }
 
-    private static void load(ServerLevel level, Display.TextDisplay display, Component text, Spot at, boolean wide) {
+    private void load(ServerLevel level, Display.TextDisplay display, Component text, Spot at, boolean wide) {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", "minecraft:text_display");
         tag.put("text", encode(level, text));
@@ -179,7 +190,7 @@ final class OrderBoardDisplays {
             tag.put("transformation", transformation);
         }
         ListTag tags = new ListTag();
-        tags.add(StringTag.valueOf(TAG));
+        tags.add(StringTag.valueOf(this.tag));
         tag.put("Tags", tags);
         ListTag pos = new ListTag();
         pos.add(DoubleTag.valueOf(at.x()));

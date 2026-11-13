@@ -409,15 +409,18 @@ then names the hungriest outpost ("Midgard needs 3 crates"). Without the file, n
 Owner approved 2026-11-13. A fixed list of items the server buys at spawn, one full stack (64) at a time, for whole
 Sovereigns paid straight into the seller's account. No rotation, no kingdom, no Valor or Renown; anyone can use it.
 
-- **Chest shops** (owner, 2026-11-13). One chest per item with a sign on it (on its side or on top). Staff bind
-  it with `/chartercurrency buyer add <x y z> <item key>` (the chest or the sign), which writes the sign and waxes
-  it. Right-clicking the sign or the chest with a full stack of plain items in the inventory sells it; the chest
-  never opens. Breaking the chest or the sign, or `buyer remove <x y z>`, unbinds it. `buyer list` shows the shops
-  and items; `buyer reload` reads `buyer.json` again and rewrites the signs.
-- **The sign.** `[ SELL ]` / `64 Wheat` / `20 Sovereigns` / `0/32`. The last line is each player's own count today
-  (stacks of that item sold / that item's stacks a day), sent to them as their own copy of the sign when they come
-  within 32 blocks, after each sale, and again every 10 seconds. A line too wide for a sign is warned about in the
-  log. Sales say `+20 Sovereigns for 64 Wheat. 31 left today.`; refusals `You need 64 Wheat.` and
+- **Chest shops** (owner, 2026-11-13). Staff run `/chartercurrency buyer kit` and get one chest per item in
+  `buyer.json`, named for what it buys ("Wheat Buyer"). Placing one (staff only) makes it a working buyer at once,
+  facing the placer. Right-clicking it with a full stack of plain items in the inventory sells it; the chest never
+  opens and never joins a neighbour into a double chest. Breaking it removes the buyer and its text (a survival
+  break drops an ordinary named chest; take the kit again for a new buyer). A kit chest placed by anyone else is
+  just a chest. `buyer add <x y z> <item key>` makes any standing chest a buyer; `buyer remove <x y z>`,
+  `buyer list` and `buyer reload` as before. A buyer whose item leaves `buyer.json` loses its text and says
+  "This shop is closed." until the item comes back.
+- **The text.** On the chest's front, small, like the Order Board's: `[ SELL ]` / `64 Wheat` / `20 Sovereigns`, and
+  each player near it also sees their own count today on a fourth line (`0/32`: stacks of that item sold / that
+  item's stacks a day), sent to them alone when they come within 32 blocks, after each sale and every 10 seconds.
+  Sales say `+20 Sovereigns for 64 Wheat. 31 left today.`; refusals `You need 64 Wheat.` and
   `No turn-ins left today.`
 - **`buyer.json`.** `perDay` (4) turn-ins a day per player, across all items, or for each item when `perItem` is
   true. `items`: key, item, label, sovereigns a stack, and `stacksPerTurnIn` (1 when left out: how many stacks of

@@ -27,6 +27,33 @@ public final class OrdersHooks {
         });
     }
 
+    /** The spawn buyer key on the stack being placed, between the head and the return of the place. */
+    private static String pendingBuyer;
+
+    public static void buyerHead(net.minecraft.world.item.ItemStack stack) {
+        pendingBuyer = SpawnTurnIns.kitKey(stack);
+    }
+
+    public static String takeBuyer() {
+        String key = pendingBuyer;
+        pendingBuyer = null;
+        return key;
+    }
+
+    /** A kit chest placed: it becomes a working buyer a moment later, if it still stands and the placer is staff. */
+    public static void buyerPlaced(ServerPlayer player, Level level, BlockPos pos, String key) {
+        Services s = Services.current;
+        if (s == null || s.turnIns == null || level.getServer() == null) return;
+        BlockPos at = pos.immutable();
+        level.getServer().execute(() -> {
+            try {
+                s.turnIns.placed(player, level, at, key);
+            } catch (RuntimeException e) {
+                CharterCurrencyMod.LOG.error("The spawn buyer failed on a chest place", e);
+            }
+        });
+    }
+
     /** As {@link #placed}, at once, for tests. */
     static void placedNow(ServerPlayer player, Level level, BlockPos pos, BlockItem item) {
         Services s = Services.current;

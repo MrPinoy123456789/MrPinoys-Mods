@@ -10,9 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.level.block.WallSignBlock;
-import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.component.DataComponents;
@@ -23,7 +22,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -93,54 +91,51 @@ public final class SpawnTurnInsGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    public void aChestWithASignSellsAndShowsEachPlayerTheirOwnCount(GameTestHelper helper) {
+    public void aKitChestSellsAndShowsTextOnItsFront(GameTestHelper helper) {
         Services s = Services.current;
         SpawnTurnIns t = s.turnIns;
         SpawnBuyer.Settings before = t.buyer.settings();
         t.buyer.configure(new SpawnBuyer.Settings(2, false, List.of(IRON, COAL)));
         BlockPos chest = helper.absolutePos(new BlockPos(1, 1, 1));
-        BlockPos sign = chest.south();
-        helper.getLevel().setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
-        helper.getLevel().setBlockAndUpdate(sign, Blocks.OAK_WALL_SIGN.defaultBlockState()
-                .setValue(WallSignBlock.FACING, Direction.SOUTH));
+        helper.getLevel().setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState()
+                .setValue(ChestBlock.FACING, Direction.SOUTH));
         String site = MintSites.key(helper.getLevel(), chest);
         try {
-            helper.assertTrue(t.shopAt(helper.getLevel(), chest) == null, "An unbound chest is a shop");
+            ItemStack kit = SpawnTurnIns.kitChest(IRON);
+            helper.assertTrue("iron".equals(SpawnTurnIns.kitKey(kit)) && kit.getHoverName().getString().equals("Iron ingots Buyer"),
+                    "The kit chest does not carry its item and name");
+            helper.assertTrue(SpawnTurnIns.kitKey(new ItemStack(Items.CHEST)) == null, "A plain chest reads as a kit chest");
+            helper.assertTrue(t.shopAt(helper.getLevel(), chest) == null, "An unbound chest is a buyer");
             helper.assertTrue(t.bind(helper.getLevel(), chest, "nothing") != null, "An unknown item was bound");
             String why = t.bind(helper.getLevel(), chest, "iron");
-            helper.assertTrue(why == null, "The chest and its sign were not bound: " + why);
-            helper.assertTrue(site.equals(t.shopAt(helper.getLevel(), chest)) && site.equals(t.shopAt(helper.getLevel(), sign)),
-                    "The chest or the sign does not answer as the shop");
-            SignBlockEntity be = (SignBlockEntity) helper.getLevel().getBlockEntity(sign);
-            List<String> lines = new ArrayList<>();
-            for (Component c : be.getText(SignTextSlot.FRONT).getMessages(false)) lines.add(c.getString());
-            helper.assertTrue(lines.equals(List.of("[ SELL ]", "64 Iron ingots", "25 Sovereigns", "0/2")),
-                    "The sign reads " + lines);
-            helper.assertTrue(be.isWaxed(), "The sign can be edited");
+            helper.assertTrue(why == null && site.equals(t.shopAt(helper.getLevel(), chest)), "The chest was not bound: " + why);
+
+            Display.TextDisplay text = t.displayOf(site);
+            helper.assertTrue(text != null, "The buyer has no text");
+            helper.assertTrue(text.getZ() > chest.getZ() + 1.0 && Math.abs(text.getX() - (chest.getX() + 0.5)) < 0.001
+                    && text.getY() < chest.getY() + 0.5, "The text is not low on the chest's south front: " + text.position());
+            String shown = SpawnTurnIns.worldText(IRON).getString();
+            helper.assertTrue(shown.equals("[ SELL ]\n64 Iron ingots\n25 Sovereigns"), "The text everyone sees reads " + shown);
 
             ServerPlayer seller = helper.makeMockServerPlayerInLevel();
             seller.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
-            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(sign), Direction.SOUTH, sign, false);
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(chest), Direction.SOUTH, chest, false);
             InteractionResult r = UseBlockCallback.EVENT.invoker().interact(seller, helper.getLevel(),
                     InteractionHand.MAIN_HAND, hit);
-            helper.assertTrue(r == InteractionResult.CONSUME, "The sign click was not taken");
+            helper.assertTrue(r == InteractionResult.CONSUME, "The chest click was not taken (it would open)");
             helper.assertTrue(SpawnTurnIns.plainCount(seller.getInventory(), Items.IRON_INGOT) == 0,
-                    "Clicking the sign did not sell the stack");
-            helper.assertTrue("1/2".equals(t.sentLine(seller, site)), "The seller's own sign does not read 1/2: "
+                    "Clicking the chest did not sell the stack");
+            helper.assertTrue("1/2".equals(t.sentLine(seller, site)), "The seller's own line does not read 1/2: "
                     + t.sentLine(seller, site));
             ServerPlayer other = helper.makeMockServerPlayerInLevel();
-            helper.assertTrue(t.lines(IRON, other).get(3).equals("0/2"), "Another player's sign does not read 0/2");
+            helper.assertTrue(t.viewerText(IRON, other).getString().endsWith("\n0/2"), "Another player's line does not read 0/2");
 
-            BlockHitResult chestHit = new BlockHitResult(Vec3.atCenterOf(chest), Direction.UP, chest, false);
-            helper.assertTrue(UseBlockCallback.EVENT.invoker().interact(other, helper.getLevel(), InteractionHand.MAIN_HAND,
-                    chestHit) == InteractionResult.CONSUME, "The shop chest was let open");
-
-            helper.getLevel().setBlockAndUpdate(sign, Blocks.AIR.defaultBlockState());
-            PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), seller, sign,
-                    Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH), null);
-            helper.assertTrue(t.shopOf(site) == null, "Breaking the sign did not unbind the shop");
+            helper.getLevel().setBlockAndUpdate(chest, Blocks.AIR.defaultBlockState());
+            PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), seller, chest,
+                    Blocks.CHEST.defaultBlockState(), null);
+            helper.assertTrue(t.shopOf(site) == null && text.isRemoved(), "Breaking the chest did not remove the buyer and its text");
         } finally {
-            t.unbind(site);
+            t.unbind(helper.getLevel(), site, chest);
             t.buyer.configure(before);
         }
         helper.succeed();

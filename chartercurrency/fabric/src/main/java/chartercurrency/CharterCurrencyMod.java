@@ -262,6 +262,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             minesFile.close();
             banksFile.close();
             services.orders.forgetDisplays();
+            services.turnIns.forgetDisplays();
             ordersFile.close();
             boardsFile.close();
             buyerFile.close();
