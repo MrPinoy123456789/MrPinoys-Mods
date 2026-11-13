@@ -69,6 +69,9 @@ public final class ForgeMenu extends SimpleGui {
         return menu;
     }
 
+    /** The inventory and levels as last drawn (a cheap hash), so the timer redraws only when something changed. */
+    private int drawnFor;
+
     @Override
     public void onTick() {
         if (++age % 20 != 0) return;
@@ -82,7 +85,19 @@ public final class ForgeMenu extends SimpleGui {
                 return;
             }
         }
-        draw();
+        // the anvil's list previews every stack: redraw only when the inventory or levels changed, so a tap never lands
+        // on a button that moved under it for nothing
+        if (inventoryHash() != drawnFor) draw();
+    }
+
+    private int inventoryHash() {
+        var inv = player.getInventory();
+        int h = player.experienceLevel;
+        for (int s = 0; s < ForgeRules.SLOTS; s++) {
+            ItemStack stack = inv.getItem(s);
+            h = 31 * h + (stack.isEmpty() ? 0 : ItemStack.hashItemAndComponents(stack) * 31 + stack.getCount());
+        }
+        return h;
     }
 
     /** True for the first press of a tap, false for its echo. */
@@ -100,6 +115,7 @@ public final class ForgeMenu extends SimpleGui {
     }
 
     void draw() {
+        drawnFor = inventoryHash();
         for (int i = 0; i < 54; i++) clearSlot(i);
         switch (view) {
             case CRAFT -> drawCraft();
@@ -233,7 +249,7 @@ public final class ForgeMenu extends SimpleGui {
     }
 
     /** The inventory slots worth showing: with no first yet, what can go first; with one, what it combines with. */
-    List<Integer> candidates() {
+    public List<Integer> candidates() {
         var inv = player.getInventory();
         List<Integer> out = new ArrayList<>();
         for (int s = 0; s < ForgeRules.SLOTS; s++) {

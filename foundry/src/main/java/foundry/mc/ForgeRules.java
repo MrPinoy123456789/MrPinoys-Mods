@@ -277,23 +277,34 @@ public final class ForgeRules {
      */
     public static Combine preview(ServerPlayer player, ItemStack first, ItemStack second) {
         if (first.isEmpty() || second.isEmpty()) return new Combine(ItemStack.EMPTY, 0, "Put two things in");
-        AnvilMenu anvil = new AnvilMenu(0, player.getInventory());
         try {
-            anvil.getSlot(AnvilMenu.INPUT_SLOT).set(first.copy());
-            anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(second.copy());
-            // the anvil strips a custom name it was not told to keep: tell it the name it has
-            if (first.has(DataComponents.CUSTOM_NAME)) anvil.setItemName(first.getHoverName().getString());
+            AnvilMenu anvil = new AnvilMenu(0, player.getInventory());
+            // the two inputs go straight into the anvil's container, and the result is worked out once (a Slot.set
+            // would work it out for each). The anvil is never opened and never closed, so removed() never hands the
+            // copies to anyone; it is simply dropped.
+            var inputs = ((foundry.mixin.ItemCombinerInputs) anvil).foundry$inputs();
+            if (!(inputs instanceof net.minecraft.world.SimpleContainer container)) return new Combine(ItemStack.EMPTY, 0, "Can't combine");
+            container.getItems().set(AnvilMenu.INPUT_SLOT, first.copy());
+            container.getItems().set(AnvilMenu.ADDITIONAL_SLOT, second.copy());
+            // the anvil renames (and charges a level) unless told the name the item has; set straight, so its name
+            // filter never shortens or flattens a long or styled name. No renaming: the first keeps its name.
+            if (first.has(DataComponents.CUSTOM_NAME)) {
+                ((foundry.mixin.AnvilRepairCount) anvil).foundry$setItemName(first.getHoverName().getString());
+            }
             anvil.createResult();
             ItemStack result = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().copy();
             int cost = anvil.getCost();
             if (result.isEmpty()) return new Combine(ItemStack.EMPTY, cost, cost >= 40 ? "Too expensive" : "Can't combine");
+            // a result for no levels is not one an anvil would let anyone take (vanilla's mayPickup), whoever made it
+            if (cost <= 0) return new Combine(ItemStack.EMPTY, cost, "Can't combine");
+            var name = first.get(DataComponents.CUSTOM_NAME);
+            if (name != null) result.set(DataComponents.CUSTOM_NAME, name);
             int count = ((foundry.mixin.AnvilRepairCount) anvil).foundry$repairCount();
             return new Combine(result, cost, null, count > 0 ? count : -1);
-        } finally {
-            // never call removed(): it would hand the copies to the player. Empty the slots instead.
-            anvil.getSlot(AnvilMenu.INPUT_SLOT).set(ItemStack.EMPTY);
-            anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(ItemStack.EMPTY);
-            anvil.getSlot(AnvilMenu.RESULT_SLOT).set(ItemStack.EMPTY);
+        } catch (RuntimeException e) {
+            // a broken item from some mod must not throw out of a player's menu
+            FoundryMod.LOG.debug("Foundry: the Forge's anvil could not combine {} and {}: {}", first, second, e.toString());
+            return new Combine(ItemStack.EMPTY, 0, "Can't combine");
         }
     }
 

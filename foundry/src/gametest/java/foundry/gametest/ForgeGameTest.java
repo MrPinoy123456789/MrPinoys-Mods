@@ -426,4 +426,172 @@ public final class ForgeGameTest {
                 && ItemStack.matches(player.getInventory().getItem(1), book), "both still in the inventory, unchanged");
         helper.succeed();
     }
+
+    // ---- the review's cases (2026-11-13) ----
+
+    private static ItemStack[] snapshot(ServerPlayer player) {
+        ItemStack[] out = new ItemStack[ForgeRules.SLOTS];
+        for (int n = 0; n < out.length; n++) out[n] = player.getInventory().getItem(n).copy();
+        return out;
+    }
+
+    private static boolean same(ServerPlayer player, ItemStack[] before) {
+        for (int n = 0; n < before.length; n++) if (!ItemStack.matches(player.getInventory().getItem(n), before[n])) return false;
+        return true;
+    }
+
+    /** A stack moved, dropped or changed count between putting it in and taking the result: nothing happens. */
+    @GameTest
+    public void aChangedInputBeforeTheTakeDoesNothing(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+        player.getInventory().setItem(1, book(helper, Enchantments.SHARPNESS, 3));
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        // moved
+        var book = player.getInventory().getItem(1).copy();
+        player.getInventory().setItem(1, ItemStack.EMPTY);
+        player.getInventory().setItem(5, book);
+        var moved = menu.takeResult();
+        helper.assertFalse(moved.done(), "a moved book: " + moved.message());
+        helper.assertTrue(player.getInventory().getItem(0).getEnchantments().isEmpty() && player.experienceLevel == 30
+                && player.getInventory().getItem(5).is(Items.ENCHANTED_BOOK), "nothing taken after a move");
+        // dropped
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        player.getInventory().setItem(5, ItemStack.EMPTY);
+        helper.assertFalse(menu.takeResult().done(), "a dropped book");
+        helper.assertTrue(player.experienceLevel == 30 && player.getInventory().getItem(0).getEnchantments().isEmpty(), "nothing taken after a drop");
+        // count changed: a repair whose ingots changed
+        var sword = new ItemStack(Items.IRON_SWORD);
+        sword.setDamageValue(sword.getMaxDamage() - 10);
+        player.getInventory().setItem(2, sword);
+        player.getInventory().setItem(3, new ItemStack(Items.IRON_INGOT, 10));
+        var repair = anvil(player);
+        repair.tap(listed(repair, Items.IRON_SWORD, 1));
+        repair.tap(listed(repair, Items.IRON_INGOT, 0));
+        player.getInventory().getItem(3).shrink(1);
+        helper.assertFalse(repair.takeResult().done(), "ingots that changed count");
+        helper.assertTrue(player.getInventory().getItem(3).getCount() == 9 && player.experienceLevel == 30, "no ingot taken");
+        helper.succeed();
+    }
+
+    /** The exact anvil cost is charged once; a second tap on the result takes nothing more. */
+    @GameTest
+    public void theCostIsChargedOnceAndExactly(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+        player.getInventory().setItem(1, book(helper, Enchantments.SHARPNESS, 3));
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        int cost = ForgeRules.preview(player, player.getInventory().getItem(0), player.getInventory().getItem(1)).cost();
+        helper.assertTrue(cost > 0, "a cost: " + cost);
+        helper.assertTrue(menu.takeResult().done(), "taken");
+        helper.assertValueEqual(player.experienceLevel, 30 - cost, "exactly the anvil's cost");
+        var again = menu.takeResult();
+        helper.assertFalse(again.done(), "a second tap does nothing: " + again.message());
+        helper.assertValueEqual(player.experienceLevel, 30 - cost, "and charges nothing more");
+        helper.succeed();
+    }
+
+    /** Too few levels: refused, nothing moves. */
+    @GameTest
+    public void tooFewLevelsOnTheScreenTakeNothing(GameTestHelper helper) {
+        var player = player(helper);
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+        player.getInventory().setItem(1, book(helper, Enchantments.SHARPNESS, 3));
+        var before = snapshot(player);
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        var out = menu.takeResult();
+        helper.assertTrue(!out.done() && out.message().startsWith("Needs "), "refused: " + out.message());
+        helper.assertTrue(same(player, before), "nothing moved");
+        helper.succeed();
+    }
+
+    /** A stack of more than one as the first is refused as an anvil refuses it, and nothing moves. */
+    @GameTest
+    public void aStackAsTheFirstIsRefused(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        player.getInventory().setItem(0, new ItemStack(Items.BOOK, 2));
+        player.getInventory().setItem(1, book(helper, Enchantments.SHARPNESS, 3));
+        var before = snapshot(player);
+        var out = ForgeRules.combine(player, 0, player.getInventory().getItem(0).copy(), 1, player.getInventory().getItem(1).copy());
+        helper.assertFalse(out.done(), "a stack of two books is refused: " + out.message());
+        helper.assertTrue(same(player, before) && player.experienceLevel == 30, "nothing moved");
+        helper.succeed();
+    }
+
+    /** Previewing, many times over, never changes the inventory. */
+    @GameTest
+    public void previewsNeverTouchTheInventory(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        var sword = new ItemStack(Items.IRON_SWORD);
+        sword.setDamageValue(100);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().setItem(1, book(helper, Enchantments.SHARPNESS, 3));
+        player.getInventory().setItem(2, new ItemStack(Items.IRON_INGOT, 10));
+        player.getInventory().setItem(3, new ItemStack(Items.IRON_SWORD));
+        var before = snapshot(player);
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        for (int n = 0; n < 50; n++) {
+            menu.candidates();
+            menu.showEnchant();
+        }
+        helper.assertTrue(same(player, before) && player.experienceLevel == 30, "fifty rounds of previews changed nothing");
+        helper.succeed();
+    }
+
+    /** A creative player needs no levels and spends none. */
+    @GameTest
+    public void creativeNeedsNoLevels(GameTestHelper helper) {
+        var player = player(helper);
+        player.setGameMode(GameType.CREATIVE);
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_SWORD));
+        player.getInventory().setItem(1, book(helper, Enchantments.SHARPNESS, 3));
+        var menu = anvil(player);
+        menu.tap(listed(menu, Items.IRON_SWORD, 0));
+        menu.tap(listed(menu, Items.ENCHANTED_BOOK, 0));
+        var out = menu.takeResult();
+        helper.assertTrue(out.done() && player.experienceLevel == 0, "done in creative, no levels: " + out.message());
+        helper.succeed();
+    }
+
+    /** A custom name, long or styled, is kept as it is, and costs no rename level. */
+    @GameTest
+    public void aCustomNameIsKeptAndCostsNothing(GameTestHelper helper) {
+        var player = player(helper);
+        player.giveExperienceLevels(30);
+        var named = new ItemStack(Items.IRON_SWORD);
+        var name = net.minecraft.network.chat.Component.literal("A very long sword name that runs well past fifty characters, really")
+                .withStyle(net.minecraft.ChatFormatting.GOLD);
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name);
+        var plain = new ItemStack(Items.IRON_SWORD);
+        var book = book(helper, Enchantments.SHARPNESS, 3);
+        var a = ForgeRules.preview(player, named, book);
+        var b = ForgeRules.preview(player, plain, book);
+        helper.assertTrue(a.ok() && b.ok() && a.cost() == b.cost(), "no rename level: " + a.cost() + " against " + b.cost());
+        helper.assertTrue(name.equals(a.result().get(net.minecraft.core.component.DataComponents.CUSTOM_NAME)), "the name is kept whole");
+        helper.succeed();
+    }
+
+    /** The staged the_forge.json sends %player%: that template parses too, a Bedrock name and all. */
+    @GameTest
+    public void theStagedPlayerTemplateParses(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        for (String who : new String[] {".Jokerboi131039", "Steve", "ef533120-7a20-4e2e-8072-66decf8bbc0b"}) {
+            String command = foundry.core.Station.fill("foundry forge open %player% %x% %y% %z%",
+                    java.util.Map.of("player", who, "uuid", who, "x", "1", "y", "2", "z", "3"));
+            var parse = server.getCommands().getDispatcher().parse(command, server.createCommandSourceStack());
+            helper.assertTrue(net.minecraft.commands.Commands.getParseException(parse) == null, "it parses: " + command);
+        }
+        helper.succeed();
+    }
 }

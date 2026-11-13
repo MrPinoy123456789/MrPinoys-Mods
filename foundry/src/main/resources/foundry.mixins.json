@@ -5,6 +5,7 @@
   "mixins": [
     "AnimalBreeding",
     "AnvilRepairCount",
+    "ItemCombinerInputs",
     "ArmourEffectiveness",
     "CommandCreeperCharge",
     "CommandLightning",
