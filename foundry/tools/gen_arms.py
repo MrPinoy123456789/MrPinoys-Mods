@@ -348,7 +348,7 @@ def arquebus():
               "Loaded, sneak and right click: Steady Aim. You slow down,",
               "  and that shot does 13. A raised shield stops a shot.",
               "Books at an anvil: Breach, Power, Punch, Quick Charge, Flame.",
-              "  Power: full damage 2 blocks further a level."],
+              "  Power: 0.5 more damage and 2 blocks more range a level."],
         # bow, crossbow and mace enchantments by id (owner, 2026-11-09), not by their tags: no Infinity, no Multishot.
         # What each does on a shot is in foundry.core.GunEnchants, capped at the 12.8 yardstick.
         enchantments=["minecraft:breach", "minecraft:power", "minecraft:punch", "minecraft:quick_charge", "minecraft:flame"],
@@ -388,13 +388,15 @@ def quake_maul():
     stone = "#6B6B73"
     return dict(
         key="quake_maul", name="Quake Maul", base="minecraft:iron_sword", rarity="rare",
-        damage=10, speed=0.9, enchantable=(15, UNWORN_MACE_TAGS), race=("azrak", "Dwarves of Azrak"),
+        # owner, 2026-11-13: swing 10 to 12, Slam 7 to 10 and higher (lift 0.6 to 0.9), Breach 5% a level on top
+        damage=12, speed=0.9, enchantable=(15, UNWORN_MACE_TAGS), race=("azrak", "Dwarves of Azrak"),
         lore=["Hold right click 1s and let go: Slam. You stand still to wind up.",
-              "A quake runs 10 blocks along the ground: 7 damage, and up they go.",
+              "A quake runs 10 blocks along the ground: 10 damage, and up they go.",
               "Flyers over it drift down and lose a wing charge.",
               "Underground it runs 14 blocks and is back in 10s, not 14s.",
               "Cuts through armour: armour blocks 30% less, hits and Slam.",
-            "Takes mace enchants. Breach adds half its usual cut here.",
+              "Breach: armour blocks 5% less a level on top.",
+              "Density: swing 0.5 more a level, Slam 1 more a level.",
               "Never wears."],
         mechanics=[
             # rooted while winding up: Slowness V, renewed while the hold lasts
@@ -403,7 +405,7 @@ def quake_maul():
              "actions": [sound("minecraft:item.mace.smash_ground_heavy", 1.2, 0.6),
                          sound("minecraft:block.deepslate.break", 1.0, 0.5),
                          {"type": "shockwave", "range": 10, "deep_range": 14, "deep_cooldown": 200, "width": 3,
-                          "amount": 7, "lift": 0.6, "above": 6, "slow_falling": 40, "exclude": ["villagers", "tamed"]},
+                          "amount": 10, "lift": 0.9, "above": 6, "slow_falling": 40, "exclude": ["villagers", "tamed"]},
                          shape("ring", 24, 1.5, colour=stone, size=1.4)]},
         ],
         # an anvil is the head and an iron block its weight, deepslate the Dwarves' own stone, a blaze rod the haft

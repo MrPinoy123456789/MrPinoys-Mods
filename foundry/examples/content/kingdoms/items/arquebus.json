@@ -10,7 +10,7 @@
     "Loaded, sneak and right click: Steady Aim. You slow down,",
     "  and that shot does 13. A raised shield stops a shot.",
     "Books at an anvil: Breach, Power, Punch, Quick Charge, Flame.",
-    "  Power: full damage 2 blocks further a level.",
+    "  Power: 0.5 more damage and 2 blocks more range a level.",
     "Craft: crossbow, netherite, 2 iron blocks, 2 powder, flint. At a crafting table."
   ],
   "base_item": "minecraft:breeze_rod",

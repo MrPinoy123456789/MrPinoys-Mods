@@ -849,7 +849,7 @@ public final class RaceArmsGameTest {
             flyer.setOnGround(false);
             float a = inLine.getHealth(), b = aside.getHealth();
             helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", p), "the Slam goes off");
-            helper.assertTrue(Math.abs(a - inLine.getHealth() - 7f) < 0.01f, "7 to the golem in the line, did " + (a - inLine.getHealth()));
+            helper.assertTrue(Math.abs(a - inLine.getHealth() - 10f) < 0.01f, "10 to the golem in the line, did " + (a - inLine.getHealth()));
             helper.assertTrue(hopper.getDeltaMovement().y > 0.3, "the husk in it is thrown up: " + hopper.getDeltaMovement());
             helper.assertTrue(aside.getHealth() == b, "the one beside the line is untouched");
             var drift = flyer.getEffect(MobEffects.SLOW_FALLING);
@@ -858,6 +858,54 @@ public final class RaceArmsGameTest {
             helper.assertFalse(flyer.getHealth() < flyer.getMaxHealth(), "a flyer takes no damage");
             helper.succeed();
         });
+    }
+
+    /**
+     * The Slam's blow knocks a grounded target up 0.4 and the quake adds its lift on top, both cut by knockback
+     * resistance (full netherite resists 0.4). At lift 0.9 a bare target leaves at 1.3 (about 9.4 blocks up, 6.4 fall
+     * damage) and one in netherite at 0.78 (about 3.8 blocks, under 1): the fall alone never kills a full health target.
+     */
+    @GameTest(maxTicks = 40)
+    public void theSlamThrowsHigherButNeverToADeadlyFall(GameTestHelper helper) {
+        floor(helper);
+        var p = dwarf(helper, 1.5, 0.5);
+        Mob bare = still(helper, EntityTypes.HUSK, 1.5, 2, 3.5);
+        Mob heavy = still(helper, EntityTypes.PIGLIN, 2.5, 2, 5.5);
+        heavy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+        heavy.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+        heavy.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+        heavy.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+        helper.runAfterDelay(10, () -> {
+            for (Mob m : java.util.List.of(bare, heavy)) {
+                m.setOnGround(true);
+                m.setDeltaMovement(Vec3.ZERO);
+            }
+            p.snapTo(p.getX(), p.getY(), p.getZ(), 0f, 0f);
+            helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Slam", p), "the Slam goes off");
+            double lift = 0;
+            for (var m : foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:quake_maul")).mechanics()) {
+                for (var a : m.actions()) if (a.type().equals("shockwave")) lift = a.decimalParam("lift", 0);
+            }
+            double vb = bare.getDeltaMovement().y, vh = heavy.getDeltaMovement().y;
+            helper.assertTrue(Math.abs(lift - 0.9) < 1e-9, "the shipped lift is 0.9: " + lift);
+            helper.assertTrue(Math.abs(vb - (0.4 + lift)) < 0.01, "a bare target leaves at the blow's 0.4 and the lift: " + vb);
+            helper.assertTrue(Math.abs(vh - 0.6 * (0.4 + lift)) < 0.01, "full netherite resists 0.4 of both: " + vh);
+            foundry.mc.FoundryMod.LOG.info(String.format(java.util.Locale.ROOT,
+                    "BALANCE Slam launch: bare %.2f a tick, %.1f blocks up, %.1f fall damage; netherite %.2f, %.1f blocks, %.1f",
+                    vb, peak(vb), Math.max(0, peak(vb) - 3), vh, peak(vh), Math.max(0, peak(vh) - 3)));
+            helper.assertTrue(peak(vb) - 3 < 20 && peak(vh) - 3 < 1, "the fall alone never kills: " + peak(vb) + ", " + peak(vh));
+            helper.succeed();
+        });
+    }
+
+    /** How high a living thing thrown up at v a tick climbs (gravity 0.08, drag 0.98 a tick). */
+    private static double peak(double v) {
+        double y = 0;
+        while (v > 0) {
+            y += v;
+            v = (v - 0.08) * 0.98;
+        }
+        return y;
     }
 
     /** Underground (no sky over the wielder) the Slam is back in 10s; in the open it takes 14. */
@@ -908,7 +956,7 @@ public final class RaceArmsGameTest {
             }
             helper.assertTrue(hb - b.getHealth() > ha - a.getHealth() + 1, "Breach gets through: " + (ha - a.getHealth()) + " plain, "
                     + (hb - b.getHealth()) + " with Breach IV");
-            helper.assertTrue(Math.abs(hg - g.getHealth() - 9f) < 0.01f, "Density II: 7 and 2, did " + (hg - g.getHealth()));
+            helper.assertTrue(Math.abs(hg - g.getHealth() - 12f) < 0.01f, "Density II: 10 and 2, did " + (hg - g.getHealth()));
             helper.assertTrue(dense.getDeltaMovement().y > 0.9, "Wind Burst throws the Dwarf up: " + dense.getDeltaMovement());
             helper.succeed();
         });

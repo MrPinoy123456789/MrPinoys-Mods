@@ -6,8 +6,9 @@ package foundry.core;
  * an item that lists the enchantment in its {@code enchantments}. Breach needs nothing here, as vanilla's armour cut
  * reads the weapon in hand and so already works on the half of a shot that armour stops.
  *
- * <p>The owner capped the fully enchanted gun at the 12.8 damage a second yardstick (CoreSuite checks it with these
- * numbers), so Power and Quick Charge are small. Power keeps a shot's full damage further out rather than raising it.
+ * <p>The owner capped the fully enchanted gun at the 12.8 damage a second yardstick at first, so Power only kept a shot's
+ * full damage further out. Since 2026-11-13 (owner) Power also adds half a damage a level, and the fully enchanted gun
+ * is checked against 14.5 instead (CoreSuite).
  */
 public final class GunEnchants {
     private GunEnchants() {}
@@ -22,7 +23,7 @@ public final class GunEnchants {
     public static final int POWER_MAX = 5, QUICK_CHARGE_MAX = 3;
 
     /** Damage Power adds to a bolt hit, each level. */
-    public static final double POWER_DAMAGE_PER_LEVEL = 0;
+    public static final double POWER_DAMAGE_PER_LEVEL = 0.5;
     /** Blocks Power pushes a shot's falloff (far_from) out, each level: full damage to 34 of 40 blocks at Power V. */
     public static final double POWER_REACH_PER_LEVEL = 2;
     /** Ticks Quick Charge takes off a charged load, each level: 1.25 s to 1.10 s at Quick Charge III. */

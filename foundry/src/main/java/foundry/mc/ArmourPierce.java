@@ -10,19 +10,39 @@ import net.minecraft.world.item.enchantment.Enchantments;
 /**
  * Built-in armour piercing for a weapon, the way Breach works: armour blocks this much less of the blow (owner,
  * 2026-11-10: "Give the mace some baseline breaching/armour piercing. Nerf the enchants effect on it to compensate").
- * The Quake Maul pierces 30% (as if Breach II) on every hit and every Slam, and Breach adds 7.5% a level on it instead
- * of vanilla's 15%, so Breach IV still tops out at vanilla's 60%. The ArmourEffectiveness mixin asks {@link #adjust}.
+ * The Quake Maul pierces 30% (as if Breach II) on every hit and every Slam, and Breach adds 5% a level on top (owner,
+ * 2026-11-13: "make Breach stack with it", at the lower of three rates offered), so Breach IV cuts 50%. These are taken
+ * off the share of the blow armour blocks, as vanilla's Breach is. The ArmourEffectiveness mixin asks {@link #adjust}.
+ *
+ * <p>The maul's swing also takes Density: half a damage a level ({@link #densityBonus}; owner, 2026-11-13). The Slam
+ * has its own Density, 1 a level (MechanicHost.shockwave).
  */
 public final class ArmourPierce {
-    /** Built-in pierce and Breach's share per level, by weapon id. */
-    record Rule(float builtIn, float breachPerLevel) {}
+    /** Built-in pierce, Breach's share per level and Density's damage per level on a swing, by weapon id. */
+    record Rule(float builtIn, float breachPerLevel, float densityPerLevel) {}
 
     /** Vanilla Breach takes this much armour off a level. */
     static final float VANILLA_BREACH = 0.15f;
 
-    static final Map<String, Rule> RULES = Map.of("kingdoms:quake_maul", new Rule(0.30f, 0.075f));
+    static final Map<String, Rule> RULES = Map.of("kingdoms:quake_maul", new Rule(0.30f, 0.05f, 0.5f));
 
     private ArmourPierce() {}
+
+    /** Breach's cut a level on this weapon (for tests and the lore), or vanilla's 15% for any other. */
+    public static float breachPerLevel(String id) {
+        Rule rule = RULES.get(id);
+        return rule == null ? VANILLA_BREACH : rule.breachPerLevel();
+    }
+
+    /** Damage a swing of this weapon adds for its Density level (the Quake Maul: half a level), else 0. */
+    public static float densityBonus(ServerLevel level, ItemStack weapon) {
+        if (weapon == null || weapon.isEmpty() || !(weapon.getItem() instanceof FoundryItem f)) return 0;
+        Rule rule = RULES.get(f.contentId());
+        if (rule == null || rule.densityPerLevel() <= 0) return 0;
+        int density = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(Enchantments.DENSITY)
+                .map(h -> EnchantmentHelper.getItemEnchantmentLevel(h, weapon)).orElse(0);
+        return density * rule.densityPerLevel();
+    }
 
     /** The share of the blow armour still blocks, after this weapon's own pierce, given vanilla's answer. */
     public static float adjust(ServerLevel level, ItemStack weapon, float vanilla) {

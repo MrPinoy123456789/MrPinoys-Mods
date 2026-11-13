@@ -4,11 +4,12 @@
   "display_name": "Quake Maul",
   "lore": [
     "Hold right click 1s and let go: Slam. You stand still to wind up.",
-    "A quake runs 10 blocks along the ground: 7 damage, and up they go.",
+    "A quake runs 10 blocks along the ground: 10 damage, and up they go.",
     "Flyers over it drift down and lose a wing charge.",
     "Underground it runs 14 blocks and is back in 10s, not 14s.",
     "Cuts through armour: armour blocks 30% less, hits and Slam.",
-    "Takes mace enchants. Breach adds half its usual cut here.",
+    "Breach: armour blocks 5% less a level on top.",
+    "Density: swing 0.5 more a level, Slam 1 more a level.",
     "Never wears.",
     "Craft: heavy core, anvil, netherite, 2 deepslate, blaze. At a crafting table."
   ],
@@ -16,7 +17,7 @@
   "model": "kingdoms:item/held/quake_maul",
   "stack_size": 1,
   "rarity": "rare",
-  "attack_damage": 10,
+  "attack_damage": 12,
   "attack_speed": 0.9,
   "enchantable": {
     "value": 15,
@@ -67,8 +68,8 @@
           "deep_range": 14,
           "deep_cooldown": 200,
           "width": 3,
-          "amount": 7,
-          "lift": 0.6,
+          "amount": 10,
+          "lift": 0.9,
           "above": 6,
           "slow_falling": 40,
           "exclude": [

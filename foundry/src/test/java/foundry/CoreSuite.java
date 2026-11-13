@@ -1437,8 +1437,12 @@ public final class CoreSuite {
                     perSecond += hit * 20.0 / Math.max(1, m.cooldownTicks());
                 }
             }
+            // the Quake Maul's swing takes Density V too: half a damage a level (owner, 2026-11-13)
+            if (name.equals("quake_maul")) melee += 0.5 * 5;
             double total = melee * def.attackSpeed() + perSecond;
-            check(total <= 12.8 + 0.01, name + " does " + total + " damage a second, at most the 12.8 yardstick");
+            // owner, 2026-11-13: the maul and the gun were raised past the 12.8 yardstick, to stay level with a gliding spear
+            double cap = name.equals("arquebus") ? 14.5 : name.equals("quake_maul") ? 14.6 : 12.8;
+            check(total <= cap + 0.01, name + " does " + total + " damage a second, at most the " + cap + " yardstick");
             if (name.equals("arquebus")) {
                 // fully enchanted it stays under the cap, and it takes the five enchantments and nothing else by id
                 double full = 3 + (13 + foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * foundry.core.GunEnchants.POWER_MAX) * 20.0

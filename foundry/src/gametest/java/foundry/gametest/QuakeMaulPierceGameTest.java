@@ -16,9 +16,10 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 /**
- * The Quake Maul pierces armour (owner, 2026-11-10): armour blocks 30 points less of every hit and Slam, and Breach adds
- * 7.5 a level on it, so Breach IV still tops out at vanilla's 60. Measured against a NoAI piglin in full Protection IV
- * netherite (armour works the same on mobs and players) and a bare one; a netherite sword is untouched.
+ * The Quake Maul pierces armour: armour blocks 30 points less of every hit and Slam, and Breach takes its own share a
+ * level off on top (ArmourPierce, owner 2026-11-13). Measured against a NoAI piglin in full Protection IV netherite
+ * (armour works the same on mobs and players) and a bare one; a netherite sword is untouched. Since 2026-11-13 the swing
+ * is 12 and takes Density (half a level), and the Slam is 10 with Density 1 a level. No blow one shots the netherite.
  */
 public final class QuakeMaulPierceGameTest {
     private static ServerPlayer dwarf(GameTestHelper helper, double x, ItemStack held) {
@@ -51,11 +52,11 @@ public final class QuakeMaulPierceGameTest {
         return before - target.getHealth();
     }
 
-    /** The Slam's hit, as MechanicHost.shockwave deals it: a player attack of 7 plus Density. */
+    /** The Slam's hit, as MechanicHost.shockwave deals it: a player attack of 10 plus Density. */
     private static float slam(GameTestHelper helper, ServerPlayer p, LivingEntity e, int density) {
         var level = helper.getLevel();
         var source = level.damageSources().playerAttack(p);
-        float total = EnchantmentHelper.modifyDamage(level, p.getMainHandItem(), e, source, 7f + density);
+        float total = EnchantmentHelper.modifyDamage(level, p.getMainHandItem(), e, source, 10f + density);
         e.damageCooldownTime = 0;
         float before = e.getHealth();
         e.hurtServer(level, source, total);
@@ -75,22 +76,39 @@ public final class QuakeMaulPierceGameTest {
         helper.assertTrue(Math.abs(got - want) < 0.02, what + ": want " + want + ", got " + got);
     }
 
+    /** The share full Prot IV netherite (armour 20, toughness 12) blocks of a blow, after a cut, as CombatRules works it. */
+    private static double blocks(double damage, double cut) {
+        double share = Math.max(4, Math.min(20, 20 - damage / 5)) / 25;
+        return Math.max(0, Math.min(1, share - cut));
+    }
+
     @GameTest(maxTicks = 20)
     public void theQuakeMaulPiercesArmour(GameTestHelper helper) {
-        // a 10 blow: full Prot IV netherite blocks 72 of it by armour, then Protection takes 64% of the rest
+        double r = foundry.mc.ArmourPierce.breachPerLevel("kingdoms:quake_maul");
+        double built = 0.30, prot = 0.36;
         var plain = dwarf(helper, 0.5, maul());
-        near(helper, swing(plain, piglin(helper, 0.5, 3.5, false)), 10.0, "a plain Maul, no armour");
-        near(helper, swing(plain, piglin(helper, 0.5, 5.5, true)), 10 * (1 - 0.42) * 0.36, "a plain Maul, armour blocks 42 not 72");
+        near(helper, swing(plain, piglin(helper, 0.5, 3.5, false)), 12.0, "a plain Maul swing does 12, no armour");
+        float plainNeth = swing(plain, piglin(helper, 0.5, 5.5, true));
+        near(helper, plainNeth, 12 * (1 - blocks(12, built)) * prot, "a plain Maul, armour cut by 30");
         var breach = dwarf(helper, 1.5, with(helper, maul(), Enchantments.BREACH, 4));
-        near(helper, swing(breach, piglin(helper, 1.5, 5.5, true)), 10 * (1 - 0.12) * 0.36, "a Breach IV Maul, the 60 ceiling as before");
-        // the Slam: a 7 blow, armour blocks 74.4 before the pierce
-        near(helper, slam(helper, plain, piglin(helper, 2.5, 5.5, true), 0), 7 * (1 - 0.444) * 0.36, "a plain Slam");
-        near(helper, slam(helper, breach, piglin(helper, 3.5, 5.5, true), 0), 7 * (1 - 0.144) * 0.36, "a Breach IV Slam");
-        var density = dwarf(helper, 4.5, with(helper, maul(), Enchantments.DENSITY, 5));
-        near(helper, slam(helper, density, piglin(helper, 4.5, 5.5, true), 5), 12 * (1 - 0.404) * 0.36, "a Density V Slam");
+        float breachNeth = swing(breach, piglin(helper, 1.5, 5.5, true));
+        near(helper, breachNeth, 12 * (1 - blocks(12, built + 4 * r)) * prot, "a Breach IV Maul, Breach on top of the 30");
+        var density = dwarf(helper, 2.5, with(helper, maul(), Enchantments.DENSITY, 5));
+        near(helper, swing(density, piglin(helper, 2.5, 3.5, false)), 14.5, "a Density V swing does 2.5 more, no armour");
+        var both = dwarf(helper, 3.5, with(helper, with(helper, maul(), Enchantments.DENSITY, 5), Enchantments.BREACH, 4));
+        float bothNeth = swing(both, piglin(helper, 3.5, 5.5, true));
+        near(helper, bothNeth, 14.5 * (1 - blocks(14.5, built + 4 * r)) * prot, "Density V and Breach IV, a swing");
+        // the Slam: a 10 blow
+        near(helper, slam(helper, plain, piglin(helper, 4.5, 5.5, true), 0), 10 * (1 - blocks(10, built)) * prot, "a plain Slam");
+        float slamBoth = slam(helper, both, piglin(helper, 5.5, 3.5, true), 5);
+        near(helper, slamBoth, 15 * (1 - blocks(15, built + 4 * r)) * prot, "a Density V, Breach IV Slam");
+        near(helper, slam(helper, density, piglin(helper, 6.5, 3.5, false), 5), 15, "a Density V Slam does 15, no armour");
+        for (float hit : new float[] {plainNeth, breachNeth, bothNeth, slamBoth}) {
+            helper.assertTrue(hit < 20, "no maul blow one shots Prot IV netherite: " + hit);
+        }
         // a sword keeps vanilla's armour
-        var sword = dwarf(helper, 5.5, with(helper, new ItemStack(Items.NETHERITE_SWORD), Enchantments.SHARPNESS, 5));
-        near(helper, swing(sword, piglin(helper, 5.5, 5.5, true)), 11 * (1 - (20 - 11 / 5.0) / 25) * 0.36, "a Sharpness V netherite sword");
+        var sword = dwarf(helper, 6.5, with(helper, new ItemStack(Items.NETHERITE_SWORD), Enchantments.SHARPNESS, 5));
+        near(helper, swing(sword, piglin(helper, 6.5, 5.5, true)), 11 * (1 - (20 - 11 / 5.0) / 25) * prot, "a Sharpness V netherite sword");
         helper.succeed();
     }
 }

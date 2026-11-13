@@ -326,6 +326,8 @@ final class FoundryItem extends SimplePolymerItem {
         if (source.getDirectEntity() instanceof ServerPlayer sp && sp.getMainHandItem().getItem() == this && Gate.allowed(sp, def())) {
             var crash = Tidewater.crashOf(sp.getMainHandItem());
             if (crash != null) bonus += Tidewater.strike(sp, crash, target, source);
+            // the Quake Maul's swing takes Density (ArmourPierce): half a damage a level
+            bonus += ArmourPierce.densityBonus(sp.level(), sp.getMainHandItem());
         }
         return bonus;
     }
