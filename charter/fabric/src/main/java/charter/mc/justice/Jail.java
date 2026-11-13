@@ -100,6 +100,8 @@ public final class Jail {
     /** Looks at one player and does what the rules say. The server tick calls this for everyone; tests call it directly. */
     public static void enforce(ServerPlayer player) {
         if (!CharterServer.running()) return;
+        // Frozen by staff: no tether, no cell push, no escape charge until they are let go.
+        if (charter.mc.moderation.Freeze.frozen(player)) return;
         CharterRuntime rt = rt();
         PlayerId id = new PlayerId(player.getUUID());
         Optional<Contract> holding = holding(rt, id);

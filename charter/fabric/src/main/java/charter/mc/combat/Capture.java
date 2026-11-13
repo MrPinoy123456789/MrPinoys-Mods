@@ -357,6 +357,8 @@ public final class Capture {
 
     private static boolean allowDamage(Entity entity, DamageSource source) {
         if (!(entity instanceof ServerPlayer victim) || !CharterServer.running()) return true;
+        // A frozen player is never downed, finished, captured or arrested, and a frozen attacker does none of it.
+        if (charter.mc.moderation.Freeze.involved(victim, source)) return false;
         boolean bypass = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY);
         Player behind = FriendlyFire.playerBehind(source.getEntity());
         ServerPlayer attacker = behind instanceof ServerPlayer sp && sp != victim ? sp : null;
@@ -564,6 +566,27 @@ public final class Capture {
         return true;
     }
 
+    /**
+     * Staff froze this player: a down ends with them up again, a carry ends with them free, and a prisoner they were
+     * walking goes free. No death, no score.
+     */
+    public static void release(ServerPlayer player) {
+        UUID id = player.getUUID();
+        FINISH_QUEUE.remove(id);
+        Down down = DOWNED.get(id);
+        if (down != null) getUp(player, down);
+        Carry carry = CARRIED.get(id);
+        if (carry != null) free(player, carry, "staff");
+        MinecraftServer server = server();
+        if (server == null) return;
+        for (Map.Entry<UUID, Carry> e : List.copyOf(CARRIED.entrySet())) {
+            if (!e.getValue().captor.equals(id)) continue;
+            ServerPlayer prisoner = server.getPlayerList().getPlayer(e.getKey());
+            if (prisoner != null) free(prisoner, e.getValue(), "staff");
+            else CARRIED.remove(e.getKey());
+        }
+    }
+
     /** A staff down ran out or its player left: up again at a few hearts, no death. */
     static void getUp(ServerPlayer victim, Down down) {
         DOWNED.remove(victim.getUUID());
@@ -649,7 +672,7 @@ public final class Capture {
             FINISH_QUEUE.clear();
             queue.forEach((victim, killer) -> {
                 ServerPlayer v = server.getPlayerList().getPlayer(victim);
-                if (v != null) finish(v, server.getPlayerList().getPlayer(killer));
+                if (v != null && !charter.mc.moderation.Freeze.frozen(v)) finish(v, server.getPlayerList().getPlayer(killer));
             });
         }
         for (Map.Entry<UUID, Down> e : List.copyOf(DOWNED.entrySet())) {
@@ -659,6 +682,10 @@ public final class Capture {
                 continue;
             }
             Down down = e.getValue();
+            if (charter.mc.moderation.Freeze.frozen(victim)) {
+                release(victim);
+                continue;
+            }
             if (ticks >= down.until) {
                 if (down.staff) getUp(victim, down);
                 else finish(victim, server.getPlayerList().getPlayer(down.downer));
@@ -682,6 +709,10 @@ public final class Capture {
                 continue;
             }
             ServerPlayer captor = server.getPlayerList().getPlayer(carry.captor);
+            if (charter.mc.moderation.Freeze.frozen(prisoner) || (captor != null && charter.mc.moderation.Freeze.frozen(captor))) {
+                free(prisoner, carry, "staff");
+                continue;
+            }
             if (captor == null || !captor.isAlive()) {
                 free(prisoner, carry, "captor");
                 continue;

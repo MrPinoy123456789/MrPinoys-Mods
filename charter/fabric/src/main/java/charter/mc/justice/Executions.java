@@ -60,6 +60,10 @@ public final class Executions {
         MinecraftServer server = CharterServer.server();
         ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(prisoner.value());
         if (player == null || !player.isAlive()) return; // offline: the wait starts when they join
+        if (charter.mc.moderation.Freeze.frozen(player)) {
+            charter.mc.CharterMod.LOG.info("Charter: an execution of {} did not run: they are frozen by staff", player.getPlainTextName());
+            return;
+        }
         ServerLevel level = player.level();
         GameRules rules = level.getGameRules();
         boolean before = rules.get(GameRules.KEEP_INVENTORY);

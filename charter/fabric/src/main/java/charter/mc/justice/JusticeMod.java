@@ -66,6 +66,7 @@ public final class JusticeMod {
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (!(player instanceof ServerPlayer officer) || !(entity instanceof ServerPlayer target)) return InteractionResult.PASS;
             if (!officer.getItemInHand(hand).is(Items.LEAD) || !CharterServer.running()) return InteractionResult.PASS;
+            if (charter.mc.moderation.Freeze.frozen(target)) return InteractionResult.PASS;
             arrest(officer, target);
             return InteractionResult.SUCCESS;
         });

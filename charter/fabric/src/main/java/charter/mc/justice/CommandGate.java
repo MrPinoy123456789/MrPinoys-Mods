@@ -24,7 +24,7 @@ public final class CommandGate {
         if (player == null || !charter.mc.CharterServer.running()) return false;
         // Frozen by staff: chat and private messages only, so no /home, /spawn or another mod's teleport.
         if (charter.mc.moderation.Freeze.frozen(player)) {
-            if (charter.mc.moderation.Freeze.mayRun(command)) return false;
+            if (charter.mc.moderation.Freeze.mayRun(command) || charter.mc.moderation.Freeze.staffMayRun(player, command)) return false;
             charter.mc.moderation.Freeze.remind(player);
             return true;
         }
