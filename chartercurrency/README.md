@@ -359,7 +359,10 @@ Each kingdom has six orders a week, one a slot: crop, food, ore, craft, build, d
 (owner, 2026-11-13): any Order Board (`boardBlocks` in `orders.json`, default `kingdoms:order_board`) serves the
 kingdom of the player who clicks it, with no binding. Right-click with goods to hand in, or with an empty hand to
 see the orders in chat. The sign over a board is the same for everyone: "Kingdom Orders", "Right-click for your
-orders", and in a frame the time to the reset. A player with no kingdom is told "Orders are for kingdoms. Join
+orders", and in a frame the time to the reset. On a board that faces a way (Foundry's keeps its placement
+facing) the sign sits just off the front face, low and fixed to it: `signOut` (0.05 blocks off the face),
+`signHeight` (0.2 above the foot) and `signScale` (1.0, Java only) in `orders.json`. A block with no facing keeps
+the sign above it. A player with no kingdom is told "Orders are for kingdoms. Join
 one to help." Deeds count on their own: blocks placed on the player's own kingdom's land,
 wild dungeon clears (the `dungeon` earn source, any level; a pool entry's `minLevel` raises the bar), and Supply
 Crates Charter reports.

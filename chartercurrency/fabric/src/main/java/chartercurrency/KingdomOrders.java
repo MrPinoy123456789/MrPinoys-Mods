@@ -160,6 +160,16 @@ final class KingdomOrders {
         orders.see(id.toString(), kingdom, System.currentTimeMillis(), since);
     }
 
+    /** Draws every known board's sign now, for tests. */
+    void refreshNow(MinecraftServer server) {
+        refreshDisplays(server);
+    }
+
+    /** The sign entity drawn for a board, for tests. */
+    net.minecraft.world.entity.Display.TextDisplay signFor(Level level, BlockPos pos) {
+        return displays.entity(OrderBoards.key(level, pos));
+    }
+
     private void refreshDisplays(MinecraftServer server) {
         for (Map.Entry<String, OrderBoards.Site> e : boards.all().entrySet()) {
             String[] parts = e.getKey().split(" ");
@@ -183,7 +193,8 @@ final class KingdomOrders {
                 inFrame = framed(level, pos);
                 framed.put(e.getKey(), inFrame);
             }
-            displays.show(level, e.getKey(), pos, sign(inFrame), inFrame);
+            displays.show(level, e.getKey(), pos, sign(inFrame), inFrame,
+                    OrderBoardDisplays.spot(pos, level.getBlockState(pos), timing.sign()));
         }
     }
 

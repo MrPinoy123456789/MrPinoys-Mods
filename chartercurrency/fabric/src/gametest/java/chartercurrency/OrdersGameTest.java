@@ -403,6 +403,39 @@ public final class OrdersGameTest {
                     && sign.contains("Resets in") && !sign.contains("North") && !sign.contains("South"),
                     "The sign names a kingdom or lacks its lines: " + sign);
 
+            // A board facing a way gets its sign just off that face, low and fixed to it; one with no facing keeps
+            // the sign floating above it. A furnace stands in for Foundry's board, which also keeps FACING.
+            BlockPos faced = helper.absolutePos(new BlockPos(3, 1, 3));
+            helper.getLevel().setBlockAndUpdate(faced, Blocks.FURNACE.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.FurnaceBlock.FACING, Direction.EAST));
+            s.orders.timingForTest(s.orders.timing().withBoardBlocks(
+                    java.util.Set.of("minecraft:lodestone", "minecraft:furnace")));
+            s.orders.boards.add(helper.getLevel(), faced, null, "minecraft:furnace");
+            try {
+                s.orders.refreshNow(helper.getLevel().getServer());
+                var front = s.orders.signFor(helper.getLevel(), faced);
+                helper.assertTrue(front != null, "No sign was drawn on the facing board");
+                double off = front.getX() - (faced.getX() + 0.5);
+                helper.assertTrue(Math.abs(off - 0.55) < 0.001 && Math.abs(front.getZ() - (faced.getZ() + 0.5)) < 0.001,
+                        "The sign is not just off the east face: " + front.position());
+                helper.assertTrue(Math.abs(front.getY() - (faced.getY() + 0.2)) < 0.001,
+                        "The sign is not low on the board: " + front.getY());
+                helper.assertTrue(front.getBillboardConstraints() == net.minecraft.world.entity.Display.BillboardConstraints.FIXED
+                        && Math.abs(net.minecraft.util.Mth.wrapDegrees(front.getYRot() - Direction.EAST.toYRot())) < 0.01,
+                        "The sign does not face east: " + front.getYRot());
+                var above = s.orders.signFor(helper.getLevel(), bound);
+                helper.assertTrue(above != null && Math.abs(above.getY() - (bound.getY() + OrderBoardDisplays.ABOVE)) < 0.001
+                        && above.getBillboardConstraints() == net.minecraft.world.entity.Display.BillboardConstraints.CENTER,
+                        "A board with no facing lost its sign above it");
+                s.orders.timingForTest(s.orders.timing().withSign(new OrdersConfigFile.Sign(0.1, 0.4, 1.0)));
+                s.orders.refreshNow(helper.getLevel().getServer());
+                helper.assertTrue(Math.abs(front.getX() - (faced.getX() + 0.5 + 0.6)) < 0.001
+                        && Math.abs(front.getY() - (faced.getY() + 0.4)) < 0.001,
+                        "signOut and signHeight did not move the same sign: " + front.position());
+            } finally {
+                s.orders.forget(helper.getLevel(), faced);
+            }
+
             helper.getLevel().setBlockAndUpdate(plain, Blocks.AIR.defaultBlockState());
             PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(helper.getLevel(), amy, plain,
                     Blocks.LODESTONE.defaultBlockState(), null);

@@ -36,16 +36,26 @@ final class OrdersConfigFile {
      * effort line. {@code effortLabel} names that line.
      */
     record Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel,
-                  Set<String> boardBlocks) {
+                  Set<String> boardBlocks, Sign sign) {
         /** Foundry's Order Board. Any block listed in {@code boardBlocks} is a board for every kingdom. */
         static final Set<String> DEFAULT_BOARDS = Set.of("kingdoms:order_board");
 
         Timing {
             boardBlocks = boardBlocks == null ? DEFAULT_BOARDS : Set.copyOf(boardBlocks);
+            sign = sign == null ? Sign.DEFAULT : sign;
         }
 
         Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel) {
-            this(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, DEFAULT_BOARDS);
+            this(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, DEFAULT_BOARDS, Sign.DEFAULT);
+        }
+
+        Timing(DayOfWeek resetDay, ZoneId resetZone, String outpostsFile, String onFilledCommand, String effortLabel,
+               Set<String> boardBlocks) {
+            this(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, boardBlocks, Sign.DEFAULT);
+        }
+
+        Timing withSign(Sign s) {
+            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, boardBlocks, s);
         }
 
         static Timing defaults() {
@@ -53,11 +63,27 @@ final class OrdersConfigFile {
         }
 
         Timing withBoardBlocks(Set<String> blocks) {
-            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, blocks);
+            return new Timing(resetDay, resetZone, outpostsFile, onFilledCommand, effortLabel, blocks, sign);
         }
 
         boolean effortOn() {
             return onFilledCommand != null && !onFilledCommand.isBlank();
+        }
+    }
+
+    /**
+     * Where the sign sits on a board that faces a way (Foundry's board keeps the way it was placed): {@code out}
+     * blocks off the front face, its bottom {@code height} blocks above the board's foot, at {@code scale} (Java
+     * only; Bedrock draws a name tag of its own size). orders.json keys {@code signOut}, {@code signHeight},
+     * {@code signScale}.
+     */
+    record Sign(double out, double height, double scale) {
+        static final Sign DEFAULT = new Sign(0.05, 0.2, 1.0);
+
+        Sign {
+            out = Math.max(0.01, Math.min(1.0, out));
+            height = Math.max(-1.0, Math.min(2.0, height));
+            scale = Math.max(0.1, Math.min(2.0, scale));
         }
     }
 
@@ -113,6 +139,9 @@ final class OrdersConfigFile {
                 for (JsonElement e : s.getAsJsonArray("boardBlocks")) boardBlocks.add(e.getAsString().trim());
             }
             if (boardBlocks.isEmpty()) boardBlocks = t.boardBlocks();
+            Sign d0 = Sign.DEFAULT;
+            Sign sign = new Sign(dbl(s, "signOut", d0.out()), dbl(s, "signHeight", d0.height()),
+                    dbl(s, "signScale", d0.scale()));
 
             List<Orders.PoolEntry> pool = new ArrayList<>();
             if (root.has("pool")) {
@@ -131,7 +160,7 @@ final class OrdersConfigFile {
             } else {
                 pool = defaults.pool();
             }
-            return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel, boardBlocks));
+            return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel, boardBlocks, sign));
         } catch (IOException | RuntimeException e) {
             CharterCurrencyMod.LOG.warn("orders.json could not be read; Kingdom Orders stay off", e);
             return defaults;
@@ -161,6 +190,9 @@ final class OrdersConfigFile {
         JsonArray boardBlocks = new JsonArray();
         for (String b : l.timing().boardBlocks()) boardBlocks.add(b);
         settings.add("boardBlocks", boardBlocks);
+        settings.addProperty("signOut", l.timing().sign().out());
+        settings.addProperty("signHeight", l.timing().sign().height());
+        settings.addProperty("signScale", l.timing().sign().scale());
         JsonArray slots = new JsonArray();
         for (String slot : s.slots()) slots.add(slot);
         settings.add("slots", slots);
@@ -192,6 +224,10 @@ final class OrdersConfigFile {
 
     private static long num(JsonObject o, String key, long fallback) {
         return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsLong() : fallback;
+    }
+
+    private static double dbl(JsonObject o, String key, double fallback) {
+        return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsDouble() : fallback;
     }
 
     private static boolean bool(JsonObject o, String key, boolean fallback) {

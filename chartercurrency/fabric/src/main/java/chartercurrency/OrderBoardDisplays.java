@@ -2,8 +2,10 @@ package chartercurrency;
 
 import com.mojang.serialization.DynamicOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
@@ -16,6 +18,8 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.phys.AABB;
@@ -25,65 +29,94 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The text over an Order Board. A display is a saved entity, so after a restart the old one is still there; this
- * adopts a tagged display at the spot before making a new one (the same way as Charter's granary labels).
+ * The sign on an Order Board. A board that faces a way (Foundry's board keeps {@code FACING} from its placement)
+ * gets its sign just off that front face, low on the board, fixed to the face like writing on it. A block with no
+ * facing (an old bound site on any block) keeps the sign floating above it, turning to the viewer.
+ *
+ * <p>A display is a saved entity, so after a restart the old one is still there; this adopts a tagged display at
+ * the spot, or at the old spot above the block, before making a new one (the same way as Charter's granary labels).
+ * Bedrock draws a text display as a name tag (Geyser): it moves to the same spot but always turns to the viewer,
+ * at its own size, with no background.
  */
 final class OrderBoardDisplays {
 
     static final String TAG = "chartercurrency_orders";
-    private static final double ABOVE = 1.6;
+    /** Where the sign floated before it moved to the front: the spot a board with no facing still uses. */
+    static final double ABOVE = 1.6;
+    /** How near a tagged display must be to a board's spot to count as that board's. */
+    private static final double ADOPT_RADIUS = 0.6;
+
+    /** Where a sign sits and which way it reads. {@code yaw} is NaN for one that turns to the viewer. */
+    record Spot(double x, double y, double z, float yaw, double scale) {
+        boolean fixed() {
+            return !Float.isNaN(yaw);
+        }
+    }
 
     private final Map<String, Display.TextDisplay> shown = new HashMap<>();
     private final Map<String, Component> last = new HashMap<>();
+    private final Map<String, Spot> lastSpot = new HashMap<>();
+
+    /** The spot for a board here: off its front face when it faces a way, else above it. */
+    static Spot spot(BlockPos pos, BlockState state, OrdersConfigFile.Sign sign) {
+        double cx = pos.getX() + 0.5;
+        double cz = pos.getZ() + 0.5;
+        Direction facing = state == null ? null
+                : state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING).orElse(null);
+        if (facing == null) return new Spot(cx, pos.getY() + ABOVE, cz, Float.NaN, 1.0);
+        double reach = 0.5 + sign.out();
+        return new Spot(cx + facing.getStepX() * reach, pos.getY() + sign.height(), cz + facing.getStepZ() * reach,
+                facing.toYRot(), sign.scale());
+    }
 
     void show(ServerLevel level, String key, BlockPos pos, Component text) {
-        show(level, key, pos, text, false);
+        show(level, key, pos, text, false, spot(pos, level.getBlockState(pos), OrdersConfigFile.Sign.DEFAULT));
     }
 
     /** As above; a framed board gets a wider panel on Java so its longer lines do not wrap. */
-    void show(ServerLevel level, String key, BlockPos pos, Component text, boolean wide) {
+    void show(ServerLevel level, String key, BlockPos pos, Component text, boolean wide, Spot at) {
         Display.TextDisplay display = shown.get(key);
         if (display != null && display.isRemoved()) {
             shown.remove(key);
             last.remove(key);
+            lastSpot.remove(key);
             display = null;
         }
-        if (display != null && text.equals(last.get(key))) return;
-        double x = pos.getX() + 0.5;
-        double y = pos.getY() + ABOVE;
-        double z = pos.getZ() + 0.5;
+        if (display != null && text.equals(last.get(key)) && at.equals(lastSpot.get(key))) return;
         if (display == null) {
-            display = adopt(level, x, y, z);
+            display = adopt(level, pos, at);
             if (display == null) {
                 display = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
                 if (display == null) return;
-                load(level, display, text, x, y, z, wide);
+                load(level, display, text, at, wide);
                 level.addFreshEntity(display);
             }
         }
-        load(level, display, text, x, y, z, wide);
+        load(level, display, text, at, wide);
+        // A display adopted from the old spot above the block moves to the new one.
+        display.setPos(at.x(), at.y(), at.z());
+        if (at.fixed()) {
+            display.setYRot(at.yaw());
+            display.setXRot(0f);
+        }
         shown.put(key, display);
         last.put(key, text);
+        lastSpot.put(key, at);
     }
 
-    /** Removes the text over a board taken away. */
+    /** Removes the sign of a board taken away, at its spot or the old spot above it. */
     void clear(Level level, String key, BlockPos pos) {
         Display.TextDisplay display = shown.remove(key);
         last.remove(key);
+        Spot was = lastSpot.remove(key);
         if (display != null && !display.isRemoved()) display.discard();
-        double x = pos.getX() + 0.5;
-        double y = pos.getY() + ABOVE;
-        double z = pos.getZ() + 0.5;
-        AABB box = new AABB(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
-        for (Display.TextDisplay found : level.getEntitiesOfClass(Display.TextDisplay.class, box,
-                e -> e.entityTags().contains(TAG))) {
-            found.discard();
-        }
+        for (Display.TextDisplay found : near(level, pos, was)) found.discard();
     }
 
     void forgetAll() {
         shown.clear();
         last.clear();
+        lastSpot.clear();
     }
 
     /** What a board shows now, for tests. */
@@ -91,20 +124,44 @@ final class OrderBoardDisplays {
         return last.get(key);
     }
 
-    private static Display.TextDisplay adopt(ServerLevel level, double x, double y, double z) {
-        AABB box = new AABB(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
-        List<Display.TextDisplay> found = level.getEntitiesOfClass(Display.TextDisplay.class, box,
-                e -> e.entityTags().contains(TAG));
+    /** The display drawn for a board, for tests. */
+    Display.TextDisplay entity(String key) {
+        return shown.get(key);
+    }
+
+    /** Tagged displays at a board's spot, at the old spot above it, or on any of its four faces. */
+    private static List<Display.TextDisplay> near(Level level, BlockPos pos, Spot at) {
+        AABB box = new AABB(pos.getX() - 1.0, pos.getY() - 1.5, pos.getZ() - 1.0,
+                pos.getX() + 2.0, pos.getY() + 3.0, pos.getZ() + 2.0);
+        double cx = pos.getX() + 0.5;
+        double cz = pos.getZ() + 0.5;
+        List<double[]> spots = new java.util.ArrayList<>();
+        spots.add(new double[] {cx, pos.getY() + ABOVE, cz});
+        if (at != null) spots.add(new double[] {at.x(), at.y(), at.z()});
+        return level.getEntitiesOfClass(Display.TextDisplay.class, box, e -> {
+            if (!e.entityTags().contains(TAG)) return false;
+            for (double[] s : spots) {
+                if (e.distanceToSqr(s[0], s[1], s[2]) <= ADOPT_RADIUS * ADOPT_RADIUS) return true;
+            }
+            // Off any face of this block at any height (a board turned since its sign was drawn).
+            double dx = Math.abs(e.getX() - cx);
+            double dz = Math.abs(e.getZ() - cz);
+            boolean onFace = dx <= 0.05 && dz > 0.5 && dz < 0.5 + 1.01 || dz <= 0.05 && dx > 0.5 && dx < 0.5 + 1.01;
+            return onFace && e.getY() >= pos.getY() - 1.0 && e.getY() <= pos.getY() + 2.0;
+        });
+    }
+
+    private static Display.TextDisplay adopt(ServerLevel level, BlockPos pos, Spot at) {
+        List<Display.TextDisplay> found = near(level, pos, at);
         for (int i = 1; i < found.size(); i++) found.get(i).discard();
         return found.isEmpty() ? null : found.getFirst();
     }
 
-    private static void load(ServerLevel level, Display.TextDisplay display, Component text, double x, double y, double z,
-                             boolean wide) {
+    private static void load(ServerLevel level, Display.TextDisplay display, Component text, Spot at, boolean wide) {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", "minecraft:text_display");
         tag.put("text", encode(level, text));
-        tag.putString("billboard", "center");
+        tag.putString("billboard", at.fixed() ? "fixed" : "center");
         tag.putFloat("view_range", 1.0f);
         tag.putBoolean("see_through", false);
         tag.putBoolean("shadow", true);
@@ -112,19 +169,35 @@ final class OrderBoardDisplays {
         tag.putString("alignment", "center");
         tag.putInt("line_width", wide ? 320 : 220);
         tag.putByte("text_opacity", (byte) 255);
+        if (at.scale() != 1.0) {
+            CompoundTag transformation = new CompoundTag();
+            transformation.put("left_rotation", floats(0f, 0f, 0f, 1f));
+            transformation.put("right_rotation", floats(0f, 0f, 0f, 1f));
+            transformation.put("translation", floats(0f, 0f, 0f));
+            float s = (float) at.scale();
+            transformation.put("scale", floats(s, s, s));
+            tag.put("transformation", transformation);
+        }
         ListTag tags = new ListTag();
         tags.add(StringTag.valueOf(TAG));
         tag.put("Tags", tags);
         ListTag pos = new ListTag();
-        pos.add(DoubleTag.valueOf(x));
-        pos.add(DoubleTag.valueOf(y));
-        pos.add(DoubleTag.valueOf(z));
+        pos.add(DoubleTag.valueOf(at.x()));
+        pos.add(DoubleTag.valueOf(at.y()));
+        pos.add(DoubleTag.valueOf(at.z()));
         tag.put("Pos", pos);
+        if (at.fixed()) tag.put("Rotation", floats(at.yaw(), 0f));
         try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(display.problemPath(),
                 CharterCurrencyMod.LOG)) {
             ValueInput in = TagValueInput.create(reporter, level.registryAccess(), tag);
             display.load(in);
         }
+    }
+
+    private static ListTag floats(float... values) {
+        ListTag list = new ListTag();
+        for (float v : values) list.add(FloatTag.valueOf(v));
+        return list;
     }
 
     private static Tag encode(ServerLevel level, Component text) {
