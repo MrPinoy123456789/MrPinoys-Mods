@@ -65,6 +65,7 @@
       "charter.gametest.ThroneGameTest",
       "charter.gametest.RosterGameTest",
       "charter.gametest.HillGameTest",
+      "charter.gametest.LordGroupGameTest",
       "charter.gametest.BannerGameTest",
       "charter.gametest.ThreeFlagsGameTest",
       "charter.gametest.LeaveRuleGameTest",

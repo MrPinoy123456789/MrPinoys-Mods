@@ -33,6 +33,8 @@ public final class PlayerRecord {
     public charter.id.OrgId suspendedFrom;
     /** Wall time until which an operator's one hour Ledger grant stands; 0 when none was given. */
     public long ledgerUntil;
+    /** Charter put this player in the LuckPerms Lord group and has not taken them out yet (LordGroup). */
+    public boolean lordGroup;
     /** Wall time the rules first saw this player; 0 until the first look after this field was added. */
     public long firstSeen;
     /** Wall time they last became a mercenary (a race and no kingdom); 0 while a member, or before anyone looked. */

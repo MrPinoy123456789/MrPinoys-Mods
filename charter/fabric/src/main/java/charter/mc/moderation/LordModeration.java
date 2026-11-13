@@ -35,11 +35,13 @@ public final class LordModeration {
             return player == null || mayTalk(player);
         });
         ServerTickEvents.END_SERVER_TICK.register(LordModeration::tick);
+        LordGroup.register();
     }
 
     private static void tick(MinecraftServer server) {
         if (++ticks % SWEEP_TICKS != 0) return;
         LedgerGrants.sweep(server);
+        LordGroup.sweep(server);
     }
 
     /**

@@ -1183,6 +1183,23 @@ Typed, the same powers:
 - Only the kingdom that suspended a player can lift it or give a new one while it runs, even after the player has
   joined another kingdom.
 
+### The Lord group in LuckPerms (2026-11-13)
+
+With `lordGroupMirror` on (off by default), Charter keeps every kingdom's Lord in the LuckPerms group named by
+`lordGroupName` (default `lord`), so a Lord perk is one node on that group. A Lord is whoever holds a kingdom's ruling
+seat: both Lords where a kingdom has two, admin kingdoms included, never an NPC kingdom. Sub-faction leaders and rank
+holders are not Lords here.
+
+Charter is the source of truth and never reads LuckPerms. It runs, as the console, `lp user <uuid> parent add lord` and
+`lp user <uuid> parent remove lord`, and marks whom it put in (saved with the player). Every five seconds it puts in new
+Lords and takes out former ones, offline players too (LuckPerms loads them from storage). The first pass after boot puts
+every Lord in again; a login puts the player in or takes them out whatever the mark says. Turning the switch off takes
+out everyone Charter put in. Without LuckPerms nothing runs. The group belongs to Charter: a player added by hand who
+is not a Lord is taken out at their next login.
+
+Create the group before turning the switch on (`lp creategroup lord`). LuckPerms names a Fabric node with a dot, so the
+Foundry node `foundry:place_station` is granted as `lp group lord permission set foundry.place_station true`.
+
 ### Ledger access for a Lord (one hour, operators only)
 
 `/charter admin ledger grant <player>` gives a **current Lord** read only Ledger for exactly one hour, so they can look
