@@ -99,6 +99,7 @@ public final class EconomyTest {
         analytics();
         paymentHistory();
         kingdomOrders();
+        spawnBuyer();
         playerTextInSovereigns();
         typedAmounts();
 
@@ -2002,6 +2003,30 @@ public final class EconomyTest {
     }
 
     /** Weekly Kingdom Orders (owner, 2026-11-12): sizing, the half rule, Valor by share, the weekly cap, Renown. */
+    /** Spawn turn-ins (owner, 2026-11-13): a few full stacks a day, in all or for each item, a new day starts fresh. */
+    private static void spawnBuyer() {
+        section("Spawn turn-ins");
+        String p = "00000000-0000-0000-0000-0000000000aa";
+        SpawnBuyer b = new SpawnBuyer(null, new SpawnBuyer.Settings(4, false, SpawnBuyer.Settings.defaults().items()), () -> { });
+        check("4 turn-ins a day to start", b.left(p, "iron", 10) == 4);
+        b.take(p, "iron", 10);
+        b.take(p, "coal", 10);
+        b.take(p, "coal", 10);
+        check("they count across every item", b.left(p, "wheat", 10) == 1);
+        check("the fourth is taken and a fifth is not", b.take(p, "wheat", 10) && !b.take(p, "iron", 10));
+        check("a new day starts fresh", b.left(p, "iron", 11) == 4);
+        b.configure(new SpawnBuyer.Settings(4, true, SpawnBuyer.Settings.defaults().items()));
+        b.take(p, "iron", 11);
+        check("perItem counts each item on its own", b.left(p, "iron", 11) == 3 && b.left(p, "coal", 11) == 4);
+        b.undo(p, "iron", 11);
+        check("a sale that failed to pay gives its turn-in back", b.left(p, "iron", 11) == 4);
+        boolean shipped = SpawnBuyer.Settings.defaults().items().size() == 6
+                && SpawnBuyer.Settings.defaults().items().get(0).item().equals("minecraft:iron_ingot")
+                && SpawnBuyer.Settings.defaults().items().get(0).sovereigns() == 25;
+        check("the shipped list is six items, iron first at 25 Sovereigns a stack, 4 a day in all", shipped
+                && SpawnBuyer.Settings.defaults().perDay() == 4 && !SpawnBuyer.Settings.defaults().perItem());
+    }
+
     private static void kingdomOrders() {
         section("Kingdom Orders");
         long day = Orders.DAY_MS;

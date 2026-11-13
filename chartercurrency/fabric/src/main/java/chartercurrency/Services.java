@@ -41,6 +41,8 @@ final class Services {
     BankStation station;
     /** Weekly Kingdom Orders; set once the mod has wired them, null before. */
     KingdomOrders orders;
+    /** Spawn turn-ins: stacks sold for Sovereigns (owner, 2026-11-13). */
+    SpawnTurnIns turnIns;
     /**
      * Writes balances, treasuries and player records (Mint and shop limit counts) to disk now. Called after anything that hands out goods
      * (withdraw, shop delivery, treasury give, a stake), because the 15 second debounce is only

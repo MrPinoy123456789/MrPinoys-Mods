@@ -24,7 +24,8 @@
       "chartercurrency.MintAskGameTest",
       "chartercurrency.RenownRewardsGameTest",
       "chartercurrency.PaymentLookupGameTest",
-      "chartercurrency.OrdersGameTest"
+      "chartercurrency.OrdersGameTest",
+      "chartercurrency.SpawnTurnInsGameTest"
     ]
   },
   "depends": {

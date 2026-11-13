@@ -69,6 +69,8 @@ public final class CharterCurrencyMod implements ModInitializer {
     private JsonStateFile<BankSites.File> banksFile;
     private JsonStateFile<chartercurrency.core.Orders.State> ordersFile;
     private JsonStateFile<OrderBoards.File> boardsFile;
+    private JsonStateFile<chartercurrency.core.SpawnBuyer.State> buyerFile;
+    private JsonStateFile<SpawnTurnIns.Sites> buyerSitesFile;
 
     @Override
     public void onInitialize() {
@@ -175,6 +177,16 @@ public final class CharterCurrencyMod implements ModInitializer {
         services.orders = new KingdomOrders(services, configDir, ordersCore, orderBoards, ordersConfig.timing());
         services.orders.register();
         OrdersCommands ordersCommands = new OrdersCommands(services);
+        // Spawn turn-ins (owner, 2026-11-13): a full stack for Sovereigns, a few a day.
+        buyerFile = new JsonStateFile<>(configDir, "buyer_state.json", chartercurrency.core.SpawnBuyer.State.class);
+        chartercurrency.core.SpawnBuyer buyerCore = new chartercurrency.core.SpawnBuyer(buyerFile.load(),
+                SpawnTurnIns.load(configDir), buyerFile::markDirty);
+        buyerFile.bind(() -> buyerCore.locked(JsonStateFile::toJson));
+        buyerSitesFile = new JsonStateFile<>(configDir, "buyer_sites.json", SpawnTurnIns.Sites.class);
+        services.turnIns = new SpawnTurnIns(services, configDir, catalog, buyerCore, buyerSitesFile.load(),
+                buyerSitesFile::markDirty);
+        buyerSitesFile.bind(services.turnIns::json);
+        services.turnIns.register();
         RenownCommands renownCommands = new RenownCommands(services, treasuryCommands);
         StatsCommands statsCommands = new StatsCommands(services, configDir, shopConfig, catalog);
 
@@ -190,6 +202,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             economyCommands.register(dispatcher);
             renownCommands.register(dispatcher);
             ordersCommands.register(dispatcher);
+            services.turnIns.registerCommands(dispatcher);
             new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
             new ShopCommands(service, catalog, log, settings).register(dispatcher);
@@ -250,6 +263,8 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.orders.forgetDisplays();
             ordersFile.close();
             boardsFile.close();
+            buyerFile.close();
+            buyerSitesFile.close();
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -267,6 +282,8 @@ public final class CharterCurrencyMod implements ModInitializer {
             LOG.info("Charter Currency ready: {} shop entries, kingdoms from {}",
                     catalog.size(), kingdoms.activeName());
             analytics.started(server);
+            // The shop is loaded now, so a turn-in the shop undersells can be named.
+            services.turnIns.reload();
         });
 
         LOG.info("Charter Currency initialised (server-side only)");

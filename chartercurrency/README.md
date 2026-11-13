@@ -404,6 +404,26 @@ A Supply Crate order is drawn only for a kingdom holding an outpost at the draw,
 `<world>/charter/outposts.json` (`[{name, holder, crates, hoursLeft}]`, holder by kingdom name or id). The board
 then names the hungriest outpost ("Midgard needs 3 crates"). Without the file, no crate orders are drawn.
 
+## Spawn turn-ins
+
+Owner approved 2026-11-13. A fixed list of items the server buys at spawn, one full stack (64) at a time, for whole
+Sovereigns paid straight into the seller's account. No rotation, no kingdom, no Valor or Renown; anyone can use it.
+
+- **Where.** Staff bind any block: `/chartercurrency buyer add <x y z>` (a barrel or chest is fine). Right-clicking it
+  opens a one-row chest menu (Bedrock gets it through Geyser). It answers while that block stands; breaking it or
+  `/chartercurrency buyer remove <x y z>` unbinds it. `buyer list` shows the sites and the items; `buyer reload`
+  reads `buyer.json` again. More than one buyer can exist.
+- **The menu.** Each item: its name, `64 for 25 Sovereigns`, and `3 turn-ins left today`. A tap sells one stack of
+  plain items (nothing renamed, enchanted or damaged) and says `+25 Sovereigns for 64 Iron ingots. 3 left today.`
+  Refusals: `You need 64 Iron ingots.`, `No turn-ins left today.`
+- **`buyer.json`.** `perDay` (4) turn-ins a day per player, across all items, or for each item when `perItem` is
+  true. `items`: key, item, label, sovereigns a stack, up to 8. Shipped: iron ingots 25, steak 20, coal 15, bones 15,
+  wheat 10, pumpkins 10. An item the shop sells for less than the buyer pays is switched off with a log warning, so
+  nothing can be bought and sold back.
+- The day turns over with the shop's daily limits. Each sale is logged
+  (`X sold 64 Iron ingots at spawn for 25 Sovereigns`, analytics `spawn_turn_in`). Counts are in `buyer_state.json`,
+  sites in `buyer_sites.json`.
+
 ## Setting up a server
 
 1. Drop `chartercurrency-0.1.0.jar` in `mods/` next to Fabric API (and Charter, if used).
