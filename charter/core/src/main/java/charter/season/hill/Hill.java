@@ -13,16 +13,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * King of the Hill (owner, 2026-11-14 event): one flag, every kingdom welcome. Anyone of a kingdom breaks the flag to
- * raise their own: it hangs grey for {@code hillHoldSeconds} while they keep someone near, then stands in their colour.
- * The holders may break a grey flag back. A kingdom gains time only while the flag stands fully in its colour.
+ * King of the Hill (owner, 2026-11-14 event): one flag, every kingdom welcome. Anyone of a kingdom breaks the flag and it
+ * is their kingdom's at once, in their colour, gaining time from that moment (owner, 2026-11-13: no grey flag, no hold).
+ * Breaking your own kingdom's flag does nothing.
  *
  * <p>At the bell the kingdom with the most time wins if it holds the flag then. Otherwise overtime: time keeps counting,
  * and the first moment the leader (whoever it is by then) holds the flag, it wins. After {@code hillOvertimeMinutes}
  * most time wins. No horn, no gate, no lockout, no war roster, no payout: staff award the prize.
  *
- * <p>Nothing here touches the outpost season. Pure bookkeeping on {@link HillBook}; the host reports who is near and
- * calls {@link #pass} every few seconds. All times are wall time.
+ * <p>Nothing here touches the outpost season. Pure bookkeeping on {@link HillBook}; the host calls {@link #pass} every
+ * few seconds. All times are wall time.
  */
 public final class Hill {
 
@@ -30,11 +30,7 @@ public final class Hill {
     public static final Reason RUNNING = new Reason("hill_running", "A King of the Hill is already running.");
     public static final Reason NO_KINGDOM = new Reason("hill_no_kingdom", "Join a kingdom to raise a flag.");
     public static final Reason YOURS = new Reason("hill_yours", "That's your flag. Hold it.");
-    public static final Reason RAISING = new Reason("hill_raising", "Your flag is going up. Stay near it.");
     public static final Reason OVER = new Reason("hill_over", "The hill is decided.");
-
-    /** A grey flag nobody of the raisers stands near gives up after this, back to whoever held it. */
-    public static final long FADE_MILLIS = 60_000L;
 
     private Hill() {
     }
@@ -73,73 +69,44 @@ public final class Hill {
 
     // ---- the flag ----
 
-    /** Whether the flag stands grey now (a raise running). */
-    public static boolean grey(HillBook h) {
-        return h.raising != null;
-    }
-
     /** Why this side may not break the flag now, or null. {@code side} is the breaker's kingdom, null for none. */
     public static Reason breakRefusal(HillBook h, OrgId side) {
         if (!h.running) return NOT_RUNNING;
         if (h.winner != null) return OVER;
         if (side == null) return NO_KINGDOM;
-        if (h.raising != null) {
-            if (side.equals(h.raising)) return RAISING;
-            return null;
-        }
         if (side.equals(h.holder)) return YOURS;
         return null;
     }
 
     /** What a break did, for the host's words. */
-    public enum Broke { REFUSED, RAISING, SNAPPED_BACK, RESTARTED }
+    public enum Broke { REFUSED, TAKEN }
 
     /**
-     * A side broke the flag. Holders break a grey flag back to themselves; any other side starts its own raise from
-     * nothing (a grey flag broken by a third side starts again for them).
+     * A side broke the flag: it is theirs now. The time the old holder gained up to this moment is counted first, so a
+     * flip never loses or moves a holder's seconds.
      */
     public static Broke breakFlag(HillBook h, Knobs knobs, long now, OrgId side) {
         if (breakRefusal(h, side) != null) return Broke.REFUSED;
-        if (h.raising != null && side.equals(h.holder)) {
-            h.raising = null;
-            h.raisedMillis = 0;
-            h.touched();
-            return Broke.SNAPPED_BACK;
-        }
-        boolean restart = h.raising != null;
-        h.raising = side;
-        h.raisedMillis = 0;
-        h.raiseMovedAt = now;
+        credit(h, now);
+        h.holder = side;
         h.touched();
-        return restart ? Broke.RESTARTED : Broke.RAISING;
+        return Broke.TAKEN;
+    }
+
+    /** The holder's time up to {@code now}. */
+    private static void credit(HillBook h, long now) {
+        long dt = Math.max(0, Math.min(now - h.lastPassAt, Durations.minutes(1)));
+        h.lastPassAt = Math.max(h.lastPassAt, now);
+        if (h.holder != null && dt > 0) h.time.merge(h.holder, dt, Long::sum);
     }
 
     // ---- the clock ----
 
-    /** One pass: the raise moves on while a raiser is near, the holder gains time, then the bell and overtime. */
-    public static List<String> pass(HillBook h, Knobs knobs, long now, boolean raiserNear) {
+    /** One pass: the holder gains time, then the bell and overtime. */
+    public static List<String> pass(HillBook h, Knobs knobs, long now) {
         List<String> said = new ArrayList<>();
         if (!h.running) return said;
-        long dt = Math.max(0, Math.min(now - h.lastPassAt, Durations.minutes(1)));
-        h.lastPassAt = now;
-        if (h.raising != null) {
-            if (raiserNear) {
-                h.raisedMillis += dt;
-                h.raiseMovedAt = now;
-            }
-            if (h.raisedMillis >= Durations.seconds(Math.max(0, knobs.hillHoldSeconds))) {
-                h.holder = h.raising;
-                h.raising = null;
-                h.raisedMillis = 0;
-                said.add("raised");
-            } else if (now - h.raiseMovedAt >= FADE_MILLIS) {
-                h.raising = null;
-                h.raisedMillis = 0;
-                said.add("faded");
-            }
-        } else if (h.holder != null && dt > 0) {
-            h.time.merge(h.holder, dt, Long::sum);
-        }
+        credit(h, now);
         h.touched();
         decide(h, now, said);
         return said;
@@ -152,7 +119,7 @@ public final class Hill {
             said.add("bell");
         }
         OrgId leader = leader(h);
-        if (leader != null && leader.equals(h.holder) && h.raising == null) {
+        if (leader != null && leader.equals(h.holder)) {
             finish(h, now, leader, "held");
             said.add("won");
         } else if (now >= h.capAt) {

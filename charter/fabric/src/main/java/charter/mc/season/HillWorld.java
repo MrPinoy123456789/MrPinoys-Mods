@@ -40,8 +40,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * King of the Hill in the world (rules in {@link Hill}). A banner stands where staff start it: white, grey while a
- * kingdom raises its flag, then that kingdom's own banner. Breaking it is the only way to play, and it never breaks as
+ * King of the Hill in the world (rules in {@link Hill}). A banner stands where staff start it: white, then the banner of
+ * whichever kingdom last broke it. Breaking it is the only way to play, and it never breaks as
  * a block. Everyone within {@code hillAreaBlocks} sees a boss bar with the clock and the leaders. The end is told to
  * the whole server and the log. Nothing here touches the outpost season.
  *
@@ -56,7 +56,7 @@ public final class HillWorld {
     private static final int EVERY_TICKS = 20;
     private static int ticks;
     private static ServerBossEvent bar;
-    /** What the flag shows now: a holder id, "grey", "white"; so it is only rebuilt when it changes. */
+    /** What the flag shows now: a holder id or "white"; so it is only rebuilt when it changes. */
     private static String dressed;
 
     private HillWorld() {
@@ -91,7 +91,7 @@ public final class HillWorld {
         }
         if (level == null) return;
         if (!h.built) build(level, h);
-        List<String> said = Hill.pass(h, rt.knobs, rt.clock.now(), raiserNear(rt, level, h));
+        List<String> said = Hill.pass(h, rt.knobs, rt.clock.now());
         rt.state.season.touched();
         for (String what : said) tell(server, rt, h, what);
         dress(server, rt, level, h);
@@ -106,21 +106,8 @@ public final class HillWorld {
         }
     }
 
-    private static boolean raiserNear(CharterRuntime rt, ServerLevel level, HillBook h) {
-        if (h.raising == null) return false;
-        double r = rt.knobs.hillNearBlocks;
-        for (ServerPlayer p : level.players()) {
-            if (!p.isAlive() || p.isSpectator()) continue;
-            if (!h.raising.equals(Hill.sideOf(rt.state, new PlayerId(p.getUUID())))) continue;
-            if (p.distanceToSqr(h.flagX + 0.5, h.flagY, h.flagZ + 0.5) <= r * r) return true;
-        }
-        return false;
-    }
-
     private static void tell(MinecraftServer server, CharterRuntime rt, HillBook h, String what) {
         switch (what) {
-            case "raised" -> area(server, rt, h, Text.get("hill.raised", "kingdom", rt.describe.org(h.holder)), ChatFormatting.GOLD);
-            case "faded" -> area(server, rt, h, Text.get("hill.faded"), ChatFormatting.GRAY);
             case "bell" -> {
                 OrgId leader = Hill.leader(h);
                 if (h.winner == null && leader != null) {
@@ -156,26 +143,25 @@ public final class HillWorld {
 
     // ---- the bar ----
 
-    /** The bar's words now: the leaders and the clock, or the overtime line. Plain text so Bedrock reads it. */
+    /**
+     * The bar's words, kept short (owner, 2026-11-13): "3:41 | Aurelia holds | Aurelia 1:56, Azurius 0:40", or in
+     * overtime "OVERTIME 4:32 | Aurelia leads 1:56" (the clock is the time left to the end). Plain text so Bedrock reads it.
+     */
     public static String barText(CharterRuntime rt, HillBook h, long now) {
-        List<String> parts = new ArrayList<>();
-        int n = 0;
-        for (Map.Entry<OrgId, Long> e : Hill.board(h)) {
-            if (n++ == 3) break;
-            parts.add(rt.describe.org(e.getKey()) + " " + Hill.clock(e.getValue()));
-        }
-        String times = parts.isEmpty() ? Text.get("hill.bar.nobody") : String.join(" | ", parts);
         if (h.overtime) {
             OrgId leader = Hill.leader(h);
-            String lead = leader == null ? Text.get("hill.bar.overtime_none")
-                    : leader.equals(h.holder) && h.raising == null ? Text.get("hill.bar.overtime_holds", "kingdom", rt.describe.org(leader))
-                    : Text.get("hill.overtime", "kingdom", rt.describe.org(leader));
-            return lead + "  " + Text.get("hill.bar.left", "time", Hill.clock(h.capAt - now)) + "  " + times;
+            String head = Text.get("hill.bar.overtime", "time", Hill.clock(h.capAt - now));
+            if (leader == null) return head;
+            return head + " | " + Text.get("hill.bar.leads", "kingdom", rt.describe.org(leader), "time", Hill.clock(h.time.getOrDefault(leader, 0L)));
         }
-        String flag = h.raising != null ? Text.get("hill.bar.raising", "kingdom", rt.describe.org(h.raising),
-                "seconds", Math.max(0, rt.knobs.hillHoldSeconds - h.raisedMillis / 1000))
-                : h.holder != null ? Text.get("hill.bar.holds", "kingdom", rt.describe.org(h.holder)) : Text.get("hill.bar.white");
-        return Text.get("hill.bar.left", "time", Hill.clock(h.bellAt - now)) + "  " + flag + "  " + times;
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<OrgId, Long> e : Hill.board(h)) {
+            if (parts.size() == 2) break;
+            parts.add(rt.describe.org(e.getKey()) + " " + Hill.clock(e.getValue()));
+        }
+        String flag = h.holder != null ? Text.get("hill.bar.holds", "kingdom", rt.describe.org(h.holder)) : Text.get("hill.bar.white");
+        String out = Hill.clock(h.bellAt - now) + " | " + flag;
+        return parts.isEmpty() ? out : out + " | " + String.join(", ", parts);
     }
 
     private static void drawBar(MinecraftServer server, CharterRuntime rt, ServerLevel level, HillBook h) {
@@ -236,16 +222,15 @@ public final class HillWorld {
         dressed = null;
     }
 
-    /** The banner shows the holder, grey while a raise runs, white before anyone holds it. */
+    /** The banner shows the holder, white before anyone holds it. */
     private static void dress(MinecraftServer server, CharterRuntime rt, ServerLevel level, HillBook h) {
         BlockPos at = pos(h);
         if (!level.isLoaded(at)) return;
-        String want = h.raising != null ? "grey" : h.holder == null ? "white" : h.holder.toString();
+        String want = h.holder == null ? "white" : h.holder.toString();
         boolean standing = level.getBlockState(at).is(net.minecraft.tags.BlockTags.BANNERS);
         if (standing && want.equals(dressed)) return;
-        var org = h.raising != null || h.holder == null ? null : rt.state.org(h.holder).orElse(null);
-        ItemStack stack = h.raising != null ? new ItemStack(Items.BANNER.gray())
-                : org == null ? new ItemStack(Items.BANNER.white())
+        var org = h.holder == null ? null : rt.state.org(h.holder).orElse(null);
+        ItemStack stack = org == null ? new ItemStack(Items.BANNER.white())
                 : charter.mc.book.NexusItems.bannerStack(org.people.banner, server.registryAccess());
         BlockState state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
         level.setBlockAndUpdate(at, state);
@@ -283,9 +268,7 @@ public final class HillWorld {
         MinecraftServer server = level.getServer();
         switch (broke) {
             case REFUSED -> Cues.actionBar(player, Chat.reason(refused), ChatFormatting.RED);
-            case SNAPPED_BACK -> area(server, rt, h, Text.get("hill.snapped", "kingdom", rt.describe.org(side)), ChatFormatting.YELLOW);
-            case RAISING, RESTARTED -> area(server, rt, h, Text.get("hill.raising", "kingdom", rt.describe.org(side),
-                    "seconds", rt.knobs.hillHoldSeconds), ChatFormatting.YELLOW);
+            case TAKEN -> area(server, rt, h, Text.get("hill.raised", "kingdom", rt.describe.org(side)), ChatFormatting.GOLD);
         }
     }
 

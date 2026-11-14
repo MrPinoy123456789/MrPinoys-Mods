@@ -54,24 +54,21 @@ public final class HillGameTest {
 
                 // A player with no kingdom: refused, nothing changes, the block stays.
                 helper.assertTrue(!breaks(kit, drifter, flag), "The flag broke as a block for a drifter");
-                helper.assertTrue(h.raising == null && h.holder == null, "A drifter raised a flag");
+                helper.assertTrue(h.holder == null, "A drifter took the flag");
 
-                // A kingdom's break: it hangs grey and never breaks as a block.
+                // A kingdom's break: the flag is theirs at once (no grey hold, owner 2026-11-13), never broken as a block.
                 helper.assertTrue(!breaks(kit, fae, flag), "The flag broke as a block");
-                helper.assertTrue(faeland.equals(h.raising), "The break did not start Faeland's raise");
-                helper.assertTrue(kit.level.getBlockState(flag).is(GREY), "The flag is not grey: " + kit.level.getBlockState(flag));
-
-                // The grey hold runs while they stand by: then it stands in their colour and their time runs.
-                Hill.pass(h, rt.knobs, now + Durations.seconds(30), true);
-                Hill.pass(h, rt.knobs, now + Durations.seconds(61), true);
-                helper.assertTrue(faeland.equals(h.holder) && h.raising == null, "The hold did not raise Faeland's flag");
-                Hill.pass(h, rt.knobs, now + Durations.seconds(121), false);
+                helper.assertTrue(faeland.equals(h.holder), "The break did not make the flag Faeland's");
+                helper.assertTrue(!kit.level.getBlockState(flag).is(GREY), "The flag hangs grey: " + kit.level.getBlockState(flag));
+                h.lastPassAt = now;
+                Hill.pass(h, rt.knobs, now + Durations.seconds(60));
                 helper.assertTrue(h.time.getOrDefault(faeland, 0L) == Durations.seconds(60), "Faeland's minute in colour was not counted: " + h.time);
                 HillWorld.tend(kit.server);
                 // A test kingdom's banner may be plain white, so the check is that the grey is gone and a banner stands.
                 helper.assertTrue(kit.level.getBlockState(flag).is(BlockTags.BANNERS) && !kit.level.getBlockState(flag).is(GREY),
                         "The flag does not show Faeland's banner: " + kit.level.getBlockState(flag));
                 String bar = HillWorld.barText(rt, h, now + Durations.seconds(121));
+                helper.assertTrue(bar.contains(" | ") && bar.contains(rt.describe.org(faeland) + " holds"), "The bar is not the short form: " + bar);
                 helper.assertTrue(bar.contains(rt.describe.org(faeland)), "The bar does not name the holder: " + bar);
                 helper.assertTrue(!breaks(kit, fae, flag) && faeland.equals(h.holder), "The holders broke their own flag");
 

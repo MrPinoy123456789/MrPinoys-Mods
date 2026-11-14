@@ -22,10 +22,6 @@ public final class HillBook {
     public boolean overtime;
     /** The kingdom whose colour the flag stands in, null while it is still white. */
     public OrgId holder;
-    /** The kingdom raising its flag, null unless the flag hangs grey. */
-    public OrgId raising;
-    public long raisedMillis;
-    public long raiseMovedAt;
     /** Milliseconds each kingdom has held the flag in its colour. */
     public final Map<OrgId, Long> time = new LinkedHashMap<>();
     public OrgId winner;
@@ -41,9 +37,6 @@ public final class HillBook {
         running = false;
         overtime = false;
         holder = null;
-        raising = null;
-        raisedMillis = 0;
-        raiseMovedAt = 0;
         time.clear();
         winner = null;
         endedBy = null;

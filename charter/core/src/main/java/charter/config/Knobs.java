@@ -677,9 +677,7 @@ public final class Knobs {
     public int hillMinutes = 30;
     /** Most minutes of overtime after the bell; at the end most time wins. */
     public int hillOvertimeMinutes = 15;
-    /** Seconds a broken hill flag hangs grey before it stands in the breakers' colour. */
-    public int hillHoldSeconds = 60;
-    /** Blocks from the flag a raiser must stand for the grey hold to count. */
+    /** Blocks from the hill's flag (plus 6) within which the flag's dig speed applies. */
     public int hillNearBlocks = 12;
     /** Blocks from the flag within which players see the hill's bar. */
     public int hillAreaBlocks = 96;
@@ -1006,7 +1004,7 @@ public final class Knobs {
         if (outpostAssaultNoticeAwayMinutes < 0 || outpostAssaultHomeDefenders < 0 || outpostHornsPerDay < 0 || seasonEffortPointsCap < 0) {
             out.add("the away notice, home defenders, horns a day and the effort cap cannot be negative.");
         }
-        if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillHoldSeconds < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
+        if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
             out.add("hill minutes and blocks must be at least 1, overtime and hold seconds not negative.");
         }
         if (outpostHornStakeSovereigns < 0 || outpostHourlySovereigns < 0 || outpostCapValor < 0 || outpostCapValorDaily < 0) out.add("outpost amounts cannot be negative.");
