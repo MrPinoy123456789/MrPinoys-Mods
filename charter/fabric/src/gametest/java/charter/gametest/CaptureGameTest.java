@@ -481,6 +481,43 @@ public final class CaptureGameTest {
         }
     }
 
+    /**
+     * Owner, 2026-11-13: an officer takes a member of their own kingdom with a lead, not a sneaking hit (too easy by
+     * accident with friendly fire on). A sneaking hit is only a hit; a lead by a plain member takes nobody.
+     */
+    @GameTest(maxTicks = 100)
+    public void anOfficerTakesAKingdomMateWithALeadNotASneakingHit(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, false)) {
+            ServerPlayer citizen = r.citizen();
+            ServerPlayer plain = r.citizen();
+            try {
+                r.stand(citizen, r.kit.pos(-9, 1));
+                r.lord.setShiftKeyDown(true);
+                try {
+                    ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(citizen, r.kit.level.damageSources().playerAttack(r.lord), 1.0F);
+                } finally {
+                    r.lord.setShiftKeyDown(false);
+                }
+                helper.assertTrue(!Capture.carried(citizen) && !Jail.held(new PlayerId(citizen.getUUID())), "A sneaking hit took a kingdom mate");
+
+                plain.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEAD));
+                net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker()
+                        .interact(plain, r.kit.level, net.minecraft.world.InteractionHand.MAIN_HAND, citizen, null);
+                helper.assertTrue(!Capture.carried(citizen), "A plain member's lead took a kingdom mate");
+
+                r.lord.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEAD));
+                net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker()
+                        .interact(r.lord, r.kit.level, net.minecraft.world.InteractionHand.MAIN_HAND, citizen, null);
+                helper.assertTrue(Capture.carried(citizen), "The officer's lead did not take the kingdom mate: " + Capture.whyNot(r.lord, citizen));
+                helper.assertTrue(r.lord.getMainHandItem().is(net.minecraft.world.item.Items.LEAD), "The lead was used up");
+            } finally {
+                r.lord.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                Capture.forget(citizen, plain);
+            }
+            helper.succeed();
+        }
+    }
+
     @GameTest(maxTicks = 100)
     public void staffDownAnyoneAndASneakingHitJailsAtOnce(GameTestHelper helper) {
         try (Rig r = new Rig(helper, false)) {

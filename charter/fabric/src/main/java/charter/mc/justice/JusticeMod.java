@@ -67,6 +67,8 @@ public final class JusticeMod {
             if (!(player instanceof ServerPlayer officer) || !(entity instanceof ServerPlayer target)) return InteractionResult.PASS;
             if (!officer.getItemInHand(hand).is(Items.LEAD) || !CharterServer.running()) return InteractionResult.PASS;
             if (charter.mc.moderation.Freeze.frozen(target)) return InteractionResult.PASS;
+            // A member of the officer's own kingdom is taken and walked to a cell; anyone else is arrested on the land.
+            if (charter.mc.combat.Capture.leadCitizen(officer, target)) return InteractionResult.SUCCESS;
             arrest(officer, target);
             return InteractionResult.SUCCESS;
         });

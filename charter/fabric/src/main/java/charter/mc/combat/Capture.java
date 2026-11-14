@@ -393,9 +393,20 @@ public final class Capture {
             if (attacker.getUUID().equals(carry.captor)) FINISH_QUEUE.put(victim.getUUID(), attacker.getUUID());
             return false;
         }
-        // A citizen cannot be hurt by their own kingdom, so an officer's sneaking hit takes them at once.
-        if (attacker != null && attacker.isShiftKeyDown() && on(victim.getUUID()) && citizenArrest(attacker, victim)) return false;
+        // An officer takes their own kingdom's members with a lead now (owner, 2026-11-13: a sneaking hit was too easy by
+        // accident with friendly fire on), so a sneaking hit on a kingdom mate is only a hit.
         return true;
+    }
+
+    /**
+     * A lead used by an officer on a member of their own kingdom (owner, 2026-11-13): taken at once and walked to a cell,
+     * as the sneaking hit used to. False when this rule does not apply (capture off, another kingdom, no arrest power,
+     * either player already busy), so the caller falls back to the plain arrest.
+     */
+    public static boolean leadCitizen(ServerPlayer officer, ServerPlayer citizen) {
+        if (!CharterServer.running() || !on(citizen.getUUID())) return false;
+        if (busy(officer) || carrying(officer) || busy(citizen)) return false;
+        return citizenArrest(officer, citizen);
     }
 
     private static boolean citizenArrest(ServerPlayer officer, ServerPlayer citizen) {

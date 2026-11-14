@@ -656,7 +656,7 @@
   "justice.link_pardon_hover": "End every sentence your organization or one below it imposed",
   "justice.released": "{player} is released.",
   "justice.pardoned": "{player} is pardoned.",
-  "justice.nobody": "Nobody is in custody or held. Use a lead on someone standing on your land to arrest them.",
+  "justice.nobody": "Nobody is in custody or held. Use a lead on a member of your kingdom, or on someone standing on your land, to arrest them.",
   "justice.not_in_custody": "{player} is not in your custody.",
   "justice.sentence_header": "Sentence {player}",
   "justice.sentence_info": "Custody lapses in {time}. This week they may still be punished for {week}.",
