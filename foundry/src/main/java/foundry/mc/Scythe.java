@@ -9,7 +9,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -20,9 +19,9 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 /**
  * The Shel'dorian Harvest Scythe's farm use (2026-11-10). Right click a crop: every ripe crop in a square around it is
- * harvested and replanted from its own drops, the rest dropping at the wielder's feet, 1 durability a crop; unripe
- * crops are left. Right click dirt or grass: the square is tilled, 1 durability a block. A 3 by 3 at tiers I and II, 5
- * by 5 at III. The fight side is plain item data (a sword's sweep, through the swords tag). Only the race's own may use
+ * harvested and replanted from its own drops, the rest dropping at the wielder's feet; unripe crops are left. Right
+ * click dirt or grass: the square is tilled. A 3 by 3 at tiers I and II, 5 by 5 at III. It never wears (owner,
+ * 2026-11-14): harvesting, tilling and hitting cost nothing. The fight side is plain item data (a sword's sweep, through the swords tag). Only the race's own may use
  * it, as with every race weapon.
  */
 public final class Scythe {
@@ -88,7 +87,6 @@ public final class Scythe {
             level.setBlock(here, replanted ? young(state) : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             for (ItemStack d : drops) if (!d.isEmpty()) Block.popResource(level, player.blockPosition(), d);
             Farming.harvestBonus(level, player, player.blockPosition(), state, tool);
-            tool.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
             done++;
         }
         if (done > 0) level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -115,7 +113,6 @@ public final class Scythe {
             if (tool.isEmpty()) break;
             if (!tillable(level, pos)) continue;
             level.setBlock(pos.immutable(), Blocks.FARMLAND.defaultBlockState(), Block.UPDATE_ALL);
-            tool.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
             done++;
         }
         if (done > 0) level.playSound(null, at, SoundEvents.HOE_TILL.value(), SoundSource.PLAYERS, 1.0f, 1.0f);

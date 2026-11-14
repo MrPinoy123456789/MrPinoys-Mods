@@ -5,7 +5,8 @@
   "lore": [
     "A full swing sweeps, like a sword.",
     "Right click a crop: harvests and replants every ripe crop in a 5 by 5.",
-    "Right click dirt or grass: tills a 5 by 5. 1 durability a block.",
+    "Right click dirt or grass: tills a 5 by 5.",
+    "Never wears.",
     "Fully upgraded."
   ],
   "base_item": "minecraft:iron_hoe",
@@ -21,12 +22,10 @@
     "as": [
       "minecraft:enchantable/melee_weapon",
       "excellentenchants:swords_axes",
-      "minecraft:swords",
-      "minecraft:enchantable/durability"
+      "minecraft:swords"
     ]
   },
   "handheld": true,
-  "durability": 1800,
   "require_permission": "race:shel_dorian",
   "locked_message": "Only the Shel'dorian can wield this.",
   "keep_on_death": true,

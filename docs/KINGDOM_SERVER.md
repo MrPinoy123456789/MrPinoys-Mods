@@ -724,8 +724,8 @@ underscore), so players see "Shel'dorian" and Foundry keys everything on `race:s
 Foundry gives them the Fae's wing dash and no fall damage at all (`fall_damage` 1.0, owner 2026-11-12) at 0.85 size, a straw sun hat and dragonfly wings, Harvest
 sense, and the farming passives (`farming` in `race_traits.json`: Green Thumb, Harvest Hands, Herder, Hearty). Their
 weapon is the Harvest Scythe, 6, 7, 8 at 1.3 with a sword's sweep (it is in the swords tag); right click a crop to
-harvest and replant every ripe crop in a 3 by 3 (5 by 5 at III), or dirt and grass to till the same square, 1
-durability a block (`foundry.mc.Scythe`). Crafted from an iron hoe, an iron ingot, wheat and a hay bale; upgraded with 2
+harvest and replant every ripe crop in a 3 by 3 (5 by 5 at III), or dirt and grass to till the same square
+(`foundry.mc.Scythe`). It never wears (owner, 2026-11-14). Crafted from an iron hoe, an iron ingot, wheat and a hay bale; upgraded with 2
 diamonds and 2 golden carrots, then a netherite ingot, a torchflower and a pitcher pod.
 
 To turn them on: deploy Foundry with `--content --worn --bedrock`, restart, then run once, with the name exact:

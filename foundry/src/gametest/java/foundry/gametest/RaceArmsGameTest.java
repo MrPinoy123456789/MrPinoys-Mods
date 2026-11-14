@@ -98,16 +98,15 @@ public final class RaceArmsGameTest {
     }
 
     /**
-     * Wear and its enchants (owner, 2026-11-11): what wears takes Unbreaking and Mending at an anvil (the Harvest Scythes,
-     * 1 a block harvested or tilled, and the Safety Goggles, worn as a helmet); the Quake Maul and the Tidebreaker never
-     * wear, so they show no durability bar and take neither, and keep their mace enchants.
+     * Wear and its enchants (owner, 2026-11-11 and 2026-11-14): what wears takes Unbreaking and Mending at an anvil (the
+     * Safety Goggles, worn as a helmet); the Quake Maul, the Tidebreaker and the Harvest Scythes never wear, so they show
+     * no durability bar and take neither, and keep their own enchants.
      */
     @GameTest(maxTicks = 20)
     public void whatWearsTakesUnbreakingAndMendingAndTheMacesShowNoBar(GameTestHelper helper) {
         var unbreaking = net.minecraft.world.item.enchantment.Enchantments.UNBREAKING;
         var mending = net.minecraft.world.item.enchantment.Enchantments.MENDING;
-        for (String id : java.util.List.of("kingdoms:sheldorian_scythe_1", "kingdoms:sheldorian_scythe_2", "kingdoms:sheldorian_scythe_3",
-                "kingdoms:safety_goggles")) {
+        for (String id : java.util.List.of("kingdoms:safety_goggles")) {
             var stack = new ItemStack(item(id));
             helper.assertTrue(stack.isDamageableItem(), id + " does not wear");
             var withUnbreaking = anvil(helper, stack.copy(), unbreaking, 3);
@@ -117,15 +116,24 @@ public final class RaceArmsGameTest {
         }
         helper.assertTrue(takes(helper, new ItemStack(item("kingdoms:sheldorian_scythe_1")), net.minecraft.world.item.enchantment.Enchantments.SHARPNESS),
                 "the scythe lost its melee enchants");
-        for (String id : java.util.List.of("kingdoms:quake_maul", "kingdoms:tidebreaker")) {
+        for (String id : java.util.List.of("kingdoms:quake_maul", "kingdoms:tidebreaker", "kingdoms:sheldorian_scythe_1",
+                "kingdoms:sheldorian_scythe_2", "kingdoms:sheldorian_scythe_3")) {
             var stack = new ItemStack(item(id));
             helper.assertFalse(stack.isDamageableItem() || stack.isBarVisible(), id + " shows a durability bar");
             helper.assertFalse(takes(helper, stack, unbreaking) || takes(helper, stack, mending), id + " takes Unbreaking or Mending");
             helper.assertTrue(anvil(helper, stack.copy(), mending, 1).isEmpty(), id + " took Mending at an anvil");
-            helper.assertTrue(takes(helper, stack, net.minecraft.world.item.enchantment.Enchantments.DENSITY), id + " lost its mace enchants");
+            var own = id.contains("scythe") ? net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE
+                    : net.minecraft.world.item.enchantment.Enchantments.DENSITY;
+            helper.assertTrue(takes(helper, stack, own), id + " lost its own enchants");
             helper.assertTrue(new ItemStack(item(id)).get(net.minecraft.core.component.DataComponents.LORE).lines().stream()
                     .anyMatch(l -> l.getString().equals("Never wears.")), id + " does not say it never wears");
         }
+        // a scythe made before 2026-11-14 keeps its worn damage and its Mending, which now do nothing: it shows no bar
+        var old = new ItemStack(item("kingdoms:sheldorian_scythe_2"));
+        old.set(net.minecraft.core.component.DataComponents.DAMAGE, 850);
+        old.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(mending), 1);
+        helper.assertFalse(old.isDamageableItem() || old.isBarVisible(), "an old worn scythe shows a durability bar");
+        helper.assertTrue(level(helper, old, mending) == 1, "an old scythe lost its Mending");
         helper.succeed();
     }
 

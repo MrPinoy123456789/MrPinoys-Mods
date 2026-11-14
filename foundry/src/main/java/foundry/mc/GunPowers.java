@@ -38,6 +38,20 @@ public final class GunPowers {
         return false;
     }
 
+    /**
+     * True when {@code stack} is a Foundry item that never wears and does not name the wear enchants itself, and this is
+     * one of them (Unbreaking and Mending, which vanilla offers through enchantable/durability). The Harvest
+     * Scythes are in the swords tag for their sweep, which vanilla also counts as wearing; on them these would do
+     * nothing (owner, 2026-11-14: the rank weapons never wear).
+     */
+    public static boolean refusesWear(ItemStack stack, Enchantment enchantment) {
+        if (!(stack.getItem() instanceof FoundryItem f) || stack.isDamageableItem()) return false;
+        var def = f.def();
+        if (def == null || def.enchantableAs().contains("minecraft:enchantable/durability")) return false;
+        return enchantment.definition().supportedItems().unwrapKey()
+                .map(k -> k.equals(net.minecraft.tags.ItemTags.DURABILITY_ENCHANTABLE)).orElse(false);
+    }
+
     /** The level of a listed enchantment on the Foundry item {@code contentId} in the player's main hand, 0 otherwise. */
     static int level(ServerPlayer player, String contentId, String enchantment) {
         ItemStack held = player.getMainHandItem();

@@ -162,7 +162,7 @@ public final class SheldorianGameTest {
         helper.succeed();
     }
 
-    /** The scythe harvests and replants every ripe crop in a 3 by 3, leaves unripe ones, and costs a durability each. */
+    /** The scythe harvests and replants every ripe crop in a 3 by 3, leaves unripe ones, and never wears. */
     @GameTest(maxTicks = 20)
     public void theScytheHarvestsAndReplants(GameTestHelper helper) {
         field(helper, 7);
@@ -178,7 +178,7 @@ public final class SheldorianGameTest {
                 helper.assertTrue(s.is(Blocks.WHEAT) && s.getValue(CropBlock.AGE) == want, "at " + x + "," + z + ": " + s);
             }
         }
-        helper.assertValueEqual(p.getMainHandItem().getDamageValue(), 8, "durability used");
+        helper.assertValueEqual(p.getMainHandItem().getDamageValue(), 0, "durability used");
         helper.assertTrue(wheatOnGround(helper, Items.WHEAT) >= 8, "the wheat did not drop");
         helper.killAllEntitiesOfClass(ItemEntity.class);
         helper.succeed();
@@ -192,6 +192,7 @@ public final class SheldorianGameTest {
         p.setItemInHand(InteractionHand.MAIN_HAND, scythe(3));
         int done = Scythe.use(helper.getLevel(), p, helper.absolutePos(new BlockPos(2, 1, 2)), Scythe.reach(p.getMainHandItem()));
         helper.assertValueEqual(done, 25, "blocks tilled");
+        helper.assertValueEqual(p.getMainHandItem().getDamageValue(), 0, "durability used tilling");
         helper.assertTrue(helper.getBlockState(new BlockPos(0, 1, 0)).is(Blocks.FARMLAND), "a corner was not tilled");
         helper.succeed();
     }

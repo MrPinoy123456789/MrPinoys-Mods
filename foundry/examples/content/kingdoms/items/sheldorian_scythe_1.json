@@ -5,7 +5,8 @@
   "lore": [
     "A full swing sweeps, like a sword.",
     "Right click a crop: harvests and replants every ripe crop in a 3 by 3.",
-    "Right click dirt or grass: tills a 3 by 3. 1 durability a block.",
+    "Right click dirt or grass: tills a 3 by 3.",
+    "Never wears.",
     "Craft: an iron hoe, an iron ingot, wheat and a hay bale. Fits the 2 by 2 grid.",
     "Upgrade: 2 diamonds and 2 golden carrots, crafted with this at a crafting table."
   ],
@@ -22,12 +23,10 @@
     "as": [
       "minecraft:enchantable/melee_weapon",
       "excellentenchants:swords_axes",
-      "minecraft:swords",
-      "minecraft:enchantable/durability"
+      "minecraft:swords"
     ]
   },
   "handheld": true,
-  "durability": 400,
   "require_permission": "race:shel_dorian",
   "locked_message": "Only the Shel'dorian can wield this.",
   "keep_on_death": true,
