@@ -8,6 +8,7 @@ import charter.id.PlayerId;
 import charter.mc.CharterRuntime;
 import charter.mc.CharterServer;
 import charter.mc.Text;
+import java.util.List;
 import charter.mc.cmd.Teleports;
 import charter.mc.combat.Capture;
 import charter.mc.justice.CellBook;
@@ -236,6 +237,66 @@ public final class CaptureGameTest {
         }
     }
 
+    /**
+     * Owner, 2026-11-14: "need a let them go action". The captor sneaks and right-clicks their prisoner (or types
+     * /charter letgo): free at once where they stand, a line to each, no escape and no getaway line. Nobody else can.
+     */
+    @GameTest(maxTicks = 100)
+    public void theCaptorLetsTheirPrisonerGoAndNobodyElseCan(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, true)) {
+            ServerPlayer other = r.citizen();
+            try {
+                r.hitToKill();
+                Capture.skipGrace(r.merc);
+                r.sneakHit();
+                helper.assertTrue(Capture.carried(r.merc), "Not captured: " + Capture.whyNot(r.lord, r.merc));
+                PlayerId m = new PlayerId(r.merc.getUUID());
+                int lost = r.rt.state.history.of(ContractEvents.CaptureLost.class).size();
+                int escaped = r.rt.state.history.of(ContractEvents.Escaped.class).size();
+
+                // Someone else, sneaking, right-clicking: nothing, and the typed command frees nobody of theirs.
+                other.setShiftKeyDown(true);
+                try {
+                    var used = net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker()
+                            .interact(other, r.kit.level, net.minecraft.world.InteractionHand.MAIN_HAND, r.merc, null);
+                    helper.assertTrue(used != net.minecraft.world.InteractionResult.SUCCESS || Capture.carried(r.merc), "A stranger's click did something");
+                } finally {
+                    other.setShiftKeyDown(false);
+                }
+                helper.assertTrue(Capture.carried(r.merc), "A stranger let the prisoner go");
+                helper.assertTrue(Capture.letGoAll(other) == 0 && Capture.carried(r.merc), "A stranger's /charter letgo freed the prisoner");
+                // The captor not sneaking: nothing.
+                helper.assertTrue(!Capture.letGoByHand(r.lord, r.merc) && Capture.carried(r.merc), "A plain click let go");
+
+                // The captor, sneaking, right-clicking: free where they stand.
+                net.minecraft.world.phys.Vec3 at = r.merc.position();
+                r.lord.setShiftKeyDown(true);
+                try {
+                    var used = net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker()
+                            .interact(r.lord, r.kit.level, net.minecraft.world.InteractionHand.MAIN_HAND, r.merc, null);
+                    helper.assertTrue(used == net.minecraft.world.InteractionResult.SUCCESS, "The captor's click was not taken: " + used);
+                } finally {
+                    r.lord.setShiftKeyDown(false);
+                }
+                helper.assertTrue(!Capture.carried(r.merc) && !Capture.busy(r.merc), "The prisoner is still held after the let go");
+                for (int i = 0; i < 40; i++) Capture.tickOnce(r.kit.server);
+                helper.assertTrue(r.merc.position().distanceTo(at) < 0.5, "The freed player moved from where they were let go: " + r.merc.position() + " from " + at);
+                helper.assertTrue(r.merc.gameMode.getGameModeForPlayer() == GameType.SURVIVAL, "The freed player did not get survival back");
+                helper.assertTrue(!r.held() && !Jail.held(m), "The let go put them in custody or a cell");
+                helper.assertTrue(Capture.lastLetGo.equals(List.of(
+                        Text.get("capture.let_go", "player", r.merc.getName().getString()),
+                        Text.get("capture.let_go_you", "player", r.lord.getName().getString()))), "The two lines were not said: " + Capture.lastLetGo);
+                helper.assertTrue(r.rt.state.history.of(ContractEvents.Escaped.class).size() == escaped, "The let go counted as an escape");
+                helper.assertTrue(r.rt.state.history.of(ContractEvents.CaptureLost.class).size() == lost, "The let go said they got away");
+                helper.assertTrue(r.rt.state.contracts.breachMarks(charter.contract.Party.of(m)) == 0, "The let go marked the prisoner");
+                helper.assertTrue(Capture.letGoAll(r.lord) == 0, "The command found someone still carried");
+            } finally {
+                Capture.forget(other);
+            }
+            helper.succeed();
+        }
+    }
+
     @GameTest(maxTicks = 100)
     public void loggingOutWhileDownedIsTheDeath(GameTestHelper helper) {
         try (Rig r = new Rig(helper, true)) {
@@ -452,6 +513,9 @@ public final class CaptureGameTest {
                 helper.assertTrue(!sneakHit(r, blue) && Capture.carried(blue), "The sneaking hit did not capture in the war hour: " + Capture.whyNot(r.lord, blue));
                 helper.assertTrue(Capture.scoredAtCapture(blue), "The war hour capture did not score");
                 helper.assertTrue(f.book.battle.kills.getOrDefault(r.org, 0) == 1, "The capture is not one kill for the captor's kingdom: " + f.book.battle.kills);
+                // A scored war capture cannot be let go (it could be downed and scored again at once).
+                Capture.letGo(r.lord, blue);
+                helper.assertTrue(Capture.carried(blue), "A scored war capture was let go");
             } finally {
                 f.book.battle.running = false;
                 Capture.forget(blue);

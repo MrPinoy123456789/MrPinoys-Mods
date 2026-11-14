@@ -204,8 +204,20 @@ public final class Capture {
         });
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 player instanceof ServerPlayer sp && busy(sp) ? InteractionResult.FAIL : InteractionResult.PASS);
-        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
-                player instanceof ServerPlayer sp && busy(sp) ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (player instanceof ServerPlayer sp && busy(sp)) return InteractionResult.FAIL;
+            // The captor sneaks and right-clicks their prisoner: let go (owner, 2026-11-14).
+            if (player instanceof ServerPlayer sp && entity instanceof ServerPlayer target && letGoByHand(sp, target)) return InteractionResult.SUCCESS;
+            return InteractionResult.PASS;
+        });
+        net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
+                net.minecraft.commands.Commands.literal("charter").then(net.minecraft.commands.Commands.literal("letgo").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayer();
+                    if (player == null || !CharterServer.running()) return 0;
+                    int let = letGoAll(player);
+                    if (let == 0) player.sendSystemMessage(Component.literal(Text.get("capture.letgo_none")).withStyle(ChatFormatting.RED));
+                    return let;
+                }))));
         AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) ->
                 player instanceof ServerPlayer sp && busy(sp) ? InteractionResult.FAIL : InteractionResult.PASS);
     }
@@ -659,6 +671,55 @@ public final class Capture {
         ServerPlayer captor = server() == null ? null : server().getPlayerList().getPlayer(carry.captor);
         if (captor != null) Cues.actionBar(captor, Text.get("capture.delivered", "player", prisoner.getName().getString(), "time", span), ChatFormatting.GREEN);
         return true;
+    }
+
+    /** The lines of the last let go (to the captor, to the prisoner), for gametests. */
+    public static List<String> lastLetGo = List.of();
+
+    /** A sneaking right-click by the captor on the player they carry lets them go. False for anyone else. */
+    public static boolean letGoByHand(ServerPlayer captor, ServerPlayer prisoner) {
+        if (!captor.isShiftKeyDown()) return false;
+        return letGo(captor, prisoner);
+    }
+
+    /**
+     * The captor lets their prisoner go at once (owner, 2026-11-14: "need a let them go action"): free where they stand,
+     * no penalty and no escape. Nothing in the rules changes: a capture imposes nothing until the cell, so no limit was
+     * used and none is given back. False if this captor is not carrying them.
+     */
+    public static boolean letGo(ServerPlayer captor, ServerPlayer prisoner) {
+        Carry carry = CARRIED.get(prisoner.getUUID());
+        if (carry == null || !carry.captor.equals(captor.getUUID())) return false;
+        if (SCORED.contains(prisoner.getUUID())) {
+            // A war hour capture already scored the kill: let go on the field, they could be downed and scored again.
+            Cues.actionBar(captor, Text.get("capture.letgo_scored"), ChatFormatting.RED);
+            return true;
+        }
+        CARRIED.remove(prisoner.getUUID());
+        restoreMode(prisoner);
+        prisoner.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        prisoner.resetFallDistance();
+        String toPrisoner = Text.get("capture.let_go_you", "player", captor.getName().getString());
+        String toCaptor = Text.get("capture.let_go", "player", prisoner.getName().getString());
+        lastLetGo = List.of(toCaptor, toPrisoner);
+        title(prisoner, Text.get("capture.free_title"), toPrisoner);
+        prisoner.sendSystemMessage(Component.literal(toPrisoner).withStyle(ChatFormatting.GREEN));
+        captor.sendSystemMessage(Component.literal(toCaptor).withStyle(ChatFormatting.GREEN));
+        charter.mc.CharterMod.LOG.info("Charter: {} let {} go", captor.getName().getString(), prisoner.getName().getString());
+        return true;
+    }
+
+    /** Lets go of everyone this captor carries, for the typed command. How many went free. */
+    public static int letGoAll(ServerPlayer captor) {
+        MinecraftServer server = server();
+        if (server == null) return 0;
+        int let = 0;
+        for (Map.Entry<UUID, Carry> e : List.copyOf(CARRIED.entrySet())) {
+            if (!e.getValue().captor.equals(captor.getUUID())) continue;
+            ServerPlayer prisoner = server.getPlayerList().getPlayer(e.getKey());
+            if (prisoner != null && letGo(captor, prisoner) && !CARRIED.containsKey(e.getKey())) let++;
+        }
+        return let;
     }
 
     /** The prisoner goes free where they stand. */
