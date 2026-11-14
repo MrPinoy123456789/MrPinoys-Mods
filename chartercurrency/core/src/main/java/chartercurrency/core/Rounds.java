@@ -1,0 +1,176 @@
+package chartercurrency.core;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * Server rounds (owner, 2026-11-14): a player buys a round in the Valor shop and everyone online gets its effect for a
+ * while. Different rounds run side by side; a round that is still running cannot be bought again until it ends (no
+ * extensions, no queue). The clock only runs while the server does, so a restart resumes a round with the time it had
+ * left. What each round does lives in the Fabric module; this class only keeps who bought what and how long is left.
+ */
+public final class Rounds {
+
+    /** The seven rounds the owner chose. The key is what a shop listing names. */
+    public static final List<String> KEYS = List.of("miner", "scholar", "harvest", "angler", "feast", "lantern", "skies");
+
+    /**
+     * One round's settings. {@code name} is the fun name players see, {@code effect} the plain meaning always shown
+     * beside it, {@code minutes} how long it runs (Clear Skies: how long the clear weather is held, which is also how
+     * long it cannot be bought again).
+     */
+    public record Kind(String key, String name, String effect, int minutes, boolean enabled) {
+        public Kind {
+            minutes = Math.max(1, minutes);
+            if (name == null || name.isBlank()) name = key;
+            if (effect == null) effect = "";
+        }
+    }
+
+    /** {@code dungeonDimensions}: dimension ids rounds never reach. */
+    public record Settings(List<Kind> kinds, List<String> dungeonDimensions) {
+        public Settings {
+            kinds = kinds == null ? List.of() : List.copyOf(kinds);
+            dungeonDimensions = dungeonDimensions == null ? List.of() : List.copyOf(dungeonDimensions);
+        }
+
+        public static Settings defaults() {
+            return new Settings(List.of(
+                    new Kind("miner", "Rock and Stone!", "Haste", 30, true),
+                    new Kind("scholar", "Big Brain Time", "Double XP", 30, true),
+                    new Kind("harvest", "Honest Work", "Double crops", 30, true),
+                    new Kind("angler", "Bigger Boat", "Better fishing", 30, true),
+                    new Kind("feast", "Second Breakfast", "Everyone fed", 10, true),
+                    new Kind("lantern", "Lumos", "Night Vision", 30, true),
+                    new Kind("skies", "Rise and Shine", "Clear skies, morning", 30, true)),
+                    List.of("pocketdungeons:void"));
+        }
+
+        public Kind kind(String key) {
+            for (Kind k : kinds) if (k.key().equals(key)) return k;
+            return null;
+        }
+    }
+
+    /** A running round. */
+    public static final class Running {
+        public String buyer;
+        public long secondsLeft;
+        public long secondsTotal;
+    }
+
+    /** What is saved: running rounds by key. */
+    public static final class State {
+        public Map<String, Running> running = new LinkedHashMap<>();
+    }
+
+    public enum Status { STARTED, RUNNING, UNKNOWN, OFF }
+
+    /** {@code secondsLeft} is the round's time left: all of it when started, what remains when refused as running. */
+    public record Result(Status status, Kind kind, long secondsLeft) {
+        public boolean started() {
+            return status == Status.STARTED;
+        }
+    }
+
+    private final State state;
+    private final Runnable dirty;
+    private volatile Settings settings;
+
+    public Rounds(State loaded, Settings settings, Runnable dirty) {
+        this.state = loaded == null ? new State() : loaded;
+        if (this.state.running == null) this.state.running = new LinkedHashMap<>();
+        // A hand-edited or broken entry is dropped, never run.
+        this.state.running.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null
+                || e.getValue().secondsLeft <= 0 || !KEYS.contains(e.getKey()));
+        this.settings = settings == null ? Settings.defaults() : settings;
+        this.dirty = dirty == null ? () -> { } : dirty;
+    }
+
+    public Settings settings() {
+        return settings;
+    }
+
+    public void configure(Settings next) {
+        this.settings = next == null ? Settings.defaults() : next;
+    }
+
+    /** Starts a round, or says why not. A refusal changes nothing, so the shop's refund makes it free. */
+    public synchronized Result start(String key, String buyer) {
+        Kind kind = settings.kind(key);
+        if (kind == null || !KEYS.contains(key)) return new Result(Status.UNKNOWN, kind, 0);
+        Running now = state.running.get(key);
+        if (now != null && now.secondsLeft > 0) return new Result(Status.RUNNING, kind, now.secondsLeft);
+        if (!kind.enabled()) return new Result(Status.OFF, kind, 0);
+        Running r = new Running();
+        r.buyer = buyer;
+        r.secondsTotal = kind.minutes() * 60L;
+        r.secondsLeft = r.secondsTotal;
+        state.running.put(key, r);
+        dirty.run();
+        return new Result(Status.STARTED, kind, r.secondsLeft);
+    }
+
+    /** Takes {@code seconds} off every running round and returns the keys of the ones that ended. */
+    public synchronized List<String> tick(long seconds) {
+        List<String> ended = new ArrayList<>();
+        if (state.running.isEmpty() || seconds <= 0) return ended;
+        for (var it = state.running.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            e.getValue().secondsLeft -= seconds;
+            if (e.getValue().secondsLeft <= 0) {
+                ended.add(e.getKey());
+                it.remove();
+            }
+        }
+        dirty.run();
+        return ended;
+    }
+
+    /** Ends a round now (staff). No refund. */
+    public synchronized boolean stop(String key) {
+        boolean was = state.running.remove(key) != null;
+        if (was) dirty.run();
+        return was;
+    }
+
+    /** Seconds left on a round, 0 when it is not running. */
+    public synchronized long left(String key) {
+        Running r = state.running.get(key);
+        return r == null ? 0 : Math.max(0, r.secondsLeft);
+    }
+
+    public boolean running(String key) {
+        return left(key) > 0;
+    }
+
+    /** A copy of the running rounds, in the order they were bought. */
+    public synchronized Map<String, Running> running() {
+        Map<String, Running> out = new LinkedHashMap<>();
+        for (var e : state.running.entrySet()) {
+            Running c = new Running();
+            c.buyer = e.getValue().buyer;
+            c.secondsLeft = e.getValue().secondsLeft;
+            c.secondsTotal = e.getValue().secondsTotal;
+            out.put(e.getKey(), c);
+        }
+        return out;
+    }
+
+    public synchronized String locked(Function<Object, String> write) {
+        return write.apply(state);
+    }
+
+    public boolean dungeon(String dimension) {
+        return dimension != null && settings.dungeonDimensions().contains(dimension);
+    }
+
+    /** "24 min" from a minute up, rounded up so a round never shows 0 min while it runs; "40 s" below. */
+    public static String clock(long seconds) {
+        if (seconds < 60) return Math.max(0, seconds) + " s";
+        return ((seconds + 59) / 60) + " min";
+    }
+}

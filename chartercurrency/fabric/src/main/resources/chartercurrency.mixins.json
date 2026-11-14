@@ -8,7 +8,9 @@
     "CreativeSlotMixin",
     "PlayerListSaver",
     "OrdersPlaceMixin",
-    "TextDisplayAccessor"
+    "TextDisplayAccessor",
+    "RoundsMobXpMixin",
+    "RoundsBlockXpMixin"
   ],
   "injectors": {
     "defaultRequire": 1

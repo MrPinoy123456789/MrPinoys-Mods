@@ -71,6 +71,7 @@ public final class CharterCurrencyMod implements ModInitializer {
     private JsonStateFile<OrderBoards.File> boardsFile;
     private JsonStateFile<chartercurrency.core.SpawnBuyer.State> buyerFile;
     private JsonStateFile<SpawnTurnIns.Sites> buyerSitesFile;
+    private JsonStateFile<chartercurrency.core.Rounds.State> roundsFile;
 
     @Override
     public void onInitialize() {
@@ -190,6 +191,13 @@ public final class CharterCurrencyMod implements ModInitializer {
         // Ender chest tabs (owner, 2026-11-14): extra pages kept in the player's own save file.
         services.enderTabs = new EnderTabs(services, catalog);
         services.enderTabs.register();
+        // Server rounds (owner, 2026-11-14): a shared effect for everyone online, bought with Valor.
+        roundsFile = new JsonStateFile<>(configDir, "rounds_state.json", chartercurrency.core.Rounds.State.class);
+        chartercurrency.core.Rounds roundsCore = new chartercurrency.core.Rounds(roundsFile.load(),
+                ServerRounds.load(configDir), roundsFile::markDirty);
+        roundsFile.bind(() -> roundsCore.locked(JsonStateFile::toJson));
+        services.rounds = new ServerRounds(services, configDir, roundsCore, roundsFile::flushNow);
+        services.rounds.register();
         RenownCommands renownCommands = new RenownCommands(services, treasuryCommands);
         StatsCommands statsCommands = new StatsCommands(services, configDir, shopConfig, catalog);
 
@@ -207,6 +215,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             ordersCommands.register(dispatcher);
             services.turnIns.registerCommands(dispatcher);
             services.enderTabs.registerCommands(dispatcher);
+            services.rounds.registerCommands(dispatcher);
             new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
             new ShopCommands(service, catalog, log, settings).register(dispatcher);
@@ -232,6 +241,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             names.see(player.getUUID(), player.getName().getString());
             loginSnapshot.onJoin(player, known, server.getTickCount());
             services.orders.seen(player);
+            services.rounds.joined(player);
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -239,6 +249,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             analytics.tick(server);
             services.orders.tick(server);
             services.turnIns.tick(server);
+            services.rounds.tick(server);
             // Coin from an older release (other lore) would not stack with new coin, so
             // carried coin is brought up to date every few seconds. Unchanged stacks cost
             // one comparison each.
@@ -271,6 +282,8 @@ public final class CharterCurrencyMod implements ModInitializer {
             boardsFile.close();
             buyerFile.close();
             buyerSitesFile.close();
+            services.rounds.forget();
+            roundsFile.close();
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {

@@ -179,13 +179,20 @@ final class EnderTabs {
                         .setCallback((i, type, action, gui) -> show(t)).build());
                 return;
             }
+            // A tab the shop does not sell yet shows nothing: no price, no pointer to /shop (owner, 2026-11-14:
+            // only tab 2 is for sale at launch).
+            String price = price(t);
+            if (price == null) {
+                clearSlot(slot);
+                return;
+            }
             setSlot(slot, new GuiElementBuilder(Items.BARRIER)
-                    .setName(Component.literal("Tab " + t + ": " + price(t) + " in /shop").withStyle(ChatFormatting.GRAY))
+                    .setName(Component.literal("Tab " + t + ": " + price + " in /shop").withStyle(ChatFormatting.GRAY))
                     .build());
         }
     }
 
-    /** The Valor price of a tab, from the shop listing that sells it, or "Valor" when none is listed. */
+    /** The Valor price of a tab, from the enabled shop listing that sells it, or null when none does. */
     String price(int tab) {
         for (ShopEntry e : shop.all()) {
             String cmd = e.details() == null ? null : e.details().command();
@@ -193,7 +200,7 @@ final class EnderTabs {
                 return e.describePrice();
             }
         }
-        return "Valor";
+        return null;
     }
 
     // ---- staff commands ----------------------------------------------------------------------

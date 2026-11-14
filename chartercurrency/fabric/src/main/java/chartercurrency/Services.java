@@ -45,6 +45,8 @@ final class Services {
     SpawnTurnIns turnIns;
     /** Ender chest tabs bought with Valor (owner, 2026-11-14). */
     EnderTabs enderTabs;
+    /** Server rounds bought with Valor (owner, 2026-11-14). */
+    ServerRounds rounds;
     /**
      * Writes balances, treasuries and player records (Mint and shop limit counts) to disk now. Called after anything that hands out goods
      * (withdraw, shop delivery, treasury give, a stake), because the 15 second debounce is only

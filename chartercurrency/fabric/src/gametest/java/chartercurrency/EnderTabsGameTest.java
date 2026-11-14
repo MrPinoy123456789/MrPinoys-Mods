@@ -50,6 +50,13 @@ public final class EnderTabsGameTest {
                 == InteractionResult.PASS, "A player with no tabs did not get the vanilla ender chest");
         helper.assertTrue(t.give(console, p, 3) == 0, "Tab 3 was given before tab 2");
         helper.assertTrue(t.give(console, p, 2) == 1 && t.give(console, p, 2) == 0, "Tab 2 was not given once");
+        // No listing sells tabs 3 and 4 here: their buttons stay empty, never a price or a pointer to /shop.
+        t.open(p, p, 1, false);
+        helper.assertTrue(t.price(3) == null && p.containerMenu.getSlot(EnderTabs.PAGE + 2).getItem().isEmpty()
+                        && p.containerMenu.getSlot(EnderTabs.PAGE + 3).getItem().isEmpty()
+                        && p.containerMenu.getSlot(EnderTabs.PAGE + 1).getItem().is(Items.ENDER_PEARL),
+                "A tab the shop does not sell showed a button");
+        p.closeContainer();
         helper.assertTrue(t.give(console, p, 3) == 1 && t.give(console, p, 4) == 1 && EnderTabs.data(p).owned == 3,
                 "Tabs 3 and 4 did not follow");
         helper.assertTrue(UseBlockCallback.EVENT.invoker().interact(p, helper.getLevel(), InteractionHand.MAIN_HAND, hit)

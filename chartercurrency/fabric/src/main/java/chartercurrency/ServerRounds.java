@@ -1,0 +1,415 @@
+package chartercurrency;
+
+import chartercurrency.core.Rounds;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.clock.ClockTimeMarkers;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CocoaBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.NetherWartBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Server rounds (owner, 2026-11-14): bought in the Valor shop, a round gives everyone online its effect for a while
+ * and names the buyer. Different rounds run side by side; one still running cannot be bought again (the command
+ * returns 0, so the shop hands the Valor back). Rounds never reach a player inside a dungeon: the test is the
+ * player's dimension, listed in {@code rounds.json} {@code dungeonDimensions} (Wild Dungeons' {@code
+ * pocketdungeons:void}, where every dungeon, Hollow and maze is built). The effect comes back when they leave.
+ *
+ * <p>Everything is server side, so Bedrock gets it through Geyser: potion effects, a boss bar, chat, item drops and
+ * XP orbs. Scholar's (double XP) is two mixins that ask {@link #xpScale}; Harvest is a block break handler.
+ */
+final class ServerRounds {
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    /** Effects are given 20 seconds at a time and topped up, so milk or death never takes them for long. */
+    private static final int EFFECT_TICKS = 400;
+    private static final int TOP_UP_BELOW = 300;
+    static final String DUNGEON_LINE = "Rounds don't reach dungeons. Yours when you leave.";
+
+    private final Services s;
+    private final Path dir;
+    final Rounds rounds;
+    private final Runnable flush;
+    private final Map<String, ServerBossEvent> bars = new HashMap<>();
+    /** Who was inside a dungeon at the last tick, for the line on the way in and out. */
+    private final Set<UUID> inside = new HashSet<>();
+
+    ServerRounds(Services services, Path dir, Rounds rounds, Runnable flush) {
+        this.s = services;
+        this.dir = dir;
+        this.rounds = rounds;
+        this.flush = flush == null ? () -> { } : flush;
+    }
+
+    // ---- config ----
+
+    /** Reads {@code rounds.json}, writing the defaults when it is missing. A broken file closes every round. */
+    static Rounds.Settings load(Path dir) {
+        Path file = dir.resolve("rounds.json");
+        Rounds.Settings d = Rounds.Settings.defaults();
+        if (!Files.exists(file)) {
+            write(file, d);
+            return d;
+        }
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            List<String> dims = new ArrayList<>();
+            if (root.has("dungeonDimensions")) {
+                for (JsonElement e : root.getAsJsonArray("dungeonDimensions")) dims.add(e.getAsString());
+            } else {
+                dims.addAll(d.dungeonDimensions());
+            }
+            Map<String, Rounds.Kind> byKey = new HashMap<>();
+            if (root.has("rounds")) {
+                for (JsonElement e : root.getAsJsonArray("rounds")) {
+                    JsonObject o = e.getAsJsonObject();
+                    String key = o.get("key").getAsString();
+                    Rounds.Kind def = d.kind(key);
+                    if (def == null) {
+                        CharterCurrencyMod.LOG.warn("rounds.json: \"{}\" is not a round, left out", key);
+                        continue;
+                    }
+                    byKey.put(key, new Rounds.Kind(key,
+                            o.has("name") ? o.get("name").getAsString() : def.name(),
+                            o.has("effect") ? o.get("effect").getAsString() : def.effect(),
+                            o.has("minutes") ? o.get("minutes").getAsInt() : def.minutes(),
+                            !o.has("enabled") || o.get("enabled").getAsBoolean()));
+                }
+            }
+            List<Rounds.Kind> kinds = new ArrayList<>();
+            // A round the file leaves out keeps its default.
+            for (String key : Rounds.KEYS) kinds.add(byKey.getOrDefault(key, d.kind(key)));
+            return new Rounds.Settings(kinds, dims);
+        } catch (Exception e) {
+            CharterCurrencyMod.LOG.error("rounds.json is broken, so every round is closed until it is fixed and "
+                    + "reloaded: {}", e.toString());
+            List<Rounds.Kind> closed = new ArrayList<>();
+            for (Rounds.Kind k : d.kinds()) {
+                closed.add(new Rounds.Kind(k.key(), k.name(), k.effect(), k.minutes(), false));
+            }
+            return new Rounds.Settings(closed, d.dungeonDimensions());
+        }
+    }
+
+    private static void write(Path file, Rounds.Settings d) {
+        JsonObject root = new JsonObject();
+        JsonArray dims = new JsonArray();
+        d.dungeonDimensions().forEach(dims::add);
+        root.add("dungeonDimensions", dims);
+        JsonArray list = new JsonArray();
+        for (Rounds.Kind k : d.kinds()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("key", k.key());
+            o.addProperty("name", k.name());
+            o.addProperty("effect", k.effect());
+            o.addProperty("minutes", k.minutes());
+            o.addProperty("enabled", k.enabled());
+            list.add(o);
+        }
+        root.add("rounds", list);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            CharterCurrencyMod.LOG.warn("Could not write {}: {}", file, e.toString());
+        }
+    }
+
+    // ---- what each round does ----
+
+    /** The potion effect a round gives, or null for one that works another way. */
+    private static Holder<MobEffect> effect(String key) {
+        return switch (key) {
+            case "miner" -> MobEffects.HASTE;
+            case "angler" -> MobEffects.LUCK;
+            case "lantern" -> MobEffects.NIGHT_VISION;
+            default -> null;
+        };
+    }
+
+    /** Haste I (owner), Luck II, Night Vision. */
+    private static int amplifier(String key) {
+        return "angler".equals(key) ? 1 : 0;
+    }
+
+    private static boolean ours(MobEffectInstance i) {
+        // Our instances are ambient with no particles; a beacon's are ambient with particles.
+        return i != null && i.isAmbient() && !i.isVisible();
+    }
+
+    static String dimension(Level level) {
+        return level.dimension().identifier().toString();
+    }
+
+    boolean inDungeon(ServerPlayer p) {
+        return rounds.dungeon(dimension(p.level()));
+    }
+
+    /** 2 while Scholar's runs and the level is not a dungeon, else 1. Read by the XP mixins. */
+    static int xpScale(Level level) {
+        Services c = Services.current;
+        if (c == null || c.rounds == null || level == null || level.isClientSide()) return 1;
+        ServerRounds r = c.rounds;
+        return r.rounds.running("scholar") && !r.rounds.dungeon(dimension(level)) ? 2 : 1;
+    }
+
+    void register() {
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
+            if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl) harvest(sp, sl, pos, state, blockEntity);
+        });
+    }
+
+    /** A fully grown crop a player breaks drops twice while Harvest runs. Pumpkins are left out: they place again. */
+    boolean harvest(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
+        if (!rounds.running("harvest") || player.isCreative() || player.isSpectator()) return false;
+        if (rounds.dungeon(dimension(level)) || !grown(state)) return false;
+        Block.dropResources(state, level, pos, be, player, player.getMainHandItem());
+        return true;
+    }
+
+    static boolean grown(BlockState state) {
+        Block b = state.getBlock();
+        if (b instanceof CropBlock crop) return crop.isMaxAge(state);
+        if (b instanceof NetherWartBlock) return state.getValue(NetherWartBlock.AGE) >= NetherWartBlock.MAX_AGE;
+        if (b instanceof CocoaBlock) return state.getValue(CocoaBlock.AGE) >= CocoaBlock.MAX_AGE;
+        return state.is(Blocks.MELON);
+    }
+
+    // ---- buying ----
+
+    /** The shop's command. Returns 1 when the round started, 0 (the shop refunds) when it did not. */
+    int buy(MinecraftServer server, String key, String buyer) {
+        Rounds.Result r = rounds.start(key, buyer);
+        ServerPlayer who = server.getPlayerList().getPlayerByName(buyer);
+        switch (r.status()) {
+            case RUNNING -> {
+                if (who != null) who.sendSystemMessage(Messages.bad(r.kind().name() + " is still on: "
+                        + Rounds.clock(r.secondsLeft()) + " left."));
+                return 0;
+            }
+            case UNKNOWN, OFF -> {
+                if (who != null) who.sendSystemMessage(Messages.bad("That round is closed right now."));
+                return 0;
+            }
+            default -> { }
+        }
+        flush.run();
+        Rounds.Kind k = r.kind();
+        if ("skies".equals(key)) clearSkies(server, k.minutes());
+        MutableComponent line = Component.literal(buyer + " bought a round: ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(k.name()).withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(" (" + k.effect() + ", " + Rounds.clock(r.secondsLeft()) + ")")
+                        .withStyle(ChatFormatting.YELLOW));
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            p.sendSystemMessage(line);
+            if (inDungeon(p)) {
+                inside.add(p.getUUID());
+                p.sendSystemMessage(Component.literal(DUNGEON_LINE).withStyle(ChatFormatting.GRAY));
+            }
+        }
+        apply(server);
+        return 1;
+    }
+
+    /** Clear weather for the round's minutes, then the next morning. */
+    static void clearSkies(MinecraftServer server, int minutes) {
+        server.setWeatherParameters(minutes * 60 * 20, 0, false, false);
+        ServerLevel overworld = server.overworld();
+        overworld.dimensionType().defaultClock().ifPresent(clock ->
+                server.clockManager().moveToTimeMarker(clock, ClockTimeMarkers.DAY));
+    }
+
+    // ---- every second ----
+
+    void tick(MinecraftServer server) {
+        if (server.getTickCount() % 20 != 0) return;
+        List<String> ended = rounds.tick(1);
+        for (String key : ended) {
+            ServerBossEvent bar = bars.remove(key);
+            if (bar != null) bar.removeAllPlayers();
+        }
+        apply(server);
+    }
+
+    /** Gives every eligible player the running rounds' effects and bars; says the line on the way in and out. */
+    void apply(MinecraftServer server) {
+        Map<String, Rounds.Running> running = rounds.running();
+        for (String key : new ArrayList<>(bars.keySet())) {
+            if (!running.containsKey(key)) bars.remove(key).removeAllPlayers();
+        }
+        Set<UUID> online = new HashSet<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            online.add(p.getUUID());
+            boolean dungeon = inDungeon(p);
+            boolean was = inside.contains(p.getUUID());
+            if (dungeon && !was) {
+                inside.add(p.getUUID());
+                if (!running.isEmpty()) {
+                    for (String key : running.keySet()) {
+                        Holder<MobEffect> e = effect(key);
+                        if (e != null && ours(p.getEffect(e))) p.removeEffect(e);
+                    }
+                    p.sendSystemMessage(Component.literal(DUNGEON_LINE).withStyle(ChatFormatting.GRAY));
+                }
+            } else if (!dungeon && was) {
+                inside.remove(p.getUUID());
+                for (var e : running.entrySet()) p.sendSystemMessage(onLine(e.getKey(), e.getValue(), "is back"));
+            }
+            for (var e : running.entrySet()) {
+                String key = e.getKey();
+                ServerBossEvent bar = bar(key, e.getValue());
+                if (dungeon) {
+                    bar.removePlayer(p);
+                    continue;
+                }
+                if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
+                Holder<MobEffect> effect = effect(key);
+                if (effect != null) {
+                    int amp = amplifier(key);
+                    MobEffectInstance now = p.getEffect(effect);
+                    if (now == null || (now.getAmplifier() <= amp && now.getDuration() < TOP_UP_BELOW)) {
+                        int ticks = (int) Math.min(EFFECT_TICKS, e.getValue().secondsLeft * 20);
+                        p.addEffect(new MobEffectInstance(effect, ticks, amp, true, false, true));
+                    }
+                }
+                if ("feast".equals(key) && p.getFoodData().getFoodLevel() < 20) {
+                    // Hunger only, no saturation: a full saturation bar heals about a heart a second in a fight.
+                    p.getFoodData().setFoodLevel(20);
+                }
+            }
+        }
+        inside.retainAll(online);
+        for (ServerBossEvent bar : bars.values()) {
+            for (ServerPlayer p : new ArrayList<>(bar.getPlayers())) if (!online.contains(p.getUUID())) bar.removePlayer(p);
+        }
+    }
+
+    private ServerBossEvent bar(String key, Rounds.Running run) {
+        Rounds.Kind k = rounds.settings().kind(key);
+        ServerBossEvent bar = bars.computeIfAbsent(key, x -> new ServerBossEvent(UUID.randomUUID(),
+                Component.empty(), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.PROGRESS));
+        String name = k == null ? key : k.name() + " (" + k.effect() + ") " + Rounds.clock(run.secondsLeft);
+        bar.setName(Component.literal(name));
+        bar.setProgress(run.secondsTotal <= 0 ? 1f
+                : Math.max(0f, Math.min(1f, run.secondsLeft / (float) run.secondsTotal)));
+        return bar;
+    }
+
+    private Component onLine(String key, Rounds.Running run, String verb) {
+        Rounds.Kind k = rounds.settings().kind(key);
+        String name = k == null ? key : k.name();
+        String effect = k == null ? "" : k.effect() + ", ";
+        return Component.literal(name).withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(" " + verb + ": " + effect + Rounds.clock(run.secondsLeft) + " left.")
+                        .withStyle(ChatFormatting.YELLOW));
+    }
+
+    /** A player who joins mid round hears what is on. */
+    void joined(ServerPlayer p) {
+        Map<String, Rounds.Running> running = rounds.running();
+        if (running.isEmpty()) return;
+        for (var e : running.entrySet()) p.sendSystemMessage(onLine(e.getKey(), e.getValue(), "is on"));
+        if (inDungeon(p)) {
+            inside.add(p.getUUID());
+            p.sendSystemMessage(Component.literal(DUNGEON_LINE).withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    void forget() {
+        for (ServerBossEvent bar : bars.values()) bar.removeAllPlayers();
+        bars.clear();
+    }
+
+    // ---- commands ----
+
+    void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("chartercurrency")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("round")
+                        .then(Commands.literal("start").then(Commands.argument("round", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(Rounds.KEYS, b))
+                                .then(Commands.argument("player", StringArgumentType.word())
+                                        .executes(c -> buy(c.getSource().getServer(),
+                                                StringArgumentType.getString(c, "round"),
+                                                StringArgumentType.getString(c, "player"))))))
+                        .then(Commands.literal("list").executes(this::list))
+                        .then(Commands.literal("stop").then(Commands.argument("round", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(Rounds.KEYS, b))
+                                .executes(this::stop)))
+                        .then(Commands.literal("reload").executes(this::reload))));
+    }
+
+    private int list(CommandContext<CommandSourceStack> ctx) {
+        Map<String, Rounds.Running> running = rounds.running();
+        if (running.isEmpty()) {
+            ctx.getSource().sendSuccess(() -> Messages.body("No rounds running."), false);
+            return 0;
+        }
+        for (var e : running.entrySet()) {
+            Rounds.Kind k = rounds.settings().kind(e.getKey());
+            String line = e.getKey() + " (" + (k == null ? "?" : k.name()) + "): " + Rounds.clock(e.getValue().secondsLeft)
+                    + " left, bought by " + e.getValue().buyer;
+            ctx.getSource().sendSuccess(() -> Messages.body(line), false);
+        }
+        return running.size();
+    }
+
+    private int stop(CommandContext<CommandSourceStack> ctx) {
+        String key = StringArgumentType.getString(ctx, "round");
+        if (!rounds.stop(key)) {
+            ctx.getSource().sendFailure(Messages.bad(key + " is not running."));
+            return 0;
+        }
+        flush.run();
+        ServerBossEvent bar = bars.remove(key);
+        if (bar != null) bar.removeAllPlayers();
+        ctx.getSource().sendSuccess(() -> Messages.good(key + " stopped. No refund."), true);
+        return 1;
+    }
+
+    private int reload(CommandContext<CommandSourceStack> ctx) {
+        rounds.configure(load(dir));
+        ctx.getSource().sendSuccess(() -> Messages.good("rounds.json reloaded."), true);
+        return 1;
+    }
+}

@@ -100,6 +100,7 @@ public final class EconomyTest {
         paymentHistory();
         kingdomOrders();
         spawnBuyer();
+        serverRounds();
         playerTextInSovereigns();
         typedAmounts();
 
@@ -2004,6 +2005,57 @@ public final class EconomyTest {
 
     /** Weekly Kingdom Orders (owner, 2026-11-12): sizing, the half rule, Valor by share, the weekly cap, Renown. */
     /** Spawn turn-ins (owner, 2026-11-13): a few full stacks a day, in all or for each item, a new day starts fresh. */
+    private static void serverRounds() {
+        int[] dirty = {0};
+        Rounds r = new Rounds(null, Rounds.Settings.defaults(), () -> dirty[0]++);
+        check("rounds: the seven owner rounds are in the defaults", Rounds.KEYS.size() == 7
+                && Rounds.KEYS.stream().allMatch(k -> r.settings().kind(k) != null));
+        check("rounds: the fun names are on at launch", "Rock and Stone!".equals(r.settings().kind("miner").name())
+                && "Haste".equals(r.settings().kind("miner").effect()));
+        check("rounds: the Feast runs 10 minutes, the others 30", r.settings().kind("feast").minutes() == 10
+                && r.settings().kind("lantern").minutes() == 30);
+        Rounds.Result first = r.start("miner", "Kri");
+        check("rounds: a purchase starts a round with all its time", first.started() && first.secondsLeft() == 1800
+                && dirty[0] == 1);
+        Rounds.Result again = r.start("miner", "Bob");
+        check("rounds: the same round cannot be bought while it runs, and the refusal says how long is left",
+                again.status() == Rounds.Status.RUNNING && again.secondsLeft() == 1800);
+        check("rounds: the refusal keeps the first buyer", "Kri".equals(r.running().get("miner").buyer));
+        check("rounds: a different round runs side by side", r.start("lantern", "Bob").started()
+                && r.running().size() == 2);
+        check("rounds: an unknown round is refused", r.start("traveller", "Bob").status() == Rounds.Status.UNKNOWN);
+        r.tick(600);
+        check("rounds: the clock counts down", r.left("miner") == 1200 && "20 min".equals(Rounds.clock(r.left("miner"))));
+        check("rounds: the clock rounds up and shows seconds at the end", "2 min".equals(Rounds.clock(61))
+                && "1 min".equals(Rounds.clock(60)) && "59 s".equals(Rounds.clock(59)));
+        List<String> ended = r.tick(1200);
+        check("rounds: both end when their time is up", ended.size() == 2 && r.running().isEmpty());
+        check("rounds: once over it can be bought again", r.start("miner", "Bob").started());
+
+        // Restart: the saved state resumes with the time it had left.
+        Rounds.State saved = new Rounds.State();
+        Rounds.Running run = new Rounds.Running();
+        run.buyer = "Kri";
+        run.secondsLeft = 400;
+        run.secondsTotal = 1800;
+        saved.running.put("scholar", run);
+        Rounds.Running broken = new Rounds.Running();
+        broken.secondsLeft = 500;
+        saved.running.put("fireworks", broken);
+        Rounds back = new Rounds(saved, Rounds.Settings.defaults(), () -> { });
+        check("rounds: a restart resumes a running round with its time left", back.left("scholar") == 400);
+        check("rounds: a saved round that is not one of the seven is dropped", !back.running().containsKey("fireworks"));
+        check("rounds: a resumed round still blocks a second purchase",
+                back.start("scholar", "Bob").status() == Rounds.Status.RUNNING);
+
+        Rounds off = new Rounds(null, new Rounds.Settings(List.of(new Rounds.Kind("miner", "Rock and Stone!", "Haste",
+                30, false)), List.of()), () -> { });
+        check("rounds: a round switched off is refused", off.start("miner", "Kri").status() == Rounds.Status.OFF);
+        check("rounds: the dungeon dimension is the Wild Dungeons void", r.dungeon("pocketdungeons:void")
+                && !r.dungeon("minecraft:overworld") && !r.dungeon(null));
+        check("rounds: staff stop ends a round", r.stop("miner") && !r.running("miner") && !r.stop("miner"));
+    }
+
     private static void spawnBuyer() {
         section("Spawn turn-ins");
         String p = "00000000-0000-0000-0000-0000000000aa";
