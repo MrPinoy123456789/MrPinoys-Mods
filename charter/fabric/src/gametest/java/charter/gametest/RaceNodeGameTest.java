@@ -162,6 +162,17 @@ public final class RaceNodeGameTest {
                     "a mercenary wears the Mercenary tag");
             charter.mc.Tags.applyTo(nobody, kit.rt);
             helper.assertTrue(nobody.getTeam() == null, "someone with no race and no kingdom has none");
+            // Owner, 2026-11-14: a race and no kingdom but not a mercenary (a Goblin waiting for a kingdom) is Neutral,
+            // in silver even though this tagColors has no entry for it.
+            var record = kit.rt.state.player(new charter.id.PlayerId(nobody.getUUID()));
+            record.race = dwarfOrg;
+            record.notMercenary = true;
+            charter.mc.Tags.applyTo(nobody, kit.rt);
+            helper.assertTrue(nobody.getTeam() != null && nobody.getTeam().getPlayerPrefix().getString().equals("[Neutral] "),
+                    "a kingdomless non mercenary wears the Neutral tag: " + (nobody.getTeam() == null ? "no team" : nobody.getTeam().getPlayerPrefix().getString()));
+            helper.assertTrue(nobody.getTeam().getPlayerPrefix().getStyle().getColor().getValue() == 0xC0C0C0, "in silver");
+            record.race = null;
+            record.notMercenary = false;
             helper.succeed();
         }
     }

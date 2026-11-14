@@ -19,7 +19,8 @@ import java.util.Optional;
 
 /**
  * A coloured [tag] in front of each player's name in chat, the tab list and over their head: their kingdom's name, or
- * Mercenary for someone with a race and no kingdom. It is a scoreboard team per tag whose prefix carries the colour, so
+ * Mercenary for a mercenary, or Neutral for someone else with a race and no kingdom (a Goblin or Shel'dorian waiting for a
+ * kingdom, a former member while mercenaries are closed). It is a scoreboard team per tag whose prefix carries the colour, so
  * it follows the player on its own. Colours come from the {@code tagColors} knob (kingdom name lower case to a hex
  * colour, and {@code mercenary}); a kingdom with no entry gets no tag. Only teams this class made are touched, so a
  * player on someone else's team keeps it.
@@ -44,6 +45,10 @@ public final class Tags {
     public static final int EVERY_TICKS = 40;
     static final String PREFIX = "ct_";
     static final String MERCENARY = "mercenary";
+    /** The tag of someone with a race and no kingdom who is not a mercenary (owner, 2026-11-14). */
+    static final String NEUTRAL = "neutral";
+    /** Neutral's colour when {@code tagColors} names none: silver, which Bedrock shows as its light grey. */
+    static final String NEUTRAL_COLOUR = "#C0C0C0";
     /** The colour of the rank after the kingdom tag: a neutral light grey, which Bedrock has as its own colour code. */
     static final ChatFormatting RANK_COLOUR = ChatFormatting.GRAY;
     /** The colour of the season title: gold, which Bedrock has as its own colour code. */
@@ -72,7 +77,7 @@ public final class Tags {
         Scoreboard board = player.level().getServer().getScoreboard();
         PlayerId id = new PlayerId(player.getUUID());
         String key = keyOf(rt, id);
-        String colour = key == null ? null : rt.knobs.tagColors.get(key);
+        String colour = colourOf(rt, key);
         PlayerTeam current = board.getPlayersTeam(player.getScoreboardName());
         if (colour == null) {
             if (current != null && current.getName().startsWith(PREFIX)) board.removePlayerFromTeam(player.getScoreboardName(), current);
@@ -80,7 +85,7 @@ public final class Tags {
         }
         // Someone else's team: leave the player there, and make no team of ours for the sweep to drop again.
         if (current != null && !current.getName().startsWith(PREFIX)) return;
-        Optional<Ranks.Rank> rank = MERCENARY.equals(key) ? Optional.empty() : shownRank(rt, id);
+        Optional<Ranks.Rank> rank = unattached(key) ? Optional.empty() : shownRank(rt, id);
         boolean champion = champion(rt, key, id);
         String teamName = teamName(key, rank.map(r -> teamRank(rt, id, r)).orElse(null), champion);
         PlayerTeam team = board.getPlayerTeam(teamName);
@@ -93,16 +98,29 @@ public final class Tags {
 
     /** Whether this player's tag carries the season title (never a mercenary's). */
     static boolean champion(CharterRuntime rt, String key, PlayerId player) {
-        return key != null && !MERCENARY.equals(key) && charter.season.Seasons.champion(rt.state, player);
+        return key != null && !unattached(key) && charter.season.Seasons.champion(rt.state, player);
     }
 
-    /** The tag key: the kingdom's name in lower case, mercenary, or null for no tag. */
+    /** The tag key: the kingdom's name in lower case, mercenary, neutral, or null for no tag. */
     static String keyOf(CharterRuntime rt, PlayerId player) {
         var membership = rt.state.membership(player);
         if (membership.isPresent()) {
             return rt.state.org(rt.state.root(membership.get().org())).map(o -> charter.mc.map.MapView.colourKey(o.name())).orElse(null);
         }
-        return rt.state.raceOf(player).isPresent() ? MERCENARY : null;
+        if (rt.state.raceOf(player).isEmpty()) return null;
+        return charter.guild.Guild.mercenary(rt.state, player) ? MERCENARY : NEUTRAL;
+    }
+
+    /** Mercenary or Neutral: a tag with no kingdom behind it, so no rank and no season title. */
+    static boolean unattached(String key) {
+        return MERCENARY.equals(key) || NEUTRAL.equals(key);
+    }
+
+    /** The tag's colour from {@code tagColors}; Neutral has its own when the file names none, so it shows without a config edit. */
+    static String colourOf(CharterRuntime rt, String key) {
+        if (key == null) return null;
+        String colour = rt.knobs.tagColors.get(key);
+        return colour == null && NEUTRAL.equals(key) ? NEUTRAL_COLOUR : colour;
     }
 
     /**
@@ -156,7 +174,7 @@ public final class Tags {
     }
 
     private static MutableComponent kingdomPart(CharterRuntime rt, String key, String colour) {
-        String label = MERCENARY.equals(key) ? Text.get("tag.mercenary")
+        String label = MERCENARY.equals(key) ? Text.get("tag.mercenary") : NEUTRAL.equals(key) ? Text.get("tag.neutral")
                 : rt.knobs.tagLabels.containsKey(key) ? rt.knobs.tagLabels.get(key)
                 : rt.state.orgNamed(key).map(charter.org.Organization::name).orElse(key);
         TextColor parsed = parse(colour);
@@ -166,9 +184,9 @@ public final class Tags {
     /** The plain text a player's name shows with, "[Faeloria] Queen Heather": what tests and the docs mean by the tag. */
     public static String tagText(CharterRuntime rt, PlayerId player, String name) {
         String key = keyOf(rt, player);
-        String colour = key == null ? null : rt.knobs.tagColors.get(key);
+        String colour = colourOf(rt, key);
         if (colour == null) return name;
-        Optional<Ranks.Rank> rank = MERCENARY.equals(key) ? Optional.empty() : shownRank(rt, player);
+        Optional<Ranks.Rank> rank = unattached(key) ? Optional.empty() : shownRank(rt, player);
         return prefix(rt, key, colour, rank.map(Ranks.Rank::name).orElse(null), champion(rt, key, player)).getString() + name;
     }
 
@@ -183,8 +201,8 @@ public final class Tags {
         if (rt.knobs.rankInChat) return null;
         PlayerId id = new PlayerId(sender.getUUID());
         String key = keyOf(rt, id);
-        String colour = key == null ? null : rt.knobs.tagColors.get(key);
-        if (colour == null || MERCENARY.equals(key) || shownRank(rt, id).isEmpty()) return null;
+        String colour = colourOf(rt, key);
+        if (colour == null || unattached(key) || shownRank(rt, id).isEmpty()) return null;
         Component display = sender.getDisplayName();
         MutableComponent name = Component.empty().withStyle(display.getStyle());
         name.append(kingdomPart(rt, key, colour));

@@ -45,7 +45,7 @@ public final class Guild {
 
     // ---- questions ----
 
-    /** A mercenary is a player with a race and no kingdom (the same test as the [Mercenary] tag). */
+    /** A mercenary: a race, no kingdom, and not marked a non mercenary (the [Mercenary] tag; the rest show [Neutral]). */
     public static boolean mercenary(CharterState state, PlayerId player) {
         return state.membership(player).isEmpty() && state.raceOf(player).isPresent()
                 && !state.knownPlayer(player).map(r -> r.notMercenary).orElse(false);

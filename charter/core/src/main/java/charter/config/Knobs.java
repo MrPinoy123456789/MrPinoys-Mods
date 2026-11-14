@@ -304,8 +304,8 @@ public final class Knobs {
     /** Whether players are told on the action bar when they cross into a kingdom, an outpost, held land or the wild. */
     public boolean entryMessages = true;
     /**
-     * The colour of the [tag] before a player's name, by the kingdom's name in lower case, and "mercenary" for players
-     * with a race and no kingdom. A kingdom with no entry gets no tag. Hex colours.
+     * The colour of the [tag] before a player's name, by the kingdom's name in lower case, "mercenary" for mercenaries,
+     * and "neutral" for others with a race and no kingdom (silver when missing). A kingdom with no entry gets no tag. Hex colours.
      */
     public java.util.Map<String, String> tagColors = new java.util.LinkedHashMap<>(java.util.Map.of(
             "everdelle", "#FF69B4", "azurius", "#89CFF0", "faeloria", "#A020F0",
