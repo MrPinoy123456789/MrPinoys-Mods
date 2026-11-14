@@ -117,6 +117,15 @@ public final class ServerRoundsGameTest {
                             && !r.harvest(farmer, level, crop, Blocks.PUMPKIN.defaultBlockState(), null)
                             && !r.harvest(p, level, crop, grown, null),
                     "A young crop, a pumpkin or a creative player's break was doubled");
+            ItemStack silk = new ItemStack(Items.IRON_HOE);
+            silk.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+            farmer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, silk);
+            helper.assertTrue(!r.harvest(farmer, level, crop, Blocks.MELON.defaultBlockState(), null),
+                    "A Silk Touch melon was doubled (place and break again would dupe it)");
+            farmer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            helper.assertTrue(r.harvest(farmer, level, crop, Blocks.MELON.defaultBlockState(), null),
+                    "A grown melon broken by hand did not drop again");
             helper.assertTrue(ServerRounds.grown(Blocks.NETHER_WART.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.NetherWartBlock.AGE, 3))
                     && ServerRounds.grown(Blocks.MELON.defaultBlockState()), "Nether wart or melon is not a crop");
@@ -130,6 +139,11 @@ public final class ServerRoundsGameTest {
             helper.assertTrue(r.buy(server, "scholar", name) == 1, "Scholar's Round did not start");
             helper.assertTrue(mobOne > 0 && zombie.getExperienceReward(level, farmer) == mobOne * 2,
                     "Mob XP did not double: " + mobOne + " then " + zombie.getExperienceReward(level, farmer));
+            farmer.experienceLevel = 3;
+            int deathXp = farmer.getExperienceReward(level, zombie);
+            r.rounds.stop("scholar");
+            helper.assertTrue(deathXp == farmer.getExperienceReward(level, zombie), "A player's death XP was doubled");
+            r.rounds.start("scholar", name);
             Blocks.SCULK.defaultBlockState().spawnAfterBreak(level, ore, new ItemStack(Items.IRON_HOE), true);
             int blockTwo = xpAround(level, ore);
             helper.assertTrue(blockOne > 0 && blockTwo == blockOne * 2,
@@ -138,8 +152,26 @@ public final class ServerRoundsGameTest {
             helper.assertTrue(ServerRounds.xpScale(level) == 1, "Scholar's doubled XP inside a dungeon");
             r.rounds.configure(before);
 
+            // Through the real shop: the name expands, a second buy is refused and refunded in full.
+            stopAll(r);
+            chartercurrency.core.Currency valor = Services.current.currencies.byId("valor").orElseThrow();
+            Services.current.economy.deposit(p.getUUID(), valor, 300);
+            long had = Services.current.economy.getBalance(p.getUUID(), valor);
+            chartercurrency.core.ShopEntry listing = chartercurrency.core.ShopEntry.command("gametest_round_lantern",
+                    java.util.Map.of(valor, 50L), "Server Rounds", true, new chartercurrency.core.ShopEntry.Details(
+                            "chartercurrency round start lantern %player%", "Night Vision for everyone, 30 min.",
+                            null, null, 0, 0));
+            helper.assertTrue(ShopPurchase.attempt(Services.current.economy, Services.current.log, p, listing, true).ok()
+                    && r.rounds.running("lantern")
+                    && Services.current.economy.getBalance(p.getUUID(), valor) == had - 50,
+                    "Buying Lumos through the shop did not start it and charge 50");
+            helper.assertTrue(ShopPurchase.attempt(Services.current.economy, Services.current.log, p, listing, true)
+                            .status() == chartercurrency.core.Shop.PurchaseStatus.COMMAND_FAILED
+                            && Services.current.economy.getBalance(p.getUUID(), valor) == had - 50,
+                    "A second Lumos through the shop was not refunded in full");
+
             // Staff stop, and the round can be bought again.
-            helper.assertTrue(r.rounds.stop("miner") && r.buy(server, "miner", name) == 1,
+            helper.assertTrue(r.rounds.stop("lantern") && r.buy(server, "lantern", name) == 1,
                     "A stopped round could not be bought again");
             zombie.discard();
         } finally {

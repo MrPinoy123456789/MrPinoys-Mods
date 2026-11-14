@@ -199,11 +199,23 @@ final class ServerRounds {
         });
     }
 
-    /** A fully grown crop a player breaks drops twice while Harvest runs. Pumpkins are left out: they place again. */
+    /**
+     * A fully grown crop a player breaks drops twice while Harvest runs. A break whose drop places a grown crop again (a
+     * melon with Silk Touch) is not doubled, since it could be placed and broken over and over; pumpkins are left out
+     * the same way.
+     */
     boolean harvest(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
         if (!rounds.running("harvest") || player.isCreative() || player.isSpectator()) return false;
         if (rounds.dungeon(dimension(level)) || !grown(state)) return false;
-        Block.dropResources(state, level, pos, be, player, player.getMainHandItem());
+        List<net.minecraft.world.item.ItemStack> drops = Block.getDrops(state, level, pos, be, player,
+                player.getMainHandItem());
+        // A drop that places a grown crop again (a Silk Touch melon) could be broken twice over; seeds place a young one.
+        for (net.minecraft.world.item.ItemStack d : drops) {
+            if (d.getItem() instanceof net.minecraft.world.item.BlockItem bi && grown(bi.getBlock().defaultBlockState())) {
+                return false;
+            }
+        }
+        for (net.minecraft.world.item.ItemStack d : drops) Block.popResource(level, pos, d);
         return true;
     }
 
