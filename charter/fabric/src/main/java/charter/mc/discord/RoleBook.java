@@ -112,10 +112,38 @@ public final class RoleBook {
         return e == null ? null : e.role();
     }
 
+    /** The roles Gord keeps in step: those of the kinds it syncs. A role of any other kind is never given or taken. */
     public synchronized Set<String> roleIds() {
         Set<String> out = new LinkedHashSet<>();
-        for (Entry e : entries.values()) out.add(e.role());
+        for (var e : entries.entrySet()) if (groups.contains(groupOf(e.getKey()))) out.add(e.getValue().role());
         return out;
+    }
+
+    // ---- which kinds of role are synced ----
+
+    /** Every kind of role, as {@code roleGroups} names them. */
+    public static final List<String> GROUPS = List.of("kingdoms", "races", "ranks", "commoners", "mercenary", "prisoner", "executed");
+
+    private Set<String> groups = new LinkedHashSet<>(GROUPS);
+
+    /** Sync only these kinds (any case); the rest are left to staff. */
+    public synchronized void limitTo(java.util.Collection<String> kinds) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String k : kinds) if (k != null) out.add(k.strip().toLowerCase(java.util.Locale.ROOT));
+        groups = out;
+    }
+
+    public synchronized boolean syncs(String kind) {
+        return groups.contains(kind);
+    }
+
+    /** The kind a book key belongs to: kingdom, race, rank (ranks and seat titles) or one special role. */
+    static String groupOf(String key) {
+        if (key.startsWith("kingdom:")) return "kingdoms";
+        if (key.startsWith("race:")) return "races";
+        if (key.startsWith("rank:") || key.startsWith("title:")) return "ranks";
+        if (key.startsWith("special:")) return key.substring("special:".length());
+        return "";
     }
 
     /** The roles that stand for kingdoms. */
@@ -156,6 +184,7 @@ public final class RoleBook {
         add(out, role(specialKey("commoners")));
         if (w.prisoner()) add(out, role(specialKey("prisoner")));
         if (w.executed()) add(out, role(specialKey("executed")));
+        out.retainAll(roleIds());
         return out;
     }
 
@@ -290,6 +319,10 @@ public final class RoleBook {
         for (String key : entries.keySet()) {
             if ((key.startsWith("kingdom:") || key.startsWith("rank:") || key.startsWith("title:")) && !live.contains(key)) gone.add(key);
         }
+        // A kind that is not synced is never made or renamed (owner, 2026-11-14: only kingdoms and races).
+        create.removeIf(c -> !groups.contains(groupOf(c.key())));
+        rename.removeIf(r -> !groups.contains(groupOf(r.key())));
+        gone.removeIf(key -> !groups.contains(groupOf(key)));
         return new Plan(create, rename, gone);
     }
 

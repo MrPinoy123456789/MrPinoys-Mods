@@ -83,6 +83,12 @@ public final class DiscordConfig {
      */
     public String roleSync = "off";
     /**
+     * Which kinds of role {@code roleSync} keeps in step: any of {@code kingdoms}, {@code races}, {@code ranks} (ranks and
+     * Lords' titles), {@code commoners}, {@code mercenary}, {@code prisoner}, {@code executed}. A kind left out is never
+     * made, renamed, given or taken by Gord; staff manage it by hand. All of them by default.
+     */
+    public List<String> roleGroups = new ArrayList<>(RoleBook.GROUPS);
+    /**
      * The Charter book and Admin Book on Discord: {@code /me}, {@code /inbox}, {@code /members} for linked players and
      * {@code /staff} for staff. Off by default.
      */
@@ -109,6 +115,12 @@ public final class DiscordConfig {
 
     public List<String> problems() {
         List<String> out = new ArrayList<>();
+        if (roleGroups == null) out.add("roleGroups must be a list, such as [\"kingdoms\", \"races\"]");
+        else for (String g : roleGroups) {
+            if (g == null || !RoleBook.GROUPS.contains(g.strip().toLowerCase(java.util.Locale.ROOT))) {
+                out.add("roleGroups has " + g + "; it may hold " + String.join(", ", RoleBook.GROUPS));
+            }
+        }
         if (linkCodeMinutes < 1 || linkCodeMinutes > 24 * 60) out.add("linkCodeMinutes must be 1 to 1440, was " + linkCodeMinutes);
         if (applicantCooldownMinutes < 0 || applicantCooldownMinutes > 24 * 60) out.add("applicantCooldownMinutes must be 0 to 1440, was " + applicantCooldownMinutes);
         if (quietMinutes < 0 || quietMinutes > 24 * 60) out.add("quietMinutes must be 0 to 1440, was " + quietMinutes);

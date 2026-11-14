@@ -151,6 +151,8 @@ public final class DiscordBridge {
             if (map != null) {
                 RoleBook book = new RoleBook();
                 book.load(linksDir, CharterMod.LOG::warn);
+                book.limitTo(config.roleGroups);
+                CharterMod.LOG.info("Discord role sync keeps " + String.join(", ", config.roleGroups) + " in step.");
                 roles = new RoleSync(rest, config.guildId, config.roleMode().equals("dry"), map, book, linksDir, CharterMod.LOG::info, CharterMod.LOG::warn);
                 links.onUnlinked((player, discord) -> {
                     RoleSync r = roles;

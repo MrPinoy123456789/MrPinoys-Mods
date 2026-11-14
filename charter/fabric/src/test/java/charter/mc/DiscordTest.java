@@ -323,6 +323,29 @@ final class DiscordTest {
                 && back.plan(renamedRank, names).rename().size() == book.plan(renamedRank, names).rename().size());
         check("ids: new roles stop well short of Discord's 250", charter.mc.discord.RoleBook.ROLE_CAP <= 200);
 
+        // Owner, 2026-11-14: only kingdoms and races. Ranks, titles and the special roles are never touched.
+        charter.mc.discord.RoleBook only = new charter.mc.discord.RoleBook();
+        only.adopt(map, List.of(azurius.apply("Azurius")), List.of(new charter.mc.discord.RoleBook.Race(az, "Azurius")), guild);
+        only.limitTo(List.of("Kingdoms", "races"));
+        check("groups: a member only gets the kingdom and race roles", only.wanted(captain).equals(java.util.Set.of("10", "11"))
+                && only.wanted(commoner).equals(java.util.Set.of("10", "11")) && only.wanted(queen).equals(java.util.Set.of("10", "11")));
+        check("groups: rank, title and special roles are not Gord's", only.roleIds().equals(java.util.Set.of("10", "11")));
+        var onlyPlan = only.plan(renamedRank, names);
+        check("groups: a new or renamed rank makes or renames no role", onlyPlan.create().isEmpty() && onlyPlan.rename().isEmpty());
+        check("groups: a renamed kingdom still renames its role, and only that",
+                only.plan(List.of(azurius.apply("Azuria")), names).rename().stream().allMatch(x -> x.role().equals("10"))
+                        && only.plan(List.of(azurius.apply("Azuria")), names).rename().size() == 1);
+        var handGiven = charter.mc.discord.RoleMap.plan(java.util.Set.of("10", "11", "13", "14", "15", "16"), only.wanted(commoner), only.roleIds());
+        check("groups: hand-given ranks, titles and Commoners are left on", handGiven.empty());
+        var leftKingdom = charter.mc.discord.RoleMap.plan(java.util.Set.of("10", "11", "14"),
+                only.wanted(new charter.mc.discord.RoleBook.Who(null, az, null, null, false, false, false, false)), only.roleIds());
+        check("groups: leaving the kingdom takes only the kingdom role", leftKingdom.remove().equals(java.util.Set.of("10")) && leftKingdom.add().isEmpty());
+        DiscordConfig bad = new DiscordConfig();
+        bad.roleGroups = List.of("kingdoms", "titles");
+        check("groups: an unknown kind is reported", bad.problems().stream().anyMatch(p -> p.contains("titles")));
+        check("groups: by default every kind syncs, as before", new DiscordConfig().roleGroups.containsAll(charter.mc.discord.RoleBook.GROUPS)
+                && new DiscordConfig().problems().isEmpty());
+
         // Faeloria, live 2026-11-12: its ladder holds ordinary ranks named King and Queen, so those roles are adopted
         // as ranks; a Lord titled Queen must still hold Queen of Faeloria.
         OrgId fa = new OrgId(UUID.nameUUIDFromBytes("faeloria".getBytes(StandardCharsets.UTF_8)));
