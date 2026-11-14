@@ -48,6 +48,8 @@ public final class KeepGate {
 
     public static void check(ServerPlayer player, CharterRuntime rt) {
         if (player.isSpectator()) return;
+        // A downed or carried player stays where the capture holds them; a closed keep does not push them about.
+        if (charter.mc.combat.Capture.busy(player)) return;
         String dimension = Protection.dimension(player.level());
         var ref = rt.claims.at(dimension, player.chunkPosition().x(), player.chunkPosition().z());
         boolean inKeep = ref != null && (ref.kind() == ClaimKind.KEEP_CORE || ref.kind() == ClaimKind.KEEP_RING);

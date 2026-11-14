@@ -482,6 +482,35 @@ public final class CaptureGameTest {
     }
 
     /**
+     * Live bug, 2026-11-13: a staff down in the wild lifted a Fairy about 700 blocks in 30 seconds. The down holds the
+     * spot for the whole timer, a removed seat changes nothing, and getting up is on the spot. (On an admin kingdom's
+     * land, which is spawn, a staff down is refused: that was the earlier kill that stayed a kill.)
+     */
+    @GameTest(maxTicks = 100)
+    public void aStaffDownHoldsItsSpotInTheWild(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, false); Staff s = new Staff(r)) {
+            var scale = r.merc.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
+            try {
+                scale.setBaseValue(0.7);
+                net.minecraft.world.phys.Vec3 at = r.merc.position();
+                r.hitToKill();
+                helper.assertTrue(Capture.downed(r.merc), "A staff killing blow in the wild did not down: " + Capture.whyNot(r.lord, r.merc));
+                for (int i = 0; i < 200; i++) Capture.tickOnce(r.kit.server);
+                helper.assertTrue(r.merc.position().distanceTo(at) < 1.5, "The downed player moved: " + r.merc.position() + " from " + at);
+                if (r.merc.getVehicle() != null) r.merc.getVehicle().discard();
+                for (int i = 0; i < 60; i++) Capture.tickOnce(r.kit.server);
+                helper.assertTrue(r.merc.position().distanceTo(at) < 1.5, "With the seat removed the downed player moved: " + r.merc.position());
+                for (int i = 0; i < 2000 && Capture.downed(r.merc); i++) Capture.tickOnce(r.kit.server);
+                helper.assertTrue(!Capture.downed(r.merc) && r.merc.isAlive(), "The staff down did not end with the player up");
+                helper.assertTrue(r.merc.position().distanceTo(at) < 1.0, "Up away from the down spot: " + r.merc.position() + " from " + at);
+            } finally {
+                scale.setBaseValue(1.0);
+            }
+            helper.succeed();
+        }
+    }
+
+    /**
      * Owner, 2026-11-13: an officer takes a member of their own kingdom with a lead, not a sneaking hit (too easy by
      * accident with friendly fire on). A sneaking hit is only a hit; a lead by a plain member takes nobody.
      */

@@ -121,7 +121,14 @@ public final class Capture {
         long from;
         long until;
         ArmorStand seat;
+        /** Where they went down: they are seated and held here, and stand up here (live bug, 2026-11-13). */
+        Vec3 at;
+        /** The tick the seat was last made, so a seat something keeps removing is not made again every tick. */
+        long seatMade;
     }
+
+    /** Set while Charter adds a seat, so the crash clean up below does not take it for a stray. */
+    private static boolean placingSeat;
 
     private static final class Carry {
         UUID captor;
@@ -177,7 +184,10 @@ public final class Capture {
         ServerTickEvents.END_SERVER_TICK.register(Capture::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> left(handler.player));
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            // A seat saved by a crash holds nobody we know of.
+            // A seat saved by a crash holds nobody we know of. The seat being placed now is ours: it loads while it is
+            // added, before the down is recorded, and discarding it then made a new one every tick, each a little
+            // higher (the downed player rose about 700 blocks in 30 seconds, live 2026-11-13).
+            if (placingSeat) return;
             if (entity.entityTags().contains(SEAT_TAG) && DOWNED.values().stream().noneMatch(d -> d.seat == entity)) entity.discard();
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
@@ -437,7 +447,9 @@ public final class Capture {
         victim.clearFire();
         victim.stopRiding();
         down.staff = side.equals(staffSide(attacker));
-        down.seat = seat(victim);
+        down.at = victim.position();
+        down.seatMade = ticks;
+        down.seat = seat(victim, down.at);
         DOWNED.put(victim.getUUID(), down);
         title(victim, Text.get("capture.down_title"), Text.get("capture.down_seconds", "seconds", secondsLeft(down.until)));
         if (down.staff) {
@@ -451,19 +463,37 @@ public final class Capture {
         Cues.actionBar(attacker, Text.get("capture.prompt"), ChatFormatting.GOLD);
     }
 
-    private static ArmorStand seat(ServerPlayer victim) {
+    /** Seats the downed player on an invisible stand at the down spot: always that spot, never where they are now. */
+    private static ArmorStand seat(ServerPlayer victim, Vec3 at) {
         if (!(victim.level() instanceof ServerLevel level)) return null;
         ArmorStand seat = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.TRIGGERED);
         if (seat == null) return null;
-        seat.setPos(victim.getX(), victim.getY() - 0.4, victim.getZ());
+        seat.setPos(at.x, at.y - 0.4, at.z);
         seat.setInvisible(true);
         seat.setNoGravity(true);
         seat.setPermanentlyInvulnerable(true);
         seat.setSilent(true);
         seat.addTag(SEAT_TAG);
-        level.addFreshEntity(seat);
+        placingSeat = true;
+        try {
+            level.addFreshEntity(seat);
+        } finally {
+            placingSeat = false;
+        }
+        if (seat.isRemoved()) return null;
         victim.startRiding(seat, true, false);
         return seat;
+    }
+
+    /** Holds a downed player on the down spot when there is no seat to sit on. */
+    private static void holdAt(ServerPlayer victim, Vec3 at) {
+        if (at == null || !(victim.level() instanceof ServerLevel level)) return;
+        victim.resetFallDistance();
+        if (victim.position().distanceToSqr(at) > 0.25) {
+            if (victim.isPassenger()) victim.stopRiding();
+            victim.teleportTo(level, at.x, at.y, at.z, Set.of(), victim.getYRot(), victim.getXRot(), true);
+            victim.setDeltaMovement(Vec3.ZERO);
+        }
     }
 
     private static void unseat(ServerPlayer victim, Down down) {
@@ -602,6 +632,8 @@ public final class Capture {
     static void getUp(ServerPlayer victim, Down down) {
         DOWNED.remove(victim.getUUID());
         unseat(victim, down);
+        // Up where they went down, not wherever they drifted.
+        holdAt(victim, down.at);
         victim.setHealth(Math.max(victim.getHealth(), Math.min(CAPTURED_HEALTH, victim.getMaxHealth())));
         title(victim, Text.get("capture.up_title"), Text.get("capture.up"));
     }
@@ -702,8 +734,25 @@ public final class Capture {
                 else finish(victim, server.getPlayerList().getPlayer(down.downer));
                 continue;
             }
-            if (down.seat == null || down.seat.isRemoved()) down.seat = seat(victim);
-            else if (victim.getVehicle() != down.seat) victim.startRiding(down.seat, true, false);
+            victim.resetFallDistance();
+            if (down.seat == null || down.seat.isRemoved()) {
+                // Something removed the seat: held on the spot, and a new seat at the same spot at most once a second.
+                holdAt(victim, down.at);
+                if (ticks - down.seatMade >= 20) {
+                    down.seatMade = ticks;
+                    down.seat = seat(victim, down.at);
+                }
+            } else {
+                // The seat has no gravity, so anything that nudges it would carry the rider off: keep it on the spot.
+                if (down.at != null && down.seat.position().distanceToSqr(down.at.add(0, -0.4, 0)) > 0.01) {
+                    down.seat.setPos(down.at.x, down.at.y - 0.4, down.at.z);
+                    down.seat.setDeltaMovement(Vec3.ZERO);
+                }
+                if (victim.getVehicle() != down.seat) {
+                    holdAt(victim, down.at);
+                    victim.startRiding(down.seat, true, false);
+                }
+            }
             if (ticks % 20 == 0) {
                 title(victim, Text.get("capture.down_title"), Text.get("capture.down_seconds", "seconds", secondsLeft(down.until)));
                 ServerPlayer downer = server.getPlayerList().getPlayer(down.downer);
@@ -874,6 +923,11 @@ public final class Capture {
     }
 
     /** Ends the grace after a down, so a test's next hit counts. */
+    /** One pass of the capture tick, for gametests that follow a down over its whole timer in one game tick. */
+    public static void tickOnce(MinecraftServer server) {
+        tick(server);
+    }
+
     public static void skipGrace(ServerPlayer victim) {
         Down down = DOWNED.get(victim.getUUID());
         if (down != null) down.from = ticks - GRACE_TICKS;
