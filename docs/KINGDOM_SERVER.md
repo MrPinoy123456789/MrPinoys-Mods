@@ -853,8 +853,8 @@ office with no seats, so no election ever opens. `Joining.closed` refuses asking
 never sees it as a kingdom. It has no outposts, so it is never a war target or on the map. It stays on Become a mercenary,
 `/charter merc` and the operator menu, tagged "(race only)". The flag is saved as `raceOnly` and old saves read false.
 
-The usual race rules hold: only a player with no race can choose it, and a Goblin who joins a kingdom that is not mixed
-takes that kingdom's race and cannot come back without an operator. A Mixed Race kingdom lets them stay Goblin. Everyone
+Only a player with no race can choose it. A Goblin can join any kingdom as a full member and stays Goblin, mixed or
+not (owner, 2026-11-14; until then a kingdom that is not mixed turned them into its race). Everyone
 who holds the race is a mercenary, so the Mercenary Guild's board takes them with no change.
 
 To turn them on: deploy Charter and Foundry with `--content --worn --bedrock`, restart, then run the command once, with the

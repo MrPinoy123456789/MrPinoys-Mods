@@ -18,7 +18,7 @@ import java.util.Optional;
  * race's weapons, but belong to no kingdom, hold no land and answer to no one. Kingdoms the operators have marked as
  * admin kingdoms cannot be chosen. Someone who already has a race (a former member) can be a mercenary of that race, but
  * cannot choose another;  the race changes only when they join a kingdom that
- * is not mixed (they take on its race), or when an operator sets it.
+ * is not mixed (they take on its race; a race with no kingdom is kept), or when an operator sets it.
  */
 public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Action {
 

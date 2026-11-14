@@ -206,7 +206,7 @@ public final class NewcomerPages {
             body.add(BookDialogs.text(Text.get("book.merc.status", "race", rt.state.raceLabel(current.get()))));
         } else {
             body.add(BookDialogs.text(Text.get("book.guest.intro")));
-            body.add(BookDialogs.text(Text.get("book.merc.rules")));
+            body.add(BookDialogs.text(Text.get("book.guest.rules")));
         }
         List<BookButton> buttons = new ArrayList<>();
         if (current.isEmpty()) {

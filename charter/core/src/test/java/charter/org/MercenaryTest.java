@@ -20,7 +20,7 @@ import static charter.Fixture.player;
 
 /**
  * Race: a mercenary takes one; joining a kingdom that is not mixed makes you of its race; a mixed kingdom lets you keep
- * yours; leaving does not change a race; admin kingdoms cannot be chosen.
+ * yours, and a race with no kingdom is kept in any kingdom; leaving does not change a race; admin kingdoms cannot be chosen.
  */
 public final class MercenaryTest {
 
@@ -44,7 +44,7 @@ public final class MercenaryTest {
         aFormerMemberCanBeAMercenaryOfTheirRace();
         aRaceHasANameOfItsOwn();
         aRaceWithNoKingdomIsForMercenariesOnly();
-        joiningAKingdomEndsARaceWithNoKingdom();
+        aRaceWithNoKingdomIsKeptInAnyKingdom();
     }
 
     private static OrgId kingdom(Fixture f, String name, int x) {
@@ -83,16 +83,26 @@ public final class MercenaryTest {
         check("13: and nobody ended up a member", f.state.members(goblin).isEmpty());
     }
 
-    static void joiningAKingdomEndsARaceWithNoKingdom() {
+    /** Owner, 2026-11-14: a Goblin or Shel'dorian can be a full member of a kingdom and keep their race. */
+    static void aRaceWithNoKingdomIsKeptInAnyKingdom() {
         Fixture f = new Fixture();
         OrgId goblin = goblins(f);
         OrgId azrak = kingdom(f, "Azrak", 0);
+        OrgId aurelia = kingdom(f, "Aurelia", 10);
         f.seen(RIA);
         check("14: Ria goes Goblin", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).done());
         enter(f, RIA, azrak);
-        eq("14: a kingdom that is not mixed makes her a Dwarf", azrak, f.state.raceOf(RIA).orElseThrow());
+        check("14: she is a full member of a kingdom that is not mixed", f.state.isMember(RIA, azrak));
+        eq("14: and still a Goblin", goblin, f.state.raceOf(RIA).orElseThrow());
         check("14: she leaves", f.as(RIA, new Leave(RIA)).done());
-        eq("14: and cannot go back", "race_chosen", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).reasonKey());
+        eq("14: still a Goblin", goblin, f.state.raceOf(RIA).orElseThrow());
+        enter(f, RIA, aurelia);
+        eq("14: another kingdom keeps her Goblin too", goblin, f.state.raceOf(RIA).orElseThrow());
+        // A kingdom's own race still changes on joining a kingdom that is not mixed.
+        f.seen(LEO);
+        check("14: Leo goes Azrak", f.as(LEO, new ChooseMercenaryRace(LEO, azrak)).done());
+        enter(f, LEO, aurelia);
+        eq("14: a kingdom's race still becomes the new kingdom's", aurelia, f.state.raceOf(LEO).orElseThrow());
     }
 
     static void aMercenaryTakesARace() {
