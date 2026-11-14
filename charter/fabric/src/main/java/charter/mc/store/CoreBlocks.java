@@ -187,6 +187,7 @@ public final class CoreBlocks {
                 o.addProperty("frozenAt", p.frozenAt);
             }
             if (p.executionOwed) o.addProperty("executionOwed", true);
+            if (p.executionTakesItems) o.addProperty("executionTakesItems", true);
             if (p.firstSeen > 0) o.addProperty("firstSeen", p.firstSeen);
             if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
             if (p.notMercenary) o.addProperty("notMercenary", true);
@@ -224,6 +225,7 @@ public final class CoreBlocks {
             p.frozenBy = o.has("frozenBy") ? str(o, "frozenBy") : "";
             p.frozenAt = num(o, "frozenAt");
             p.executionOwed = bool(o, "executionOwed");
+            p.executionTakesItems = bool(o, "executionTakesItems");
             p.firstSeen = num(o, "firstSeen");
             p.mercSince = num(o, "mercSince");
             p.notMercenary = bool(o, "notMercenary");

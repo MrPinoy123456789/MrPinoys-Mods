@@ -152,6 +152,15 @@ public final class Justice {
         return null;
     }
 
+    /**
+     * Owner, 2026-11-14: a prisoner executed by another kingdom (a captured enemy, a fugitive, anyone outside it) loses
+     * what they carry to the captors. A member executed by their own kingdom keeps it. XP is kept either way.
+     */
+    public static boolean executionTakesItems(CharterState state, OrgId faction, PlayerId prisoner) {
+        OrgId root = state.root(faction);
+        return state.membership(prisoner).map(m -> !root.equals(state.root(m.org()))).orElse(true);
+    }
+
     /** The kingdom that has named this player a fugitive and still wants them, or null. */
     public static OrgId fugitiveOf(CharterState state, PlayerId player, long now) {
         var record = state.knownPlayer(player).orElse(null);

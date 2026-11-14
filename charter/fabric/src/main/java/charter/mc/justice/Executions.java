@@ -14,6 +14,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 
@@ -25,8 +29,9 @@ import java.util.UUID;
 
 /**
  * Execution is a wait and a banishment, not a death ban (DESIGN.md §15.5, D18).
- * The mod kills the player once; they keep their inventory and experience across
- * the respawn; then for the rest of the respawn delay they stand frozen and blind
+ * The mod kills the player once and they keep their experience across the respawn.
+ * A prisoner of another kingdom drops everything they carry where they die, in the
+ * captors' cell, for the captors (owner, 2026-11-14); anyone else keeps it all. Then for the rest of the respawn delay they stand frozen and blind
  * in adventure mode with a boss bar counting down. Spectator mode is not used,
  * because it scouts. Banishment, the other half, is {@link Banishments}.
  *
@@ -49,20 +54,33 @@ public final class Executions {
      * back (review 2026-11-08, H2).
      */
     public static final String HELD_TAG = "charter.execution_wait";
-    /** Players the mod killed whose inventory must come back with them. */
+    /** Players the mod killed whose inventory (all of it, or what was left after the drop) must come back with them. */
     private static final Set<UUID> KEEP = new HashSet<>();
 
     private Executions() {
     }
 
-    /** Kills an online player in the mod's name, dropping nothing; they come back with everything. */
-    public static void carryOut(PlayerId prisoner) {
+    /** An execution owed while they were frozen or away runs now, with the rule it was given. */
+    public static void carryOutOwed(charter.org.PlayerRecord record) {
+        boolean takes = record.executionTakesItems;
+        record.executionOwed = false;
+        record.executionTakesItems = false;
+        carryOut(record.id, takes);
+    }
+
+    /**
+     * Kills an online player in the mod's name. With {@code takesItems} everything they carry drops where they die, for
+     * the captors; otherwise they come back with everything. XP always comes back.
+     */
+    public static void carryOut(PlayerId prisoner, boolean takesItems) {
         MinecraftServer server = CharterServer.server();
         ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(prisoner.value());
         if (player == null || !player.isAlive()) return; // offline: the wait starts when they join
         if (charter.mc.moderation.Freeze.frozen(player)) {
             // Owed, not dropped: it runs when staff unfreeze them.
-            charter.mc.CharterServer.runtime().state.player(prisoner).executionOwed = true;
+            var record = charter.mc.CharterServer.runtime().state.player(prisoner);
+            record.executionOwed = true;
+            record.executionTakesItems = takesItems;
             charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are frozen by staff", player.getPlainTextName());
             return;
         }
@@ -81,12 +99,45 @@ public final class Executions {
         } finally {
             rules.set(GameRules.KEEP_INVENTORY, before, server);
         }
+        // The game kept the inventory, so no XP dropped. What the captors take drops now, after the death: by then other
+        // mods have set aside what must never leave the player (Foundry's keep_on_death race weapons), and that comes back.
+        if (takesItems && !player.isAlive()) {
+            dropForCaptors(player, level);
+            player.sendSystemMessage(Component.literal(Text.get("execution.taken")).withStyle(ChatFormatting.RED));
+        }
+    }
+
+    /**
+     * Everything they carry (main, armour, offhand) drops where they stand. Bound items (a lifted Nexus or lectern, a live
+     * Crown Mace) stay with them, and Curse of Vanishing destroys its item, as on any death.
+     */
+    private static void dropForCaptors(ServerPlayer player, ServerLevel level) {
+        var inv = player.getInventory();
+        var at = player.position();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty() || charter.mc.book.BoundItems.isBound(stack)) continue;
+            inv.setItem(i, ItemStack.EMPTY);
+            if (EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) continue;
+            ItemEntity drop = new ItemEntity(level, at.x, at.y + 0.5, at.z, stack);
+            drop.setDefaultPickUpDelay();
+            level.addFreshEntity(drop);
+        }
     }
 
     /** The respawn copy: an executed player gets the inventory and experience of the one who died. */
     public static void copyFrom(ServerPlayer old, ServerPlayer fresh) {
         if (!KEEP.remove(old.getUUID())) return;
-        fresh.getInventory().replaceWith(old.getInventory());
+        // Slot by slot into what the new player already has, so stacks another mod handed back first are not overwritten.
+        var from = old.getInventory();
+        var to = fresh.getInventory();
+        for (int i = 0; i < from.getContainerSize(); i++) {
+            ItemStack stack = from.getItem(i);
+            if (stack.isEmpty()) continue;
+            if (to.getItem(i).isEmpty()) to.setItem(i, stack.copy());
+            else if (!to.add(stack.copy())) fresh.spawnAtLocation(fresh.level(), stack.copy());
+        }
+        to.setSelectedSlot(from.getSelectedSlot());
         fresh.experienceLevel = old.experienceLevel;
         fresh.experienceProgress = old.experienceProgress;
         fresh.totalExperience = old.totalExperience;

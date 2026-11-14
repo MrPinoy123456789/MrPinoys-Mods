@@ -543,27 +543,39 @@ public final class JusticeGameTest {
 
     // ---- execution and banishment ----
 
+    /**
+     * Owner, 2026-11-14: a prisoner of another kingdom who is executed drops everything they carry where they die, for
+     * the captors, and keeps their XP. Then the wait and the banishment, as before.
+     */
     @GameTest(maxTicks = 200)
-    public void anExecutionKeepsTheInventoryWaitsOutTheRespawnAndBanishes(GameTestHelper helper) {
+    public void anExecutedEnemyDropsTheirItemsKeepsXpWaitsAndIsBanished(GameTestHelper helper) {
         try (Rig r = new Rig(helper)) {
             r.prisoner.getInventory().add(new ItemStack(Items.DIAMOND, 3));
-            r.prisoner.getInventory().add(new ItemStack(Items.STICK, 5));
+            r.prisoner.getInventory().add(new ItemStack(Items.ARROW, 5));
+            r.prisoner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            r.prisoner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
             r.prisoner.experienceLevel = 5;
             r.arrest(r.prisoner, 5, 6);
+            r.check(Justice.executionTakesItems(r.rt.state, r.org, r.prisonerId), "An outsider's execution should take their items");
             JusticeCommands.sentencePage(r.lord, r.rt, r.prisonerId);
             r.click(r.lord, Text.get("justice.link_execute_wait", "time", Chat.duration(Durations.minutes(5))));
 
             r.check(r.latest(r.prisonerId).term(Term.RespawnDelay.class) != null, "The execution was not imposed");
-            if (r.prisoner.isAlive()) Executions.carryOut(r.prisonerId); // surfaces an exception the history listener would swallow
+            if (r.prisoner.isAlive()) Executions.carryOut(r.prisonerId, true); // surfaces an exception the history listener would swallow
             r.check(!r.prisoner.isAlive(), "The executed player is still alive");
-            AABB around = new AABB(r.prisoner.blockPosition()).inflate(8);
-            r.check(r.kit.level.getEntitiesOfClass(ItemEntity.class, around).isEmpty(), "The executed player dropped their items");
+            AABB around = new AABB(r.prisoner.blockPosition()).inflate(2);
+            List<ItemEntity> drops = r.kit.level.getEntitiesOfClass(ItemEntity.class, around);
+            r.check(drops.stream().anyMatch(d -> d.getItem().is(Items.DIAMOND) && d.getItem().getCount() == 3), "The diamonds are not on the ground at the spot: " + drops);
+            r.check(drops.stream().anyMatch(d -> d.getItem().is(Items.ARROW)), "The arrows are not on the ground at the spot");
+            r.check(drops.stream().anyMatch(d -> d.getItem().is(Items.IRON_HELMET)), "The worn helmet is not on the ground at the spot");
+            r.check(drops.stream().anyMatch(d -> d.getItem().is(Items.SHIELD)), "The offhand shield is not on the ground at the spot");
+            r.check(r.kit.level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, around.inflate(6)).isEmpty(), "The execution dropped XP orbs");
 
             ServerPlayer fresh = r.server.getPlayerList().respawn(r.prisoner, false, Entity.RemovalReason.KILLED);
             GameType modeBefore = fresh.gameMode();
-            r.check(r.diamonds(fresh) == 3, "The executed player lost their diamonds: " + r.diamonds(fresh));
-            r.check(fresh.getInventory().contains(s -> s.is(Items.STICK) && s.getCount() == 5), "The executed player lost their sticks");
+            r.check(fresh.getInventory().isEmpty(), "The executed enemy came back with items");
             r.check(fresh.experienceLevel == 5, "The executed player lost their experience: " + fresh.experienceLevel);
+            for (ItemEntity d : drops) d.discard();
 
             long left = Justice.respawnDelayLeft(r.rt.state, r.rt.knobs, r.prisonerId, r.rt.clock.now());
             r.check(left > Durations.minutes(4) && left <= Durations.minutes(5), "The respawn wait should be about 5 minutes, it is " + left);
@@ -586,6 +598,33 @@ public final class JusticeGameTest {
             r.check(fresh.gameMode() == modeBefore, "The mode was not given back: " + fresh.gameMode());
             r.check(!fresh.hasEffect(MobEffects.SLOWNESS), "The slowness stayed after the wait");
             r.check(!Justice.banished(r.rt.state, r.rt.knobs, r.prisonerId, r.org, r.rt.clock.now()), "A pardoned player was still banished");
+            Executions.forget(fresh.getUUID());
+            helper.succeed();
+        }
+    }
+
+    /** Owner, 2026-11-14: a member executed by their own kingdom keeps everything, and their XP. */
+    @GameTest(maxTicks = 200)
+    public void aMemberExecutedByTheirOwnKingdomKeepsTheirItems(GameTestHelper helper) {
+        try (Rig r = new Rig(helper)) {
+            r.check(r.rt.engine.run(new Actor.Player(r.lordId), new InviteMember(r.org, r.prisonerId)).done(), "Invite refused");
+            r.check(r.rt.engine.run(new Actor.Player(r.prisonerId), new AcceptInvite(r.prisonerId, r.org)).done(), "Accept refused");
+            r.check(!Justice.executionTakesItems(r.rt.state, r.org, r.prisonerId), "An own member's execution should not take their items");
+            r.prisoner.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+            r.prisoner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            r.prisoner.experienceLevel = 5;
+            r.arrest(r.prisoner, 5, 6);
+            JusticeCommands.sentencePage(r.lord, r.rt, r.prisonerId);
+            r.click(r.lord, Text.get("justice.link_execute_wait", "time", Chat.duration(Durations.minutes(5))));
+            r.check(r.latest(r.prisonerId).term(Term.RespawnDelay.class) != null, "The execution was not imposed");
+            r.check(!r.prisoner.isAlive(), "The executed member is still alive");
+            AABB around = new AABB(r.prisoner.blockPosition()).inflate(8);
+            r.check(r.kit.level.getEntitiesOfClass(ItemEntity.class, around).isEmpty(), "The executed member dropped their items");
+
+            ServerPlayer fresh = r.server.getPlayerList().respawn(r.prisoner, false, Entity.RemovalReason.KILLED);
+            r.check(r.diamonds(fresh) == 3, "The executed member lost their diamonds: " + r.diamonds(fresh));
+            r.check(fresh.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.IRON_HELMET), "The executed member lost their helmet");
+            r.check(fresh.experienceLevel == 5, "The executed member lost their experience: " + fresh.experienceLevel);
             Executions.forget(fresh.getUUID());
             helper.succeed();
         }

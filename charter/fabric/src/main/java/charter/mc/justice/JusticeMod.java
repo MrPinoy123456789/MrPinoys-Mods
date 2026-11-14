@@ -153,8 +153,10 @@ public final class JusticeMod {
                 ServerPlayer prisoner = server.getPlayerList().getPlayer(e.subject().player().value());
                 if (prisoner != null) Jail.enforce(prisoner);
             }
-            case ContractEvents.Executed e -> Executions.carryOut(e.prisoner());
-            case ContractEvents.AdminExecuted e -> Executions.carryOut(e.player());
+            case ContractEvents.Executed e -> Executions.carryOut(e.prisoner(),
+                    charter.contract.Justice.executionTakesItems(CharterServer.runtime().state, e.faction(), e.prisoner()));
+            // An operator's execution has no captors to take anything: the player keeps it all, as before.
+            case ContractEvents.AdminExecuted e -> Executions.carryOut(e.player(), false);
             // A keep that is gone takes its cells with it, as repair would on the next load;
             // its prisoners are already freed by the sim (Justice.freeOrphans).
             case charter.land.LandEvents.CoreLost e -> {

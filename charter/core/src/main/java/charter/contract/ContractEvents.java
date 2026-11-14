@@ -67,7 +67,6 @@ public final class ContractEvents {
     public record Bailed(long at, ContractId contract, PlayerId prisoner, OrgId payer, OrgId to, long marks) implements HistoryEvent {
     }
 
-    /** An execution: a respawn delay, then banishment. The prisoner keeps their inventory. */
     /** An operator executed a player: no sentence, a wait, and the crime they gave, which may be blank. */
     public record AdminExecuted(long at, PlayerId player, long waitMillis, String crime) implements HistoryEvent {
     }
@@ -80,6 +79,7 @@ public final class ContractEvents {
     public record AdminPardoned(long at, PlayerId player) implements HistoryEvent {
     }
 
+    /** An execution: a respawn delay, then banishment. A prisoner of another kingdom drops what they carry. */
     public record Executed(long at, ContractId contract, OrgId faction, PlayerId prisoner, long respawnDelayMillis,
                            long banishmentMillis) implements HistoryEvent {
     }

@@ -206,7 +206,8 @@ public final class JusticePages {
         List<BookButton> buttons = new ArrayList<>();
         String line;
         if (banish.ok() && !waits.isEmpty()) {
-            line = Text.get("book.justice.execute_info", "banish", Chat.duration(banish.term().durationMillis()));
+            boolean takes = charter.contract.Justice.executionTakesItems(rt.state, me, prisoner);
+            line = Text.get(takes ? "book.justice.execute_info_takes" : "book.justice.execute_info", "banish", Chat.duration(banish.term().durationMillis()));
             for (long w : waits) {
                 buttons.add(go(judge, Text.get("book.justice.execute_wait", "time", span(w)), p -> run(p,
                         new Execute(me, prisoner, w, EXECUTION_BANISH), Text.get("justice.done_execute", "player", name), l -> home(p, l)))

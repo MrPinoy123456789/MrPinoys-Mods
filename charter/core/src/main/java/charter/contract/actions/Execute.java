@@ -17,8 +17,9 @@ import java.util.Optional;
 
 /**
  * An execution is banishment, not a death ban (DESIGN.md §15.5): a short respawn
- * delay, then banishment from the faction's land. The prisoner keeps their
- * inventory (D18). The fabric side kills the player and runs the wait; core
+ * delay, then banishment from the faction's land. A prisoner of another kingdom
+ * drops what they carry for the captors; the faction's own member keeps it
+ * ({@link Justice#executionTakesItems}). The fabric side kills the player and runs the wait; core
  * records the contract and answers {@link Justice#respawnDelayLeft}.
  */
 public record Execute(OrgId faction, PlayerId prisoner, long respawnDelayMillis, long banishmentMillis) implements Action {

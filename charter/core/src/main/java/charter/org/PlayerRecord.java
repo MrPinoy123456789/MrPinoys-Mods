@@ -41,6 +41,8 @@ public final class PlayerRecord {
     public long frozenAt;
     /** An execution came due while frozen; it runs when staff unfreeze them. */
     public boolean executionOwed;
+    /** The owed execution takes what they carry (they were not of the executing kingdom). */
+    public boolean executionTakesItems;
     /** Wall time the rules first saw this player; 0 until the first look after this field was added. */
     public long firstSeen;
     /** Wall time they last became a mercenary (a race and no kingdom); 0 while a member, or before anyone looked. */

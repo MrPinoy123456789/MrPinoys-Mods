@@ -278,10 +278,7 @@ public final class Freeze {
         if (!frozen(player)) {
             // Unfrozen while away with an execution owed: it runs now.
             PlayerRecord owed = CharterServer.running() ? CharterServer.runtime().state.knownPlayer(new PlayerId(player.getUUID())).orElse(null) : null;
-            if (owed != null && owed.executionOwed) {
-                owed.executionOwed = false;
-                charter.mc.justice.Executions.carryOut(owed.id);
-            }
+            if (owed != null && owed.executionOwed) charter.mc.justice.Executions.carryOutOwed(owed);
             return;
         }
         hold(player);
@@ -365,10 +362,7 @@ public final class Freeze {
             online.sendSystemMessage(Component.literal(Text.get("freeze.released")).withStyle(ChatFormatting.GREEN));
         }
         // An execution that came due while frozen runs now (or at their next login, if they are away).
-        if (record.executionOwed && online != null) {
-            record.executionOwed = false;
-            charter.mc.justice.Executions.carryOut(who.id());
-        }
+        if (record.executionOwed && online != null) charter.mc.justice.Executions.carryOutOwed(record);
         CharterMod.LOG.info("Charter: {} unfroze {} ({})", by, who.name(), who.id().value());
         return null;
     }

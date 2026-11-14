@@ -329,11 +329,13 @@ public final class JusticeCommands {
         if (banish.ok()) {
             MutableComponent row = Chat.line(Text.get("justice.row_execute_pick", "banish", Chat.duration(banish.term().durationMillis())) + " ");
             int offered = 0;
+            String hover = charter.contract.Justice.executionTakesItems(rt.state, me, prisoner)
+                    ? "justice.link_execute_hover_takes" : "justice.link_execute_hover";
             for (long w : EXECUTION_WAITS) {
                 BasisCaps.Checked wait = BasisCaps.check(Basis.CUSTODY, new Term.RespawnDelay(w), rt.knobs);
                 if (!wait.ok() || wait.cut()) continue;
                 offered++;
-                row.append(Chat.act(judge, Text.get("justice.link_execute_wait", "time", Chat.duration(w)), Text.get("justice.link_execute_hover", "player", name),
+                row.append(Chat.act(judge, Text.get("justice.link_execute_wait", "time", Chat.duration(w)), Text.get(hover, "player", name),
                         p -> run(p, new Execute(me, prisoner, w, EXECUTION_BANISH),
                                 Text.get("justice.done_execute", "player", name)))).append(Component.literal(" "));
             }
