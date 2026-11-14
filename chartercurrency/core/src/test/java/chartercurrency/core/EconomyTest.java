@@ -2228,8 +2228,8 @@ public final class EconomyTest {
         fae.orders.add(iron5);
         oldWeek.boards.put("org:fae", fae);
         Orders conv = new Orders(oldWeek, on, pool, () -> { });
-        check("the switch keeps a done player's old figure: 48 wheat was 12, its turn-in counts 8 and 4 is banked",
-                conv.pointsThisWeek("org:fae") == 12 && oldWeek.rule == 2);
+        check("the switch keeps the old figure: 48 wheat was 12 (8 turn-in, 4 banked), 5 of 8 iron keeps its 5",
+                conv.pointsThisWeek("org:fae") == 17 && oldWeek.rule == 2);
         check("an order saved with no points keeps none in the file (a rollback finds it as it was)",
                 w48.points == -1 && Orders.pointsOf(w48) == 8);
         check("a partial old hand-in is not counted twice: 5 iron banks nothing, finishing it counts the 10 once",
@@ -2291,6 +2291,44 @@ public final class EconomyTest {
         check("the same blocks placed again earn nothing", !pl.placeCredit("org:p", a, "minecraft:stone_bricks")
                 && !pl.placeCredit("org:p", a, "minecraft:stone_bricks"));
         check("a third block earns", pl.placeCredit("org:p", a, "minecraft:stone_bricks"));
+        Orders floor = new Orders(null, on, pool, () -> { });
+        floor.placeCredit("org:f", a, "minecraft:stone_bricks");
+        for (int i = 0; i < 100; i++) floor.breakDebit("org:f", a, "minecraft:stone_bricks");
+        floor.placeCredit("org:f", a, "minecraft:stone_bricks");
+        check("clearing old blocks never locks a builder out: the count stops at 0",
+                floor.placeCredit("org:f", a, "minecraft:stone_bricks"));
+
+        // Review 3: the figure a player is shown is what the reset pays, on a board from an old-format file, and a
+        // player part way through at the switch keeps their fraction until they finish, counted once.
+        Orders.State shown = new Orders.State();
+        shown.week = 80;
+        Orders.Board sb = new Orders.Board();
+        sb.kingdom = "org:show";
+        sb.week = 80;
+        Orders.Order carrots8 = new Orders.Order();
+        carrots8.key = "wheat";
+        carrots8.slot = "crop";
+        carrots8.kind = Orders.ITEM;
+        carrots8.target = "minecraft:wheat";
+        carrots8.perMember = 16;
+        carrots8.share = 20;
+        carrots8.have = 24;
+        carrots8.by.put(a, 16L);
+        carrots8.by.put(b, 8L);
+        sb.orders.add(carrots8);
+        shown.boards.put("org:show", sb);
+        List<Orders.PoolEntry> fourPool = List.of(new Orders.PoolEntry("wheat", "crop", Orders.ITEM, "minecraft:wheat",
+                null, 16, 10, 0, "Wheat", 1, 4));
+        Orders sh = new Orders(shown, on, fourPool, () -> { });
+        long seen = Orders.points(sh.peek("org:show").orElseThrow());
+        check("the shown figure uses the pool's points: a done turn-in 4 and a half one's old 2", seen == 6);
+        check("the copy players read has the same points as the board paid", Orders.pointsOf(
+                sh.peek("org:show").orElseThrow().orders.get(0)) == 4);
+        sh.give("org:show", 0, b, 8);
+        check("finishing the half turn-in counts it once: 4 and 4, the old 2 inside it",
+                sh.pointsThisWeek("org:show") == 8 && Orders.points(sh.peek("org:show").orElseThrow()) == 8);
+        sh.roll(87);
+        check("and the reset pays exactly what was shown", sh.renownDue().getOrDefault("org:show", 0L) == seen + 2);
 
         // Review A6: two orders on the same item both stay reachable.
         Orders.State twin = new Orders.State();

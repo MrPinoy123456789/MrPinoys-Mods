@@ -148,6 +148,12 @@ public final class Orders {
          * turn-ins still count, and if the key comes back its progress comes back (review 2, item 5).
          */
         public List<Order> retired = new ArrayList<>();
+        /**
+         * From the week of the switch: the old rule's points of a player part way through an order, by
+         * {@code order key|player}. Counted while they are part way; once their turn-in is done, only what it was above
+         * the turn-in, so the kingdom's figure never drops and nothing counts twice (review 3, item 3).
+         */
+        public Map<String, Long> partials = new LinkedHashMap<>();
 
         public Board() {}
     }
@@ -232,7 +238,11 @@ public final class Orders {
         this.onChange = onChange == null ? () -> { } : onChange;
         if (state.redrawn == null) state.redrawn = new LinkedHashMap<>();
         if (state.placed == null) state.placed = new LinkedHashMap<>();
-        for (Board b : state.boards.values()) if (b != null && b.retired == null) b.retired = new ArrayList<>();
+        for (Board b : state.boards.values()) {
+            if (b == null) continue;
+            if (b.retired == null) b.retired = new ArrayList<>();
+            if (b.partials == null) b.partials = new LinkedHashMap<>();
+        }
         backfillPoints();
         convertOldWeek(oldRulePoints());
     }
@@ -254,8 +264,14 @@ public final class Orders {
                     if (o.perMember <= 0) continue;
                     long old = o.points >= 0 ? o.points : ("crop".equals(o.slot) || "food".equals(o.slot) ? 4 : 8);
                     long turnIn = pointsOf(o);
-                    for (long brought : o.by.values()) {
-                        sum += Math.max(0, Math.multiplyExact(brought, old) / o.perMember - turnIn);
+                    for (Map.Entry<String, Long> p : o.by.entrySet()) {
+                        long was = Math.multiplyExact(p.getValue(), old) / o.perMember;
+                        if (p.getValue() >= o.perMember) {
+                            sum += Math.max(0, was - turnIn);
+                        } else if (was > 0) {
+                            if (b.partials == null) b.partials = new LinkedHashMap<>();
+                            b.partials.put(o.key + "|" + p.getKey(), was);
+                        }
                     }
                 }
                 out.put(e.getKey(), sum);
@@ -379,6 +395,18 @@ public final class Orders {
         long sum = b.legacyOff ? 0 : Math.max(0, b.legacyPoints);
         for (Order o : b.orders) sum += points(o);
         if (b.retired != null) for (Order o : b.retired) sum += points(o);
+        if (!b.legacyOff && b.partials != null) {
+            for (Map.Entry<String, Long> e : b.partials.entrySet()) {
+                int bar = e.getKey().indexOf('|');
+                String key = e.getKey().substring(0, bar);
+                String player = e.getKey().substring(bar + 1);
+                Order o = null;
+                for (Order x : b.orders) if (key.equals(x.key)) o = x;
+                if (o == null && b.retired != null) for (Order x : b.retired) if (key.equals(x.key)) o = x;
+                boolean done = o != null && turnInDone(o, player);
+                sum += done ? Math.max(0, e.getValue() - pointsOf(o)) : e.getValue();
+            }
+        }
         return sum;
     }
 
@@ -735,6 +763,7 @@ public final class Orders {
     private static void carry(Board old, Board drawn) {
         drawn.legacyPoints = old.legacyPoints;
         drawn.legacyOff = old.legacyOff;
+        if (old.partials != null) drawn.partials.putAll(old.partials);
         List<Order> all = new ArrayList<>(old.orders);
         if (old.retired != null) all.addAll(old.retired);
         for (Order o : all) {
@@ -783,7 +812,8 @@ public final class Orders {
         synchronized (lock) {
             Placed pl = state.placed.get(key);
             if (pl == null) return;
-            pl.net--;
+            // Never below 0: clearing old blocks or other people's must not lock a builder out (review 3, item 2).
+            pl.net = Math.max(0, pl.net - 1);
         }
         onChange.run();
     }
@@ -809,6 +839,7 @@ public final class Orders {
         c.legacyPoints = b.legacyPoints;
         c.legacyOff = b.legacyOff;
         c.retired = b.retired == null ? new ArrayList<>() : new ArrayList<>(b.retired);
+        c.partials = b.partials == null ? new LinkedHashMap<>() : new LinkedHashMap<>(b.partials);
         for (Order o : b.orders) {
             Order x = new Order();
             x.key = o.key;
@@ -822,6 +853,8 @@ public final class Orders {
             x.shares = o.shares;
             x.share = o.share;
             x.points = o.points;
+            // What players are shown must use the same points as what is paid (review 3, item 1).
+            x.resolvedPoints = o.resolvedPoints;
             x.need = o.need;
             x.have = o.have;
             x.by = new LinkedHashMap<>(o.by);
