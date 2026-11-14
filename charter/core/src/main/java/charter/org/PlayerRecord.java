@@ -39,6 +39,8 @@ public final class PlayerRecord {
     public String frozenBy = "";
     /** Wall time of the freeze; 0 when not frozen. */
     public long frozenAt;
+    /** An execution came due while frozen; it runs when staff unfreeze them. */
+    public boolean executionOwed;
     /** Wall time the rules first saw this player; 0 until the first look after this field was added. */
     public long firstSeen;
     /** Wall time they last became a mercenary (a race and no kingdom); 0 while a member, or before anyone looked. */

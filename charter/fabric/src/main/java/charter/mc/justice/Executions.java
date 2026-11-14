@@ -61,7 +61,9 @@ public final class Executions {
         ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(prisoner.value());
         if (player == null || !player.isAlive()) return; // offline: the wait starts when they join
         if (charter.mc.moderation.Freeze.frozen(player)) {
-            charter.mc.CharterMod.LOG.info("Charter: an execution of {} did not run: they are frozen by staff", player.getPlainTextName());
+            // Owed, not dropped: it runs when staff unfreeze them.
+            charter.mc.CharterServer.runtime().state.player(prisoner).executionOwed = true;
+            charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are frozen by staff", player.getPlainTextName());
             return;
         }
         ServerLevel level = player.level();

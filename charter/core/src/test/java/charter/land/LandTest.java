@@ -278,19 +278,24 @@ public final class LandTest {
         check("contested: with the allowance back they come back, within it",
                 g.keepSideClaims(w.ashfall) == 12 && g.keepSideClaims(w.ashfall) <= g.keepSideAllowance(w.ashfall));
 
-        // A camp's claims never pass to the keep past the allowance.
+        // Land the keep can reach is keep land even beside a camp, so a camp never frees keep slots; past the
+        // allowance a Lord is told the keep side is full, not about a member cap.
         World c = world();
         c.f.knobs.keepClaims = false;
         c.f.knobs.freeKeepClaims = 1;
-        c.f.knobs.claimsPerActiveMember = 10;
+        c.f.knobs.claimsPerActiveMember = 0;
         LandGraph cg = new LandGraph(c.f.state, c.f.knobs);
         check("camp: the keep is placed", keep(c, 0, 0).done());
         legacyCamp(c, c.ashfall, 4, 0);
-        check("camp: two chunks between the keep and the camp", claim(c, 3, 0).done() && claim(c, 2, 0).done());
+        check("camp: the free claim beside the keep", claim(c, 2, 0).done());
+        eq("camp: a chunk nearer the camp but in the keep's reach is the keep's, and it is full", "keep_side_full", claim(c, 3, 0).reasonKey());
+        eq("camp: the camp holds nothing of the keep's", 1, cg.keepSideClaims(c.ashfall));
+        legacyCamp(c, c.ashfall, 40, 40);
+        eq("camp: land only an outpost reaches, with no member allowance", "camp_side_full", claim(c, 41, 40).reasonKey());
         Core camp = c.f.state.coresOf(c.ashfall).stream().filter(k -> !k.isKeep()).findFirst().orElseThrow();
         c.f.state.removeCore(camp.id);
         cg.reconcile(c.ashfall, c.f.clock.now());
-        check("camp: with the camp gone the keep takes only its allowance", cg.keepSideClaims(c.ashfall) <= cg.keepSideAllowance(c.ashfall));
+        check("camp: with a camp gone the keep takes only its allowance", cg.keepSideClaims(c.ashfall) <= cg.keepSideAllowance(c.ashfall));
 
         // NPC and race only kingdoms get no free claim; with keep claims on nobody does.
         var org = w.f.state.org(w.ashfall).orElseThrow();

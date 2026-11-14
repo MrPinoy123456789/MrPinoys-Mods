@@ -403,7 +403,10 @@ public final class LandGraph {
         }
         boolean toKeep = state.core(to).map(Core::isKeep).orElse(false);
         // The keep side has its own allowance; only the rest counts against the member cap.
-        if (!(held && toKeep) && countedClaims(faction) + 1 > landCap(faction, wallNow)) return Optional.of(LandReasons.MEMBER_CAP);
+        if (!(held && toKeep) && countedClaims(faction) + 1 > landCap(faction, wallNow)) {
+            // Held to the keep side, the member cap is only the outposts' land: say so, not "active members".
+            return Optional.of(held ? LandReasons.CAMP_SIDE_FULL : LandReasons.MEMBER_CAP);
+        }
         return Optional.empty();
     }
 
@@ -628,6 +631,7 @@ public final class LandGraph {
         Map<ChunkKey, Integer> nearest = new HashMap<>();
         Set<ChunkKey> reachable = new HashSet<>();
         Set<ChunkKey> keepReachable = new HashSet<>();
+        boolean keepFirst = heldToAllowance(faction(owner));
         for (ChunkKey chunk : loose) {
             List<Core> within = new ArrayList<>();
             for (Core core : cores) {
@@ -638,6 +642,9 @@ public final class LandGraph {
                 }
             }
             within.sort(Comparator.<Core>comparingInt(c -> distances.get(c.id).get(chunk)).thenComparingLong(c -> c.order));
+            // Keep claims off: land the keep can reach is keep land, whatever camp is nearer, so a camp can never take
+            // keep side claims off the keep and free its allowance for more (review 2026-11-13).
+            if (keepFirst && within.stream().anyMatch(Core::isKeep)) within.removeIf(c -> !c.isKeep());
             candidates.put(chunk, within);
             if (!within.isEmpty()) {
                 reachable.add(chunk);

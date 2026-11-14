@@ -16,6 +16,12 @@ public abstract class SpawnEnderpearlMixin {
     private void charter$noPearlIntoSpawn(HitResult hit, CallbackInfo ci) {
         ThrownEnderpearl self = (ThrownEnderpearl) (Object) this;
         if (self.level().isClientSide()) return;
+        // A frozen player's pearl moves nobody, thrown before the freeze or fired by a stasis chamber.
+        if (charter.mc.moderation.Freeze.refusesPearl(self.getOwner())) {
+            self.discard();
+            ci.cancel();
+            return;
+        }
         if (SpawnRules.refusesPearl(self, self.getOwner(), hit.getLocation())) {
             self.discard();
             ci.cancel();

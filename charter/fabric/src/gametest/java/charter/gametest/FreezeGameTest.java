@@ -60,6 +60,12 @@ public final class FreezeGameTest {
                 Freeze.tend(kit.server);
                 helper.assertTrue(held.position().distanceTo(at) < 0.5, "The frozen player was not put back: " + held.position() + " vs " + at);
 
+                // The server's own movement correction (a modified client walking off) does not move the spot.
+                held.connection.teleport(at.x + 9, at.y, at.z, held.getYRot(), held.getXRot());
+                Freeze.tend(kit.server);
+                helper.assertTrue(held.position().distanceTo(at) < 0.5, "A movement correction moved the held spot: " + held.position());
+                helper.assertTrue(Freeze.refusesPearl(held), "A frozen player's pearl would move them");
+
                 // A staff /tp moves the spot: held where staff put them.
                 BlockPos to = held.blockPosition().offset(3, 0, 0);
                 as(op, "tp " + held.getUUID() + " " + (to.getX() + 0.5) + " " + held.getY() + " " + (to.getZ() + 0.5));
@@ -120,6 +126,30 @@ public final class FreezeGameTest {
                 helper.assertTrue(air.fallDistance == 0, "Fall distance built up while frozen");
                 as(op, "unfreeze " + air.getUUID());
                 helper.assertTrue(air.isAlive() && air.fallDistance == 0, "A player let go after an air freeze still carries a fall");
+
+                // Over lava: held where they are, not set on the lava. Over a deep drop: held there; let go with slow falling.
+                ServerPlayer glider = kit.outsider();
+                Vec3 base = glider.position();
+                BlockPos lava = BlockPos.containing(base).above(2);
+                try {
+                    kit.level.setBlockAndUpdate(lava, net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState());
+                    glider.teleportTo(base.x, base.y + 6, base.z);
+                    glider.setOnGround(false);
+                    as(op, "freeze " + glider.getUUID());
+                    helper.assertTrue(Math.abs(glider.getY() - (base.y + 6)) < 0.5, "A player frozen over lava was moved: " + glider.getY());
+                    as(op, "unfreeze " + glider.getUUID());
+                    kit.level.setBlockAndUpdate(lava, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    glider.removeEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING);
+                    glider.teleportTo(base.x, base.y + 25, base.z);
+                    glider.setOnGround(false);
+                    as(op, "freeze " + glider.getUUID());
+                    helper.assertTrue(Math.abs(glider.getY() - (base.y + 25)) < 0.5, "A player frozen over a deep drop was moved: " + glider.getY());
+                    as(op, "unfreeze " + glider.getUUID());
+                    helper.assertTrue(glider.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING), "Let go in the air without slow falling");
+                } finally {
+                    kit.level.setBlockAndUpdate(lava, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    rt.state.knownPlayer(new PlayerId(glider.getUUID())).ifPresent(r -> r.frozenBy = "");
+                }
 
                 // The Discord path runs the same command under /charter admin.
                 as(op, "charter admin freeze " + held.getUUID());

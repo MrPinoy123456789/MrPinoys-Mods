@@ -22,6 +22,7 @@ public final class LandReasons {
     public static final Reason NOT_ADJACENT = new Reason("not_adjacent", "A claim must share an edge with land your faction already holds.");
     public static final Reason OUT_OF_RANGE = new Reason("out_of_range", "That chunk is too far from any of your keeps or camps.");
     public static final Reason CORE_FULL = new Reason("core_full", "The keeps and camps in reach of that chunk cannot support any more land.");
+    public static final Reason CAMP_SIDE_FULL = new Reason("camp_side_full", "Your outpost can't hold more land. Claim beside your keep instead.");
     public static final Reason MEMBER_CAP = new Reason("member_cap", "Your faction holds as much land as its active members allow.");
     public static final Reason NO_FUNDS = new Reason("no_funds", "The treasury cannot pay for that.");
     public static final Reason NOT_YOUR_CLAIM = new Reason("not_your_claim", "That chunk is not yours.");

@@ -76,7 +76,7 @@ public final class Freeze {
     /** Commands a frozen player may still run: talking. */
     private static final Set<String> ALLOWED = Set.of("msg", "tell", "w", "r", "reply", "me", "teammsg", "tm");
     /** And a frozen staff member: what it takes to undo a freeze. */
-    private static final Set<String> STAFF_ALLOWED = Set.of("freeze", "unfreeze", "frozen", "charter");
+    private static final Set<String> STAFF_ALLOWED = Set.of("freeze", "unfreeze", "frozen");
     private static final double SLACK = 0.25;
 
     /** Where a frozen online player is held: the level and the spot. */
@@ -163,7 +163,10 @@ public final class Freeze {
 
     /** A frozen staff member may still undo a freeze, theirs or anyone's. */
     public static boolean staffMayRun(ServerPlayer player, String command) {
-        return STAFF_ALLOWED.contains(root(command)) && CharterPerms.admin(player);
+        String text = command.strip().toLowerCase(Locale.ROOT);
+        if (text.startsWith("/")) text = text.substring(1);
+        boolean admin = text.startsWith("charter admin ") || text.equals("charter admin");
+        return (STAFF_ALLOWED.contains(root(command)) || admin) && CharterPerms.admin(player);
     }
 
     private static String root(String command) {
@@ -203,20 +206,32 @@ public final class Freeze {
 
     // ---- holding ----
 
-    /** Where to hold a player: where they stand, or the ground below when in the air; over the void, where they are. */
+    /** How far below a player in the air Freeze looks for ground to set them on. */
+    static final int GROUND_DEPTH = 16;
+
+    /**
+     * Where to hold a player: where they stand, or the ground or water below when in the air. Over lava, over a drop
+     * deeper than {@link #GROUND_DEPTH}, or over the void: where they are (they float, fall distance cleared).
+     */
     static Vec3 ground(ServerPlayer p) {
         if (p.onGround() || p.isInWater() || p.isInLava() || p.isPassenger()) return p.position();
         ServerLevel level = p.level();
         BlockPos.MutableBlockPos at = BlockPos.containing(p.getX(), p.getY() + 0.01, p.getZ()).mutable();
-        int floor = level.getMinY();
+        int floor = Math.max(level.getMinY(), at.getY() - GROUND_DEPTH - 1);
         while (at.getY() > floor) {
             at.move(Direction.DOWN);
             BlockState state = level.getBlockState(at);
+            if (state.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return p.position();
             VoxelShape shape = state.getCollisionShape(level, at);
             if (!shape.isEmpty()) return new Vec3(p.getX(), at.getY() + shape.max(Direction.Axis.Y), p.getZ());
             if (!state.getFluidState().isEmpty()) return new Vec3(p.getX(), at.getY() + 1, p.getZ());
         }
         return p.position();
+    }
+
+    /** Behind the pearl mixin: a frozen player's pearl moves nobody. */
+    public static boolean refusesPearl(net.minecraft.world.entity.Entity owner) {
+        return owner instanceof ServerPlayer p && frozen(p);
     }
 
     private static void still(ServerPlayer player) {
@@ -260,7 +275,15 @@ public final class Freeze {
     }
 
     private static void joined(ServerPlayer player) {
-        if (!frozen(player)) return;
+        if (!frozen(player)) {
+            // Unfrozen while away with an execution owed: it runs now.
+            PlayerRecord owed = CharterServer.running() ? CharterServer.runtime().state.knownPlayer(new PlayerId(player.getUUID())).orElse(null) : null;
+            if (owed != null && owed.executionOwed) {
+                owed.executionOwed = false;
+                charter.mc.justice.Executions.carryOut(owed.id);
+            }
+            return;
+        }
         hold(player);
         player.sendSystemMessage(Component.literal(Text.get("freeze.still")).withStyle(ChatFormatting.AQUA));
     }
@@ -335,7 +358,16 @@ public final class Freeze {
         if (online != null) {
             online.resetFallDistance();
             online.setDeltaMovement(Vec3.ZERO);
+            // Held in the air (over lava or a long drop): a few seconds of slow falling to come down.
+            if (!online.onGround() && !online.isInWater() && !online.isPassenger()) {
+                online.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 200, 0));
+            }
             online.sendSystemMessage(Component.literal(Text.get("freeze.released")).withStyle(ChatFormatting.GREEN));
+        }
+        // An execution that came due while frozen runs now (or at their next login, if they are away).
+        if (record.executionOwed && online != null) {
+            record.executionOwed = false;
+            charter.mc.justice.Executions.carryOut(who.id());
         }
         CharterMod.LOG.info("Charter: {} unfroze {} ({})", by, who.name(), who.id().value());
         return null;
