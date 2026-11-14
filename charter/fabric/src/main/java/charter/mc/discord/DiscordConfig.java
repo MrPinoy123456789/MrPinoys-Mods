@@ -135,6 +135,25 @@ public final class DiscordConfig {
         return out;
     }
 
+    /**
+     * Writes only {@code roleSync} into discord.json, keeping every other line's value as it is in the file. True when
+     * it was saved.
+     */
+    public static boolean saveRoleSync(Path dir, String mode, Consumer<String> warn) {
+        Path file = dir.resolve(FILE_NAME);
+        try {
+            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            root.addProperty("roleSync", mode);
+            Path tmp = dir.resolve(FILE_NAME + ".tmp");
+            Files.writeString(tmp, GSON.toJson(root) + "\n", StandardCharsets.UTF_8);
+            Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            warn.accept("Could not save roleSync to " + file + ": " + e.getMessage());
+            return false;
+        }
+    }
+
     public static DiscordConfig readOrCreate(Path dir, Consumer<String> info, Consumer<String> warn) {
         Path file = dir.resolve(FILE_NAME);
         if (!Files.exists(file)) {

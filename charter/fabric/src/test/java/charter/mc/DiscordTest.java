@@ -59,6 +59,7 @@ final class DiscordTest {
         ranksOnDiscord();
         onlyStaffGetStaffPages();
         linksSurviveARestart();
+        roleSyncModeIsSaved();
         theLinkRewardIsPaidOnce();
         aLordSeesAndAnswersRequests();
         aMemberWithoutThePowerCannotAnswer();
@@ -545,6 +546,19 @@ final class DiscordTest {
         }, net.minecraft.network.chat.Style.EMPTY);
         check("tip: the button runs the link command", clicks[0]);
         check("tip: with no reward set, no Valor is promised", !charter.mc.discord.DiscordBridge.linkTip(0).getString().contains("Valor"));
+    }
+
+    /** Switching role sync from the console writes only roleSync into discord.json; every other value stays. */
+    static void roleSyncModeIsSaved() throws Exception {
+        Path dir = Files.createTempDirectory("charter-discord-mode");
+        Files.writeString(dir.resolve(DiscordConfig.FILE_NAME),
+                "{\"enabled\": true, \"botToken\": \"keep-me\", \"guildId\": \"1\", \"roleSync\": \"dry\", \"roleGroups\": [\"kingdoms\", \"races\"], \"extra\": 5}");
+        check("mode: saved", DiscordConfig.saveRoleSync(dir, "on", w -> { }));
+        var root = com.google.gson.JsonParser.parseString(Files.readString(dir.resolve(DiscordConfig.FILE_NAME))).getAsJsonObject();
+        check("mode: roleSync is on after a restart", root.get("roleSync").getAsString().equals("on"));
+        check("mode: nothing else changes", root.get("botToken").getAsString().equals("keep-me") && root.get("enabled").getAsBoolean()
+                && root.getAsJsonArray("roleGroups").size() == 2 && root.get("extra").getAsInt() == 5);
+        check("mode: a missing file is reported, not made", !DiscordConfig.saveRoleSync(Files.createTempDirectory("charter-discord-none"), "on", w -> { }));
     }
 
     static void linksSurviveARestart() throws Exception {

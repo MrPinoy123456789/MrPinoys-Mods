@@ -114,7 +114,11 @@ public final class DiscordBridge {
                                         .then(Commands.literal("all").executes(DiscordBridge::adminSyncAll))
                                         .then(Commands.argument("player", StringArgumentType.string())
                                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
-                                                .executes(DiscordBridge::adminSync)))
+                                                .executes(DiscordBridge::adminSync)
+                                                .then(Commands.literal("real").executes(DiscordBridge::adminSyncReal))))
+                                .then(Commands.literal("rolesync")
+                                        .then(Commands.literal("dry").executes(ctx -> adminRoleMode(ctx, "dry")))
+                                        .then(Commands.literal("on").executes(ctx -> adminRoleMode(ctx, "on"))))
                                 .then(Commands.literal("roles").executes(DiscordBridge::adminRoles))
                                 .then(Commands.literal("who")
                                         .then(Commands.argument("player", StringArgumentType.string())
@@ -154,6 +158,7 @@ public final class DiscordBridge {
                 book.limitTo(config.roleGroups);
                 CharterMod.LOG.info("Discord role sync keeps " + String.join(", ", config.roleGroups) + " in step.");
                 roles = new RoleSync(rest, config.guildId, config.roleMode().equals("dry"), map, book, linksDir, CharterMod.LOG::info, CharterMod.LOG::warn);
+                roles.names(id -> CharterServer.running() ? CharterServer.runtime().describe.player(id) : id.value().toString());
                 links.onUnlinked((player, discord) -> {
                     RoleSync r = roles;
                     if (r != null) r.cleared(player, discord);
@@ -700,6 +705,11 @@ public final class DiscordBridge {
 
     /** Sync one player now; tell the admin who asked what came of it. */
     private static boolean syncOne(CommandContext<CommandSourceStack> ctx, PlayerId player, boolean quietWhenOff) {
+        return syncOne(ctx, player, quietWhenOff, false);
+    }
+
+    /** As above; {@code real} changes this player's roles even while role sync is dry. */
+    private static boolean syncOne(CommandContext<CommandSourceStack> ctx, PlayerId player, boolean quietWhenOff, boolean real) {
         RoleSync r = roles;
         if (r == null) {
             if (!quietWhenOff) adminFail(ctx, Text.get("admin.discord.sync.off"));
@@ -729,8 +739,37 @@ public final class DiscordBridge {
             };
             ctx.getSource().sendSuccess(() -> Component.literal(Text.get(key, "player", name, "add", add, "remove", remove))
                     .withStyle(ChatFormatting.AQUA), false);
-        }));
+        }), real);
         return true;
+    }
+
+    /** Step 2 of a rollout: this one player's roles change for real; everyone else stays dry. */
+    private static int adminSyncReal(CommandContext<CommandSourceStack> ctx) {
+        PlayerId player = adminTarget(ctx);
+        if (player == null) return 0;
+        return syncOne(ctx, player, false, true) ? 1 : 0;
+    }
+
+    /**
+     * Dry or on while running, saved to discord.json so a restart keeps it. Off is not offered here: a server that
+     * started with role sync off has none to switch, and turning it off is a restart with roleSync "off".
+     */
+    private static int adminRoleMode(CommandContext<CommandSourceStack> ctx, String mode) {
+        if (!on()) return adminFail(ctx, Text.get("discord.off"));
+        RoleSync r = roles;
+        if (r == null) return adminFail(ctx, Text.get("admin.discord.rolesync.was_off"));
+        r.setDryRun(mode.equals("dry"));
+        config.roleSync = mode;
+        boolean saved = DiscordConfig.saveRoleSync(configDir, mode, CharterMod.LOG::warn);
+        CharterMod.LOG.info("Discord role sync set to {} by {}{}.", mode, ctx.getSource().getTextName(), saved ? "" : " (not saved to discord.json)");
+        charter.mc.CharterServer.runtime().siegeLog.admin(charter.mc.CharterServer.runtime().clock.now(), ctx.getSource().getTextName(), ctx.getInput());
+        adminSaid(ctx, Text.get(saved ? "admin.discord.rolesync.set" : "admin.discord.rolesync.set_unsaved", "mode", mode));
+        if (r.ready()) {
+            r.forget();
+            sweepRoles();
+            adminSaid(ctx, Text.get(r.dryRun() ? "admin.discord.sync.all_dry" : "admin.discord.sync.all", "count", links.size()));
+        }
+        return 1;
     }
 
     private static int adminSync(CommandContext<CommandSourceStack> ctx) {

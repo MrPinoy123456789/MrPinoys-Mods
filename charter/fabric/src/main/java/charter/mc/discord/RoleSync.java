@@ -31,12 +31,13 @@ public final class RoleSync {
     public record Report(Result result, List<String> added, List<String> removed) {
     }
 
-    private record Job(PlayerId player, String discord, Set<String> wanted, Set<String> keep, Consumer<Report> reply) {
+    private record Job(PlayerId player, String discord, Set<String> wanted, Set<String> keep, Consumer<Report> reply, boolean real) {
     }
 
     private final DiscordRest rest;
     private final String guild;
-    private final boolean dryRun;
+    private volatile boolean dryRun;
+    private volatile java.util.function.Function<PlayerId, String> nameOf = p -> p.value().toString();
     private final RoleMap map;
     private final RoleBook book;
     private final java.nio.file.Path bookDir;
@@ -71,6 +72,17 @@ public final class RoleSync {
 
     public boolean dryRun() {
         return dryRun;
+    }
+
+    /** Switch between dry and real while running: a staff command, so rolling out needs no restart. */
+    public void setDryRun(boolean dry) {
+        dryRun = dry;
+        pushed.clear();
+    }
+
+    /** How a player is named in the log lines (their Minecraft name). */
+    public void names(java.util.function.Function<PlayerId, String> nameOf) {
+        this.nameOf = nameOf;
     }
 
     public RoleMap map() {
@@ -222,11 +234,16 @@ public final class RoleSync {
 
     /** On the server thread: queue this player if what they should hold changed (or always, when forced). */
     public void offer(PlayerId player, String discord, RoleBook.Who who, boolean force, Consumer<Report> reply) {
+        offer(player, discord, who, force, reply, false);
+    }
+
+    /** As above; {@code real} changes this one member's roles even while the mode is dry (a staff sample). */
+    public void offer(PlayerId player, String discord, RoleBook.Who who, boolean force, Consumer<Report> reply, boolean real) {
         if (!ready() || !book.adopted()) return;
         Set<String> wanted = new LinkedHashSet<>();
         for (String id : book.wanted(who)) if (nameById.containsKey(id)) wanted.add(id);
         if (!force && wanted.equals(pushed.get(player))) return;
-        queue.add(new Job(player, discord, wanted, book.keep(who), reply));
+        queue.add(new Job(player, discord, wanted, book.keep(who), reply, real));
         pump();
     }
 
@@ -234,7 +251,7 @@ public final class RoleSync {
     public void cleared(PlayerId player, String discord) {
         pushed.remove(player);
         if (!ready()) return;
-        queue.add(new Job(null, discord, Set.of(), Set.of(), null));
+        queue.add(new Job(null, discord, Set.of(), Set.of(), null, false));
         pump();
     }
 
@@ -277,8 +294,9 @@ public final class RoleSync {
                 return CompletableFuture.completedFuture(new Report(Result.SAME, added, removed));
             }
             String who = job.discord();
-            if (dryRun) {
-                info.accept("Discord roles (dry run) for " + who + ": add " + list(added) + "; remove " + list(removed) + ".");
+            String label = (job.player() == null ? "" : nameOf.apply(job.player()) + " ") + "(" + who + ")";
+            if (dryRun && !job.real()) {
+                info.accept("Discord roles (dry run) for " + label + ": add " + list(added) + "; remove " + list(removed) + ".");
                 if (job.player() != null) pushed.put(job.player(), job.wanted());
                 return CompletableFuture.completedFuture(new Report(Result.WOULD_CHANGE, added, removed));
             }
@@ -288,7 +306,7 @@ public final class RoleSync {
             return chain.thenApply(ok -> {
                 if (job.player() != null && ok) pushed.put(job.player(), job.wanted());
                 if (job.player() != null && !ok) pushed.remove(job.player());
-                info.accept("Discord roles for " + who + ": added " + list(added) + "; removed " + list(removed) + ".");
+                info.accept("Discord roles for " + label + ": added " + list(added) + "; removed " + list(removed) + ".");
                 return new Report(ok ? Result.CHANGED : Result.FAILED, added, removed);
             });
         });
