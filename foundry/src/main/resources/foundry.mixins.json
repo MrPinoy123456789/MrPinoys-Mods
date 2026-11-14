@@ -1,9 +1,11 @@
 {
   "required": true,
   "package": "foundry.mixin",
+  "plugin": "foundry.core.FoundryMixinPlugin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "AnimalBreeding",
+    "AnvilNoCap",
     "AnvilRepairCount",
     "ItemCombinerInputs",
     "ArmourEffectiveness",

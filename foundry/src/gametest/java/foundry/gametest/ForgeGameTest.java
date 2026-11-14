@@ -195,16 +195,21 @@ public final class ForgeGameTest {
         helper.succeed();
     }
 
-    /** Prior work past the cap is "Too expensive", as at an anvil. */
+    /** Prior work past the old 40 level cap still combines, at its real cost, and that cost is charged. */
     @GameTest
-    public void priorWorkPastTheCapIsTooExpensive(GameTestHelper helper) {
+    public void priorWorkPastTheOldCapIsChargedInFull(GameTestHelper helper) {
         var player = player(helper);
         player.giveExperienceLevels(100);
         var sword = new ItemStack(Items.IRON_SWORD);
         sword.set(DataComponents.REPAIR_COST, 63);
         var book = book(helper, Enchantments.UNBREAKING, 3);
         var c = ForgeRules.preview(player, sword, book);
-        helper.assertTrue(!c.ok() && c.problem().equals("Too expensive"), "too expensive: " + c);
+        helper.assertTrue(c.ok() && c.cost() >= 40, "combines past 40: " + c);
+        player.getInventory().setItem(0, sword.copy());
+        player.getInventory().setItem(1, book.copy());
+        var out = ForgeRules.enchant(player, 0, sword.copy(), 1, book.copy());
+        helper.assertTrue(out.done(), "done: " + out.message());
+        helper.assertValueEqual(player.experienceLevel, 100 - c.cost(), "the real cost is charged");
         helper.succeed();
     }
 

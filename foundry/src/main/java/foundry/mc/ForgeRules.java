@@ -30,7 +30,7 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
  * the Forge makes exactly what a crafting table would (a plain bone still crafts no upgrade). Enchanting drives a real
  * {@link AnvilMenu} that is never opened: the item and book go in as copies, the result and cost come out, and the
  * copies are taken out again before it is dropped, so vanilla's rules (supported items, exclusive sets, max level,
- * prior work, the 40 level cap) and every data pack enchantment (Excellent Enchants, Dungeons and Taverns) apply as
+ * prior work; no level cap) and every data pack enchantment (Excellent Enchants, Dungeons and Taverns) apply as
  * they do at an anvil.
  */
 public final class ForgeRules {
@@ -272,8 +272,8 @@ public final class ForgeRules {
     /**
      * What an anvil would make of these two, without touching the player's items: book onto item, book with book,
      * item with item, and repair with material, all by the server's own anvil, so every enchantment's items, max level
-     * and exclusions apply, custom ones included. Its level cap is the server anvil's own (none while the
-     * anvil-too-expensive-fix mod is installed). No renaming: the first keeps its name.
+     * and exclusions apply, custom ones included. It has no level cap (Foundry's AnvilNoCap, or the
+     * anvil-too-expensive-fix mod when that is installed). No renaming: the first keeps its name.
      */
     public static Combine preview(ServerPlayer player, ItemStack first, ItemStack second) {
         if (first.isEmpty() || second.isEmpty()) return new Combine(ItemStack.EMPTY, 0, "Put two things in");
@@ -294,7 +294,7 @@ public final class ForgeRules {
             anvil.createResult();
             ItemStack result = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().copy();
             int cost = anvil.getCost();
-            if (result.isEmpty()) return new Combine(ItemStack.EMPTY, cost, cost >= 40 ? "Too expensive" : "Can't combine");
+            if (result.isEmpty()) return new Combine(ItemStack.EMPTY, cost, "Can't combine");
             // a result for no levels is not one an anvil would let anyone take (vanilla's mayPickup), whoever made it
             if (cost <= 0) return new Combine(ItemStack.EMPTY, cost, "Can't combine");
             var name = first.get(DataComponents.CUSTOM_NAME);

@@ -164,6 +164,7 @@ public final class FoundryMod implements ModInitializer {
         WornDisplays.registerCommand();
         Swings.register();
         ArmourCloak.register();
+        AnvilCostView.register();
         Bleed.register();
         FairyFire.register();
         Gate.register();

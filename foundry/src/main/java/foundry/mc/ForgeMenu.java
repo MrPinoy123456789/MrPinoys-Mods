@@ -260,7 +260,7 @@ public final class ForgeMenu extends SimpleGui {
                 if (ForgeRules.enchantableItem(stack)) out.add(s);
             } else {
                 var c = ForgeRules.preview(player, firstSeen, stack);
-                if (c.ok() || "Too expensive".equals(c.problem())) out.add(s);
+                if (c.ok()) out.add(s);
             }
         }
         return out;
