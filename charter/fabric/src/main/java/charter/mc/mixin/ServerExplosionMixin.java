@@ -8,14 +8,13 @@ import net.minecraft.world.level.ServerExplosion;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -31,9 +30,15 @@ public abstract class ServerExplosionMixin {
     @Shadow @Final private ServerLevel level;
     @Shadow @Final private Entity source;
 
-    @Inject(method = "calculateExplodedPositions", at = @At("RETURN"), cancellable = true)
-    private void charter$spareClaims(CallbackInfoReturnable<List<BlockPos>> cir) {
-        cir.setReturnValue(Hazards.explodable(level, source, cir.getReturnValue()));
+    /**
+     * Wraps the whole method, so every other mod's hook on it (Wild Dungeons filters dungeon cells and runs its rubble
+     * rule there) runs inside, in any order, and the claims are filtered last. The old cancellable inject at RETURN
+     * always set the value, returned at once and shut later hooks out; a ModifyReturnValue is itself skipped when a
+     * hook applied before it cancels (ExplosionHookChainGameTest).
+     */
+    @WrapMethod(method = "calculateExplodedPositions")
+    private List<BlockPos> charter$spareClaims(Operation<List<BlockPos>> original) {
+        return Hazards.explodable(level, source, original.call());
     }
 
     /** The spawn: an explosion does not hurt what stands there, frames, carts and dropped items included. */

@@ -5,6 +5,8 @@
   "mixins": [
     "SpikeBlockItemMixin",
     "SpikeServerExplosionMixin",
+    "EarlierExplosionHookMixin",
+    "LaterExplosionHookMixin",
     "SpikePistonBaseBlockMixin",
     "SpikeFireBlockMixin",
     "SpikeLavaFluidMixin",
