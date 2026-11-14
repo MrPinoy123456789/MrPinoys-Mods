@@ -555,6 +555,7 @@ public final class JusticeGameTest {
             r.prisoner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
             r.prisoner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
             r.prisoner.experienceLevel = 5;
+            clientLoaded(r.prisoner);
             r.arrest(r.prisoner, 5, 6);
             r.check(Justice.executionTakesItems(r.rt.state, r.org, r.prisonerId), "An outsider's execution should take their items");
             JusticeCommands.sentencePage(r.lord, r.rt, r.prisonerId);
@@ -598,6 +599,57 @@ public final class JusticeGameTest {
             r.check(fresh.gameMode() == modeBefore, "The mode was not given back: " + fresh.gameMode());
             r.check(!fresh.hasEffect(MobEffects.SLOWNESS), "The slowness stayed after the wait");
             r.check(!Justice.banished(r.rt.state, r.rt.knobs, r.prisonerId, r.org, r.rt.clock.now()), "A pardoned player was still banished");
+            Executions.forget(fresh.getUUID());
+            helper.succeed();
+        }
+    }
+
+    /** A mock player cannot be hurt until its client says it has loaded (see GuildGameTest). */
+    private static void clientLoaded(ServerPlayer player) {
+        player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+    }
+
+    /**
+     * Owner's rule, 2026-11-14: logging out before an execution lands does not keep the items. The execution is owed
+     * and runs once they are back and can be killed (not while their client still loads, which would skip the death
+     * event Foundry keeps race weapons on). An own member's execution while away stays a wait, as before.
+     */
+    @GameTest(maxTicks = 100)
+    public void anEnemyWhoLogsOutBeforeTheExecutionStillLosesTheirItems(GameTestHelper helper) {
+        try (Rig r = new Rig(helper)) {
+            // Away when it lands: owed, with the rule.
+            PlayerId away = new PlayerId(java.util.UUID.nameUUIDFromBytes("execution:away".getBytes()));
+            r.rt.state.touch(away, "Away", r.rt.clock.now());
+            Executions.carryOut(away, true);
+            var record = r.rt.state.player(away);
+            r.check(record.executionOwed && record.executionTakesItems, "An enemy away when executed owes nothing");
+            PlayerId mate = new PlayerId(java.util.UUID.nameUUIDFromBytes("execution:mate".getBytes()));
+            r.rt.state.touch(mate, "Mate", r.rt.clock.now());
+            Executions.carryOut(mate, false);
+            r.check(!r.rt.state.player(mate).executionOwed, "An own member away when executed was made to owe a death");
+            record.executionOwed = false;
+            record.executionTakesItems = false;
+
+            // Back, still loading in: nothing yet. Loaded: it runs, the items drop and the flags clear.
+            r.prisoner.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+            r.prisoner.experienceLevel = 5;
+            var owed = r.rt.state.player(r.prisonerId);
+            owed.executionOwed = true;
+            owed.executionTakesItems = true;
+            Executions.enforce(r.prisoner);
+            r.check(r.prisoner.isAlive() && owed.executionOwed, "The owed execution ran while the client was still loading");
+            Executions.carryOut(r.prisonerId, true);
+            r.check(r.prisoner.isAlive(), "An execution killed a player still loading in");
+            clientLoaded(r.prisoner);
+            Executions.enforce(r.prisoner);
+            r.check(!r.prisoner.isAlive(), "The owed execution did not run once they could be killed");
+            r.check(!owed.executionOwed && !owed.executionTakesItems, "The owed execution was not cleared");
+            AABB around = new AABB(r.prisoner.blockPosition()).inflate(2);
+            List<ItemEntity> drops = r.kit.level.getEntitiesOfClass(ItemEntity.class, around);
+            r.check(drops.stream().anyMatch(d -> d.getItem().is(Items.DIAMOND)), "The diamonds of the owed execution are not on the ground");
+            ServerPlayer fresh = r.server.getPlayerList().respawn(r.prisoner, false, Entity.RemovalReason.KILLED);
+            r.check(fresh.getInventory().isEmpty() && fresh.experienceLevel == 5, "After the owed execution: items back or XP lost");
+            for (ItemEntity d : drops) d.discard();
             Executions.forget(fresh.getUUID());
             helper.succeed();
         }

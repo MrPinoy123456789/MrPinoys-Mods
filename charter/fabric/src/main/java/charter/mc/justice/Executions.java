@@ -60,6 +60,12 @@ public final class Executions {
     private Executions() {
     }
 
+    private static void owe(PlayerId prisoner, boolean takesItems) {
+        var record = CharterServer.runtime().state.player(prisoner);
+        record.executionOwed = true;
+        record.executionTakesItems = takesItems;
+    }
+
     /** An execution owed while they were frozen or away runs now, with the rule it was given. */
     public static void carryOutOwed(charter.org.PlayerRecord record) {
         boolean takes = record.executionTakesItems;
@@ -75,16 +81,26 @@ public final class Executions {
     public static void carryOut(PlayerId prisoner, boolean takesItems) {
         MinecraftServer server = CharterServer.server();
         ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(prisoner.value());
-        if (player == null || !player.isAlive()) return; // offline: the wait starts when they join
+        if (player == null) {
+            // Offline: the wait starts when they join. One that takes items is owed, so logging out first does not keep
+            // them: it runs once they are back and can be killed (enforce below).
+            if (takesItems && CharterServer.running()) owe(prisoner, true);
+            return;
+        }
+        if (!player.isAlive()) return;
         if (charter.mc.moderation.Freeze.frozen(player)) {
             // Owed, not dropped: it runs when staff unfreeze them.
-            var record = charter.mc.CharterServer.runtime().state.player(prisoner);
-            record.executionOwed = true;
-            record.executionTakesItems = takesItems;
+            owe(prisoner, takesItems);
             charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are frozen by staff", player.getPlainTextName());
             return;
         }
         ServerLevel level = player.level();
+        if (takesItems && player.isInvulnerableTo(level, level.damageSources().genericKill())) {
+            // Still loading in (just joined): the kill below would fall back to a bare die(), which skips the death
+            // event other mods set their keep_on_death items aside on. Owed until they can be killed properly.
+            owe(prisoner, true);
+            return;
+        }
         GameRules rules = level.getGameRules();
         boolean before = rules.get(GameRules.KEEP_INVENTORY);
         KEEP.add(player.getUUID());
@@ -158,6 +174,13 @@ public final class Executions {
     public static void enforce(ServerPlayer player) {
         if (!CharterServer.running() || !player.isAlive() || player.isSpectator()) return;
         CharterRuntime rt = CharterServer.runtime();
+        // An owed execution that takes items (they logged out before it landed) runs as soon as they can be killed.
+        var owed = rt.state.knownPlayer(new PlayerId(player.getUUID())).orElse(null);
+        if (owed != null && owed.executionOwed && owed.executionTakesItems && !charter.mc.moderation.Freeze.frozen(player)
+                && !player.isInvulnerableTo(player.level(), player.level().damageSources().genericKill())) {
+            carryOutOwed(owed);
+            if (!player.isAlive()) return;
+        }
         long left = Justice.respawnDelayLeft(rt.state, rt.knobs, new PlayerId(player.getUUID()), rt.clock.now());
         Wait wait = WAITS.get(player.getUUID());
         if (left <= 0) {
