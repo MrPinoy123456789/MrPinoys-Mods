@@ -187,6 +187,9 @@ public final class CharterCurrencyMod implements ModInitializer {
                 buyerSitesFile::markDirty, buyerFile::flushNow);
         buyerSitesFile.bind(services.turnIns::json);
         services.turnIns.register();
+        // Ender chest tabs (owner, 2026-11-14): extra pages kept in the player's own save file.
+        services.enderTabs = new EnderTabs(services, catalog);
+        services.enderTabs.register();
         RenownCommands renownCommands = new RenownCommands(services, treasuryCommands);
         StatsCommands statsCommands = new StatsCommands(services, configDir, shopConfig, catalog);
 
@@ -203,6 +206,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             renownCommands.register(dispatcher);
             ordersCommands.register(dispatcher);
             services.turnIns.registerCommands(dispatcher);
+            services.enderTabs.registerCommands(dispatcher);
             new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
             new ShopCommands(service, catalog, log, settings).register(dispatcher);

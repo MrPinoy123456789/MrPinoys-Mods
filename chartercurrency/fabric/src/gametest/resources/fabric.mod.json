@@ -25,7 +25,8 @@
       "chartercurrency.RenownRewardsGameTest",
       "chartercurrency.PaymentLookupGameTest",
       "chartercurrency.OrdersGameTest",
-      "chartercurrency.SpawnTurnInsGameTest"
+      "chartercurrency.SpawnTurnInsGameTest",
+      "chartercurrency.EnderTabsGameTest"
     ]
   },
   "depends": {
