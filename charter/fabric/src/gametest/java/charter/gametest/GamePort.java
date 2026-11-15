@@ -33,10 +33,19 @@ final class GamePort implements PaymentPort {
         return true;
     }
 
+    /** Every player charge, credit and flush in order, as "charge reason", "credit reason" and "flush", for tests of order. */
+    final java.util.List<String> events = new java.util.ArrayList<>();
+
     @Override
     public boolean creditPlayer(java.util.UUID player, long marks, String reason) {
         wallets.merge(player, marks, Long::sum);
+        events.add("credit " + reason);
         return true;
+    }
+
+    @Override
+    public void flush() {
+        events.add("flush");
     }
 
     void fundWallet(charter.id.PlayerId player, long marks) {
@@ -56,6 +65,7 @@ final class GamePort implements PaymentPort {
     public boolean chargePlayer(java.util.UUID player, long marks, String reason) {
         if (balanceOfPlayer(player) < marks) return false;
         wallets.merge(player, -marks, Long::sum);
+        events.add("charge " + reason);
         return true;
     }
 

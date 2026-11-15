@@ -24,6 +24,11 @@ public abstract class FishingHookMixin {
     private void charter$guardPull(Entity entity, CallbackInfo ci) {
         if (!CharterServer.running()) return;
         if (!(((FishingHook) (Object) this).getPlayerOwner() instanceof ServerPlayer angler)) return;
+        // Reeling a duellist out of the pit would lose them the duel; only their opponent may pull them.
+        if (charter.mc.duel.Duels.pullRefused(entity, angler)) {
+            ci.cancel();
+            return;
+        }
         if (!Guard.isProtectedKind(entity)) return;
         if (!Protection.mayAct(angler, entity.level(), entity.blockPosition(), GuestActs.toUseEntity(entity))) ci.cancel();
     }

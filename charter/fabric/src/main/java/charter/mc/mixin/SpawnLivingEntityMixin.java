@@ -33,6 +33,8 @@ public abstract class SpawnLivingEntityMixin {
             at = @At("HEAD"), cancellable = true)
     private void charter$noHarmInSpawn(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
         if (SpawnRules.refusesEffect((LivingEntity) (Object) this, effect, source)) cir.setReturnValue(false);
+        // A duellist takes no effect from anyone outside the duel, harmful or helpful (audit 2026-11-15, part two, 10).
+        else if (charter.mc.duel.Duels.refusesEffect((LivingEntity) (Object) this, source)) cir.setReturnValue(false);
     }
 
     @Inject(method = "randomTeleport(DDDZLjava/util/function/Predicate;)Z", at = @At("HEAD"))

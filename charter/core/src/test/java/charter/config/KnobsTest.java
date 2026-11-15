@@ -35,6 +35,13 @@ public final class KnobsTest {
         k.drainPerMouthPerHour = 0;
         k.confinementMinMinutes = 25 * 60;
         eq("knobs: three problems are reported", 3, k.problems().size());
+        // Audit 2026-11-15, 6: a duel start outside the pit would lose the duel the moment it began.
+        Knobs d = new Knobs();
+        d.duelBlueStart = new int[] {40, 64, 220};
+        check("knobs: a duel start outside the pit is refused", d.problems().stream().anyMatch(p -> p.startsWith("duelBlueStart")));
+        d.duelBlueStart = new int[] {40, 90, 204};
+        check("knobs: a duel start at the pit's top, with no room above it, is refused",
+                d.problems().stream().anyMatch(p -> p.startsWith("duelBlueStart")));
     }
 
     static void teleportsCrossOnlyListedDimensions() {

@@ -992,6 +992,12 @@ public final class Knobs {
         for (int[] spot : new int[][] {duelRedGate, duelRedStart, duelBlueGate, duelBlueStart}) {
             if (spot == null || spot.length != 3) out.add("duelRedGate, duelRedStart, duelBlueGate and duelBlueStart must each be three numbers: x, y, z.");
         }
+        if (duelPit != null && duelPit.length == 6) {
+            // A start outside the pit would lose the duel the moment it began (audit 2026-11-15, 6). A player stands one
+            // block above the start block, so that block must be in the pit too.
+            if (!inDuelPit(duelRedStart, 1)) out.add("duelRedStart must be inside duelPit, with the block above it.");
+            if (!inDuelPit(duelBlueStart, 1)) out.add("duelBlueStart must be inside duelPit, with the block above it.");
+        }
         if (captureSnapBlocks <= captureLeashBlocks) out.add("captureSnapBlocks must be more than captureLeashBlocks.");
         if (captureCarryMinutes < 1) out.add("captureCarryMinutes must be at least 1.");
         if (captureSentenceMinutes < 1) out.add("captureSentenceMinutes must be at least 1.");
@@ -1039,6 +1045,15 @@ public final class Knobs {
         if (bountyWindowDays < 1) out.add("bountyWindowDays must be at least 1.");
         if (bountyCompassGridBlocks < 1) out.add("bountyCompassGridBlocks must be at least 1.");
         return out;
+    }
+
+    /** Whether this block, and the {@code above} blocks over it, lie inside {@link #duelPit}. */
+    boolean inDuelPit(int[] spot, int above) {
+        if (spot == null || spot.length != 3) return true;
+        int[] p = duelPit;
+        return spot[0] >= Math.min(p[0], p[3]) && spot[0] <= Math.max(p[0], p[3])
+                && spot[1] >= Math.min(p[1], p[4]) && spot[1] + above <= Math.max(p[1], p[4])
+                && spot[2] >= Math.min(p[2], p[5]) && spot[2] <= Math.max(p[2], p[5]);
     }
 
     /**

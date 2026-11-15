@@ -18,9 +18,12 @@ import java.util.UUID;
 
 /**
  * The duel stakes in between (owner, 2026-11-14): taken from each bank when both sides are ready, paid to the winner,
- * or back to their owners on a draw, a cancel or a server stop. Every line is written to {@code duel-escrow.json} before
- * anything is paid, so a crash mid-duel refunds the stakes at the next start. A payment the bank does not take now is
- * kept and tried again every minute.
+ * or back to their owners on a draw, a cancel or a server stop. A payment the bank does not take now is kept and tried
+ * again every minute.
+ *
+ * <p>The bank and this file are saved apart, so every step is ordered for a crash to lose a stake, never to mint one
+ * (audit 2026-11-15, 1 and 7): a hold charges the bank and flushes it before the line is written; a payment writes the
+ * line away first and only then credits and flushes. A file that does not read is moved aside, not overwritten.
  */
 final class DuelEscrow {
 
@@ -39,37 +42,55 @@ final class DuelEscrow {
 
     DuelEscrow(Path file) {
         this.file = file;
+        if (!Files.exists(file)) return;
         try {
-            if (Files.exists(file)) {
-                List<Line> read = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), new TypeToken<List<Line>>() { }.getType());
-                if (read != null) lines.addAll(read);
+            List<Line> read = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), new TypeToken<List<Line>>() { }.getType());
+            if (read != null) {
+                for (Line line : read) {
+                    if (line == null || line.player() == null || line.marks() <= 0) throw new IllegalStateException("a bad line: " + line);
+                    lines.add(new Line(line.player(), line.marks(), line.held(), line.reason() == null ? REFUND : line.reason()));
+                }
             }
         } catch (IOException | RuntimeException e) {
-            CharterMod.LOG.warn("Duel escrow could not be read from {}: {}", file, e.toString());
+            lines.clear();
+            Path aside = file.resolveSibling(file.getFileName() + ".bad-" + System.currentTimeMillis());
+            try {
+                Files.move(file, aside);
+                CharterMod.LOG.error("Duel escrow {} did not read ({}); moved to {} for staff to pay by hand", file, e.toString(), aside);
+            } catch (IOException moveFailed) {
+                CharterMod.LOG.error("Duel escrow {} did not read ({}) and could not be moved aside: {}", file, e.toString(), moveFailed.toString());
+            }
         }
     }
 
-    /** Takes the stake from the player's bank and holds it. False, with nothing taken, when the bank refuses. */
-    boolean hold(PaymentPort port, UUID player, long marks) {
+    /**
+     * Takes the stake from the player's bank and holds it. False, with nothing taken, when the bank refuses. The bank is
+     * flushed before the line is saved, so a crash between the two loses the stake instead of refunding coin never taken.
+     */
+    boolean hold(PaymentPort port, UUID player, long marks, String reason) {
         if (marks <= 0) return true;
-        if (!port.chargePlayer(player, marks, HOLD)) return false;
-        lines.add(new Line(player, marks, true, HOLD));
+        if (!port.chargePlayer(player, marks, reason)) return false;
+        port.flush();
+        lines.add(new Line(player, marks, true, reason));
         save();
         return true;
     }
 
-    /** The duel between these two is over: their held stakes go to {@code winner}, or back to each in a draw. */
-    void settle(UUID red, UUID blue, UUID winner) {
+    /**
+     * The duel between these two is over: their held stakes go to {@code winner}, or back to each in a draw. The new
+     * lines say what they are for in {@code payReason} and {@code refundReason}.
+     */
+    void settle(UUID red, UUID blue, UUID winner, String payReason, String refundReason) {
         long pot = 0;
         List<Line> back = new ArrayList<>();
         for (Line line : List.copyOf(lines)) {
             if (!line.held() || !(line.player().equals(red) || line.player().equals(blue))) continue;
             lines.remove(line);
             pot += line.marks();
-            back.add(new Line(line.player(), line.marks(), false, REFUND));
+            back.add(new Line(line.player(), line.marks(), false, refundReason));
         }
         if (winner != null) {
-            if (pot > 0) lines.add(new Line(winner, pot, false, PAY));
+            if (pot > 0) lines.add(new Line(winner, pot, false, payReason));
         } else {
             lines.addAll(back);
         }
@@ -82,23 +103,34 @@ final class DuelEscrow {
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
             if (!line.held()) continue;
-            lines.set(i, new Line(line.player(), line.marks(), false, REFUND));
+            lines.set(i, new Line(line.player(), line.marks(), false, REFUND + ", the server stopped mid duel"));
             changed = true;
         }
         if (changed) save();
     }
 
-    /** Pays every owed line the bank takes now; the rest wait for the next try. */
+    /**
+     * Pays every owed line the bank takes now; the rest wait for the next try. The lines leave the file before any
+     * credit, and if the file cannot be written nothing is paid, so no line is ever paid twice.
+     */
     void pay(CharterRuntime rt) {
         if (rt == null) return;
-        boolean changed = false;
-        for (Line line : List.copyOf(lines)) {
-            if (line.held()) continue;
-            if (!rt.state.payment.creditPlayer(line.player(), line.marks(), line.reason())) continue;
-            lines.remove(line);
-            changed = true;
+        List<Line> owed = lines.stream().filter(l -> !l.held()).toList();
+        if (owed.isEmpty()) return;
+        lines.removeAll(owed);
+        if (!save()) {
+            lines.addAll(owed);
+            return;
         }
-        if (changed) save();
+        List<Line> refused = new ArrayList<>();
+        for (Line line : owed) {
+            if (!rt.state.payment.creditPlayer(line.player(), line.marks(), line.reason())) refused.add(line);
+        }
+        rt.state.payment.flush();
+        if (!refused.isEmpty()) {
+            lines.addAll(refused);
+            save();
+        }
     }
 
     /** What is held and owed now, for tests. */
@@ -106,14 +138,17 @@ final class DuelEscrow {
         return List.copyOf(lines);
     }
 
-    private void save() {
+    /** Writes the file; false when it could not be written. */
+    private boolean save() {
         try {
             Files.createDirectories(file.getParent());
             Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(tmp, GSON.toJson(lines), StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
         } catch (IOException e) {
             CharterMod.LOG.warn("Duel escrow could not be saved to {}: {}", file, e.toString());
+            return false;
         }
     }
 }

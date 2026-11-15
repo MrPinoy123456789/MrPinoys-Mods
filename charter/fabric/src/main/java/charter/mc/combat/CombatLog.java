@@ -86,6 +86,8 @@ public final class CombatLog {
     private static final Map<UUID, Integer> TAGGED = new HashMap<>();
     private static final Map<UUID, Body> BODIES = new HashMap<>();
     private static final Set<UUID> KICKED = new HashSet<>();
+    /** Players whose last leave was a staff kick, a lag spike or the stop, for the duel to call a draw. */
+    private static final Set<UUID> EXCUSED = new HashSet<>();
     private static Map<String, Debt> debts = new HashMap<>();
     private static boolean stopping;
     private static long tickStart;
@@ -113,6 +115,8 @@ public final class CombatLog {
             if (taken <= 0 || !(entity instanceof ServerPlayer victim)) return;
             Player attacker = FriendlyFire.playerBehind(source.getEntity());
             if (!(attacker instanceof ServerPlayer hitter) || hitter == victim) return;
+            // A duel is not combat: its hits tag nobody, so logging out of one never leaves a body (audit 2026-11-15, 4).
+            if (charter.mc.duel.Duels.duelPair(victim, source.getEntity())) return;
             tag(victim);
             tag(hitter);
         });
@@ -210,6 +214,7 @@ public final class CombatLog {
         boolean wasTagged = tagged(player);
         TAGGED.remove(player.getUUID());
         boolean kicked = KICKED.remove(player.getUUID());
+        if (kicked || stopping || !server.isRunning() || System.nanoTime() - tickStart > LAG_NANOS) EXCUSED.add(player.getUUID());
         if (!wasTagged || stopping || !server.isRunning() || kicked || !CharterServer.running()) return;
         if (System.nanoTime() - tickStart > LAG_NANOS) return;
         if (!player.isAlive() || player.isSpectator() || player.isCreative()) return;
@@ -217,6 +222,11 @@ public final class CombatLog {
         // A downed or carried player is settled by the capture rule: the death, or the cell.
         if (Capture.busy(player)) return;
         spawnBody(player);
+    }
+
+    /** Whether this player's leave just now was a staff kick, a lag spike or the stop; asking forgets it. */
+    public static boolean takeExcused(UUID player) {
+        return EXCUSED.remove(player);
     }
 
     /** Leaves the body. Public for gametests, which cannot disconnect a mock player cleanly. */

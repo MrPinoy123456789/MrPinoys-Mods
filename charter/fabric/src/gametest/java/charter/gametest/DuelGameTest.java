@@ -17,8 +17,8 @@ import net.minecraft.world.item.Items;
 /**
  * The duel arena (owner, 2026-11-14). One arena, so one test runs every case in turn: the gates, a staked duel won by a
  * killing blow between two members of one kingdom with friendly fire off (it lands, the loser lives, keeps their totem,
- * and the winner takes both stakes), a stranger walked out and unable to hurt a duellist, a friendly duel lost by leaving
- * the pit, and a draw when the time runs out.
+ * and the winner takes both stakes), a stranger walked out and unable to hurt a duellist, the gates shut to clicks mid fight, a friendly duel lost by
+ * yielding at your own gate, and a draw when the time runs out.
  */
 public final class DuelGameTest {
 
@@ -84,6 +84,9 @@ public final class DuelGameTest {
         // Kingdom mates, with friendly fire off: only the duel lets them hurt each other.
         helper.assertTrue(rt.engine.run(new Actor.Admin("test"), new AddMember(kit.orgOf(red), b)).done(), "Blue did not join red's kingdom");
         for (ServerPlayer p : new ServerPlayer[] {red, blue, third}) loaded(p);
+        // A side is held only from near its own gate.
+        red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+        blue.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() + 8.5);
         GamePort port = GamePort.of(rt);
         port.bank(r, 64L * 20);
         port.bank(b, 64L * 20);
@@ -152,7 +155,7 @@ public final class DuelGameTest {
                 helper.assertTrue(port.wallet(r) == 64L * 10 + 64L * 15 && port.wallet(b) == 64L * 15,
                         "The winner did not take both stakes: red " + port.wallet(r) + ", blue " + port.wallet(b));
 
-                // A friendly duel, lost by leaving the pit.
+                // A friendly duel, lost by yielding at your own gate.
                 Duels.testGate(red, Duels.Side.RED);
                 Duels.testGate(blue, Duels.Side.BLUE);
                 Duels.testReady(red, blue);
@@ -165,10 +168,15 @@ public final class DuelGameTest {
                 try {
                     helper.assertTrue(Duels.fighting(), "The friendly duel did not start");
                     long before = port.wallet(r);
-                    red.teleportTo(kit.pos(20, 20).getX(), kit.y, kit.pos(20, 20).getZ());
+                    // Mid fight nobody opens a gate, not a stranger and not a duellist at the other gate.
+                    helper.assertTrue(Duels.testClickGate(third, Duels.Side.BLUE, false) == net.minecraft.world.InteractionResult.FAIL,
+                            "A stranger's click on a gate was let through mid fight");
+                    helper.assertTrue(Duels.testClickGate(red, Duels.Side.BLUE, true) == net.minecraft.world.InteractionResult.FAIL && Duels.fighting(),
+                            "A click on the opponent's gate did something");
+                    Duels.testClickGate(red, Duels.Side.RED, true);
                     helper.runAfterDelay(2, () -> {
                         try {
-                            helper.assertTrue(!Duels.fighting() && port.wallet(r) == before, "Leaving the pit did not end a friendly duel as a loss");
+                            helper.assertTrue(!Duels.fighting() && port.wallet(r) == before, "Yielding at your own gate did not end a friendly duel");
 
                             // A draw when the time runs out.
                             Duels.testGate(red, Duels.Side.RED);

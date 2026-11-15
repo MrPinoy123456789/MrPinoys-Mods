@@ -43,6 +43,8 @@ public final class ReloadCommands {
      * are placed: changed live, the gate, sieges and gap checks would use the new size against plots of the old one.
      */
     static final Set<String> RESTART = Set.of("profile", "timeScale", "keepRadiusChunks", "seasonPlotRadius");
+    /** Where the duel arena is: changed mid duel, both duellists would be "outside" it (audit 2026-11-15, 6). */
+    static final Set<String> ARENA = Set.of("duelPit", "duelDimension", "duelRedGate", "duelRedStart", "duelBlueGate", "duelBlueStart");
 
     private static final Gson GSON = new Gson();
     private static final int SHOWN = 14;
@@ -112,7 +114,8 @@ public final class ReloadCommands {
 
         List<String> changed = new ArrayList<>();
         List<String> restart = new ArrayList<>();
-        applyKnobs(knobs.knobs(), live, changed, restart);
+        List<String> held = new ArrayList<>();
+        applyKnobs(knobs.knobs(), live, changed, restart, held);
         // Two knobs are copied into objects made at start; hand them the new values.
         if (CharterServer.running() && CharterServer.runtime().knobs == live) {
             CharterRuntime rt = CharterServer.runtime();
@@ -133,6 +136,7 @@ public final class ReloadCommands {
         List<String> lines = new ArrayList<>();
         lines.add(changed.isEmpty() ? Text.get("admin.reload.none") : Text.get("admin.reload.done", "count", changed.size()));
         if (!restart.isEmpty()) lines.add(Text.get("admin.reload.restart", "keys", String.join(", ", restart)));
+        if (!held.isEmpty()) lines.add(Text.get("admin.reload.duel_on", "keys", String.join(", ", held)));
         lines.addAll(changed);
         for (String note : knobs.notes()) lines.add(note);
         return new Result(false, lines);
@@ -140,6 +144,12 @@ public final class ReloadCommands {
 
     /** Copies each changed knob into the live set, unless it waits for a restart. */
     static void applyKnobs(Knobs fresh, Knobs live, List<String> changed, List<String> restart) {
+        applyKnobs(fresh, live, changed, restart, new ArrayList<>());
+    }
+
+    /** As above; the arena knobs are kept as they are while a duel is counting down or being fought, and listed in {@code held}. */
+    static void applyKnobs(Knobs fresh, Knobs live, List<String> changed, List<String> restart, List<String> held) {
+        boolean duelOn = charter.mc.duel.Duels.underway();
         for (Field field : Knobs.class.getFields()) {
             int mods = field.getModifiers();
             if (Modifier.isStatic(mods) || Modifier.isFinal(mods)) continue;
@@ -151,6 +161,10 @@ public final class ReloadCommands {
                 if (a.equals(b)) continue;
                 if (RESTART.contains(field.getName())) {
                     restart.add(field.getName());
+                    continue;
+                }
+                if (duelOn && ARENA.contains(field.getName())) {
+                    held.add(field.getName());
                     continue;
                 }
                 field.set(live, now);
