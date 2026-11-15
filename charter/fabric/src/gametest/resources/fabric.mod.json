@@ -17,6 +17,7 @@
       "charter.gametest.LandPlacementGameTest",
       "charter.gametest.RaceCombatGameTest",
       "charter.gametest.AdminKingdomBypassGameTest",
+      "charter.gametest.ClaimBorderGameTest",
       "charter.gametest.AdminGodmodeGameTest",
       "charter.gametest.LocatorBarGameTest",
       "charter.gametest.FriendlyFireGameTest",

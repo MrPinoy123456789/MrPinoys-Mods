@@ -1585,8 +1585,9 @@ All three are server-side, so Java and Bedrock players (through Geyser) see the 
 - `closedKeeps` (`KeepGate`): a player who is not a member of the keep's kingdom, not at war with it (`WarBook.between`)
   and not an operator is put back where they last stood outside, or just past the nearest edge, a few times a second.
   The action bar says "This keep is closed to strangers." Mercenaries count as strangers. Off by default.
-- `keepBorderGlow` (`KeepBorders`): end rod particles along the ground edge of every keep within 40 blocks of a player,
-  with nothing in hand. It replaces the hand-built stone walls. End rod maps cleanly to Bedrock; coloured dust may not,
+- `keepBorderGlow` (`KeepBorders`): end rod particles along the ground edge of all claimed land within 40 blocks of a
+  player, with nothing in hand: keeps, outposts and an admin kingdom's far land alike (owner, 2026-11-14). The line runs
+  round the outside of each kingdom's connected land, and once where two kingdoms meet. It replaces the hand-built stone walls. End rod maps cleanly to Bedrock; coloured dust may not,
   so the line is one colour. Off by default.
 - Instant villager restock is not in Charter. It is its own small mod, `instantrestock/` (`MrPinoys_InstantRestock`),
   one mixin, no settings.

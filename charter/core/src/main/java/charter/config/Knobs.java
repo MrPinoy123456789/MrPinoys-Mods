@@ -373,7 +373,7 @@ public final class Knobs {
     public boolean bedrockNativeForms = true;
     /** Operators are given an Admin Book (the operators' menu as an item) when they join or respawn without one. */
     public boolean opsGetAdminBook = true;
-    /** Whether every player sees a glowing line along nearby keep borders without holding anything. */
+    /** Whether every player sees a glowing line along nearby claim borders (every kind of claim) without holding anything. */
     public boolean keepBorderGlow = false;
     /**
      * Extra effects only for Bedrock players, by race node path. Bedrock has no Dolphin's Grace, so the Merfolk get
