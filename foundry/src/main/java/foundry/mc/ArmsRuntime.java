@@ -286,7 +286,7 @@ public final class ArmsRuntime {
                         net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE)), v.z);
                 e.syncVelocity = true;
             } else if (!e.onGround() && height >= 0.5 && height <= above
-                    && !(e instanceof ServerPlayer ally && ownKingdom(p, ally))) {
+                    && !(e instanceof ServerPlayer ally && ownKingdom(p, ally)) && foundry.api.FoundryProtection.mayAffect(p, e)) {
                 e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, slowFalling, 0));
                 if (e instanceof ServerPlayer flyer) {
                     if (!FairyFlight.spend(flyer)) DoubleJump.spend(flyer);

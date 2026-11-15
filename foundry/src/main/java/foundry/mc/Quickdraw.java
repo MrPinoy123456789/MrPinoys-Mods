@@ -125,7 +125,7 @@ public final class Quickdraw {
             var outcome = ShieldBreak.strike(level, target, level.damageSources().playerAttack(player), d.amount());
             // a cut that land protection or friendly fire refused leaves the target as it was: no slow, no broken shield
             if (outcome == ShieldBreak.Outcome.REFUSED) continue;
-            if (d.effect() != null) target.addEffect(new MobEffectInstance(d.effect(), d.duration(), d.amplifier()));
+            if (d.effect() != null) target.addEffect(new MobEffectInstance(d.effect(), d.duration(), d.amplifier()), player);
             ShieldBreak.disable(level, target, d.action().intParam("disable_shield", 0));
             level.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + target.getBbHeight() * 0.6,
                     target.getZ(), 1, 0, 0, 0, 0);

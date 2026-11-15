@@ -404,13 +404,16 @@ public final class MechanicHost implements MechanicRunner.Host {
                         // Potency: what the weapon does to what it strikes lasts a quarter longer for each level
                         if ("hit".equals(action.param("target", "self")) && hit != null) ticks = ticks * (4 + level(POTENCY)) / 4;
                         var instance = new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0));
+                        boolean harmful = effect.value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL;
                         boolean onlyHurt = Boolean.parseBoolean(action.param("only_hurt", "false"));
                         int guard = action.intParam("root_guard", 0);
                         int rootTicks = ticks;
                         if ("area".equals(action.param("target", "self")) && Boolean.parseBoolean(action.param("mobs", "false"))) {
                             // every living thing around the entity struck (the caster when nothing was), never the caster
                             for (LivingEntity e : around(action)) {
-                                if ((!onlyHurt || hurt.contains(e)) && RootGuard.allow(e, rootTicks, guard)) e.addEffect(new MobEffectInstance(instance));
+                                if ((!onlyHurt || hurt.contains(e)) && (!harmful || mayAffect(e)) && RootGuard.allow(e, rootTicks, guard)) {
+                                    e.addEffect(new MobEffectInstance(instance), player);
+                                }
                             }
                         } else if ("area".equals(action.param("target", "self"))) {
                             double r = action.decimalParam("radius", 1);
@@ -420,12 +423,16 @@ public final class MechanicHost implements MechanicRunner.Host {
                             for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class,
                                     player.getBoundingBox().inflate(r), p -> p.isAlive() && p.distanceToSqr(player) <= r * r)) {
                                 if (ownKingdom && p != player && !foundry.core.mechanics.Combat.sameKingdom(mine, kingdomOf.apply(p))) continue;
-                                if (passesFilters(action, p) && (!onlyHurt || hurt.contains(p)) && RootGuard.allow(p, rootTicks, guard)) {
-                                    p.addEffect(new MobEffectInstance(instance));
+                                if (passesFilters(action, p) && (!onlyHurt || hurt.contains(p)) && (!harmful || mayAffect(p))
+                                        && RootGuard.allow(p, rootTicks, guard)) {
+                                    if (p == player) p.addEffect(new MobEffectInstance(instance));
+                                    else p.addEffect(new MobEffectInstance(instance), player);
                                 }
                             }
-                        } else if ((!onlyHurt || hurt.contains(target)) && RootGuard.allow(target, rootTicks, guard)) {
-                            target.addEffect(instance);
+                        } else if ((!onlyHurt || hurt.contains(target)) && (!harmful || mayAffect(target))
+                                && RootGuard.allow(target, rootTicks, guard)) {
+                            if (target == player) target.addEffect(instance);
+                            else target.addEffect(instance, player);
                             // invisibility from one of our weapons hides the whole player, gear and race looks too
                             if (effect.is(net.minecraft.world.effect.MobEffects.INVISIBILITY) && target instanceof ServerPlayer p) {
                                 ArmourCloak.hide(p, ticks);
@@ -477,6 +484,8 @@ public final class MechanicHost implements MechanicRunner.Host {
                 boolean onlyHurtKnock = Boolean.parseBoolean(action.param("only_hurt", "false"));
                 for (LivingEntity e : who) {
                     if (onlyHurtKnock && !hurt.contains(e)) continue;
+                    // a push or a yank reaches a player only when the caster could hurt them now (spawn, a duel pit)
+                    if (!mayAffect(e)) continue;
                     if (yank) Effects.yank(player, e, Effects.reeled(player, e, Math.abs(strength), action.decimalParam("reel", 0)), lift);
                     else Effects.knock(player, e, strength, lift);
                 }
@@ -593,11 +602,12 @@ public final class MechanicHost implements MechanicRunner.Host {
                     .ifPresent(effect -> {
                         // Potency stretches it, as on a struck target
                         int ticks = action.intParam("duration", 100) * (4 + level(POTENCY)) / 4;
+                        boolean harmful = effect.value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL;
                         boolean onlyHurt = Boolean.parseBoolean(action.param("only_hurt", "false"));
                         int guard = action.intParam("root_guard", 0);
                         for (LivingEntity e : nearImpact(action)) {
-                            if ((!onlyHurt || hurt.contains(e)) && RootGuard.allow(e, ticks, guard)) {
-                                e.addEffect(new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0)));
+                            if ((!onlyHurt || hurt.contains(e)) && (!harmful || mayAffect(e)) && RootGuard.allow(e, ticks, guard)) {
+                                e.addEffect(new MobEffectInstance(effect, ticks, action.intParam("amplifier", 0)), player);
                             }
                         }
                     });
@@ -608,6 +618,7 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "ignite" -> ignite(nearImpact(action), action.intParam("seconds", 3));
             case "knockback" -> {
                 for (LivingEntity e : nearImpact(action)) {
+                    if (!mayAffect(e)) continue;
                     Effects.knockFrom(impact, player, e, action.decimalParam("strength", 0.5), action.decimalParam("lift", 0.2));
                 }
             }
@@ -658,6 +669,16 @@ public final class MechanicHost implements MechanicRunner.Host {
 
     private void harm(ServerLevel level, LivingEntity e, float amount) {
         if (e.hurtServer(level, level.damageSources().indirectMagic(player, player), amount)) hurt.add(e);
+    }
+
+    /**
+     * A push, a pull or a harmful effect reaches a player only when the caster could hurt them now
+     * ({@link foundry.api.FoundryProtection}: spawn, admin godmode, friendly fire, a duel pit). Not whether this run's own
+     * hit landed: a player just hit is briefly immune to more damage, and a yank or a blast must still move them then.
+     * Mobs and the caster are never asked.
+     */
+    private boolean mayAffect(LivingEntity e) {
+        return foundry.api.FoundryProtection.mayAffect(player, e);
     }
 
     /** Sets alight what this run has hurt, among {@code who}. Entities only: no block is ever touched. */

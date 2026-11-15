@@ -118,7 +118,7 @@ public final class Tidewater {
         Vec3 impact = hit.position();
         for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, hit.getBoundingBox().inflate(r),
                 e -> e != p && e != hit && e.isAlive() && !e.isSpectator() && e.distanceToSqr(hit) <= r * r
-                        && MechanicHost.passesFilters(action, e))) {
+                        && MechanicHost.passesFilters(action, e) && foundry.api.FoundryProtection.mayAffect(p, e))) {
             Vec3 to = impact.subtract(e.position());
             Vec3 flat = new Vec3(to.x, 0, to.z);
             if (flat.lengthSqr() < 1.0e-4) continue;

@@ -226,6 +226,8 @@ public class GoblinGameTest {
         goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
         ServerPlayer friend = player(helper, 0.5, 2, 4.5, true);
         ServerPlayer enemy = player(helper, 2.5, 2, 4.5, false);
+        // a player who has not finished loading cannot be hurt, so no power may blind them either
+        enemy.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
         helper.runAfterDelay(25, () -> {
             goblin.setShiftKeyDown(true);
             goblin.getMainHandItem().getItem().use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
@@ -249,5 +251,104 @@ public class GoblinGameTest {
                     "The ears are not on the head: " + head);
             helper.succeed();
         });
+    }
+
+    /** Players a stand in for Charter's spawn rule refuses to hurt (a Fabric ALLOW_DAMAGE listener, as Charter's is). */
+    private static final java.util.Set<java.util.UUID> SAFE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static boolean safeListening;
+
+    private static ServerPlayer target(GameTestHelper helper, double x, double z, boolean safe) {
+        ServerPlayer p = player(helper, x, 2, z, false);
+        // a player is not hurt until their client says it has loaded
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        if (safe) SAFE.add(p.getUUID());
+        p.setDeltaMovement(Vec3.ZERO);
+        return p;
+    }
+
+    private static boolean moved(ServerPlayer p) {
+        return p.getDeltaMovement().lengthSqr() > 1e-6;
+    }
+
+    private static ItemStack item(String id) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(id)));
+    }
+
+    /**
+     * A power never pushes, pulls or blinds a player it could not hurt (owner, 2026-11-15, after the duel arena audit):
+     * on protected land a Snaghook yank, a Sunburst Arbalest blast and an Azrak pick slam leave a protected player where
+     * they stand, Pocket Sand does not blind them, and a rule another mod registers (Charter's duel pit) is obeyed. All
+     * four still work on a player who can be hurt.
+     */
+    @GameTest(maxTicks = 20)
+    public void aPowerNeverMovesOrBlindsAProtectedPlayer(GameTestHelper helper) {
+        if (!safeListening) {
+            safeListening = true;
+            net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                    !SAFE.contains(entity.getUUID()));
+        }
+        ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
+        ServerPlayer safe = target(helper, 1.5, 7.5, true);
+        ServerPlayer open = target(helper, 14.5, 7.5, false);
+        try {
+            // the Snaghook's yank
+            goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
+            foundry.mc.MechanicHost.strike("snag", goblin, safe);
+            helper.assertFalse(moved(safe), "A Snaghook yanked a protected player: " + safe.getDeltaMovement());
+            foundry.mc.MechanicHost.strike("snag", goblin, open);
+            helper.assertTrue(moved(open), "A Snaghook did not yank a player who can be hurt");
+
+            // Pocket Sand
+            open.setDeltaMovement(Vec3.ZERO);
+            foundry.mc.MechanicHost.strike("sand", goblin, safe);
+            helper.assertFalse(safe.hasEffect(MobEffects.BLINDNESS), "Pocket Sand blinded a protected player");
+            foundry.mc.MechanicHost.strike("sand", goblin, open);
+            helper.assertTrue(open.hasEffect(MobEffects.BLINDNESS), "Pocket Sand did not blind a player who can be hurt");
+
+            // the Sunburst Arbalest's blast
+            goblin.setItemInHand(InteractionHand.MAIN_HAND, item("kingdoms:sunburst_arbalest"));
+            safe.setDeltaMovement(Vec3.ZERO);
+            open.setDeltaMovement(Vec3.ZERO);
+            foundry.mc.MechanicHost.strike("sun", goblin, safe);
+            helper.assertFalse(moved(safe), "An Arbalest blast threw a protected player: " + safe.getDeltaMovement());
+            foundry.mc.MechanicHost.strike("sun", goblin, open);
+            helper.assertTrue(moved(open), "An Arbalest blast did not throw a player who can be hurt");
+
+            // the Azrak pick's slam, from a Dwarf beside each
+            safe.setDeltaMovement(Vec3.ZERO);
+            open.setDeltaMovement(Vec3.ZERO);
+            for (ServerPlayer victim : List.of(safe, open)) {
+                ServerPlayer dwarf = player(helper, victim.getX() - helper.absoluteVec(Vec3.ZERO).x, 2,
+                        victim.getZ() - helper.absoluteVec(Vec3.ZERO).z - 2, false);
+                TestPerms.grant(dwarf, "race:azrak");
+                dwarf.setItemInHand(InteractionHand.MAIN_HAND, item("kingdoms:azrak_pick_1"));
+                dwarf.getMainHandItem().getItem().use(helper.getLevel(), dwarf, InteractionHand.MAIN_HAND);
+            }
+            helper.assertFalse(moved(safe), "A pick slam threw a protected player: " + safe.getDeltaMovement());
+            helper.assertTrue(moved(open), "A pick slam did not throw a player who can be hurt");
+
+            // a rule from another mod (Charter's duel pit) refuses a player the default would allow
+            java.util.function.BiPredicate<ServerPlayer, ServerPlayer> pit = (caster, who) -> who != open;
+            foundry.api.FoundryProtection.register(pit);
+            try {
+                open.setDeltaMovement(Vec3.ZERO);
+                open.removeEffect(MobEffects.BLINDNESS);
+                goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
+                foundry.mc.MechanicHost.strike("snag", goblin, open);
+                foundry.mc.MechanicHost.strike("sand", goblin, open);
+                helper.assertFalse(moved(open), "A registered rule did not stop the yank");
+                helper.assertFalse(open.hasEffect(MobEffects.BLINDNESS), "A registered rule did not stop the sand");
+            } finally {
+                foundry.api.FoundryProtection.unregister(pit);
+            }
+            // a mob is never asked: the yank still reaches a cow
+            Cow cow = helper.spawnWithNoFreeWill(EntityTypes.COW, new Vec3(6.5, 2, 7.5));
+            cow.setDeltaMovement(Vec3.ZERO);
+            foundry.mc.MechanicHost.strike("snag", goblin, cow);
+            helper.assertTrue(cow.getDeltaMovement().lengthSqr() > 1e-6, "A mob was not yanked");
+        } finally {
+            SAFE.remove(safe.getUUID());
+        }
+        helper.succeed();
     }
 }
