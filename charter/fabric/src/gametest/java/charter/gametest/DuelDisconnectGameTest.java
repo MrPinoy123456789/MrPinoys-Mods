@@ -106,8 +106,9 @@ public final class DuelDisconnectGameTest {
             kit.close();
         };
         step(cleanup, () -> {
-            String warn = Text.get("duel.disconnect_warn");
-            helper.assertTrue(!warn.equals("duel.disconnect_warn") && !Text.get("duel.disconnect_count").equals("duel.disconnect_count"),
+            String warn = Text.get("duel.disconnect_warn", "seconds", k.duelRejoinSeconds);
+            helper.assertTrue(!warn.equals("duel.disconnect_warn") && !Text.get("duel.disconnect_count").equals("duel.disconnect_count")
+                    && !warn.contains("{seconds}"),
                     "The disconnect lines are missing");
             Duels.testGate(red, Duels.Side.RED);
             Duels.testGate(blue, Duels.Side.BLUE);

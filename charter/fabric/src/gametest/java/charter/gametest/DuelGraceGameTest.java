@@ -48,7 +48,7 @@ public final class DuelGraceGameTest {
         Duels.testSkipCount();
     }
 
-    @GameTest(maxTicks = 300, environment = BATCH)
+    @GameTest(maxTicks = 400, environment = BATCH)
     public void aDropPausesTheFightAndAReturnResumesIt(GameTestHelper helper) {
         LandKit kit = new LandKit(helper);
         CharterRuntime rt = kit.rt;
@@ -100,23 +100,45 @@ public final class DuelGraceGameTest {
         step(cleanup, () -> duel(red, blue));
         helper.runAfterDelay(3, () -> step(cleanup, () -> {
             helper.assertTrue(Duels.fighting(), "The fight did not start");
-            red.hurtServer(kit.level, kit.level.damageSources().playerAttack(blue), 4f);
+            // Fourth audit, 1: a drop just after the opponent's hit gets no grace; it is a loss at once.
+            red.hurtServer(kit.level, kit.level.damageSources().playerAttack(blue), 2f);
             red.setInvulnerableTime(0);
+            Duels.testGone(red);
+            Duels.testLeft(red);
+            helper.assertTrue(!Duels.underway() && port.wallet(r) == full - 64L * 10,
+                    "A drop just after the opponent's hit got a grace: red " + port.wallet(r));
+            Duels.testGone(null);
+            port.bank(r, full);
+            port.bank(b, full);
+            red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+            blue.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() + 8.5);
+            duel(red, blue);
+        }));
+        helper.runAfterDelay(7, () -> step(cleanup, () -> {
+            helper.assertTrue(Duels.fighting(), "The second fight did not start");
             blue.hurtServer(kit.level, kit.level.damageSources().playerAttack(red), 6f);
             blue.setInvulnerableTime(0);
             blue.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 600, 2));
+            // Fourth audit, 2: chipped absorption and Health Boost hearts are held as they are.
+            blue.addEffect(new MobEffectInstance(MobEffects.HEALTH_BOOST, 1200, 0));
+            blue.setHealth(22f);
+            blue.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 1200, 0));
+            blue.setAbsorptionAmount(3f);
+        }));
+        helper.runAfterDelay(9, () -> step(cleanup, () -> {
             float redHealth = red.getHealth();
             float blueHealth = blue.getHealth();
-            // Red drops: the fight pauses rather than ends.
+            // Red drops, inside the pit and not just hit: the fight pauses rather than ends.
             Duels.testGone(red);
             Duels.testLeft(red);
             helper.assertTrue(Duels.fighting() && Duels.paused(), "A drop mid fight did not pause it");
             int regen = blue.getEffect(MobEffects.REGENERATION).getDuration();
             helper.runAfterDelay(30, () -> step(cleanup, () -> {
+                helper.assertTrue(blue.getAbsorptionAmount() == 3f, "Absorption changed in the pause: " + blue.getAbsorptionAmount());
+                helper.assertTrue(blue.getHealth() == 22f, "Health Boost hearts were clipped in the pause: " + blue.getHealth());
                 // Nothing heals, ticks down or hurts during the pause.
                 helper.assertTrue(blue.getHealth() == blueHealth, "The waiting duellist healed in the pause: " + blue.getHealth() + " from " + blueHealth);
-                helper.assertTrue(blue.getEffect(MobEffects.REGENERATION) != null && blue.getEffect(MobEffects.REGENERATION).getDuration() == regen,
-                        "An effect ran down in the pause");
+                helper.assertTrue(blue.getEffect(MobEffects.REGENERATION) != null, "An effect was lost in the pause");
                 blue.hurtServer(kit.level, kit.level.damageSources().playerAttack(red), 5f);
                 helper.assertTrue(blue.getHealth() == blueHealth, "A duellist was hurt in the pause");
                 // Red is back inside the grace: a three second count, then the fight goes on as it was.
@@ -126,6 +148,8 @@ public final class DuelGraceGameTest {
                 helper.runAfterDelay(65, () -> step(cleanup, () -> {
                     helper.assertTrue(Duels.fighting() && !Duels.paused(), "The fight did not resume after the count");
                     helper.assertTrue(red.getHealth() == redHealth, "The returning duellist's health changed: " + red.getHealth() + " from " + redHealth);
+                    helper.assertTrue(blue.getEffect(MobEffects.REGENERATION) != null && blue.getEffect(MobEffects.REGENERATION).getDuration() >= regen - 2,
+                            "The pause took effect time from the waiting duellist: " + blue.getEffect(MobEffects.REGENERATION));
                     // A second drop by the same player is a loss at once.
                     Duels.testGone(red);
                     Duels.testLeft(red);

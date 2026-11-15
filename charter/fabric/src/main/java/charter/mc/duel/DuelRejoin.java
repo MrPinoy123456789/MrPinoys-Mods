@@ -32,8 +32,11 @@ final class DuelRejoin {
      * {@code effects} are the effects they came in with as "id|amplifier|ticks left"; {@code snapshot} false means the
      * start was not taken, so only a move out.
      */
-    record Entry(UUID player, String side, boolean won, float health, List<String> effects, boolean snapshot) {
+    record Entry(UUID player, String side, boolean won, float health, List<String> effects, boolean snapshot, String duel) {
     }
+
+    /** The tag on a player whose restore for a duel was done: this plus the duel id. */
+    static final String DONE = "charter.duel_restored.";
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -52,14 +55,14 @@ final class DuelRejoin {
         }
     }
 
-    void add(UUID player, Duels.Side side, boolean won, float health, Map<Holder<MobEffect>, MobEffectInstance> had) {
+    void add(UUID player, Duels.Side side, boolean won, float health, Map<Holder<MobEffect>, MobEffectInstance> had, String duel) {
         entries.removeIf(e -> e.player().equals(player));
         List<String> ids = new ArrayList<>();
         for (var h : had.entrySet()) {
             Identifier id = BuiltInRegistries.MOB_EFFECT.getKey(h.getKey().value());
             if (id != null) ids.add(id + "|" + h.getValue().getAmplifier() + "|" + h.getValue().getDuration());
         }
-        entries.add(new Entry(player, side.name(), won, health, ids, health > 0));
+        entries.add(new Entry(player, side.name(), won, health, ids, health > 0, duel == null ? "" : duel));
         save();
     }
 

@@ -152,31 +152,58 @@ public final class Duels {
     static long resumeAt;
     static long fightLeft;
     static Vec3 leftAt;
+    /** The tick the pause began: ring out marks move forward by the pause's length at the resume (fourth audit, 1). */
+    static long pausedAt;
     static float leftYaw;
     static float leftPitch;
+    /** Ticks after a pause starts in which the waiting one dropping too is a draw, not their loss. */
+    static final int BOTH_DROP_TICKS = 10;
     /** Each side's state while held: put back on them every tick of the pause. */
     static final java.util.Map<UUID, Held> HELD = new java.util.HashMap<>();
 
     /** A player's state at the pause: where, health, effects with their time left, hunger, fire, air. */
-    record Held(Vec3 at, float yaw, float pitch, float health, java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>,
-            net.minecraft.world.effect.MobEffectInstance> effects, int food, float saturation, int fire, int air) {
+    record Held(Vec3 at, float yaw, float pitch, float health, float absorption, java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>, net.minecraft.world.effect.MobEffectInstance> effects, int food, float saturation, int fire,
+                int air, double fall, Vec3 motion) {
         static Held of(ServerPlayer p) {
             java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>, net.minecraft.world.effect.MobEffectInstance> e = new java.util.HashMap<>();
             p.getActiveEffectsMap().forEach((k, v) -> e.put(k, new net.minecraft.world.effect.MobEffectInstance(v)));
             var food = p.getFoodData();
-            return new Held(p.position(), p.getYRot(), p.getXRot(), p.getHealth(), e, food.getFoodLevel(), food.getSaturationLevel(),
-                    p.getRemainingFireTicks(), p.getAirSupply());
+            return new Held(p.position(), p.getYRot(), p.getXRot(), p.getHealth(), p.getAbsorptionAmount(), e, food.getFoodLevel(),
+                    food.getSaturationLevel(), p.getRemainingFireTicks(), p.getAirSupply(), p.fallDistance, p.getDeltaMovement());
         }
 
-        /** Puts it all back: no move, no heal, no hunger, no effect ticking down, no fire burning out. */
+        /**
+         * Each tick of the pause: no move, no heal, no hunger, no fire burning out, no item in use (fourth audit, 2 and 5).
+         * An effect is re-added only when it went or changed level, so absorption and Health Boost are never refilled and
+         * Bedrock sees no flicker; their time left is put back once, at the resume. Health and absorption come last, after
+         * the effects, so Health Boost hearts are never clipped.
+         */
         void hold(ServerPlayer p) {
             if (p.position().distanceToSqr(at) > 0.0001) {
                 p.teleportTo((ServerLevel) p.level(), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
             }
             p.setDeltaMovement(Vec3.ZERO);
-            p.resetFallDistance();
-            p.setHealth(health);
+            p.fallDistance = 0;
+            if (p.isUsingItem()) p.stopUsingItem();
             for (var k : List.copyOf(p.getActiveEffectsMap().keySet())) if (!effects.containsKey(k)) p.removeEffect(k);
+            effects.forEach((k, v) -> {
+                var now = p.getEffect(k);
+                if (now == null || now.getAmplifier() != v.getAmplifier()) {
+                    p.removeEffect(k);
+                    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(v));
+                }
+            });
+            p.setHealth(health);
+            p.setAbsorptionAmount(absorption);
+            var f = p.getFoodData();
+            f.setFoodLevel(food);
+            f.setSaturation(saturation);
+            p.setRemainingFireTicks(fire);
+            p.setAirSupply(air);
+        }
+
+        /** At the resume: every effect's time left as it was at the pause, and the fall and the swing under way given back. */
+        void release(ServerPlayer p) {
             effects.forEach((k, v) -> {
                 var now = p.getEffect(k);
                 if (now == null || now.getDuration() != v.getDuration() || now.getAmplifier() != v.getAmplifier()) {
@@ -184,11 +211,11 @@ public final class Duels {
                     p.addEffect(new net.minecraft.world.effect.MobEffectInstance(v));
                 }
             });
-            var f = p.getFoodData();
-            f.setFoodLevel(food);
-            f.setSaturation(saturation);
-            p.setRemainingFireTicks(fire);
-            p.setAirSupply(air);
+            p.setHealth(health);
+            p.setAbsorptionAmount(absorption);
+            p.fallDistance = fall;
+            p.setDeltaMovement(motion);
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
         }
     }
     /** Duellists who were offline when their duel ended, to be put out and restored when they come back. */
@@ -312,9 +339,9 @@ public final class Duels {
         UseBlockCallback.EVENT.register(PHASE, (player, level, hand, hit) ->
                 paused != null && sideOf(player.getUUID()) != null ? InteractionResult.FAIL : InteractionResult.PASS);
         // In a duel a duellist places no fluid and no block, staff included (third audit, 7).
-        UseBlockCallback.EVENT.register(PHASE, (player, level, hand, hit) -> placing(player, player.getItemInHand(hand)) ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseBlockCallback.EVENT.register(PHASE, (player, level, hand, hit) -> placing(player, player.getItemInHand(hand), true) ? InteractionResult.FAIL : InteractionResult.PASS);
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
-            if (placing(player, player.getItemInHand(hand))) return InteractionResult.FAIL;
+            if (placing(player, player.getItemInHand(hand), false)) return InteractionResult.FAIL;
             if (paused != null && sideOf(player.getUUID()) != null) return InteractionResult.FAIL;
             if (phase == Phase.FIGHT && player instanceof ServerPlayer sp && sideOf(sp.getUUID()) != null) {
                 var item = sp.getItemInHand(hand);
@@ -481,7 +508,7 @@ public final class Duels {
     /** The opponent just hit, pushed or pulled this duellist: leaving the pit in the next few seconds is a ring out. */
     static void marked(ServerPlayer v) {
         Side s = sideOf(v.getUUID());
-        if (phase == Phase.FIGHT && s != null) corner(s).hitAt = ticks;
+        if (phase == Phase.FIGHT && paused == null && s != null) corner(s).hitAt = ticks;
     }
 
     /**
@@ -504,7 +531,7 @@ public final class Duels {
         if (phase == Phase.SETUP || source == null || !(target instanceof ServerPlayer v) || sideOf(v.getUUID()) == null) return false;
         Player by = FriendlyFire.playerBehind(source);
         if (by != null && sideOf(by.getUUID()) == null) return true;
-        if (by != null && by != v && phase == Phase.FIGHT) corner(sideOf(v.getUUID())).hitAt = ticks;
+        if (by != null && by != v && phase == Phase.FIGHT && paused == null) corner(sideOf(v.getUUID())).hitAt = ticks;
         return false;
     }
 
@@ -660,7 +687,7 @@ public final class Duels {
         body.add(BookDialogs.text(line(Side.RED)));
         body.add(BookDialogs.text(line(Side.BLUE)));
         // Owner, 2026-11-15: "have a warning about disconnects". On the screen with Agree and Ready, so it has been seen.
-        body.add(BookDialogs.text(Text.get("duel.disconnect_warn") + " " + Text.get("duel.time_draw", "minutes", Math.max(1, knobs().duelMinutes))));
+        body.add(BookDialogs.text(warning() + " " + Text.get("duel.time_draw", "minutes", Math.max(1, knobs().duelMinutes))));
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(BookDialogs.act(player, Text.get("duel.button.stake"), null, Duels::stakeForm).icon(BookIcons.YES));
         int seen = version;
@@ -847,8 +874,10 @@ public final class Duels {
         charter.mc.cmd.Teleports.cancelQuietly(red);
         charter.mc.cmd.Teleports.cancelQuietly(blue);
         walkOut(red.level().getServer());
-        title(red, String.valueOf(COUNT_SECONDS), Text.get("duel.disconnect_count"), ChatFormatting.GOLD);
-        title(blue, String.valueOf(COUNT_SECONDS), Text.get("duel.disconnect_count"), ChatFormatting.GOLD);
+        String sub = knobs().duelRejoinSeconds > 0 ? Text.get("duel.disconnect_count", "seconds", knobs().duelRejoinSeconds)
+                : Text.get("duel.disconnect_count_off");
+        title(red, String.valueOf(COUNT_SECONDS), sub, ChatFormatting.GOLD);
+        title(blue, String.valueOf(COUNT_SECONDS), sub, ChatFormatting.GOLD);
     }
 
     /** "duel stake, duel mhx2k1, vs Moss": both bank lines name the duel and the other side. */
@@ -960,6 +989,9 @@ public final class Duels {
         Player attacker = FriendlyFire.playerBehind(source.getEntity());
         boolean victimIn = entity instanceof ServerPlayer v && sideOf(v.getUUID()) != null;
         boolean attackerIn = attacker != null && sideOf(attacker.getUUID()) != null;
+        // Lightning carries no cause in its damage, so a third party's Channeling trident could kill: no lightning hurts a
+        // duellist (fourth audit, 3). The opponent's own Channeling bolt is refused with it, a small cost.
+        if (victimIn && source.is(net.minecraft.world.damagesource.DamageTypes.LIGHTNING_BOLT)) return false;
         // A pet's bite is its owner's in playerBehind, but it is no duel hit: refused.
         if (victimIn && attacker != null && attacker != entity) {
             return duelHit(entity, source);
@@ -1043,7 +1075,7 @@ public final class Duels {
             ServerPlayer p = online(id);
             if (p == null) {
                 // Offline (they disconnected): put out and restored when they come back, from the same snapshot.
-                if (id != null && rejoin != null) rejoin.add(id, side, side == winner, health[side.ordinal()], effects.get(side.ordinal()));
+                if (id != null && rejoin != null) rejoin.add(id, side, side == winner, health[side.ordinal()], effects.get(side.ordinal()), duelId);
                 continue;
             }
             boolean won = side == winner;
@@ -1159,11 +1191,15 @@ public final class Duels {
         ServerLevel level = server == null ? null : arenaLevel(server);
         if (e != null) {
             Side side = Side.valueOf(e.side());
-            // Only a player still in the pit is restored (third audit, 8): one restored before, whose entry a failed save
-            // kept, is outside it already and gets nothing a second time.
-            boolean there = level != null && inPit(player);
-            if (there) put(player, level, outside(side));
-            if (there && e.snapshot()) restore(player, e.won(), e.health(), DuelRejoin.holders(e.effects()));
+            // Restored once per duel (fourth audit, 10): a tag on the player, saved with them, says this duel's restore was
+            // done, so an entry a failed save kept is never applied twice, wherever they stand.
+            String done = DuelRejoin.DONE + e.duel();
+            if (!player.entityTags().contains(done)) {
+                if (level != null && inPit(player)) put(player, level, outside(side));
+                if (e.snapshot()) restore(player, e.won(), e.health(), DuelRejoin.holders(e.effects()));
+                for (String tag : List.copyOf(player.entityTags())) if (tag.startsWith(DuelRejoin.DONE)) player.removeTag(tag);
+                player.addTag(done);
+            }
             return;
         }
         if (level != null && phase != Phase.SETUP && sideOf(player.getUUID()) == null && inPit(player)) walkOut(player, level);
@@ -1201,9 +1237,16 @@ public final class Duels {
             // Anyone dropping while the fight is paused: the one already gone keeps their grace; the one waiting, or the
             // returning one dropping again in the resume count, loses.
             if (paused == mine && resumeAt == 0) return;
+            // Both dropping within a moment of each other (a hiccup that took both) is a draw (fourth audit, 6).
+            if (paused != mine && resumeAt == 0 && ticks - pausedAt <= BOTH_DROP_TICKS) {
+                end(CharterServer.server(), null, "draw_gone");
+                return;
+            }
             end(CharterServer.server(), other(mine), "logout");
-        } else if (corner(mine).dropped || knobs().duelRejoinSeconds <= 0) {
-            // One pause per player per duel: a second drop is a loss at once.
+        } else if (corner(mine).dropped || knobs().duelRejoinSeconds <= 0 || !inPit(player)
+                || ticks - corner(mine).hitAt <= HIT_TICKS) {
+            // One pause per player per duel; and none for a drop out of the pit or just after the opponent's hit, so a drop
+            // can never turn a ring out into a put back (fourth audit, 1). A loss at once.
             lose(player);
         } else {
             pause(player, mine);
@@ -1220,6 +1263,7 @@ public final class Duels {
         MinecraftServer server = CharterServer.server();
         corner(side).dropped = true;
         paused = side;
+        pausedAt = ticks;
         pauseUntil = ticks + knobs().duelRejoinSeconds * 20L;
         resumeAt = 0;
         fightLeft = Math.max(20, fightUntil - ticks);
@@ -1269,10 +1313,19 @@ public final class Duels {
         if (resumeAt > 0) {
             if (ticks >= resumeAt) {
                 fightUntil = ticks + fightLeft;
+                // The pause stopped the clock, so it stops the marks too: a ring out or pearl under way still counts. The
+                // time out of the pit is kept as it was.
+                long length = ticks - pausedAt;
+                for (Corner c : List.of(RED, BLUE)) {
+                    c.hitAt += length;
+                    c.pearlAt += length;
+                    ServerPlayer p = online(c.player);
+                    Held h = p == null ? null : HELD.get(p.getUUID());
+                    if (h != null) h.release(p);
+                }
                 paused = null;
                 resumeAt = 0;
                 HELD.clear();
-                RED.out = BLUE.out = 0;
                 for (Corner c : List.of(RED, BLUE)) {
                     ServerPlayer p = online(c.player);
                     if (p != null) title(p, Text.get("duel.fight"), "", ChatFormatting.RED);
@@ -1297,12 +1350,21 @@ public final class Duels {
         }
     }
 
+    /** The disconnect line, from the rejoin setting (fourth audit, 7). */
+    static String warning() {
+        int s = knobs().duelRejoinSeconds;
+        return s > 0 ? Text.get("duel.disconnect_warn", "seconds", s) : Text.get("duel.disconnect_warn_off");
+    }
+
     /** Whether a duellist in a duel underway is about to place a fluid or a block. */
-    static boolean placing(Player player, net.minecraft.world.item.ItemStack stack) {
+    static boolean placing(Player player, net.minecraft.world.item.ItemStack stack, boolean onBlock) {
         if (phase == Phase.SETUP || sideOf(player.getUUID()) == null) return false;
         var item = stack.getItem();
-        return item instanceof net.minecraft.world.item.BlockItem
-                || (item instanceof net.minecraft.world.item.BucketItem && !stack.is(net.minecraft.world.item.Items.BUCKET));
+        boolean fluid = item instanceof net.minecraft.world.item.BucketItem && !stack.is(net.minecraft.world.item.Items.BUCKET);
+        // On a block: a block, a fluid, or fire. In the air only a bucket places anything, so food is eaten (fourth audit, 8).
+        if (!onBlock) return fluid;
+        return fluid || item instanceof net.minecraft.world.item.BlockItem || item instanceof net.minecraft.world.item.FlintAndSteelItem
+                || item instanceof net.minecraft.world.item.FireChargeItem;
     }
 
     /** Whether the fight is paused for a dropped connection (or counting back in after one). */
@@ -1380,7 +1442,7 @@ public final class Duels {
             if (p == null) continue;
             // Second audit, 3: creative or spectator in the fight can only be a command, so it is that duellist's loss.
             GameType mode = p.gameMode.getGameModeForPlayer();
-            if (phase == Phase.FIGHT && (mode == GameType.CREATIVE || mode == GameType.SPECTATOR)) {
+            if (phase == Phase.FIGHT && (mode == GameType.CREATIVE || mode == GameType.SPECTATOR || Protection.isDrifter(p))) {
                 lose(p);
                 return true;
             }
@@ -1414,9 +1476,29 @@ public final class Duels {
         int removed = 0;
         for (Entity e : level.getEntities((Entity) null, box, e -> e instanceof net.minecraft.world.entity.projectile.Projectile
                 || e instanceof net.minecraft.world.entity.AreaEffectCloud)) {
+            if (e instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident t) {
+                if (phase != Phase.SETUP && !mayThrowHere(owner(e))) {
+                    // Fourth audit, 3: dropped as the item it is, never deleted.
+                    var item = new net.minecraft.world.entity.item.ItemEntity(level, t.getX(), t.getY(), t.getZ(), t.getPickupItemStackOrigin().copy());
+                    t.discard();
+                    level.addFreshEntity(item);
+                    removed++;
+                }
+                continue;
+            }
             if (!stops(e, owner(e))) continue;
             e.discard();
             removed++;
+        }
+        if (phase != Phase.SETUP) {
+            // No experience from outside reaches a duellist's Mending in the pit (the duel itself makes none).
+            int[] p = knobs().duelPit;
+            var pit = new net.minecraft.world.phys.AABB(Math.min(p[0], p[3]), Math.min(p[1], p[4]), Math.min(p[2], p[5]),
+                    Math.max(p[0], p[3]) + 1, Math.max(p[1], p[4]) + 1, Math.max(p[2], p[5]) + 1);
+            for (var orb : level.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, pit)) {
+                orb.discard();
+                removed++;
+            }
         }
         return removed;
     }
@@ -1432,7 +1514,11 @@ public final class Duels {
      * stand; in a duel one from anyone else is stopped only once it is inside the pit itself.
      */
     static boolean stops(Entity e, Entity owner) {
+        // A trident is never deleted: a third party's in a duel is dropped as an item where it is (sweepThrown does that).
         if (e instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident) return false;
+        // Bottles from outside in a duel go, so nobody Mending-repairs a duellist over the wall (fourth audit, 9).
+        if (e instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownExperienceBottle && phase != Phase.SETUP
+                && !mayThrowHere(owner)) return true;
         boolean reaches = e instanceof net.minecraft.world.entity.AreaEffectCloud
                 || e instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion
                 || e instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow
@@ -1606,6 +1692,16 @@ public final class Duels {
     /** Whether the sweep would stop this entity now, for tests. */
     public static boolean testStops(Entity e) {
         return stops(e, owner(e));
+    }
+
+    /** This side's ring out mark, for tests. */
+    public static long testHitAt(ServerPlayer player) {
+        Side s = sideOf(player.getUUID());
+        return s == null ? 0 : corner(s).hitAt;
+    }
+
+    public static long testTicks() {
+        return ticks;
     }
 
     /** Ends the pause's grace now: the leaver loses at the next tick, for tests. */
