@@ -153,17 +153,31 @@ public final class JsonAccountStore implements AccountStore {
         flushIfDirty();
     }
 
+    /**
+     * Writes now and says whether everything recorded so far is on disk. False when the write failed; the file
+     * stays dirty and the timer tries again. Charter's duel escrow asks this after it takes a stake (2026-11-15).
+     */
+    public boolean flushNowOk() {
+        return flushIfDirty();
+    }
+
+    /** True while a change waits to be written. For tests. */
+    boolean dirty() {
+        return dirty.get();
+    }
+
     private final Object writeLock = new Object();
 
-    private void flushIfDirty() {
+    private boolean flushIfDirty() {
         // One write at a time: the timer thread and a synchronous flush share one temp file.
         synchronized (writeLock) {
-            writeOnce();
+            return writeOnce();
         }
     }
 
-    private void writeOnce() {
-        if (!dirty.compareAndSet(true, false)) return;
+    /** True when the file holds every change put before the call (written now, or nothing was waiting). */
+    private boolean writeOnce() {
+        if (!dirty.compareAndSet(true, false)) return true;
 
         JsonObject accounts = new JsonObject();
         synchronized (this) {
@@ -187,10 +201,14 @@ public final class JsonAccountStore implements AccountStore {
             }
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException e) {
-            // Put the flag back so the next tick retries rather than dropping the write.
+            return true;
+        } catch (IOException | RuntimeException e) {
+            // Put the flag back so the next tick retries rather than dropping the write. Gson wraps a failed write
+            // (a full disk) in a JsonIOException, which is a RuntimeException: caught too, or the flag stayed down
+            // and the timer thread died.
             dirty.set(true);
             CharterCurrencyMod.LOG.error("Failed to write accounts.json", e);
+            return false;
         }
     }
 

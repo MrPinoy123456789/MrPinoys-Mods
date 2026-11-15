@@ -28,7 +28,8 @@
       "chartercurrency.SpawnTurnInsGameTest",
       "chartercurrency.EnderTabsGameTest",
       "chartercurrency.ServerRoundsGameTest",
-      "chartercurrency.ConfigReloadGameTest"
+      "chartercurrency.ConfigReloadGameTest",
+      "chartercurrency.FlushOkGameTest"
     ]
   },
   "depends": {

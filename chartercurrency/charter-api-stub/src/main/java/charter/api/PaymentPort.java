@@ -35,6 +35,12 @@ public interface PaymentPort {
     default void flush() {
     }
 
+    /** Writes now; true only when the balances really reached disk (a copy of Charter's default). */
+    default boolean flushOk() {
+        flush();
+        return true;
+    }
+
     /** A player's Valor, offline too. Empty when the money mod does not answer. */
     default java.util.OptionalLong valorOfPlayer(java.util.UUID player) {
         return java.util.OptionalLong.empty();

@@ -55,6 +55,11 @@ final class Services {
      */
     volatile Runnable flushMoney = () -> { };
     /**
+     * As {@link #flushMoney}, and true only when balances, treasuries and player records all reached disk. False
+     * until the mod wires it. Charter's duel escrow asks this after it takes a stake. Never null.
+     */
+    volatile java.util.function.BooleanSupplier flushMoneyOk = () -> false;
+    /**
      * Writes one player's file (their inventory) to disk now, through the game's own save. Tests swap it to watch
      * the order. Never null.
      */

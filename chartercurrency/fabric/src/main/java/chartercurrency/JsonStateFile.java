@@ -107,16 +107,21 @@ final class JsonStateFile<T> {
         flushIfDirty();
     }
 
+    /** Writes now; false when the write failed (the file stays dirty and the timer tries again). */
+    boolean flushNowOk() {
+        return flushIfDirty();
+    }
+
     private final Object writeLock = new Object();
 
-    private void flushIfDirty() {
+    private boolean flushIfDirty() {
         synchronized (writeLock) {
-            writeOnce();
+            return writeOnce();
         }
     }
 
-    private void writeOnce() {
-        if (!dirty.compareAndSet(true, false)) return;
+    private boolean writeOnce() {
+        if (!dirty.compareAndSet(true, false)) return true;
         try {
             // Serialise under the owning service's lock; write outside it.
             String json = snapshot.get();
@@ -125,9 +130,11 @@ final class JsonStateFile<T> {
                 out.flush();
             }
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
         } catch (Exception e) {
             dirty.set(true);
             CharterCurrencyMod.LOG.error("Failed to write {}", file.getFileName(), e);
+            return false;
         }
     }
 

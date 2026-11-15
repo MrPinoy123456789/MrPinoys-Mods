@@ -148,6 +148,13 @@ public final class CharterCurrencyMod implements ModInitializer {
             // purchase and forgot the count (review N3).
             playersFile.flushNow();
         };
+        services.flushMoneyOk = () -> {
+            // Every file is written even when one fails.
+            boolean ok = store.flushNowOk();
+            ok &= treasuryFile.flushNowOk();
+            ok &= playersFile.flushNowOk();
+            return ok;
+        };
         services.savePlayer = player -> ((chartercurrency.mixin.PlayerListSaver) player.level().getServer()
                 .getPlayerList()).chartercurrency$save(player);
         MintListener mintListener = new MintListener(services);

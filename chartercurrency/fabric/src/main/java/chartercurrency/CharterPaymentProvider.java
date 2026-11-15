@@ -92,6 +92,13 @@ public final class CharterPaymentProvider implements PaymentProvider {
             if (s != null) s.flushMoney.run();
         }
 
+        /** Writes now; true only when balances, treasuries and player records really reached disk. */
+        @Override
+        public boolean flushOk() {
+            Services s = Services.current;
+            return s != null && s.flushMoneyOk.getAsBoolean();
+        }
+
         // ---- reads for Charter's Discord bot (owner, 2026-11-12). Nothing here writes. ----
 
         @Override
