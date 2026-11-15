@@ -135,6 +135,16 @@ public final class WingFlight {
         return Math.max(0, charges);
     }
 
+    /**
+     * Moves the leap cooldown, the wingbeat refill and a fight's slow refill on after a pause that began at {@code from}
+     * and lasted {@code ticks} (FoundryCooldowns.shift).
+     */
+    public void shift(long from, long ticks) {
+        leapReady = Cooldowns.shifted(leapReady, from, ticks);
+        refillAt = Cooldowns.shifted(refillAt, from, ticks);
+        slowUntil = Cooldowns.shifted(slowUntil, from, ticks);
+    }
+
     /** Ticks until the takeoff leap is ready again (0 when ready). */
     public long leapWait(long now) {
         return Math.max(0, leapReady - now);

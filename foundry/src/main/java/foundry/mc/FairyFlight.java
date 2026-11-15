@@ -207,6 +207,12 @@ public final class FairyFlight {
         player.fallDistance = Math.min(player.fallDistance, Math.max(0, from - player.getY()));
     }
 
+    /** Moves the leap cooldown and the wingbeat refill on after a pause (FoundryCooldowns.shift). */
+    static void shift(UUID player, long from, long ticks) {
+        WingFlight state = STATE.get(player);
+        if (state != null) state.shift(from, ticks);
+    }
+
     static void forget(UUID player) {
         STATE.remove(player);
         RISING.remove(player);

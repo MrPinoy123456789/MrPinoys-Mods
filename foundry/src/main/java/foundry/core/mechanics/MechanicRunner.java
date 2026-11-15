@@ -53,6 +53,15 @@ public final class MechanicRunner {
         return next;
     }
 
+    /**
+     * Moves every recharge {@code actor} holds on after a pause that began at {@code from} and lasted {@code ticks}
+     * (FoundryCooldowns.shift): one still running when the pause began keeps the time it had left.
+     */
+    public void shift(String actor, long from, long ticks) {
+        String prefix = actor + "|";
+        readyAt.replaceAll((key, at) -> key.startsWith(prefix) ? foundry.core.Cooldowns.shifted(at, from, ticks) : at);
+    }
+
     /** True when the mechanic's conditions hold and it is off cooldown: the check a hold-to-charge start makes. */
     public boolean ready(String actor, String contentId, int mechanicIndex, MechanicDef m, Host host) {
         if (running) return false;

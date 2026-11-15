@@ -168,6 +168,15 @@ public final class WingDash {
         return true;
     }
 
+    /**
+     * Moves the charge refill and a fight's slow refill on after a pause that began at {@code from} and lasted
+     * {@code ticks} (FoundryCooldowns.shift). The few ticks' gap between bursts is left alone.
+     */
+    public void shift(long from, long ticks) {
+        refillAt = Cooldowns.shifted(refillAt, from, ticks);
+        slowUntil = Cooldowns.shifted(slowUntil, from, ticks);
+    }
+
     /** Charges left (the full count before the first tick). */
     public int charges() {
         return Math.max(0, charges);

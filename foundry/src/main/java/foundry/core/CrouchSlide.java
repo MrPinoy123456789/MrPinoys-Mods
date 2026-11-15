@@ -43,6 +43,11 @@ public final class CrouchSlide {
     }
 
     /** Ticks until the next slide is allowed (0 when ready). */
+    /** Moves the recharge on after a pause that began at {@code from} and lasted {@code ticks} (FoundryCooldowns.shift). */
+    public void shift(long from, long ticks) {
+        readyAt = Cooldowns.shifted(readyAt, from, ticks);
+    }
+
     public long waiting(long now) {
         return Math.max(0, readyAt - now);
     }

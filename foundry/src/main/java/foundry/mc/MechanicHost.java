@@ -30,6 +30,11 @@ import net.minecraft.world.item.ItemStack;
 public final class MechanicHost implements MechanicRunner.Host {
     private static final MechanicRunner RUNNER = new MechanicRunner();
 
+    /** Moves this player's item ability recharges on after a pause (FoundryCooldowns.shift); works while they are offline. */
+    public static void shiftCooldowns(java.util.UUID player, long from, long ticks) {
+        RUNNER.shift(player.toString(), from, ticks);
+    }
+
     /**
      * Decides whether an entity holds a permission node (an Identifier such as {@code race:fairy}). It asks the Fabric
      * permission API, which a permissions mod or Charter feeds, and falls back to vanilla's permission set. A test may

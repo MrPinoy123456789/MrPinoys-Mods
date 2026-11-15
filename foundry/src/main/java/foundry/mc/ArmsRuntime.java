@@ -301,6 +301,12 @@ public final class ArmsRuntime {
         return foundry.core.mechanics.Combat.sameKingdom(MechanicHost.kingdomOf.apply(p), MechanicHost.kingdomOf.apply(other));
     }
 
+    /** Moves this goblin's Sticky Fingers recharges on after a pause (FoundryCooldowns.shift). */
+    static void shift(UUID thief, long from, long ticks) {
+        String prefix = thief + "|";
+        STEAL_READY.replaceAll((key, at) -> key.startsWith(prefix) ? foundry.core.Cooldowns.shifted(at, from, ticks) : at);
+    }
+
     static void forget(UUID player) {
         FLAGS.remove(player);
         WARDS.remove(player);

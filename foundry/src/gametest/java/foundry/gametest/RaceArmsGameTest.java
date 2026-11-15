@@ -1177,4 +1177,48 @@ public final class RaceArmsGameTest {
         helper.assertTrue(speed != null && speed.getAmplifier() == 1 && g.hasEffect(MobEffects.INVISIBILITY), "Speed II and gone");
         helper.succeed();
     }
+
+    /**
+     * FoundryCooldowns.shift (owner, 2026-11-15, Charter's duel grace to rejoin): a paused fight does not recharge a
+     * weapon ability for free. Mischief (200 ticks) used at 0 and shifted by 100 at 50 is ready at 300, not before. A
+     * recharge still running when a pause began keeps what it had left even if it ran out during the pause; one ready
+     * before the pause stays ready; an unknown id and a zero pause change nothing.
+     */
+    @GameTest(maxTicks = 800)
+    public void aPausedFightDoesNotRechargeAbilities(GameTestHelper helper) {
+        ServerPlayer p = player(helper, 1.5, 2, 1.5, "kingdoms:everdelle_wand_3");
+        TestPerms.grant(p, "race:everdelle");
+        var server = helper.getLevel().getServer();
+        long t0 = server.getTickCount();
+        java.util.function.LongSupplier at = () -> server.getTickCount() - t0;
+        java.util.function.BooleanSupplier mischief = () -> foundry.mc.MechanicHost.fireNamed("Mischief", p);
+        helper.assertTrue(mischief.getAsBoolean(), "Mischief runs at tick 0");
+        foundry.api.FoundryCooldowns.shift(java.util.UUID.randomUUID(), 100);  // an unknown id: nothing happens
+        foundry.api.FoundryCooldowns.shift(p.getUUID(), 0);
+        helper.runAfterDelay(50, () -> {
+            helper.assertFalse(mischief.getAsBoolean(), "Mischief is still recharging at tick " + at.getAsLong());
+            foundry.api.FoundryCooldowns.shift(p.getUUID(), 100);
+        });
+        helper.runAfterDelay(200, () -> helper.assertFalse(mischief.getAsBoolean(),
+                "Mischief recharged through the pause at tick " + at.getAsLong()));
+        helper.runAfterDelay(299, () -> helper.assertFalse(mischief.getAsBoolean(),
+                "Mischief is ready before 300, at tick " + at.getAsLong()));
+        helper.runAfterDelay(300, () -> helper.assertTrue(mischief.getAsBoolean(),
+                "Mischief is not ready at tick " + at.getAsLong()));
+        // used at 300, so ready at 500; a 30 tick pause from 490 to 520 leaves the 10 ticks it had
+        helper.runAfterDelay(520, () -> {
+            foundry.api.FoundryCooldowns.shift(p.getUUID(), 30);
+            helper.assertFalse(mischief.getAsBoolean(), "a pause that began before 500 gave the last 10 ticks free");
+        });
+        helper.runAfterDelay(529, () -> helper.assertFalse(mischief.getAsBoolean(),
+                "Mischief is ready before 530, at tick " + at.getAsLong()));
+        helper.runAfterDelay(530, () -> helper.assertTrue(mischief.getAsBoolean(),
+                "Mischief is not ready at 530, at tick " + at.getAsLong()));
+        // used at 530, so ready at 730; a pause from 735 to 740 began after it was ready, so it stays ready
+        helper.runAfterDelay(740, () -> {
+            foundry.api.FoundryCooldowns.shift(p.getUUID(), 5);
+            helper.assertTrue(mischief.getAsBoolean(), "a pause after it was ready took the ability away");
+            helper.succeed();
+        });
+    }
 }

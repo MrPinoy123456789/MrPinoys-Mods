@@ -33,6 +33,11 @@ public final class SwimDash {
     }
 
     /** Ticks until the next dash is allowed (0 when ready). */
+    /** Moves the recharge on after a pause that began at {@code from} and lasted {@code ticks} (FoundryCooldowns.shift). */
+    public void shift(long from, long ticks) {
+        readyAt = Cooldowns.shifted(readyAt, from, ticks);
+    }
+
     public long waiting(long now) {
         return Math.max(0, readyAt - now);
     }

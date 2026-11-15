@@ -73,6 +73,12 @@ public final class HumanSlide {
         return STATE.containsKey(player);
     }
 
+    /** Moves the slide recharge on after a pause (FoundryCooldowns.shift). */
+    static void shift(UUID player, long from, long ticks) {
+        CrouchSlide state = STATE.get(player);
+        if (state != null) state.shift(from, ticks);
+    }
+
     static void forget(UUID player) {
         STATE.remove(player);
     }

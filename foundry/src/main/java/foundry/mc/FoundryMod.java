@@ -260,8 +260,10 @@ public final class FoundryMod implements ModInitializer {
                 }
             }
         });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(CooldownShift::started);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             Swings.clear();
+            CooldownShift.stopped();
             Bolts.clear();
             Charging.clear();
             UseGuard.clear();

@@ -279,6 +279,14 @@ public final class DoubleJump {
         }
     }
 
+    /** Moves the air jump recharge and the wing dash refill on after a pause (FoundryCooldowns.shift). */
+    static void shift(UUID player, long from, long ticks) {
+        AirJump jump = STATE.get(player);
+        if (jump != null) jump.shift(from, ticks);
+        WingDash dash = DASH.get(player);
+        if (dash != null) dash.shift(from, ticks);
+    }
+
     static void forget(UUID player) {
         LAST_BURST.remove(player);
         COOLDOWN.remove(player);

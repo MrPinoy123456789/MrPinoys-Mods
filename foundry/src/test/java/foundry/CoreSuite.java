@@ -42,6 +42,7 @@ public final class CoreSuite {
         wingFlight();
         goblins();
         wingDash();
+        cooldownShift();
         enchanting();
         iaijutsu();
         impact();
@@ -409,6 +410,38 @@ public final class CoreSuite {
     }
 
     /** The Fae wing dash (race_traits.json wing_dash): charges, refills in the air, the slow fall, the burst and the ceiling. */
+    /** FoundryCooldowns.shift moves only recharges still running when the pause began, never the "never set" mark. */
+    private static void cooldownShift() {
+        check(foundry.core.Cooldowns.shifted(200, 50, 100) == 300, "a recharge running at the pause moves on by it");
+        check(foundry.core.Cooldowns.shifted(500, 490, 30) == 530, "one that ran out during the pause keeps what it had left");
+        check(foundry.core.Cooldowns.shifted(730, 735, 5) == 730, "one ready before the pause stays ready");
+        check(foundry.core.Cooldowns.shifted(Long.MIN_VALUE, -100, 100) == Long.MIN_VALUE, "never set stays never set");
+        check(foundry.core.Cooldowns.shifted(200, 50, 0) == 200, "no pause, no change");
+        check(foundry.core.Cooldowns.shifted(Long.MAX_VALUE - 1, 0, 10) == Long.MAX_VALUE, "no overflow");
+
+        var jump = new foundry.core.AirJump();
+        jump.shift(0, 100);
+        check(jump.waiting(0) == 0, "an air jump never used is still ready after a pause");
+        var flight = new foundry.core.WingFlight();
+        flight.shift(0, 100);
+        check(flight.leapWait(0) == 0, "a leap never used is still ready after a pause");
+        var runner = new foundry.core.mechanics.MechanicRunner();
+        var host = new foundry.core.mechanics.MechanicRunner.Host() {
+            long now;
+            public long nowTick() { return now; }
+            public boolean holds(foundry.core.mechanics.Step c) { return true; }
+            public boolean roll(double p) { return true; }
+            public void perform(foundry.core.mechanics.Step a) {}
+        };
+        var def = new foundry.core.mechanics.MechanicDef(foundry.core.mechanics.Trigger.ON_USE, java.util.List.of(), java.util.List.of(), 200, 1.0);
+        check(runner.fire("a", "x", 0, def, host) == foundry.core.mechanics.MechanicRunner.Outcome.RAN, "fires at 0");
+        check(runner.fire("ab", "x", 0, def, host) == foundry.core.mechanics.MechanicRunner.Outcome.RAN, "another actor fires at 0");
+        host.now = 50;
+        runner.shift("a", -50, 100);
+        check(runner.cooldownLeft("a", "x", 0, 50) == 250, "the paused actor's recharge moved on");
+        check(runner.cooldownLeft("ab", "x", 0, 50) == 150, "an actor whose id starts the same is left alone");
+    }
+
     private static void wingDash() {
         var d = foundry.core.RaceTraits.Dash.DEFAULT;
         check(foundry.core.RaceTraits.defaults().of("race:faeloria").dash() == null, "the Fae have no wing dash of their own");

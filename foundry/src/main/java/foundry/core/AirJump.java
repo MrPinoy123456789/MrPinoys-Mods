@@ -58,6 +58,11 @@ public final class AirJump {
         return used;
     }
 
+    /** Moves the recharge on after a pause that began at {@code from} and lasted {@code ticks} (FoundryCooldowns.shift). */
+    public void shift(long from, long ticks) {
+        readyAt = Cooldowns.shifted(readyAt, from, ticks);
+    }
+
     /** Ticks until the next air jump is allowed (0 when ready). */
     public long waiting(long now) {
         return Math.max(0, readyAt - now);

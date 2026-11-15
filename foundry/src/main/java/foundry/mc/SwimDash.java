@@ -80,6 +80,12 @@ public final class SwimDash {
         }
     }
 
+    /** Moves the swim dash recharge on after a pause (FoundryCooldowns.shift). */
+    static void shift(UUID player, long from, long ticks) {
+        var state = STATE.get(player);
+        if (state != null) state.shift(from, ticks);
+    }
+
     static void forget(UUID player) {
         COOLDOWN.remove(player);
         STATE.remove(player);

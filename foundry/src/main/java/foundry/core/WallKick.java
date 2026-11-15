@@ -46,6 +46,11 @@ public final class WallKick {
         return true;
     }
 
+    /** Moves the gap between kicks on after a pause (FoundryCooldowns.shift); a cling refill restarts by itself. */
+    public void shift(long from, long ticks) {
+        nextAt = Cooldowns.shifted(nextAt, from, ticks);
+    }
+
     /** Kicks left this time off the ground. */
     public int left(RaceTraits.Scrabble scrabble) {
         return Math.max(0, scrabble.kicks() - used);

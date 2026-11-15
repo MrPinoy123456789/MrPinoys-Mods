@@ -89,6 +89,12 @@ public final class WallScrabble {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GRAVEL_STEP, SoundSource.PLAYERS, 0.9f, 1.3f);
     }
 
+    /** Moves the gap between wall kicks on after a pause (FoundryCooldowns.shift). */
+    static void shift(UUID player, long from, long ticks) {
+        WallKick state = STATE.get(player);
+        if (state != null) state.shift(from, ticks);
+    }
+
     static void forget(UUID player) {
         STATE.remove(player);
         TAUGHT.remove(player);

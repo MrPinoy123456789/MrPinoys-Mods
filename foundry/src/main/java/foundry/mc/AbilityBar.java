@@ -189,6 +189,14 @@ public final class AbilityBar {
                 && MechanicHost.chargeRecharging(item.contentId(), item.def().mechanics(), player);
     }
 
+    /** Moves the tracked recharges on after a pause, so the ready chime waits as the ability does (FoundryCooldowns.shift). */
+    static void shift(UUID player, long from, long ticks) {
+        Map<String, Cooling> cooling = COOLING.get(player);
+        if (cooling == null) return;
+        cooling.replaceAll((k, c) -> new Cooling(c.contentId(), c.index(), c.name(),
+                foundry.core.Cooldowns.shifted(c.readyAt(), from, ticks), c.chime(), c.charged()));
+    }
+
     static void forget(UUID player) {
         SHOW_UNTIL.remove(player);
         COOLING.remove(player);
