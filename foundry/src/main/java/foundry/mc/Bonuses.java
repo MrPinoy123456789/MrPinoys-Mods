@@ -47,6 +47,11 @@ final class Bonuses {
 
     private Bonuses() {}
 
+    /** The bonuses in force (so /foundry reload can say whether they changed). */
+    static Map<Ident, BonusDef> defs() {
+        return defs;
+    }
+
     /** Reads {@code <content>/<namespace>/bonuses/*.json}. Problems are logged; valid files still load. */
     static void reload() {
         BonusParser.Loaded loaded = BonusParser.load(FoundryMod.contentRoot());

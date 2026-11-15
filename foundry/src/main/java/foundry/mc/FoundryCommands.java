@@ -284,16 +284,25 @@ final class FoundryCommands {
         return set.hasErrors() ? 0 : 1;
     }
 
+    /** /foundry reload: one line per refused file and nothing changed, or one line saying what changed. */
     private static int reload(CommandSourceStack src) {
         FoundryMod.ReloadReport r = FoundryMod.reload(src.getServer());
         if (!r.swapped()) {
-            src.sendFailure(Component.literal("Foundry: reload refused, " + r.errors()
-                    + " error(s). The previous content is still live. Run /foundry validate for details."));
+            src.sendFailure(Component.literal("Foundry: nothing reloaded, the old settings stay."));
+            for (String why : r.refused()) src.sendFailure(Component.literal("  " + why));
             return 0;
         }
-        src.sendSuccess(() -> Component.literal("Foundry: reloaded. Mechanics updated: " + r.updated()
-                + (r.restartNeeded().isEmpty() ? "" : ". Restart needed for: " + r.restartNeeded())), false);
+        src.sendSuccess(() -> Component.literal(reloadLine(r)), true);
         return 1;
+    }
+
+    /** "Foundry: reloaded. Changed: race traits, demo:sword abilities. Restart for: demo:axe (changed)." */
+    static String reloadLine(FoundryMod.ReloadReport r) {
+        java.util.List<String> changed = new java.util.ArrayList<>(r.changed());
+        for (String u : r.updated()) changed.add(u.replace(" (mechanics)", " abilities"));
+        String line = "Foundry: reloaded. " + (changed.isEmpty() ? "Nothing changed." : "Changed: " + String.join(", ", changed) + ".");
+        if (!r.restartNeeded().isEmpty()) line += " Restart for: " + String.join(", ", r.restartNeeded()) + ".";
+        return line;
     }
 
     private static int packStatus(CommandSourceStack src) {

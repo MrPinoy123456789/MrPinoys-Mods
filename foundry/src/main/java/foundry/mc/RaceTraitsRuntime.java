@@ -396,6 +396,33 @@ public final class RaceTraitsRuntime {
 
     // ---- file ----
 
+    /** The file as /foundry reload would read it, without putting it in force: the traits, or why it is refused. */
+    static RaceTraits.Parsed check() {
+        Path path = FoundryMod.contentRoot().resolveSibling(FILE);
+        if (!Files.isRegularFile(path)) return new RaceTraits.Parsed(RaceTraits.defaults(), List.of());
+        try {
+            return RaceTraits.parse(Files.readString(path));
+        } catch (IOException e) {
+            return new RaceTraits.Parsed(traits, List.of("could not read it: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Puts checked traits in force now (/foundry reload), for every player online at once; true when they differ from
+     * the ones in force. The file's time is noted, so the five second check does not read it again.
+     */
+    static boolean apply(RaceTraits t) {
+        boolean changed = !t.equals(traits);
+        set(t);
+        Path path = FoundryMod.contentRoot().resolveSibling(FILE);
+        try {
+            fileStamp = Files.isRegularFile(path) ? Files.getLastModifiedTime(path).toMillis() : -1L;
+        } catch (IOException e) {
+            fileStamp = Long.MIN_VALUE;
+        }
+        return changed;
+    }
+
     private static void reload() {
         Path path = FoundryMod.contentRoot().resolveSibling(FILE);
         long stamp;
@@ -427,8 +454,9 @@ public final class RaceTraitsRuntime {
     private static void set(RaceTraits t) {
         traits = t;
         MATCHERS.clear();
-        OF.clear();
-        NODE.clear();
+        // players online keep their race and get its new numbers at once, so nothing (flight, size) drops out until the
+        // next scan; the scan still picks up a race change
+        OF.replaceAll((id, old) -> NODE.containsKey(id) ? t.of(NODE.get(id)) : old);
     }
 
     static void forget(UUID player) {

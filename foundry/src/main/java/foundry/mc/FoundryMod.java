@@ -80,23 +80,51 @@ public final class FoundryMod implements ModInitializer {
         set = MechanicHost.checkReferences(set);
         set = Furniture.checkPlacers(set);
         set.problems().forEach(p -> LOG.warn("{}", p));
-        Bonuses.reload();
         return set;
     }
 
-    /** Result of {@link #reload()}: what was swapped in and what still needs a restart. */
-    record ReloadReport(boolean swapped, int errors, List<String> restartNeeded, List<String> updated) {}
+    /**
+     * Result of {@link #reload()}: what was swapped in and what still needs a restart. {@code refused} is one line per
+     * file that stopped it (nothing was applied then); {@code changed} names the settings that changed (race traits,
+     * worn displays, recipes, bonuses).
+     */
+    record ReloadReport(boolean swapped, int errors, List<String> restartNeeded, List<String> updated, List<String> refused,
+                        List<String> changed) {
+        ReloadReport(boolean swapped, int errors, List<String> restartNeeded, List<String> updated) {
+            this(swapped, errors, restartNeeded, updated, List.of(), List.of());
+        }
+    }
 
     /**
-     * Loads a candidate set and swaps it in only when it has no errors; otherwise the previous set stays live.
-     * Registry-bound changes (new items, changed base item, stack size, durability, rarity, glint, lore, name,
-     * model) cannot apply to registered items, so they are listed as restart needed.
+     * /foundry reload (owner, 2026-11-15: "knobs that allow us to tweak the server live"): checks race_traits.json,
+     * worn_displays.json and the content folder first, and applies them only when none is refused; otherwise every old
+     * setting stays live. Race traits reach players online at once. Content swaps in as before: a changed ability
+     * (mechanics), recipe or bonus is live, and registry-bound changes (new items, changed base item, damage, speed,
+     * stack size, durability, rarity, glint, lore, name, model) cannot apply to registered items, so they are listed as
+     * restart needed.
      */
     static synchronized ReloadReport reload(net.minecraft.server.MinecraftServer server) {
+        var traits = RaceTraitsRuntime.check();
+        var worn = WornDisplays.check();
         ContentSet candidate = loadContent();
-        long errors = candidate.problems().stream().filter(foundry.core.Problem::blocking).count();
-        if (errors > 0) return new ReloadReport(false, (int) errors, List.of(), List.of());
+        List<String> refused = new ArrayList<>();
+        if (!traits.problems().isEmpty()) refused.add("race_traits.json: " + traits.problems().getFirst());
+        if (!worn.problems().isEmpty()) refused.add("worn_displays.json: " + worn.problems().getFirst());
+        var blocking = candidate.problems().stream().filter(foundry.core.Problem::blocking).toList();
+        if (!blocking.isEmpty()) {
+            var p = blocking.getFirst();
+            refused.add(p.content() + " (" + p.where() + "): " + p.message()
+                    + (blocking.size() > 1 ? " (and " + (blocking.size() - 1) + " more)" : ""));
+        }
+        if (!refused.isEmpty()) return new ReloadReport(false, blocking.size(), List.of(), List.of(), List.copyOf(refused), List.of());
+        List<String> changed = new ArrayList<>();
+        if (RaceTraitsRuntime.apply(traits.traits())) changed.add("race traits");
+        if (WornDisplays.apply(worn.table())) changed.add("worn displays");
         ContentSet old = loaded;
+        if (!old.recipes().equals(candidate.recipes())) changed.add("recipes");
+        var bonusesBefore = Bonuses.defs();
+        Bonuses.reload();
+        if (!bonusesBefore.equals(Bonuses.defs())) changed.add("bonuses");
         List<String> restart = new ArrayList<>();
         List<String> updated = new ArrayList<>();
         for (var e : candidate.items().entrySet()) {
@@ -111,7 +139,7 @@ public final class FoundryMod implements ModInitializer {
         loaded = candidate;
         updateOrphans(candidate);
         FoundryDatapack.apply(candidate, server);
-        return new ReloadReport(true, 0, List.copyOf(restart), List.copyOf(updated));
+        return new ReloadReport(true, 0, List.copyOf(restart), List.copyOf(updated), List.of(), List.copyOf(changed));
     }
 
     /** The orphan ledger, {@code config/foundry/orphans.json}: ids that vanished, with the file they came from. */
@@ -147,6 +175,7 @@ public final class FoundryMod implements ModInitializer {
         PolymerResourcePackUtils.markAsRequired();
         PolymerResourcePackUtils.RESOURCE_PACK_CREATION_EVENT.register(FoundryMod::contributeToPack);
         ContentSet set = loadContent();
+        Bonuses.reload();
         set.items().values().forEach(FoundryItems::register);
         // sorted by id: textured pieces take spare block states from a shared pool in the order they register, and the
         // Bedrock mapping (bedrock/block_states.json) depends on that order being the same every start

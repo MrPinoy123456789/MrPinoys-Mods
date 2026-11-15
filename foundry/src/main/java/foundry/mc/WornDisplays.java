@@ -309,6 +309,33 @@ public final class WornDisplays {
         return FoundryMod.contentRoot().resolveSibling(FILE);
     }
 
+    /** The file as /foundry reload would read it, without putting it in force: the table, or why it is refused. */
+    static WornPlacement.Parsed check() {
+        Path path = file();
+        if (!Files.isRegularFile(path)) return new WornPlacement.Parsed(WornPlacement.defaults(), List.of());
+        try {
+            return WornPlacement.parse(Files.readString(path));
+        } catch (IOException e) {
+            return new WornPlacement.Parsed(table, List.of("could not read it: " + e.getMessage()));
+        }
+    }
+
+    /** Puts a checked table in force now (/foundry reload); true when it differs from the one in force. */
+    static boolean apply(WornPlacement.Table next) {
+        boolean changed = !next.equals(table);
+        if (changed) {
+            table = next;
+            tableVersion++;
+        }
+        Path path = file();
+        try {
+            fileStamp = Files.isRegularFile(path) ? Files.getLastModifiedTime(path).toMillis() : -1L;
+        } catch (IOException e) {
+            fileStamp = Long.MIN_VALUE;
+        }
+        return changed;
+    }
+
     /** Re-reads the file when its modified time changed; a bad file keeps the table that was working. */
     private static void reloadConfig() {
         Path path = file();

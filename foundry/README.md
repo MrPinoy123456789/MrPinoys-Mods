@@ -36,6 +36,13 @@ data reload (see `docs/DECISIONS.md` D8).
 `give <player> <id> [count]`, `hints <player>`, `hints reset <player> [hint]`, `primer [player]`,
 `primer lectern <race>`.
 
+`/foundry reload` (live, no restart): checks `race_traits.json`, `worn_displays.json` and the content folder first.
+If any file is refused, nothing changes and it says which file and why. Otherwise it applies them all and says
+what changed: race traits reach players online at once; item abilities (mechanics), recipes and bonuses are live.
+A new or removed item, or a change to an item's base, damage, speed, durability, name, lore, model or Bedrock
+mapping, is listed under "Restart for". `elytra.json`, `goggles.json` and `primer.json` are re-read on their own
+within 5 seconds of a save; `forge.json` and `nether_swap.json` on every use; `incendium.json` only at start.
+
 Race hints and the Primer book (`docs/2026-11-04-race-hints-and-primer.md`): one action bar line the first time a
 player is in the situation a mechanic applies, and a written book handed over at race choice whose pages fill in as
 the hints are learned. Marks live in `config/foundry/hints.json`; the races' words (people, kingdom, which way the

@@ -112,6 +112,64 @@ public final class ItemGameTest {
         helper.succeed();
     }
 
+    /**
+     * /foundry reload applies race_traits.json live (owner, 2026-11-15: "tweak the server live without needing to
+     * restart"): a changed number reaches a player online at once, and a refused file (or a broken content file)
+     * keeps every old setting.
+     */
+    @GameTest
+    @SuppressWarnings("removal")
+    public void aReloadAppliesRaceTraitsLiveOrNothing(GameTestHelper helper) throws Exception {
+        var server = helper.getLevel().getServer();
+        var original = System.getProperty("foundry.content");
+        var root = java.nio.file.Files.createTempDirectory("foundry-live");
+        var dir = root.resolve("content");
+        var items = java.nio.file.Files.createDirectories(dir.resolve("demo").resolve("items"));
+        for (var name : new String[]{"crystal_sword.json", "glow_gem.json", "fairy_wand.json"}) {
+            java.nio.file.Files.copy(java.nio.file.Path.of(original, "demo", "items", name), items.resolve(name));
+        }
+        var traitsFile = root.resolve("race_traits.json");
+        var source = server.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS);
+        var dispatcher = server.getCommands().getDispatcher();
+        var player = helper.makeMockServerPlayerInLevel();
+        try {
+            System.setProperty("foundry.content", dir.toString());
+            helper.assertValueEqual(dispatcher.execute("foundry reload", source), 1, "the copied folder reloads");
+            foundry.mc.RaceTraitsRuntime.assignNode(player, "race:reload_test");
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight() == null, "no flight before the file");
+
+            java.nio.file.Files.writeString(traitsFile, "{\"race:reload_test\": {\"flight\": {\"beats\": 3, \"beat_lift\": 0.55,"
+                    + " \"beat_clearance\": 5}}}");
+            helper.assertValueEqual(dispatcher.execute("foundry reload", source), 1, "a good race_traits.json reloads");
+            var flight = foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight();
+            helper.assertTrue(flight != null && flight.beatClearance() == 5, "the player online has the new numbers at once: " + flight);
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.traits().of("race:everdelle").flight() != null,
+                    "races left out of the file keep their built in traits");
+
+            java.nio.file.Files.writeString(traitsFile, "{\"race:reload_test\": {\"flight\": {\"beat_clearance\": 40}}}");
+            helper.assertValueEqual(dispatcher.execute("foundry reload", source), 0, "a bad race_traits.json refuses the reload");
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().beatClearance() == 5,
+                    "the old traits stay after a refused file");
+
+            java.nio.file.Files.writeString(traitsFile, "{\"race:reload_test\": {\"flight\": {\"beats\": 3, \"beat_lift\": 0.55,"
+                    + " \"beat_clearance\": 7}}}");
+            java.nio.file.Files.writeString(items.resolve("broken.json"), "{ \"id\": \"demo:broken\" }");
+            helper.assertValueEqual(dispatcher.execute("foundry reload", source), 0, "a broken content file refuses the reload");
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().beatClearance() == 5,
+                    "a good race_traits.json is not applied while another file is refused");
+            java.nio.file.Files.delete(items.resolve("broken.json"));
+            helper.assertValueEqual(dispatcher.execute("foundry reload", source), 1, "reload works again once fixed");
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().beatClearance() == 7, "and applies the traits");
+        } finally {
+            java.nio.file.Files.deleteIfExists(traitsFile);
+            System.setProperty("foundry.content", original);
+            dispatcher.execute("foundry reload", source);  // other tests expect the examples and built in traits live again
+            foundry.mc.RaceTraitsRuntime.assignNode(player, null);
+        }
+        helper.assertTrue(foundry.mc.RaceTraitsRuntime.traits().of("race:reload_test").flight() == null, "the test race is gone again");
+        helper.succeed();
+    }
+
     @GameTest
     public void aBrokenFileRefusesReloadAndKeepsTheOldContent(GameTestHelper helper) throws Exception {
         var server = helper.getLevel().getServer();
