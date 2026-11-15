@@ -370,19 +370,23 @@ public final class CoreSuite {
                 "Goblins wear ears and a sack");
     }
 
-    /** Fairy flight (race_traits.json flight): the takeoff leap, a few wingbeats, and how they come back. */
+    /** Fairy flight (race_traits.json flight): armed by a crouch, a few wingbeats, and how they come back. */
     private static void wingFlight() {
         var f = foundry.core.RaceTraits.defaults().of("race:everdelle").flight();
-        check(f != null && f.beats() == 3 && f.leap() > 1 && f.leapCooldown() == 100, "Fairies have a takeoff leap and three wingbeats");
+        check(f != null && f.beats() == 3 && f.armTicks() == 30, "Fairies have three wingbeats, armed by a crouch within 1.5 s");
         check(f.equals(foundry.core.RaceTraits.defaults().of("race:faeloria").flight()), "the Fae fly as the Fairies do");
         check(foundry.core.RaceTraits.defaults().of("race:shel_dorian").flight() == null, "the Shel'dorian have no powered flight");
         var NONE = foundry.core.WingFlight.Act.NONE;
         var w = new foundry.core.WingFlight();
-        check(w.tick(true, false, true, false, 0, f) == NONE, "a plain jump on the ground is just a jump");
-        check(w.tick(false, true, true, false, 1, f) == NONE && w.tick(true, true, true, false, 2, f) == foundry.core.WingFlight.Act.LEAP,
-                "sneak and jump on the ground leaps");
-        check(w.tick(false, true, true, false, 3, f) == NONE && w.tick(true, true, true, false, 4, f) == NONE,
-                "the leap waits for its cooldown");
+        check(w.tick(true, false, true, false, 0, f) == NONE && !w.armed(f), "a plain jump on the ground is just a jump");
+        w.tick(false, false, false, false, 1, f);
+        check(w.tick(true, false, false, true, 2, f) == NONE && !w.mayOpen(2, f), "unarmed, a press in the air neither beats nor opens");
+        w.tick(false, true, true, false, 3, f);   // crouch
+        w.tick(false, false, true, false, 4, f);
+        check(w.mayOpen(4, f) && w.tick(true, false, true, false, 5, f) == NONE && w.armed(f), "crouch then jump arms the wings");
+        w.tick(false, false, false, false, 6, f);
+        check(w.tick(true, false, false, true, 7, f) == foundry.core.WingFlight.Act.BEAT, "the press that opens the glide beats");
+        w.refund(1, f);
         int beats = 0;
         for (int t = 10; t < 30; t += 2) {
             w.tick(false, false, false, true, t, f);
@@ -393,11 +397,41 @@ public final class CoreSuite {
         check(w.charges() == 1, "one wingbeat comes back slowly in the air");
         for (int t = 0; t < 12; t++) w.tick(false, false, true, false, 1000 + t, f);
         check(w.charges() == 3, "landing for a moment brings them all back");
+        check(!w.armed(f), "landing disarms the wings");
+        check(w.tick(true, false, false, true, 1500, f) == NONE, "after landing, no beat without a new crouch");
+        var held = new foundry.core.WingFlight();
+        held.tick(false, true, true, false, 0, f);  // sneak pressed and held on
+        for (int t = 1; t < 60; t++) held.tick(false, true, t < 10, t >= 10, t, f);
+        check(held.tick(true, true, false, true, 60, f) == NONE && !held.armed(f) && !held.mayOpen(60, f),
+                "sneak held from long ago does not arm");
+        var tap = new foundry.core.WingFlight();
+        tap.tick(false, false, false, false, 0, f);
+        tap.tick(false, true, false, false, 1, f);   // a crouch tap in mid air
+        tap.tick(false, false, false, false, 2, f);
+        check(tap.mayOpen(3, f) && tap.tick(true, false, false, true, 3, f) == foundry.core.WingFlight.Act.BEAT,
+                "a crouch tap in mid air arms: the next jump opens and beats");
+        tap.tick(false, false, false, true, 4, f);
+        check(tap.tick(true, false, false, true, 80, f) == foundry.core.WingFlight.Act.BEAT, "armed is armed until landing");
+        var off = new foundry.core.WingFlight();
+        var free = new foundry.core.RaceTraits.Flight(3, 0.55, 0.3, 200, 1.2, 0);
+        check(off.mayOpen(0, free) && off.tick(true, false, false, true, 0, free) == foundry.core.WingFlight.Act.BEAT,
+                "arm_ticks 0 needs no crouch");
+        var gap = new foundry.core.WingFlight();
+        gap.tick(false, true, false, false, 0, f);
+        check(gap.tick(true, false, false, true, 1, f) == foundry.core.WingFlight.Act.BEAT, "a crouch in the tick before arms");
+        gap.tick(false, false, false, true, 2, f);
+        check(gap.tick(true, false, false, true, 3, f) == NONE && gap.charges() == 2, "a press inside beat_gap is refused, not spent");
+        gap.tick(false, false, false, true, 4, f);
+        check(gap.tick(true, false, false, true, 5, f) == foundry.core.WingFlight.Act.BEAT, "a press after beat_gap beats");
+        var same = new foundry.core.WingFlight();
+        check(same.tick(true, true, false, true, 0, f) == NONE && !same.armed(f), "a crouch and a jump seen in one tick do not arm");
+        check(foundry.core.RaceTraits.parse("{\"race:everdelle\":{\"flight\":{\"beats\":3,\"leap\":1.05,\"leap_cooldown\":100,"
+                + "\"beat_clearance\":2}}}").problems().isEmpty(), "the old leap and clearance keys are read past");
         check(w.tick(true, false, false, false, 2000, f) == NONE, "no wingbeat unless gliding");
         var noFold = new foundry.core.WingFlight();
         boolean anyAct = false;
-        for (int i = 0; i < 40; i++) anyAct |= noFold.tick(false, true, false, true, i, f) != NONE;
-        check(!anyAct, "sneak held in the air does nothing: there is no folding");
+        for (int i = 0; i < 40; i++) anyAct |= noFold.tick(false, i % 4 == 0, false, true, i, f) != NONE;
+        check(!anyAct, "sneak in the air only arms: there is no folding");
         double[] up = foundry.core.WingFlight.beat(0.5, -0.8, 0, 1, 0, f, f.maxSpeed());
         check(up[1] == f.beatLift() && Math.abs(up[0] - 0.8) < 1e-9, "a beat cancels the fall, lifts, and pushes the way they look");
         double[] fast = foundry.core.WingFlight.beat(1.15, 0, 0, 1, 0, f, f.maxSpeed());
@@ -424,7 +458,7 @@ public final class CoreSuite {
         check(jump.waiting(0) == 0, "an air jump never used is still ready after a pause");
         var flight = new foundry.core.WingFlight();
         flight.shift(0, 100);
-        check(flight.leapWait(0) == 0, "a leap never used is still ready after a pause");
+        check(!flight.armed(foundry.core.RaceTraits.defaults().of("race:everdelle").flight()), "a pause arms nothing");
         var runner = new foundry.core.mechanics.MechanicRunner();
         var host = new foundry.core.mechanics.MechanicRunner.Host() {
             long now;

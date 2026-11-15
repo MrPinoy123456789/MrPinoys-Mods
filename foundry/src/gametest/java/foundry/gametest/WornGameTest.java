@@ -379,6 +379,9 @@ public final class WornGameTest {
     public void fairiesGlideByRace(GameTestHelper helper) {
         ServerPlayer fairy = player(helper, "race:everdelle");
         ServerPlayer other = player(helper, null);
+        // a Fairy's wings open only after a crouch just before (owner, 2026-11-15)
+        helper.runAfterDelay(20, () -> FairyBalanceGameTest.keys(fairy, false, true));
+        helper.runAfterDelay(21, () -> FairyBalanceGameTest.keys(fairy, false, false));
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(foundry.mc.Wings.isWinged(fairy.getUUID()) && !foundry.mc.Wings.isWinged(other.getUUID()),
                     "Only the Fairy should be able to glide");
@@ -759,7 +762,7 @@ public final class WornGameTest {
     }
 
     /**
-     * Wing height is no smash for the Fairies either (2026-11-09): after a leap, a mace blow from above where the wings
+     * Wing height is no smash for the Fairies either (2026-11-09): after a wingbeat, a mace blow from above where the wings
      * lifted them gets no smash, and once they have landed the same fall smashes as usual.
      */
     @GameTest(maxTicks = 60)
@@ -780,13 +783,13 @@ public final class WornGameTest {
         helper.runAfterDelay(25, () -> {
             var f = foundry.mc.RaceTraitsRuntime.of(fairy.getUUID()).flight();
             helper.assertTrue(f != null, "The Fairy has no flight");
-            foundry.mc.FairyFlight.leap(fairy, f);
+            foundry.mc.FairyFlight.beat(fairy, f, 2);
             fairy.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.MACE));
             fairy.fallDistance = 10;
             float before = first.getHealth();
             fairy.attack(first);
             float climbed = before - first.getHealth();
-            helper.assertTrue(fairy.fallDistance < 1.5, "The leap still counted for the smash: fall " + fairy.fallDistance);
+            helper.assertTrue(fairy.fallDistance < 1.5, "The wingbeat still counted for the smash: fall " + fairy.fallDistance);
             foundry.mc.FairyFlight.landed(fairy);
             fairy.fallDistance = 10;
             before = second.getHealth();

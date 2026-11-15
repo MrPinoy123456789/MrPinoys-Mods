@@ -198,20 +198,25 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
     }
 
     /**
-     * Powered flight for a race that glides (the Fairies; see {@link WingFlight}): the takeoff leap's upward speed in
-     * blocks per tick ({@code leap}, 0 for none) and its cooldown in ticks; how many wingbeats ({@code beats}), each one's
-     * lift and forward push in blocks per tick, the ticks for one to come back in the air ({@code refill}), and the
-     * horizontal speed a beat never pushes past ({@code maxSpeed}, blocks per tick; a rocket goes about 1.7), and how
-     * far above the ground a beat may fire ({@code beatClearance}, blocks: none while ground or water is that close below,
-     * so a jump crit's second press never launches anyone; 0 turns the check off).
+     * Powered flight for a race that glides (the Fairies and the Fae; see {@link WingFlight}): how many wingbeats
+     * ({@code beats}), each one's lift and forward push in blocks per tick, the ticks for one to come back in the air
+     * ({@code refill}), the horizontal speed a beat never pushes past ({@code maxSpeed}, blocks per tick; a rocket goes
+     * about 1.7), how soon after a fresh crouch a jump press arms the wings ({@code armTicks}; 0 needs no crouch), and
+     * the fewest ticks between two wingbeats ({@code beatGap}; a press sooner is refused, not spent), so a burst of
+     * bunched jump presses after a lag spike never spends every beat at once.
      */
-    public record Flight(double leap, int leapCooldown, int beats, double beatLift, double beatPush, int refill, double maxSpeed,
-                         double beatClearance) {
-        /** No wingbeat within this many blocks of the ground unless the file says (owner, 2026-11-14: jump crits). */
-        public static final double DEFAULT_BEAT_CLEARANCE = 3;
+    public record Flight(int beats, double beatLift, double beatPush, int refill, double maxSpeed, int armTicks, int beatGap) {
+        /** A crouch arms the wings for a jump press within 1.5 s unless the file says (owner, 2026-11-15). */
+        public static final int DEFAULT_ARM_TICKS = 30;
+        /** 4 ticks (0.2 s) between beats: a deliberate fast double tap still clears it. */
+        public static final int DEFAULT_BEAT_GAP = 4;
 
-        public Flight(double leap, int leapCooldown, int beats, double beatLift, double beatPush, int refill, double maxSpeed) {
-            this(leap, leapCooldown, beats, beatLift, beatPush, refill, maxSpeed, DEFAULT_BEAT_CLEARANCE);
+        public Flight(int beats, double beatLift, double beatPush, int refill, double maxSpeed) {
+            this(beats, beatLift, beatPush, refill, maxSpeed, DEFAULT_ARM_TICKS, DEFAULT_BEAT_GAP);
+        }
+
+        public Flight(int beats, double beatLift, double beatPush, int refill, double maxSpeed, int armTicks) {
+            this(beats, beatLift, beatPush, refill, maxSpeed, armTicks, DEFAULT_BEAT_GAP);
         }
     }
 
@@ -271,7 +276,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         // the Fae fly as the Fairies do since 2026-11-11 (owner: "Give the Fae the fairy's flight instead"); the shipped
         // race_traits.json carries both races' live numbers, these defaults only stand in when it is missing
         // 3 beats, as live had before the 2026-11-11 balance pass; the owner brought them back the same day
-        Flight fairyFlight = new Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2);
+        Flight fairyFlight = new Flight(3, 0.55, 0.3, 200, 1.2);
         r.put("race:faeloria", new Trait(null, null, 0.5, 0.15, new Sense("Herb sense", HERBS, 12, 40, 0x7CD35A), 0,
                 fairyFlight, null, null, null, false, 1));
         r.put("race:azurius", new Trait(null, null, 0, 0, new Sense("Tide sense", TIDE, 10, 40, 0x3FC2CF)));
@@ -291,8 +296,9 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
     /**
      * Parses the file: {@code {"race:azrak": {"stride": {"bonus": 0.15, "ground": "underground"}, "mount": {"speed": 0.2,
      * "jump": 0.1}, "fall_damage": 0.5, "jump_drift": 0.15, "sense": {"name": "Ore sense", "blocks": [...], "radius": 8,
-     * "every": 40, "colour": "#E0B040"}, "trade_discount": 0.1, "flight": {"leap": 1.05, "leap_cooldown": 100, "beats": 3,
-     * "beat_lift": 0.55, "beat_push": 0.3, "refill": 200, "max_speed": 1.2, "beat_clearance": 3}}}. A race listed in the file replaces the built in one; a race left out keeps it.
+     * "every": 40, "colour": "#E0B040"}, "trade_discount": 0.1, "flight": {"beats": 3, "beat_lift": 0.55,
+     * "beat_push": 0.3, "refill": 200, "max_speed": 1.2, "arm_ticks": 30, "beat_gap": 4}}}. The old flight keys {@code leap},
+     * {@code leap_cooldown} and {@code beat_clearance} are read past and do nothing. A race listed in the file replaces the built in one; a race left out keeps it.
      * A bad file gives the defaults and a problem line.
      */
     public static Parsed parse(String json) {
@@ -446,21 +452,22 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         Flight flight = null;
         if (o.has("flight")) {
             JsonObject f = o.getAsJsonObject("flight");
-            double leap = f.has("leap") ? f.get("leap").getAsDouble() : 0;
             double lift = f.has("beat_lift") ? f.get("beat_lift").getAsDouble() : 0;
             double push = f.has("beat_push") ? f.get("beat_push").getAsDouble() : 0;
             double max = f.has("max_speed") ? f.get("max_speed").getAsDouble() : 1.2;
-            if (leap < 0 || leap > 2 || lift < 0 || lift > 1.5 || push < 0 || push > 1 || max <= 0 || max > 3) {
-                problems.add(where + " flight: leap 0 to 2, beat_lift 0 to 1.5, beat_push 0 to 1, max_speed above 0 up to 3");
+            if (lift < 0 || lift > 1.5 || push < 0 || push > 1 || max <= 0 || max > 3) {
+                problems.add(where + " flight: beat_lift 0 to 1.5, beat_push 0 to 1, max_speed above 0 up to 3");
             }
             int beats = f.has("beats") ? f.get("beats").getAsInt() : 0;
             if (beats < 0 || beats > 10) problems.add(where + " flight beats must be 0 to 10");
-            double clearance = f.has("beat_clearance") ? f.get("beat_clearance").getAsDouble() : Flight.DEFAULT_BEAT_CLEARANCE;
-            if (clearance < 0 || clearance > 16) problems.add(where + " flight beat_clearance must be 0 to 16 blocks");
-            flight = new Flight(Math.max(0, Math.min(2, leap)), Math.max(0, f.has("leap_cooldown") ? f.get("leap_cooldown").getAsInt() : 100),
-                    Math.max(0, Math.min(10, beats)), Math.max(0, Math.min(1.5, lift)), Math.max(0, Math.min(1, push)),
+            int arm = f.has("arm_ticks") ? f.get("arm_ticks").getAsInt() : Flight.DEFAULT_ARM_TICKS;
+            if (arm < 0 || arm > 200) problems.add(where + " flight arm_ticks must be 0 to 200 ticks");
+            int gap = f.has("beat_gap") ? f.get("beat_gap").getAsInt() : Flight.DEFAULT_BEAT_GAP;
+            if (gap < 0 || gap > 40) problems.add(where + " flight beat_gap must be 0 to 40 ticks");
+            // leap, leap_cooldown and beat_clearance (gone 2026-11-15) may still be in an old file: read past, no problem
+            flight = new Flight(Math.max(0, Math.min(10, beats)), Math.max(0, Math.min(1.5, lift)), Math.max(0, Math.min(1, push)),
                     Math.max(1, f.has("refill") ? f.get("refill").getAsInt() : 200), Math.max(0.1, Math.min(3, max)),
-                    Math.max(0, Math.min(16, clearance)));
+                    Math.max(0, Math.min(200, arm)), Math.max(0, Math.min(40, gap)));
         }
         Dash dash = null;
         if (o.has("wing_dash")) {

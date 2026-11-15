@@ -4,29 +4,39 @@ package foundry.core;
  * One Fairy's powered flight, the middle way between gliding only and rockets. Pure, so it can be tested.
  *
  * <ul>
- *   <li>Takeoff leap: on the ground, holding sneak, a fresh press of jump springs them high into the air, and they glide
- *   from the top of it. It has its own cooldown.</li>
- *   <li>Wingbeats: while gliding, a fresh press of jump beats the wings: a lift and a little push forward. There are only
- *   a few; all come back after a moment on the ground, and one at a time, slowly, in the air. So a Fairy can climb out
- *   of a dive or over a hill, but cannot stay up for ever or keep pace with rockets.</li>
- *   <li>No beat from a jump crit (owner, 2026-11-14): the press that opens the glide never beats, and no beat fires while
- *   the ground is close below (race_traits.json {@code beat_clearance}). A refused beat is not spent.</li>
- *   <li>No folding: sneak in the air does nothing (owner, 2026-11-08: folding dropped Bedrock players out of the sky).</li>
+ *   <li>Armed by a crouch (owner, 2026-11-15: "just make it so they have to crouch just before"): a fresh press of
+ *   jump within {@code arm_ticks} of a fresh press of sneak arms the wings, on the ground or in the air, and they stay
+ *   armed until the player lands. Unarmed, a jump press in the air does nothing: no beat, and the glide does not open
+ *   ({@link #mayOpen}), so jump crits and hopping are safe. Sneak held or toggled on from long ago never arms.</li>
+ *   <li>Wingbeats: armed and gliding, a fresh press of jump beats the wings, the press that opens the glide too: a lift
+ *   and a little push forward. There are only a few; all come back after a moment on the ground, and one at a time,
+ *   slowly, in the air. So a Fairy can climb out of a dive or over a hill, but cannot stay up for ever or keep pace
+ *   with rockets.</li>
+ *   <li>Lag spikes (owner, 2026-11-15): presses are read once a tick from the latest client input, so a burst of bunched
+ *   packets is one press at most, beats are at least {@code beat_gap} ticks apart (a press sooner is not spent), and the
+ *   arming crouch must be seen in an earlier tick than the jump.</li>
+ *   <li>No takeoff leap (owner, 2026-11-15: "we don't need a leap") and no folding: sneak in the air only arms.</li>
  * </ul>
  */
 public final class WingFlight {
     /** What to do this tick. */
-    public enum Act { NONE, LEAP, BEAT }
+    public enum Act { NONE, BEAT }
 
     /** Ticks on the ground before the wingbeats all come back. */
     static final int LANDED = 10;
+    /** Ticks on the ground after the arming press before the wings disarm: the jump leaves the ground a tick or two late. */
+    static final int DISARM = 4;
 
     private boolean held;
-    /** Gliding last tick: the press that opens a glide comes in the tick the glide starts, so it is not a beat. */
-    private boolean wasGliding;
+    private boolean sneaking;
+    /** When sneak was last pressed fresh (Long.MIN_VALUE before the first). */
+    private long sneakAt = Long.MIN_VALUE;
+    private boolean armed;
+    private long armedAt = Long.MIN_VALUE;
+    /** When the wings last beat (Long.MIN_VALUE before the first): the next waits {@code beat_gap}. */
+    private long lastBeat = Long.MIN_VALUE;
     private int charges = -1;
     private int grounded;
-    private long leapReady = Long.MIN_VALUE;
     private long refillAt = Long.MIN_VALUE;
     /** Until this tick wingbeats come back slowly, landing too (a PvP hit, CombatFlight). */
     private long slowUntil = Long.MIN_VALUE;
@@ -75,24 +85,15 @@ public final class WingFlight {
     }
 
     /**
-     * Feeds one tick and answers what to do. {@code gliding} is the elytra glide; {@code grounded} is standing on
-     * something (not in water, not riding). The ground is taken as far below: see the other tick.
+     * Feeds one tick and answers what to do. {@code gliding} is the elytra glide; {@code onGround} is standing on
+     * something (not in water, not riding).
      */
     public Act tick(boolean jumpHeld, boolean sneakHeld, boolean onGround, boolean gliding, long now, RaceTraits.Flight f) {
-        return tick(jumpHeld, sneakHeld, onGround, gliding, false, now, f);
-    }
-
-    /**
-     * Feeds one tick and answers what to do. {@code nearGround} is true when ground or water is within
-     * {@code beat_clearance} blocks below, so a beat is refused (a jump crit's second press peaks at about 1.25).
-     */
-    public Act tick(boolean jumpHeld, boolean sneakHeld, boolean onGround, boolean gliding, boolean nearGround, long now,
-                    RaceTraits.Flight f) {
         if (charges < 0) charges = f.beats();
         boolean pressed = jumpHeld && !held;
         held = jumpHeld;
-        boolean glidingBefore = wasGliding;
-        wasGliding = gliding;
+        if (sneakHeld && !sneaking) sneakAt = now;
+        sneaking = sneakHeld;
         boolean slowed = now < slowUntil;
         if (onGround && !slowed) {
             if (++grounded >= LANDED) charges = f.beats();
@@ -102,17 +103,48 @@ public final class WingFlight {
             grounded = onGround ? grounded + 1 : 0;
             refillStep(now, f);
         }
-        if (!pressed) return Act.NONE;
-        if (onGround && sneakHeld && f.leap() > 0 && now >= leapReady) {
-            leapReady = now + f.leapCooldown();
-            return Act.LEAP;
+        if (pressed && crouchedJustNow(now, f)) {
+            armed = true;
+            armedAt = now;
+        } else if (onGround && armed && now - armedAt >= DISARM) {
+            armed = false;  // landed: the next flight needs a crouch again
         }
-        if (gliding && glidingBefore && !nearGround && charges > 0 && f.beatLift() > 0) {
+        if (!pressed) return Act.NONE;
+        boolean gapOver = lastBeat == Long.MIN_VALUE || now - lastBeat >= f.beatGap();
+        if (armed(f) && gliding && gapOver && charges > 0 && f.beatLift() > 0) {
+            lastBeat = now;
             charges--;
             if (refillAt == Long.MIN_VALUE && refillTicks(now, f) >= 0) refillAt = now + refillTicks(now, f);
             return Act.BEAT;
         }
         return Act.NONE;
+    }
+
+    /** Disarms the wings (in water: that is a landing too). */
+    public void disarm() {
+        armed = false;
+    }
+
+    /**
+     * True when sneak was pressed fresh within {@code arm_ticks} before now, in an earlier tick than the jump, or arming is
+     * off ({@code arm_ticks} 0). A crouch and a jump that arrive in the same tick (bunched after a lag spike, from a
+     * player who was sneaking along a ledge and jumped later) do not arm.
+     */
+    private boolean crouchedJustNow(long now, RaceTraits.Flight f) {
+        return f.armTicks() <= 0 || (sneakAt != Long.MIN_VALUE && now > sneakAt && now - sneakAt <= f.armTicks());
+    }
+
+    /** True while the wings are armed this time off the ground (always, with {@code arm_ticks} 0). */
+    public boolean armed(RaceTraits.Flight f) {
+        return f.armTicks() <= 0 || armed;
+    }
+
+    /**
+     * True when a glide may open now: armed, or a fresh crouch just before this press (the glide request is read before
+     * the tick that arms them). Unarmed, the glide stays shut, so a jump crit or a hop never opens the wings.
+     */
+    public boolean mayOpen(long now, RaceTraits.Flight f) {
+        return armed(f) || crouchedJustNow(now, f);
     }
 
     /** Gives back {@code n} wingbeats, never past the most (the Glimmerlance's Skewer and Soar). */
@@ -136,18 +168,12 @@ public final class WingFlight {
     }
 
     /**
-     * Moves the leap cooldown, the wingbeat refill and a fight's slow refill on after a pause that began at {@code from}
-     * and lasted {@code ticks} (FoundryCooldowns.shift).
+     * Moves the wingbeat refill and a fight's slow refill on after a pause that began at {@code from} and lasted
+     * {@code ticks} (FoundryCooldowns.shift).
      */
     public void shift(long from, long ticks) {
-        leapReady = Cooldowns.shifted(leapReady, from, ticks);
         refillAt = Cooldowns.shifted(refillAt, from, ticks);
         slowUntil = Cooldowns.shifted(slowUntil, from, ticks);
-    }
-
-    /** Ticks until the takeoff leap is ready again (0 when ready). */
-    public long leapWait(long now) {
-        return Math.max(0, leapReady - now);
     }
 
     /**

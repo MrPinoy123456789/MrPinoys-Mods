@@ -63,14 +63,13 @@
     "fall_damage": 0.5,
     "jump_drift": 0.15,
     "flight": {
-      "leap": 1.05,
-      "leap_cooldown": 100,
       "beats": 3,
       "beat_lift": 0.55,
       "beat_push": 0.3,
       "refill": 200,
       "max_speed": 1.2,
-      "beat_clearance": 3
+      "arm_ticks": 30,
+      "beat_gap": 4
     },
     "sense": {
       "name": "Herb sense",
@@ -120,14 +119,13 @@
       "colour": "#F59AC4"
     },
     "flight": {
-      "leap": 1.05,
-      "leap_cooldown": 100,
       "beats": 3,
       "beat_lift": 0.55,
       "beat_push": 0.3,
       "refill": 200,
       "max_speed": 1.2,
-      "beat_clearance": 3
+      "arm_ticks": 30,
+      "beat_gap": 4
     }
   },
   "race:goblin": {

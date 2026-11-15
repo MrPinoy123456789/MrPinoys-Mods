@@ -67,7 +67,7 @@ public final class Hints {
     public static final String TAG = "foundry_primer";
     /** The custom data key on a lectern's book that hands Primers out: its value is the race node, for the record. */
     public static final String LECTERN_TAG = "foundry_primer_lectern";
-    /** Ticks on the ground sprinting before the slide or leap hint. */
+    /** Ticks on the ground sprinting before the slide hint. */
     static final int SPRINT_TICKS = 60;
     /** Ticks with the eyes under water before the swim dash hint. */
     static final int UNDER_TICKS = 20;
@@ -184,7 +184,6 @@ public final class Hints {
             if (trait.flight() != null) {
                 double fall = player.fallDistance;
                 if (fall >= FALL && !player.isFallFlying() && !ground) show(player, HintBook.GLIDE, now, busy);
-                if (w.sprint >= SPRINT_TICKS) show(player, HintBook.LEAP, now, busy);
             }
             if (trait.slide() != null && w.sprint >= SPRINT_TICKS) show(player, HintBook.SLIDE, now, busy);
             if (SwimDash.cooldownOf(id) > 0 && w.under >= UNDER_TICKS) show(player, HintBook.SWIM_DASH, now, busy);

@@ -53,13 +53,13 @@ public final class Primer {
                 "Sneak while sprinting to slide. A short wait between slides. Horses go faster under you.", false,
                 "Never a chest somebody placed.", PROMISE));
         r.put("race:faeloria", new Race("race:faeloria", "Fae", "Faeloria", "",
-                "Sneak and jump from the ground to leap. Press jump in the air to glide. Jump while gliding, up high, to beat your wings.",
+                "Crouch, then jump twice to fly. Jump again in the air to beat your wings.",
                 false, "Never a wild flower.", PROMISE));
         r.put("race:azurius", new Race("race:azurius", "Merfolk", "Azurius", "",
                 "Sprint underwater and press jump to dash the way you look. You breathe water.", false,
                 "Never the open sea.", PROMISE));
         r.put("race:everdelle", new Race("race:everdelle", "Fairies", "Everdelle", "",
-                "Sneak and jump from the ground to leap. Press jump in the air to glide. Jump while gliding, up high, to beat your wings.",
+                "Crouch, then jump twice to fly. Jump again in the air to beat your wings.",
                 false, "Never a thing already dug up.", PROMISE));
         r.put("race:mossbeard_s_muddle", new Race("race:mossbeard_s_muddle", "Muddlefolk", "Mossbeard's Muddle", "",
                 "On grass, moss and leaves you walk faster.", true, "Never a nest already robbed.", PROMISE));

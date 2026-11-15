@@ -30,7 +30,7 @@ public final class FairyBalanceGameTest {
      */
     @GameTest(maxTicks = 20)
     public void aSlowedRefillComesBackAtHalfSpeed(GameTestHelper helper) {
-        var f = new RaceTraits.Flight(1.05, 100, 3, 0.55, 0.3, 200, 1.2);
+        var f = new RaceTraits.Flight(3, 0.55, 0.3, 200, 1.2, 0, 0);  // no crouch, no gap: this is about the refill
         var w = new WingFlight();
         long now = 1000;
         w.tick(false, false, false, true, now, f);
@@ -132,8 +132,9 @@ public final class FairyBalanceGameTest {
                 "left out, the rocket limit is not its own 30 s");
         helper.assertTrue(RaceTraits.parse("{\"rocketCombatSeconds\": 0}").traits().rocketSeconds() == 0, "0 seconds did not read");
         helper.assertFalse(RaceTraits.parse("{\"combatRechargeMultiplier\": 2}").problems().isEmpty(), "a multiplier over 1 was not reported");
+        helper.assertTrue(f.armTicks() == 30, "the old leap keys broke the arm window: " + f);
         var w = new WingFlight();
-        w.tick(false, false, false, true, 0, f);
+        w.tick(false, true, false, true, 0, f);  // a crouch arms them
         int beats = 0;
         for (int t = 1; t < 20; t += 2) {
             if (w.tick(true, false, false, true, t, f) == WingFlight.Act.BEAT) beats++;
@@ -143,76 +144,180 @@ public final class FairyBalanceGameTest {
         helper.succeed();
     }
 
+    /** Sends what the player's client would: which keys are down (jump, sneak) this tick. */
+    static void keys(ServerPlayer p, boolean jump, boolean sneak) {
+        p.connection.handlePlayerInput(new net.minecraft.network.protocol.game.ServerboundPlayerInputPacket(
+                new net.minecraft.world.entity.player.Input(false, false, false, false, jump, sneak, false)));
+    }
+
+    private static ServerPlayer flier(GameTestHelper helper, double x) {
+        ServerPlayer p = player(helper, "race:everdelle", x);  // the elytra purge keeps only Fairies' elytras by default
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA));
+        return p;
+    }
+
+    /** Puts the player {@code up} blocks above the floor (on it at 0), with no motion. */
+    private static void lift(GameTestHelper helper, ServerPlayer p, double x, double up) {
+        var at = helper.absoluteVec(new Vec3(x, 2 + up, 1.5));
+        p.snapTo(at.x, at.y, at.z, 0f, 0f);
+        p.setOnGround(up <= 0);
+        p.setDeltaMovement(Vec3.ZERO);
+    }
+
     /**
-     * A jump crit never launches a Fae or Fairy (owner, 2026-11-14: "stop people from accidentally activating the wing
-     * beat from trying to jump crit"): a second press at the top of a hop opens the glide but gives no lift and keeps all
-     * 3 beats, the press that opens a glide never beats, and from height a beat works as before.
+     * Flight is armed by a crouch just before (owner, 2026-11-15: "just make it so they have to crouch just before"). Jump
+     * mashing on the ground and at the top of a hop never beats and never opens the glide; sneak held from long before
+     * does not arm; crouch, jump, jump flies at once, the opening press lifting, and later beats need no new crouch; a
+     * crouch tap in mid air arms too; landing disarms. Through the real input packets and the real glide start.
      */
-    @GameTest(maxTicks = 20)
-    public void aJumpCritNeverBeatsTheWings(GameTestHelper helper) {
-        var f = foundry.core.RaceTraits.defaults().of("race:faeloria").flight();
-        helper.assertTrue(f.beatClearance() == 3, "the clearance is 3 blocks: " + f.beatClearance());
-        // stone floor at y 1 across the structure, open air above; the player stands on it at y 2
+    @GameTest(maxTicks = 80)
+    public void aCrouchArmsTheWings(GameTestHelper helper) {
+        for (int x = 0; x < 9; x++) {
+            for (int z = 0; z < 3; z++) {
+                helper.setBlock(x, 1, z, net.minecraft.world.level.block.Blocks.STONE);
+                for (int y = 2; y < 12; y++) helper.setBlock(x, y, z, net.minecraft.world.level.block.Blocks.AIR);
+            }
+        }
+        ServerPlayer masher = flier(helper, 1.5), held = flier(helper, 3.5), armed = flier(helper, 5.5), tapper = flier(helper, 7.5);
+        lift(helper, masher, 1.5, 0);
+        lift(helper, held, 3.5, 0);
+        lift(helper, armed, 5.5, 0);
+        lift(helper, tapper, 7.5, 6);
+        keys(held, false, true);  // sneak goes down now and stays down
+        for (int t = 1; t <= 10; t++) {
+            boolean jump = t % 2 == 1;
+            helper.runAfterDelay(t, () -> keys(masher, jump, false));
+        }
+        // crouch, then the jump off the ground
+        helper.runAfterDelay(2, () -> keys(armed, false, true));
+        helper.runAfterDelay(3, () -> keys(armed, false, false));
+        helper.runAfterDelay(4, () -> keys(armed, true, false));
+        helper.runAfterDelay(5, () -> {
+            helper.assertTrue(foundry.mc.FairyFlight.armed(armed), "crouch then jump did not arm the wings");
+            lift(helper, armed, 5.5, 6);
+            keys(armed, false, false);
+        });
+        // the second press in the air: the glide opens and the same press lifts
+        helper.runAfterDelay(7, () -> {
+            armed.setOnGround(false);
+            keys(armed, true, false);
+            helper.assertTrue(armed.tryToStartFallFlying() && armed.isFallFlying(), "armed, the jump in the air did not open the glide");
+        });
+        helper.runAfterDelay(8, () -> {
+            helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(armed), 2, "the opening press did not beat");
+            helper.assertTrue(armed.getDeltaMovement().y > 0.3, "the opening press did not lift: " + armed.getDeltaMovement());
+            armed.setOnGround(false);
+            keys(armed, false, false);
+        });
+        helper.runAfterDelay(9, () -> {
+            armed.setOnGround(false);
+            keys(armed, true, false);
+        });
+        helper.runAfterDelay(10, () -> {
+            helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(armed), 2, "a press 2 ticks after a beat was not refused");
+            armed.setOnGround(false);
+            keys(armed, false, false);
+        });
+        helper.runAfterDelay(13, () -> {
+            armed.setOnGround(false);
+            keys(armed, true, false);
+        });
+        helper.runAfterDelay(14, () -> helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(armed), 1,
+                "a later beat needed a new crouch"));
+        // a crouch tap in mid air, then a jump
+        helper.runAfterDelay(3, () -> { tapper.setOnGround(false); keys(tapper, false, true); });
+        helper.runAfterDelay(4, () -> { tapper.setOnGround(false); keys(tapper, false, false); });
+        helper.runAfterDelay(7, () -> {
+            tapper.setOnGround(false);
+            keys(tapper, true, false);
+            helper.assertTrue(tapper.tryToStartFallFlying() && tapper.isFallFlying(), "a crouch tap in mid air did not arm the glide");
+        });
+        helper.runAfterDelay(8, () -> helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(tapper), 2,
+                "a crouch tap in mid air did not let the opening press beat (armed " + foundry.mc.FairyFlight.armed(tapper)
+                        + ", gliding " + tapper.isFallFlying() + ", on ground " + tapper.onGround() + ", input "
+                        + tapper.getLastClientInput() + ", chest " + tapper.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST) + ")"));
+        // the top of a hop, unarmed
+        helper.runAfterDelay(11, () -> {
+            helper.assertFalse(foundry.mc.FairyFlight.armed(masher), "jump mashing on the ground armed the wings");
+            lift(helper, masher, 1.5, 1.25);
+            keys(masher, false, false);
+        });
+        helper.runAfterDelay(13, () -> {
+            masher.setOnGround(false);
+            keys(masher, true, false);
+            helper.assertFalse(masher.tryToStartFallFlying() || masher.isFallFlying(), "an unarmed hop opened the glide");
+        });
+        helper.runAfterDelay(15, () -> {
+            helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(masher), 3, "an unarmed hop spent a beat");
+            helper.assertFalse(masher.isFallFlying() || foundry.mc.FairyFlight.armed(masher), "the hop took off");
+        });
+        // sneak held since tick 0, then a jump in the air at tick 45
+        helper.runAfterDelay(40, () -> lift(helper, held, 3.5, 6));
+        helper.runAfterDelay(45, () -> {
+            held.setOnGround(false);
+            keys(held, true, true);
+            helper.assertFalse(held.tryToStartFallFlying() || held.isFallFlying(), "sneak held from long before opened the glide");
+        });
+        helper.runAfterDelay(47, () -> {
+            helper.assertFalse(foundry.mc.FairyFlight.armed(held), "sneak held from long before armed the wings");
+            helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(held), 3, "sneak held from long before beat the wings");
+            // landing disarms
+            armed.stopFallFlying();
+            lift(helper, armed, 5.5, 0);
+        });
+        helper.runAfterDelay(55, () -> {
+            helper.assertFalse(foundry.mc.FairyFlight.armed(armed), "landing did not disarm the wings");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A lag spike's burst (owner, 2026-11-15: "if there's a short spike the jumps group together"): three jump presses
+     * delivered in one tick while armed and gliding give one beat at most; a crouch and a jump delivered in one tick do
+     * not arm.
+     */
+    @GameTest(maxTicks = 40)
+    public void aBurstOfJumpsGivesOneBeat(GameTestHelper helper) {
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 3; z++) {
                 helper.setBlock(x, 1, z, net.minecraft.world.level.block.Blocks.STONE);
                 for (int y = 2; y < 12; y++) helper.setBlock(x, y, z, net.minecraft.world.level.block.Blocks.AIR);
             }
         }
-        ServerPlayer p = player(helper, "race:faeloria", 1.5);
-        var floor = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
-
-        // the top of a jump crit hop, about 1.25 up
-        p.snapTo(floor.x, floor.y + 1.25, floor.z, 0f, 0f);
-        helper.assertTrue(foundry.mc.FairyFlight.nearGround(p, f.beatClearance()), "1.25 up is near the ground");
-        var w = new WingFlight();
-        long now = 500;
-        w.tick(true, false, true, false, false, now, f);                  // the jump off the ground
-        w.tick(false, false, false, false, false, now + 1, f);            // let go
-        boolean low = foundry.mc.FairyFlight.nearGround(p, f.beatClearance());
-        helper.assertTrue(w.tick(true, false, false, true, low, now + 6, f) == WingFlight.Act.NONE,
-                "the second press of a jump crit is no beat");
-        w.tick(false, false, false, true, low, now + 7, f);
-        helper.assertTrue(w.tick(true, false, false, true, low, now + 8, f) == WingFlight.Act.NONE,
-                "a third press near the ground is no beat either");
-        helper.assertValueEqual(w.charges(), 3, "a refused beat is spent");
-
-        // even far from the ground, the press that opens the glide is no beat
-        var high = new WingFlight();
-        helper.assertTrue(high.tick(true, false, false, true, false, now, f) == WingFlight.Act.NONE,
-                "the opening press beat the wings");
-        high.tick(false, false, false, true, false, now + 1, f);
-        helper.assertTrue(high.tick(true, false, false, true, false, now + 2, f) == WingFlight.Act.BEAT,
-                "a press once gliding still beats");
-        helper.assertValueEqual(high.charges(), 2, "the beat was not spent");
-
-        // from height, through the real check: 6 blocks up beats and lifts as before
-        p.snapTo(floor.x, floor.y + 6, floor.z, 0f, 0f);
-        var below = new StringBuilder();
-        for (int y = 0; y < 9; y++) {
-            var at = net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - y, p.getZ());
-            below.append(y).append(' ').append(helper.getLevel().getBlockState(at).getBlock()).append("; ");
-        }
-        helper.assertFalse(foundry.mc.FairyFlight.nearGround(p, f.beatClearance()),
-                "6 up is not near the ground: feet " + p.getBoundingBox().minY + " floor " + floor.y + ", below " + below);
-        helper.assertTrue(foundry.mc.FairyFlight.nearGround(p, 7), "a clearance of 7 reaches the floor 6 below");
-        helper.assertFalse(foundry.mc.FairyFlight.nearGround(p, 0), "a clearance of 0 is off");
-        p.setDeltaMovement(0, -0.2, 0);
-        foundry.mc.FairyFlight.beat(p, f, 2);
-        helper.assertTrue(p.getDeltaMovement().y > 0.5, "a beat from height lifts: " + p.getDeltaMovement());
-
-        // water counts as ground: a hop out of a pool does not beat
-        helper.setBlock(3, 1, 1, net.minecraft.world.level.block.Blocks.WATER);
-        var pool = helper.absoluteVec(new Vec3(3.5, 2, 1.5));
-        p.snapTo(pool.x, pool.y + 1, pool.z, 0f, 0f);
-        helper.assertTrue(foundry.mc.FairyFlight.nearGround(p, f.beatClearance()), "water 1 below is near");
-
-        var parsed = foundry.core.RaceTraits.parse("{\"race:everdelle\": {\"flight\": {\"beats\": 3, \"beat_lift\": 0.55,"
-                + " \"beat_clearance\": 5}}}");
-        helper.assertTrue(parsed.problems().isEmpty() && parsed.traits().of("race:everdelle").flight().beatClearance() == 5,
-                "beat_clearance did not read: " + parsed.problems());
-        helper.assertFalse(foundry.core.RaceTraits.parse("{\"race:everdelle\": {\"flight\": {\"beat_clearance\": 40}}}")
-                .problems().isEmpty(), "a clearance of 40 was not reported");
-        helper.succeed();
+        ServerPlayer flier = flier(helper, 1.5), bunched = flier(helper, 3.5);
+        lift(helper, flier, 1.5, 6);
+        lift(helper, bunched, 3.5, 6);
+        helper.runAfterDelay(2, () -> { flier.setOnGround(false); keys(flier, false, true); });
+        helper.runAfterDelay(3, () -> { flier.setOnGround(false); keys(flier, false, false); });
+        helper.runAfterDelay(5, () -> {
+            flier.setOnGround(false);
+            keys(flier, true, false);
+            helper.assertTrue(flier.tryToStartFallFlying() && flier.isFallFlying(), "the armed flier did not open the glide");
+        });
+        helper.runAfterDelay(6, () -> {
+            helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(flier), 2, "the opening press did not beat");
+            flier.setOnGround(false);
+            keys(flier, false, false);
+        });
+        // ten ticks later, a stall's worth of presses arrives at once: press, release, press, release, press
+        helper.runAfterDelay(16, () -> {
+            flier.setOnGround(false);
+            for (int i = 0; i < 5; i++) keys(flier, i % 2 == 0, false);
+        });
+        helper.runAfterDelay(17, () -> helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(flier), 1,
+                "three presses in one tick gave more than one beat"));
+        // a crouch and a jump bunched into one tick, in mid air: no arming, no glide
+        helper.runAfterDelay(20, () -> {
+            bunched.setOnGround(false);
+            keys(bunched, false, true);
+            keys(bunched, true, false);
+            helper.assertFalse(bunched.tryToStartFallFlying() || bunched.isFallFlying(), "a bunched crouch and jump opened the glide");
+        });
+        helper.runAfterDelay(22, () -> {
+            helper.assertFalse(foundry.mc.FairyFlight.armed(bunched), "a bunched crouch and jump armed the wings");
+            helper.assertValueEqual(foundry.mc.FairyFlight.beatsLeft(bunched), 3, "a bunched crouch and jump beat the wings");
+            helper.succeed();
+        });
     }
 }

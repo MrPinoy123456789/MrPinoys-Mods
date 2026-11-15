@@ -139,27 +139,27 @@ public final class ItemGameTest {
             helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight() == null, "no flight before the file");
 
             java.nio.file.Files.writeString(traitsFile, "{\"race:reload_test\": {\"flight\": {\"beats\": 3, \"beat_lift\": 0.55,"
-                    + " \"beat_clearance\": 5}}}");
+                    + " \"arm_ticks\": 5}}}");
             helper.assertValueEqual(dispatcher.execute("foundry reload", source), 1, "a good race_traits.json reloads");
             var flight = foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight();
-            helper.assertTrue(flight != null && flight.beatClearance() == 5, "the player online has the new numbers at once: " + flight);
+            helper.assertTrue(flight != null && flight.armTicks() == 5, "the player online has the new numbers at once: " + flight);
             helper.assertTrue(foundry.mc.RaceTraitsRuntime.traits().of("race:everdelle").flight() != null,
                     "races left out of the file keep their built in traits");
 
-            java.nio.file.Files.writeString(traitsFile, "{\"race:reload_test\": {\"flight\": {\"beat_clearance\": 40}}}");
+            java.nio.file.Files.writeString(traitsFile, "{\"race:reload_test\": {\"flight\": {\"arm_ticks\": 400}}}");
             helper.assertValueEqual(dispatcher.execute("foundry reload", source), 0, "a bad race_traits.json refuses the reload");
-            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().beatClearance() == 5,
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().armTicks() == 5,
                     "the old traits stay after a refused file");
 
             java.nio.file.Files.writeString(traitsFile, "{\"race:reload_test\": {\"flight\": {\"beats\": 3, \"beat_lift\": 0.55,"
-                    + " \"beat_clearance\": 7}}}");
+                    + " \"arm_ticks\": 7}}}");
             java.nio.file.Files.writeString(items.resolve("broken.json"), "{ \"id\": \"demo:broken\" }");
             helper.assertValueEqual(dispatcher.execute("foundry reload", source), 0, "a broken content file refuses the reload");
-            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().beatClearance() == 5,
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().armTicks() == 5,
                     "a good race_traits.json is not applied while another file is refused");
             java.nio.file.Files.delete(items.resolve("broken.json"));
             helper.assertValueEqual(dispatcher.execute("foundry reload", source), 1, "reload works again once fixed");
-            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().beatClearance() == 7, "and applies the traits");
+            helper.assertTrue(foundry.mc.RaceTraitsRuntime.of(player.getUUID()).flight().armTicks() == 7, "and applies the traits");
         } finally {
             java.nio.file.Files.deleteIfExists(traitsFile);
             System.setProperty("foundry.content", original);

@@ -147,7 +147,7 @@ one sense, on top of the combat and gathering passives every race already has (s
 | Aurelia Humans (`race:aurelia`) | Horsemanship: the horse, donkey, mule or camel they ride gets +20% speed and +10% jump. Crouch slide: sprinting on the ground, press sneak to slide about 6 blocks forward, 2 s recharge (`slide` in `race_traits.json`: `speed` 2.55, `cooldown` 40) | Better trades: 10% off villager and wandering trader prices (rounded, never below 1) | Treasure sense, 8 blocks: unopened surface structure loot (villages, shipwrecks, buried treasure, mineshafts, ruined portals) | Rally | Looting I on farm animals |
 | Faeloria Fae (`race:faeloria`) | Wing dash flight (3 bursts the way they look, a slow fall between, recharging in the air) and half fall damage | Night Vision | Herb sense, 12 blocks: ripe nether wart, torchflower, pitcher plant, wither rose, chorus flower, glow berries on cave vines, ripe cocoa | Glamour | Fortune I on alchemy plants |
 | Azurius Merfolk (`race:azurius`) | Swim dash (2 s cooldown) and Dolphin's Grace | Water Breathing | Tide sense, 10 blocks: sponge, wet sponge, suspicious sand and gravel | Tidewrath | Looting I on water things |
-| Everdelle Fairies (`race:everdelle`) | Glide, always, nothing in the chest slot; a takeoff leap (sneak and jump, 5 s cooldown) and 3 wingbeats while gliding (jump), no rockets needed | none (their Featherlight already spares all fall damage) | Glimmer sense, 7 blocks, every 4 s: diamond and emerald ores, amethyst clusters, budding amethyst | Featherlight | Fortune and Looting I on dusts |
+| Everdelle Fairies (`race:everdelle`) | Glide, always, nothing in the chest slot; crouch, then jump twice to fly; 3 wingbeats while gliding (jump), no rockets needed | none (their Featherlight already spares all fall damage) | Glimmer sense, 7 blocks, every 4 s: diamond and emerald ores, amethyst clusters, budding amethyst | Featherlight | Fortune and Looting I on dusts |
 | Mossbeard's Muddle (`race:mossbeard_s_muddle`) | Old Forest Walk: +15% walking speed on living ground (grass, moss, podzol, mycelium, rooted or coarse dirt, mud, leaves) | Keeps everything on death (Charter `racesKeepInventory`) | Kindred sense, 12 blocks: bee nests, beehives, turtle eggs, sniffer eggs, frogspawn | none | none |
 | Goblins (`race:goblin`, no kingdom) | Wall Scrabble: press jump in the air beside a wall to kick about 3 blocks up it; 3 kicks, all back on landing, 6 ticks apart (`scrabble` in `race_traits.json`: `kicks`, `lift` 0.62, `gap`) | Iron Gut: food never gives a harmful effect (`iron_gut`); a golden apple's good ones stay, and a spider or a witch still poisons them | Burgle sense, 10 blocks: unopened dungeon, desert pyramid, jungle temple, pillager outpost and igloo chests | Cornered: +0.5 attack for each attacker that hit them in the last 10 s, 3 at most | Looting I on monsters: zombies, husks, skeletons, strays, spiders, enderman, phantoms, slimes, drop items only |
 | Shel'dorian (`race:shel_dorian`, no kingdom, 2026-11-11) | The Fae's wing dash (3 bursts, a slow fall between) and half fall damage; 0.85 size | Farming (`farming` in `race_traits.json`): Green Thumb, one crop within 6 blocks grows a stage every 2 s; Harvest Hands, 1 in 4 ripe crops broken by hand give one more (never with Fortune, never seeds); Herder, animals they breed wait half as long to breed again and young grow up a quarter sooner; Hearty, crop foods fill 25% more saturation | Harvest sense, 12 blocks: ripe wheat, carrots, potatoes, beetroot, nether wart, sweet berries, cocoa, and bee nests and hives full of honey | none | Harvest Hands (above) |
@@ -186,15 +186,17 @@ How the new traits work (Foundry, `config/foundry/race_traits.json`, built in de
   particles. It comes off when trading stops. Charter Currency's `/shop` is not discounted: its prices are flat per
   listing with no per player hook, and it does not know races. Humans no longer get Luck (Charter's default
   `racePassives` no longer lists `aurelia`; a server whose `charter.json` still lists it must remove that entry).
-- Fairy flight (`flight`, Fairies only): there is no folding (removed 2026-11-08 at the owner's word, after Bedrock
-  players kept dropping out of the sky); sneak in the air does nothing. Sneak and jump on the ground springs them about 7 blocks up and starts the glide
-  at the top (`leap` 1.05, `leap_cooldown` 100 ticks). While gliding, jump beats the wings: the fall is cancelled, they
-  lift (`beat_lift` 0.55) and are pushed the way they look (`beat_push` 0.3), never past 1.2 blocks a tick across the
-  ground (`max_speed`; a rocket goes about 1.7). Three beats (`beats`); all come back after half a second on the ground,
-  one every 10 s in the air (`refill` 200). The action bar shows the beats left. It is the middle way between gliding
-  only and rockets: a Fairy can get airborne and climb out of a dive, but cannot stay up for ever or keep pace with
-  rockets. Rockets still work for them as for anyone. Unverified: whether a Bedrock client reports a jump press while
-  gliding (if not, Bedrock Fairies get the leap but not the beats).
+- Fairy and Fae flight (`flight`): a crouch arms the wings (owner, 2026-11-15, replacing the takeoff leap and the
+  `beat_clearance` height rule). A fresh press of sneak, then a jump press within `arm_ticks` (30, 1.5 s), arms them,
+  on the ground or in mid air, until they land. Armed, the next jump in the air opens the glide and beats at once, and
+  every press while gliding beats; no new crouch is needed until they land. Unarmed, a jump in the air does nothing: no
+  beat, and the glide start is refused (vanilla's refusal path, the same one the elytra race lock uses), so jump crits
+  and hops stay on the ground. Sneak held or toggled on from long ago never arms. `arm_ticks` 0 turns the crouch rule
+  off. A beat cancels the fall, lifts (`beat_lift` 0.55) and pushes the way they look (`beat_push` 0.3), never past 1.2
+  blocks a tick across the ground (`max_speed`; a rocket goes about 1.7). Three beats (`beats`); all come back after
+  half a second on the ground, one every 10 s in the air (`refill` 200). The action bar shows the beats left. There is
+  no folding: sneak in the air only arms. The old keys `leap`, `leap_cooldown` and `beat_clearance` are read past and
+  do nothing.
 - Sense lists also take `#loot:<prefix>`: a container that still has its loot to roll whose loot table id starts with
   the prefix (the Humans' list is `minecraft:chests/village/`, `shipwreck_`, `buried_treasure`, `abandoned_mineshaft` and
   `ruined_portal`; no ancient cities, end cities, bastions or trial vaults). Ancient debris is nobody's to sense.

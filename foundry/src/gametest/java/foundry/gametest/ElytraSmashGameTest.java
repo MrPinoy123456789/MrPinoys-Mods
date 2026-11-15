@@ -120,6 +120,10 @@ public final class ElytraSmashGameTest {
         foundry.mc.RaceTraitsRuntime.assignNode(dwarf, "race:azrak");
         foundry.mc.RaceTraitsRuntime.assignNode(fairy, "race:everdelle");
         for (var p : new ServerPlayer[] {dwarf, nobody, fairy}) p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+        // a Fairy's wings open only after a crouch just before (owner, 2026-11-15)
+        fairy.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        FairyBalanceGameTest.keys(fairy, false, true);
+        helper.runAfterDelay(2, () -> {
         helper.assertFalse(dwarf.tryToStartFallFlying() || dwarf.isFallFlying(), "a Dwarf glided on an elytra");
         helper.assertFalse(nobody.tryToStartFallFlying() || nobody.isFallFlying(), "a player of no race glided on an elytra");
         helper.assertTrue(foundry.mc.ElytraRaces.mayGlide(fairy), "a Fairy may fly an elytra");
@@ -129,6 +133,7 @@ public final class ElytraSmashGameTest {
         ElytraSmash.observe(fairy);
         helper.assertTrue(ElytraSmash.glided(fairy), "a Fairy's elytra glide marks them for the smash rule");
         helper.succeed();
+        });
     }
 
     /** A glide under way when the rule takes hold stops at the next glide tick, and the player floats down safely. */

@@ -71,15 +71,13 @@ public class RaceTraitsGameTest {
     }
 
     /**
-     * A Fairy's takeoff leap throws them upward, and a wingbeat while gliding lifts them out of a fall and pushes them
-     * on, with no rocket and nothing in the chest slot.
+     * A wingbeat while gliding lifts a Fairy out of a fall and pushes them on, with no rocket and nothing in the chest
+     * slot.
      */
     @GameTest(maxTicks = 40)
-    public void fairiesLeapAndBeatTheirWings(GameTestHelper helper) {
+    public void fairiesBeatTheirWings(GameTestHelper helper) {
         ServerPlayer fairy = player(helper, 2.5, 2, 2.5);
         var f = trait("race:everdelle").flight();
-        foundry.mc.FairyFlight.leap(fairy, f);
-        helper.assertTrue(fairy.getDeltaMovement().y == f.leap(), "The leap did not throw the Fairy up: " + fairy.getDeltaMovement());
         fairy.setDeltaMovement(0.2, -0.9, 0);
         fairy.setKnownMovement(new net.minecraft.world.phys.Vec3(0.2, -0.9, 0));
         fairy.setYRot(0f);

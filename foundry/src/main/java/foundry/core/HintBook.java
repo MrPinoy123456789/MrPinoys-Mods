@@ -30,8 +30,8 @@ public final class HintBook {
     public static final int LINE_MAX = 60;
 
     // the hint ids
-    public static final String GLIDE = "glide";
-    public static final String LEAP = "leap";
+    /** The flier hint; a new id since 2026-11-15 (crouch to fly), so fliers who learned the old line see this one. */
+    public static final String GLIDE = "crouch_fly";
     public static final String SENSE = "sense";
     public static final String SWIM_DASH = "swim_dash";
     public static final String SLIDE = "slide";
@@ -44,8 +44,7 @@ public final class HintBook {
 
     /** The hint lines, by id; the sense line is built per race at show time. */
     public static final Map<String, String> LINES = Map.of(
-            GLIDE, "Press jump. Trust the wings.",
-            LEAP, "Jump from a sprint to leap.",
+            GLIDE, "Crouch, then jump twice to fly.",
             SWIM_DASH, "Sprint underwater to dash. You breathe fine down here.",
             SLIDE, "Sneak while sprinting to slide.",
             OATHBLADE, "Right click as the hit lands to parry. Hold to dash.",
@@ -61,7 +60,7 @@ public final class HintBook {
     }
 
     /** The hint ids that are movement: learning any of them fills the Primer's stride page. */
-    public static final java.util.Set<String> MOVEMENT = java.util.Set.of(GLIDE, LEAP, SWIM_DASH, SLIDE);
+    public static final java.util.Set<String> MOVEMENT = java.util.Set.of(GLIDE, SWIM_DASH, SLIDE);
 
     public record Mark(boolean learned, int shown) {
         public static final Mark NONE = new Mark(false, 0);
