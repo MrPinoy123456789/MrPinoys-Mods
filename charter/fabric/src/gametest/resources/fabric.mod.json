@@ -103,6 +103,7 @@
       "charter.gametest.CaptureGameTest",
       "charter.gametest.DuelGameTest",
       "charter.gametest.DuelAuditGameTest",
+      "charter.gametest.DuelDisconnectGameTest",
       "charter.gametest.PortalSafeZoneGameTest",
       "charter.gametest.StationCommandsGameTest"
     ]

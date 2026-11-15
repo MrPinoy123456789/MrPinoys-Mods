@@ -23,8 +23,12 @@ import java.util.function.Consumer;
 public final class Tokens<P> {
 
     public static final long LIFETIME_MILLIS = 15 * 60 * 1000L;
-    /** Per player, the oldest tokens are forgotten past this many. */
-    public static final int PER_PLAYER = 200;
+    /**
+     * Per player, the oldest tokens are forgotten past this many. It must hold every button of one screen: the staff
+     * Kingdoms page lists every kingdom on one page, and the gametest world holds over 200, so at 200 the first names
+     * on the page lost their buttons and AdminMenuGameTest failed whenever its kingdom sorted near the top (2026-11-15).
+     */
+    public static final int PER_PLAYER = 1000;
     private static final char[] ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789".toCharArray();
 
     private record Bound<P>(UUID player, String label, long expires, Consumer<P> run) {

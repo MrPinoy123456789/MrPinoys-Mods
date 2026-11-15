@@ -326,6 +326,11 @@ final class RuntimeTest {
         check("tokens: a token works once", tokens.take(token, me, 2).isEmpty());
         String late = tokens.issue(me, 0, ran::add);
         check("tokens: a token runs out", tokens.take(late, me, Tokens.LIFETIME_MILLIS + 1).isEmpty());
+        // One screen of 300 buttons (the staff Kingdoms page in a big world) keeps its first button live.
+        Tokens<String> page = new Tokens<>();
+        String first = page.issue(me, "first", 10, ran::add);
+        for (int i = 0; i < 300; i++) page.issue(me, "k" + i, 10, ran::add);
+        check("tokens: a 300 button screen keeps its first button", page.newest(me, "first").equals(java.util.Optional.of(first)));
         for (int i = 0; i < Tokens.PER_PLAYER + 50; i++) tokens.issue(me, 10, ran::add);
         check("tokens: each player keeps a bounded number", tokens.issuedTo(me).size() <= Tokens.PER_PLAYER);
     }

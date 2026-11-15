@@ -135,6 +135,10 @@ public final class Duels {
     static long countUntil;
     static long fightUntil;
     static DuelEscrow escrow;
+    /** Duellists who were offline when their duel ended, to be put out and restored when they come back. */
+    static DuelRejoin rejoin;
+    /** For tests: a player the duel treats as offline. */
+    static UUID testGone;
     /** The duel being counted down or fought, named in both bank lines (audit 2026-11-15, 9). */
     static String duelId = "";
     /** Bumped by every stake or side change; an Agree or Ready made on an older screen is not taken (audit 8). */
@@ -163,6 +167,7 @@ public final class Duels {
             // Stakes held when the server last stopped or crashed go back to their owners.
             escrow.refundHeld();
             escrow.pay(rt());
+            rejoin = new DuelRejoin(CharterServer.charterDir(server).resolve("duel-rejoin.json"));
         });
         // A stop mid duel is a draw, but nothing is paid now: Currency may already have closed its bank. The refunds stay
         // in duel-escrow.json and are paid at the next start, whichever mod stops first (audit 2026-11-15, 2).
@@ -204,7 +209,7 @@ public final class Duels {
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> left(handler.player));
         // Tags left by a crash mid duel come off at the next join.
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> untagDuel(handler.player));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> joined(handler.player));
         ServerTickEvents.END_SERVER_TICK.register(Duels::tick);
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
             if (phase == Phase.FIGHT && player instanceof ServerPlayer sp && sideOf(sp.getUUID()) != null) {
@@ -429,6 +434,7 @@ public final class Duels {
 
     static ServerPlayer online(UUID id) {
         MinecraftServer server = CharterServer.server();
+        if (id != null && id.equals(testGone)) return null;
         return server == null || id == null ? null : server.getPlayerList().getPlayer(id);
     }
 
@@ -518,6 +524,8 @@ public final class Duels {
         List<Component> body = new ArrayList<>();
         body.add(BookDialogs.text(line(Side.RED)));
         body.add(BookDialogs.text(line(Side.BLUE)));
+        // Owner, 2026-11-15: "have a warning about disconnects". On the screen with Agree and Ready, so it has been seen.
+        body.add(BookDialogs.text(Text.get("duel.disconnect_warn")));
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(BookDialogs.act(player, Text.get("duel.button.stake"), null, Duels::stakeForm).icon(BookIcons.YES));
         int seen = version;
@@ -694,8 +702,8 @@ public final class Duels {
         tagDuel(red, blue);
         tagDuel(blue, red);
         walkOut(red.level().getServer());
-        title(red, String.valueOf(COUNT_SECONDS), "", ChatFormatting.GOLD);
-        title(blue, String.valueOf(COUNT_SECONDS), "", ChatFormatting.GOLD);
+        title(red, String.valueOf(COUNT_SECONDS), Text.get("duel.disconnect_count"), ChatFormatting.GOLD);
+        title(blue, String.valueOf(COUNT_SECONDS), Text.get("duel.disconnect_count"), ChatFormatting.GOLD);
     }
 
     /** "duel stake, duel mhx2k1, vs Moss": both bank lines name the duel and the other side. */
@@ -813,7 +821,11 @@ public final class Duels {
         for (Side side : Side.values()) {
             UUID id = side == Side.RED ? red : blue;
             ServerPlayer p = online(id);
-            if (p == null) continue;
+            if (p == null) {
+                // Offline (they disconnected): put out and restored when they come back, from the same snapshot.
+                if (id != null && rejoin != null) rejoin.add(id, side, side == winner, health[side.ordinal()], effects.get(side.ordinal()));
+                continue;
+            }
             boolean won = side == winner;
             // The duel's own hits never tag; a tag from before it ends with it too.
             charter.mc.combat.CombatLog.untag(p);
@@ -893,6 +905,27 @@ public final class Duels {
         }
     }
 
+    /**
+     * A player joins. Duel tags from a crash come off. One who was offline when their duel ended is put outside their own
+     * gate if they are anywhere in the pit, and restored as they would have been online (health up to at most their start,
+     * harmful effects caught in the duel off, fire out). With no snapshot they are only moved out. Anyone else who joins
+     * into the pit while a duel is on is moved out at once.
+     */
+    static void joined(ServerPlayer player) {
+        untagDuel(player);
+        if (!CharterServer.running()) return;
+        DuelRejoin.Entry e = rejoin == null ? null : rejoin.take(player.getUUID());
+        MinecraftServer server = player.level().getServer();
+        ServerLevel level = server == null ? null : arenaLevel(server);
+        if (e != null) {
+            Side side = Side.valueOf(e.side());
+            if (level != null && inPit(player)) put(player, level, outside(side));
+            if (e.snapshot()) restore(player, e.won(), e.health(), DuelRejoin.holders(e.effects()));
+            return;
+        }
+        if (level != null && phase != Phase.SETUP && sideOf(player.getUUID()) == null && inPit(player)) walkOut(player, level);
+    }
+
     static void tagDuel(ServerPlayer p, ServerPlayer opponent) {
         untagDuel(p);
         p.addTag(TAG);
@@ -917,7 +950,10 @@ public final class Duels {
         } else if (excused) {
             end(CharterServer.server(), null, "draw_gone");
         } else if (phase == Phase.COUNTDOWN) {
-            end(CharterServer.server(), other(mine), "win");
+            // Owner, 2026-11-15: "countdown disconnect is a draw". Called off, stakes back, as walking off in the count.
+            ServerPlayer opp = online(corner(other(mine)).player);
+            end(CharterServer.server(), null, "draw_unfit");
+            if (opp != null) bar(opp, Text.get("duel.cant_fight_off", "player", player.getPlainTextName()), ChatFormatting.GRAY);
         } else {
             lose(player);
         }
@@ -928,6 +964,10 @@ public final class Duels {
     static void tick(MinecraftServer server) {
         ticks++;
         if (!CharterServer.running() || escrow == null) return;
+        if (knobs().duelsEnabled) {
+            ServerLevel arena = arenaLevel(server);
+            if (arena != null) sweepThrown(arena);
+        }
         if (ticks % 1200 == 0) escrow.pay(rt());
         if (phase == Phase.SETUP) {
             if (ticks % 20 == 0) strays();
@@ -992,6 +1032,46 @@ public final class Duels {
             return true;
         }
         return false;
+    }
+
+    /** Blocks around the pit in which a thrown thing is caught: more than any arrow or potion travels in a tick. */
+    static final int THROWN_MARGIN = 8;
+
+    /**
+     * Owner, 2026-11-15: "block non moss/op from throwing things". Anything thrown or fired (potions and their clouds,
+     * arrows, tridents, snowballs, eggs, pearls, wind charges, fireworks, bobbers, bottles) near the pit whose owner is
+     * not one of the two duellists goes before it lands or bursts, so no heal, harm or push from outside reaches the
+     * arena; this closes the instant heal, which no effect hook sees. At all times, since the pit is only ever for the
+     * duel. Members of an admin kingdom and operators may throw there between duels; while a duel is counting down or
+     * fought only the two may. Returns how many were removed.
+     */
+    static int sweepThrown(ServerLevel level) {
+        int[] b = knobs().duelPit;
+        var box = new net.minecraft.world.phys.AABB(Math.min(b[0], b[3]), Math.min(b[1], b[4]), Math.min(b[2], b[5]),
+                Math.max(b[0], b[3]) + 1, Math.max(b[1], b[4]) + 1, Math.max(b[2], b[5]) + 1).inflate(THROWN_MARGIN);
+        int removed = 0;
+        for (Entity e : level.getEntities((Entity) null, box, e -> e instanceof net.minecraft.world.entity.projectile.Projectile
+                || e instanceof net.minecraft.world.entity.AreaEffectCloud)) {
+            Entity owner = e instanceof net.minecraft.world.entity.TraceableEntity t ? t.getOwner() : null;
+            if (mayThrowHere(owner)) continue;
+            // A trident is someone's weapon: between duels one lying in the pit stays to be picked up (spawn keeps it
+            // harmless); only a duel takes it out.
+            if (phase == Phase.SETUP && e instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident) continue;
+            e.discard();
+            removed++;
+        }
+        return removed;
+    }
+
+    static boolean mayThrowHere(Entity owner) {
+        if (!(owner instanceof ServerPlayer p)) return false;
+        if (phase != Phase.SETUP) return sideOf(p.getUUID()) != null;
+        if (charter.mc.land.SpawnRules.isOp(p)) return true;
+        CharterRuntime rt = rt();
+        return rt.state.membership(new PlayerId(p.getUUID()))
+                .flatMap(m -> rt.state.org(rt.state.root(m.org())))
+                .map(org -> org.adminKingdom && org.exists())
+                .orElse(false);
     }
 
     /** A waiting side who wandered off gives the side up. */
@@ -1103,6 +1183,26 @@ public final class Duels {
     public static void testIdle(ServerPlayer player) {
         Side mine = sideOf(player.getUUID());
         if (mine != null) corner(mine).active = ticks - IDLE_SECONDS * 20L - 40;
+    }
+
+    /** The thrown-things sweep now, for tests: how many it removed. */
+    public static int testSweep(ServerLevel level) {
+        return sweepThrown(level);
+    }
+
+    /** A disconnect as the connection event sees it, for tests. */
+    public static void testLeft(ServerPlayer player) {
+        left(player);
+    }
+
+    /** Whether the duel treats this player as offline, for tests (null for none). */
+    public static void testGone(ServerPlayer player) {
+        testGone = player == null ? null : player.getUUID();
+    }
+
+    /** A join as the connection event sees it, for tests. */
+    public static void testJoined(ServerPlayer player) {
+        joined(player);
     }
 
     /** An Agree click from a screen drawn before the last change, for tests. */
