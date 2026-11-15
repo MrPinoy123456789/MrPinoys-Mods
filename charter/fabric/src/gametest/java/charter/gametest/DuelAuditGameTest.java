@@ -102,7 +102,7 @@ public final class DuelAuditGameTest {
         return arrow;
     }
 
-    @GameTest(maxTicks = 400, environment = BATCH)
+    @GameTest(maxTicks = 500, environment = BATCH)
     public void theDuelAuditFixesHold(GameTestHelper helper) {
         LandKit kit = new LandKit(helper);
         CharterRuntime rt = kit.rt;
@@ -301,15 +301,27 @@ public final class DuelAuditGameTest {
             helper.assertTrue(!red.hasEffect(MobEffects.POISON) && !red.isOnFire(), "The duel's poison or fire outlived it");
             helper.assertTrue(leftover.isRemoved(), "The duel's arrow was left in the pit");
             helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full, "The draw did not give the stakes back");
-            // Part two, 8: a lethal hit with no source and no recent opponent's hit is a draw, and nobody dies.
+            // Second audit, 2: a lethal hit with no source (their own fall, a burn, a pearl) is the duellist's own loss, so
+            // a loser cannot wait out the opponent's last hit and force a draw. Nobody dies.
             duel(red, blue, 10, 5);
             helper.runAfterDelay(3, () -> step(cleanup, () -> {
                 helper.assertTrue(Duels.fighting(), "The sixth duel did not start");
                 red.hurtServer(kit.level, kit.level.damageSources().generic(), 1000f);
-                helper.assertTrue(!Duels.underway() && red.isAlive(), "A lethal hit from nobody did not end the duel as a draw");
-                helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full, "The draw did not give the stakes back");
+                helper.assertTrue(!Duels.underway() && red.isAlive(), "A lethal hit from nobody did not end the duel");
+                helper.assertTrue(port.wallet(r) == full - 64L * 10 && port.wallet(b) == full + 64L * 10,
+                        "A sourceless death was not the duellist's loss: red " + port.wallet(r) + ", blue " + port.wallet(b));
+                port.bank(r, full);
+                port.bank(b, full);
+                // Only damage from outside play (/kill, the void) is a draw.
                 duel(red, blue, 10, 5);
-                helper.runAfterDelay(3, () -> step(cleanup, () -> rest(helper, kit, cleanup, mid, red, blue, port, r, b, full)));
+                helper.runAfterDelay(3, () -> step(cleanup, () -> {
+                    helper.assertTrue(Duels.fighting(), "The /kill duel did not start");
+                    red.hurtServer(kit.level, kit.level.damageSources().genericKill(), Float.MAX_VALUE);
+                    helper.assertTrue(!Duels.underway() && red.isAlive(), "/kill in a duel did not end it as a draw with nobody dead");
+                    helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full, "/kill in a duel was not a draw");
+                    duel(red, blue, 10, 5);
+                    helper.runAfterDelay(3, () -> step(cleanup, () -> rest(helper, kit, cleanup, mid, red, blue, port, r, b, full)));
+                }));
             }));
         }));
     }

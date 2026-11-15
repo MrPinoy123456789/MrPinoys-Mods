@@ -200,6 +200,7 @@ public final class Teleports {
         if (PENDING.containsKey(player.getUUID())) return Text.get("teleport.already_waiting");
         if (charter.mc.combat.Capture.holdsTeleport(player)) return Text.get("teleport.captive");
         if (charter.mc.combat.CombatLog.tagged(player)) return Text.get("teleport.in_combat");
+        if (charter.mc.duel.Duels.inDuel(player)) return Text.get("teleport.in_duel");
         long wait = READY_AT.getOrDefault(player.getUUID(), 0L) - rt.clock.now();
         if (wait > 0) return Text.get("teleport.cooldown", "seconds", (wait + 999) / 1000);
         Object found = destination(player, kind, false);

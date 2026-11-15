@@ -65,8 +65,19 @@ public final class ActionEngine {
 
     // ---- running actions ----
 
+    /**
+     * A last word a game mod may have on any action before it runs (the duel arena refuses actions on a duellist while a
+     * duel is on). Null, or an answer of null, lets the action through.
+     */
+    public static volatile java.util.function.BiFunction<Actor, Action, Reason> guard;
+
     public Outcome run(Actor actor, Action action) {
         long now = clock.now();
+        var g = guard;
+        if (g != null) {
+            Reason refused = g.apply(actor, action);
+            if (refused != null) return Outcome.refuse(refused);
+        }
         ActionContext ctx = new ActionContext(state, knobs, now, actor, this);
         OrgId org = action.actingFor();
         if (org != null && state.org(org).isEmpty()) return Outcome.refuse(Reason.NO_SUCH_ORG);

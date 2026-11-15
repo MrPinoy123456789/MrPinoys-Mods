@@ -75,4 +75,13 @@ public interface PaymentPort {
      */
     default void flush() {
     }
+
+    /**
+     * As {@link #flush}, and whether the write worked. A provider that cannot tell says true, as before; a currency mod
+     * that can (its store write throwing or not) overrides this so a failed bank write stops a duel stake from being held.
+     */
+    default boolean flushOk() {
+        flush();
+        return true;
+    }
 }

@@ -44,7 +44,8 @@ public final class ReloadCommands {
      */
     static final Set<String> RESTART = Set.of("profile", "timeScale", "keepRadiusChunks", "seasonPlotRadius");
     /** Where the duel arena is: changed mid duel, both duellists would be "outside" it (audit 2026-11-15, 6). */
-    static final Set<String> ARENA = Set.of("duelPit", "duelDimension", "duelRedGate", "duelRedStart", "duelBlueGate", "duelBlueStart");
+    static final Set<String> ARENA = Set.of("duelPit", "duelDimension", "duelRedGate", "duelRedStart", "duelBlueGate", "duelBlueStart",
+            "duelsEnabled");
 
     private static final Gson GSON = new Gson();
     private static final int SHOWN = 14;

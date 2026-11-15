@@ -93,7 +93,7 @@ public final class TpaCommands {
     }
 
     private static boolean fighting(ServerPlayer player) {
-        return charter.mc.combat.CombatLog.tagged(player);
+        return charter.mc.combat.CombatLog.tagged(player) || charter.mc.duel.Duels.inDuel(player);
     }
 
     /** Whether {@code pos} is land of a kingdom at war with the traveller's kingdom. */

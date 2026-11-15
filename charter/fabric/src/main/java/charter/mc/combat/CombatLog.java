@@ -214,7 +214,8 @@ public final class CombatLog {
         boolean wasTagged = tagged(player);
         TAGGED.remove(player.getUUID());
         boolean kicked = KICKED.remove(player.getUUID());
-        if (kicked || stopping || !server.isRunning() || System.nanoTime() - tickStart > LAG_NANOS) EXCUSED.add(player.getUUID());
+        // A lag spike is no excuse in a duel (second audit, 5): a loser could quit the moment the server froze.
+        if (excusesDuelLeave(kicked, stopping || !server.isRunning(), System.nanoTime() - tickStart > LAG_NANOS)) EXCUSED.add(player.getUUID());
         if (!wasTagged || stopping || !server.isRunning() || kicked || !CharterServer.running()) return;
         if (System.nanoTime() - tickStart > LAG_NANOS) return;
         if (!player.isAlive() || player.isSpectator() || player.isCreative()) return;
@@ -224,7 +225,12 @@ public final class CombatLog {
         spawnBody(player);
     }
 
-    /** Whether this player's leave just now was a staff kick, a lag spike or the stop; asking forgets it. */
+    /** Whether a leave is excused in a duel (a draw, not a loss): a staff kick or the server stopping, never a lag spike. */
+    public static boolean excusesDuelLeave(boolean kicked, boolean stopping, boolean lagging) {
+        return kicked || stopping;
+    }
+
+    /** Whether this player's leave just now was a staff kick or the stop; asking forgets it. */
     public static boolean takeExcused(UUID player) {
         return EXCUSED.remove(player);
     }

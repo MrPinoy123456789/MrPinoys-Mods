@@ -8,6 +8,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,9 +16,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -27,7 +28,10 @@ import java.util.UUID;
  */
 final class DuelRejoin {
 
-    /** {@code effects} are effect ids; {@code snapshot} false means the start was not taken, so only a move out. */
+    /**
+     * {@code effects} are the effects they came in with as "id|amplifier|ticks left"; {@code snapshot} false means the
+     * start was not taken, so only a move out.
+     */
     record Entry(UUID player, String side, boolean won, float health, List<String> effects, boolean snapshot) {
     }
 
@@ -48,12 +52,12 @@ final class DuelRejoin {
         }
     }
 
-    void add(UUID player, Duels.Side side, boolean won, float health, Set<Holder<MobEffect>> had) {
+    void add(UUID player, Duels.Side side, boolean won, float health, Map<Holder<MobEffect>, MobEffectInstance> had) {
         entries.removeIf(e -> e.player().equals(player));
         List<String> ids = new ArrayList<>();
-        for (Holder<MobEffect> h : had) {
-            Identifier id = BuiltInRegistries.MOB_EFFECT.getKey(h.value());
-            if (id != null) ids.add(id.toString());
+        for (var h : had.entrySet()) {
+            Identifier id = BuiltInRegistries.MOB_EFFECT.getKey(h.getKey().value());
+            if (id != null) ids.add(id + "|" + h.getValue().getAmplifier() + "|" + h.getValue().getDuration());
         }
         entries.add(new Entry(player, side.name(), won, health, ids, health > 0));
         save();
@@ -70,16 +74,27 @@ final class DuelRejoin {
         return null;
     }
 
-    /** The effects the ids name, as the restore compares them. */
-    static Set<Holder<MobEffect>> holders(List<String> ids) {
-        Set<Holder<MobEffect>> out = new HashSet<>();
+    /** The effects the entry names, as the restore compares them. */
+    static Map<Holder<MobEffect>, MobEffectInstance> holders(List<String> ids) {
+        Map<Holder<MobEffect>, MobEffectInstance> out = new HashMap<>();
         if (ids == null) return out;
-        for (String id : ids) {
-            Identifier key = Identifier.tryParse(id);
+        for (String line : ids) {
+            String[] part = line.split("\\|");
+            Identifier key = Identifier.tryParse(part[0]);
             if (key == null) continue;
-            BuiltInRegistries.MOB_EFFECT.get(key).ifPresent(out::add);
+            int amp = part.length > 1 ? parse(part[1]) : 0;
+            int ticks = part.length > 2 ? parse(part[2]) : 0;
+            BuiltInRegistries.MOB_EFFECT.get(key).ifPresent(h -> out.put(h, new MobEffectInstance(h, ticks, amp)));
         }
         return out;
+    }
+
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s.strip());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private void save() {

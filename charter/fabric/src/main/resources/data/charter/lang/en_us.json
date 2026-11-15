@@ -594,6 +594,8 @@
   "duel.result": "{winner} beat {loser} in the arena.",
   "duel.result_flawless": "{winner} beat {loser} in the arena. Flawless victory.",
   "duel.walked_out": "Duel in progress. Watch from the stands.",
+  "reason.in_duel": "They're in a duel. Wait for it to end.",
+  "teleport.in_duel": "Not in a duel.",
   "duel.disconnect_warn": "Disconnect mid fight and you lose the duel and your stake.",
   "duel.disconnect_count": "Disconnect mid fight and you lose",
   "duel.you_ready": "Ready. Waiting for the other side.",
