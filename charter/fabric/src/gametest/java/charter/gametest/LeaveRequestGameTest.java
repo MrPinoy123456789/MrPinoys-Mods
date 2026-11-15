@@ -87,9 +87,51 @@ public final class LeaveRequestGameTest {
                 helper.assertTrue(console(kit, "charter admin justice prisoner " + held.getUUID() + " " + k + " \"Nope\" 1h") == 0, "An unknown cell was not refused");
                 helper.assertTrue(console(kit, "charter admin justice free " + held.getUUID()) == 1, "Staff could not free the player");
                 helper.assertTrue(Justice.holding(rt.state, rt.knobs, id(held), rt.clock.now()).isEmpty(), "The player is still held");
-                helper.assertTrue(console(kit, "charter admin justice free " + held.getUUID()) == 0, "Freeing nobody was not refused");
+                // Not held any more: the free still goes through and sends them on (owner, 2026-11-15).
+                helper.assertTrue(console(kit, "charter admin justice free " + held.getUUID()) == 1, "A free of someone not held was refused");
                 helper.succeed();
             } finally {
+                rt.knobs.labourTerms = labourWas;
+            }
+        }
+    }
+
+    /**
+     * Owner, 2026-11-15 ("have the pardon take him to ./hub"): a staff free sends the player to the hub, the admin
+     * kingdom's Nexus that /hub goes to, whether they were held or not (a false escape left one in a sealed cell).
+     */
+    @GameTest(maxTicks = 100)
+    public void aStaffFreeSendsThePlayerToTheHubHeldOrNot(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            var rt = kit.rt;
+            boolean labourWas = rt.knobs.labourTerms;
+            ServerPlayer staff = kit.faction("HubStaff");
+            kit.keep(staff);
+            var hubOrg = rt.state.org(rt.state.root(kit.orgOf(staff))).orElseThrow();
+            try {
+                rt.knobs.labourTerms = true;
+                hubOrg.adminKingdom = true;
+
+                String k = "\"" + rt.describe.org(hubOrg.id) + "\"";
+                ServerPlayer held = kit.outsider();
+                rt.state.touch(id(held), "held", rt.clock.now());
+                net.minecraft.core.BlockPos hub = kit.nexusPos();
+                java.util.function.BooleanSupplier atHub = () -> Math.abs(held.getX() - (hub.getX() + 0.5)) < 3 && Math.abs(held.getZ() - (hub.getZ() + 0.5)) < 3;
+
+                // Not held at all, standing somewhere: the free sends them to the hub.
+                helper.assertTrue(!atHub.getAsBoolean(), "The player started at the hub");
+                helper.assertTrue(console(kit, "charter admin justice free " + held.getUUID()) == 1, "A free of someone not held was refused");
+                helper.assertTrue(atHub.getAsBoolean(), "A free of someone not held did not send them to the hub: " + held.position());
+
+                // Held, then freed: the hold ends and they go to the hub too.
+                held.teleportTo(kit.pos(-3, 0).getX(), kit.y, kit.pos(-3, 0).getZ());
+                helper.assertTrue(console(kit, "charter admin justice bond " + held.getUUID() + " " + k + " 2h") == 1, "Staff could not bond the player");
+                helper.assertTrue(console(kit, "charter admin justice free " + held.getUUID()) == 1, "Staff could not free the player");
+                helper.assertTrue(Justice.holding(rt.state, rt.knobs, id(held), rt.clock.now()).isEmpty(), "The player is still held");
+                helper.assertTrue(atHub.getAsBoolean(), "A freed player was not sent to the hub: " + held.position());
+                helper.succeed();
+            } finally {
+                hubOrg.adminKingdom = false;
                 rt.knobs.labourTerms = labourWas;
             }
         }

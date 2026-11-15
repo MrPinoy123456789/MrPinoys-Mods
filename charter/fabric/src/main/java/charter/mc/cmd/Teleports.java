@@ -237,6 +237,19 @@ public final class Teleports {
         return null;
     }
 
+    /**
+     * Staff send a player to the hub at once, as {@code /hub} would but with no wait, cooldown check or combat check
+     * (owner, 2026-11-15: "have the pardon take him to ./hub"). With no hub it is spawn. Null when they arrived, else the
+     * line why not. The player must already be free: a held player's trip is refused.
+     */
+    public static String sendToHub(ServerPlayer player) {
+        Object hub = destination(player, Kind.HUB, false);
+        boolean none = hub instanceof Refusal r && r.key().equals("teleport.no_hub");
+        Pending waiting = PENDING.remove(player.getUUID());
+        if (waiting != null) waiting.bar().removeAllPlayers();
+        return finish(player, none ? Kind.SPAWN : Kind.HUB);
+    }
+
     /** Why a journey cannot start: the lang key (its {@code .short} form labels the button) and the full line. */
     private record Refusal(String key, String text) {
     }

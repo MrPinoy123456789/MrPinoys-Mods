@@ -109,11 +109,27 @@ public final class StaffJusticeCommands {
         CharterRuntime rt = CharterServer.runtime();
         var who = Resolve.player(ctx, rt);
         if (who.isEmpty()) return fail(ctx, Text.get("land.admin.no_player", "name", StringArgumentType.getString(ctx, "player")));
+        // A staff free always ends at the hub (owner, 2026-11-15: "have the pardon take him to ./hub"), held or not, so a
+        // player left in a sealed cell (a false escape, a sentence that ended) is always got out.
         Outcome outcome = rt.engine.run(new Actor.Admin(ctx.getSource().getTextName()), new AdminFree(who.get().id()));
-        if (outcome instanceof Outcome.Refused(Reason reason)) return fail(ctx, charter.mc.cmd.Chat.reason(reason));
+        boolean wasHeld = outcome.done();
+        net.minecraft.server.level.ServerPlayer online = ctx.getSource().getServer().getPlayerList().getPlayer(who.get().id().value());
+        String name = who.get().name();
+        if (online == null) {
+            if (!wasHeld) return fail(ctx, Text.get("admin.justice.free_offline_none", "player", name));
+            rt.siegeLog.admin(rt.clock.now(), ctx.getSource().getTextName(), ctx.getInput());
+            return ok(ctx, Text.get("admin.justice.freed_offline", "player", name));
+        }
+        String refused = charter.mc.cmd.Teleports.sendToHub(online);
         rt.siegeLog.admin(rt.clock.now(), ctx.getSource().getTextName(), ctx.getInput());
-        ctx.getSource().sendSuccess(() -> Component.literal(Text.get("admin.justice.freed", "player", who.get().name()))
-                .withStyle(ChatFormatting.GREEN), true);
+        if (refused != null) {
+            return ok(ctx, Text.get(wasHeld ? "admin.justice.freed_not_moved" : "admin.justice.not_held_not_moved", "player", name, "why", refused));
+        }
+        return ok(ctx, Text.get(wasHeld ? "admin.justice.freed" : "admin.justice.not_held_hub", "player", name));
+    }
+
+    private static int ok(CommandContext<CommandSourceStack> ctx, String line) {
+        ctx.getSource().sendSuccess(() -> Component.literal(line).withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
 }
