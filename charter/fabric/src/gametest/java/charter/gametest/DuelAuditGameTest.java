@@ -221,10 +221,6 @@ public final class DuelAuditGameTest {
                 helper.assertTrue(!kit.level.getBlockState(redGate).getValue(BlockStateProperties.OPEN), "The gate was not shut when the fight started");
                 helper.assertTrue(!Duels.duelHit(red, wolf), "A pet's bite counted as a duel hit");
                 // Part one, 5 and part two, 3: only the opponent reels or affects a duellist; a mob does not hurt one.
-                helper.assertTrue(Duels.pullRefused(red, third) && !Duels.pullRefused(red, blue), "The rod rule is wrong");
-                helper.assertTrue(!Duels.mayAffect(third, red) && Duels.mayAffect(blue, red), "The affect hook is wrong");
-                helper.assertTrue(!Duels.foundryMay(third, red) && Duels.foundryMay(blue, red) && !Duels.foundryMay(red, third)
-                        && Duels.foundryMay(third, blue) == false && Duels.foundryMay(third, third), "The Foundry hook is wrong");
                 Zombie zombie = EntityTypes.ZOMBIE.create(kit.level, EntitySpawnReason.COMMAND);
                 zombie.setPos(red.getX(), red.getY(), red.getZ());
                 helper.assertTrue(!ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(red, kit.level.damageSources().mobAttack(zombie), 4f),
@@ -233,6 +229,10 @@ public final class DuelAuditGameTest {
                 red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 12.5);
                 helper.runAfterDelay(25, () -> step(cleanup, () -> {
                     helper.assertTrue(Duels.fighting() && in(red), "A duellist thrown out by nobody was not put back, or lost");
+                    helper.assertTrue(Duels.pullRefused(red, third) && !Duels.pullRefused(red, blue), "The rod rule is wrong");
+                    helper.assertTrue(!Duels.mayAffect(third, red) && Duels.mayAffect(blue, red), "The affect hook is wrong");
+                    helper.assertTrue(!Duels.foundryMay(third, red) && Duels.foundryMay(blue, red) && !Duels.foundryMay(red, third)
+                            && Duels.foundryMay(third, blue) == false && Duels.foundryMay(third, third), "The Foundry hook is wrong");
                     // Part two, 2: godmode gives way to the opponent's hit.
                     helper.assertTrue(charter.mc.AdminGodmode.protectedPlayer(red), "Red is not under godmode for the test");
                     float was = red.getHealth();

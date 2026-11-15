@@ -191,7 +191,7 @@ public final class Duels {
             // duellist's sneaking click on their own gate yields.
             if (phase != Phase.SETUP) {
                 if (hand == InteractionHand.MAIN_HAND && sp.isShiftKeyDown()) {
-                    if (phase == Phase.FIGHT && sideOf(sp.getUUID()) == side) giveUp(sp);
+                    if (phase == Phase.FIGHT && sideOf(sp.getUUID()) == side) askToYield(sp);
                     else bar(sp, Text.get("duel.busy"), ChatFormatting.RED);
                 }
                 return InteractionResult.FAIL;
@@ -199,6 +199,11 @@ public final class Duels {
             if (!sp.isShiftKeyDown()) return InteractionResult.PASS;
             if (hand == InteractionHand.MAIN_HAND) gate(sp, side);
             return InteractionResult.SUCCESS;
+        });
+        // The opponent's hit counts for a ring out where it lands, shield blocks included, never on a harmless probe
+        // (second audit, E).
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (entity instanceof ServerPlayer v && duelHit(v, source)) marked(v);
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(PHASE, charter.mc.combat.Capture.PHASE);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(PHASE, (entity, source, amount) -> allowDamage(entity, source));
@@ -223,7 +228,13 @@ public final class Duels {
         // duellist handles nobody. Asked before every other right click on a player.
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.addPhaseOrdering(PHASE, Event.DEFAULT_PHASE);
         net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register(PHASE, (player, level, hand, entity, hit) -> {
-            if (phase == Phase.SETUP || !(entity instanceof ServerPlayer target)) return InteractionResult.PASS;
+            if (phase == Phase.SETUP) return InteractionResult.PASS;
+            // A duellist mounts nothing and handles nothing while the duel is on (second audit, I).
+            if (!(entity instanceof ServerPlayer target)) {
+                if (sideOf(player.getUUID()) == null) return InteractionResult.PASS;
+                if (player instanceof ServerPlayer sp && hand == InteractionHand.MAIN_HAND) bar(sp, Text.get("duel.busy"), ChatFormatting.RED);
+                return InteractionResult.FAIL;
+            }
             if (sideOf(player.getUUID()) == null && sideOf(target.getUUID()) == null) return InteractionResult.PASS;
             if (player instanceof ServerPlayer sp && hand == InteractionHand.MAIN_HAND) bar(sp, Text.get("duel.busy"), ChatFormatting.RED);
             return InteractionResult.FAIL;
@@ -270,7 +281,12 @@ public final class Duels {
         Side t = sideOf(target.getUUID());
         // In setup nobody moves a player holding a side (second audit, 11); otherwise anything goes.
         if (phase == Phase.SETUP) return t == null || caster == target;
-        if (t != null) return caster == target || (c != null && c != t);
+        if (t != null) {
+            boolean opponent = c != null && c != t;
+            // A yank or push from the opponent that passes: a fair ring out (second audit, B).
+            if (opponent) marked(target);
+            return caster == target || opponent;
+        }
         return c == null;
     }
 
@@ -329,7 +345,10 @@ public final class Duels {
     public static boolean pullRefused(Entity hooked, ServerPlayer angler) {
         // A side held in setup is not reeled either: pulled 6 blocks from the gate, it would be given up (second audit, 11).
         if (!(hooked instanceof ServerPlayer v) || sideOf(v.getUUID()) == null) return false;
-        return phase == Phase.SETUP ? angler != v : !duelHit(v, angler);
+        if (phase == Phase.SETUP) return angler != v;
+        if (!duelHit(v, angler)) return true;
+        marked(v);
+        return false;
     }
 
     /**
@@ -380,7 +399,16 @@ public final class Duels {
     public static boolean duelPush(Entity entity, Entity source) {
         if (phase != Phase.FIGHT || !(entity instanceof ServerPlayer v) || sideOf(v.getUUID()) == null || source == null) return false;
         Player by = duellistBehind(source);
-        return by != null && sideOf(by.getUUID()) != null;
+        if (by == null || sideOf(by.getUUID()) == null) return false;
+        // The opponent's wind charge: a fair ring out (second audit, B).
+        if (by != v) marked(v);
+        return true;
+    }
+
+    /** The opponent just hit, pushed or pulled this duellist: leaving the pit in the next few seconds is a ring out. */
+    static void marked(ServerPlayer v) {
+        Side s = sideOf(v.getUUID());
+        if (phase == Phase.FIGHT && s != null) corner(s).hitAt = ticks;
     }
 
     /**
@@ -446,11 +474,18 @@ public final class Duels {
 
     /** The spot in the pit nearest to {@code at}: half a block in from each wall, feet on the pit's floor or above. */
     static Vec3 nearestIn(Vec3 at) {
+        // The box's edge columns are the walls and gates: one block inside them, at the starts' floor height.
         int[] p = knobs().duelPit;
-        double x = Math.clamp(at.x, Math.min(p[0], p[3]) + 0.5, Math.max(p[0], p[3]) + 0.5);
-        double z = Math.clamp(at.z, Math.min(p[2], p[5]) + 0.5, Math.max(p[2], p[5]) + 0.5);
-        double y = Math.clamp(at.y, Math.min(p[1], p[4]) + 1, Math.max(p[1], p[4]));
-        return new Vec3(x, y, z);
+        double x = Math.clamp(at.x, Math.min(p[0], p[3]) + 1.5, Math.max(p[0], p[3]) - 0.5);
+        double z = Math.clamp(at.z, Math.min(p[2], p[5]) + 1.5, Math.max(p[2], p[5]) - 0.5);
+        return new Vec3(x, startOf(Side.RED).y, z);
+    }
+
+    /** Where to put back a duellist who left: the nearest spot inside, or their own start when that spot is not free. */
+    static Vec3 putBackSpot(ServerPlayer p, ServerLevel level, Side side) {
+        Vec3 spot = nearestIn(p.position());
+        var box = p.getBoundingBox().move(spot.subtract(p.position()));
+        return level.noCollision(p, box) ? spot : startOf(side);
     }
 
     static Vec3 startOf(Side side) {
@@ -822,6 +857,10 @@ public final class Duels {
     static void put(ServerPlayer player, ServerLevel level, Vec3 at) {
         if (player.isPassenger()) player.stopRiding();
         player.teleportTo(level, at.x, at.y, at.z, Set.of(), player.getYRot(), player.getXRot(), true);
+        // No fall or fling carried through a put: a put back from y 90 does not end in a fall (second audit, A).
+        player.resetFallDistance();
+        player.setDeltaMovement(Vec3.ZERO);
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
     }
 
     // ---- hits ----
@@ -834,9 +873,7 @@ public final class Duels {
         boolean attackerIn = attacker != null && sideOf(attacker.getUUID()) != null;
         // A pet's bite is its owner's in playerBehind, but it is no duel hit: refused.
         if (victimIn && attacker != null && attacker != entity) {
-            boolean hit = duelHit(entity, source);
-            if (hit) corner(sideOf(entity.getUUID())).hitAt = ticks;
-            return hit;
+            return duelHit(entity, source);
         }
         // A mob (one somebody led in, or one that spawned) does not hurt a duellist: it could decide the duel. Falls, fire
         // and the like still do (audit 2026-11-15, 5).
@@ -846,6 +883,27 @@ public final class Duels {
     }
 
     // ---- the end ----
+
+    /** The tick a side first asked to yield, so a second click within {@link #YIELD_TICKS} does it. */
+    static final java.util.Map<UUID, Long> YIELD_ASKED = new java.util.HashMap<>();
+    static final int YIELD_TICKS = 60;
+
+    /**
+     * A sneaking click on their own gate (second audit, C): with an empty hand, the first asks and the second within three
+     * seconds yields, so raising a shield, drawing a bow or eating at the gate never gives up. On Bedrock the same: sneak
+     * and tap the gate twice with nothing in hand.
+     */
+    static void askToYield(ServerPlayer sp) {
+        if (!sp.getMainHandItem().isEmpty()) return;
+        Long asked = YIELD_ASKED.get(sp.getUUID());
+        if (asked != null && ticks - asked <= YIELD_TICKS) {
+            YIELD_ASKED.remove(sp.getUUID());
+            giveUp(sp);
+            return;
+        }
+        YIELD_ASKED.put(sp.getUUID(), ticks);
+        bar(sp, Text.get("duel.yield_again"), ChatFormatting.GOLD);
+    }
 
     /** A duellist's sneaking click on their own gate in the fight: they give up, a loss. */
     static void giveUp(ServerPlayer player) {
@@ -1084,14 +1142,15 @@ public final class Duels {
             // A second out of the pit: a loss when the opponent put them there or they left by pearl or chorus; anything
             // else (a yank from outside, a climb, a blip) puts them back where they left (audit part two, 3 and 6).
             if (inPit(p)) {
-                c.out = 0;
+                // A tick back inside takes one tick off, so stepping in and out does not clear it (second audit, F).
+                if (c.out > 0) c.out--;
             } else if (++c.out >= OUT_TICKS) {
                 c.out = 0;
                 if (ticks - c.hitAt <= HIT_TICKS + OUT_TICKS || ticks - c.pearlAt <= PEARL_TICKS + OUT_TICKS) {
                     lose(p);
                     return;
                 }
-                put(p, level, nearestIn(p.position()));
+                put(p, level, putBackSpot(p, level, side));
                 bar(p, Text.get("duel.put_back"), ChatFormatting.GOLD);
             }
         }
@@ -1142,6 +1201,13 @@ public final class Duels {
         for (Entity e : level.getEntities((Entity) null, box, e -> e instanceof net.minecraft.world.entity.projectile.Projectile
                 || e instanceof net.minecraft.world.entity.AreaEffectCloud)) {
             Entity owner = e instanceof net.minecraft.world.entity.TraceableEntity t ? t.getOwner() : null;
+            // A duellist's shot released from outside the pit (drawn inside, loosed from behind the wall) goes (second
+            // audit, F).
+            if (phase == Phase.FIGHT && owner instanceof ServerPlayer o && sideOf(o.getUUID()) != null && e.tickCount <= 2 && !inPit(o)) {
+                e.discard();
+                removed++;
+                continue;
+            }
             if (mayThrowHere(owner)) continue;
             // A trident is someone's weapon: between duels one lying in the pit stays to be picked up (spawn keeps it
             // harmless); only a duel takes it out.
@@ -1208,6 +1274,8 @@ public final class Duels {
         var box = new net.minecraft.world.phys.AABB(Math.min(b[0], b[3]), Math.min(b[1], b[4]), Math.min(b[2], b[5]),
                 Math.max(b[0], b[3]) + 1, Math.max(b[1], b[4]) + 1, Math.max(b[2], b[5]) + 1);
         for (var mob : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box)) {
+            // A mob someone rides is not walked out with its rider aboard: the rider is a player, walked out on their own.
+            if (mob.isVehicle()) mob.ejectPassengers();
             if (mob.isPassenger()) mob.stopRiding();
             Vec3 to = mob.position().distanceTo(outside(Side.RED)) <= mob.position().distanceTo(outside(Side.BLUE)) ? outside(Side.RED) : outside(Side.BLUE);
             mob.teleportTo(to.x, to.y, to.z);
@@ -1282,6 +1350,17 @@ public final class Duels {
     /** The thrown-things sweep now, for tests: how many it removed. */
     public static int testSweep(ServerLevel level) {
         return sweepThrown(level);
+    }
+
+    /** The sneaking click on a gate with what is in hand now, for tests (main hand). */
+    public static void testYieldClick(ServerPlayer player) {
+        askToYield(player);
+    }
+
+    /** The put back spot for this duellist where they stand now, for tests. */
+    public static Vec3 testPutBack(ServerPlayer player, ServerLevel level) {
+        Side side = sideOf(player.getUUID());
+        return side == null ? null : putBackSpot(player, level, side);
     }
 
     /** The action guard as the engine asks it, for tests. */

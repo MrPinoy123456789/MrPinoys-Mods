@@ -173,6 +173,10 @@ public final class DuelGameTest {
                             "A stranger's click on a gate was let through mid fight");
                     helper.assertTrue(Duels.testClickGate(red, Duels.Side.BLUE, true) == net.minecraft.world.InteractionResult.FAIL && Duels.fighting(),
                             "A click on the opponent's gate did something");
+                    // Yielding is two sneaking clicks with an empty hand.
+                    red.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    Duels.testClickGate(red, Duels.Side.RED, true);
+                    helper.assertTrue(Duels.fighting(), "One click on your own gate yielded");
                     Duels.testClickGate(red, Duels.Side.RED, true);
                     helper.runAfterDelay(2, () -> {
                         try {

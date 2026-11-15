@@ -16,6 +16,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 
 /**
  * The second duel audit of 2026-11-15, the ways to force a result from outside the pit. In its own batch, since the
@@ -133,14 +135,63 @@ public final class DuelGuardGameTest {
                     "A duellist could handle a bystander mid fight");
             // No teleports in a duel.
             helper.assertTrue(charter.mc.cmd.Teleports.start(red, charter.mc.cmd.Teleports.Kind.SPAWN) != null, "A duellist started a teleport");
-            // Second audit, 3: going creative in the fight is that duellist's loss.
-            red.setGameMode(GameType.CREATIVE);
-            helper.runAfterDelay(2, () -> step(cleanup, () -> {
-                helper.assertTrue(!Duels.underway(), "Going creative did not end the duel");
-                helper.assertTrue(port.wallet(r) == full - 64L * 10 && port.wallet(b) == full + 64L * 10,
-                        "Going creative was not the duellist's loss: red " + port.wallet(r) + ", blue " + port.wallet(b));
-                helper.succeed();
-                cleanup.run();
+            // Second audit, A: the put back spot is one block inside the walls, on the floor, never in the air.
+            red.teleportTo(mid.getX() + 0.5, kit.y + 30, mid.getZ() - 12.5);
+            var spot = Duels.testPutBack(red, kit.level);
+            helper.assertTrue(spot != null && Math.abs(spot.y - kit.y) < 0.01 && Math.abs(spot.z - (lo.getZ() + 1.5)) < 0.01
+                    && Duels.inPit(kit.level, spot.x, spot.y, spot.z), "The put back spot is in a wall or the air: " + spot);
+            red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 2.5);
+            // Second audit, C: yielding needs an empty hand and a second click.
+            red.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHIELD));
+            Duels.testYieldClick(red);
+            Duels.testYieldClick(red);
+            helper.assertTrue(Duels.fighting(), "A click with a shield in hand yielded");
+            red.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            Duels.testYieldClick(red);
+            helper.assertTrue(Duels.fighting(), "One click yielded");
+            Duels.testYieldClick(red);
+            helper.assertTrue(!Duels.underway() && port.wallet(r) == full - 64L * 10, "Two empty handed clicks did not yield");
+            port.bank(r, full);
+            port.bank(b, full);
+            red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+            Duels.testGate(red, Duels.Side.RED);
+            Duels.testGate(blue, Duels.Side.BLUE);
+            Duels.testStake(red, 10);
+            Duels.testStake(blue, 5);
+            Duels.testReady(red, blue);
+            Duels.testSkipCount();
+            helper.runAfterDelay(3, () -> step(cleanup, () -> {
+                helper.assertTrue(Duels.fighting(), "The wind duel did not start");
+                // Second audit, B: the opponent's wind charge push counts, so being blown out is a fair ring out.
+                var arrow = EntityTypes.ARROW.create(kit.level, EntitySpawnReason.COMMAND);
+                arrow.setOwner(blue);
+                helper.assertTrue(Duels.duelPush(red, arrow), "The opponent's push did not count");
+                red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 12.5);
+                helper.runAfterDelay(25, () -> step(cleanup, () -> {
+                    helper.assertTrue(!Duels.underway() && port.wallet(r) == full - 64L * 10,
+                            "Being blown out by the opponent was not a ring out: red " + port.wallet(r));
+                    port.bank(r, full);
+                    port.bank(b, full);
+                    red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+                    Duels.testGate(red, Duels.Side.RED);
+                    Duels.testGate(blue, Duels.Side.BLUE);
+                    Duels.testStake(red, 10);
+                    Duels.testStake(blue, 5);
+                    Duels.testReady(red, blue);
+                    Duels.testSkipCount();
+                    helper.runAfterDelay(3, () -> step(cleanup, () -> {
+                        helper.assertTrue(Duels.fighting(), "The creative duel did not start");
+                        // Second audit, 3 and H: going creative in the fight is that duellist's loss.
+                        red.setGameMode(GameType.CREATIVE);
+                        helper.runAfterDelay(2, () -> step(cleanup, () -> {
+                            helper.assertTrue(!Duels.underway(), "Going creative did not end the duel");
+                            helper.assertTrue(port.wallet(r) == full - 64L * 10 && port.wallet(b) == full + 64L * 10,
+                                    "Going creative was not the duellist's loss: red " + port.wallet(r) + ", blue " + port.wallet(b));
+                            helper.succeed();
+                            cleanup.run();
+                        }));
+                    }));
+                }));
             }));
         }));
     }
