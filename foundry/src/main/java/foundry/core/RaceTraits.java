@@ -201,9 +201,19 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * Powered flight for a race that glides (the Fairies; see {@link WingFlight}): the takeoff leap's upward speed in
      * blocks per tick ({@code leap}, 0 for none) and its cooldown in ticks; how many wingbeats ({@code beats}), each one's
      * lift and forward push in blocks per tick, the ticks for one to come back in the air ({@code refill}), and the
-     * horizontal speed a beat never pushes past ({@code maxSpeed}, blocks per tick; a rocket goes about 1.7).
+     * horizontal speed a beat never pushes past ({@code maxSpeed}, blocks per tick; a rocket goes about 1.7), and how
+     * far above the ground a beat may fire ({@code beatClearance}, blocks: none while ground or water is that close below,
+     * so a jump crit's second press never launches anyone; 0 turns the check off).
      */
-    public record Flight(double leap, int leapCooldown, int beats, double beatLift, double beatPush, int refill, double maxSpeed) {}
+    public record Flight(double leap, int leapCooldown, int beats, double beatLift, double beatPush, int refill, double maxSpeed,
+                         double beatClearance) {
+        /** No wingbeat within this many blocks of the ground unless the file says (owner, 2026-11-14: jump crits). */
+        public static final double DEFAULT_BEAT_CLEARANCE = 3;
+
+        public Flight(double leap, int leapCooldown, int beats, double beatLift, double beatPush, int refill, double maxSpeed) {
+            this(leap, leapCooldown, beats, beatLift, beatPush, refill, maxSpeed, DEFAULT_BEAT_CLEARANCE);
+        }
+    }
 
     /** The result of reading a file: the traits, and what was wrong with it (the traits are the defaults if unreadable). */
     public record Parsed(RaceTraits traits, List<String> problems) {}
@@ -282,7 +292,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * Parses the file: {@code {"race:azrak": {"stride": {"bonus": 0.15, "ground": "underground"}, "mount": {"speed": 0.2,
      * "jump": 0.1}, "fall_damage": 0.5, "jump_drift": 0.15, "sense": {"name": "Ore sense", "blocks": [...], "radius": 8,
      * "every": 40, "colour": "#E0B040"}, "trade_discount": 0.1, "flight": {"leap": 1.05, "leap_cooldown": 100, "beats": 3,
-     * "beat_lift": 0.55, "beat_push": 0.3, "refill": 200, "max_speed": 1.2}}}. A race listed in the file replaces the built in one; a race left out keeps it.
+     * "beat_lift": 0.55, "beat_push": 0.3, "refill": 200, "max_speed": 1.2, "beat_clearance": 3}}}. A race listed in the file replaces the built in one; a race left out keeps it.
      * A bad file gives the defaults and a problem line.
      */
     public static Parsed parse(String json) {
@@ -445,9 +455,12 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
             }
             int beats = f.has("beats") ? f.get("beats").getAsInt() : 0;
             if (beats < 0 || beats > 10) problems.add(where + " flight beats must be 0 to 10");
+            double clearance = f.has("beat_clearance") ? f.get("beat_clearance").getAsDouble() : Flight.DEFAULT_BEAT_CLEARANCE;
+            if (clearance < 0 || clearance > 16) problems.add(where + " flight beat_clearance must be 0 to 16 blocks");
             flight = new Flight(Math.max(0, Math.min(2, leap)), Math.max(0, f.has("leap_cooldown") ? f.get("leap_cooldown").getAsInt() : 100),
                     Math.max(0, Math.min(10, beats)), Math.max(0, Math.min(1.5, lift)), Math.max(0, Math.min(1, push)),
-                    Math.max(1, f.has("refill") ? f.get("refill").getAsInt() : 200), Math.max(0.1, Math.min(3, max)));
+                    Math.max(1, f.has("refill") ? f.get("refill").getAsInt() : 200), Math.max(0.1, Math.min(3, max)),
+                    Math.max(0, Math.min(16, clearance)));
         }
         Dash dash = null;
         if (o.has("wing_dash")) {

@@ -69,7 +69,8 @@
       "beat_lift": 0.55,
       "beat_push": 0.3,
       "refill": 200,
-      "max_speed": 1.2
+      "max_speed": 1.2,
+      "beat_clearance": 3
     },
     "sense": {
       "name": "Herb sense",
@@ -125,7 +126,8 @@
       "beat_lift": 0.55,
       "beat_push": 0.3,
       "refill": 200,
-      "max_speed": 1.2
+      "max_speed": 1.2,
+      "beat_clearance": 3
     }
   },
   "race:goblin": {

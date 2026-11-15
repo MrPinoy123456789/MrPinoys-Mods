@@ -46,6 +46,7 @@ public final class FairyBalanceGameTest {
         helper.assertValueEqual(w.charges(), 2, "a beat did not come back at half speed");
         for (; t < now + 4 + 600; t++) w.tick(false, false, true, false, t, f);   // landed while slowed: still one at a time
         helper.assertValueEqual(w.charges(), 2, "landing while slowed gave every beat back");
+        w.tick(false, false, false, true, t++, f);                                // gliding again
         helper.assertTrue(w.tick(true, false, false, true, t, f) == WingFlight.Act.BEAT, "a beat left could not be spent");
         for (t = now + 2000; t < now + 2020; t++) w.tick(false, false, true, false, t, f);  // landed after it ends
         helper.assertValueEqual(w.charges(), 3, "beats did not come back in full after the slow time");
@@ -139,6 +140,79 @@ public final class FairyBalanceGameTest {
             w.tick(false, false, false, true, t + 1, f);
         }
         helper.assertValueEqual(beats, 3, "beats in one glide");
+        helper.succeed();
+    }
+
+    /**
+     * A jump crit never launches a Fae or Fairy (owner, 2026-11-14: "stop people from accidentally activating the wing
+     * beat from trying to jump crit"): a second press at the top of a hop opens the glide but gives no lift and keeps all
+     * 3 beats, the press that opens a glide never beats, and from height a beat works as before.
+     */
+    @GameTest(maxTicks = 20)
+    public void aJumpCritNeverBeatsTheWings(GameTestHelper helper) {
+        var f = foundry.core.RaceTraits.defaults().of("race:faeloria").flight();
+        helper.assertTrue(f.beatClearance() == 3, "the clearance is 3 blocks: " + f.beatClearance());
+        // stone floor at y 1 across the structure, open air above; the player stands on it at y 2
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 3; z++) {
+                helper.setBlock(x, 1, z, net.minecraft.world.level.block.Blocks.STONE);
+                for (int y = 2; y < 12; y++) helper.setBlock(x, y, z, net.minecraft.world.level.block.Blocks.AIR);
+            }
+        }
+        ServerPlayer p = player(helper, "race:faeloria", 1.5);
+        var floor = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
+
+        // the top of a jump crit hop, about 1.25 up
+        p.snapTo(floor.x, floor.y + 1.25, floor.z, 0f, 0f);
+        helper.assertTrue(foundry.mc.FairyFlight.nearGround(p, f.beatClearance()), "1.25 up is near the ground");
+        var w = new WingFlight();
+        long now = 500;
+        w.tick(true, false, true, false, false, now, f);                  // the jump off the ground
+        w.tick(false, false, false, false, false, now + 1, f);            // let go
+        boolean low = foundry.mc.FairyFlight.nearGround(p, f.beatClearance());
+        helper.assertTrue(w.tick(true, false, false, true, low, now + 6, f) == WingFlight.Act.NONE,
+                "the second press of a jump crit is no beat");
+        w.tick(false, false, false, true, low, now + 7, f);
+        helper.assertTrue(w.tick(true, false, false, true, low, now + 8, f) == WingFlight.Act.NONE,
+                "a third press near the ground is no beat either");
+        helper.assertValueEqual(w.charges(), 3, "a refused beat is spent");
+
+        // even far from the ground, the press that opens the glide is no beat
+        var high = new WingFlight();
+        helper.assertTrue(high.tick(true, false, false, true, false, now, f) == WingFlight.Act.NONE,
+                "the opening press beat the wings");
+        high.tick(false, false, false, true, false, now + 1, f);
+        helper.assertTrue(high.tick(true, false, false, true, false, now + 2, f) == WingFlight.Act.BEAT,
+                "a press once gliding still beats");
+        helper.assertValueEqual(high.charges(), 2, "the beat was not spent");
+
+        // from height, through the real check: 6 blocks up beats and lifts as before
+        p.snapTo(floor.x, floor.y + 6, floor.z, 0f, 0f);
+        var below = new StringBuilder();
+        for (int y = 0; y < 9; y++) {
+            var at = net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - y, p.getZ());
+            below.append(y).append(' ').append(helper.getLevel().getBlockState(at).getBlock()).append("; ");
+        }
+        helper.assertFalse(foundry.mc.FairyFlight.nearGround(p, f.beatClearance()),
+                "6 up is not near the ground: feet " + p.getBoundingBox().minY + " floor " + floor.y + ", below " + below);
+        helper.assertTrue(foundry.mc.FairyFlight.nearGround(p, 7), "a clearance of 7 reaches the floor 6 below");
+        helper.assertFalse(foundry.mc.FairyFlight.nearGround(p, 0), "a clearance of 0 is off");
+        p.setDeltaMovement(0, -0.2, 0);
+        foundry.mc.FairyFlight.beat(p, f, 2);
+        helper.assertTrue(p.getDeltaMovement().y > 0.5, "a beat from height lifts: " + p.getDeltaMovement());
+
+        // water counts as ground: a hop out of a pool does not beat
+        helper.setBlock(3, 1, 1, net.minecraft.world.level.block.Blocks.WATER);
+        var pool = helper.absoluteVec(new Vec3(3.5, 2, 1.5));
+        p.snapTo(pool.x, pool.y + 1, pool.z, 0f, 0f);
+        helper.assertTrue(foundry.mc.FairyFlight.nearGround(p, f.beatClearance()), "water 1 below is near");
+
+        var parsed = foundry.core.RaceTraits.parse("{\"race:everdelle\": {\"flight\": {\"beats\": 3, \"beat_lift\": 0.55,"
+                + " \"beat_clearance\": 5}}}");
+        helper.assertTrue(parsed.problems().isEmpty() && parsed.traits().of("race:everdelle").flight().beatClearance() == 5,
+                "beat_clearance did not read: " + parsed.problems());
+        helper.assertFalse(foundry.core.RaceTraits.parse("{\"race:everdelle\": {\"flight\": {\"beat_clearance\": 40}}}")
+                .problems().isEmpty(), "a clearance of 40 was not reported");
         helper.succeed();
     }
 }

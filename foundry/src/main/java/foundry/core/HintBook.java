@@ -44,7 +44,7 @@ public final class HintBook {
 
     /** The hint lines, by id; the sense line is built per race at show time. */
     public static final Map<String, String> LINES = Map.of(
-            GLIDE, "Hold jump. Trust the wings.",
+            GLIDE, "Press jump. Trust the wings.",
             LEAP, "Jump from a sprint to leap.",
             SWIM_DASH, "Sprint underwater to dash. You breathe fine down here.",
             SLIDE, "Sneak while sprinting to slide.",

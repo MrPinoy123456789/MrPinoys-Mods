@@ -72,7 +72,9 @@ public final class FairyFlight {
             boolean onGround = player.onGround() && !player.isInWater();
             // a leap leaves the ground a tick or two after it is sent, so the climb it starts is kept until it rises
             if ((onGround || player.isInWater()) && !RISING.contains(player.getUUID())) landed(player);
-            switch (state.tick(input.jump(), input.shift(), onGround, player.isFallFlying(), now, f)) {
+            // only looked at on a press while gliding: the beat that would launch a jump crit
+            boolean low = input.jump() && player.isFallFlying() && nearGround(player, f.beatClearance());
+            switch (state.tick(input.jump(), input.shift(), onGround, player.isFallFlying(), low, now, f)) {
                 case LEAP -> leap(player, f);
                 case BEAT -> beat(player, f, state.charges());
                 case NONE -> { }
@@ -85,6 +87,36 @@ public final class FairyFlight {
                 RISING.remove(player.getUUID());
             }
         }
+    }
+
+    /**
+     * True when ground or water is within {@code blocks} below the player's feet anywhere under their footprint, so a
+     * wingbeat would only be a jump crit's second press (owner, 2026-11-14). 0 blocks is never near. Public so a test can
+     * drive it.
+     */
+    public static boolean nearGround(ServerPlayer player, double blocks) {
+        if (blocks <= 0) return false;
+        var level = player.level();
+        var box = player.getBoundingBox();
+        double feet = box.minY;
+        int x0 = net.minecraft.util.Mth.floor(box.minX), x1 = net.minecraft.util.Mth.floor(box.maxX - 1e-7);
+        int z0 = net.minecraft.util.Mth.floor(box.minZ), z1 = net.minecraft.util.Mth.floor(box.maxZ - 1e-7);
+        int top = net.minecraft.util.Mth.floor(feet), bottom = net.minecraft.util.Mth.floor(feet - blocks);
+        var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                for (int y = top; y >= bottom; y--) {
+                    pos.set(x, y, z);
+                    var state = level.getBlockState(pos);
+                    double surface = Double.NEGATIVE_INFINITY;
+                    if (!state.getFluidState().isEmpty()) surface = y + state.getFluidState().getHeight(level, pos);
+                    var shape = state.getCollisionShape(level, pos);
+                    if (!shape.isEmpty()) surface = Math.max(surface, y + shape.max(net.minecraft.core.Direction.Axis.Y));
+                    if (surface != Double.NEGATIVE_INFINITY && feet - surface <= blocks) return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Springs a Fairy up from the ground; they start gliding at the top. Public so a test can drive it. */

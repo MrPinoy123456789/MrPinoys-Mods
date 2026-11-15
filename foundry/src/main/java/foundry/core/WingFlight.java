@@ -9,6 +9,8 @@ package foundry.core;
  *   <li>Wingbeats: while gliding, a fresh press of jump beats the wings: a lift and a little push forward. There are only
  *   a few; all come back after a moment on the ground, and one at a time, slowly, in the air. So a Fairy can climb out
  *   of a dive or over a hill, but cannot stay up for ever or keep pace with rockets.</li>
+ *   <li>No beat from a jump crit (owner, 2026-11-14): the press that opens the glide never beats, and no beat fires while
+ *   the ground is close below (race_traits.json {@code beat_clearance}). A refused beat is not spent.</li>
  *   <li>No folding: sneak in the air does nothing (owner, 2026-11-08: folding dropped Bedrock players out of the sky).</li>
  * </ul>
  */
@@ -20,6 +22,8 @@ public final class WingFlight {
     static final int LANDED = 10;
 
     private boolean held;
+    /** Gliding last tick: the press that opens a glide comes in the tick the glide starts, so it is not a beat. */
+    private boolean wasGliding;
     private int charges = -1;
     private int grounded;
     private long leapReady = Long.MIN_VALUE;
@@ -72,12 +76,23 @@ public final class WingFlight {
 
     /**
      * Feeds one tick and answers what to do. {@code gliding} is the elytra glide; {@code grounded} is standing on
-     * something (not in water, not riding).
+     * something (not in water, not riding). The ground is taken as far below: see the other tick.
      */
     public Act tick(boolean jumpHeld, boolean sneakHeld, boolean onGround, boolean gliding, long now, RaceTraits.Flight f) {
+        return tick(jumpHeld, sneakHeld, onGround, gliding, false, now, f);
+    }
+
+    /**
+     * Feeds one tick and answers what to do. {@code nearGround} is true when ground or water is within
+     * {@code beat_clearance} blocks below, so a beat is refused (a jump crit's second press peaks at about 1.25).
+     */
+    public Act tick(boolean jumpHeld, boolean sneakHeld, boolean onGround, boolean gliding, boolean nearGround, long now,
+                    RaceTraits.Flight f) {
         if (charges < 0) charges = f.beats();
         boolean pressed = jumpHeld && !held;
         held = jumpHeld;
+        boolean glidingBefore = wasGliding;
+        wasGliding = gliding;
         boolean slowed = now < slowUntil;
         if (onGround && !slowed) {
             if (++grounded >= LANDED) charges = f.beats();
@@ -92,7 +107,7 @@ public final class WingFlight {
             leapReady = now + f.leapCooldown();
             return Act.LEAP;
         }
-        if (gliding && charges > 0 && f.beatLift() > 0) {
+        if (gliding && glidingBefore && !nearGround && charges > 0 && f.beatLift() > 0) {
             charges--;
             if (refillAt == Long.MIN_VALUE && refillTicks(now, f) >= 0) refillAt = now + refillTicks(now, f);
             return Act.BEAT;
