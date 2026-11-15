@@ -68,6 +68,7 @@ public final class PortalSafeZone {
 
     /** Whether a player's hit on a player is refused because either of them stands in a portal safe zone. */
     public static boolean refusesHit(Entity victim, Entity cause) {
+        if (charter.mc.duel.Duels.duelHit(victim, cause)) return false;
         if (!(victim instanceof ServerPlayer target) || !CharterServer.running()) return false;
         Player attacker = FriendlyFire.playerBehind(cause);
         if (attacker == null || attacker == target) return false;

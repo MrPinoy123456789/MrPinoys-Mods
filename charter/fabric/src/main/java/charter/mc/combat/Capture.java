@@ -378,6 +378,8 @@ public final class Capture {
     // ---- hits ----
 
     private static boolean allowDamage(Entity entity, DamageSource source) {
+        // A duel hit is the duel's to answer: never a down, never a capture.
+        if (charter.mc.duel.Duels.duelHit(entity, source)) return true;
         if (!(entity instanceof ServerPlayer victim) || !CharterServer.running()) return true;
         // A frozen player is never downed, finished, captured or arrested, and a frozen attacker does none of it.
         if (charter.mc.moderation.Freeze.involved(victim, source)) return false;

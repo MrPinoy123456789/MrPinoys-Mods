@@ -52,6 +52,7 @@ public final class CharterServer {
         charter.mc.land.PortalSafeZone.register();
         charter.mc.combat.CombatLog.register();
         charter.mc.combat.Capture.register();
+        charter.mc.duel.Duels.register();
         charter.mc.throne.ThroneLock.register();
         AdminGodmode.register();
         CarryGuard.register();

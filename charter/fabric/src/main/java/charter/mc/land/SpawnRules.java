@@ -324,6 +324,7 @@ public final class SpawnRules {
 
     /** The answer to a left-click on an entity when either end is in spawn, or null. */
     public static InteractionResult attackVerdict(Player player, Entity target) {
+        if (charter.mc.duel.Duels.duelHit(target, player)) return null;
         SpawnRuleSet r = live();
         if (r == null || !(player instanceof ServerPlayer)) return null;
         if (!(inSpawn(target) || inSpawn(player)) || isOp(player)) return null;
@@ -359,6 +360,8 @@ public final class SpawnRules {
     // ---- damage, death and effects ----
 
     private static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+        // A duel hit, one duellist on the other, passes the spawn rules (owner, 2026-11-14).
+        if (charter.mc.duel.Duels.duelHit(entity, source)) return true;
         SpawnRuleSet r = live();
         if (r == null) return true;
         boolean victimInside = inSpawn(entity);

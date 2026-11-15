@@ -881,6 +881,22 @@ public final class Knobs {
     public int beefTruceDays = 3;
     /** Minutes before a fight that both kingdoms are told. */
     public int[] beefWarnMinutes = {15, 5};
+
+    // ---- the duel arena (owner, 2026-11-14): one pit, two gates, a coin stake ----
+    /** Whether the duel arena runs: sneak and right-click a gate to take red or blue. Off: the gates are plain gates. */
+    public boolean duelsEnabled = true;
+    /** Minutes a duel may last; then it is a draw and the stakes go back. */
+    public int duelMinutes = 5;
+    /** The dimension the arena stands in. */
+    public String duelDimension = "minecraft:overworld";
+    /** The pit, as two corners {x1, y1, z1, x2, y2, z2}: duellists who leave it lose, anyone else in it during a duel is walked out. */
+    public int[] duelPit = {33, 64, 193, 47, 90, 207};
+    /** The red gate (sneak and right-click it to fight as red) and the block red stands on at the start. */
+    public int[] duelRedGate = {40, 65, 193};
+    public int[] duelRedStart = {40, 64, 196};
+    /** The blue gate and the block blue stands on at the start. */
+    public int[] duelBlueGate = {40, 65, 207};
+    public int[] duelBlueStart = {40, 64, 204};
     /** Days an operator may start a war hour without forcing it. */
     public String[] battleDays = {"SAT"};
     /** The day of rest: no bounty claims, posts or clocks, no war rewards. Normal PvP stays. */
@@ -971,6 +987,11 @@ public final class Knobs {
         if (downSeconds < 1) out.add("downSeconds must be at least 1.");
         if (captureLeashBlocks < 2) out.add("captureLeashBlocks must be at least 2.");
         if (captureStaffSentenceMinutes < 1) out.add("captureStaffSentenceMinutes must be at least 1.");
+        if (duelMinutes < 1) out.add("duelMinutes must be at least 1.");
+        if (duelPit == null || duelPit.length != 6) out.add("duelPit must be six numbers: x1, y1, z1, x2, y2, z2.");
+        for (int[] spot : new int[][] {duelRedGate, duelRedStart, duelBlueGate, duelBlueStart}) {
+            if (spot == null || spot.length != 3) out.add("duelRedGate, duelRedStart, duelBlueGate and duelBlueStart must each be three numbers: x, y, z.");
+        }
         if (captureSnapBlocks <= captureLeashBlocks) out.add("captureSnapBlocks must be more than captureLeashBlocks.");
         if (captureCarryMinutes < 1) out.add("captureCarryMinutes must be at least 1.");
         if (captureSentenceMinutes < 1) out.add("captureSentenceMinutes must be at least 1.");

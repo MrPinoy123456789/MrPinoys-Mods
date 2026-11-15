@@ -28,6 +28,7 @@ public final class FriendlyFire {
 
     /** Whether this hit is between two members of the same kingdom and the knob forbids it. */
     public static boolean refuses(LivingEntity victim, DamageSource source) {
+        if (charter.mc.duel.Duels.duelHit(victim, source)) return false;
         if (!(victim instanceof Player target) || !CharterServer.running()) return false;
         CharterRuntime rt = CharterServer.runtime();
         if (rt.knobs.kingdomFriendlyFire) return false;

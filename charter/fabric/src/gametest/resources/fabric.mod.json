@@ -99,6 +99,7 @@
       "charter.gametest.ReviewFixesGameTest",
       "charter.gametest.CombatLogGameTest",
       "charter.gametest.CaptureGameTest",
+      "charter.gametest.DuelGameTest",
       "charter.gametest.PortalSafeZoneGameTest",
       "charter.gametest.StationCommandsGameTest"
     ]

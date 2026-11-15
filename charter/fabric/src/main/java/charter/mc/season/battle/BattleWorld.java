@@ -211,6 +211,7 @@ public final class BattleWorld {
 
     /** No hits on or by a beef war's fighters during its muster. */
     static boolean beefRefuses(net.minecraft.world.entity.Entity victim, net.minecraft.world.entity.Entity cause) {
+        if (charter.mc.duel.Duels.duelHit(victim, cause)) return false;
         if (!(victim instanceof ServerPlayer v) || !CharterServer.running()) return false;
         CharterRuntime rt = CharterServer.runtime();
         if (rt == null || Beefs.onField(rt.state).isEmpty()) return false;
