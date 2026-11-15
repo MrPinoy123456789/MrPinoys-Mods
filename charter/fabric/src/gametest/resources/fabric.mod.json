@@ -80,6 +80,7 @@
       "charter.gametest.BookGapsGameTest",
       "charter.gametest.AdminGapsGameTest",
       "charter.gametest.SpawnRulesGameTest",
+      "charter.gametest.ViewingGameTest",
       "charter.gametest.KingdomExplosionsGameTest",
       "charter.gametest.PadGameTest",
       "charter.gametest.GatePadGameTest",

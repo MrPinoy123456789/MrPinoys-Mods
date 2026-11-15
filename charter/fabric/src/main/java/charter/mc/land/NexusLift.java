@@ -169,7 +169,7 @@ public final class NexusLift {
         if (!(level instanceof ServerLevel)) return;
         boolean op = SpawnRules.isOp(player);
         boolean npc = rt.state.org(core.owner).map(o -> o.npc).orElse(true);
-        if (!core.isKeep() || npc || !mayLift(rt, player, core, op) || (SpawnRules.inSpawn(level, pos) && !op)) {
+        if (!core.isKeep() || npc || !mayLift(rt, player, core, op) || SpawnRules.refusesHere(player, level, pos)) {
             refuse(player, "land.nexus_unbreakable");
             return;
         }

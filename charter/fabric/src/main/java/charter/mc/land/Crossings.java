@@ -62,7 +62,8 @@ public final class Crossings {
         var ref = rt.claims.at(Protection.dimension(player.level()), player.chunkPosition().x(), player.chunkPosition().z());
         if (ref == null) return new Place(Place.Kind.WILD, "");
         // An admin kingdom's land is the spawn: one line says so and what is off there, for members and visitors alike.
-        if (rt.knobs.spawnRulesEnabled && rt.knobs.spawnRules != null && rt.knobs.spawnRules.spawnEntryNotice && SpawnRules.inSpawn(player)) {
+        if (rt.knobs.spawnRulesEnabled && rt.knobs.spawnRules != null && rt.knobs.spawnRules.spawnEntryNotice && SpawnRules.inSpawn(player)
+                && SpawnRules.viewingAt(player.level(), player.blockPosition()) == null) {
             return new Place(Place.Kind.SPAWN, "");
         }
         String kingdom = rt.state.org(rt.state.root(ref.owner())).map(charter.org.Organization::name).orElse("?");

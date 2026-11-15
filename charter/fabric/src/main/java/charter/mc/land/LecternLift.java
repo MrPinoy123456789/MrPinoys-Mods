@@ -167,7 +167,7 @@ public final class LecternLift {
         if (!(level instanceof ServerLevel)) return;
         boolean op = SpawnRules.isOp(player);
         boolean npc = rt.state.org(core.owner).map(o -> o.npc).orElse(true);
-        if (npc || !NexusLift.mayLift(rt, player, core, op) || (SpawnRules.inSpawn(level, pos) && !op)) {
+        if (npc || !NexusLift.mayLift(rt, player, core, op) || SpawnRules.refusesHere(player, level, pos)) {
             refuse(player, "lectern_lift.unbreakable");
             return;
         }

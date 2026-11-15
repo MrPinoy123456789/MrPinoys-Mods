@@ -438,6 +438,29 @@ public final class CaptureGameTest {
     }
 
     /** A Lord of another kingdom, standing where the rig's mercenary stands and treated as if captures were on. */
+    /** Build viewing: a killing blow inside a keep does nothing, so nobody is downed there; with it off the same blow downs. */
+    @GameTest(maxTicks = 100)
+    public void nobodyIsDownedInAKeepDuringBuildViewing(GameTestHelper helper) {
+        try (Rig r = new Rig(helper, true)) {
+            boolean spawnWas = r.rt.knobs.spawnRulesEnabled;
+            r.rt.knobs.spawnRulesEnabled = true;
+            r.stand(r.lord, r.kit.pos(8, 0));
+            r.stand(r.merc, r.kit.pos(9, 0));
+            charter.mc.land.Viewing.setOn(true);
+            try {
+                r.hitToKill();
+                helper.assertTrue(r.merc.isAlive() && r.merc.getHealth() == r.merc.getMaxHealth() && !Capture.downed(r.merc),
+                        "A killing blow in a keep hurt or downed during build viewing");
+            } finally {
+                charter.mc.land.Viewing.setOn(false);
+                r.rt.knobs.spawnRulesEnabled = spawnWas;
+            }
+            r.hitToKill();
+            helper.assertTrue(Capture.downed(r.merc), "With viewing off the blow did not down, so the test proves nothing: " + Capture.whyNot(r.lord, r.merc));
+            helper.succeed();
+        }
+    }
+
     private static ServerPlayer enemy(Rig r, String label) {
         ServerPlayer enemy = r.kit.faction(label);
         Rig.loaded(enemy);

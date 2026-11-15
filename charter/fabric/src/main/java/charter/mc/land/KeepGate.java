@@ -78,6 +78,8 @@ public final class KeepGate {
      */
     static boolean allowed(ServerPlayer player, CharterRuntime rt, OrgId owner) {
         if (charter.mc.CharterPerms.bypass(player)) return true;
+        // Build viewing: every keep is open to look around.
+        if (SpawnRules.viewingAt(player.level(), player.blockPosition()) != null) return true;
         OrgId top = rt.state.root(owner);
         if (rt.state.org(top).map(o -> o.adminKingdom).orElse(false)) return true;
         // A guest of the kingdom may walk in, unless a war or a raid has their pass on hold.

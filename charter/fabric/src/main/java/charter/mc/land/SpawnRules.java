@@ -105,6 +105,8 @@ public final class SpawnRules {
     private static final Map<String, LongOpenHashSet> BY_DIMENSION = new HashMap<>();
     private static final Map<ResourceKey<Level>, LongOpenHashSet> BY_KEY = new IdentityHashMap<>();
     private static final LongOpenHashSet NONE = new LongOpenHashSet();
+    /** While build viewing is on ({@link Viewing}): each kingdom's keep plot chunks, per dimension, to that kingdom. */
+    private static final Map<String, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<OrgId>> VIEWING = new HashMap<>();
     private static boolean dirty = true;
     private static int count;
     private static long ticks;
@@ -165,18 +167,56 @@ public final class SpawnRules {
         builtFor = rt;
         BY_DIMENSION.clear();
         BY_KEY.clear();
+        VIEWING.clear();
         count = 0;
         Set<OrgId> admins = new HashSet<>();
         for (var org : rt.state.orgs()) {
             if (org.adminKingdom && org.isTopLevel() && org.exists()) admins.add(org.id);
         }
-        if (admins.isEmpty()) return;
+        boolean viewing = Viewing.on();
+        if (admins.isEmpty() && !viewing) return;
         for (Claim claim : rt.state.claims()) {
-            if (!admins.contains(rt.state.root(claim.owner))) continue;
-            BY_DIMENSION.computeIfAbsent(claim.chunk.dimension(), d -> new LongOpenHashSet())
-                    .add(ClaimIndex.pack(claim.chunk.x(), claim.chunk.z()));
+            OrgId top = rt.state.root(claim.owner);
+            boolean admin = admins.contains(top);
+            // Build viewing: the keep plot, the same chunks the keep gate guards.
+            boolean keep = viewing && !admin
+                    && (claim.kind() == charter.land.ClaimKind.KEEP_CORE || claim.kind() == charter.land.ClaimKind.KEEP_RING);
+            if (!admin && !keep) continue;
+            long packed = ClaimIndex.pack(claim.chunk.x(), claim.chunk.z());
+            BY_DIMENSION.computeIfAbsent(claim.chunk.dimension(), d -> new LongOpenHashSet()).add(packed);
+            if (keep) VIEWING.computeIfAbsent(claim.chunk.dimension(), d -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>()).put(packed, top);
             count++;
         }
+    }
+
+    /** The kingdom whose keep this column is in, when build viewing makes it spawn land; else null. */
+    public static OrgId viewingAt(Level level, int blockX, int blockZ) {
+        if (live() == null || VIEWING.isEmpty()) return null;
+        var map = VIEWING.get(Protection.dimension(level));
+        return map == null ? null : map.get(ClaimIndex.pack(blockX >> 4, blockZ >> 4));
+    }
+
+    public static OrgId viewingAt(Level level, BlockPos pos) {
+        return viewingAt(level, pos.getX(), pos.getZ());
+    }
+
+    /** A member of the kingdom whose keep this is, during build viewing: they keep their usual rights in it. */
+    public static boolean viewingMember(Player player, Level level, BlockPos pos) {
+        OrgId keep = viewingAt(level, pos);
+        if (keep == null) return false;
+        CharterRuntime rt = rt();
+        return rt.state.membership(new charter.id.PlayerId(player.getUUID()))
+                .map(m -> rt.state.root(m.org()).equals(keep)).orElse(false);
+    }
+
+    /** Exempt from the building and using rules here: an operator, or a member in their own keep during build viewing. */
+    public static boolean exempt(Player player, Level level, BlockPos pos) {
+        return isOp(player) || viewingMember(player, level, pos);
+    }
+
+    /** Whether the spawn rules stop this player changing things at this block (in spawn, and not exempt). */
+    public static boolean refusesHere(Player player, Level level, BlockPos pos) {
+        return inSpawn(level, pos) && !exempt(player, level, pos);
     }
 
     private static LongOpenHashSet chunksOf(Level level) {
@@ -227,7 +267,9 @@ public final class SpawnRules {
     public static Boolean actorVerdict(Player player, Level level, BlockPos pos) {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !inSpawn(level, pos)) return null;
-        return isOp(player);
+        if (isOp(player)) return true;
+        // During build viewing a keep's own members build there as usual; the claim rules decide.
+        return viewingMember(player, level, pos) ? null : false;
     }
 
     /** Whether a non-player actor (a mob, an arrow without a player) may change things here. */
@@ -277,7 +319,7 @@ public final class SpawnRules {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !(player instanceof ServerPlayer sp)) return null;
         BlockPos pos = hit.getBlockPos();
-        if (!inSpawn(level, pos) || isOp(player)) return null;
+        if (!inSpawn(level, pos) || exempt(player, level, pos)) return null;
         ItemStack stack = player.getItemInHand(hand);
         if ((stack.isEmpty() || !player.isSecondaryUseActive()) && allowedUse(level, pos, level.getBlockState(pos))) {
             return InteractionResult.PASS;
@@ -296,7 +338,7 @@ public final class SpawnRules {
         Player player = context.getPlayer();
         if (player == null || player.level().isClientSide()) return false;
         if (context.getItemInHand().getItem() instanceof BlockItem) return false;
-        if (!inSpawn(context.getLevel(), context.getClickedPos()) || isOp(player)) return false;
+        if (!inSpawn(context.getLevel(), context.getClickedPos()) || exempt(player, context.getLevel(), context.getClickedPos())) return false;
         deny(player, context.getLevel(), context.getClickedPos());
         return true;
     }
@@ -308,7 +350,7 @@ public final class SpawnRules {
     public static InteractionResult useEntityVerdict(Player player, InteractionHand hand, Entity entity) {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !(player instanceof ServerPlayer)) return null;
-        if (!inSpawn(entity) || isOp(player)) return null;
+        if (!inSpawn(entity) || exempt(player, entity.level(), entity.blockPosition())) return null;
         if (entity instanceof Player) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
         Item item = stack.getItem();
@@ -328,6 +370,8 @@ public final class SpawnRules {
         SpawnRuleSet r = live();
         if (r == null || !(player instanceof ServerPlayer)) return null;
         if (!(inSpawn(target) || inSpawn(player)) || isOp(player)) return null;
+        // A member in their own keep during build viewing deals with its mobs and things as usual; never with players.
+        if (!(target instanceof Player) && viewingMember(player, target.level(), target.blockPosition())) return null;
         boolean refused;
         if (target instanceof Player) refused = r.spawnNoPvp;
         else if (target instanceof LivingEntity && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)) refused = r.spawnProtectMobs;
@@ -338,7 +382,7 @@ public final class SpawnRules {
     /** The answer to using an item in the air in spawn: projectiles and launchers are refused, an elytra boost and Riptide by rule. */
     public static InteractionResult useItemVerdict(Player player, InteractionHand hand) {
         SpawnRuleSet r = live();
-        if (r == null || !(player instanceof ServerPlayer) || !inSpawn(player) || isOp(player)) return null;
+        if (r == null || !(player instanceof ServerPlayer) || !inSpawn(player) || exempt(player, player.level(), player.blockPosition())) return null;
         ItemStack stack = player.getItemInHand(hand);
         Item item = stack.getItem();
         if (item instanceof FireworkRocketItem) return r.spawnAllowElytraBoost ? null : InteractionResult.FAIL;
@@ -466,7 +510,8 @@ public final class SpawnRules {
         if (!(owner instanceof ServerPlayer player)) return false;
         SpawnRuleSet r = live();
         if (r == null || isOp(player)) return false;
-        boolean landsInside = inSpawn(pearl.level(), (int) Math.floor(landing.x), (int) Math.floor(landing.z));
+        boolean landsInside = inSpawn(pearl.level(), (int) Math.floor(landing.x), (int) Math.floor(landing.z))
+                && !viewingMember(player, pearl.level(), BlockPos.containing(landing));
         if (!SpawnPolicy.refusesTeleport(r, inSpawn(player), landsInside)) return false;
         player.sendSystemMessage(Component.literal(Text.get("spawn.no_pearl")).withStyle(ChatFormatting.RED), true);
         return true;
@@ -476,7 +521,7 @@ public final class SpawnRules {
     public static boolean refusesDrop(ServerPlayer player, ItemStack stack) {
         if (placingBack || stack.isEmpty() || !player.isAlive()) return false;
         SpawnRuleSet r = live();
-        if (r == null || r.spawnAllowItemDrop || !inSpawn(player) || isOp(player)) return false;
+        if (r == null || r.spawnAllowItemDrop || !inSpawn(player) || exempt(player, player.level(), player.blockPosition())) return false;
         placingBack = true;
         try {
             player.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
@@ -580,7 +625,7 @@ public final class SpawnRules {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoProjectileBlockHits || !inSpawn(level, pos)) return false;
         Player behind = playerBehind(projectile);
-        return behind == null || !isOp(behind);
+        return behind == null || !exempt(behind, level, pos);
     }
 
     /** Whether a vehicle or a hanging thing (frame, painting) in spawn may not be hurt by this source. */
@@ -589,7 +634,7 @@ public final class SpawnRules {
         if (r == null || !inSpawn(thing)) return false;
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         Player behind = playerBehind(source.getEntity());
-        if (behind != null) return r.spawnNoBuild && !isOp(behind);
+        if (behind != null) return r.spawnNoBuild && !exempt(behind, thing.level(), thing.blockPosition());
         if (source.is(DamageTypeTags.IS_EXPLOSION)) return r.spawnNoExplosions;
         return r.spawnNoBuild && source.getEntity() != null;
     }

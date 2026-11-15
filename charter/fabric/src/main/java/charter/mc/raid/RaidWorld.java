@@ -155,6 +155,8 @@ public final class RaidWorld {
         Raid raid = raidOf(player);
         if (rt == null || raid == null || !raid.open(rt.clock.now())) return null;
         if (!raid.dimension.equals(Protection.dimension(level))) return null;
+        // Build viewing: no raid pass inside a keep.
+        if (charter.mc.land.SpawnRules.viewingAt(level, pos) != null) return null;
         return raid.kingdom.equals(kingdomAt(level, pos)) ? raid : null;
     }
 

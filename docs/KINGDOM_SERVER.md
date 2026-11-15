@@ -1775,6 +1775,18 @@ Players with no kingdom and no race (`requireAffiliation`) may still walk the sp
 
 Left out on purpose: lecterns are not on the allowlist (a lectern menu lets anyone take the book, and the Charter book is not a book a lectern holds); anvils are not either (they wear out and break with use); chests, barrels and other containers are refused. A fishing rod cast from outside can still hook a player inside; falling blocks and frost walker are not stopped (only operators build there); turtle eggs and coral are not guarded.
 
+## Build viewing
+
+For build contest viewings: `/charter admin viewing on`, `/charter admin viewing off`, and `/charter admin viewing` on its own for the status. One switch for the whole server.
+
+- **Where:** every kingdom's keep plot, the same chunks the closed keep gate guards. Outposts and land beside the keep are not covered.
+- **What it does:** the keep plot follows the spawn rules (no damage of any kind, no PvP, no hunger, no hostile mobs, no fire or explosions, no building, breaking or opening for visitors). The keep's own members keep their usual rights in their own keep: they build, open chests and use the Nexus as normal, but they cannot be hurt or hurt anyone there either.
+- **Closed keeps** let everyone walk in while it is on.
+- **War and raids:** no downs or captures in a keep (no damage, so no killing blow). A raid that is running keeps going, but the raid pass does nothing inside a keep. Sieges are on outposts and are not touched.
+- **Side effects while on:** crops and other random ticks stop in keeps, hostile mob farms and spawners there make nothing, and fluids and pistons stop at the keep edge. These are the spawn rules as they are.
+- **It lasts:** saved in `<world>/charter/viewing.json`, so it stays on across a restart. Staff (`charter.admin`) are reminded when they log in while it is on. Everyone gets one line when it turns on and off.
+- **Needs the spawn rules on** (`spawnRulesEnabled`, default true). With them off it protects nothing, and the status line says so.
+
 ## No friendly fire in a kingdom
 
 `kingdomFriendlyFire` (top level of `charter.json`, default `false`). Off, a member of a kingdom cannot hurt another member of the same kingdom: not by hand, not with arrows, tridents or other projectiles, not with lit TNT they primed and not through a tamed wolf. The hit simply does nothing. Kingdoms are compared at the top, so outposts and offices of one kingdom count as one people. Players from different kingdoms, mercenaries and players with no kingdom fight as before, and a player can still hurt themselves. On, members can fight each other like anyone else.

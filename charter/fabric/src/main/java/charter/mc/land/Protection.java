@@ -291,7 +291,8 @@ public final class Protection {
         if (last != null && now - last < 1000) return;
         LAST_WARNED.put(sp.getUUID(), now);
         if (SpawnRules.inSpawn(level, pos) || SpawnRules.inSpawn(player)) {
-            sp.sendSystemMessage(Component.literal(Text.get("spawn.protected")).withStyle(ChatFormatting.RED), true);
+            boolean viewing = SpawnRules.viewingAt(level, pos) != null || SpawnRules.viewingAt(player.level(), player.blockPosition()) != null;
+            sp.sendSystemMessage(Component.literal(Text.get(viewing ? "viewing.protected" : "spawn.protected")).withStyle(ChatFormatting.RED), true);
             return;
         }
         Claim claim = claimAt(level, pos);
