@@ -93,6 +93,32 @@ public final class ShopConfig {
      *                   listing, so a bad one is caught here as a startup warning
      *                   rather than at the moment a player spends money on it
      */
+    /**
+     * Why shop.json would load as an empty shop, or null when it reads. A live reload checks this before it clears
+     * the shop, so a misplaced comma never empties the shop or lets a later edit save the empty shop over the file.
+     */
+    public String problem() {
+        if (!Files.exists(file)) return null;
+        try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            JsonElement root = JsonParser.parseReader(in);
+            if (!root.isJsonObject() || !root.getAsJsonObject().has("shop")
+                    || !root.getAsJsonObject().get("shop").isJsonObject()) {
+                return "there is no \"shop\" block";
+            }
+            return null;
+        } catch (Exception e) {
+            Throwable c = e.getCause() != null ? e.getCause() : e;
+            return c.getMessage() == null ? c.toString() : c.getMessage();
+        }
+    }
+
+    /** Listings the last load skipped as malformed. */
+    public int rejected() {
+        return rejected;
+    }
+
+    private volatile int rejected;
+
     public ShopCatalog load(HolderLookup.Provider registries) {
         ShopCatalog catalog = new ShopCatalog();
         if (!Files.exists(file)) {
@@ -120,6 +146,7 @@ public final class ShopConfig {
             // Held so save() can write them back untouched. See the field's comment: a
             // rejected entry is not in the catalog, and save() writes only the catalog.
             this.preserved = Map.copyOf(unreadable);
+            this.rejected = rejected;
             CharterCurrencyMod.LOG.info("Loaded {} shop entries ({} rejected)",
                     catalog.size(), rejected);
         } catch (Exception e) {

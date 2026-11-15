@@ -103,6 +103,15 @@ final class OrdersConfigFile {
     private OrdersConfigFile() {}
 
     static Loaded load(Path dir) {
+        return load(dir, false);
+    }
+
+    /** As {@link #load}, but a file that cannot be read throws instead of turning Orders off. For a live reload. */
+    static Loaded read(Path dir) {
+        return load(dir, true);
+    }
+
+    private static Loaded load(Path dir, boolean strict) {
         Path file = dir.resolve("orders.json");
         Loaded defaults = new Loaded(Orders.Settings.defaults(), Orders.defaultPool(), Timing.defaults());
         if (!Files.exists(file)) {
@@ -179,6 +188,7 @@ final class OrdersConfigFile {
             return new Loaded(settings, pool, new Timing(day, zone, outposts, onFilled, effortLabel, boardBlocks, sign,
                     keepOld));
         } catch (IOException | RuntimeException e) {
+            if (strict) throw new IllegalStateException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
             CharterCurrencyMod.LOG.warn("orders.json could not be read; Kingdom Orders stay off", e);
             return defaults;
         }

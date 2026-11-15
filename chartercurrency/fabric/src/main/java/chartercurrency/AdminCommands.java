@@ -439,12 +439,13 @@ public final class AdminCommands {
     }
 
     private int shopReload(CommandContext<CommandSourceStack> ctx) {
-        ShopCatalog reloaded = shopConfig.load(ctx.getSource().registryAccess());
-        catalog.clear();
-        for (ShopEntry entry : reloaded.all()) catalog.put(entry);
-        ctx.getSource().sendSuccess(() -> Messages.good(
-                "Reloaded shop.json (" + catalog.size() + " entries)."), true);
-        log.admin(ctx.getSource().getTextName() + " reloaded the shop config");
+        ConfigReload.Line line = ConfigReload.shop(shopConfig, catalog, ctx.getSource().registryAccess());
+        if (!line.ok()) {
+            ctx.getSource().sendFailure(Messages.bad(line.text()));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Messages.good(line.text()), true);
+        log.admin(ctx.getSource().getTextName() + " reloaded the shop config: " + line.detail());
         return 1;
     }
 

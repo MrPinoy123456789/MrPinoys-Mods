@@ -161,6 +161,15 @@ public final class EconomySettings {
      * introduced configuration blocks without replacing existing choices.
      */
     public static EconomySettings load(Path directory) {
+        return load(directory, false);
+    }
+
+    /** As {@link #load}, but a file that cannot be read throws instead of giving the defaults. For a live reload. */
+    static EconomySettings read(Path directory) {
+        return load(directory, true);
+    }
+
+    private static EconomySettings load(Path directory, boolean strict) {
         Path file = directory.resolve("settings.json");
         EconomySettings settings = new EconomySettings();
 
@@ -275,6 +284,7 @@ public final class EconomySettings {
                 settings.analyticsEnabled = bool(analytics, "enabled", settings.analyticsEnabled);
             }
         } catch (Exception e) {
+            if (strict) throw new IllegalStateException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
             CharterCurrencyMod.LOG.warn("Could not read settings.json; using defaults", e);
             return settings;
         }
@@ -283,7 +293,32 @@ public final class EconomySettings {
         return settings;
     }
 
-    private void save(Path file) {
+    /**
+     * Copies every setting that can change live from a freshly read file. Readers use this one shared instance at the
+     * moment they need a value, so the change reaches them at once. logging.transactionFile needs a restart: the log
+     * writer starts with the server.
+     */
+    void takeLive(EconomySettings f) {
+        leaderboardsEnabled = f.leaderboardsEnabled;
+        showOnLogin = f.showOnLogin;
+        loginTopCount = f.loginTopCount;
+        loginDelayTicks = f.loginDelayTicks;
+        hideKingdoms = f.hideKingdoms;
+        showRankOnBalance = f.showRankOnBalance;
+        welcome.enabled = f.welcome.enabled;
+        welcome.delayTicks = f.welcome.delayTicks;
+        welcome.lines = f.welcome.lines;
+        shop.confirmAt = f.shop.confirmAt;
+        shop.commandRoots = f.shop.commandRoots;
+        pledgeWeeklyCap = f.pledgeWeeklyCap;
+        timezone = f.timezone;
+        coinModels = f.coinModels;
+        analyticsEnabled = f.analyticsEnabled;
+        mint = f.mint;
+    }
+
+    /** The settings as settings.json holds them. */
+    JsonObject toJson() {
         JsonObject boards = new JsonObject();
         boards.addProperty("enabled", leaderboardsEnabled);
         boards.addProperty("showOnLogin", showOnLogin);
@@ -335,7 +370,11 @@ public final class EconomySettings {
         JsonObject analytics = new JsonObject();
         analytics.addProperty("enabled", analyticsEnabled);
         root.add("analytics", analytics);
+        return root;
+    }
 
+    private void save(Path file) {
+        JsonObject root = toJson();
         try {
             Files.createDirectories(file.getParent());
             try (Writer out = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {

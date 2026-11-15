@@ -85,6 +85,15 @@ final class ServerRounds {
 
     /** Reads {@code rounds.json}, writing the defaults when it is missing. A broken file closes every round. */
     static Rounds.Settings load(Path dir) {
+        return load(dir, false);
+    }
+
+    /** As {@link #load}, but a file that cannot be read throws instead of closing every round. For a live reload. */
+    static Rounds.Settings read(Path dir) {
+        return load(dir, true);
+    }
+
+    private static Rounds.Settings load(Path dir, boolean strict) {
         Path file = dir.resolve("rounds.json");
         Rounds.Settings d = Rounds.Settings.defaults();
         if (!Files.exists(file)) {
@@ -121,6 +130,7 @@ final class ServerRounds {
             for (String key : Rounds.KEYS) kinds.add(byKey.getOrDefault(key, d.kind(key)));
             return new Rounds.Settings(kinds, dims);
         } catch (Exception e) {
+            if (strict) throw new IllegalStateException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
             CharterCurrencyMod.LOG.error("rounds.json is broken, so every round is closed until it is fixed and "
                     + "reloaded: {}", e.toString());
             List<Rounds.Kind> closed = new ArrayList<>();
@@ -420,7 +430,12 @@ final class ServerRounds {
     }
 
     private int reload(CommandContext<CommandSourceStack> ctx) {
-        rounds.configure(load(dir));
+        try {
+            rounds.configure(read(dir));
+        } catch (RuntimeException e) {
+            ctx.getSource().sendFailure(Messages.bad("rounds.json refused, old settings kept: " + e.getMessage()));
+            return 0;
+        }
         ctx.getSource().sendSuccess(() -> Messages.good("rounds.json reloaded."), true);
         return 1;
     }

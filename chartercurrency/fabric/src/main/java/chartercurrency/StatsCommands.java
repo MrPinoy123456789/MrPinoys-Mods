@@ -182,38 +182,28 @@ final class StatsCommands {
         return o != null && o.has(key) && o.get(key).isJsonPrimitive() ? o.get(key).getAsString() : "?";
     }
 
-    /** Reload everything except accounts.json and the coin denominations. */
+    /**
+     * Reloads every settings file live: settings.json, earn.json, renown_catalog.json, shop.json, orders.json,
+     * buyer.json and rounds.json. Each is checked first; a refused one keeps its old settings. One line per file.
+     */
     private int reload(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
-        try {
-            EconomySettings fresh = EconomySettings.load(configDir);
-            s.settings.timezone = fresh.timezone;
-            s.settings.mint = fresh.mint;
-            s.settings.coinModels = fresh.coinModels;
-            s.settings.analyticsEnabled = fresh.analyticsEnabled;
-            if (s.analytics != null) s.analytics.setEnabled(fresh.analyticsEnabled);
-            CoinStacks.models = fresh.coinModels;
-            s.settings.shop.confirmAt = fresh.shop.confirmAt;
-            s.settings.shop.commandRoots = fresh.shop.commandRoots;
-            s.settings.pledgeWeeklyCap = fresh.pledgeWeeklyCap;
-            s.mint.setRules(fresh.mint);
-
-            s.earn.setConfig(EarnConfigFile.loadEarn(configDir, s.earn.config()));
-            s.catalog = EarnConfigFile.loadCatalog(configDir, s.catalog);
-
-            catalog.clear();
-            for (ShopEntry entry : shopConfig.load(source.getServer().registryAccess()).all()) {
-                catalog.put(entry);
-            }
-        } catch (RuntimeException e) {
-            CharterCurrencyMod.LOG.error("Reload failed", e);
-            source.sendFailure(Messages.bad("Reload failed; see the server log. Nothing was half applied "
-                    + "that was not already in memory."));
-            return 0;
+        List<ConfigReload.Line> lines = new ConfigReload(s, configDir, shopConfig, catalog).all(source.getServer());
+        int refused = 0;
+        int changed = 0;
+        for (ConfigReload.Line line : lines) {
+            if (!line.ok()) refused++;
+            else if (line.changed()) changed++;
+            source.sendSuccess(() -> line.ok() ? Messages.body("  " + line.text()) : Messages.bad("  " + line.text()),
+                    false);
         }
-        source.sendSuccess(() -> Messages.good("Reloaded settings, earn.json, renown_catalog.json and the shop. "
-                + "currencies.json needs a restart."), true);
-        s.log.admin(source.getTextName() + " reloaded the configuration");
-        return 1;
+        int r = refused;
+        int c = changed;
+        source.sendSuccess(() -> (r > 0 ? Messages.bad("Reloaded " + (lines.size() - r) + " of " + lines.size()
+                + " files, " + c + " changed. Fix the refused one and reload again.")
+                : Messages.good("Reloaded " + lines.size() + " files, " + c + " changed."))
+                .append(Messages.body(" currencies.json needs a restart.")), true);
+        s.log.admin(source.getTextName() + " reloaded the configuration: " + c + " changed, " + r + " refused");
+        return r > 0 ? 0 : 1;
     }
 }

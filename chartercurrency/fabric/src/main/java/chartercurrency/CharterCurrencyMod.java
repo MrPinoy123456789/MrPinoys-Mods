@@ -119,14 +119,16 @@ public final class CharterCurrencyMod implements ModInitializer {
         KingdomRuntime kingdoms = new KingdomRuntime(manual);
         // Members of the kingdoms in leaderboards.hideKingdoms (by id or name) never rank on the wealth boards.
         // Asked live through the kingdom source, so joining or leaving the kingdom takes effect at once.
-        if (!settings.hideKingdoms.isEmpty()) {
-            java.util.Set<String> hide = new java.util.HashSet<>();
-            for (String k : settings.hideKingdoms) hide.add(k.toLowerCase(java.util.Locale.ROOT));
-            leaderboard.hideWhen(player -> kingdoms.source().kingdomOf(player)
-                    .map(id -> hide.contains(id.toLowerCase(java.util.Locale.ROOT))
-                            || hide.contains(String.valueOf(kingdoms.source().displayName(id)).toLowerCase(java.util.Locale.ROOT)))
-                    .orElse(false));
-        }
+        // Read from the live settings each time, so /chartercurrency reload changes it without a restart.
+        leaderboard.hideWhen(player -> {
+            java.util.List<String> hide = settings.hideKingdoms;
+            if (hide.isEmpty()) return false;
+            return kingdoms.source().kingdomOf(player).map(id -> {
+                String name = String.valueOf(kingdoms.source().displayName(id));
+                for (String k : hide) if (k.equalsIgnoreCase(id) || k.equalsIgnoreCase(name)) return true;
+                return false;
+            }).orElse(false);
+        });
 
         minesFile = new JsonStateFile<>(configDir, "mints.json", MintSites.File.class);
         MintSites sites = new MintSites(minesFile.load(), minesFile::markDirty);

@@ -87,7 +87,12 @@ final class OrdersCommands {
     }
 
     private int reload(CommandContext<CommandSourceStack> ctx) {
-        s.orders.reload();
+        try {
+            s.orders.reload(s.orders.readConfig());
+        } catch (RuntimeException e) {
+            ctx.getSource().sendFailure(Messages.bad("orders.json refused, old settings kept: " + e.getMessage()));
+            return 0;
+        }
         boolean on = s.orders.enabled();
         ctx.getSource().sendSuccess(() -> Messages.good("Reloaded orders.json. Kingdom Orders are " + (on ? "on" : "off")
                 + ", " + s.orders.orders.pool().size() + " orders in the pool."), true);

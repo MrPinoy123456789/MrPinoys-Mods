@@ -115,11 +115,23 @@ final class KingdomOrders {
     }
 
     void reload() {
-        OrdersConfigFile.Loaded l = OrdersConfigFile.load(configDir);
+        reload(OrdersConfigFile.load(configDir));
+    }
+
+    /** orders.json read strictly: throws when it cannot be read, so a reload keeps what is running. */
+    OrdersConfigFile.Loaded readConfig() {
+        return OrdersConfigFile.read(configDir);
+    }
+
+    /** Puts a read orders.json in place. True when anything in it differs from what was running. */
+    boolean reload(OrdersConfigFile.Loaded l) {
+        boolean changed = !l.settings().equals(orders.settings()) || !l.pool().equals(orders.pool())
+                || !l.timing().equals(timing);
         orders.configure(l.settings(), l.pool());
         timing = l.timing();
         orders.keepOldWeekPoints(timing.keepOldWeekPoints());
         outpostsReadAt = 0;
+        return changed;
     }
 
     boolean enabled() {
