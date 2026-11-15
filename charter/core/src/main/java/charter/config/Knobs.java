@@ -887,6 +887,11 @@ public final class Knobs {
     public boolean duelsEnabled = true;
     /** Minutes a duel may last; then it is a draw and the stakes go back. */
     public int duelMinutes = 5;
+    /**
+     * Seconds a duellist whose connection dropped mid fight has to rejoin (owner, 2026-11-15: "grace to rejoin"). The
+     * fight pauses meanwhile. Once per player per duel; 0 turns the grace off, so a drop is a loss at once.
+     */
+    public int duelRejoinSeconds = 30;
     /** The dimension the arena stands in. */
     public String duelDimension = "minecraft:overworld";
     /** The pit, as two corners {x1, y1, z1, x2, y2, z2}: duellists who leave it lose, anyone else in it during a duel is walked out. */
@@ -988,6 +993,7 @@ public final class Knobs {
         if (captureLeashBlocks < 2) out.add("captureLeashBlocks must be at least 2.");
         if (captureStaffSentenceMinutes < 1) out.add("captureStaffSentenceMinutes must be at least 1.");
         if (duelMinutes < 1) out.add("duelMinutes must be at least 1.");
+        if (duelRejoinSeconds < 0 || duelRejoinSeconds > 300) out.add("duelRejoinSeconds must be 0 to 300.");
         if (duelPit == null || duelPit.length != 6) out.add("duelPit must be six numbers: x1, y1, z1, x2, y2, z2.");
         for (int[] spot : new int[][] {duelRedGate, duelRedStart, duelBlueGate, duelBlueStart}) {
             if (spot == null || spot.length != 3) out.add("duelRedGate, duelRedStart, duelBlueGate and duelBlueStart must each be three numbers: x, y, z.");

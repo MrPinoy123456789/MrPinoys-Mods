@@ -138,8 +138,12 @@ public final class DuelDisconnectGameTest {
             red.igniteForSeconds(5);
             float hurt = red.getHealth();
             helper.assertTrue(hurt < red.getMaxHealth(), "The hit did not land");
+            // With the rejoin grace off a drop is a loss at once (the grace has its own test).
+            int graceWas = k.duelRejoinSeconds;
+            k.duelRejoinSeconds = 0;
             Duels.testGone(red);
             Duels.testLeft(red);
+            k.duelRejoinSeconds = graceWas;
             helper.assertTrue(!Duels.underway(), "A disconnect in the fight did not end it");
             helper.assertTrue(port.wallet(r) == full - 64L * 10 && port.wallet(b) == full + 64L * 10,
                     "A disconnect in the fight was not a loss: red " + port.wallet(r) + ", blue " + port.wallet(b));

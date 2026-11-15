@@ -108,6 +108,8 @@ public final class Duels {
         /** The last tick this side did anything in setup, and the tick it was taken. */
         long active;
         long taken;
+        /** Whether this side has had its one pause for a dropped connection this duel. */
+        boolean dropped;
         /** Ticks in a row out of the pit in the fight. */
         int out;
         /** The last tick the opponent landed a hit or an effect on this side, and this side threw a pearl or ate chorus. */
@@ -124,6 +126,7 @@ public final class Duels {
             ready = false;
             active = 0;
             taken = 0;
+            dropped = false;
             out = 0;
             hitAt = -1_000_000;
             pearlAt = -1_000_000;
@@ -139,6 +142,55 @@ public final class Duels {
     static long countUntil;
     static long fightUntil;
     static DuelEscrow escrow;
+    /**
+     * The pause after a connection drop (owner, 2026-11-15: "grace to rejoin"): the side that dropped, until when it may
+     * come back, the fight time left when it paused, and where the leaver stood. {@code resumeAt} is the end of the three
+     * second count once they are back. While paused nothing in the pit changes: both are held exactly as they were.
+     */
+    static Side paused;
+    static long pauseUntil;
+    static long resumeAt;
+    static long fightLeft;
+    static Vec3 leftAt;
+    static float leftYaw;
+    static float leftPitch;
+    /** Each side's state while held: put back on them every tick of the pause. */
+    static final java.util.Map<UUID, Held> HELD = new java.util.HashMap<>();
+
+    /** A player's state at the pause: where, health, effects with their time left, hunger, fire, air. */
+    record Held(Vec3 at, float yaw, float pitch, float health, java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>,
+            net.minecraft.world.effect.MobEffectInstance> effects, int food, float saturation, int fire, int air) {
+        static Held of(ServerPlayer p) {
+            java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>, net.minecraft.world.effect.MobEffectInstance> e = new java.util.HashMap<>();
+            p.getActiveEffectsMap().forEach((k, v) -> e.put(k, new net.minecraft.world.effect.MobEffectInstance(v)));
+            var food = p.getFoodData();
+            return new Held(p.position(), p.getYRot(), p.getXRot(), p.getHealth(), e, food.getFoodLevel(), food.getSaturationLevel(),
+                    p.getRemainingFireTicks(), p.getAirSupply());
+        }
+
+        /** Puts it all back: no move, no heal, no hunger, no effect ticking down, no fire burning out. */
+        void hold(ServerPlayer p) {
+            if (p.position().distanceToSqr(at) > 0.0001) {
+                p.teleportTo((ServerLevel) p.level(), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
+            }
+            p.setDeltaMovement(Vec3.ZERO);
+            p.resetFallDistance();
+            p.setHealth(health);
+            for (var k : List.copyOf(p.getActiveEffectsMap().keySet())) if (!effects.containsKey(k)) p.removeEffect(k);
+            effects.forEach((k, v) -> {
+                var now = p.getEffect(k);
+                if (now == null || now.getDuration() != v.getDuration() || now.getAmplifier() != v.getAmplifier()) {
+                    p.removeEffect(k);
+                    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(v));
+                }
+            });
+            var f = p.getFoodData();
+            f.setFoodLevel(food);
+            f.setSaturation(saturation);
+            p.setRemainingFireTicks(fire);
+            p.setAirSupply(air);
+        }
+    }
     /** Duellists who were offline when their duel ended, to be put out and restored when they come back. */
     static DuelRejoin rejoin;
     /** For tests: a player the duel treats as offline. */
@@ -245,7 +297,15 @@ public final class Duels {
         // Tags left by a crash mid duel come off at the next join.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> joined(handler.player));
         ServerTickEvents.END_SERVER_TICK.register(Duels::tick);
+        // In a pause a duellist uses, places, breaks and hits nothing.
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+                paused != null && sideOf(player.getUUID()) != null ? InteractionResult.FAIL : InteractionResult.PASS);
+        net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register((player, level, hand, pos, dir) ->
+                paused != null && sideOf(player.getUUID()) != null ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseBlockCallback.EVENT.register(PHASE, (player, level, hand, hit) ->
+                paused != null && sideOf(player.getUUID()) != null ? InteractionResult.FAIL : InteractionResult.PASS);
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (paused != null && sideOf(player.getUUID()) != null) return InteractionResult.FAIL;
             if (phase == Phase.FIGHT && player instanceof ServerPlayer sp && sideOf(sp.getUUID()) != null) {
                 var item = sp.getItemInHand(hand);
                 if (item.is(net.minecraft.world.item.Items.ENDER_PEARL) || item.is(net.minecraft.world.item.Items.CHORUS_FRUIT)) {
@@ -294,6 +354,9 @@ public final class Duels {
         RED.clear();
         BLUE.clear();
         phase = Phase.SETUP;
+        paused = null;
+        resumeAt = 0;
+        HELD.clear();
         version++;
     }
 
@@ -356,7 +419,7 @@ public final class Duels {
      * the spawn, friendly fire, portal zone, beef war and capture rules.
      */
     public static boolean duelHit(Entity victim, Entity cause) {
-        if (phase != Phase.FIGHT || !(victim instanceof ServerPlayer v)) return false;
+        if (phase != Phase.FIGHT || paused != null || !(victim instanceof ServerPlayer v)) return false;
         Player attacker = duellistBehind(cause);
         if (attacker == null || attacker == v) return false;
         Side a = sideOf(attacker.getUUID());
@@ -868,6 +931,12 @@ public final class Duels {
     /** Only the two hurt each other while they fight; they hurt nobody else, and nobody else hurts them. */
     static boolean allowDamage(Entity entity, DamageSource source) {
         if (phase == Phase.SETUP || !CharterServer.running()) return true;
+        // In a pause neither duellist is hurt, by anything (/kill and the void aside), and neither hurts anyone.
+        if (paused != null && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            if (entity instanceof ServerPlayer v && sideOf(v.getUUID()) != null) return false;
+            Player by = FriendlyFire.playerBehind(source.getEntity());
+            if (by != null && sideOf(by.getUUID()) != null) return false;
+        }
         Player attacker = FriendlyFire.playerBehind(source.getEntity());
         boolean victimIn = entity instanceof ServerPlayer v && sideOf(v.getUUID()) != null;
         boolean attackerIn = attacker != null && sideOf(attacker.getUUID()) != null;
@@ -894,7 +963,7 @@ public final class Duels {
      * and tap the gate twice with nothing in hand.
      */
     static void askToYield(ServerPlayer sp) {
-        if (!sp.getMainHandItem().isEmpty()) return;
+        if (paused != null || !sp.getMainHandItem().isEmpty()) return;
         Long asked = YIELD_ASKED.get(sp.getUUID());
         if (asked != null && ticks - asked <= YIELD_TICKS) {
             YIELD_ASKED.remove(sp.getUUID());
@@ -1055,6 +1124,13 @@ public final class Duels {
     static void joined(ServerPlayer player) {
         untagDuel(player);
         if (!CharterServer.running()) return;
+        // Back inside their grace: the duel goes on from where it paused.
+        if (paused != null && resumeAt == 0 && player.getUUID().equals(corner(paused).player)) {
+            ServerPlayer opp = online(corner(other(paused)).player);
+            if (opp != null) tagDuel(player, opp);
+            back(player);
+            return;
+        }
         DuelRejoin.Entry e = rejoin == null ? null : rejoin.take(player.getUUID());
         MinecraftServer server = player.level().getServer();
         ServerLevel level = server == null ? null : arenaLevel(server);
@@ -1095,9 +1171,109 @@ public final class Duels {
             ServerPlayer opp = online(corner(other(mine)).player);
             end(CharterServer.server(), null, "draw_unfit");
             if (opp != null) bar(opp, Text.get("duel.cant_fight_off", "player", player.getPlainTextName()), ChatFormatting.GRAY);
-        } else {
+        } else if (paused != null) {
+            // Anyone dropping while the fight is paused: the one already gone keeps their grace; the one waiting, or the
+            // returning one dropping again in the resume count, loses.
+            if (paused == mine && resumeAt == 0) return;
+            end(CharterServer.server(), other(mine), "logout");
+        } else if (corner(mine).dropped || knobs().duelRejoinSeconds <= 0) {
+            // One pause per player per duel: a second drop is a loss at once.
             lose(player);
+        } else {
+            pause(player, mine);
         }
+    }
+
+    /**
+     * A duellist's connection dropped mid fight (owner, 2026-11-15: "grace to rejoin"): the fight pauses. The one still
+     * here is held exactly as they are, cannot be hurt and cannot act; the clock stops; the duel's arrows, potions and
+     * clouds in the air go, so nothing lands during the pause. The one gone is kept as they left by the game itself (an
+     * offline player does not tick). They have {@code duelRejoinSeconds} to come back.
+     */
+    static void pause(ServerPlayer leaver, Side side) {
+        MinecraftServer server = CharterServer.server();
+        corner(side).dropped = true;
+        paused = side;
+        pauseUntil = ticks + knobs().duelRejoinSeconds * 20L;
+        resumeAt = 0;
+        fightLeft = Math.max(20, fightUntil - ticks);
+        leftAt = leaver.position();
+        leftYaw = leaver.getYRot();
+        leftPitch = leaver.getXRot();
+        HELD.clear();
+        ServerPlayer stays = online(corner(other(side)).player);
+        if (stays != null) HELD.put(stays.getUUID(), Held.of(stays));
+        ServerLevel level = server == null ? null : arenaLevel(server);
+        if (level != null) sweep(level, RED.player, BLUE.player);
+        if (stays != null) {
+            title(stays, Text.get("duel.paused"), Text.get("duel.dropped", "player", leaver.getPlainTextName(), "seconds", knobs().duelRejoinSeconds),
+                    ChatFormatting.GOLD);
+        }
+    }
+
+    /** The one who dropped is back inside their grace: put back where they stood, then a three second count. */
+    static void back(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        ServerLevel level = server == null ? null : arenaLevel(server);
+        if (level != null && leftAt != null) {
+            if (player.isPassenger()) player.stopRiding();
+            player.teleportTo(level, leftAt.x, leftAt.y, leftAt.z, Set.of(), leftYaw, leftPitch, true);
+            player.setDeltaMovement(Vec3.ZERO);
+        }
+        HELD.put(player.getUUID(), Held.of(player));
+        resumeAt = ticks + COUNT_SECONDS * 20L;
+        ServerPlayer opp = online(corner(other(paused)).player);
+        title(player, Text.get("duel.back"), Text.get("duel.resuming", "seconds", COUNT_SECONDS), ChatFormatting.GOLD);
+        if (opp != null) title(opp, Text.get("duel.is_back", "player", player.getPlainTextName()), Text.get("duel.resuming", "seconds", COUNT_SECONDS),
+                ChatFormatting.GOLD);
+    }
+
+    /** Each tick of a pause: hold both, tell the waiting one, and resume or end it. */
+    static void pausedTick(MinecraftServer server) {
+        for (Corner c : List.of(RED, BLUE)) {
+            ServerPlayer p = online(c.player);
+            Held h = p == null ? null : HELD.get(p.getUUID());
+            if (h != null) h.hold(p);
+        }
+        ServerLevel level = arenaLevel(server);
+        if (level != null) {
+            sweep(level, RED.player, BLUE.player);
+            if (ticks % WALK_EVERY_TICKS == 0) walkOut(server);
+        }
+        if (resumeAt > 0) {
+            if (ticks >= resumeAt) {
+                fightUntil = ticks + fightLeft;
+                paused = null;
+                resumeAt = 0;
+                HELD.clear();
+                RED.out = BLUE.out = 0;
+                for (Corner c : List.of(RED, BLUE)) {
+                    ServerPlayer p = online(c.player);
+                    if (p != null) title(p, Text.get("duel.fight"), "", ChatFormatting.RED);
+                }
+            } else if ((resumeAt - ticks) % 20 == 0) {
+                for (Corner c : List.of(RED, BLUE)) {
+                    ServerPlayer p = online(c.player);
+                    if (p != null) title(p, String.valueOf((resumeAt - ticks) / 20), "", ChatFormatting.GOLD);
+                }
+            }
+            return;
+        }
+        if (ticks >= pauseUntil) {
+            // Not back in time: they lose, as a drop always did (recorded as "lost (disconnected)").
+            end(server, other(paused), "logout");
+            return;
+        }
+        if (ticks % 20 == 0) {
+            ServerPlayer stays = online(corner(other(paused)).player);
+            if (stays != null) bar(stays, Text.get("duel.waiting_for", "player", name(corner(paused).player),
+                    "seconds", (pauseUntil - ticks + 19) / 20), ChatFormatting.GOLD);
+        }
+    }
+
+    /** Whether the fight is paused for a dropped connection (or counting back in after one). */
+    public static boolean paused() {
+        return paused != null;
     }
 
     // ---- the tick ----
@@ -1127,6 +1303,10 @@ public final class Duels {
                 }
             }
             if (ticks % WALK_EVERY_TICKS == 0) walkOut(server);
+            return;
+        }
+        if (paused != null) {
+            pausedTick(server);
             return;
         }
         if (ticks >= fightUntil) {
@@ -1361,6 +1541,11 @@ public final class Duels {
     public static Vec3 testPutBack(ServerPlayer player, ServerLevel level) {
         Side side = sideOf(player.getUUID());
         return side == null ? null : putBackSpot(player, level, side);
+    }
+
+    /** Ends the pause's grace now: the leaver loses at the next tick, for tests. */
+    public static void testGraceRunsOut() {
+        if (paused != null && resumeAt == 0) pauseUntil = ticks;
     }
 
     /** The action guard as the engine asks it, for tests. */
