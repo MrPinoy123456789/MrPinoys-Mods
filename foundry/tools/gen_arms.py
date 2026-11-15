@@ -161,6 +161,7 @@ def guardbreaker():
                         True, charge=15)),
         ],
         recipe=(["minecraft:netherite_axe"], "a netherite axe"),
+        keep_enchantments=True,  # owner, 2026-11-14: "carry enchants"
     )
 
 
@@ -560,6 +561,8 @@ def craft_line(w):
     where = "Fits the 2 by 2 grid." if len(items) <= 4 else "At a crafting table."
     if w.get("unlock"):
         return "Craft more: " + text + ". " + where
+    if w.get("keep_enchantments"):
+        where = "Its enchants stay. " + where
     return "Craft: " + text + ". " + where
 
 
@@ -604,6 +607,8 @@ def main():
             recipe["unlock_permission"] = unlock
         recipe["ingredients"] = w["recipe"][0]
         recipe["result"] = item_id
+        if w.get("keep_enchantments"):
+            recipe["keep_enchantments"] = True
         write(os.path.join(CONTENT, "recipes", key + ".json"), recipe)
     print(f"wrote {len(ARMS)} arms, {len(ARMS)} recipes and {len(LOOKS)} look models")
 

@@ -213,7 +213,45 @@ public final class ArmsGameTest {
         helper.succeed();
     }
 
-    /** The Ram charges 4 blocks:    /** The Ram charges 4 blocks: a raised shield in its path takes the blow and is useless for 6s; a mob takes 6. */
+    /**
+     * A Guardbreaker crafted from an enchanted netherite axe keeps its enchantments and anvil work (owner, 2026-11-14:
+     * "carry enchants"), in the grid a Bedrock player's craft goes through too. Unbreaking and Mending, which it refuses,
+     * and the axe's custom name are left off.
+     */
+    @GameTest(maxTicks = 20)
+    public void aGuardbreakerKeepsTheAxesEnchants(GameTestHelper helper) {
+        var enchants = helper.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var sharpness = enchants.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        var efficiency = enchants.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY);
+        var unbreaking = enchants.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING);
+        var mending = enchants.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING);
+        var axe = new ItemStack(Items.NETHERITE_AXE);
+        axe.enchant(sharpness, 5);
+        axe.enchant(efficiency, 4);
+        axe.enchant(unbreaking, 3);
+        axe.enchant(mending, 1);
+        axe.set(net.minecraft.core.component.DataComponents.REPAIR_COST, 7);
+        axe.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Old Chopper"));
+        axe.setDamageValue(500);
+        var player = player(helper, 1.5, 2, 1.5, null);
+        var grid = player.inventoryMenu;
+        grid.getSlot(1).set(axe);
+        var made = grid.getSlot(0).getItem();
+        helper.assertTrue(made.is(item("kingdoms:guardbreaker")), "an axe in the grid makes a Guardbreaker: " + made);
+        helper.assertValueEqual(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(sharpness, made), 5, "Sharpness V");
+        helper.assertValueEqual(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(efficiency, made), 4, "Efficiency IV");
+        helper.assertValueEqual(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(unbreaking, made), 0, "no Unbreaking");
+        helper.assertValueEqual(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(mending, made), 0, "no Mending");
+        helper.assertValueEqual(made.getOrDefault(net.minecraft.core.component.DataComponents.REPAIR_COST, 0), 7, "the anvil work");
+        helper.assertFalse(made.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "the axe's name is not kept");
+        helper.assertFalse(made.isDamageableItem(), "and it never wears");
+        // a plain axe makes a plain Guardbreaker
+        grid.getSlot(1).set(new ItemStack(Items.NETHERITE_AXE));
+        helper.assertTrue(!grid.getSlot(0).getItem().isEnchanted(), "a plain axe gives no enchants");
+        helper.succeed();
+    }
+
+    /** The Ram charges 4 blocks: a raised shield in its path takes the blow and is useless for 6s; a mob takes 6. */
     @GameTest(maxTicks = 100)
     public void aRamBreaksARaisedShieldAndCutsWhatItPasses(GameTestHelper helper) {
         var ram = player(helper, 1.5, 2, 0.5, "kingdoms:guardbreaker");

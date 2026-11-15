@@ -36,6 +36,10 @@
       "type": "string",
       "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
       "description": "Optional permission node (for example race:azrak). Players holding it get the recipe in their recipe book; nobody else is shown it. No ingredient pickup unlock is generated."
+    },
+    "keep_enchantments": {
+      "type": "boolean",
+      "description": "Optional. When true, the result keeps the enchantments on the ingredients that it can take, and their prior anvil work. Others, and a custom name, are not kept."
     }
   },
   "allOf": [

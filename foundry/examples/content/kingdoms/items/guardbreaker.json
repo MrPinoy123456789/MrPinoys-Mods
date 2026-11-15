@@ -8,7 +8,7 @@
     "Sneak, hold right click 0.75s and let go: Ram, a 4 block charge.",
     "  Everything you hit takes 6 damage and slows for 2s.",
     "  A shield it hits is useless for 6s. 12s recharge.",
-    "Craft: a netherite axe. Fits the 2 by 2 grid."
+    "Craft: a netherite axe. Its enchants stay. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:netherite_axe",
   "model": "kingdoms:item/held/guardbreaker",

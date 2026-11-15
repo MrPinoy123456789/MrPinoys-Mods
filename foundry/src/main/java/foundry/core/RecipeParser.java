@@ -50,6 +50,8 @@ public final class RecipeParser {
             problems.add(Problem.error(source, "unlock_permission", "unlock_permission must be a permission node like race:azrak.",
                     "Use namespace:path, for example \"race:azrak\"."));
         }
+        boolean keepEnchantments = o.has("keep_enchantments") && o.get("keep_enchantments").isJsonPrimitive()
+                && o.get("keep_enchantments").getAsBoolean();
         Ident result = identField(o, "result", source, problems);
         int count = intField(o, "count", 1, source, problems);
         if (count < 1 || count > 99) {
@@ -67,7 +69,7 @@ public final class RecipeParser {
 
         if (problems.stream().anyMatch(Problem::blocking)) return new Result(null, problems);
         return new Result(new RecipeDef(version, id, type, List.copyOf(pattern), Map.copyOf(key),
-                List.copyOf(ingredients), result, count, group, unlockPermission), problems);
+                List.copyOf(ingredients), result, count, group, unlockPermission, keepEnchantments), problems);
     }
 
     private static void shaped(JsonObject o, List<String> pattern, Map<String, String> key,
