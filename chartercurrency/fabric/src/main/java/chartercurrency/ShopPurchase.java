@@ -95,7 +95,9 @@ final class ShopPurchase {
                     return true;
                 },
                 command -> runCommand(player.level().getServer(), command),
-                current == null ? null : current.shopLimits, today, node -> holds(player, node));
+                current == null ? null : current.shopLimits, today, node -> holds(player, node),
+                // The charge reaches disk before the goods or the command (owner, 2026-11-15).
+                flush && current != null ? () -> current.saved("shop " + entry.key(), player.getUUID()) : null);
 
         if (result.ok()) {
             if (flush && current != null) current.flushMoney.run();
@@ -103,6 +105,9 @@ final class ShopPurchase {
             log.tx(name + " purchased " + entry.quantity()
                     + " " + entry.key() + " for " + entry.describePrice() + ran, purchaseEvent(player, entry));
             grantOnboarding(player);
+        } else if (result.status() == Shop.PurchaseStatus.NOT_SAVED) {
+            log.tx(name + " was refunded " + entry.describePrice() + " for " + entry.key()
+                    + ": the charge could not be saved", refundEvent(player, entry));
         } else if (result.status() == Shop.PurchaseStatus.COMMAND_FAILED) {
             if (flush && current != null) current.flushMoney.run();
             log.tx(name + " was refunded " + entry.describePrice() + " for " + entry.key()
@@ -239,6 +244,7 @@ final class ShopPurchase {
                 }
             }
             case UNAVAILABLE -> player.sendSystemMessage(Messages.bad("That item is not for sale."));
+            case NOT_SAVED -> player.sendSystemMessage(Messages.bad(Services.NOT_SAVED));
         }
     }
 }

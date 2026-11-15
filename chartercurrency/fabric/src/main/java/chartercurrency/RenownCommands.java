@@ -486,6 +486,11 @@ final class RenownCommands {
             case OK -> null;
         };
         if (refusal != null) return new Outcome(false, refusal, purchase);
+        // The spend reaches disk before the commands run (owner, 2026-11-15); if not, the Renown goes back.
+        if (!s.saved("Renown " + entry.key() + " for " + org, buyerId)) {
+            s.treasury.refund(org, entry, purchase, buyer, today);
+            return new Outcome(false, Services.NOT_SAVED, purchase);
+        }
 
         String refused = runCommands(server, entry, org, buyer);
         if (refused != null) {

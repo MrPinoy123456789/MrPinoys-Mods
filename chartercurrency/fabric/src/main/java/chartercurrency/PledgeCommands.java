@@ -117,6 +117,13 @@ final class PledgeCommands {
             source.sendFailure(Messages.bad(refusal(result)));
             return 0;
         }
+        // Valor and Renown sit in two files: a crash with only the Renown written would keep both (2026-11-15).
+        if (!s.saved("pledge", player.getUUID())) {
+            s.treasury.unpledgeRenown(kingdom, amount, chartercurrency.core.ShopLimits.week(today), name);
+            s.economy.refund(player.getUUID(), java.util.Map.of(s.valor(), amount));
+            source.sendFailure(Messages.bad(Services.NOT_SAVED));
+            return 0;
+        }
         record(player.getUUID(), name, kingdom, amount, "command");
         source.sendSuccess(() -> Messages.good("You pledged " + Wallet.format(amount) + " Valor. "
                 + s.kingdoms.source().displayName(kingdom) + " gained " + Wallet.format(amount) + " Renown."), false);

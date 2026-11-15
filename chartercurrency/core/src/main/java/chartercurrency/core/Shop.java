@@ -54,7 +54,9 @@ public final class Shop {
         /** The player already holds what this listing grants. */
         ALREADY_OWNED,
         /** The player does not hold the node this listing requires. */
-        NOT_FOR_YOU
+        NOT_FOR_YOU,
+        /** Charged, the charge could not be saved, money returned before anything was handed over. */
+        NOT_SAVED
     }
 
     /**
@@ -101,6 +103,17 @@ public final class Shop {
                                      ShopEntry entry, long freeCapacity, Delivery delivery,
                                      CommandRunner runner, ShopLimits limits, long today,
                                      Predicate<String> holds) {
+        return buy(economy, player, playerName, entry, freeCapacity, delivery, runner, limits, today, holds, null);
+    }
+
+    /**
+     * As above. {@code saved}, when given, writes the charge to disk after the money is taken and before the command
+     * or the goods: false refunds and answers {@link PurchaseStatus#NOT_SAVED}, so a crash can never keep both.
+     */
+    public static PurchaseResult buy(EconomyService economy, UUID player, String playerName,
+                                     ShopEntry entry, long freeCapacity, Delivery delivery,
+                                     CommandRunner runner, ShopLimits limits, long today,
+                                     Predicate<String> holds, java.util.function.BooleanSupplier saved) {
         if (entry == null || !entry.enabled() || !entry.isValid()) {
             return new PurchaseResult(PurchaseStatus.UNAVAILABLE, entry, null);
         }
@@ -135,6 +148,11 @@ public final class Shop {
                     ? PurchaseStatus.INSUFFICIENT_FUNDS
                     : PurchaseStatus.UNAVAILABLE;
             return new PurchaseResult(status, entry, charge);
+        }
+
+        if (saved != null && !saved.getAsBoolean()) {
+            economy.refund(player, entry.price());
+            return new PurchaseResult(PurchaseStatus.NOT_SAVED, entry, charge);
         }
 
         if (command != null) {

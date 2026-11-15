@@ -343,7 +343,15 @@ public final class EconomyCommands {
             source.sendFailure(Messages.bad("Could not bank that. Nothing was changed."));
             return 0;
         }
-        if (services != null) services.flushMoney.run();
+        if (services != null && !services.saved("deposit", player.getUUID())) {
+            // The credit could not be saved: undo it and hand the coins back, as a refused bank does.
+            economy.withdraw(player.getUUID(), coin, credited);
+            takeBack(player, denominations, plan.changeCoins());
+            giveBack(player, denominations, removed);
+            services.saveInventory(player);
+            source.sendFailure(Messages.bad(Services.NOT_SAVED));
+            return 0;
+        }
 
         source.sendSuccess(() -> Messages.good("Deposited ")
                 .append(Messages.priced(coin, credited))
@@ -460,6 +468,12 @@ public final class EconomyCommands {
             source.sendFailure(Messages.bad(explain(result)));
             return 0;
         }
+        // The debit reaches disk before the coins reach the inventory (EC-6); if it cannot, the coin goes back.
+        if (services != null && !services.saved("withdraw", player.getUUID())) {
+            economy.deposit(player.getUUID(), coin, marks);
+            source.sendFailure(Messages.bad(Services.NOT_SAVED));
+            return 0;
+        }
 
         for (int i = 0; i < needed.length; i++) {
             if (needed[i] <= 0) continue;
@@ -474,8 +488,6 @@ public final class EconomyCommands {
             }
         }
 
-        // The coins are in the inventory now: write the debit before a crash can keep both (EC-6).
-        if (services != null) services.flushMoney.run();
         long taken = marks;
         source.sendSuccess(() -> Messages.good("Withdrew ")
                 .append(Messages.priced(coin, taken))

@@ -248,9 +248,15 @@ final class ShopMenu {
         Shop.PurchaseResult last = null;
         int cap = entry.hasCommand() ? 1 : BULK_CAP;
         for (int i = 0; i < cap; i++) {
-            last = ShopPurchase.attempt(economy, log, player, entry, false, false);
+            // The first lot is written before its goods, which proves the disk is taking writes; the rest of the
+            // loop runs in the same tick and is written once at the end (review N5).
+            last = ShopPurchase.attempt(economy, log, player, entry, false, i == 0);
             if (!last.ok()) break;
             bought++;
+        }
+        if (bought == 0 && last != null && last.status() == Shop.PurchaseStatus.NOT_SAVED) {
+            player.sendSystemMessage(Messages.bad(Services.NOT_SAVED));
+            return;
         }
         // One write for the whole loop rather than one per lot (review N5).
         Services current = Services.current;

@@ -382,6 +382,20 @@ public final class Treasury {
         return true;
     }
 
+    /** Undo a pledge that could not be saved: the Renown and the week's count come back off. */
+    public boolean unpledgeRenown(String orgId, long amount, long week, String actor) {
+        if (amount <= 0 || orgId == null || orgId.isBlank()) return false;
+        synchronized (lock) {
+            Org org = state.orgs.get(key(orgId));
+            if (org == null || org.renown < amount) return false;
+            org.renown -= amount;
+            if (org.pledgeWeek == week) org.pledgedThisWeek = Math.max(0, org.pledgedThisWeek - amount);
+            append(org, "renown", "pledge_undone", -amount, org.renown, actor, "not saved");
+        }
+        onChange.run();
+        return true;
+    }
+
     /**
      * Spend Renown on a catalogue entry: balance, once-only and prerequisite checks and
      * the deduction happen under one lock, so concurrent buys can never overspend.

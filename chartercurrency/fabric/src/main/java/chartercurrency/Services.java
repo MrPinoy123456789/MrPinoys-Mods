@@ -71,6 +71,34 @@ final class Services {
      * disk before the inventory did, and a hard crash would hand back the coins and keep the balance. Saving the
      * player first means a crash can only lose the deposit.
      */
+    /** What a player hears when a coin move was undone because it could not be saved. */
+    static final String NOT_SAVED = "Couldn't save that, so nothing was taken. Try again soon.";
+
+    /**
+     * Writes the money now, before goods change hands (owner, 2026-11-15: "fix currency saves"). False when the
+     * files could not be written: the caller undoes its move and tells the player {@link #NOT_SAVED}. A failed
+     * write leaves nothing new on disk, so the undo in memory matches the file. Logs loudly on false.
+     */
+    boolean saved(String what, java.util.UUID player) {
+        boolean ok;
+        try {
+            ok = flushMoneyOk.getAsBoolean();
+        } catch (RuntimeException e) {
+            CharterCurrencyMod.LOG.error("Money flush threw", e);
+            ok = false;
+        }
+        if (!ok) CharterCurrencyMod.LOG.error("MONEY NOT SAVED, undone: {} for {}", what, player);
+        return ok;
+    }
+
+    /** One red line to a player if they are online. */
+    void tell(java.util.UUID player, String line) {
+        net.minecraft.server.MinecraftServer server = SaveAlarm.server;
+        if (server == null || player == null) return;
+        net.minecraft.server.level.ServerPlayer online = server.getPlayerList().getPlayer(player);
+        if (online != null) online.sendSystemMessage(Messages.bad(line));
+    }
+
     void saveInventory(net.minecraft.server.level.ServerPlayer player) {
         try {
             savePlayer.accept(player);

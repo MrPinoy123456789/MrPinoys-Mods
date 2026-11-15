@@ -80,12 +80,17 @@ public final class EconomyApi {
         }
         TxResult result = service.withdraw(player, s.coin(), marks);
         if (!result.ok()) return result;
+        // On disk before the caller hands anything over (owner, 2026-11-15); if not, the coin goes back.
+        if (!s.saved("external charge " + reason, player)) {
+            service.refund(player, java.util.Map.of(s.coin(), marks));
+            s.tell(player, Services.NOT_SAVED);
+            return new TxResult(TxStatus.INVALID_AMOUNT, null, marks, 0, 0);
+        }
         String name = playerName == null || playerName.isBlank() ? s.names.nameOf(player) : playerName;
         s.log.tx(ExternalCharge.line(name, marks, reason),
                 Analytics.Event.of(Analytics.EXTERNAL_CHARGE).player(player, name)
                         .currency(Analytics.COIN).amount(marks).balanceAfter(result.actorBalance())
                         .put("reason", reason));
-        s.flushMoney.run();
         return result;
     }
 

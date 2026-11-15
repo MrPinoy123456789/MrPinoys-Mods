@@ -275,6 +275,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         // Flush before the process leaves. The debounce window means an unclean kill
         // can cost a few seconds of transactions; a clean stop costs nothing.
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            SaveAlarm.server = null;
             LOG.info("Flushing economy before shutdown");
             economy.shutdown();
             store.close();
@@ -296,6 +297,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            SaveAlarm.server = server;
             for (ShopEntry entry : shopConfig.load(server.registryAccess()).all()) {
                 catalog.put(entry);
             }

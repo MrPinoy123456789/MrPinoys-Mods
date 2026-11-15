@@ -67,7 +67,13 @@ final class CoinBankClick {
             player.sendSystemMessage(Messages.bad("Could not bank that. Nothing was changed."));
             return;
         }
-        s.flushMoney.run();
+        if (!s.saved("deposit by right-click", player.getUUID())) {
+            s.economy.withdraw(player.getUUID(), coin, marks);
+            player.setItemInHand(InteractionHand.MAIN_HAND, taken);
+            s.saveInventory(player);
+            player.sendSystemMessage(Messages.bad(Services.NOT_SAVED));
+            return;
+        }
 
         Chime.purchased(player);
         player.sendSystemMessage(Messages.good("Banked ")

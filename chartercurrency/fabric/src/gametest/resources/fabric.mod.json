@@ -29,7 +29,8 @@
       "chartercurrency.EnderTabsGameTest",
       "chartercurrency.ServerRoundsGameTest",
       "chartercurrency.ConfigReloadGameTest",
-      "chartercurrency.FlushOkGameTest"
+      "chartercurrency.FlushOkGameTest",
+      "chartercurrency.SaveFailGameTest"
     ]
   },
   "depends": {

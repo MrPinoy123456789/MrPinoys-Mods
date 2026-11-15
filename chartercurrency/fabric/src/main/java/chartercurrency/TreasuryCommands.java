@@ -215,7 +215,14 @@ final class TreasuryCommands {
             source.sendFailure(Messages.bad("Could not deposit that. Nothing was changed."));
             return 0;
         }
-        s.flushMoney.run();
+        if (!s.saved("treasury deposit", player.getUUID())) {
+            s.treasury.charge(org.get(), credited, "undo", player.getName().getString(), "deposit not saved");
+            if (plan.change() > 0) CoinOps.takeBack(player, coin, plan.changeCoins());
+            CoinOps.give(player, coin, plan.take());
+            s.saveInventory(player);
+            source.sendFailure(Messages.bad(Services.NOT_SAVED));
+            return 0;
+        }
 
         source.sendSuccess(() -> Messages.good("Deposited ").append(Messages.priced(coin, credited))
                 .append(Messages.good(" into the " + KingdomNames.name(kingdomSource(), org.get()) + " treasury.")), false);
@@ -308,12 +315,16 @@ final class TreasuryCommands {
                     + coin.describe(s.treasury.balance(org.get())) + "."));
             return 0;
         }
+        if (!s.saved("treasury withdraw", player.getUUID())) {
+            s.treasury.credit(org.get(), marks, "undo", player.getName().getString(), "withdraw not saved");
+            source.sendFailure(Messages.bad(Services.NOT_SAVED));
+            return 0;
+        }
         long dropped = CoinOps.give(player, coin, needed);
         if (dropped > 0) {
             CharterCurrencyMod.LOG.warn("Treasury withdrawal for {} overflowed capacity by {}",
                     player.getName().getString(), dropped);
         }
-        s.flushMoney.run();
         long taken = marks;
         source.sendSuccess(() -> Messages.good("Took ").append(Messages.priced(coin, taken))
                 .append(Messages.good(" from the " + KingdomNames.name(kingdomSource(), org.get()) + " treasury.")), false);

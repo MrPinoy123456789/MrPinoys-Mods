@@ -1692,6 +1692,19 @@ public final class EconomyTest {
                 failed.status() == Shop.PurchaseStatus.DELIVERY_FAILED);
         check("failed delivery refunds the money in full", e.getBalance(ALEX, GEM) == 5);
 
+        // A charge that cannot be saved (2026-11-15): refunded before the goods, the save asked once.
+        int[] asked = {0};
+        Shop.PurchaseResult unsaved = Shop.buy(e, ALEX, "Alex", debris, 64, ok, null, null, 0, null,
+                () -> { asked[0]++; return false; });
+        check("an unsaved charge is reported", unsaved.status() == Shop.PurchaseStatus.NOT_SAVED);
+        check("an unsaved charge is refunded", e.getBalance(ALEX, GEM) == 5);
+        check("an unsaved charge delivers nothing", delivered.size() == 1);
+        check("the save is asked once, after the charge", asked[0] == 1);
+        Shop.PurchaseResult skipped = Shop.buy(e, ALEX, "Alex", debris, 0, ok, null, null, 0, null,
+                () -> { asked[0]++; return false; });
+        check("no save is asked when nothing was charged",
+                skipped.status() == Shop.PurchaseStatus.INSUFFICIENT_SPACE && asked[0] == 1);
+
         // A delivery that throws must not leave a player charged either.
         boolean threw = false;
         try {

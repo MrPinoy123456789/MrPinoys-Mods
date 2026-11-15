@@ -130,10 +130,12 @@ final class JsonStateFile<T> {
                 out.flush();
             }
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            SaveAlarm.report(file.getFileName().toString(), true);
             return true;
         } catch (Exception e) {
             dirty.set(true);
             CharterCurrencyMod.LOG.error("Failed to write {}", file.getFileName(), e);
+            SaveAlarm.report(file.getFileName().toString(), false);
             return false;
         }
     }

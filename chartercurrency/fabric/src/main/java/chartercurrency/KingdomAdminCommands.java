@@ -551,8 +551,12 @@ final class KingdomAdminCommands {
             return 0;
         }
         if (!s.treasury.charge(org.get(), marks, "give", op(ctx), "to " + who)) return 0;
+        if (!s.saved("treasury give", target.get())) {
+            s.treasury.credit(org.get(), marks, "undo", op(ctx), "give not saved");
+            source.sendFailure(Messages.bad(Services.NOT_SAVED));
+            return 0;
+        }
         CoinOps.give(online, coin, needed);
-        s.flushMoney.run();
         online.sendSystemMessage(Messages.good("Received ").append(Messages.priced(coin, marks))
                 .append(Messages.good(" from the " + name(org.get()) + " treasury.")));
         source.sendSuccess(() -> Messages.good("Handed " + coin.describe(marks) + " from " + name(org.get())

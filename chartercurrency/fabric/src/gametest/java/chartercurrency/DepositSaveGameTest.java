@@ -73,16 +73,23 @@ public final class DepositSaveGameTest {
         List<Event> events = new ArrayList<>();
         Consumer<ServerPlayer> realSave = s.savePlayer;
         Runnable realFlush = s.flushMoney;
+        java.util.function.BooleanSupplier realFlushOk = s.flushMoneyOk;
         s.savePlayer = p -> events.add(snapshot(s, p, "save"));
         s.flushMoney = () -> {
             events.add(new Event("flush", 0, 0, 0, 0, 0));
             realFlush.run();
+        };
+        // The checked save (2026-11-15) is a flush too.
+        s.flushMoneyOk = () -> {
+            events.add(new Event("flush", 0, 0, 0, 0, 0));
+            return realFlushOk.getAsBoolean();
         };
         try {
             body.run();
         } finally {
             s.savePlayer = realSave;
             s.flushMoney = realFlush;
+            s.flushMoneyOk = realFlushOk;
         }
         return events;
     }

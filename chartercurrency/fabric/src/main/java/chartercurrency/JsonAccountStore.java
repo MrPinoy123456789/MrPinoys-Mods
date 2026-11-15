@@ -201,6 +201,7 @@ public final class JsonAccountStore implements AccountStore {
             }
             Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE);
+            SaveAlarm.report("accounts.json", true);
             return true;
         } catch (IOException | RuntimeException e) {
             // Put the flag back so the next tick retries rather than dropping the write. Gson wraps a failed write
@@ -208,6 +209,7 @@ public final class JsonAccountStore implements AccountStore {
             // and the timer thread died.
             dirty.set(true);
             CharterCurrencyMod.LOG.error("Failed to write accounts.json", e);
+            SaveAlarm.report("accounts.json", false);
             return false;
         }
     }
