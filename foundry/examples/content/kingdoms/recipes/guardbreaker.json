@@ -3,10 +3,7 @@
   "id": "kingdoms:guardbreaker",
   "type": "shapeless",
   "ingredients": [
-    "minecraft:iron_axe",
-    "minecraft:iron_block",
-    "minecraft:obsidian",
-    "minecraft:obsidian"
+    "minecraft:netherite_axe"
   ],
   "result": "kingdoms:guardbreaker"
 }

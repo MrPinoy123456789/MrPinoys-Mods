@@ -62,6 +62,10 @@ MACE_TAGS = ["minecraft:enchantable/mace", "minecraft:enchantable/weapon", "mine
 # durability either, so it shows no bar that suggests wear (owner, 2026-11-11: "Leave them, hide the bar")
 # The ExcellentEnchants weapon set fits a mace too: none of it is about wear, and every one fires on the blow and the Slam.
 UNWORN_MACE_TAGS = [t for t in MACE_TAGS if t != "minecraft:enchantable/durability"] + [EXCELLENT_WEAPON]
+# An axe's (26.3): minecraft:axes brings Sharpness, Smite, Bane, Efficiency, Fortune and Silk Touch; melee_weapon keeps
+# Knockback, Fire Aspect and Looting it already took. It never wears, so Unbreaking and Mending, which axes also take,
+# are refused (GunPowers.refusesWear).
+AXE_TAGS = ["minecraft:axes", "minecraft:enchantable/melee_weapon", EXCELLENT_WEAPON]
 
 
 def only_hurt(a):
@@ -140,9 +144,11 @@ def gutting_knife():
 def guardbreaker():
     steel = "#B9B9B9"
     return dict(
-        key="guardbreaker", name="Guardbreaker", base="minecraft:iron_sword", rarity="uncommon",
-        damage=9, speed=0.9, enchantable=(14, MELEE_TAGS),
-        lore=["Hit: 1.5 extra damage that ignores armour.",
+        # a netherite axe with the powers (owner, 2026-11-14): its damage, speed, chopping, stripping and shield break
+        key="guardbreaker", name="Guardbreaker", base="minecraft:netherite_axe", rarity="uncommon",
+        damage=10, speed=1.0, enchantable=(15, AXE_TAGS),
+        lore=["A netherite axe, and more.",
+              "Hit: 1.5 extra damage that ignores armour.",
               "Sneak, hold right click 0.75s and let go: Ram, a 4 block charge.",
               "  Everything you hit takes 6 damage and slows for 2s.",
               "  A shield it hits is useless for 6s. 12s recharge."],
@@ -154,8 +160,7 @@ def guardbreaker():
                                       "duration": 40, "amplifier": 0, "disable_shield": 120, "colour": steel}],
                         True, charge=15)),
         ],
-        recipe=(["minecraft:iron_axe", "minecraft:iron_block", "minecraft:obsidian", "minecraft:obsidian"],
-                "an iron axe, an iron block and 2 obsidian"),
+        recipe=(["minecraft:netherite_axe"], "a netherite axe"),
     )
 
 

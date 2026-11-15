@@ -163,7 +163,57 @@ public final class ArmsGameTest {
         });
     }
 
-    /** The Ram charges 4 blocks: a raised shield in its path takes the blow and is useless for 6s; a mob takes 6. */
+    /** Damage or speed a stack adds in the main hand, summed (the player's own 1 damage and 4 swings excluded). */
+    private static double added(ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+        double sum = 0;
+        for (var e : stack.getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
+                net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).modifiers()) {
+            if (e.attribute().equals(attribute)) sum += e.modifier().amount();
+        }
+        return sum;
+    }
+
+    /**
+     * The Guardbreaker is a netherite axe (owner, 2026-11-14): its damage and speed, it chops and strips like one, its blow
+     * disables a shield, it takes axe enchantments, it does not burn, and it still never wears.
+     */
+    @GameTest(maxTicks = 20)
+    public void theGuardbreakerIsANetheriteAxe(GameTestHelper helper) {
+        var gb = new ItemStack(item("kingdoms:guardbreaker"));
+        var axe = new ItemStack(Items.NETHERITE_AXE);
+        var damage = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+        var speed = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED;
+        helper.assertValueEqual(added(gb, damage), added(axe, damage), "the axe's damage");
+        helper.assertValueEqual(added(gb, speed), added(axe, speed), "the axe's speed");
+        var log = Blocks.OAK_LOG.defaultBlockState();
+        helper.assertValueEqual(gb.getDestroySpeed(log), axe.getDestroySpeed(log), "chops at netherite speed");
+        helper.assertTrue(gb.isCorrectToolForDrops(Blocks.OAK_LOG.defaultBlockState()), "a log drops");
+        var weapon = gb.get(net.minecraft.core.component.DataComponents.WEAPON);
+        helper.assertTrue(weapon != null && weapon.disableBlockingForSeconds() == 5f, "a blow disables a shield for 5s");
+        helper.assertTrue(gb.has(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT), "fire resistant like netherite");
+        helper.assertFalse(gb.isDamageableItem(), "it never wears");
+        helper.assertTrue(gb.is(net.minecraft.tags.ItemTags.AXES), "an axe to the enchantments");
+        var enchants = helper.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        for (var key : java.util.List.of(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS,
+                net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY, net.minecraft.world.item.enchantment.Enchantments.FORTUNE,
+                net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH, net.minecraft.world.item.enchantment.Enchantments.LOOTING)) {
+            helper.assertTrue(enchants.getOrThrow(key).value().canEnchant(gb), "takes " + key.identifier());
+        }
+        helper.assertFalse(enchants.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING).value().canEnchant(gb),
+                "no Unbreaking on what never wears");
+        // a right click on a log strips it
+        var chopper = player(helper, 1.5, 2, 1.5, "kingdoms:guardbreaker");
+        BlockPos at = new BlockPos(2, 2, 2);
+        helper.setBlock(at, Blocks.OAK_LOG);
+        var abs = helper.absolutePos(at);
+        var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(abs), net.minecraft.core.Direction.UP, abs, false);
+        chopper.getMainHandItem().useOn(new net.minecraft.world.item.context.UseOnContext(chopper, InteractionHand.MAIN_HAND, hit));
+        helper.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, at);
+        helper.assertFalse(chopper.getMainHandItem().isDamageableItem(), "still unworn after stripping");
+        helper.succeed();
+    }
+
+    /** The Ram charges 4 blocks:    /** The Ram charges 4 blocks: a raised shield in its path takes the blow and is useless for 6s; a mob takes 6. */
     @GameTest(maxTicks = 100)
     public void aRamBreaksARaisedShieldAndCutsWhatItPasses(GameTestHelper helper) {
         var ram = player(helper, 1.5, 2, 0.5, "kingdoms:guardbreaker");

@@ -66,6 +66,19 @@ final class FoundryItems {
             if (def.enchantability() > 0) props.enchantable(def.enchantability());
             if (def.baseItem().toString().equals("minecraft:netherite_spear")) props.fireResistant();
         }
+        // An axe base is a real axe (owner, 2026-11-14: the Guardbreaker "should function like a netherite axe"): vanilla's
+        // own axe for that tier (Items, 26.3), so it chops at the tier's speed, strips, scrapes and unwaxes (the axe block
+        // transformer), and its blow disables a raised shield for 5s, as the vanilla one does. Fire resistant when it is
+        // netherite. It never wears unless the definition gives it a durability (UNWORN, applyNames). Melee numbers and
+        // enchantability from the definition still win below.
+        var axe = AXES.get(def.baseItem().toString());
+        if (axe != null) {
+            props.axe(axe, AXE_DAMAGE.get(def.baseItem().toString()), AXE_SPEED.get(def.baseItem().toString()));
+            if (axe == net.minecraft.world.item.ToolMaterial.NETHERITE) props.fireResistant();
+            if (def.durability() > 0) props.durability(def.durability());
+            else UNWORN.add(def.id());
+            if (def.enchantability() > 0) props.enchantable(def.enchantability());
+        }
         // An armour base is real armour: vanilla's own numbers for that material and piece (points, toughness, slot, look,
         // repair), as vanilla builds them; durability and enchantability from the definition still win below.
         String[] armour = def.armorPiece();
@@ -116,6 +129,24 @@ final class FoundryItems {
         REGISTERED.put(def.id(), item);
         NAMES.put(def.id(), def.displayName());
     }
+
+    /** Vanilla's axe tiers and Item.Properties.axe numbers (Items, 26.3). */
+    private static final Map<String, net.minecraft.world.item.ToolMaterial> AXES = Map.of(
+            "minecraft:wooden_axe", net.minecraft.world.item.ToolMaterial.WOOD,
+            "minecraft:stone_axe", net.minecraft.world.item.ToolMaterial.STONE,
+            "minecraft:copper_axe", net.minecraft.world.item.ToolMaterial.COPPER,
+            "minecraft:iron_axe", net.minecraft.world.item.ToolMaterial.IRON,
+            "minecraft:golden_axe", net.minecraft.world.item.ToolMaterial.GOLD,
+            "minecraft:diamond_axe", net.minecraft.world.item.ToolMaterial.DIAMOND,
+            "minecraft:netherite_axe", net.minecraft.world.item.ToolMaterial.NETHERITE);
+    private static final Map<String, Float> AXE_DAMAGE = Map.of("minecraft:wooden_axe", 6.0f, "minecraft:stone_axe", 7.0f,
+            "minecraft:copper_axe", 7.0f, "minecraft:iron_axe", 6.0f, "minecraft:golden_axe", 6.0f,
+            "minecraft:diamond_axe", 5.0f, "minecraft:netherite_axe", 5.0f);
+    private static final Map<String, Float> AXE_SPEED = Map.of("minecraft:wooden_axe", -3.2f, "minecraft:stone_axe", -3.2f,
+            "minecraft:copper_axe", -3.2f, "minecraft:iron_axe", -3.1f, "minecraft:golden_axe", -3.0f,
+            "minecraft:diamond_axe", -3.0f, "minecraft:netherite_axe", -3.0f);
+    /** Axe based items with no durability of their own: vanilla's axe gives them one, taken off in applyNames. */
+    private static final java.util.Set<foundry.core.Ident> UNWORN = ConcurrentHashMap.newKeySet();
 
     /** Vanilla's Item.Properties.spear numbers for each spear (Items, 26.3). */
     private static final Map<String, float[]> SPEARS = Map.of(
@@ -189,7 +220,15 @@ final class FoundryItems {
      */
     static void applyNames() {
         DefaultItemComponentEvents.MODIFY.register(context -> REGISTERED.forEach((id, item) ->
-                context.modify(item, builder -> builder.set(DataComponents.ITEM_NAME, Component.literal(NAMES.get(id))))));
+                context.modify(item, builder -> {
+                    builder.set(DataComponents.ITEM_NAME, Component.literal(NAMES.get(id)));
+                    if (UNWORN.contains(id)) {
+                        // an axe base that never wears: no durability, so no bar and nothing to repair
+                        builder.set(DataComponents.MAX_DAMAGE, null);
+                        builder.set(DataComponents.DAMAGE, null);
+                        builder.set(DataComponents.REPAIRABLE, null);
+                    }
+                })));
     }
 
     static Item get(foundry.core.Ident id) {

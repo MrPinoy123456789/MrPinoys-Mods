@@ -3,21 +3,23 @@
   "id": "kingdoms:guardbreaker",
   "display_name": "Guardbreaker",
   "lore": [
+    "A netherite axe, and more.",
     "Hit: 1.5 extra damage that ignores armour.",
     "Sneak, hold right click 0.75s and let go: Ram, a 4 block charge.",
     "  Everything you hit takes 6 damage and slows for 2s.",
     "  A shield it hits is useless for 6s. 12s recharge.",
-    "Craft: an iron axe, an iron block and 2 obsidian. Fits the 2 by 2 grid."
+    "Craft: a netherite axe. Fits the 2 by 2 grid."
   ],
-  "base_item": "minecraft:iron_sword",
+  "base_item": "minecraft:netherite_axe",
   "model": "kingdoms:item/held/guardbreaker",
   "stack_size": 1,
   "rarity": "uncommon",
-  "attack_damage": 9,
-  "attack_speed": 0.9,
+  "attack_damage": 10,
+  "attack_speed": 1.0,
   "enchantable": {
-    "value": 14,
+    "value": 15,
     "as": [
+      "minecraft:axes",
       "minecraft:enchantable/melee_weapon",
       "excellentenchants:swords_axes"
     ]

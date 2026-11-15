@@ -88,6 +88,12 @@ final class FoundryItem extends SimplePolymerItem {
         }
         if (context.getPlayer() instanceof ServerPlayer locked && !Gate.check(locked, def())) return InteractionResult.FAIL;
         if (furniture != null && Furniture.place(context, furniture)) return InteractionResult.SUCCESS;
+        // An axe base strips a log, scrapes copper or takes wax off first, as the vanilla axe does, for Java and Bedrock
+        // alike; a block it cannot change falls through to the item's powers.
+        if (furniture == null && context.getItemInHand().has(net.minecraft.core.component.DataComponents.BLOCK_TRANSFORMER)) {
+            InteractionResult changed = super.useOn(context);
+            if (changed.consumesAction()) return changed;
+        }
         // A Bedrock player's right click on a block reaches the server only as a click on that block: Geyser sends no
         // separate use, so a staff aimed at the ground or a wall did nothing. Java clients send the use as well, after
         // this, so for them the block click stays a plain block click.
