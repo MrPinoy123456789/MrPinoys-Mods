@@ -59,8 +59,13 @@ import java.util.UUID;
  *       Anyone else in the pit is walked out.</li>
  *   <li><b>The end:</b> a hit that would kill does not: the loser is put back to the health they started with and outside their
  *       gate, the winner takes both stakes. Sneaking and clicking your own gate yields, a loss; so does logging out,
- *       unless the server lagged or staff kicked you, which is a draw. A duellist out of the pit by any means is put
- *       back on their start after a second, never lost by it (audit 2026-11-15, part two, 3 and 6). After
+ *       unless the server lagged or staff kicked you, which is a draw. Out of the pit for a second is a loss when the
+ *       opponent put them there (a hit, an arrow or a wind charge in the last three seconds) or they left by their own
+ *       pearl or chorus fruit; anything else (a yank from outside, a climb, a blip) puts them back at the nearest spot
+ *       inside (audit 2026-11-15, part two, 3 and 6).</li>
+ *   <li><b>Ranged:</b> in the fight the two may use bows, crossbows, tridents, wind charges and splash and lingering
+ *       potions on each other (owner, 2026-11-15), through the spawn rules; their harmful effects and fire land on the
+ *       opponent only. When the duel ends their arrows, potions, wind charges and clouds left in or near the pit go. After
  *       {@code duelMinutes} it is a draw, stakes back. A loss is not a death, so bounties, wars, the Guild and capture
  *       never see it. A duel heals nobody past where they started and clears no effect they came in with.</li>
  * </ul>
@@ -78,8 +83,12 @@ public final class Duels {
     static final int HOLD_BLOCKS = 6;
     /** Seconds a side may sit untouched in setup before it is given up, so nobody holds the only arena (part two, 9). */
     static final int IDLE_SECONDS = 120;
-    /** Ticks out of the pit before a duellist is put back on their start; one tick out is a blip, not a move. */
+    /** Ticks out of the pit before it counts; one tick out is a blip, not a move. */
     static final int OUT_TICKS = 20;
+    /** Ticks after the opponent's hit in which a ring out, or a death with no source (a burn, poison), is theirs. */
+    static final int HIT_TICKS = 60;
+    /** Ticks after the duellist's own pearl or chorus fruit in which leaving the pit is their own move. */
+    static final int PEARL_TICKS = 100;
     /** Scoreboard tags on a duellist, for mods that move or affect players (Foundry): see {@link #mayAffect}. */
     public static final String TAG = "charter.duelling";
     public static final String TAG_VS = "charter.duel_vs.";
@@ -98,6 +107,9 @@ public final class Duels {
         long active;
         /** Ticks in a row out of the pit in the fight. */
         int out;
+        /** The last tick the opponent landed a hit or an effect on this side, and this side threw a pearl or ate chorus. */
+        long hitAt = -1_000_000;
+        long pearlAt = -1_000_000;
         /** Health and effects at the start of the fight: a duel leaves nobody better off than that. */
         float startHealth;
         Set<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> startEffects = Set.of();
@@ -109,6 +121,8 @@ public final class Duels {
             ready = false;
             active = 0;
             out = 0;
+            hitAt = -1_000_000;
+            pearlAt = -1_000_000;
             startHealth = 0;
             startEffects = Set.of();
         }
@@ -142,6 +156,7 @@ public final class Duels {
     }
 
     public static void register() {
+        foundryHook();
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             reset();
             escrow = new DuelEscrow(CharterServer.charterDir(server).resolve("duel-escrow.json"));
@@ -181,7 +196,9 @@ public final class Duels {
             if (!(entity instanceof ServerPlayer loser) || phase != Phase.FIGHT || sideOf(loser.getUUID()) == null) return true;
             // The blow that would kill ends the duel instead: no death, so no totem, no drops, no bounty. Only the
             // opponent's blow is a loss; anything else that would kill is a draw (audit part two, 8).
-            if (duelHit(loser, source)) lose(loser);
+            boolean theirs = duelHit(loser, source)
+                    || (source.getEntity() == null && ticks - corner(sideOf(loser.getUUID())).hitAt <= HIT_TICKS);
+            if (theirs) lose(loser);
             else end(CharterServer.server(), null, "draw_other");
             return false;
         });
@@ -189,6 +206,42 @@ public final class Duels {
         // Tags left by a crash mid duel come off at the next join.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> untagDuel(handler.player));
         ServerTickEvents.END_SERVER_TICK.register(Duels::tick);
+        net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (phase == Phase.FIGHT && player instanceof ServerPlayer sp && sideOf(sp.getUUID()) != null) {
+                var item = sp.getItemInHand(hand);
+                if (item.is(net.minecraft.world.item.Items.ENDER_PEARL) || item.is(net.minecraft.world.item.Items.CHORUS_FRUIT)) {
+                    corner(sideOf(sp.getUUID())).pearlAt = ticks;
+                }
+            }
+            return InteractionResult.PASS;
+        });
+    }
+
+    /**
+     * Foundry's knockback, yank and harmful effects ask {@code foundry.api.FoundryProtection} (Foundry 74c09c1e on). A soft
+     * dependency: Foundry missing or older leaves this silently off, and the duel still never loses to a third party's
+     * yank (the ring out needs the opponent's own hit).
+     */
+    static void foundryHook() {
+        try {
+            java.util.function.BiPredicate<ServerPlayer, ServerPlayer> rule = Duels::foundryMay;
+            Class.forName("foundry.api.FoundryProtection").getMethod("register", java.util.function.BiPredicate.class).invoke(null, rule);
+            charter.mc.CharterMod.LOG.info("Duels: Foundry protection hook registered");
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            // Foundry is absent or has no hook: nothing to do.
+        }
+    }
+
+    /**
+     * Whether Foundry may push, pull or put a harmful effect from {@code caster} on {@code target}: in a duel, a duellist
+     * only by their opponent, and a duellist on nobody but their opponent (or themselves).
+     */
+    public static boolean foundryMay(ServerPlayer caster, ServerPlayer target) {
+        if (phase == Phase.SETUP || caster == null || target == null) return true;
+        Side c = sideOf(caster.getUUID());
+        Side t = sideOf(target.getUUID());
+        if (t != null) return caster == target || (c != null && c != t);
+        return c == null;
     }
 
     static void reset() {
@@ -271,8 +324,32 @@ public final class Duels {
      */
     static Player duellistBehind(Entity cause) {
         if (cause instanceof Player p) return p;
-        if (cause instanceof net.minecraft.world.entity.projectile.Projectile pr && pr.getOwner() instanceof Player p) return p;
+        if (cause instanceof net.minecraft.world.entity.OwnableEntity) return null;
+        if (cause instanceof net.minecraft.world.entity.TraceableEntity t && t.getOwner() instanceof Player p) return p;
         return null;
+    }
+
+    /**
+     * Whether this damage to a duellist is the fight's own: the opponent's hit, or damage with no source at all (a burn,
+     * poison or a fall in the pit) while the fight is on. Spawn and staff godmode let it through (owner, 2026-11-15:
+     * "staff can duel, ranged in duels"); a mob or a third party stays refused by {@link #allowDamage}.
+     */
+    public static boolean duelDamage(Entity victim, DamageSource source) {
+        if (duelHit(victim, source)) return true;
+        return phase == Phase.FIGHT && source.getEntity() == null && victim instanceof ServerPlayer v && sideOf(v.getUUID()) != null
+                && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
+    }
+
+    /** Whether this player is fighting a duel now and may use their bow, potions and the like in spawn. */
+    public static boolean armed(Player player) {
+        return phase == Phase.FIGHT && player instanceof ServerPlayer sp && sideOf(sp.getUUID()) != null && inPit(sp);
+    }
+
+    /** Whether an explosion's push on this entity is the duel's own: the opponent's wind charge, or the duellist's own. */
+    public static boolean duelPush(Entity entity, Entity source) {
+        if (phase != Phase.FIGHT || !(entity instanceof ServerPlayer v) || sideOf(v.getUUID()) == null || source == null) return false;
+        Player by = duellistBehind(source);
+        return by != null && sideOf(by.getUUID()) != null;
     }
 
     /**
@@ -294,7 +371,9 @@ public final class Duels {
     public static boolean refusesEffect(net.minecraft.world.entity.LivingEntity target, Entity source) {
         if (phase == Phase.SETUP || source == null || !(target instanceof ServerPlayer v) || sideOf(v.getUUID()) == null) return false;
         Player by = FriendlyFire.playerBehind(source);
-        return by != null && sideOf(by.getUUID()) == null;
+        if (by != null && sideOf(by.getUUID()) == null) return true;
+        if (by != null && by != v && phase == Phase.FIGHT) corner(sideOf(v.getUUID())).hitAt = ticks;
+        return false;
     }
 
     static BlockPos pos(int[] xyz) {
@@ -332,6 +411,15 @@ public final class Duels {
         int dx = Integer.signum(gate[0] - start[0]);
         int dz = Integer.signum(gate[2] - start[2]);
         return new Vec3(gate[0] + 0.5 + dx * 2, gate[1], gate[2] + 0.5 + dz * 2);
+    }
+
+    /** The spot in the pit nearest to {@code at}: half a block in from each wall, feet on the pit's floor or above. */
+    static Vec3 nearestIn(Vec3 at) {
+        int[] p = knobs().duelPit;
+        double x = Math.clamp(at.x, Math.min(p[0], p[3]) + 0.5, Math.max(p[0], p[3]) + 0.5);
+        double z = Math.clamp(at.z, Math.min(p[2], p[5]) + 0.5, Math.max(p[2], p[5]) + 0.5);
+        double y = Math.clamp(at.y, Math.min(p[1], p[4]) + 1, Math.max(p[1], p[4]));
+        return new Vec3(x, y, z);
     }
 
     static Vec3 startOf(Side side) {
@@ -397,8 +485,8 @@ public final class Duels {
         if (mode == GameType.SPECTATOR || mode == GameType.CREATIVE || !player.isAlive()) return Text.get("duel.cannot");
         if (charter.mc.moderation.Freeze.frozen(player)) return Text.get("duel.cannot");
         if (Protection.isDrifter(player)) return Text.get("duel.cannot");
-        // A fight already on is not walked away from into the pit. Once counting, the duel's own state rules.
-        if (phase == Phase.SETUP && charter.mc.combat.CombatLog.tagged(player)) return Text.get("duel.in_combat");
+        // A fight already on is not walked away from into the pit. Duel hits never tag, so only an outside fight does.
+        if (charter.mc.combat.CombatLog.tagged(player)) return Text.get("duel.in_combat");
         if (charter.mc.combat.Capture.busy(player) || charter.mc.combat.Capture.carrying(player)) return Text.get("duel.cannot");
         if (charter.mc.justice.Jail.held(new PlayerId(player.getUUID()))) return Text.get("duel.cannot");
         return null;
@@ -586,6 +674,17 @@ public final class Duels {
             refreshBoth(Text.get("duel.cant_cover", "player", name(BLUE.player)));
             return;
         }
+        // What each side came in with, taken before the count: a duel that ends at any point, called off in the count
+        // included, leaves nobody healed or cleansed past this.
+        for (Side side : Side.values()) {
+            ServerPlayer p = side == Side.RED ? red : blue;
+            Corner c = corner(side);
+            c.startHealth = p.getHealth();
+            c.startEffects = Set.copyOf(p.getActiveEffectsMap().keySet());
+            c.out = 0;
+            c.hitAt = -1_000_000;
+            c.pearlAt = -1_000_000;
+        }
         phase = Phase.COUNTDOWN;
         countUntil = ticks + COUNT_SECONDS * 20L;
         for (ServerPlayer p : List.of(red, blue)) {
@@ -624,13 +723,7 @@ public final class Duels {
         }
         phase = Phase.FIGHT;
         fightUntil = ticks + Math.max(1, knobs().duelMinutes) * 60L * 20L;
-        for (Side side : Side.values()) {
-            ServerPlayer p = side == Side.RED ? red : blue;
-            Corner c = corner(side);
-            c.startHealth = p.getHealth();
-            c.startEffects = Set.copyOf(p.getActiveEffectsMap().keySet());
-            c.out = 0;
-        }
+        RED.out = BLUE.out = 0;
         shutGates(level);
         put(red, level, startOf(Side.RED));
         put(blue, level, startOf(Side.BLUE));
@@ -659,7 +752,11 @@ public final class Duels {
         boolean victimIn = entity instanceof ServerPlayer v && sideOf(v.getUUID()) != null;
         boolean attackerIn = attacker != null && sideOf(attacker.getUUID()) != null;
         // A pet's bite is its owner's in playerBehind, but it is no duel hit: refused.
-        if (victimIn && attacker != null && attacker != entity) return duelHit(entity, source);
+        if (victimIn && attacker != null && attacker != entity) {
+            boolean hit = duelHit(entity, source);
+            if (hit) corner(sideOf(entity.getUUID())).hitAt = ticks;
+            return hit;
+        }
         // A mob (one somebody led in, or one that spawned) does not hurt a duellist: it could decide the duel. Falls, fire
         // and the like still do (audit 2026-11-15, 5).
         if (victimIn && attacker == null && source.getEntity() != null && source.getEntity() != entity) return false;
@@ -709,7 +806,10 @@ public final class Duels {
         if (payNow) escrow.pay(rt());
         ServerLevel level = server == null ? null : arenaLevel(server);
         boolean off = "draw_unfit".equals(how);
-        if (level != null) shutGates(level);
+        if (level != null) {
+            shutGates(level);
+            sweep(level, red, blue);
+        }
         for (Side side : Side.values()) {
             UUID id = side == Side.RED ? red : blue;
             ServerPlayer p = online(id);
@@ -760,10 +860,27 @@ public final class Duels {
         if (!won) {
             float floor = startHealth > 0 ? startHealth : 1f;
             if (p.getHealth() < floor) p.setHealth(Math.min(floor, p.getMaxHealth()));
-            p.clearFire();
         }
+        p.clearFire();
         for (var effect : List.copyOf(p.getActiveEffectsMap().keySet())) {
             if (!had.contains(effect) && effect.value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL) p.removeEffect(effect);
+        }
+    }
+
+    /**
+     * The duel's leftovers in and around the pit go when it ends: arrows (stuck or flying), thrown potions, wind charges
+     * and lingering clouds the two made. Tridents stay to be picked up; once the duel is over the spawn rules stop them
+     * hurting anyone.
+     */
+    static void sweep(ServerLevel level, UUID red, UUID blue) {
+        int[] b = knobs().duelPit;
+        var box = new net.minecraft.world.phys.AABB(Math.min(b[0], b[3]), Math.min(b[1], b[4]), Math.min(b[2], b[5]),
+                Math.max(b[0], b[3]) + 1, Math.max(b[1], b[4]) + 1, Math.max(b[2], b[5]) + 1).inflate(16);
+        for (Entity e : level.getEntities((Entity) null, box, e -> e instanceof net.minecraft.world.entity.TraceableEntity)) {
+            if (e instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident) continue;
+            boolean left = e instanceof net.minecraft.world.entity.projectile.Projectile || e instanceof net.minecraft.world.entity.AreaEffectCloud;
+            if (!left || !(((net.minecraft.world.entity.TraceableEntity) e).getOwner() instanceof Player owner)) continue;
+            if (owner.getUUID().equals(red) || owner.getUUID().equals(blue)) e.discard();
         }
     }
 
@@ -841,13 +958,17 @@ public final class Duels {
             Corner c = corner(side);
             ServerPlayer p = online(c.player);
             if (p == null || level == null) continue;
-            // Out of the pit by any means (a yank, a pearl, a blip): a second later they are put back on their start.
-            // Nobody loses by it, so nobody outside can decide a duel by moving a duellist (audit part two, 3 and 6).
+            // A second out of the pit: a loss when the opponent put them there or they left by pearl or chorus; anything
+            // else (a yank from outside, a climb, a blip) puts them back where they left (audit part two, 3 and 6).
             if (inPit(p)) {
                 c.out = 0;
             } else if (++c.out >= OUT_TICKS) {
                 c.out = 0;
-                put(p, level, startOf(side));
+                if (ticks - c.hitAt <= HIT_TICKS + OUT_TICKS || ticks - c.pearlAt <= PEARL_TICKS + OUT_TICKS) {
+                    lose(p);
+                    return;
+                }
+                put(p, level, nearestIn(p.position()));
                 bar(p, Text.get("duel.put_back"), ChatFormatting.GOLD);
             }
         }
@@ -970,6 +1091,12 @@ public final class Duels {
         InteractionResult r = UseBlockCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND, hit);
         player.setShiftKeyDown(false);
         return r;
+    }
+
+    /** The pearl throw as the item callback sees it, for tests. */
+    public static void testPearl(ServerPlayer player) {
+        Side mine = sideOf(player.getUUID());
+        if (mine != null && phase == Phase.FIGHT) corner(mine).pearlAt = ticks;
     }
 
     /** Ticks this side has been idle set long past the limit, for tests. */

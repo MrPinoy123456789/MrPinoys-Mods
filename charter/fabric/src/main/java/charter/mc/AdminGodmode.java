@@ -27,7 +27,7 @@ public final class AdminGodmode {
         if (!(victim instanceof ServerPlayer player) || !CharterServer.running()) return false;
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         // Staff duel like anyone: the opponent's hit lands (audit 2026-11-15, part two, 2).
-        if (charter.mc.duel.Duels.duelHit(victim, source)) return false;
+        if (charter.mc.duel.Duels.duelDamage(victim, source)) return false;
         return protectedPlayer(player);
     }
 

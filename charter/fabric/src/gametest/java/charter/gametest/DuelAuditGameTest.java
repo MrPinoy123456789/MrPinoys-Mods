@@ -5,15 +5,23 @@ import charter.id.PlayerId;
 import charter.mc.CharterRuntime;
 import charter.mc.combat.CombatLog;
 import charter.mc.duel.Duels;
+import charter.mc.land.SpawnRules;
 import charter.org.actions.AddMember;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -21,8 +29,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import java.util.List;
 
 /**
- * The duel audit of 2026-11-15, both parts. In its own batch, since the arena is one and its state is shared with
- * {@link DuelGameTest}.
+ * The duel audit of 2026-11-15, both parts, and the owner's picks of that day ("staff can duel, ranged in duels"), on
+ * spawn land as on live. In its own batch, since the arena is one and its state is shared with {@link DuelGameTest}.
  *
  * <p>Part one: a stale Agree is not taken; a side in creative cannot start a duel, and one who goes creative in the count
  * calls it off with stakes back and nobody moved; every stake charge is flushed to the bank at once and names the duel
@@ -30,8 +38,10 @@ import java.util.List;
  * and a mob cannot hurt one; a server stop leaves the refunds owed in the file, paid at the next start.
  *
  * <p>Part two: a pet is cleared from the pit and its bite is no duel hit; staff godmode gives way to the opponent's hit;
- * both gates are shut when the fight starts; a duellist out of the pit is put back, not lost; a lethal hit that is not
- * the opponent's is a draw; walking off in the count calls it off; an idle side is given up.
+ * both gates are shut when the fight starts; out of the pit with nobody to blame puts a duellist back, while the
+ * opponent's ring out and the duellist's own pearl are losses; ranged weapons, potions, wind and fire work between the
+ * two only, and their leftovers go at the end; a lethal hit with no source and no recent opponent's hit is a draw;
+ * walking off in the count calls it off and cleanses nothing; an idle side is given up.
  */
 public final class DuelAuditGameTest {
 
@@ -85,7 +95,14 @@ public final class DuelAuditGameTest {
         }
     }
 
-    @GameTest(maxTicks = 300, environment = BATCH)
+    private static Entity arrowOf(LandKit kit, ServerPlayer owner, BlockPos at) {
+        var arrow = EntityTypes.ARROW.create(kit.level, EntitySpawnReason.COMMAND);
+        arrow.setOwner(owner);
+        arrow.setPos(at.getX() + 0.5, at.getY() + 0.2, at.getZ() + 0.5);
+        return arrow;
+    }
+
+    @GameTest(maxTicks = 400, environment = BATCH)
     public void theDuelAuditFixesHold(GameTestHelper helper) {
         LandKit kit = new LandKit(helper);
         CharterRuntime rt = kit.rt;
@@ -95,7 +112,12 @@ public final class DuelAuditGameTest {
         String dimWas = k.duelDimension;
         boolean onWas = k.duelsEnabled;
         boolean godWas = k.adminKingdomGodmode;
-        BlockPos mid = kit.pos(0, 0);
+        boolean rulesWas = k.spawnRulesEnabled;
+        // As on live: the pit stands on an admin kingdom's keep, so it is spawn land.
+        ServerPlayer staff = kit.faction("AuditSpawn");
+        kit.keep(staff);
+        var spawnOrg = rt.state.org(rt.state.root(kit.orgOf(staff))).orElseThrow();
+        BlockPos mid = kit.nexusPos();
         BlockPos lo = mid.offset(-6, 0, -6);
         BlockPos hi = mid.offset(6, 0, 6);
         k.duelPit = new int[] {lo.getX(), kit.y - 1, lo.getZ(), hi.getX(), kit.y + 20, hi.getZ()};
@@ -125,11 +147,16 @@ public final class DuelAuditGameTest {
         long full = 64L * 20;
         port.bank(r, full);
         port.bank(b, full);
+        spawnOrg.adminKingdom = true;
+        k.spawnRulesEnabled = true;
+        SpawnRules.refresh();
         Runnable cleanup = () -> {
             Duels.testClear();
             red.setGameMode(GameType.SURVIVAL);
             blue.setGameMode(GameType.SURVIVAL);
+            red.removeAllEffects();
             redOrg.adminKingdom = false;
+            spawnOrg.adminKingdom = false;
             k.duelPit = pitWas;
             k.duelRedGate = redGateWas;
             k.duelRedStart = redStartWas;
@@ -138,9 +165,12 @@ public final class DuelAuditGameTest {
             k.duelDimension = dimWas;
             k.duelsEnabled = onWas;
             k.adminKingdomGodmode = godWas;
+            k.spawnRulesEnabled = rulesWas;
+            SpawnRules.refresh();
             kit.close();
         };
         step(cleanup, () -> {
+            helper.assertTrue(SpawnRules.inSpawn(kit.level, mid), "The test pit is not spawn land");
             Duels.testGate(red, Duels.Side.RED);
             Duels.testGate(blue, Duels.Side.BLUE);
             Duels.testStake(red, 10);
@@ -189,82 +219,163 @@ public final class DuelAuditGameTest {
             helper.runAfterDelay(3, () -> step(cleanup, () -> {
                 helper.assertTrue(Duels.fighting(), "The second duel did not start");
                 helper.assertTrue(!kit.level.getBlockState(redGate).getValue(BlockStateProperties.OPEN), "The gate was not shut when the fight started");
-                // Part two, 1: a pet's bite is no duel hit.
                 helper.assertTrue(!Duels.duelHit(red, wolf), "A pet's bite counted as a duel hit");
-                // Part two, 2: godmode gives way to the opponent's hit.
-                helper.assertTrue(charter.mc.AdminGodmode.protectedPlayer(red), "Red is not under godmode for the test");
-                float was = red.getHealth();
-                red.hurtServer(kit.level, kit.level.damageSources().playerAttack(blue), 2f);
-                helper.assertTrue(red.getHealth() < was, "Godmode stopped the opponent's hit");
-                red.setInvulnerableTime(0);
-                // Part one, 4: a duel hit tags neither side.
-                helper.assertTrue(!CombatLog.tagged(red) && !CombatLog.tagged(blue), "A duel hit combat tagged a duellist");
                 // Part one, 5 and part two, 3: only the opponent reels or affects a duellist; a mob does not hurt one.
                 helper.assertTrue(Duels.pullRefused(red, third) && !Duels.pullRefused(red, blue), "The rod rule is wrong");
                 helper.assertTrue(!Duels.mayAffect(third, red) && Duels.mayAffect(blue, red), "The affect hook is wrong");
+                helper.assertTrue(!Duels.foundryMay(third, red) && Duels.foundryMay(blue, red) && !Duels.foundryMay(red, third)
+                        && Duels.foundryMay(third, blue) == false && Duels.foundryMay(third, third), "The Foundry hook is wrong");
                 Zombie zombie = EntityTypes.ZOMBIE.create(kit.level, EntitySpawnReason.COMMAND);
                 zombie.setPos(red.getX(), red.getY(), red.getZ());
                 helper.assertTrue(!ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(red, kit.level.damageSources().mobAttack(zombie), 4f),
                         "A mob could hurt a duellist");
-                // Part two, 3 and 6: thrown out of the pit is no loss; a second later they are back on their start.
+                // Part two, 3 and 6: out of the pit with no hit from the opponent (a yank from outside) is no loss.
                 red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 12.5);
                 helper.runAfterDelay(25, () -> step(cleanup, () -> {
-                    helper.assertTrue(Duels.fighting() && in(red), "A duellist out of the pit was not put back, or lost");
-                    redOrg.adminKingdom = false;
-                    // Part two, 8: a lethal hit that is not the opponent's is a draw, and nobody dies.
-                    red.hurtServer(kit.level, kit.level.damageSources().generic(), 1000f);
-                    helper.assertTrue(!Duels.underway() && red.isAlive(), "A lethal hit from nobody did not end the duel as a draw");
-                    helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full, "The draw did not give the stakes back");
-                    duel(red, blue, 10, 5);
-                    helper.runAfterDelay(3, () -> step(cleanup, () -> {
-                        helper.assertTrue(Duels.fighting(), "The third duel did not start");
-                        // Part one, 2: a stop settles but pays nothing; the refunds wait in the file for the next start.
-                        Duels.testStop();
-                        helper.assertTrue(!Duels.underway(), "The stop did not end the duel");
-                        helper.assertTrue(port.wallet(r) == full - 64L * 10 && port.wallet(b) == full - 64L * 5,
-                                "The stop paid coin while the bank may be closing: red " + port.wallet(r) + ", blue " + port.wallet(b));
-                        helper.assertTrue(Duels.testOwed() == 64L * 15, "The stop did not keep the refunds owed: " + Duels.testOwed());
-                        int before = port.events.size();
-                        Duels.testPayOwed();
-                        List<String> paid = since(port, before);
-                        helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full && Duels.testOwed() == 0, "The next start did not pay the refunds");
-                        helper.assertTrue(!paid.isEmpty() && paid.get(paid.size() - 1).equals("flush"), "The refunds were not flushed: " + paid);
+                    helper.assertTrue(Duels.fighting() && in(red), "A duellist thrown out by nobody was not put back, or lost");
+                    // Part two, 2: godmode gives way to the opponent's hit.
+                    helper.assertTrue(charter.mc.AdminGodmode.protectedPlayer(red), "Red is not under godmode for the test");
+                    float was = red.getHealth();
+                    red.hurtServer(kit.level, kit.level.damageSources().playerAttack(blue), 2f);
+                    helper.assertTrue(red.getHealth() < was, "Godmode stopped the opponent's hit");
+                    helper.assertTrue(!CombatLog.tagged(red) && !CombatLog.tagged(blue), "A duel hit combat tagged a duellist");
+                    // The opponent's ring out is a fair loss.
+                    red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 12.5);
+                    helper.runAfterDelay(25, () -> step(cleanup, () -> {
+                        helper.assertTrue(!Duels.underway(), "The opponent's ring out did not end the duel");
+                        helper.assertTrue(port.wallet(r) == full - 64L * 10 && port.wallet(b) == full + 64L * 10,
+                                "The ring out was not red's loss: red " + port.wallet(r) + ", blue " + port.wallet(b));
+                        helper.assertTrue(charter.mc.AdminGodmode.shields(red, kit.level.damageSources().playerAttack(blue)),
+                                "Godmode did not come back when the duel ended");
+                        redOrg.adminKingdom = false;
+                        port.bank(r, full);
+                        port.bank(b, full);
+                        red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
                         duel(red, blue, 10, 5);
-                        helper.runAfterDelay(3, () -> step(cleanup, () -> {
-                            helper.assertTrue(Duels.fighting(), "The fourth duel did not start");
-                            int mark = port.events.size();
-                            blue.setInvulnerableTime(0);
-                            blue.hurtServer(kit.level, kit.level.damageSources().playerAttack(red), 1000f);
-                            helper.assertTrue(!Duels.fighting() && blue.isAlive(), "The killing blow did not end the duel");
-                            helper.assertTrue(!CombatLog.tagged(red) && !CombatLog.tagged(blue), "The killing blow combat tagged a duellist");
-                            List<String> won = since(port, mark);
-                            helper.assertTrue(won.stream().anyMatch(e -> e.startsWith("credit duel winnings, duel ") && e.endsWith(", beat " + blue.getPlainTextName())),
-                                    "The winnings line does not name the duel and the loser: " + won);
-                            helper.assertTrue(port.wallet(r) == full + 64L * 5 && port.wallet(b) == full - 64L * 5,
-                                    "The winner did not take both stakes: red " + port.wallet(r) + ", blue " + port.wallet(b));
-                            // Part two, 5: walking off from your gate in the count calls it off.
-                            Duels.testGate(red, Duels.Side.RED);
-                            Duels.testGate(blue, Duels.Side.BLUE);
-                            Duels.testReady(red, blue);
-                            helper.assertTrue(Duels.testCountingDown(), "The fifth duel did not count");
-                            red.teleportTo(mid.getX() + 20.5, kit.y, mid.getZ() - 7.5);
-                            helper.runAfterDelay(2, () -> step(cleanup, () -> {
-                                helper.assertTrue(!Duels.underway(), "Walking off in the count did not call the duel off");
-                                red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
-                                // Part two, 9: an idle side is given up.
-                                Duels.testGate(red, Duels.Side.RED);
-                                helper.assertTrue(Duels.testSideAt(red) == Duels.Side.RED, "Red could not take a side again");
-                                Duels.testIdle(red);
-                                helper.runAfterDelay(22, () -> {
-                                    try {
-                                        helper.assertTrue(Duels.testSideAt(red) == null, "An idle side was not given up");
-                                        helper.succeed();
-                                    } finally {
-                                        cleanup.run();
-                                    }
-                                });
-                            }));
-                        }));
+                        helper.runAfterDelay(3, () -> step(cleanup, () -> ranged(helper, kit, cleanup, mid, red, blue, third, port, r, b, full)));
+                    }));
+                }));
+            }));
+        }));
+    }
+
+    /** The owner's "ranged in duels", then the rest of part one and two. */
+    private static void ranged(GameTestHelper helper, LandKit kit, Runnable cleanup, BlockPos mid, ServerPlayer red, ServerPlayer blue,
+                               ServerPlayer third, GamePort port, PlayerId r, PlayerId b, long full) {
+        helper.assertTrue(Duels.fighting(), "The ranged duel did not start");
+        // A duellist may draw a bow in spawn; anyone else may not.
+        red.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOW));
+        helper.assertTrue(SpawnRules.useItemVerdict(red, InteractionHand.MAIN_HAND) == null, "A duellist could not use a bow in the fight");
+        third.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() + 0.5);
+        third.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BOW));
+        helper.assertTrue(SpawnRules.useItemVerdict(third, InteractionHand.MAIN_HAND) == InteractionResult.FAIL, "A bystander could use a bow in spawn");
+        third.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() + 20.5);
+        // The opponent's arrow lands; a bystander's does not.
+        Entity blueArrow = arrowOf(kit, blue, red.blockPosition());
+        Entity thirdArrow = arrowOf(kit, third, red.blockPosition());
+        float was = red.getHealth();
+        red.hurtServer(kit.level, kit.level.damageSources().arrow((net.minecraft.world.entity.projectile.arrow.AbstractArrow) thirdArrow, third), 3f);
+        helper.assertTrue(red.getHealth() == was, "A bystander's arrow hurt a duellist");
+        red.setInvulnerableTime(0);
+        red.hurtServer(kit.level, kit.level.damageSources().arrow((net.minecraft.world.entity.projectile.arrow.AbstractArrow) blueArrow, blue), 3f);
+        helper.assertTrue(red.getHealth() < was, "The opponent's arrow did not land in spawn");
+        red.setInvulnerableTime(0);
+        // The opponent's harmful effect lands; a bystander's does not.
+        red.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 400), thirdArrow);
+        helper.assertTrue(!red.hasEffect(MobEffects.WEAKNESS), "A bystander's effect landed on a duellist");
+        red.addEffect(new MobEffectInstance(MobEffects.POISON, 400), blueArrow);
+        helper.assertTrue(red.hasEffect(MobEffects.POISON), "The opponent's poison did not land in spawn");
+        // The opponent's wind charge pushes; a bystander's does not.
+        helper.assertTrue(!SpawnRules.sparesEntityFromExplosion(red, blueArrow), "The opponent's wind did not push");
+        helper.assertTrue(SpawnRules.sparesEntityFromExplosion(red, thirdArrow), "A bystander's wind pushed a duellist");
+        // Fire burns in the fight: no rule of Charter's refuses the burn (the test world's own fire rules aside).
+        red.igniteForSeconds(5);
+        helper.assertTrue(ServerLivingEntityEvents.ALLOW_DAMAGE.invoker().allowDamage(red, kit.level.damageSources().onFire(), 1f),
+                "Fire was refused on a duellist in the fight");
+        // A stuck arrow of the fight is left in the pit.
+        Entity leftover = arrowOf(kit, red, mid);
+        kit.level.addFreshEntity(leftover);
+        Duels.testRunOut();
+        helper.runAfterDelay(2, () -> step(cleanup, () -> {
+            helper.assertTrue(!Duels.underway(), "The ranged duel did not end on time");
+            helper.assertTrue(!red.hasEffect(MobEffects.POISON) && !red.isOnFire(), "The duel's poison or fire outlived it");
+            helper.assertTrue(leftover.isRemoved(), "The duel's arrow was left in the pit");
+            helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full, "The draw did not give the stakes back");
+            // Part two, 8: a lethal hit with no source and no recent opponent's hit is a draw, and nobody dies.
+            duel(red, blue, 10, 5);
+            helper.runAfterDelay(3, () -> step(cleanup, () -> {
+                helper.assertTrue(Duels.fighting(), "The sixth duel did not start");
+                red.hurtServer(kit.level, kit.level.damageSources().generic(), 1000f);
+                helper.assertTrue(!Duels.underway() && red.isAlive(), "A lethal hit from nobody did not end the duel as a draw");
+                helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full, "The draw did not give the stakes back");
+                duel(red, blue, 10, 5);
+                helper.runAfterDelay(3, () -> step(cleanup, () -> rest(helper, kit, cleanup, mid, red, blue, port, r, b, full)));
+            }));
+        }));
+    }
+
+    private static void rest(GameTestHelper helper, LandKit kit, Runnable cleanup, BlockPos mid, ServerPlayer red, ServerPlayer blue,
+                             GamePort port, PlayerId r, PlayerId b, long full) {
+        helper.assertTrue(Duels.fighting(), "The seventh duel did not start");
+        // Part one, 2: a stop settles but pays nothing; the refunds wait in the file for the next start.
+        Duels.testStop();
+        helper.assertTrue(!Duels.underway(), "The stop did not end the duel");
+        helper.assertTrue(port.wallet(r) == full - 64L * 10 && port.wallet(b) == full - 64L * 5,
+                "The stop paid coin while the bank may be closing: red " + port.wallet(r) + ", blue " + port.wallet(b));
+        helper.assertTrue(Duels.testOwed() == 64L * 15, "The stop did not keep the refunds owed: " + Duels.testOwed());
+        int before = port.events.size();
+        Duels.testPayOwed();
+        List<String> paid = since(port, before);
+        helper.assertTrue(port.wallet(r) == full && port.wallet(b) == full && Duels.testOwed() == 0, "The next start did not pay the refunds");
+        helper.assertTrue(!paid.isEmpty() && paid.get(paid.size() - 1).equals("flush"), "The refunds were not flushed: " + paid);
+        // A pearl out of the pit is the duellist's own move: a loss.
+        duel(red, blue, 10, 5);
+        helper.runAfterDelay(3, () -> step(cleanup, () -> {
+            helper.assertTrue(Duels.fighting(), "The pearl duel did not start");
+            Duels.testPearl(red);
+            red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 12.5);
+            helper.runAfterDelay(25, () -> step(cleanup, () -> {
+                helper.assertTrue(!Duels.underway() && port.wallet(r) == full - 64L * 10, "Pearling out of the pit was not a loss");
+                port.bank(r, full);
+                port.bank(b, full);
+                red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+                duel(red, blue, 10, 5);
+                helper.runAfterDelay(3, () -> step(cleanup, () -> {
+                    helper.assertTrue(Duels.fighting(), "The killing blow duel did not start");
+                    int mark = port.events.size();
+                    blue.setInvulnerableTime(0);
+                    blue.hurtServer(kit.level, kit.level.damageSources().playerAttack(red), 1000f);
+                    helper.assertTrue(!Duels.fighting() && blue.isAlive(), "The killing blow did not end the duel");
+                    helper.assertTrue(!CombatLog.tagged(red) && !CombatLog.tagged(blue), "The killing blow combat tagged a duellist");
+                    List<String> won = since(port, mark);
+                    helper.assertTrue(won.stream().anyMatch(e -> e.startsWith("credit duel winnings, duel ") && e.endsWith(", beat " + blue.getPlainTextName())),
+                            "The winnings line does not name the duel and the loser: " + won);
+                    helper.assertTrue(port.wallet(r) == full + 64L * 5 && port.wallet(b) == full - 64L * 5,
+                            "The winner did not take both stakes: red " + port.wallet(r) + ", blue " + port.wallet(b));
+                    // Part two, 5: walking off from your gate in the count calls it off, and cleanses nothing.
+                    red.addEffect(new MobEffectInstance(MobEffects.POISON, 1200));
+                    Duels.testGate(red, Duels.Side.RED);
+                    Duels.testGate(blue, Duels.Side.BLUE);
+                    Duels.testReady(red, blue);
+                    helper.assertTrue(Duels.testCountingDown(), "The walk off duel did not count");
+                    red.teleportTo(mid.getX() + 20.5, kit.y, mid.getZ() - 7.5);
+                    helper.runAfterDelay(2, () -> step(cleanup, () -> {
+                        helper.assertTrue(!Duels.underway(), "Walking off in the count did not call the duel off");
+                        helper.assertTrue(red.hasEffect(MobEffects.POISON), "A called off duel cleansed poison");
+                        red.removeAllEffects();
+                        red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+                        // Part two, 9: an idle side is given up.
+                        Duels.testGate(red, Duels.Side.RED);
+                        helper.assertTrue(Duels.testSideAt(red) == Duels.Side.RED, "Red could not take a side again");
+                        Duels.testIdle(red);
+                        helper.runAfterDelay(22, () -> {
+                            try {
+                                helper.assertTrue(Duels.testSideAt(red) == null, "An idle side was not given up");
+                                helper.succeed();
+                            } finally {
+                                cleanup.run();
+                            }
+                        });
                     }));
                 }));
             }));

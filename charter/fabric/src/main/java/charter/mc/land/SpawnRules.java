@@ -383,6 +383,8 @@ public final class SpawnRules {
     public static InteractionResult useItemVerdict(Player player, InteractionHand hand) {
         SpawnRuleSet r = live();
         if (r == null || !(player instanceof ServerPlayer) || !inSpawn(player) || exempt(player, player.level(), player.blockPosition())) return null;
+        // In a duel's fight the two use their bows, potions and wind charges on each other (owner, 2026-11-15).
+        if (charter.mc.duel.Duels.armed(player)) return null;
         ItemStack stack = player.getItemInHand(hand);
         Item item = stack.getItem();
         if (item instanceof FireworkRocketItem) return r.spawnAllowElytraBoost ? null : InteractionResult.FAIL;
@@ -404,8 +406,9 @@ public final class SpawnRules {
     // ---- damage, death and effects ----
 
     private static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
-        // A duel hit, one duellist on the other, passes the spawn rules (owner, 2026-11-14).
-        if (charter.mc.duel.Duels.duelHit(entity, source)) return true;
+        // A duel hit, one duellist on the other, passes the spawn rules (owner, 2026-11-14), and so does the fight's own
+        // burn, poison or fall (owner, 2026-11-15: "ranged in duels").
+        if (charter.mc.duel.Duels.duelDamage(entity, source)) return true;
         SpawnRuleSet r = live();
         if (r == null) return true;
         boolean victimInside = inSpawn(entity);
@@ -478,6 +481,8 @@ public final class SpawnRules {
     /** Behind the LivingEntity mixin: a harmful effect from someone (a potion, a tipped arrow) on a player in spawn. */
     public static boolean refusesEffect(LivingEntity target, MobEffectInstance effect, Entity source) {
         if (source == null || !(target instanceof Player)) return false;
+        // The opponent's potion, arrow or cloud lands in a duel.
+        if (charter.mc.duel.Duels.duelHit(target, source)) return false;
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoHarmfulEffects) return false;
         if (effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL) return false;
@@ -571,6 +576,8 @@ public final class SpawnRules {
     public static boolean sparesEntityFromExplosion(Entity entity, Entity source) {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoExplosions || !inSpawn(entity)) return false;
+        // A duellist's wind charge pushes the two of them; nobody else's does.
+        if (charter.mc.duel.Duels.duelPush(entity, source)) return false;
         Player behind = source == null ? null : playerBehind(source);
         return behind == null || !isOp(behind);
     }
