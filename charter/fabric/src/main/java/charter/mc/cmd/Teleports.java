@@ -174,6 +174,13 @@ public final class Teleports {
         return pending == null ? null : pending.bar();
     }
 
+    /** Drops a waiting teleport with no message, as a duel's count starts (third audit, 6). */
+    public static void cancelQuietly(ServerPlayer player) {
+        TPA_TO.remove(player.getUUID());
+        Pending pending = PENDING.remove(player.getUUID());
+        if (pending != null) pending.bar().removeAllPlayers();
+    }
+
     private static void cancel(ServerPlayer player, String key) {
         TPA_TO.remove(player.getUUID());
         Pending pending = PENDING.remove(player.getUUID());

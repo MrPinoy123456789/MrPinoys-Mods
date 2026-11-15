@@ -293,6 +293,13 @@ public final class Duels {
         });
         // Second audit, 1, 3 and 4: no player or Lord action removes, punishes or changes a duellist while a duel is on.
         charter.engine.ActionEngine.guard = Duels::refusesAction;
+        // A thing thrown right beside the pit is stopped as it appears, before its first tick (third audit, 8).
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (!CharterServer.running() || !knobs().duelsEnabled || !inArenaLevel(level)) return;
+            if (!(entity instanceof net.minecraft.world.entity.projectile.Projectile) && !(entity instanceof net.minecraft.world.entity.AreaEffectCloud)) return;
+            if (!nearPit(entity)) return;
+            if (stops(entity, owner(entity))) entity.discard();
+        });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> left(handler.player));
         // Tags left by a crash mid duel come off at the next join.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> joined(handler.player));
@@ -304,7 +311,10 @@ public final class Duels {
                 paused != null && sideOf(player.getUUID()) != null ? InteractionResult.FAIL : InteractionResult.PASS);
         UseBlockCallback.EVENT.register(PHASE, (player, level, hand, hit) ->
                 paused != null && sideOf(player.getUUID()) != null ? InteractionResult.FAIL : InteractionResult.PASS);
+        // In a duel a duellist places no fluid and no block, staff included (third audit, 7).
+        UseBlockCallback.EVENT.register(PHASE, (player, level, hand, hit) -> placing(player, player.getItemInHand(hand)) ? InteractionResult.FAIL : InteractionResult.PASS);
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (placing(player, player.getItemInHand(hand))) return InteractionResult.FAIL;
             if (paused != null && sideOf(player.getUUID()) != null) return InteractionResult.FAIL;
             if (phase == Phase.FIGHT && player instanceof ServerPlayer sp && sideOf(sp.getUUID()) != null) {
                 var item = sp.getItemInHand(hand);
@@ -650,7 +660,7 @@ public final class Duels {
         body.add(BookDialogs.text(line(Side.RED)));
         body.add(BookDialogs.text(line(Side.BLUE)));
         // Owner, 2026-11-15: "have a warning about disconnects". On the screen with Agree and Ready, so it has been seen.
-        body.add(BookDialogs.text(Text.get("duel.disconnect_warn")));
+        body.add(BookDialogs.text(Text.get("duel.disconnect_warn") + " " + Text.get("duel.time_draw", "minutes", Math.max(1, knobs().duelMinutes))));
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(BookDialogs.act(player, Text.get("duel.button.stake"), null, Duels::stakeForm).icon(BookIcons.YES));
         int seen = version;
@@ -834,6 +844,8 @@ public final class Duels {
         }
         tagDuel(red, blue);
         tagDuel(blue, red);
+        charter.mc.cmd.Teleports.cancelQuietly(red);
+        charter.mc.cmd.Teleports.cancelQuietly(blue);
         walkOut(red.level().getServer());
         title(red, String.valueOf(COUNT_SECONDS), Text.get("duel.disconnect_count"), ChatFormatting.GOLD);
         title(blue, String.valueOf(COUNT_SECONDS), Text.get("duel.disconnect_count"), ChatFormatting.GOLD);
@@ -857,7 +869,10 @@ public final class Duels {
      */
     static charter.engine.Reason refusesAction(charter.engine.Actor actor, charter.engine.Action action) {
         if (phase == Phase.SETUP || !CharterServer.running()) return null;
-        if (actor instanceof charter.engine.Actor.Admin || actor instanceof charter.engine.Actor.System) return null;
+        // Staff and votes are not asked (third audit, 1): a vote settling on its timer must never be killed by a duel.
+        // If a passed vote leaves a duellist unable to fight, that fight is called off as a draw, as a staff act would.
+        if (actor instanceof charter.engine.Actor.Admin || actor instanceof charter.engine.Actor.System
+                || actor instanceof charter.engine.Actor.Vote) return null;
         String kind = action.getClass().getSimpleName();
         if (!LOCKED.contains(kind)) return null;
         if (!(action instanceof Record r)) return null;
@@ -870,7 +885,7 @@ public final class Duels {
                 continue;
             }
             if (v instanceof PlayerId id && sideOf(id.value()) != null) return IN_DUEL;
-            if (v instanceof charter.id.OrgId org && (kind.equals("DissolveOrg") || kind.equals("Secede"))) {
+            if (v instanceof charter.id.OrgId org && kind.equals("DissolveOrg")) {
                 for (UUID side : new UUID[] {RED.player, BLUE.player}) {
                     if (side == null) continue;
                     var m = rt.state.membership(new PlayerId(side));
@@ -881,9 +896,14 @@ public final class Duels {
         return null;
     }
 
-    static final java.util.Set<String> LOCKED = java.util.Set.of("LordKick", "LordSuspend", "Expel", "Leave", "AskToLeave", "BreakAway",
-            "Secede", "DissolveOrg", "SetRace", "RemoveLord", "Arrest", "Confine", "Sentence", "Execute", "DeliverCapture",
-            "NameFugitive", "FineCustody");
+    /**
+     * Only what changes the fight itself (third audit, 2): a kick or suspend takes the player out, an arrest, confinement,
+     * capture delivery or execution holds them, and losing their race (a race change, or their race kingdom dissolved)
+     * makes them a drifter. Leaving or being expelled keeps the race, so it goes through: a duel is no shelter from a
+     * Lord's ordinary rule.
+     */
+    static final java.util.Set<String> LOCKED = java.util.Set.of("LordKick", "LordSuspend", "Arrest", "Confine", "DeliverCapture",
+            "Execute", "SetRace", "DissolveOrg");
     static final charter.engine.Reason IN_DUEL = new charter.engine.Reason("in_duel", "They're in a duel. Wait for it to end.");
 
     static void fight(MinecraftServer server) {
@@ -963,7 +983,7 @@ public final class Duels {
      * and tap the gate twice with nothing in hand.
      */
     static void askToYield(ServerPlayer sp) {
-        if (paused != null || !sp.getMainHandItem().isEmpty()) return;
+        if (paused != null || !sp.getMainHandItem().isEmpty() || !sp.getOffhandItem().isEmpty() || sp.isUsingItem()) return;
         Long asked = YIELD_ASKED.get(sp.getUUID());
         if (asked != null && ticks - asked <= YIELD_TICKS) {
             YIELD_ASKED.remove(sp.getUUID());
@@ -1033,6 +1053,9 @@ public final class Duels {
             boolean kept = charter.mc.combat.Capture.busy(p) || charter.mc.combat.Capture.carrying(p)
                     || charter.mc.justice.Jail.held(new PlayerId(p.getUUID()));
             untagDuel(p);
+            // A player who died (a staff /kill in the count) respawns as usual: no restore or move on a dead body.
+            // The loser of a killing blow is not dead here (the death was cancelled); one who really died has a death timer.
+            if (p.deathTime > 0 || p.isRemoved()) kept = true;
             if (!kept) restore(p, won, health[side.ordinal()], effects.get(side.ordinal()));
             if (level != null && !kept && (!off || inPit(p))) put(p, level, outside(side));
             if (off) {
@@ -1136,8 +1159,11 @@ public final class Duels {
         ServerLevel level = server == null ? null : arenaLevel(server);
         if (e != null) {
             Side side = Side.valueOf(e.side());
-            if (level != null && inPit(player)) put(player, level, outside(side));
-            if (e.snapshot()) restore(player, e.won(), e.health(), DuelRejoin.holders(e.effects()));
+            // Only a player still in the pit is restored (third audit, 8): one restored before, whose entry a failed save
+            // kept, is outside it already and gets nothing a second time.
+            boolean there = level != null && inPit(player);
+            if (there) put(player, level, outside(side));
+            if (there && e.snapshot()) restore(player, e.won(), e.health(), DuelRejoin.holders(e.effects()));
             return;
         }
         if (level != null && phase != Phase.SETUP && sideOf(player.getUUID()) == null && inPit(player)) walkOut(player, level);
@@ -1271,6 +1297,14 @@ public final class Duels {
         }
     }
 
+    /** Whether a duellist in a duel underway is about to place a fluid or a block. */
+    static boolean placing(Player player, net.minecraft.world.item.ItemStack stack) {
+        if (phase == Phase.SETUP || sideOf(player.getUUID()) == null) return false;
+        var item = stack.getItem();
+        return item instanceof net.minecraft.world.item.BlockItem
+                || (item instanceof net.minecraft.world.item.BucketItem && !stack.is(net.minecraft.world.item.Items.BUCKET));
+    }
+
     /** Whether the fight is paused for a dropped connection (or counting back in after one). */
     public static boolean paused() {
         return paused != null;
@@ -1380,22 +1414,48 @@ public final class Duels {
         int removed = 0;
         for (Entity e : level.getEntities((Entity) null, box, e -> e instanceof net.minecraft.world.entity.projectile.Projectile
                 || e instanceof net.minecraft.world.entity.AreaEffectCloud)) {
-            Entity owner = e instanceof net.minecraft.world.entity.TraceableEntity t ? t.getOwner() : null;
-            // A duellist's shot released from outside the pit (drawn inside, loosed from behind the wall) goes (second
-            // audit, F).
-            if (phase == Phase.FIGHT && owner instanceof ServerPlayer o && sideOf(o.getUUID()) != null && e.tickCount <= 2 && !inPit(o)) {
-                e.discard();
-                removed++;
-                continue;
-            }
-            if (mayThrowHere(owner)) continue;
-            // A trident is someone's weapon: between duels one lying in the pit stays to be picked up (spawn keeps it
-            // harmless); only a duel takes it out.
-            if (phase == Phase.SETUP && e instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident) continue;
+            if (!stops(e, owner(e))) continue;
             e.discard();
             removed++;
         }
         return removed;
+    }
+
+    static Entity owner(Entity e) {
+        return e instanceof net.minecraft.world.entity.TraceableEntity t ? t.getOwner() : null;
+    }
+
+    /**
+     * Whether this thrown or fired thing near the pit is stopped (third audit, 3). Never a trident: it is someone's weapon,
+     * and a third party's cannot hurt a duellist anyway. Potions and their clouds, arrows, wind charges, snowballs, eggs
+     * and bobbers go unless their owner may throw there. Pearls, bottles and rockets are left alone on the road and the
+     * stand; in a duel one from anyone else is stopped only once it is inside the pit itself.
+     */
+    static boolean stops(Entity e, Entity owner) {
+        if (e instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident) return false;
+        boolean reaches = e instanceof net.minecraft.world.entity.AreaEffectCloud
+                || e instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion
+                || e instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow
+                || e instanceof net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.AbstractWindCharge
+                || e instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball
+                || e instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg
+                || e instanceof net.minecraft.world.entity.projectile.FishingHook;
+        // A duellist's shot released from outside the pit (drawn inside, loosed from behind the wall) goes (second
+        // audit, F).
+        if (reaches && phase == Phase.FIGHT && owner instanceof ServerPlayer o && sideOf(o.getUUID()) != null && e.tickCount <= 2 && !inPit(o)) {
+            return true;
+        }
+        if (mayThrowHere(owner)) return false;
+        if (reaches) return true;
+        return phase != Phase.SETUP && inPit(e.level(), e.getX(), e.getY(), e.getZ());
+    }
+
+    static boolean nearPit(Entity e) {
+        int[] b = knobs().duelPit;
+        double m = THROWN_MARGIN;
+        return e.getX() >= Math.min(b[0], b[3]) - m && e.getX() < Math.max(b[0], b[3]) + 1 + m
+                && e.getY() >= Math.min(b[1], b[4]) - m && e.getY() < Math.max(b[1], b[4]) + 1 + m
+                && e.getZ() >= Math.min(b[2], b[5]) - m && e.getZ() < Math.max(b[2], b[5]) + 1 + m;
     }
 
     static boolean mayThrowHere(Entity owner) {
@@ -1541,6 +1601,11 @@ public final class Duels {
     public static Vec3 testPutBack(ServerPlayer player, ServerLevel level) {
         Side side = sideOf(player.getUUID());
         return side == null ? null : putBackSpot(player, level, side);
+    }
+
+    /** Whether the sweep would stop this entity now, for tests. */
+    public static boolean testStops(Entity e) {
+        return stops(e, owner(e));
     }
 
     /** Ends the pause's grace now: the leaver loses at the next tick, for tests. */

@@ -120,8 +120,29 @@ public final class DuelGuardGameTest {
                     "A Lord could kick a duellist mid fight");
             helper.assertTrue("in_duel".equals(Duels.testRefuses(new Actor.Player(lordId), new charter.moderation.actions.LordSuspend(b, 60_000L, "x"))),
                     "A Lord could suspend a duellist mid fight");
-            helper.assertTrue("in_duel".equals(Duels.testRefuses(new Actor.Player(lordId), new charter.org.actions.Expel(org, r))),
-                    "A Lord could expel a duellist mid fight");
+            // Third audit, 2: expelling or leaving keeps the race, so it is no shelter: it goes through.
+            helper.assertTrue(Duels.testRefuses(new Actor.Player(lordId), new charter.org.actions.Expel(org, r)) == null,
+                    "A Lord's expel of a duellist was refused");
+            // Third audit, 1: a vote settling on its timer is never refused by a duel.
+            helper.assertTrue(Duels.testRefuses(new Actor.Vote(new charter.id.VoteId(java.util.UUID.randomUUID())),
+                    new charter.moderation.actions.LordKick(r, "x")) == null, "A vote was refused by a duel");
+            // Third audit, 3: a trident is never stopped; snowballs are; a pearl only once it is inside the pit in a duel.
+            var trident = EntityTypes.TRIDENT.create(kit.level, EntitySpawnReason.COMMAND);
+            trident.setOwner(officer);
+            trident.setPos(mid.getX() + 0.5, kit.y + 1, mid.getZ() + 0.5);
+            helper.assertTrue(!Duels.testStops(trident), "A trident would be deleted");
+            var snowball = EntityTypes.SNOWBALL.create(kit.level, EntitySpawnReason.COMMAND);
+            snowball.setOwner(officer);
+            snowball.setPos(mid.getX() + 0.5, kit.y + 1, mid.getZ() + 0.5);
+            helper.assertTrue(Duels.testStops(snowball), "A bystander's snowball in the pit was let through");
+            var pearlIn = EntityTypes.ENDER_PEARL.create(kit.level, EntitySpawnReason.COMMAND);
+            pearlIn.setOwner(officer);
+            pearlIn.setPos(mid.getX() + 0.5, kit.y + 1, mid.getZ() + 0.5);
+            helper.assertTrue(Duels.testStops(pearlIn), "A bystander's pearl inside the pit in a fight was let through");
+            var pearlRoad = EntityTypes.ENDER_PEARL.create(kit.level, EntitySpawnReason.COMMAND);
+            pearlRoad.setOwner(officer);
+            pearlRoad.setPos(mid.getX() + 0.5, kit.y + 1, mid.getZ() + 11.5);
+            helper.assertTrue(!Duels.testStops(pearlRoad), "A bystander's pearl on the road beside the pit was stopped");
             var kick = rt.engine.run(new Actor.Player(lordId), new charter.moderation.actions.LordKick(r, "x"));
             helper.assertTrue(!kick.done(), "The engine ran a Lord's kick of a duellist");
             helper.assertTrue(Duels.testRefuses(new Actor.Admin("staff"), new charter.moderation.actions.LordKick(r, "x")) == null,

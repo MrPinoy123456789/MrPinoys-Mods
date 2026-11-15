@@ -115,7 +115,7 @@ public final class DuelDisconnectGameTest {
             Duels.testStake(blue, 5);
             // The warning is on the screen that carries Agree and Ready.
             var shown = BookDialogs.LAST.get(red.getUUID());
-            helper.assertTrue(shown != null && shown.body().stream().anyMatch(c -> c.getString().equals(warn)),
+            helper.assertTrue(shown != null && shown.body().stream().anyMatch(c -> c.getString().startsWith(warn)),
                     "The duel screen does not warn about disconnects");
             // A disconnect in the count calls it off, stakes back.
             Duels.testReady(red, blue);
