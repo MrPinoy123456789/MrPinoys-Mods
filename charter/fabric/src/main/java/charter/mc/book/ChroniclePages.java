@@ -64,6 +64,7 @@ public final class ChroniclePages {
             buttons.add(BookDialogs.act(player, Text.get(n == 1 ? "book.chronicle.realm" : "book.chronicle.realm_older", "n", n), null,
                     p -> read(p, null, at)).icon(BookIcons.CHRONICLE));
         }
+        buttons.add(charter.mc.duel.DuelPages.button(player, p -> page(p, parent)));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.button.chronicle"),
                 List.of(BookDialogs.text(Text.get("book.chronicle.intro"))), buttons,
                 BookDialogs.back(player, p -> parent.accept(p, null))));

@@ -46,6 +46,7 @@ public final class Persistence {
             ACTIONS.register("gates.won", charter.gates.RecordGatesWon.class);
             EVENTS.registerNested(charter.gates.GatesEvents.class, charter.history.HistoryEvent.class);
         }
+        if (!EVENTS.has(charter.duel.DuelEvents.Won.class)) EVENTS.registerNested(charter.duel.DuelEvents.class, charter.history.HistoryEvent.class);
         charter.mc.granary.GranaryBook.register();
         charter.mc.justice.CellBook.register();
     }

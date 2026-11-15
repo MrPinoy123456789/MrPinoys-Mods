@@ -106,6 +106,8 @@
       "charter.gametest.DuelDisconnectGameTest",
       "charter.gametest.DuelGuardGameTest",
       "charter.gametest.DuelGraceGameTest",
+      "charter.gametest.DuelTermsGameTest",
+      "charter.gametest.DuelReverseGameTest",
       "charter.gametest.PortalSafeZoneGameTest",
       "charter.gametest.StationCommandsGameTest"
     ]

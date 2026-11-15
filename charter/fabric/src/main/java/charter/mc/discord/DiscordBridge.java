@@ -127,6 +127,17 @@ public final class DiscordBridge {
     }
 
     /** True while the bot is set up and running. */
+    /** The REST client and the duel stakes channel, when the bot is running and the channel is set; else null. */
+    public static DiscordRest stakesRest() {
+        DiscordConfig c = config;
+        return rest != null && c != null && c.stakesChannelId != null && !c.stakesChannelId.isBlank() ? rest : null;
+    }
+
+    public static String stakesChannel() {
+        DiscordConfig c = config;
+        return c == null || c.stakesChannelId == null ? "" : c.stakesChannelId.strip();
+    }
+
     public static boolean on() {
         return links != null;
     }
@@ -239,6 +250,8 @@ public final class DiscordBridge {
         if (old.linkRewardValor != fresh.linkRewardValor) changed.add(line("linkRewardValor", old.linkRewardValor, fresh.linkRewardValor));
         if (!java.util.Objects.equals(old.linkRewardCommand, fresh.linkRewardCommand)) changed.add(line("linkRewardCommand", old.linkRewardCommand, fresh.linkRewardCommand));
         if (!java.util.Objects.equals(old.staffRoleId, fresh.staffRoleId)) changed.add(line("staffRoleId", old.staffRoleId, fresh.staffRoleId));
+        if (!java.util.Objects.equals(old.stakesChannelId, fresh.stakesChannelId)) changed.add(line("stakesChannelId", old.stakesChannelId, fresh.stakesChannelId));
+        old.stakesChannelId = fresh.stakesChannelId;
         old.notifyJoinRequests = fresh.notifyJoinRequests;
         old.notifyRaids = fresh.notifyRaids;
         old.linkTip = fresh.linkTip;

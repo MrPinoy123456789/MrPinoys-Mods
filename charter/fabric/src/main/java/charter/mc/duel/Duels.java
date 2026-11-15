@@ -103,6 +103,9 @@ public final class Duels {
     static final class Corner {
         UUID player;
         int stake;
+        /** This side's terms (empty for none) and how many days they run if this side loses. */
+        String terms = "";
+        int days = DuelText.DAYS_DEFAULT;
         boolean agreed;
         boolean ready;
         /** The last tick this side did anything in setup, and the tick it was taken. */
@@ -122,6 +125,8 @@ public final class Duels {
         void clear() {
             player = null;
             stake = 0;
+            terms = "";
+            days = DuelText.DAYS_DEFAULT;
             agreed = false;
             ready = false;
             active = 0;
@@ -222,6 +227,12 @@ public final class Duels {
     static DuelRejoin rejoin;
     /** For tests: a player the duel treats as offline. */
     static UUID testGone;
+    static DuelRecord record;
+    /** Who backed down in the count and why, read by the next {@link #end} and then cleared. */
+    static UUID backer;
+    static String backReason = "";
+    /** The duel as it stood when the count started: what the record writes at the end. */
+    static DuelRecord.Result frozen;
     /** The duel being counted down or fought, named in both bank lines (audit 2026-11-15, 9). */
     static String duelId = "";
     /** Bumped by every stake or side change; an Agree or Ready made on an older screen is not taken (audit 8). */
@@ -244,9 +255,11 @@ public final class Duels {
 
     public static void register() {
         foundryHook();
+        DuelPages.register();
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             reset();
             escrow = new DuelEscrow(CharterServer.charterDir(server).resolve("duel-escrow.json"));
+            record = new DuelRecord(CharterServer.charterDir(server).resolve("duel-log.json"));
             // Stakes held when the server last stopped or crashed go back to their owners.
             escrow.refundHeld();
             escrow.pay(rt());
@@ -300,7 +313,7 @@ public final class Duels {
             // Only damage from outside play (falling out of the world, /kill) is a draw. Mobs and third parties never
             // reach here: their damage is refused first.
             if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) end(CharterServer.server(), null, "draw_other");
-            else lose(loser);
+            else lose(loser, duelHit(loser, source) ? "kill" : "died");
             return false;
         });
         // Second audit, 3: while a duel is underway nobody leads, arrests, carries or otherwise handles a duellist, and a
@@ -358,6 +371,30 @@ public final class Duels {
      * dependency: Foundry missing or older leaves this silently off, and the duel still never loses to a third party's
      * yank (the ring out needs the opponent's own hit).
      */
+    private static java.lang.reflect.Method shiftCooldowns;
+    private static boolean shiftLooked;
+
+    /**
+     * Moves every running Foundry cooldown of this player forward by {@code ticks} (the pause), through
+     * {@code foundry.api.FoundryCooldowns.shift}. Silent when Foundry is missing or older. Server thread only.
+     */
+    static void foundryShift(UUID player, long ticks) {
+        if (!shiftLooked) {
+            shiftLooked = true;
+            try {
+                shiftCooldowns = Class.forName("foundry.api.FoundryCooldowns").getMethod("shift", UUID.class, long.class);
+            } catch (ReflectiveOperationException | LinkageError e) {
+                shiftCooldowns = null;
+            }
+        }
+        if (shiftCooldowns == null || ticks <= 0) return;
+        try {
+            shiftCooldowns.invoke(null, player, ticks);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // A Foundry that fails here changes nothing of the duel.
+        }
+    }
+
     static void foundryHook() {
         try {
             java.util.function.BiPredicate<ServerPlayer, ServerPlayer> rule = Duels::foundryMay;
@@ -394,6 +431,7 @@ public final class Duels {
         paused = null;
         resumeAt = 0;
         HELD.clear();
+        frozen = null;
         version++;
     }
 
@@ -684,10 +722,13 @@ public final class Duels {
         Corner me = corner(mine);
         Corner them = corner(other(mine));
         List<Component> body = new ArrayList<>();
-        body.add(BookDialogs.text(line(Side.RED)));
-        body.add(BookDialogs.text(line(Side.BLUE)));
-        // Owner, 2026-11-15: "have a warning about disconnects". On the screen with Agree and Ready, so it has been seen.
-        body.add(BookDialogs.text(warning() + " " + Text.get("duel.time_draw", "minutes", Math.max(1, knobs().duelMinutes))));
+        // Three lines at most: each side with its stake and terms, then the disconnect warning and the time limit (owner,
+        // 2026-11-15), with the terms rule after them when there are terms. On the screen with Agree and Ready.
+        body.add(BookDialogs.text(line(Side.RED) + (RED.terms.isEmpty() ? "" : " " + termsLine(Side.RED))));
+        body.add(BookDialogs.text(line(Side.BLUE) + (BLUE.terms.isEmpty() ? "" : " " + termsLine(Side.BLUE))));
+        boolean anyTerms = !RED.terms.isEmpty() || !BLUE.terms.isEmpty();
+        body.add(BookDialogs.text(warning() + " " + Text.get("duel.time_draw", "minutes", Math.max(1, knobs().duelMinutes))
+                + (anyTerms ? " " + Text.get("duel.terms_rule") : "")));
         List<BookButton> buttons = new ArrayList<>();
         buttons.add(BookDialogs.act(player, Text.get("duel.button.stake"), null, Duels::stakeForm).icon(BookIcons.YES));
         int seen = version;
@@ -710,6 +751,18 @@ public final class Duels {
         return Text.get("duel.line", "side", sideName(side), "player", name(c.player), "stake", stakeWords(c.stake), "state", state);
     }
 
+    /** "Red's terms, 7 days: no kills on Everdelle". Player text, shown as plain text only. */
+    /** Notes who is backing down in the count and why (a lang key), for the record the coming end writes. */
+    static void backedDown(UUID player, String reasonKey) {
+        backer = player;
+        backReason = Text.get(reasonKey);
+    }
+
+    static String termsLine(Side side) {
+        Corner c = corner(side);
+        return Text.get("duel.terms_line", "side", sideName(side), "days", c.days, "terms", c.terms);
+    }
+
     static String stakeWords(int sovereigns) {
         return sovereigns == 0 ? Text.get("duel.friendly") : Coin.words(Coin.marks(sovereigns));
     }
@@ -717,8 +770,10 @@ public final class Duels {
     static void stakeForm(ServerPlayer player) {
         Side mine = sideOf(player.getUUID());
         if (mine == null || phase != Phase.SETUP) return;
-        List<BookInput> inputs = List.of(BookDialogs.textInput("stake", Text.get("duel.form_stake"),
-                String.valueOf(corner(mine).stake), 9));
+        Corner me = corner(mine);
+        List<BookInput> inputs = List.of(BookDialogs.textInput("stake", Text.get("duel.form_stake"), String.valueOf(me.stake), 9),
+                BookDialogs.textInput("terms", Text.get("duel.form_terms"), me.terms, DuelText.MAX),
+                BookDialogs.textInput("days", Text.get("duel.form_days"), String.valueOf(me.days), 2));
         BookDialogs.show(player, BookDialogs.form(Text.get("duel.title"), List.of(BookDialogs.text(Text.get("duel.form_intro"))), inputs,
                 BookDialogs.submit(player, Text.get("duel.form_set"), null, inputs, form -> setStake(form.player(), form.raw())),
                 BookDialogs.back(player, p -> screen(p, null))));
@@ -727,10 +782,33 @@ public final class Duels {
     static void setStake(ServerPlayer player, String raw) {
         Side mine = sideOf(player.getUUID());
         if (mine == null || phase != Phase.SETUP) return;
-        var values = FormValues.split(raw, 1).orElse(null);
+        var values = FormValues.split(raw, 3).or(() -> FormValues.split(raw, 1)).orElse(null);
         var n = values == null ? java.util.OptionalInt.empty() : FormValues.integer(values.get(0).strip());
         if (n.isEmpty() || n.getAsInt() < 0) {
             screen(player, Text.get("duel.stake_bad"));
+            return;
+        }
+        Corner mineCorner = corner(mine);
+        String terms = values.size() > 1 ? DuelText.clean(values.get(1)) : mineCorner.terms;
+        int days = values.size() > 2 ? DuelText.days(values.get(2)) : mineCorner.days;
+        if (days < 0) {
+            screen(player, Text.get("duel.days_bad", "max", DuelText.DAYS_MAX));
+            return;
+        }
+        // The chat filter (owner, 2026-11-15: "filter terms"). The line is never shown back or to anyone else.
+        if (!DuelText.allowed(terms)) {
+            screen(player, Text.get("duel.terms_reword"));
+            return;
+        }
+        boolean termsChanged = !terms.equals(mineCorner.terms) || days != mineCorner.days;
+        mineCorner.terms = terms;
+        mineCorner.days = days;
+        if (termsChanged && n.getAsInt() == mineCorner.stake) {
+            mineCorner.active = ticks;
+            unready();
+            screen(player, Text.get(terms.isEmpty() ? "duel.terms_none" : "duel.terms_set"));
+            ServerPlayer opp = online(corner(other(mine)).player);
+            if (opp != null) screen(opp, Text.get("duel.terms_changed", "player", player.getPlainTextName()));
             return;
         }
         String why = cannotPay(player.getUUID(), n.getAsInt());
@@ -749,7 +827,8 @@ public final class Duels {
         unready();
         screen(player, Text.get("duel.stake_set", "stake", stakeWords(n.getAsInt())));
         ServerPlayer opp = online(corner(other(mine)).player);
-        if (opp != null) screen(opp, Text.get("duel.stake_changed", "player", player.getPlainTextName(), "stake", stakeWords(n.getAsInt())));
+        if (opp != null) screen(opp, Text.get(termsChanged ? "duel.terms_changed" : "duel.stake_changed", "player", player.getPlainTextName(),
+                "stake", stakeWords(n.getAsInt())));
     }
 
     /** Why this player's bank cannot cover the stake, or null. A friendly duel needs no bank. */
@@ -836,6 +915,14 @@ public final class Duels {
                 return;
             }
         }
+        // The word list may have changed since the terms were set: a line it now refuses stops the start.
+        for (Corner c : List.of(RED, BLUE)) {
+            if (!DuelText.allowed(c.terms)) {
+                unready();
+                refreshBoth(Text.get("duel.terms_reword_start", "player", name(c.player)));
+                return;
+            }
+        }
         var port = rt().state.payment;
         duelId = Long.toString(System.currentTimeMillis(), 36);
         if (RED.stake > 0 && !escrow.hold(port, RED.player, Coin.marks(RED.stake), holdReason(BLUE.player))) {
@@ -863,6 +950,7 @@ public final class Duels {
             c.hitAt = -1_000_000;
             c.pearlAt = -1_000_000;
         }
+        frozen = freeze();
         phase = Phase.COUNTDOWN;
         countUntil = ticks + COUNT_SECONDS * 20L;
         for (ServerPlayer p : List.of(red, blue)) {
@@ -878,6 +966,34 @@ public final class Duels {
                 : Text.get("duel.disconnect_count_off");
         title(red, String.valueOf(COUNT_SECONDS), sub, ChatFormatting.GOLD);
         title(blue, String.valueOf(COUNT_SECONDS), sub, ChatFormatting.GOLD);
+    }
+
+    /** The duel as it stands now, for the record: names, kingdoms, stakes and terms. */
+    static DuelRecord.Result freeze() {
+        DuelRecord.Result r = new DuelRecord.Result();
+        r.id = duelId;
+        r.red = RED.player;
+        r.blue = BLUE.player;
+        r.redName = name(RED.player);
+        r.blueName = name(BLUE.player);
+        r.redKingdom = kingdomName(RED.player);
+        r.blueKingdom = kingdomName(BLUE.player);
+        r.redStake = RED.stake;
+        r.blueStake = BLUE.stake;
+        r.redTerms = RED.terms;
+        r.blueTerms = BLUE.terms;
+        r.redDays = RED.days;
+        r.blueDays = BLUE.days;
+        return r;
+    }
+
+    static java.util.Optional<charter.id.OrgId> kingdomOf(UUID player) {
+        CharterRuntime rt = rt();
+        return rt.state.membership(new PlayerId(player)).map(m -> rt.state.root(m.org()));
+    }
+
+    static String kingdomName(UUID player) {
+        return kingdomOf(player).flatMap(id -> rt().state.org(id)).map(o -> o.name()).orElse("");
     }
 
     /** "duel stake, duel mhx2k1, vs Moss": both bank lines name the duel and the other side. */
@@ -1029,15 +1145,16 @@ public final class Duels {
     /** A duellist's sneaking click on their own gate in the fight: they give up, a loss. */
     static void giveUp(ServerPlayer player) {
         bar(player, Text.get("duel.yielded"), ChatFormatting.GRAY);
-        lose(player);
+        lose(player, "yield");
     }
 
     /** A duellist fell, yielded or logged out: the other side wins. */
-    static void lose(ServerPlayer loser) {
+    /** {@code how} is how they lost, for the record: kill, yield, logout, ringout or pearl. */
+    static void lose(ServerPlayer loser, String how) {
         Side lost = sideOf(loser.getUUID());
         if (lost == null || phase != Phase.FIGHT) return;
         MinecraftServer server = CharterServer.server();
-        end(server, other(lost), "win");
+        end(server, other(lost), how);
     }
 
     /**
@@ -1059,7 +1176,21 @@ public final class Duels {
         UUID loserId = winner == null ? null : winner == Side.RED ? blue : red;
         String payReason = loserId == null ? "" : DuelEscrow.PAY + ", duel " + duelId + ", beat " + name(loserId);
         escrow.settle(red, blue, winnerId, payReason, Duels::refundReason);
+        // Owner, 2026-11-15: once both readied the duel has a record, fought or not ("log that they backed down").
+        DuelRecord.Result result = frozen;
+        UUID backed = backer;
+        String why = backReason;
+        backer = null;
+        backReason = "";
         reset();
+        if (result != null) {
+            if (backed != null && winnerId == null) {
+                result.backer = backed;
+                result.backReason = why;
+                how = "backdown";
+            }
+            written(result, winnerId, how);
+        }
         endedRed = red;
         endedBlue = blue;
         endedAt = ticks;
@@ -1106,10 +1237,63 @@ public final class Duels {
             ServerPlayer wp = online(w);
             boolean flawless = wp != null && wp.getHealth() >= wp.getMaxHealth();
             String line = Text.get(flawless ? "duel.result_flawless" : "duel.result", "winner", name(w), "loser", name(l));
+            // The loser's terms, as plain text: no colour, click or hover can ride in on them.
+            Component owes = result != null && result.term != null
+                    ? Component.literal(Text.get("duel.result_terms", "loser", result.loserName(), "winner", result.winnerName(),
+                            "days", result.loserDays(), "terms", result.loserTerms())).withStyle(ChatFormatting.YELLOW)
+                    : null;
             Vec3 middle = middle();
             for (ServerPlayer p : level.players()) {
-                if (p.position().distanceTo(middle) <= 48) p.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.GOLD));
+                if (p.position().distanceTo(middle) > 48) continue;
+                p.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.GOLD));
+                if (owes != null) p.sendSystemMessage(owes);
             }
+        }
+    }
+
+    /**
+     * Writes a finished duel: the result and tallies, the loser's terms (standing for their days), the Chronicle line of
+     * both kingdoms and the stakes list when coin moved or terms are owed.
+     */
+    static void written(DuelRecord.Result r, UUID winner, String how) {
+        if (record == null) return;
+        CharterRuntime rt = rt();
+        long now = rt.clock.now();
+        r.at = now;
+        r.how = how;
+        r.winner = winner;
+        UUID loser = r.loser();
+        if (loser != null && !r.loserTerms().isEmpty()) {
+            r.term = DuelRecord.TermState.STANDING;
+            r.termUntil = now + r.loserDays() * 86_400_000L;
+            var lordOf = charter.moderation.LordRules.kingdomOf(rt.state, new PlayerId(loser));
+            r.loserLord = lordOf.isPresent();
+            r.loserLordOf = lordOf.flatMap(id -> rt.state.org(id)).map(o -> o.name()).orElse("");
+        }
+        r.discordPending = r.listed();
+        record.add(r);
+        if (!r.listed() || r.draw()) return;
+        var wk = kingdomOf(winner);
+        var lk = kingdomOf(loser);
+        if (wk.isEmpty() || lk.isEmpty()) return;
+        rt.state.history.record(new charter.duel.DuelEvents.Won(now, new PlayerId(winner), new PlayerId(loser), wk.get(), lk.get(),
+                r.pot() > 0 ? stakeWords(r.pot()) : null, r.term != null), "duel", false);
+    }
+
+    /** Every minute: terms whose days are up end, with a Chronicle line and an edit to the stakes list. */
+    static void expireTerms() {
+        if (record != null) expireTerms(rt().clock.now());
+    }
+
+    static void expireTerms(long now) {
+        if (record == null) return;
+        CharterRuntime rt = rt();
+        for (DuelRecord.Result r : record.expire(now)) {
+            var ok = kingdomOf(r.loser());
+            var wk = kingdomOf(r.winner);
+            if (ok.isEmpty() || wk.isEmpty()) continue;
+            rt.state.history.record(new charter.duel.DuelEvents.TermEnded(now, new PlayerId(r.loser()), new PlayerId(r.winner),
+                    ok.get(), wk.get()), "duel", false);
         }
     }
 
@@ -1231,6 +1415,7 @@ public final class Duels {
         } else if (phase == Phase.COUNTDOWN) {
             // Owner, 2026-11-15: "countdown disconnect is a draw". Called off, stakes back, as walking off in the count.
             ServerPlayer opp = online(corner(other(mine)).player);
+            backedDown(player.getUUID(), "duel.back.disconnected");
             end(CharterServer.server(), null, "draw_unfit");
             if (opp != null) bar(opp, Text.get("duel.cant_fight_off", "player", player.getPlainTextName()), ChatFormatting.GRAY);
         } else if (paused != null) {
@@ -1247,7 +1432,7 @@ public final class Duels {
                 || ticks - corner(mine).hitAt <= HIT_TICKS) {
             // One pause per player per duel; and none for a drop out of the pit or just after the opponent's hit, so a drop
             // can never turn a ring out into a put back (fourth audit, 1). A loss at once.
-            lose(player);
+            lose(player, "logout");
         } else {
             pause(player, mine);
         }
@@ -1319,6 +1504,8 @@ public final class Duels {
                 for (Corner c : List.of(RED, BLUE)) {
                     c.hitAt += length;
                     c.pearlAt += length;
+                    // Foundry ability and race move cooldowns keep the time they had left (Foundry 4b30f11e on).
+                    if (c.player != null) foundryShift(c.player, length);
                     ServerPlayer p = online(c.player);
                     Held h = p == null ? null : HELD.get(p.getUUID());
                     if (h != null) h.release(p);
@@ -1381,7 +1568,11 @@ public final class Duels {
             ServerLevel arena = arenaLevel(server);
             if (arena != null) sweepThrown(arena);
         }
-        if (ticks % 1200 == 0) escrow.pay(rt());
+        if (ticks % 1200 == 0) {
+            escrow.pay(rt());
+            expireTerms();
+        }
+        DuelStakes.tick(server, record, ticks);
         if (phase == Phase.SETUP) {
             if (ticks % 20 == 0) strays();
             return;
@@ -1422,8 +1613,9 @@ public final class Duels {
                 if (c.out > 0) c.out--;
             } else if (++c.out >= OUT_TICKS) {
                 c.out = 0;
-                if (ticks - c.hitAt <= HIT_TICKS + OUT_TICKS || ticks - c.pearlAt <= PEARL_TICKS + OUT_TICKS) {
-                    lose(p);
+                boolean pearl = ticks - c.pearlAt <= PEARL_TICKS + OUT_TICKS;
+                if (pearl || ticks - c.hitAt <= HIT_TICKS + OUT_TICKS) {
+                    lose(p, pearl ? "pearl" : "ringout");
                     return;
                 }
                 put(p, level, putBackSpot(p, level, side));
@@ -1443,12 +1635,13 @@ public final class Duels {
             // Second audit, 3: creative or spectator in the fight can only be a command, so it is that duellist's loss.
             GameType mode = p.gameMode.getGameModeForPlayer();
             if (phase == Phase.FIGHT && (mode == GameType.CREATIVE || mode == GameType.SPECTATOR || Protection.isDrifter(p))) {
-                lose(p);
+                lose(p, "forfeit");
                 return true;
             }
             boolean far = phase == Phase.COUNTDOWN && !nearGate(p);
             if (!far && cannotFight(p) == null) continue;
             String who = p.getPlainTextName();
+            if (phase == Phase.COUNTDOWN) backedDown(p.getUUID(), far ? "duel.back.walked_off" : "duel.back.unfit");
             end(server, null, "draw_unfit");
             for (ServerPlayer q : new ServerPlayer[] {red, blue}) {
                 if (q != null) bar(q, Text.get("duel.cant_fight_off", "player", who), ChatFormatting.GRAY);
@@ -1787,5 +1980,42 @@ public final class Duels {
     /** Sets this player's stake through the same check as the form. */
     public static void testStake(ServerPlayer player, int sovereigns) {
         setStake(player, FormValues.join(List.of(String.valueOf(sovereigns))));
+    }
+
+    /** Sets stake, terms and days through the same form a player sends. */
+    public static void testTerms(ServerPlayer player, int sovereigns, String terms, String days) {
+        setStake(player, FormValues.join(List.of(String.valueOf(sovereigns), terms, days)));
+    }
+
+    public static String testTermsOf(ServerPlayer player) {
+        Side mine = sideOf(player.getUUID());
+        return mine == null ? null : corner(mine).terms;
+    }
+
+    /** The newest result in the record, as its stakes line (or null), its term state and its how, for tests. */
+    public static String[] testNewest() {
+        if (record == null || record.recent(1).isEmpty()) return null;
+        DuelRecord.Result r = record.recent(1).get(0);
+        return new String[] {r.id, String.valueOf(r.term), r.how, DuelText.stakesLine(r), String.valueOf(r.discordPending),
+                String.valueOf(r.listed())};
+    }
+
+    public static int[] testTally(ServerPlayer player) {
+        return record == null ? new int[3] : record.tallyOf(player.getUUID());
+    }
+
+    /** Runs the minute's term expiry as if it were {@code now}. */
+    public static void testExpire(long now) {
+        expireTerms(now);
+    }
+
+    /** Agree, as the button on a fresh screen. */
+    public static void testAgree(ServerPlayer player) {
+        agree(player, version);
+    }
+
+    /** The chat filter to use in tests: a static (String) to boolean method, or null for none. */
+    public static void testGuard(java.lang.reflect.Method m) {
+        DuelText.guardForTests(m);
     }
 }

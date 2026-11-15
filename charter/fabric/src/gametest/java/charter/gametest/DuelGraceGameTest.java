@@ -147,6 +147,12 @@ public final class DuelGraceGameTest {
                 helper.assertTrue(Duels.paused(), "The fight resumed without a count");
                 helper.runAfterDelay(65, () -> step(cleanup, () -> {
                     helper.assertTrue(Duels.fighting() && !Duels.paused(), "The fight did not resume after the count");
+                    // Foundry cooldowns move with the pause, once at the resume, for both, by the ticks that passed.
+                    var calls = foundry.api.FoundryCooldowns.CALLS;
+                    helper.assertTrue(calls.stream().anyMatch(c -> c.startsWith(red.getUUID() + ":")) && calls.stream().anyMatch(c -> c.startsWith(blue.getUUID() + ":")),
+                            "Foundry cooldowns were not shifted for both: " + calls);
+                    helper.assertTrue(calls.stream().allMatch(c -> Long.parseLong(c.substring(c.indexOf(':') + 1)) > 0
+                            && Long.parseLong(c.substring(c.indexOf(':') + 1)) < 30 * 20), "A shift was not the pause's length: " + calls);
                     helper.assertTrue(red.getHealth() == redHealth, "The returning duellist's health changed: " + red.getHealth() + " from " + redHealth);
                     helper.assertTrue(blue.getEffect(MobEffects.REGENERATION) != null && blue.getEffect(MobEffects.REGENERATION).getDuration() >= regen - 2,
                             "The pause took effect time from the waiting duellist: " + blue.getEffect(MobEffects.REGENERATION));

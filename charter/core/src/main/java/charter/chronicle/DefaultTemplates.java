@@ -31,6 +31,12 @@ public final class DefaultTemplates {
         t.put("GatesEvents.Won", "On {when}, {kingdom} took the Gates with {left} to spare. Are you not entertained?",
                 "{kingdom} took the Gates with {left} to spare. Are you not entertained?", REALM);
 
+        // ---- the duel arena ----
+        t.put("DuelEvents.Won", "On {when}, {winner} beat {loser} in the duel pit{stake? for %}{terms?. Terms on record}.",
+                "{winner} beat {loser} in the duel pit.", KINGDOM);
+        t.put("DuelEvents.TermEnded", "On {when}, the duel terms {owed} owed {to} ran out.",
+                "{owed} is free of their duel terms.", KINGDOM);
+
         // ---- organizations and membership (OrgEvents) ----
         t.put("OrgEvents.Founded", "On {when}, {founder} founded {name} as a {preset}.",
                 "{founder} founded {name}.", REALM);

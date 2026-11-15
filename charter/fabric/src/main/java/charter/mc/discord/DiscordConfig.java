@@ -98,6 +98,11 @@ public final class DiscordConfig {
      * {@code /staff} also needs the member's linked player to be an operator. Blank: nobody can use {@code /staff}.
      */
     public String staffRoleId = "";
+    /**
+     * The channel where the bot keeps the public list of duel stakes (its id). Blank: off. Read when used, so
+     * {@code /charter admin reload} changes it at once.
+     */
+    public String stakesChannelId = "";
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
 

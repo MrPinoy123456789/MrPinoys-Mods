@@ -141,6 +141,57 @@ public final class DiscordRest {
         return call("PATCH", "/guilds/" + guildId.strip() + "/roles", body, true).thenApply(r -> r != null);
     }
 
+    /** A channel message call's answer: the HTTP status (0 when nothing arrived) and the message id on success. */
+    public record Posted(int status, String id) {
+        public boolean ok() {
+            return status / 100 == 2;
+        }
+    }
+
+    /** Posts a message to a channel (the duel stakes list). One wait on a 429, capped at 60 seconds, then one more try. */
+    public CompletableFuture<Posted> postMessage(String channelId, JsonObject message, String reason) {
+        return withBody("POST", "/channels/" + channelId.strip() + "/messages", message, reason, true);
+    }
+
+    /** Edits a message the bot posted. A 404 means it was deleted; the caller posts a new one. */
+    public CompletableFuture<Posted> editMessage(String channelId, String messageId, JsonObject message, String reason) {
+        return withBody("PATCH", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), message, reason, true);
+    }
+
+    private CompletableFuture<Posted> withBody(String method, String path, JsonObject body, String reason, boolean mayRetry) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(API + path))
+                .timeout(Duration.ofSeconds(15))
+                .header("User-Agent", USER_AGENT)
+                .header("Authorization", "Bot " + token)
+                .header("Content-Type", "application/json")
+                .header("X-Audit-Log-Reason", reason)
+                .method(method, HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenCompose(response -> {
+            int status = response.statusCode();
+            if (status == 429 && mayRetry) {
+                long waitMillis = Math.min(60_000L, retryAfterMillis(response.body()));
+                return CompletableFuture.supplyAsync(() -> null, CompletableFuture.delayedExecutor(waitMillis, TimeUnit.MILLISECONDS))
+                        .thenCompose(x -> withBody(method, path, body, reason, false));
+            }
+            if (status / 100 != 2) {
+                warn.accept("Discord " + method + " " + redact(path) + " answered " + status + ": " + clip(response.body()));
+                return CompletableFuture.completedFuture(new Posted(status, null));
+            }
+            String id = null;
+            try {
+                var json = JsonParser.parseString(response.body());
+                if (json.isJsonObject() && json.getAsJsonObject().has("id")) id = json.getAsJsonObject().get("id").getAsString();
+            } catch (RuntimeException ignored) {
+                // An edit answers with the message too; a body that does not read leaves the id as it was.
+            }
+            return CompletableFuture.completedFuture(new Posted(status, id));
+        }).exceptionally(e -> {
+            warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
+            return new Posted(0, null);
+        });
+    }
+
     // ---- plumbing ----
 
     /** A bodiless call that hands back the response as it is (after one wait on a 429), or null if it never arrived. */

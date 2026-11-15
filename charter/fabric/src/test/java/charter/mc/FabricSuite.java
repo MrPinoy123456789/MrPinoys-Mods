@@ -37,6 +37,7 @@ public final class FabricSuite {
         HintBookTest.run();
         XaeroWaypointTest.run();
         SeasonEndsTest.run();
+        charter.mc.duel.DuelTextTest.run();
 
         System.out.println("fabric: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {
@@ -47,7 +48,7 @@ public final class FabricSuite {
         }
     }
 
-    static void check(String description, boolean condition) {
+    public static void check(String description, boolean condition) {
         if (condition) {
             passed++;
         } else {
