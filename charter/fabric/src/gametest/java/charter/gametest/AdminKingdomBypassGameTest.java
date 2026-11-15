@@ -109,6 +109,15 @@ public final class AdminKingdomBypassGameTest {
             helper.assertTrue(done.done() && kit.rt.state.claimAt(beside).isPresent(), "The admin kingdom could not claim beside its keep: " + done);
             BlockPos inside = new BlockPos(beside.x() * 16 + 8, kit.y, beside.z() * 16 + 8);
             helper.assertTrue(charter.mc.land.SpawnRules.inSpawn(kit.level, inside), "The admin kingdom's new chunk is not spawn land");
+
+            // Owner, 2026-11-14: no restrictions. A chunk well away from its land is claimed, held, and spawn land.
+            charter.id.ChunkKey far = keep.center.offset(r + 6, r + 6);
+            var away = kit.rt.engine.run(new Actor.Player(me), new charter.land.actions.ClaimLand(org.id, far));
+            var held = kit.rt.state.claimAt(far);
+            helper.assertTrue(away.done() && held.isPresent() && !held.get().contested() && held.get().core() != null,
+                    "The admin kingdom could not hold a chunk away from its land: " + away);
+            BlockPos farInside = new BlockPos(far.x() * 16 + 8, kit.y, far.z() * 16 + 8);
+            helper.assertTrue(charter.mc.land.SpawnRules.inSpawn(kit.level, farInside), "The admin kingdom's far chunk is not spawn land");
             helper.succeed();
         } finally {
             org.adminKingdom = false;
@@ -116,6 +125,57 @@ public final class AdminKingdomBypassGameTest {
             kit.rt.knobs.freeKeepClaims = freeWas;
             kit.rt.knobs.spawnRulesEnabled = rulesWas;
             charter.mc.land.SpawnRules.refresh();
+            kit.close();
+        }
+    }
+    /**
+     * Owner, 2026-11-14, "even owned land": an admin kingdom takes another kingdom's chunk and the claim index shows it
+     * at once; a chunk that makes up an outpost, or holds a marked cell, is refused.
+     */
+    @GameTest(maxTicks = 100)
+    public void anAdminKingdomTakesOwnedLandButNotACoreOrACell(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        ServerPlayer lord = kit.faction("AdmTake");
+        ServerPlayer rival = kit.faction("RivTake");
+        kit.keep(lord);
+        var org = kit.rt.state.org(kit.rt.state.root(kit.orgOf(lord))).orElseThrow();
+        charter.id.OrgId other = kit.rt.state.root(kit.orgOf(rival));
+        var cells = charter.mc.justice.CellBook.of(kit.rt.state);
+        charter.mc.justice.CellBook.Cell cell = null;
+        try {
+            var keep = kit.rt.state.coresOf(org.id).stream().filter(charter.land.Core::isKeep).findFirst().orElseThrow();
+            var graph = new charter.land.LandGraph(kit.rt.state, kit.rt.knobs);
+            // The rival's outpost and two chunks of its land, well away from the admin kingdom's keep.
+            charter.id.ChunkKey banner = keep.center.offset(-(graph.radiusOf(org.id) + 10), 0);
+            graph.plantCamp(other, banner, kit.rt.clock.now(), charter.land.CampPhase.ACTIVE);
+            charter.id.ChunkKey theirs = banner.offset(1, 0);
+            charter.id.ChunkKey celled = banner.offset(-1, 0);
+            graph.claim(other, theirs, kit.rt.clock.now());
+            graph.claim(other, celled, kit.rt.clock.now());
+            kit.rt.claims.rebuild();
+            helper.assertTrue(kit.rt.state.claimAt(theirs).map(c -> c.owner.equals(other)).orElse(false), "The rival's land was not laid");
+            org.adminKingdom = true;
+            PlayerId me = new PlayerId(lord.getUUID());
+            var took = kit.rt.engine.run(new Actor.Player(me), new charter.land.actions.ClaimLand(org.id, theirs));
+            var index = kit.rt.claims.at(theirs);
+            helper.assertTrue(took.done() && index != null && kit.rt.state.root(index.owner()).equals(org.id),
+                    "The admin kingdom did not take the rival's chunk: " + took);
+            var outpost = kit.rt.engine.run(new Actor.Player(me), new charter.land.actions.ClaimLand(org.id, banner));
+            helper.assertTrue(!outpost.done() && outpost instanceof charter.engine.Outcome.Refused(var why) && why.key().equals("holds_core"),
+                    "The admin kingdom took an outpost's banner chunk: " + outpost);
+            BlockPos at = new BlockPos(celled.x() * 16 + 4, kit.y, celled.z() * 16 + 4);
+            cell = new charter.mc.justice.CellBook.Cell(kit.rt.state.coresOf(other).get(0).id, "gametest", celled.dimension(),
+                    new charter.mc.justice.CellBook.Pos(at.getX(), at.getY(), at.getZ()),
+                    java.util.List.of(new charter.mc.justice.CellBook.Pos(at.getX(), at.getY(), at.getZ())));
+            cells.add(cell);
+            var jail = kit.rt.engine.run(new Actor.Player(me), new charter.land.actions.ClaimLand(org.id, celled));
+            helper.assertTrue(!jail.done() && jail instanceof charter.engine.Outcome.Refused(var why) && why.key().equals("holds_cell")
+                    && kit.rt.state.claimAt(celled).map(c -> c.owner.equals(other)).orElse(false),
+                    "The admin kingdom took a chunk with a cell in it: " + jail);
+            helper.succeed();
+        } finally {
+            if (cell != null) cells.remove(cell.keep, cell.name);
+            org.adminKingdom = false;
             kit.close();
         }
     }

@@ -181,7 +181,8 @@ public final class LandTest {
 
     /**
      * Owner, 2026-11-13: an admin kingdom (the spawn town) claims beside its keep with keep claims off; an ordinary
-     * kingdom is still held to its plot, and nobody claims another kingdom's chunk.
+     * kingdom is still held to its plot, and nobody claims another kingdom's chunk. Owner, 2026-11-14: "admin kingdoms
+     * shouldn't need to claim next to already owned spots. they should have no restrictions."
      */
     static void anAdminKingdomClaimsBesideItsKeep() {
         World w = world();
@@ -193,13 +194,57 @@ public final class LandTest {
             check("admin keep claims: the admin kingdom claims beside its keep", claim(w, 2, 0).done() && at(w, 2, 0) != null);
             check("admin keep claims: and the land is the keep's", w.f.state.core(at(w, 2, 0).core()).map(Core::isKeep).orElse(false));
             check("admin keep claims: then the next chunk out", claim(w, 3, 0).done());
-            eq("admin keep claims: a chunk not touching its land is still refused", "not_adjacent", claim(w, 9, 9).reasonKey());
+            check("admin keep claims: a chunk far from its land is claimed", claim(w, 40, 40).done() && at(w, 40, 40) != null);
+            check("admin keep claims: and hangs on its keep", w.f.state.core(at(w, 40, 40).core()).map(Core::isKeep).orElse(false)
+                    && !at(w, 40, 40).contested());
+            check("admin keep claims: and the chunk beside it", claim(w, 41, 40).done() && !at(w, 41, 40).contested());
+            ChunkKey nether = new ChunkKey("minecraft:the_nether", 3, 3);
+            check("admin keep claims: a nether chunk is claimed", w.f.as(KRIS, new ClaimLand(w.ashfall, nether)).done());
+            check("admin keep claims: and hangs on its keep", w.f.state.claimAt(nether).map(c -> !c.contested() && c.core() != null).orElse(false));
             check("admin keep claims: another kingdom's keep is placed", w.f.as(ZED, new PlaceNexus(w.brine, ch(14, 0))).done());
             for (int x = 4; x <= 12; x++) claim(w, x, 0);
-            eq("admin keep claims: another kingdom's chunk is refused", "claimed", claim(w, 13, 0).reasonKey());
+            eq("admin keep claims: another kingdom's keep chunk is refused", "holds_core", claim(w, 13, 0).reasonKey());
+            eq("admin keep claims: its own chunk is already claimed", "claimed", claim(w, 2, 0).reasonKey());
+            // Owner, 2026-11-14, "even owned land": another kingdom's plain claim passes to the admin kingdom.
+            int br = new LandGraph(w.f.state, w.f.knobs).radiusOf(w.brine);
+            ChunkKey theirs = ch(14 + br + 1, 0);
+            w.f.knobs.keepClaims = true;
+            check("admin keep claims: the other kingdom claims beside its keep", w.f.as(ZED, new ClaimLand(w.brine, theirs)).done());
+            w.f.knobs.keepClaims = false;
+            int told = w.f.state.history.of(charter.land.LandEvents.LandTaken.class).size();
+            check("admin keep claims: the admin kingdom takes it", w.f.as(KRIS, new ClaimLand(w.ashfall, theirs)).done());
+            check("admin keep claims: and holds it", w.f.state.claimAt(theirs).map(c -> c.owner.equals(w.ashfall) && !c.contested()).orElse(false));
+            var line = w.f.state.history.of(charter.land.LandEvents.LandTaken.class);
+            check("admin keep claims: the other kingdom is told", line.size() == told + 1 && line.get(line.size() - 1).org().equals(w.brine)
+                    && line.get(line.size() - 1).by().equals(w.ashfall));
+            // A chunk with a kingdom's cell in it is not taken.
+            w.f.knobs.keepClaims = true;
+            w.f.as(ZED, new ClaimLand(w.brine, theirs.offset(0, 1)));
+            w.f.knobs.keepClaims = false;
+            var cellWas = LandGraph.markedCell;
+            LandGraph.markedCell = (s, c) -> c.equals(theirs.offset(0, 1));
+            try {
+                eq("admin keep claims: a chunk with a cell is refused", "holds_cell", claim(w, theirs.x(), 1).reasonKey());
+            } finally {
+                LandGraph.markedCell = cellWas;
+            }
             check("admin keep claims: an unclaim gives it back", w.f.as(KRIS, new charter.land.actions.Unclaim(w.ashfall, ch(12, 0))).done() && at(w, 12, 0) == null);
+            // Cutting the strip in two leaves the far end held, not contested.
+            check("admin keep claims: the strip is cut", w.f.as(KRIS, new charter.land.actions.Unclaim(w.ashfall, ch(5, 0))).done());
+            check("admin keep claims: the land past the cut stays held", at(w, 8, 0) != null && !at(w, 8, 0).contested() && at(w, 8, 0).core() != null);
         } finally {
             w.f.state.org(w.ashfall).orElseThrow().adminKingdom = false;
+        }
+        eq("admin keep claims: an ordinary kingdom still needs to touch its land", "not_adjacent", claim(w, 60, 60).reasonKey());
+        eq("admin keep claims: and stays out of the nether", "wrong_dimension",
+                w.f.as(KRIS, new ClaimLand(w.ashfall, new ChunkKey("minecraft:the_nether", 9, 9))).reasonKey());
+        // An admin kingdom with no keep or outpost has nothing to hang land on.
+        World bare = world();
+        bare.f.state.org(bare.ashfall).orElseThrow().adminKingdom = true;
+        try {
+            eq("admin keep claims: no keep, no claim", "out_of_range", claim(bare, 5, 5).reasonKey());
+        } finally {
+            bare.f.state.org(bare.ashfall).orElseThrow().adminKingdom = false;
         }
     }
 

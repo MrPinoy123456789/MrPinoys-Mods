@@ -255,11 +255,13 @@ public final class LandCommands {
         Runnable click = null;
         String label = null;
         if (ref == null) {
-            boolean beside = home != null && java.util.stream.Stream.of(chunk.offset(1, 0), chunk.offset(-1, 0), chunk.offset(0, 1), chunk.offset(0, -1))
+            // An admin kingdom claims anywhere, so every free chunk it may take is offered, beside its land or not.
+            boolean anywhere = home != null && rt.state.org(home).map(o -> o.adminKingdom).orElse(false);
+            boolean beside = home != null && (anywhere || java.util.stream.Stream.of(chunk.offset(1, 0), chunk.offset(-1, 0), chunk.offset(0, 1), chunk.offset(0, -1))
                     .anyMatch(n -> {
                         var next = rt.claims.at(n);
                         return next != null && rt.state.root(next.owner()).equals(home);
-                    }) && claimable.test(chunk);
+                    })) && claimable.test(chunk);
             symbol = beside ? "+" : ".";
             colour = beside ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY;
             hover = Text.get(beside ? "map.free_claimable" : "map.free", "x", chunk.x(), "z", chunk.z());

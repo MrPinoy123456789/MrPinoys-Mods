@@ -19,6 +19,8 @@ public final class LandReasons {
     public static final Reason OUTPOST_TOO_SMALL = new Reason("outpost_too_small", "A sub-faction needs more members before it may place an outpost.");
     public static final Reason WINDOW_HELD = new Reason("window_held", "That ground was just taken in a war. Only the nation that took it may plant there for now.");
     public static final Reason KEEP_GAP = new Reason("keep_gap", "That is too close to another faction's keep.");
+    public static final Reason HOLDS_CORE = new Reason("holds_core", "That chunk is part of a keep or outpost.");
+    public static final Reason HOLDS_CELL = new Reason("holds_cell", "That chunk has a kingdom's cell in it.");
     public static final Reason NOT_ADJACENT = new Reason("not_adjacent", "A claim must share an edge with land your faction already holds.");
     public static final Reason OUT_OF_RANGE = new Reason("out_of_range", "That chunk is too far from any of your keeps or camps.");
     public static final Reason CORE_FULL = new Reason("core_full", "The keeps and camps in reach of that chunk cannot support any more land.");

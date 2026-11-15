@@ -145,6 +145,8 @@ public final class DefaultTemplates {
                 "{org} claimed the land at {chunk}.", KINGDOM);
         t.put("LandEvents.Unclaimed", "On {when}, {org} gave up the land at {chunk}.",
                 "{org} gave up the land at {chunk}.", KINGDOM);
+        t.put("LandEvents.LandTaken", "On {when}, {by} took the land at {chunk} from {org}.",
+                "{by} took the land at {chunk} from {org}.", KINGDOM);
         t.put("LandEvents.CoreLost", "On {when}, {org} lost its {kind} at {center}.",
                 "{org} lost its {kind} at {center}.", REALM);
         t.put("LandEvents.Reassigned", "On {when}, {count#claim} of {org} were tied to {to} after {from} was lost.",

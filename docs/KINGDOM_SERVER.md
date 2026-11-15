@@ -1099,6 +1099,20 @@ Typed, under `/charter admin` (`/charter admin help` prints them all):
   below. The menu has the moderation log under Tools ("What Lords did"), and a Lord's player page has "Ledger access,
   1 hour" (or "Take back Ledger access" while one stands).
 
+## Admin kingdom land
+
+An admin kingdom (Mossbeard's Muddle on the live server) claims any free chunk anywhere, in any dimension: it need not
+touch its own land, and no range, keep side allowance, outpost capacity or member cap applies (owner, 2026-11-14). The
+land hangs on its oldest keep, so cutting a strip in two never leaves land contested. It needs a keep or a standing
+outpost.
+
+It also takes land another kingdom holds ("even owned land"): the chunk passes to the admin kingdom, the other kingdom's
+Chronicle says "Mossbeard's Muddle took the land at ... from ...", and any of that kingdom's land cut off by it goes
+contested as after an unclaim. This works in war and siege too. Refused, with a short reason: a chunk that is part of a
+keep or outpost (keep plot, Nexus, banner chunk), and a chunk with a marked cell in it. Whoever may claim for it today still does: `/charter
+claim`, or the map, which offers every free chunk to an admin kingdom. Ordinary kingdoms are unchanged. Tests: `LandTest`
+(`anAdminKingdomClaimsBesideItsKeep`) and `AdminKingdomBypassGameTest`.
+
 ## The admin kingdom pass
 
 `adminKingdomBypass` (top level of `charter.json`, default `true`). Every member of an admin kingdom (Mossbeard's

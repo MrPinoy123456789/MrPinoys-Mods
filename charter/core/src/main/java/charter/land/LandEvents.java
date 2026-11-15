@@ -35,6 +35,10 @@ public final class LandEvents {
     public record Unclaimed(long at, OrgId org, ChunkKey chunk) implements HistoryEvent {
     }
 
+    /** An admin kingdom claimed a chunk {@code org} held, and it passed to {@code by} (owner, 2026-11-14). */
+    public record LandTaken(long at, OrgId org, OrgId by, ChunkKey chunk) implements HistoryEvent {
+    }
+
     /** A keep fell or a camp was destroyed, and its core is gone. */
     public record CoreLost(long at, OrgId org, CoreId core, CoreKind kind, ChunkKey center) implements HistoryEvent {
     }

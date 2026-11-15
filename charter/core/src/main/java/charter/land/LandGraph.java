@@ -379,6 +379,18 @@ public final class LandGraph {
     }
 
     public Optional<Reason> claimProblem(OrgId owner, ChunkKey chunk, long wallNow) {
+        // An admin kingdom claims any chunk anywhere, any dimension, "even owned land": no edge, range or cap (owner,
+        // 2026-11-14). It only needs a keep or an outpost to hang the land on. Another kingdom's chunk passes to it,
+        // except the chunks that make up a keep or outpost, or hold a cell, which would leave that kingdom broken.
+        if (adminKingdom(faction(owner))) {
+            Claim held = state.claimAt(chunk).orElse(null);
+            if (held != null) {
+                if (faction(held.owner).equals(faction(owner))) return Optional.of(LandReasons.CLAIMED);
+                if (held.fixed()) return Optional.of(LandReasons.HOLDS_CORE);
+                if (markedCell.test(state, chunk)) return Optional.of(LandReasons.HOLDS_CELL);
+            }
+            return homeCore(owner).isPresent() ? Optional.empty() : Optional.of(LandReasons.OUT_OF_RANGE);
+        }
         if (!dimensionAllowed(chunk)) return Optional.of(LandReasons.WRONG_DIMENSION);
         if (state.claimAt(chunk).isPresent()) return Optional.of(LandReasons.CLAIMED);
         boolean touches = neighbours(chunk).stream().anyMatch(n -> state.claimAt(n).map(c -> c.owner.equals(owner)).orElse(false));
@@ -478,12 +490,25 @@ public final class LandGraph {
         return events;
     }
 
+    /**
+     * Whether a kingdom's marked cell stands in a chunk. Cells live on the Minecraft side, which sets this; the rules
+     * alone know of none.
+     */
+    public static java.util.function.BiPredicate<CharterState, ChunkKey> markedCell = (s, c) -> false;
+
     /** Adds a claim and assigns it. The caller has checked {@link #claimProblem}. */
     public List<HistoryEvent> claim(OrgId owner, ChunkKey chunk, long wallNow) {
+        List<HistoryEvent> events = new ArrayList<>();
+        // An admin kingdom taking another kingdom's chunk: it leaves that kingdom as an unclaim would, then is claimed.
+        Claim taken = state.claimAt(chunk).orElse(null);
+        if (taken != null) {
+            state.removeClaim(taken.id);
+            events.add(new LandEvents.LandTaken(wallNow, taken.owner, faction(owner), chunk));
+            events.addAll(reconcile(taken.owner, wallNow));
+        }
         Plan plan = plan(owner, chunk);
         CoreId core = plan.assigned.get(chunk);
         state.addClaim(new Claim(state.ids.claim(), chunk, owner, ClaimKind.OUTLYING, core, plan.hops.get(chunk), wallNow));
-        List<HistoryEvent> events = new ArrayList<>();
         events.add(new LandEvents.Claimed(wallNow, owner, chunk, core));
         events.addAll(reconcile(owner, wallNow));
         return events;
@@ -668,6 +693,17 @@ public final class LandGraph {
                 }
             }
         }
+        // An admin kingdom's land needs no path to a core: what nothing reaches hangs on its oldest keep (owner, 2026-11-14).
+        Core home = adminKingdom(faction(owner)) ? homeCore(owner).orElse(null) : null;
+        if (home != null) {
+            for (ChunkKey chunk : loose) {
+                if (assigned.containsKey(chunk)) continue;
+                assigned.put(chunk, home.id);
+                // At least 1, so an outpost's land never reads as its banner chunk.
+                hops.put(chunk, Math.max(1, distances.get(home.id).getOrDefault(chunk, 1)));
+                reachable.add(chunk);
+            }
+        }
         List<ChunkKey> orphans = new ArrayList<>();
         for (ChunkKey chunk : loose) {
             if (!assigned.containsKey(chunk)) orphans.add(chunk);
@@ -675,6 +711,13 @@ public final class LandGraph {
         // The extra chunk is reported through assigned/reachable, not as an orphan to explain away.
         if (extra != null) orphans.remove(extra);
         return new Plan(assigned, hops, reachable, keepReachable, orphans);
+    }
+
+    /** The core an admin kingdom's far land hangs on: its oldest keep, else its oldest standing outpost. */
+    private Optional<Core> homeCore(OrgId owner) {
+        List<Core> cores = state.coresOf(owner).stream().filter(c -> c.isKeep() || c.phase() != CampPhase.PACKED)
+                .sorted(Comparator.comparingLong(c -> c.order)).toList();
+        return cores.stream().filter(Core::isKeep).findFirst().or(() -> cores.stream().findFirst());
     }
 
     /** Edge-adjacent hop counts from the start chunks (each at 0) through the given chunks. */

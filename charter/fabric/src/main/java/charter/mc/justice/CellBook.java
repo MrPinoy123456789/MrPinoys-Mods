@@ -78,6 +78,9 @@ public final class CellBook {
     /** Registers the block with the store; safe to call again. */
     public static void register() {
         Persistence.block(block());
+        // An admin kingdom never takes a chunk with a cell in it (owner, 2026-11-14).
+        charter.land.LandGraph.markedCell = (state, chunk) -> of(state).all().stream().anyMatch(cell -> cell.dimension.equals(chunk.dimension())
+                && cell.blocks.stream().anyMatch(p -> (p.x() >> 4) == chunk.x() && (p.z() >> 4) == chunk.z()));
     }
 
     private static String key(CoreId keep, String name) {

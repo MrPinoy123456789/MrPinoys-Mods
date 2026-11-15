@@ -97,6 +97,7 @@ public final class ChronicleStoryTest {
         golden(new LandEvents.CampPlanted(AT, EASTERN, CAMP, CHUNK), IN + "the Eastern Guard planted a war banner at 200, -56.");
         golden(new LandEvents.Claimed(AT, ASHFALL, CHUNK, KEEP), IN + "Ashfall claimed the land at 200, -56.");
         golden(new LandEvents.Unclaimed(AT, ASHFALL, CHUNK), IN + "Ashfall gave up the land at 200, -56.");
+        golden(new LandEvents.LandTaken(AT, ASHFALL, EASTERN, CHUNK), IN + "the Eastern Guard took the land at 200, -56 from Ashfall.");
         golden(new LandEvents.CoreLost(AT, ASHFALL, KEEP, CoreKind.KEEP, CHUNK), IN + "Ashfall lost its keep at 200, -56.");
         golden(new LandEvents.Reassigned(AT, ASHFALL, KEEP, OTHER, 3), IN + "3 claims of Ashfall were tied to the keep of Riverside after the keep of Ashfall was lost.");
         golden(new LandEvents.Contested(AT, ASHFALL, 1, 0), IN + "1 claim of Ashfall lost their anchor and stood contested. Unless something took them up again, they would be lost.");
