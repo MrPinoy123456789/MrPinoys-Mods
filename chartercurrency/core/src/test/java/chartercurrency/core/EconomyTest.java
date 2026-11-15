@@ -101,6 +101,7 @@ public final class EconomyTest {
         kingdomOrders();
         spawnBuyer();
         serverRounds();
+        dungeonIncome();
         playerTextInSovereigns();
         typedAmounts();
 
@@ -2005,6 +2006,34 @@ public final class EconomyTest {
 
     /** Weekly Kingdom Orders (owner, 2026-11-12): sizing, the half rule, Valor by share, the weekly cap, Renown. */
     /** Spawn turn-ins (owner, 2026-11-13): a few full stacks a day, in all or for each item, a new day starts fresh. */
+    /** Coin earned from a dungeon clear (owner, 2026-11-14: "track it"). */
+    private static void dungeonIncome() {
+        section("Dungeon income");
+        String bob = "00000000-0000-0000-0000-0000000000b0";
+        java.util.Map<String, Object> clear = ev("ts", 5L, "type", "income", "player", bob, "name", "Bob",
+                "currency", "coin", "amount", 11520L, "source", "dungeon");
+        Analytics.DayFlows flows = new Analytics.DayFlows();
+        flows.add(clear);
+        flows.add(clear);
+        check("income counts as coin created, under its source",
+                flows.created.get("dungeon") == 23040L && flows.destroyed.isEmpty());
+        PaymentHistory.Line line = PaymentHistory.lineFor(clear, bob).orElseThrow();
+        check("income is in the player's payments, from its source",
+                line.direction().equals("in") && line.other().equals("dungeon") && line.marks() == 11520
+                        && line.kind().equals("external"));
+        check("another player does not see it",
+                PaymentHistory.lineFor(clear, "00000000-0000-0000-0000-0000000000c0").isEmpty());
+        PlayerBook book = new PlayerBook();
+        book.addIncome("dungeon", 100, 11520);
+        book.addIncome("dungeon", 100, 16640);
+        book.addIncome("dungeon", 99, 64);
+        book.addIncome("dungeon", 100, 0);
+        check("the day's dungeon income adds up",
+                book.stat(PlayerBook.incomeStat("dungeon"), 100, 1) == 28160
+                        && book.stat(PlayerBook.incomeStat("dungeon"), 100, 7) == 28224);
+        check("the sources with income are listed", book.incomeSources().equals(new java.util.TreeSet<>(List.of("dungeon"))));
+    }
+
     private static void serverRounds() {
         int[] dirty = {0};
         Rounds r = new Rounds(null, Rounds.Settings.defaults(), () -> dirty[0]++);

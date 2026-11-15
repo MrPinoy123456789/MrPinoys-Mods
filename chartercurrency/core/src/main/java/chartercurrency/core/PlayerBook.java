@@ -123,6 +123,32 @@ public final class PlayerBook {
         });
     }
 
+    /** The stat key for coin income from one source ({@code coin-dungeon}). */
+    public static String incomeStat(String source) {
+        return "coin-" + source;
+    }
+
+    /** Counts coin income from one source today, and gets the file written. */
+    public void addIncome(String source, long day, long marks) {
+        if (marks <= 0) return;
+        synchronized (lock) {
+            addStat(incomeStat(source), day, marks);
+        }
+        changed();
+    }
+
+    /** The income sources with anything kept in the daily totals, in name order. */
+    public java.util.SortedSet<String> incomeSources() {
+        java.util.SortedSet<String> out = new java.util.TreeSet<>();
+        synchronized (lock) {
+            for (String k : file.stats.keySet()) {
+                int dot = k.lastIndexOf('.');
+                if (k.startsWith("coin-") && dot > 5) out.add(k.substring(5, dot));
+            }
+        }
+        return out;
+    }
+
     /** Sum of a stat over the last {@code days} days ending today. */
     public long stat(String kind, long today, int days) {
         synchronized (lock) {

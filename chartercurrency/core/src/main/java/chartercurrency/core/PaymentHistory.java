@@ -89,6 +89,11 @@ public final class PaymentHistory {
                 yield line(at, Analytics.EXTERNAL_CREDIT.equals(type) ? IN : OUT, "external", reason, null, amount,
                         reason);
             }
+            case Analytics.INCOME -> {
+                if (!mine) yield Optional.empty();
+                String source = text(event.get("source"));
+                yield line(at, IN, "external", source, null, amount, source);
+            }
             case Analytics.CHARTER_CHARGE, Analytics.CHARTER_CREDIT -> {
                 if (!mine) yield Optional.empty();
                 boolean credit = Analytics.CHARTER_CREDIT.equals(type);

@@ -90,6 +90,16 @@ final class StatsCommands {
             }
         }
 
+        for (String from : s.book.incomeSources()) {
+            String key = chartercurrency.core.PlayerBook.incomeStat(from);
+            long day = s.book.stat(key, today, 1);
+            long week = s.book.stat(key, today, 7);
+            if (week > 0) {
+                source.sendSuccess(() -> Messages.body("  Coin from " + from + ": " + coin.describe(day)
+                        + " today, " + coin.describe(week) + " this week."), false);
+            }
+        }
+
         List<String> ids = new ArrayList<>(s.treasury.orgIds());
         ids.sort(Comparator.naturalOrder());
         source.sendSuccess(() -> Messages.body("Kingdoms:"), false);

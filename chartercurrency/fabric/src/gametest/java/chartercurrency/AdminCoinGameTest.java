@@ -72,6 +72,43 @@ public final class AdminCoinGameTest {
         helper.succeed();
     }
 
+    /** A dungeon clear pays Sovereigns to the bank, counted as dungeon income (owner, 2026-11-14). */
+    @GameTest
+    public void incomePaysCoinAndCountsItBySource(GameTestHelper helper) {
+        Services s = services(helper);
+        Currency coin = s.coin();
+        Currency valor = s.valor();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        String name = player.getName().getString();
+        UUID id = target(helper, s, player);
+        String stat = chartercurrency.core.PlayerBook.incomeStat("dungeon");
+        long today = s.settings.today();
+
+        long bank = s.economy.getBalance(id, coin);
+        long counted = s.book.stat(stat, today, 1);
+        helper.assertTrue(run(helper, "chartercurrency income " + name + " 180 sovereigns dungeon") == 1,
+                "income 180 sovereigns dungeon was refused");
+        helper.assertTrue(s.economy.getBalance(id, coin) == bank + 180 * SOVEREIGN,
+                "income did not bank 180 Sovereigns: " + (s.economy.getBalance(id, coin) - bank));
+        helper.assertTrue(s.book.stat(stat, today, 1) == counted + 180 * SOVEREIGN,
+                "income was not counted as dungeon income today");
+        helper.assertTrue(s.book.incomeSources().contains("dungeon"), "dungeon is not listed as an income source");
+        helper.assertTrue(run(helper, "chartercurrency income " + name + " 500 coin Dungeon") == 1
+                        && s.book.stat(stat, today, 1) == counted + 680 * SOVEREIGN,
+                "a bare coin amount or a capital source did not count the same");
+
+        long valorBefore = s.economy.getBalance(id, valor);
+        helper.assertTrue(run(helper, "chartercurrency income " + name + " 5 valor dungeon") == 0
+                        && s.economy.getBalance(id, valor) == valorBefore, "income paid Valor");
+        helper.assertTrue(run(helper, "chartercurrency income " + name + " 5 coin dun.geon") == 0
+                        && s.economy.getBalance(id, coin) == bank + 680 * SOVEREIGN, "a bad source paid");
+        helper.assertTrue(run(helper, "chartercurrency income " + name + " 0 coin dungeon") == 0, "income of 0 paid");
+        helper.assertTrue(run(helper, "chartercurrency income gametest_nobody_ever 5 coin dungeon") == 0,
+                "a player never seen was paid");
+        helper.assertTrue(run(helper, "chartercurrency stats") == 1, "stats failed with dungeon income");
+        helper.succeed();
+    }
+
     @GameTest
     public void aFineTakesWholeSovereignsOrNothing(GameTestHelper helper) {
         Services s = services(helper);

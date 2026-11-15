@@ -83,6 +83,7 @@ public final class AdminCommands {
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency remove <player> <amount> <coin|valor|marks>", "Remove from a balance"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency fine <player> <Sovereigns> [kingdom]", "Fine a player; the kingdom gets it"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency earn <player> <source> [level] [run]", "Award Valor and Renown"), false);
+                    source.sendSuccess(() -> Messages.helpLine("/chartercurrency income <player> <amount> <coin|marks> <source>", "Pay earned coin, counted by source"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency renown add|remove <kingdom|commons> <amount>", "Adjust Renown"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency renown earn <kingdom> <amount> <source>", "Renown earned, counts on /renown top"), false);
                     source.sendSuccess(() -> Messages.helpLine("/chartercurrency treasury add|remove <kingdom> <Sovereigns> [marks]", "Adjust a treasury"), false);
@@ -119,6 +120,12 @@ public final class AdminCommands {
                 .then(Commands.literal("remove")
                         .then(playerArg().then(amountArg().then(currencyArg()
                                 .executes(ctx -> apply(ctx, Op.REMOVE))))))
+                // Earned coin from another mod (Wild Dungeons pays a clear this way): the same deposit as add, but
+                // counted as income by source in the stats, the day's snapshot and the player's payments.
+                .then(Commands.literal("income")
+                        .then(playerArg().then(amountArg().then(currencyArg()
+                                .then(Commands.argument("source", StringArgumentType.word())
+                                        .executes(this::income))))))
                 // Diagnostic only -- see DIALOGS_SPEC.md Part 3 and dialog/DialogTest.
                 // Remove once the real dialogs it is de-risking are built.
                 .then(Commands.literal("dialogtest").executes(this::dialogTest))
@@ -324,6 +331,60 @@ public final class AdminCommands {
                     + currency.displayName() + " balance."));
             online.sendSystemMessage(Messages.balanceLine(currency, finalBalance));
         }
+        return 1;
+    }
+
+    // ---- /chartercurrency income -----------------------------------------------
+
+    private static final java.util.regex.Pattern SOURCE = java.util.regex.Pattern.compile("[a-z0-9_]{1,32}");
+
+    int income(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        Services s = Services.current;
+        String from = StringArgumentType.getString(ctx, "source").toLowerCase(java.util.Locale.ROOT);
+        if (!SOURCE.matcher(from).matches()) {
+            source.sendFailure(Messages.bad("Source is one word: letters, numbers and _."));
+            return 0;
+        }
+        Optional<UUID> target = resolve(source, StringArgumentType.getString(ctx, "player"));
+        if (target.isEmpty()) return 0;
+        Optional<Currency> maybeCurrency = resolveCurrency(ctx);
+        if (maybeCurrency.isEmpty()) return 0;
+        Currency currency = maybeCurrency.get();
+        if (s == null || !currency.id().equals(s.coin().id())) {
+            source.sendFailure(Messages.bad("Income is paid in coin. Valor goes through /chartercurrency earn."));
+            return 0;
+        }
+        OptionalLong parsed = EconomyCommands.parseAmount(source, StringArgumentType.getString(ctx, "amount"));
+        if (parsed.isEmpty()) return 0;
+        Denomination named = currencies.resolveWord(StringArgumentType.getString(ctx, "currency"))
+                .map(CurrencyRegistry.Word::denomination).orElse(null);
+        long marks = CoinInput.marks(parsed.getAsLong(), currency, named);
+        if (marks < 0) {
+            source.sendFailure(Messages.bad("That would exceed the maximum balance."));
+            return 0;
+        }
+
+        UUID id = target.get();
+        String display = names.nameOf(id);
+        TxResult result = economy.deposit(id, currency, marks);
+        if (!result.ok()) {
+            source.sendFailure(Messages.bad(result.status() == chartercurrency.core.TxStatus.OVERFLOW
+                    ? "That would exceed the maximum balance." : "That is not a valid amount."));
+            return 0;
+        }
+        long balance = result.actorBalance();
+        s.book.addIncome(from, s.settings.today(), marks);
+        log.tx(display + " earned " + currency.describe(marks) + " from " + from + " (balance " + balance + ")",
+                Analytics.Event.of(Analytics.INCOME).player(id, display).currency(Analytics.COIN)
+                        .amount(marks).balanceAfter(balance).put("source", from).put("by", source.getTextName()));
+        s.flushMoney.run();
+
+        source.sendSuccess(() -> Messages.good("Paid " + currency.describe(marks) + " to " + display
+                + " (" + from + ").").append(Messages.body(" Balance: ")).append(Messages.amount(currency, balance)),
+                false);
+        ServerPlayer online = source.getServer().getPlayerList().getPlayer(id);
+        if (online != null) online.sendSystemMessage(Messages.good("+" + currency.describe(marks) + " to your bank."));
         return 1;
     }
 

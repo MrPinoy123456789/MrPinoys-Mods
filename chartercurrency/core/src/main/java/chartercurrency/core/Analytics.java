@@ -62,6 +62,8 @@ public final class Analytics {
     public static final String EXTERNAL_CHARGE = "external_charge";
     /** Coin another mod put in a player's bank (a Fortune Ticket's Sovereigns). */
     public static final String EXTERNAL_CREDIT = "external_credit";
+    /** Coin paid straight to a player's bank as earned income, with its {@code source} (a dungeon clear). */
+    public static final String INCOME = "income";
 
     /** The coin currency id, as events and snapshots name it. */
     public static final String COIN = "coin";
@@ -221,6 +223,10 @@ public final class Analytics {
                 }
                 case CHARTER_CREDIT -> {
                     if (coin) bump(created, "charter", amount);
+                }
+                case INCOME -> {
+                    Object source = event.get("source");
+                    if (coin) bump(created, source == null ? "income" : String.valueOf(source), amount);
                 }
                 case ADMIN_BALANCE, TREASURY_ADMIN -> {
                     if (!coin) return;
