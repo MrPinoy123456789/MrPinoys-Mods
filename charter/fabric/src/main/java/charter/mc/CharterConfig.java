@@ -48,6 +48,46 @@ public final class CharterConfig {
         return Knobs.SHIPPED;
     }
 
+    /** A strict read for a live reload: the knobs, or why the file is refused (then nothing changes), and notes. */
+    public record Checked(Knobs knobs, List<String> refused, List<String> notes) {
+    }
+
+    /**
+     * Reads charter.json for {@code /charter admin reload}. Unlike {@link #readOrCreate} nothing falls back to a default:
+     * a file that is missing, does not parse, holds a value of the wrong type or breaks a rule is refused whole, so the
+     * running settings stay as they are. A key that names no knob is only a note.
+     */
+    public static Checked check(Path dir) {
+        Path file = dir.resolve(FILE_NAME);
+        List<String> refused = new java.util.ArrayList<>();
+        List<String> notes = new java.util.ArrayList<>();
+        if (!Files.exists(file)) return new Checked(null, List.of(FILE_NAME + " is missing"), notes);
+        JsonElement root;
+        Knobs read;
+        try {
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            root = JsonParser.parseString(text);
+            read = Knobs.forProfile(profileOf(text));
+        } catch (IOException | JsonParseException e) {
+            return new Checked(null, List.of(FILE_NAME + " does not read: " + e.getMessage()), notes);
+        }
+        if (root == null || !root.isJsonObject()) return new Checked(null, List.of(FILE_NAME + " is empty or not a set of knobs"), notes);
+        Knobs into = read;
+        Gson merge = new GsonBuilder().registerTypeAdapter(Knobs.class, (InstanceCreator<Knobs>) type -> into).create();
+        for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject().entrySet()) {
+            JsonObject one = new JsonObject();
+            one.add(entry.getKey(), entry.getValue());
+            try {
+                merge.fromJson(one, Knobs.class);
+            } catch (RuntimeException e) {
+                refused.add(FILE_NAME + ": " + entry.getKey() + " is the wrong kind of value");
+            }
+        }
+        for (String unknown : Knobs.unknownKeys(root.getAsJsonObject().keySet())) notes.add(FILE_NAME + ": " + unknown + " is not a knob");
+        for (String problem : read.problems()) refused.add(FILE_NAME + ": " + problem);
+        return new Checked(refused.isEmpty() ? read : null, refused, notes);
+    }
+
     public static Knobs readOrCreate(Path dir, Consumer<String> info, Consumer<String> warn) {
         Path file = dir.resolve(FILE_NAME);
         if (!Files.exists(file)) {

@@ -67,6 +67,34 @@ public final class Text {
         TEXT.putAll(merged);
     }
 
+    /** For a live reload: the jar's text with the server's file over it, or an exception saying why it does not read. */
+    public static Map<String, String> check(Path configDir) throws IOException {
+        Map<String, String> merged = new LinkedHashMap<>(defaults());
+        Path file = configDir.resolve(FILE_NAME);
+        if (!Files.exists(file)) return merged;
+        try {
+            Map<String, String> server = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), MAP);
+            if (server != null) merged.putAll(server);
+        } catch (JsonParseException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+        for (Map.Entry<String, String> e : merged.entrySet()) {
+            if (e.getValue() == null) throw new IOException(e.getKey() + " has no text");
+        }
+        return merged;
+    }
+
+    /** Puts checked text in place and returns the keys whose words changed. */
+    public static java.util.List<String> replace(Map<String, String> fresh) {
+        java.util.List<String> changed = new java.util.ArrayList<>();
+        for (Map.Entry<String, String> e : fresh.entrySet()) {
+            if (!e.getValue().equals(TEXT.get(e.getKey()))) changed.add(e.getKey());
+        }
+        TEXT.clear();
+        TEXT.putAll(fresh);
+        return changed;
+    }
+
     public static boolean has(String key) {
         return TEXT.containsKey(key);
     }

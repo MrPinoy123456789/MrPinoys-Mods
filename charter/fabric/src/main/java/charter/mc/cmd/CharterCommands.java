@@ -98,6 +98,7 @@ public final class CharterCommands {
         GrantAdminCommands.register();
         KeepCoreCommands.register();
         MercenaryCommands.register();
+        ReloadCommands.register();
         TpaCommands.register();
         BannerCommands.register();
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(

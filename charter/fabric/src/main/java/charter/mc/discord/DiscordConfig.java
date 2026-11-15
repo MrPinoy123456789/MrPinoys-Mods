@@ -154,6 +154,22 @@ public final class DiscordConfig {
         }
     }
 
+    /** For a live reload: the file read as it is, or an exception saying why it is refused. A missing file is the defaults. */
+    public static DiscordConfig check(Path dir) throws IOException {
+        Path file = dir.resolve(FILE_NAME);
+        if (!Files.exists(file)) return new DiscordConfig();
+        DiscordConfig read;
+        try {
+            read = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), DiscordConfig.class);
+        } catch (JsonParseException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+        if (read == null) return new DiscordConfig();
+        List<String> problems = read.problems();
+        if (!problems.isEmpty()) throw new IOException(String.join("; ", problems));
+        return read;
+    }
+
     public static DiscordConfig readOrCreate(Path dir, Consumer<String> info, Consumer<String> warn) {
         Path file = dir.resolve(FILE_NAME);
         if (!Files.exists(file)) {

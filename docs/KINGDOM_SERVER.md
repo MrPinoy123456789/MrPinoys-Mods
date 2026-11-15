@@ -1775,6 +1775,19 @@ Players with no kingdom and no race (`requireAffiliation`) may still walk the sp
 
 Left out on purpose: lecterns are not on the allowlist (a lectern menu lets anyone take the book, and the Charter book is not a book a lectern holds); anvils are not either (they wear out and break with use); chests, barrels and other containers are refused. A fishing rod cast from outside can still hook a player inside; falling blocks and frost walker are not stopped (only operators build there); turtle eggs and coral are not guarded.
 
+## Live reload
+
+`/charter admin reload` re-reads `config/charter/charter.json`, `en_us.json` (the text overrides) and `discord.json` without a restart. Needs `charter.admin`.
+
+- **Checked first.** If any of the three files does not parse, holds a value of the wrong kind or breaks a rule, nothing changes at all and the reply says what was wrong.
+- **On success** one line says how many changed, then one line per change (`duelMinutes: 5 to 8`). Text changes are counted with the first few keys. The whole list goes to the server log too.
+- **Live at once:** every charter.json knob except the four below, including duels, the border glow, closed keeps, war, beef, capture and raid numbers, spawn rules, tags and colours. A timer already running (a raid window, a duel, a down) keeps the length it started with.
+- **Kept as it was, listed for a restart:** `profile`, `timeScale` (so a reload never undoes `/charter admin time scale`), `keepRadiusChunks` and `seasonPlotRadius`. The last two are the size of keep and outpost plots, written into their claims when placed: changing them live would leave the gate, sieges and gap checks working on a size the plots don't have. Even after a restart, existing keeps keep their old plot until staff grow them.
+- **Live, but only on the next land change:** `keepClaims`, `freeKeepClaims`, `keepGapChunks`, `claimDimensions`. Existing keeps and claims are left as they are.
+- `lordGroupName` changed live leaves current Lords in the old LuckPerms group; move them by hand.
+- **discord.json live:** `notifyJoinRequests`, `notifyRaids`, `linkTip`, `linkRewardValor`, `linkRewardCommand`, `staffRoleId`, and with role sync running, `roleGroups` and `roleSync` dry or on (a full resync follows). **Restart:** `enabled`, `botToken`, `guildId`, `commandsInDms`, `book`, `linkRequiredToJoin`, `linkCodeMinutes`, `applicantCooldownMinutes`, `quietMinutes`, and role sync between off and on.
+- **Not reloaded:** the Chronicle voice file and the food table. They still need a restart.
+
 ## Build viewing
 
 For build contest viewings: `/charter admin viewing on`, `/charter admin viewing off`, and `/charter admin viewing` on its own for the status. One switch for the whole server.

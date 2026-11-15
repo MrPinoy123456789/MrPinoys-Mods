@@ -219,6 +219,76 @@ public final class DiscordBridge {
         }
     }
 
+    /** What a live reload of discord.json did: the keys it changed, and the changed keys that wait for a restart. */
+    public record Reloaded(java.util.List<String> changed, java.util.List<String> restart) {
+    }
+
+    /**
+     * {@code /charter admin reload}: takes the keys of a checked discord.json that are read when used, and the role sync
+     * groups and dry or on mode when role sync is running. The bot, its token, the server, the slash commands, the link
+     * code length and the notice timers are set up once at start; a change to one of those is listed for a restart.
+     */
+    public static Reloaded reload(DiscordConfig fresh) {
+        java.util.List<String> changed = new java.util.ArrayList<>();
+        java.util.List<String> restart = new java.util.ArrayList<>();
+        DiscordConfig old = config;
+        // Read when used.
+        if (old.notifyJoinRequests != fresh.notifyJoinRequests) changed.add(line("notifyJoinRequests", old.notifyJoinRequests, fresh.notifyJoinRequests));
+        if (old.notifyRaids != fresh.notifyRaids) changed.add(line("notifyRaids", old.notifyRaids, fresh.notifyRaids));
+        if (old.linkTip != fresh.linkTip) changed.add(line("linkTip", old.linkTip, fresh.linkTip));
+        if (old.linkRewardValor != fresh.linkRewardValor) changed.add(line("linkRewardValor", old.linkRewardValor, fresh.linkRewardValor));
+        if (!java.util.Objects.equals(old.linkRewardCommand, fresh.linkRewardCommand)) changed.add(line("linkRewardCommand", old.linkRewardCommand, fresh.linkRewardCommand));
+        if (!java.util.Objects.equals(old.staffRoleId, fresh.staffRoleId)) changed.add(line("staffRoleId", old.staffRoleId, fresh.staffRoleId));
+        old.notifyJoinRequests = fresh.notifyJoinRequests;
+        old.notifyRaids = fresh.notifyRaids;
+        old.linkTip = fresh.linkTip;
+        old.linkRewardValor = fresh.linkRewardValor;
+        old.linkRewardCommand = fresh.linkRewardCommand;
+        old.staffRoleId = fresh.staffRoleId;
+        // Role sync: dry and on swap live, as /charter admin discord rolesync does; off to on or back is a restart.
+        RoleSync r = roles;
+        boolean resweep = false;
+        if (!old.roleMode().equals(fresh.roleMode())) {
+            if (r != null && !fresh.roleMode().equals("off")) {
+                r.setDryRun(fresh.roleMode().equals("dry"));
+                changed.add(line("roleSync", old.roleSync, fresh.roleSync));
+                old.roleSync = fresh.roleSync;
+                resweep = true;
+            } else {
+                restart.add("roleSync");
+            }
+        }
+        if (!new java.util.ArrayList<>(old.roleGroups).equals(new java.util.ArrayList<>(fresh.roleGroups))) {
+            if (r != null) {
+                r.book().limitTo(fresh.roleGroups);
+                changed.add(line("roleGroups", old.roleGroups, fresh.roleGroups));
+                old.roleGroups = new java.util.ArrayList<>(fresh.roleGroups);
+                resweep = true;
+            } else {
+                restart.add("roleGroups");
+            }
+        }
+        if (resweep && r != null && r.ready() && links != null) {
+            r.forget();
+            sweepRoles();
+        }
+        // Set up once at start.
+        if (old.enabled != fresh.enabled) restart.add("enabled");
+        if (!java.util.Objects.equals(old.botToken, fresh.botToken)) restart.add("botToken");
+        if (!java.util.Objects.equals(old.guildId, fresh.guildId)) restart.add("guildId");
+        if (old.commandsInDms != fresh.commandsInDms) restart.add("commandsInDms");
+        if (old.book != fresh.book) restart.add("book");
+        if (old.linkRequiredToJoin != fresh.linkRequiredToJoin) restart.add("linkRequiredToJoin");
+        if (old.linkCodeMinutes != fresh.linkCodeMinutes) restart.add("linkCodeMinutes");
+        if (old.applicantCooldownMinutes != fresh.applicantCooldownMinutes) restart.add("applicantCooldownMinutes");
+        if (old.quietMinutes != fresh.quietMinutes) restart.add("quietMinutes");
+        return new Reloaded(changed, restart);
+    }
+
+    private static String line(String key, Object was, Object now) {
+        return "discord " + key + ": " + was + " to " + now;
+    }
+
     /** The join gate is being enforced right now. */
     public static boolean gateOn() {
         return config.linkRequiredToJoin && connected && links != null;

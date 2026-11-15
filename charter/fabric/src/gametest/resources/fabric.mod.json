@@ -81,6 +81,7 @@
       "charter.gametest.AdminGapsGameTest",
       "charter.gametest.SpawnRulesGameTest",
       "charter.gametest.ViewingGameTest",
+      "charter.gametest.ReloadGameTest",
       "charter.gametest.KingdomExplosionsGameTest",
       "charter.gametest.PadGameTest",
       "charter.gametest.GatePadGameTest",
