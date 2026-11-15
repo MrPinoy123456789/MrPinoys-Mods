@@ -32,8 +32,12 @@ public final class DuelText {
      */
     public static String clean(String raw) {
         if (raw == null) return "";
+        // Text review, 4 and 7: composed form; every Unicode space and line or paragraph separator one space; fillers,
+        // format characters and braces gone; double quotes single (terms are shown in double quotes); at most two
+        // combining marks on a letter.
+        int[] cps = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC).codePoints().toArray();
         StringBuilder b = new StringBuilder();
-        int[] cps = raw.codePoints().toArray();
+        int marks = 0;
         for (int i = 0; i < cps.length; i++) {
             int c = cps[i];
             // A colour code is the section sign and the letter after it: both go.
@@ -41,12 +45,33 @@ public final class DuelText {
                 i++;
                 continue;
             }
-            if (Character.isISOControl(c) || Character.getType(c) == Character.FORMAT) b.append(' ');
-            else b.appendCodePoint(c);
+            int type = Character.getType(c);
+            if (FILLERS.contains(c) || type == Character.FORMAT || c == '{' || c == '}') continue;
+            if (Character.isISOControl(c) || Character.isWhitespace(c) || Character.isSpaceChar(c)) {
+                b.append(' ');
+                marks = 0;
+                continue;
+            }
+            boolean mark = type == Character.NON_SPACING_MARK || type == Character.ENCLOSING_MARK || type == Character.COMBINING_SPACING_MARK;
+            if (mark) {
+                if (++marks > 2) continue;
+            } else {
+                marks = 0;
+            }
+            if (c == '"' || c == '\u201c' || c == '\u201d') c = '\'';
+            b.appendCodePoint(c);
         }
-        String s = b.toString().replaceAll("\\s+", " ").strip();
+        String s = b.toString().replaceAll(" +", " ").strip();
         if (s.codePointCount(0, s.length()) > MAX) s = s.substring(0, s.offsetByCodePoints(0, MAX)).strip();
         return s;
+    }
+
+    /** Characters that draw as nothing and would make terms look empty or slip past the filter. */
+    static final java.util.Set<Integer> FILLERS = java.util.Set.of(0x3164, 0x115F, 0x1160, 0xFFA0, 0x2800, 0x180E, 0x200B, 0x2060, 0xFEFF);
+
+    /** Terms as shown anywhere: in double quotes, so nothing in them reads as the game's own words. */
+    public static String quoted(String terms) {
+        return "\"" + terms + "\"";
     }
 
     /** Days as typed: blank is the default, anything else must be 1 to {@link #DAYS_MAX}. -1 when it does not read. */
@@ -71,6 +96,11 @@ public final class DuelText {
      * (ChatGuard 292d90e9 on). With no ChatGuard, or one without the call, every line passes: the cap, the author's name
      * and the staff strike still stand. A filter that fails says no.
      */
+    /** Whether the server's chat filter is there to ask. Without it, terms never reach Discord (text review, 3). */
+    public static boolean filterFound() {
+        return guardMethod() != null;
+    }
+
     public static boolean allowed(String text) {
         if (text == null || text.isEmpty()) return true;
         Method m = guardMethod();
@@ -150,10 +180,11 @@ public final class DuelText {
         if (r.term != null) {
             b.append(" Terms, ").append(r.loserDays()).append(r.loserDays() == 1 ? " day" : " days");
             if (r.loserLord) b.append(", as Lord of ").append(discord(r.loserLordOf));
-            b.append(": ").append(discord(r.loserTerms()));
-            if (!r.loserTerms().endsWith(".")) b.append('.');
+            // The text goes in quotes, and never at all once struck or reversed, or with no chat filter to check it.
+            if (r.term == DuelRecord.TermState.STRUCK || r.reversed) b.append(": (terms struck by staff).");
+            else if (!filterFound()) b.append(": terms on record.");
+            else b.append(": ").append(discord(quoted(r.loserTerms()))).append('.');
             if (r.term == DuelRecord.TermState.ENDED) b.append(" Ended ").append(day(r.termEndedAt)).append('.');
-            if (r.term == DuelRecord.TermState.STRUCK && !r.reversed) b.append(" Struck by staff ").append(day(r.termEndedAt)).append('.');
         }
         if (r.reversed) b.append(" Reversed by staff ").append(day(r.reversedAt)).append('.');
         return b.toString();

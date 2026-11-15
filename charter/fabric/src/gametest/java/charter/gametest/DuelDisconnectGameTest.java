@@ -125,6 +125,7 @@ public final class DuelDisconnectGameTest {
             helper.assertTrue(!Duels.underway() && port.wallet(r) == full && port.wallet(b) == full,
                     "A disconnect in the count was not called off with stakes back: red " + port.wallet(r) + ", blue " + port.wallet(b));
             // A disconnect in the fight is a loss.
+            Duels.testNoBackDownWait();
             Duels.testGate(red, Duels.Side.RED);
             Duels.testGate(blue, Duels.Side.BLUE);
             Duels.testStake(red, 10);

@@ -122,6 +122,24 @@ public final class DuelReverseGameTest {
             kill(kit, red, blue);
             helper.assertTrue(!Duels.fighting() && port.wallet(r) == full + 64L * 5, "Red did not win the second");
             String id = Duels.testNewest()[0];
+            // Text review, 6: a reverse the server stopped in the middle is refused, until staff mark it done by hand.
+            DuelPages.testInterrupt(id);
+            var interrupted = DuelPages.reverse(id, "test");
+            helper.assertTrue(!interrupted.done() && interrupted.line().contains("reversed when the server stopped") && port.wallet(r) == full + 64L * 5,
+                    "An interrupted reverse ran again: " + interrupted.line());
+            helper.assertTrue(DuelPages.finish(id, "test") && !DuelPages.finish(id, "test"), "An interrupted reverse could not be finished, or finished twice");
+            helper.assertTrue(!DuelPages.reverse(id, "test").done(), "A finished reverse could be reversed again");
+            port.bank(r, full);
+            port.bank(b, full);
+            red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+            blue.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() + 8.5);
+            duel(red, blue);
+        }));
+        helper.runAfterDelay(60, () -> step(cleanup, () -> {
+            helper.assertTrue(Duels.fighting(), "The spent coin fight did not start");
+            kill(kit, red, blue);
+            helper.assertTrue(!Duels.fighting() && port.wallet(r) == full + 64L * 5, "Red did not win the spent coin duel");
+            String id = Duels.testNewest()[0];
             // The winner spent it: nothing moves, and the missing amount is said.
             port.bank(r, 64L);
             var spent = DuelPages.reverse(id, "test");
@@ -131,11 +149,11 @@ public final class DuelReverseGameTest {
             port.bank(b, full);
             duel(red, blue);
         }));
-        helper.runAfterDelay(34, () -> step(cleanup, () -> {
+        helper.runAfterDelay(64, () -> step(cleanup, () -> {
             helper.assertTrue(Duels.fighting(), "The third fight did not start");
             Duels.testRunOut();
         }));
-        helper.runAfterDelay(37, () -> step(cleanup, () -> {
+        helper.runAfterDelay(67, () -> step(cleanup, () -> {
             helper.assertTrue(!Duels.underway(), "The third duel did not end in a draw");
             var draw = DuelPages.reverse(Duels.testNewest()[0], "test");
             helper.assertTrue(!draw.done() && port.wallet(r) == full && port.wallet(b) == full, "A draw was reversed: " + draw.line());

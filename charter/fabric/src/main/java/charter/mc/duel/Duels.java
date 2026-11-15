@@ -260,6 +260,9 @@ public final class Duels {
             reset();
             escrow = new DuelEscrow(CharterServer.charterDir(server).resolve("duel-escrow.json"));
             record = new DuelRecord(CharterServer.charterDir(server).resolve("duel-log.json"));
+            charter.mc.CharterMod.LOG.info(DuelText.filterFound()
+                    ? "Duels: chat filter found; duel terms are checked"
+                    : "Duels: no chat filter (chatguard.api.ChatGuardApi); duel terms stay in game and the stakes channel shows \"terms on record\"");
             // Stakes held when the server last stopped or crashed go back to their owners.
             escrow.refundHeld();
             escrow.pay(rt());
@@ -269,6 +272,7 @@ public final class Duels {
         // in duel-escrow.json and are paid at the next start, whichever mod stops first (audit 2026-11-15, 2).
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             if (CharterServer.running() && phase != Phase.SETUP) end(server, null, "draw_stop", false);
+            if (record != null) record.flush();
         });
         UseBlockCallback.EVENT.addPhaseOrdering(PHASE, Event.DEFAULT_PHASE);
         // A frozen player is refused first; the duel gate then answers before the land rules.
@@ -752,6 +756,18 @@ public final class Duels {
     }
 
     /** "Red's terms, 7 days: no kills on Everdelle". Player text, shown as plain text only. */
+    /** The two who last backed down and the tick it happened. */
+    static UUID lastBackA;
+    static UUID lastBackB;
+    static long lastBackAt = -1_000_000;
+    /** Ticks two players wait to ready again after one of them backed down (text review, 5). */
+    static final int BACK_DOWN_WAIT_TICKS = 30 * 20;
+
+    static long backDownWait(UUID a, UUID b) {
+        boolean same = (a != null && b != null) && ((a.equals(lastBackA) && b.equals(lastBackB)) || (a.equals(lastBackB) && b.equals(lastBackA)));
+        return same ? Math.max(0, lastBackAt + BACK_DOWN_WAIT_TICKS - ticks) : 0;
+    }
+
     /** Notes who is backing down in the count and why (a lang key), for the record the coming end writes. */
     static void backedDown(UUID player, String reasonKey) {
         backer = player;
@@ -760,7 +776,7 @@ public final class Duels {
 
     static String termsLine(Side side) {
         Corner c = corner(side);
-        return Text.get("duel.terms_line", "side", sideName(side), "days", c.days, "terms", c.terms);
+        return Text.get("duel.terms_line", "side", sideName(side), "days", c.days, "terms", DuelText.quoted(c.terms));
     }
 
     static String stakeWords(int sovereigns) {
@@ -800,32 +816,27 @@ public final class Duels {
             screen(player, Text.get("duel.terms_reword"));
             return;
         }
-        boolean termsChanged = !terms.equals(mineCorner.terms) || days != mineCorner.days;
-        mineCorner.terms = terms;
-        mineCorner.days = days;
-        if (termsChanged && n.getAsInt() == mineCorner.stake) {
-            mineCorner.active = ticks;
-            unready();
-            screen(player, Text.get(terms.isEmpty() ? "duel.terms_none" : "duel.terms_set"));
-            ServerPlayer opp = online(corner(other(mine)).player);
-            if (opp != null) screen(opp, Text.get("duel.terms_changed", "player", player.getPlainTextName()));
-            return;
-        }
         String why = cannotPay(player.getUUID(), n.getAsInt());
         if (why != null) {
             screen(player, why);
             return;
         }
-        boolean changed = corner(mine).stake != n.getAsInt();
-        corner(mine).stake = n.getAsInt();
-        if (!changed) {
-            // The same stake again is no change: it keeps nobody's side alive and clears nobody's Agree (second audit, 11).
+        // Everything checked: only now does anything change (text review, 1). Any change to stake, terms or days clears
+        // both Agrees, moves the screen version on and shows the other side.
+        boolean termsChanged = !terms.equals(mineCorner.terms) || days != mineCorner.days;
+        boolean stakeChanged = mineCorner.stake != n.getAsInt();
+        if (!termsChanged && !stakeChanged) {
+            // The same again is no change: it keeps nobody's side alive and clears nobody's Agree (second audit, 11).
             screen(player, Text.get("duel.stake_set", "stake", stakeWords(n.getAsInt())));
             return;
         }
-        corner(mine).active = ticks;
+        mineCorner.stake = n.getAsInt();
+        mineCorner.terms = terms;
+        mineCorner.days = days;
+        mineCorner.active = ticks;
         unready();
-        screen(player, Text.get("duel.stake_set", "stake", stakeWords(n.getAsInt())));
+        screen(player, termsChanged ? Text.get(terms.isEmpty() ? "duel.terms_none" : "duel.terms_set")
+                : Text.get("duel.stake_set", "stake", stakeWords(n.getAsInt())));
         ServerPlayer opp = online(corner(other(mine)).player);
         if (opp != null) screen(opp, Text.get(termsChanged ? "duel.terms_changed" : "duel.stake_changed", "player", player.getPlainTextName(),
                 "stake", stakeWords(n.getAsInt())));
@@ -914,6 +925,13 @@ public final class Duels {
                 refreshBoth(Text.get("duel.cant_cover", "player", name(c.player)));
                 return;
             }
+        }
+        // After a back down the same two wait a moment before readying again, so walking off cannot spam the record.
+        long wait = backDownWait(RED.player, BLUE.player);
+        if (wait > 0) {
+            unready();
+            refreshBoth(Text.get("duel.backed_wait", "seconds", (wait + 19) / 20));
+            return;
         }
         // The word list may have changed since the terms were set: a line it now refuses stops the start.
         for (Corner c : List.of(RED, BLUE)) {
@@ -1188,6 +1206,9 @@ public final class Duels {
                 result.backer = backed;
                 result.backReason = why;
                 how = "backdown";
+                lastBackA = red;
+                lastBackB = blue;
+                lastBackAt = ticks;
             }
             written(result, winnerId, how);
         }
@@ -1240,7 +1261,7 @@ public final class Duels {
             // The loser's terms, as plain text: no colour, click or hover can ride in on them.
             Component owes = result != null && result.term != null
                     ? Component.literal(Text.get("duel.result_terms", "loser", result.loserName(), "winner", result.winnerName(),
-                            "days", result.loserDays(), "terms", result.loserTerms())).withStyle(ChatFormatting.YELLOW)
+                            "days", result.loserDays(), "terms", DuelText.quoted(result.loserTerms()))).withStyle(ChatFormatting.YELLOW)
                     : null;
             Vec3 middle = middle();
             for (ServerPlayer p : level.players()) {
@@ -1270,8 +1291,9 @@ public final class Duels {
             r.loserLord = lordOf.isPresent();
             r.loserLordOf = lordOf.flatMap(id -> rt.state.org(id)).map(o -> o.name()).orElse("");
         }
-        r.discordPending = r.listed();
         record.add(r);
+        // A few posts per player an hour, so two players cannot make the bot spam; above it the duel is recorded only.
+        if (r.listed() && record.mayPost(r, now)) record.pending(r, true);
         if (!r.listed() || r.draw()) return;
         var wk = kingdomOf(winner);
         var lk = kingdomOf(loser);
@@ -1573,6 +1595,7 @@ public final class Duels {
             expireTerms();
         }
         DuelStakes.tick(server, record, ticks);
+        if (record != null) record.flush();
         if (phase == Phase.SETUP) {
             if (ticks % 20 == 0) strays();
             return;
@@ -1897,6 +1920,11 @@ public final class Duels {
         return ticks;
     }
 
+    /** Forgets the last back down, so the same two may ready again at once, for tests. */
+    public static void testNoBackDownWait() {
+        lastBackAt = -1_000_000;
+    }
+
     /** Ends the pause's grace now: the leaver loses at the next tick, for tests. */
     public static void testGraceRunsOut() {
         if (paused != null && resumeAt == 0) pauseUntil = ticks;
@@ -1996,7 +2024,7 @@ public final class Duels {
     public static String[] testNewest() {
         if (record == null || record.recent(1).isEmpty()) return null;
         DuelRecord.Result r = record.recent(1).get(0);
-        return new String[] {r.id, String.valueOf(r.term), r.how, DuelText.stakesLine(r), String.valueOf(r.discordPending),
+        return new String[] {r.id, String.valueOf(r.term), r.how, DuelText.stakesLine(r), String.valueOf(record.isPending(r)),
                 String.valueOf(r.listed())};
     }
 

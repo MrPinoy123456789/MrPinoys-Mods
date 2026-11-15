@@ -67,6 +67,11 @@ final class DuelRecord {
         String struckBy = "";
         /** Set when staff reversed the duel's coin: it then counts for nobody's wins or losses. */
         boolean reversed;
+        /** Set before a reverse moves coin, cleared when it finished: a crash in between leaves it for staff. */
+        boolean reversing;
+        /** Stakes posts tried for this result, for Discord's nonce; failed tries in a row, to skip a post Discord refuses. */
+        int posts;
+        int fails;
         long reversedAt;
         String reversedBy = "";
         /** The Discord stakes message, and whether it still needs posting or an edit. */
@@ -141,6 +146,14 @@ final class DuelRecord {
 
     private final Path path;
     private File data = new File();
+    private final Map<String, Result> byId = new HashMap<>();
+    /** Results still to post or edit on Discord, oldest first, kept apart so nobody scans the record each tick. */
+    private final java.util.LinkedHashSet<String> pendingIds = new java.util.LinkedHashSet<>();
+    private boolean dirty;
+    /** Stakes posts per player in the last hour: at most {@link #POSTS_PER_HOUR}, then a duel is recorded only. */
+    private final Map<UUID, java.util.ArrayDeque<Long>> posted = new HashMap<>();
+    static final int POSTS_PER_HOUR = 6;
+    static final long ENDED_KEPT_MILLIS = 30L * 86_400_000L;
 
     DuelRecord(Path path) {
         this.path = path;
@@ -150,7 +163,23 @@ final class DuelRecord {
             if (read != null) {
                 if (read.results == null) read.results = new ArrayList<>();
                 if (read.tallies == null) read.tallies = new HashMap<>();
+                // A hand edited file with a broken result is cleaned on load, not thrown on every tick (text review, 8).
+                read.results.removeIf(r -> r == null || r.id == null || r.red == null || r.blue == null);
+                for (Result r : read.results) {
+                    if (r.redName == null) r.redName = "";
+                    if (r.blueName == null) r.blueName = "";
+                    if (r.redTerms == null) r.redTerms = "";
+                    if (r.blueTerms == null) r.blueTerms = "";
+                    if (r.messageId == null) r.messageId = "";
+                    if (r.how == null) r.how = "draw_other";
+                    if (r.backReason == null) r.backReason = "";
+                    if (r.loserLordOf == null) r.loserLordOf = "";
+                }
                 data = read;
+                for (Result r : data.results) {
+                    byId.put(r.id.toLowerCase(java.util.Locale.ROOT), r);
+                    if (r.discordPending) pendingIds.add(r.id);
+                }
             }
         } catch (IOException | RuntimeException e) {
             Path aside = path.resolveSibling(path.getFileName() + ".bad-" + System.currentTimeMillis());
@@ -166,6 +195,7 @@ final class DuelRecord {
     /** Adds a finished duel and counts it on both tallies. */
     void add(Result r) {
         data.results.add(r);
+        byId.put(r.id.toLowerCase(java.util.Locale.ROOT), r);
         int[] red = tally(r.red);
         int[] blue = tally(r.blue);
         if (r.backedDown()) {
@@ -181,8 +211,43 @@ final class DuelRecord {
             blue[0]++;
             red[1]++;
         }
-        trim();
+        trim(r.at);
         save();
+    }
+
+    /** Whether this duel may go on the stakes list: neither player has had {@link #POSTS_PER_HOUR} posts in the hour. */
+    boolean mayPost(Result r, long now) {
+        for (UUID p : new UUID[] {r.red, r.blue}) {
+            var q = posted.computeIfAbsent(p, k -> new java.util.ArrayDeque<>());
+            while (!q.isEmpty() && q.peekFirst() < now - 3_600_000L) q.pollFirst();
+            if (q.size() >= POSTS_PER_HOUR) return false;
+        }
+        posted.get(r.red).addLast(now);
+        posted.get(r.blue).addLast(now);
+        return true;
+    }
+
+    /** Marks a result as needing a stakes post or edit, or done. */
+    void pending(Result r, boolean on) {
+        r.discordPending = on;
+        if (on) pendingIds.add(r.id);
+        else pendingIds.remove(r.id);
+        save();
+    }
+
+    boolean isPending(Result r) {
+        return pendingIds.contains(r.id);
+    }
+
+    /** The oldest result still to post or edit, or null. */
+    Result firstPending() {
+        while (!pendingIds.isEmpty()) {
+            String id = pendingIds.iterator().next();
+            Result r = byId(id);
+            if (r != null && r.discordPending) return r;
+            pendingIds.remove(id);
+        }
+        return null;
     }
 
     private int[] tally(UUID player) {
@@ -210,12 +275,20 @@ final class DuelRecord {
         return t == null ? new int[4] : java.util.Arrays.copyOf(t, 4);
     }
 
-    private void trim() {
+    /**
+     * The last {@link #KEPT} results with no terms stay; terms still standing stay however old; ended, struck and
+     * reversed terms go 30 days after they ended (text review, 5). Tallies are never trimmed.
+     */
+    private void trim(long now) {
         long plain = data.results.stream().filter(r -> r.term == null).count();
-        for (int i = 0; i < data.results.size() && plain > KEPT; ) {
-            if (data.results.get(i).term == null) {
+        for (int i = 0; i < data.results.size(); ) {
+            Result r = data.results.get(i);
+            boolean old = r.term != null && r.term != TermState.STANDING && !r.reversing && r.termEndedAt > 0 && now - r.termEndedAt > ENDED_KEPT_MILLIS;
+            boolean spare = r.term == null && plain > KEPT && !r.reversing;
+            if ((old || spare) && !r.discordPending) {
                 data.results.remove(i);
-                plain--;
+                byId.remove(r.id.toLowerCase(java.util.Locale.ROOT));
+                if (spare) plain--;
             } else {
                 i++;
             }
@@ -252,15 +325,7 @@ final class DuelRecord {
     }
 
     Result byId(String id) {
-        for (Result r : data.results) {
-            if (r.id.equalsIgnoreCase(id)) return r;
-        }
-        return null;
-    }
-
-    /** Every result still to post or edit on Discord, oldest first. */
-    List<Result> pending() {
-        return data.results.stream().filter(r -> r.discordPending).toList();
+        return id == null ? null : byId.get(id.toLowerCase(java.util.Locale.ROOT));
     }
 
     /** Standing terms whose time is up at {@code now}: they become ended. Returns them. */
@@ -270,7 +335,7 @@ final class DuelRecord {
             if (r.term == TermState.STANDING && r.termUntil <= now) {
                 r.term = TermState.ENDED;
                 r.termEndedAt = now;
-                if (r.listed()) r.discordPending = true;
+                if (r.listed() && !r.messageId.isEmpty()) pending(r, true);
                 out.add(r);
             }
         }
@@ -278,14 +343,29 @@ final class DuelRecord {
         return out;
     }
 
+    /** Marks the record to be written at the end of the tick: at most once a tick (text review, 5). */
     void save() {
+        dirty = true;
+    }
+
+    /** Writes it if anything changed since the last write. */
+    void flush() {
+        if (dirty) saveNow();
+    }
+
+    /** Writes it now; false when it could not be written. */
+    boolean saveNow() {
+        dirty = false;
         try {
             Files.createDirectories(path.getParent());
             Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
             Files.writeString(tmp, GSON.toJson(data), StandardCharsets.UTF_8);
             Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
         } catch (IOException e) {
+            dirty = true;
             CharterMod.LOG.warn("Duel record could not be saved to {}: {}", path, e.toString());
+            return false;
         }
     }
 }

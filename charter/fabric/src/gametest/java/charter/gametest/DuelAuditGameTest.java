@@ -213,6 +213,7 @@ public final class DuelAuditGameTest {
             kit.level.setBlock(redGate, Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(BlockStateProperties.OPEN, true), 3);
             // Part two, 2: the reds are staff with godmode on.
             redOrg.adminKingdom = true;
+            Duels.testNoBackDownWait();
             duel(red, blue, 10, 5);
             helper.assertTrue(Duels.testCountingDown(), "A staff duellist could not start a duel");
             helper.assertTrue(!Duels.inPit(wolf.level(), wolf.getX(), wolf.getY(), wolf.getZ()), "A pet stayed in the pit at the count");

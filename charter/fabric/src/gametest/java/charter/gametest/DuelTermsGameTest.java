@@ -110,6 +110,12 @@ public final class DuelTermsGameTest {
             helper.assertTrue(Duels.testAgreed(red) && Duels.testAgreed(blue), "The agrees did not take");
             Duels.testTerms(red, 10, "no kills on Everdelle for a week", "7");
             helper.assertTrue(!Duels.testAgreed(red) && !Duels.testAgreed(blue), "Changing terms did not clear the agrees");
+            // Text review, 1: a form the bank refuses changes nothing, terms included, and clears nobody's Agree.
+            Duels.testAgree(red);
+            Duels.testAgree(blue);
+            Duels.testTerms(red, 1_000_000, "", "1");
+            helper.assertTrue(Duels.testTermsOf(red).equals("no kills on Everdelle for a week") && Duels.testAgreed(blue) && Duels.testAgreed(red),
+                    "A refused stake changed the terms: " + Duels.testTermsOf(red));
             // The filter is asked again at the start: a word list that now refuses the line stops it.
             Duels.testGuard(noKills);
             Duels.testReady(red, blue);
@@ -128,10 +134,11 @@ public final class DuelTermsGameTest {
                 red.hurtServer(kit.level, kit.level.damageSources().playerAttack(blue), 1000f);
             }
             helper.assertTrue(!Duels.fighting() && red.isAlive(), "The killing blow did not end the duel");
+            Duels.testGuard(noRude);
             String[] newest = Duels.testNewest();
             helper.assertTrue(newest != null && newest[1].equals("STANDING") && newest[2].equals("kill"),
                     "The loser's terms are not standing on the record: " + java.util.Arrays.toString(newest));
-            helper.assertTrue(newest[3].contains("Terms, 7 days") && newest[3].contains(": no kills on Everdelle for a week."), "The stakes line is wrong: " + newest[3]);
+            helper.assertTrue(newest[3].contains("Terms, 7 days") && newest[3].contains(": \"no kills on Everdelle for a week\"."), "The stakes line is wrong: " + newest[3]);
             helper.assertTrue(newest[4].equals("true") && newest[5].equals("true"), "The duel is not waiting for the stakes list");
             int[] rt0 = Duels.testTally(red);
             int[] bt0 = Duels.testTally(blue);
@@ -142,6 +149,9 @@ public final class DuelTermsGameTest {
             // Staff strike the terms.
             helper.assertTrue(DuelPages.strike(newest[0], "test") != null, "Staff could not strike the terms");
             helper.assertTrue(Duels.testNewest()[1].equals("STRUCK"), "The terms were not struck");
+            // Text review, 2: struck terms are gone from the line players and Discord see.
+            helper.assertTrue(Duels.testNewest()[3].contains("(terms struck by staff)") && !Duels.testNewest()[3].contains("Everdelle"),
+                    "Struck terms still show: " + Duels.testNewest()[3]);
             helper.assertTrue(DuelPages.strike(newest[0], "test") == null, "Terms were struck twice");
             // A second duel's terms run out.
             Duels.testGate(red, Duels.Side.RED);

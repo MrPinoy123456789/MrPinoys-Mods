@@ -12,6 +12,7 @@ public final class DuelTextTest {
 
     public static void run() {
         cleaning();
+        unicode();
         days();
         discordIsInert();
         stakesLines();
@@ -25,6 +26,19 @@ public final class DuelTextTest {
         String longer = "x".repeat(150);
         check("duel text: capped at 100", DuelText.clean(longer).length() == DuelText.MAX);
         check("duel text: null is no terms", DuelText.clean(null).isEmpty());
+    }
+
+    static void unicode() {
+        check("clean: line and paragraph separators fold to a space", DuelText.clean("a\u2028b\u2029c").equals("a b c"));
+        check("clean: Unicode spaces fold", DuelText.clean("a\u3000b\u00a0c\u2003d").equals("a b c d"));
+        check("clean: fillers that draw as nothing go", DuelText.clean("\u3164\u115f\u1160\uffa0\u2800").isEmpty()
+                && DuelText.clean("r\u2800u\u3164de").equals("rude"));
+        check("clean: format characters go", DuelText.clean("ab\u200dcd\u202e").equals("abcd"));
+        check("clean: at most two marks on a letter", DuelText.clean("e\u0301\u0301\u0301\u0301").codePointCount(0,
+                DuelText.clean("e\u0301\u0301\u0301\u0301").length()) <= 3);
+        check("clean: braces go, so nothing expands as a placeholder", DuelText.clean("{state} {id}").equals("state id"));
+        check("clean: double quotes become single", DuelText.clean("say \"sorry\"").equals("say 'sorry'"));
+        check("clean: composed form", DuelText.clean("e\u0301").equals("\u00e9"));
     }
 
     static void days() {
@@ -64,15 +78,36 @@ public final class DuelTextTest {
     }
 
     static void stakesLines() {
+        try {
+            DuelText.guardForTests(DuelTextTest.class.getMethod("refuseRude", String.class));
+        } catch (NoSuchMethodException e) {
+            check("stakes: test filter found", false);
+        }
         DuelRecord.Result r = result("no kills on Everdelle", 5, 5);
-        check("stakes: the line reads as the scope", DuelText.stakesLine(r).equals("Wing beat Moss. 10 Gold Sovereigns. Terms, 7 days: no kills on Everdelle.")
-                || DuelText.stakesLine(r).startsWith("Wing beat Moss. 10 "));
-        check("stakes: the terms are in it", DuelText.stakesLine(r).endsWith("Terms, 7 days: no kills on Everdelle."));
+        check("stakes: the line reads as the scope", DuelText.stakesLine(r).startsWith("Wing beat Moss. 10 "));
+        check("stakes: the terms are in it, in quotes", DuelText.stakesLine(r).endsWith("Terms, 7 days: \"no kills on Everdelle\"."));
         r.term = DuelRecord.TermState.ENDED;
         r.termEndedAt = 1763769600000L; // 22 Nov 2025 UTC
         check("stakes: an ended term says so", DuelText.stakesLine(r).contains("Ended 22 Nov"));
         r.term = DuelRecord.TermState.STRUCK;
-        check("stakes: a struck term says so", DuelText.stakesLine(r).contains("Struck by staff 22 Nov"));
+        check("stakes: struck terms are gone from the line", DuelText.stakesLine(r).contains("(terms struck by staff)")
+                && !DuelText.stakesLine(r).contains("Everdelle"));
+        r.term = DuelRecord.TermState.STANDING;
+        r.reversed = true;
+        check("stakes: reversed terms are gone from the line", !DuelText.stakesLine(r).contains("Everdelle") && DuelText.stakesLine(r).contains("Reversed by staff"));
+        // A player cannot forge the bot's status words: their text is quoted, and the real status follows the quote.
+        DuelRecord.Result forged = result(DuelText.clean("nothing. Struck by staff 18 Nov"), 1, 1);
+        String fl = DuelText.stakesLine(forged);
+        check("stakes: forged status sits inside the quotes", fl.contains(": \"nothing. Struck by staff 18 Nov\".") && !fl.contains("(terms struck by staff)"));
+        // With no chat filter, the terms never reach Discord.
+        DuelText.guardForTests(null);
+        check("stakes: no filter, no terms text", DuelText.stakesLine(result("no kills on Everdelle", 1, 1)).contains("terms on record")
+                && !DuelText.stakesLine(result("no kills on Everdelle", 1, 1)).contains("Everdelle"));
+        try {
+            DuelText.guardForTests(DuelTextTest.class.getMethod("refuseRude", String.class));
+        } catch (NoSuchMethodException e) {
+            check("stakes: test filter found", false);
+        }
         DuelRecord.Result friendly = result("no kills on Everdelle", 0, 0);
         check("stakes: a friendly duel with terms is listed", friendly.listed() && DuelText.stakesLine(friendly).startsWith("Wing beat Moss (friendly)."));
         check("stakes: a friendly duel with no terms is not listed", !result("", 0, 0).listed());
@@ -98,6 +133,7 @@ public final class DuelTextTest {
         DuelRecord.Result nasty = result("@everyone [free](http://x.gg)", 1, 0);
         String line = DuelText.stakesLine(nasty);
         check("stakes: player text in the line is inert", !line.contains("@everyone") && !line.contains("x.gg") && !line.contains("]("));
+        DuelText.guardForTests(null);
     }
 
     static void theBody() {

@@ -55,7 +55,8 @@ public final class DuelPages {
                     .then(Commands.literal("duel").then(Commands.literal("strike")
                             .then(Commands.argument("id", StringArgumentType.word()).suggests(DuelPages::recentIds).executes(DuelPages::strike)))
                             .then(Commands.literal("reverse")
-                                    .then(Commands.argument("id", StringArgumentType.word()).suggests(DuelPages::recentIds).executes(DuelPages::reverse))))));
+                                    .then(Commands.argument("id", StringArgumentType.word()).suggests(DuelPages::recentIds).executes(DuelPages::reverse)
+                                            .then(Commands.literal("done").executes(DuelPages::reverseDone)))))));
         });
     }
 
@@ -174,8 +175,10 @@ public final class DuelPages {
                 case STRUCK -> Text.get("duel.book.state_struck", "day", DuelText.day(r.termEndedAt));
             };
             String who = r.loserLord ? Text.get("duel.book.as_lord", "player", r.loserName(), "kingdom", r.loserLordOf) : r.loserName();
-            out.add(Text.get("duel.book.owes_line", "loser", who, "winner", r.winnerName(), "days", r.loserDays(), "terms", r.loserTerms(),
-                    "state", state));
+            // Struck or reversed, the words are gone from every page; only the server's record keeps them for staff.
+            String shown = r.term == DuelRecord.TermState.STRUCK || r.reversed ? Text.get("duel.book.struck_text") : DuelText.quoted(r.loserTerms());
+            out.add(Text.get("duel.book.owes_line", "loser", who, "winner", r.winnerName(), "days", r.loserDays(), "state", state)
+                    .replace("{terms}", shown));
         }
         out.add(Text.get("duel.book.id", "id", r.id, "day", DuelText.day(r.at)));
         return out;
@@ -224,7 +227,7 @@ public final class DuelPages {
         for (DuelRecord.Result r : Duels.record.terms()) {
             if (r.term != DuelRecord.TermState.STANDING || (only != null && !r.involves(only))) continue;
             src.sendSystemMessage(Component.literal(Text.get("duel.chat.term", "loser", r.loserName(), "winner", r.winnerName(),
-                    "day", DuelText.day(r.termUntil), "terms", r.loserTerms(), "id", r.id)).withStyle(ChatFormatting.YELLOW));
+                    "day", DuelText.day(r.termUntil), "id", r.id).replace("{terms}", DuelText.quoted(r.loserTerms()))).withStyle(ChatFormatting.YELLOW));
             if (++n >= 10) break;
         }
         if (n == 0) src.sendSystemMessage(Component.literal(Text.get("duel.chat.no_terms")).withStyle(ChatFormatting.GRAY));
@@ -271,6 +274,46 @@ public final class DuelPages {
         return 1;
     }
 
+    /** Staff checked both banks after an interrupted reverse and settled it by hand: mark it reversed, move no coin. */
+    private static int reverseDone(CommandContext<CommandSourceStack> ctx) {
+        if (!CharterServer.running() || Duels.record == null) return 0;
+        var src = ctx.getSource();
+        String id = StringArgumentType.getString(ctx, "id");
+        if (!finish(id, src.getTextName())) {
+            src.sendFailure(Component.literal(Text.get("duel.reverse.not_interrupted")).withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        var rt = CharterServer.runtime();
+        rt.siegeLog.admin(rt.clock.now(), src.getTextName(), ctx.getInput());
+        src.sendSuccess(() -> Component.literal(Text.get("duel.reverse.finished", "id", id)).withStyle(ChatFormatting.GREEN), true);
+        return 1;
+    }
+
+    /** Marks an interrupted reverse done after staff settled it by hand; no coin moves. False when none was. Public for tests. */
+    public static boolean finish(String id, String by) {
+        DuelRecord.Result r = Duels.record == null ? null : Duels.record.byId(id);
+        if (r == null || !r.reversing) return false;
+        var rt = CharterServer.runtime();
+        r.reversing = false;
+        r.reversed = true;
+        r.reversedAt = rt.clock.now();
+        r.reversedBy = by;
+        if (r.term == DuelRecord.TermState.STANDING) {
+            r.term = DuelRecord.TermState.STRUCK;
+            r.termEndedAt = r.reversedAt;
+        }
+        if (r.listed() && !r.messageId.isEmpty()) Duels.record.pending(r, true);
+        Duels.record.unTally(r);
+        Duels.record.saveNow();
+        return true;
+    }
+
+    /** As a crash between the marker and the end of a reverse leaves it, for tests. */
+    public static void testInterrupt(String id) {
+        DuelRecord.Result r = Duels.record == null ? null : Duels.record.byId(id);
+        if (r != null) r.reversing = true;
+    }
+
     /** What a reverse did: whether it was done, and the line for staff. */
     public record Reversed(boolean done, String line) {
     }
@@ -287,6 +330,8 @@ public final class DuelPages {
         DuelRecord.Result r = Duels.record == null ? null : Duels.record.byId(id);
         if (r == null) return new Reversed(false, Text.get("duel.reverse.none", "id", id));
         if (r.reversed) return new Reversed(false, Text.get("duel.reverse.again", "id", r.id));
+        // Text review, 6: a reverse the server stopped in the middle is never run again by itself.
+        if (r.reversing) return new Reversed(false, Text.get("duel.reverse.interrupted", "id", r.id));
         if (r.draw()) return new Reversed(false, Text.get("duel.reverse.nothing", "id", r.id));
         var rt = CharterServer.runtime();
         var port = rt.state.payment;
@@ -297,18 +342,34 @@ public final class DuelPages {
         String reason = "duel reversed by staff, duel " + r.id;
         if (marks > 0) {
             long has = port.balanceOfPlayer(winner);
-            if (has < marks || !port.chargePlayer(winner, marks, reason)) {
+            if (has < marks) {
                 return new Reversed(false, Text.get("duel.reverse.short", "winner", r.winnerName(), "missing",
                         Duels.stakeWords((int) Math.max(1, (marks - has + 63) / 64)), "id", r.id));
+            }
+            // The marker is saved before any coin moves: after a crash the reverse is refused, never run twice.
+            r.reversing = true;
+            if (!Duels.record.saveNow()) {
+                r.reversing = false;
+                return new Reversed(false, Text.get("duel.reverse.bank", "id", r.id));
+            }
+            if (!port.chargePlayer(winner, marks, reason)) {
+                r.reversing = false;
+                Duels.record.saveNow();
+                return new Reversed(false, Text.get("duel.reverse.short", "winner", r.winnerName(), "missing", Duels.stakeWords(loserStake), "id", r.id));
             }
             if (!port.flushOk()) {
                 port.creditPlayer(winner, marks, reason + ", undone");
                 port.flushOk();
+                r.reversing = false;
+                Duels.record.saveNow();
                 return new Reversed(false, Text.get("duel.reverse.bank", "id", r.id));
             }
-            port.creditPlayer(loser, marks, reason);
-            port.flushOk();
+            if (!port.creditPlayer(loser, marks, reason) || !port.flushOk()) {
+                // The winner was charged; the loser not surely paid. The marker stays so staff look before anything else.
+                return new Reversed(false, Text.get("duel.reverse.stuck", "id", r.id, "loser", r.loserName(), "stake", Duels.stakeWords(loserStake)));
+            }
         }
+        r.reversing = false;
         long now = rt.clock.now();
         r.reversed = true;
         r.reversedAt = now;
@@ -318,9 +379,9 @@ public final class DuelPages {
             r.termEndedAt = now;
             r.struckBy = by;
         }
-        if (r.listed()) r.discordPending = true;
+        if (r.listed() && !r.messageId.isEmpty()) Duels.record.pending(r, true);
         Duels.record.unTally(r);
-        Duels.record.save();
+        Duels.record.saveNow();
         var server = CharterServer.server();
         for (UUID who : new UUID[] {winner, loser}) {
             ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(who);
@@ -338,7 +399,7 @@ public final class DuelPages {
         r.term = DuelRecord.TermState.STRUCK;
         r.termEndedAt = CharterServer.runtime().clock.now();
         r.struckBy = by;
-        if (r.listed()) r.discordPending = true;
+        if (r.listed() && !r.messageId.isEmpty()) Duels.record.pending(r, true);
         Duels.record.save();
         return Text.get("duel.strike.done", "loser", r.loserName(), "winner", r.winnerName(), "id", r.id);
     }
