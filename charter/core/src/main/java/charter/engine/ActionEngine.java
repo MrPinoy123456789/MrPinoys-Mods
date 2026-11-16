@@ -94,6 +94,28 @@ public final class ActionEngine {
         return new Outcome.Done(List.copyOf(events));
     }
 
+    /**
+     * Every check {@link #run} makes (the guard, the organization, the power, the action's own rules), with nothing
+     * applied or recorded: OK when it would go through, else the refusal it would give. The claiming wand colours a chunk
+     * with this, so the colour never disagrees with what a click does.
+     */
+    public Outcome preview(Actor actor, Action action) {
+        long now = clock.now();
+        var g = guard;
+        if (g != null) {
+            Reason refused = g.apply(actor, action);
+            if (refused != null) return Outcome.refuse(refused);
+        }
+        ActionContext ctx = new ActionContext(state, knobs, now, actor, this);
+        OrgId org = action.actingFor();
+        if (org != null && state.org(org).isEmpty()) return Outcome.refuse(Reason.NO_SUCH_ORG);
+        Authority authority = authorize(ctx, action);
+        if (!authority.ok()) return Outcome.refuse(refusalFor(ctx, action));
+        ctx.setAuthority(authority);
+        Outcome checked = action.check(ctx);
+        return checked.refused() ? checked : Outcome.OK;
+    }
+
     private Authority authorize(ActionContext ctx, Action action) {
         if (ctx.actor instanceof Actor.Admin || ctx.actor instanceof Actor.System) return Authority.ADMIN;
         Optional<Power> power = action.power();

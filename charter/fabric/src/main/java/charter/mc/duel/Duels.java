@@ -1347,10 +1347,13 @@ public final class Duels {
             r.loserLord = lordOf.isPresent();
             r.loserLordOf = lordOf.flatMap(id -> rt.state.org(id)).map(o -> o.name()).orElse("");
         }
+        // The setting is read now, so it marks only duels fought while it is on.
+        r.postFriendly = rt.knobs.duelPostFriendlies;
         record.add(r);
         // A few posts per player an hour, so two players cannot make the bot spam; above it the duel is recorded only.
         if (r.listed() && record.mayPost(r, now)) record.pending(r, true);
-        if (!r.listed() || r.draw()) return;
+        // The Chronicle as before: a friendly posted only for the setting gets no Chronicle line.
+        if (!r.listedForCoinOrTerms() || r.draw()) return;
         var wk = kingdomOf(winner);
         var lk = kingdomOf(loser);
         if (wk.isEmpty() || lk.isEmpty()) return;

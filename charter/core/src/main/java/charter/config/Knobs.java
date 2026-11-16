@@ -893,6 +893,12 @@ public final class Knobs {
     /** Minutes a duel may last; then it is a draw and the stakes go back. */
     public int duelMinutes = 5;
     /**
+     * Whether a won friendly (no coin, no terms) also gets a #stakes post, just its result and id (owner, 2026-11-16:
+     * "add an option to post friendlies"). Off posts as before. It marks duels fought while it is on; old ones are never
+     * posted after. Draws are never posted; back downs are posted either way.
+     */
+    public boolean duelPostFriendlies = false;
+    /**
      * Seconds a duellist whose connection dropped mid fight has to rejoin (owner, 2026-11-15: "grace to rejoin"). The
      * fight pauses meanwhile. Once per player per duel; 0 turns the grace off, so a drop is a loss at once.
      */

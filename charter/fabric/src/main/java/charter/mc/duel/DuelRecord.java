@@ -77,6 +77,8 @@ final class DuelRecord {
         /** The Discord stakes message, and whether it still needs posting or an edit. */
         String messageId = "";
         boolean discordPending;
+        /** Fought while duelPostFriendlies was on: a won friendly gets its post too. Old records read false. */
+        boolean postFriendly;
 
         boolean draw() {
             return winner == null;
@@ -133,6 +135,12 @@ final class DuelRecord {
          * (owner, 2026-11-15: "post back downs", friendly ones too, since the point is the record of backing out).
          */
         boolean listed() {
+            if (backedDown()) return true;
+            return !draw() && (pot() > 0 || term != null || postFriendly);
+        }
+
+        /** Listed on its own merits: coin, terms or a back down, the setting for friendlies aside. The Chronicle uses this. */
+        boolean listedForCoinOrTerms() {
             if (backedDown()) return true;
             return !draw() && (pot() > 0 || term != null);
         }

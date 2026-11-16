@@ -319,7 +319,11 @@ public final class LandCommands {
         if (kingdom == null || rt.knobs.keepClaims) return null;
         if (rt.state.org(kingdom).map(o -> o.adminKingdom || o.npc || o.raceOnly).orElse(true)) return null;
         var graph = new charter.land.LandGraph(rt.state, rt.knobs);
-        return Text.get("map.claims_used", "used", graph.keepSideUsed(kingdom), "allowed", graph.keepSideAllowance(kingdom));
+        int used = graph.keepSideUsed(kingdom);
+        int allowed = graph.keepSideAllowance(kingdom);
+        String line = Text.get("map.claims_used", "used", used, "allowed", allowed);
+        // All used: where more come from (the Economy owner's Renown shop, Currency fe8802bf).
+        return used >= allowed ? line + "\n" + Text.get("map.claims_buy") : line;
     }
 
     /** {@code /charter claim}: claims the chunk the player stands in, for players who cannot click the map (Bedrock). */

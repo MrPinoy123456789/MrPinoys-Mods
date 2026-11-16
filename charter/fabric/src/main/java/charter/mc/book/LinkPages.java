@@ -42,6 +42,10 @@ public final class LinkPages {
             Cues.click(p);
             charter.mc.cmd.LandCommands.showMap(p, p.chunkPosition().x(), p.chunkPosition().z());
         }).icon(BookIcons.MAP));
+        buttons.add(BookDialogs.act(player, Text.get("book.links.wand"), null, p -> {
+            Cues.click(p);
+            page(p, BookResult.ok(charter.mc.land.ClaimWand.give(p)), parent);
+        }).icon(BookIcons.BORDERS));
         if (member(player) && BookCommands.has(player.level().getServer(), "charter waypoint")) {
             buttons.add(BookDialogs.act(player, Text.get("book.links.waypoint"), null, p -> {
                 AdminCommandRunner.Result r = BookCommands.run(p, "charter waypoint");

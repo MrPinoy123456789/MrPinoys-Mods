@@ -36,6 +36,7 @@
     "SpawnRabbitGardenMixin",
     "SpawnHarvestFarmlandMixin",
     "SpawnServerPlayerMixin",
+    "ActionBarMixin",
     "BoundSlotMixin",
     "BoundBundleMixin",
     "BoundDropMixin",

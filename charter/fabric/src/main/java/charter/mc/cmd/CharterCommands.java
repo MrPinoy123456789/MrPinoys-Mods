@@ -116,6 +116,7 @@ public final class CharterCommands {
                                         .executes(CharterCommands::invite)))
                         .then(Commands.literal("borders").executes(CharterCommands::borders))
                         .then(Commands.literal("book").executes(CharterCommands::book))
+                        .then(Commands.literal("wand").executes(CharterCommands::wand))
                         .then(charter.mc.season.SeasonCommands.player())
                         .then(charter.mc.season.crown.CrownMaceCommands.player())
                         .then(Commands.literal("nexus").then(Commands.literal("move").executes(CharterCommands::moveNexus)))
@@ -172,7 +173,7 @@ public final class CharterCommands {
         return new PlayerId(player.getUUID());
     }
 
-    static Optional<OrgId> orgOf(CharterRuntime rt, ServerPlayer player) {
+    public static Optional<OrgId> orgOf(CharterRuntime rt, ServerPlayer player) {
         return rt.state.membership(id(player)).map(MemberRecord::org);
     }
 
@@ -279,6 +280,14 @@ public final class CharterCommands {
         String line = charter.mc.book.BookResult.text(result);
         player.sendSystemMessage(given ? Chat.good(line) : Chat.bad(line));
         return given ? 1 : 0;
+    }
+
+    /** {@code /charter wand}: a claiming wand, free, for anyone; a lost one is simply got again. */
+    private static int wand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!CharterServer.running()) return 0;
+        player.sendSystemMessage(Chat.good(charter.mc.land.ClaimWand.give(player)));
+        return 1;
     }
 
     private static int borders(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

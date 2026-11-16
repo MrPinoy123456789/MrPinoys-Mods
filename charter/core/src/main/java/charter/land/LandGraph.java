@@ -618,11 +618,30 @@ public final class LandGraph {
     }
 
     private Plan plan(OrgId owner, ChunkKey extra) {
+        return plan(owner, extra, null);
+    }
+
+    /**
+     * Whether giving up this chunk would leave other land of the owner with no keep or outpost to hang on, so it would
+     * go contested (cut off from the kingdom). Land already contested does not count. Nothing changes; the claiming wand
+     * asks this before it unclaims (owner, 2026-11-16). {@code /charter unclaim} does not.
+     */
+    public boolean unclaimCutsOff(OrgId owner, ChunkKey chunk) {
+        Plan plan = plan(owner, null, chunk);
+        for (ChunkKey orphan : plan.orphans) {
+            if (!state.claimAt(orphan).map(Claim::contested).orElse(false)) return true;
+        }
+        return false;
+    }
+
+    /** As {@link #plan(OrgId, ChunkKey)}, as if {@code without} were not held. */
+    private Plan plan(OrgId owner, ChunkKey extra, ChunkKey without) {
         Set<ChunkKey> chunks = new LinkedHashSet<>();
         Map<ChunkKey, CoreId> assigned = new LinkedHashMap<>();
         Map<ChunkKey, Integer> hops = new HashMap<>();
         List<ChunkKey> loose = new ArrayList<>();
         for (Claim claim : state.claimsOf(owner)) {
+            if (claim.chunk.equals(without)) continue;
             chunks.add(claim.chunk);
             if (claim.fixed() && claim.core() != null) {
                 assigned.put(claim.chunk, claim.core());
@@ -644,7 +663,7 @@ public final class LandGraph {
             List<ChunkKey> starts = new ArrayList<>();
             if (core.isKeep() && !knobs.keepClaims) {
                 for (Claim claim : state.claimsOf(owner)) {
-                    if (claim.fixed() && core.id.equals(claim.core())) starts.add(claim.chunk);
+                    if (claim.fixed() && core.id.equals(claim.core()) && !claim.chunk.equals(without)) starts.add(claim.chunk);
                 }
             }
             if (starts.isEmpty()) starts.add(core.center);

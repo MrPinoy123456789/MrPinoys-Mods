@@ -179,6 +179,16 @@ public final class DuelTextTest {
         check("stakes: a friendly duel with terms is listed", friendly.listed() && fr.startsWith("\u2694\uFE0F **Wing** beat **Moss** (friendly)\n")
                 && !fr.contains("\uD83D\uDCB0") && fr.contains("**Moss owes, 7 days:**"));
         check("stakes: a friendly duel with no terms is not listed", !result("", 0, 0).listed());
+        // duelPostFriendlies: a won friendly fought with it on is listed, as its result and id only.
+        DuelRecord.Result plainFriendly = result("", 0, 0);
+        plainFriendly.postFriendly = true;
+        check("stakes: with the setting on a friendly is listed", plainFriendly.listed() && !plainFriendly.listedForCoinOrTerms());
+        check("stakes: the friendly post is its result and id", DuelText.stakesLine(plainFriendly).equals(
+                "\u2694\uFE0F **Wing** beat **Moss** (friendly)\n" + foot));
+        DuelRecord.Result friendlyDraw = result("", 0, 0);
+        friendlyDraw.postFriendly = true;
+        friendlyDraw.winner = null;
+        check("stakes: a friendly draw is never listed", !friendlyDraw.listed());
         check("stakes: a coin only duel is listed", result("", 3, 0).listed());
         DuelRecord.Result draw = result("", 3, 3);
         draw.winner = null;

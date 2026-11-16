@@ -19,6 +19,7 @@ public final class LandMod {
         Guard.register();
         SpawnRules.register();
         Viewing.register();
+        ClaimWand.register();
         SplitChests.register();
         Signals.register();
         Crossings.register();
