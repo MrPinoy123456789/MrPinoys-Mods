@@ -833,7 +833,7 @@ public final class Duels {
     static void setStake(ServerPlayer player, String raw) {
         Side mine = sideOf(player.getUUID());
         if (mine == null || phase != Phase.SETUP) return;
-        var values = FormValues.split(raw, 3).or(() -> FormValues.split(raw, 1)).orElse(null);
+        var values = stakeForm(raw);
         var n = values == null ? java.util.OptionalInt.empty() : FormValues.integer(values.get(0).strip());
         if (n.isEmpty() || n.getAsInt() < 0) {
             screen(player, Text.get("duel.stake_bad"));
@@ -875,6 +875,20 @@ public final class Duels {
         ServerPlayer opp = online(corner(other(mine)).player);
         if (opp != null) screen(opp, Text.get(termsChanged ? "duel.terms_changed" : "duel.stake_changed", "player", player.getPlainTextName(),
                 "stake", stakeWords(n.getAsInt())));
+    }
+
+    /**
+     * The stake form's values: the stake, the terms and the days, or the stake alone. The form joins its boxes with a bar,
+     * so a bar typed in the terms would split them wrong: the stake is the first piece, the days the last, and the terms
+     * everything between, bars and all (owner, 2026-11-16). Null when it does not read.
+     */
+    static List<String> stakeForm(String raw) {
+        if (raw == null || !raw.startsWith(FormValues.PREFIX)) return null;
+        String[] parts = raw.substring(FormValues.PREFIX.length()).split("\\|", -1);
+        if (parts.length == 1) return List.of(parts[0].strip());
+        if (parts.length < 3) return null;
+        String terms = String.join("|", java.util.Arrays.copyOfRange(parts, 1, parts.length - 1));
+        return List.of(parts[0].strip(), terms.strip(), parts[parts.length - 1].strip());
     }
 
     /** Why this player's bank cannot cover the stake, or null. A friendly duel needs no bank. */

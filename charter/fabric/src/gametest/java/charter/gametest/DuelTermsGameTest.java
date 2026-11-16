@@ -103,6 +103,10 @@ public final class DuelTermsGameTest {
             helper.assertTrue(Duels.testTermsOf(red).isEmpty(), "A refused line was taken as terms");
             Duels.testTerms(red, 10, "no kills on Everdelle", "7");
             helper.assertTrue(Duels.testTermsOf(red).equals("no kills on Everdelle"), "Terms were not set: " + Duels.testTermsOf(red));
+            // A bar typed in the terms stays in them; it never splits the form (owner, 2026-11-16).
+            Duels.testTerms(red, 10, "no kills | no raids", "7");
+            helper.assertTrue(Duels.testTermsOf(red).equals("no kills | no raids"), "A bar in the terms broke the form: " + Duels.testTermsOf(red));
+            Duels.testTerms(red, 10, "no kills on Everdelle", "7");
             Duels.testStake(blue, 5);
             // A change of terms clears both Agrees.
             Duels.testAgree(red);
