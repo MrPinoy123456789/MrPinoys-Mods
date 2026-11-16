@@ -915,10 +915,44 @@ public final class WeaponsGameTest {
         foundry.mc.Gate.setAside(player);
         helper.assertTrue(player.getInventory().countItem(item("kingdoms:azrak_pick_1")) == 0, "the weapon is lifted out before the drops");
         helper.assertTrue(player.getInventory().countItem(Items.COBBLESTONE) == 5, "ordinary items are left to the death");
+        // the server stops while they are dead: the weapon waits in the file, not just in memory
+        foundry.mc.Gate.restartForTest(helper.getLevel().getServer());
+        helper.assertValueEqual(foundry.mc.Gate.waiting(player.getUUID()), 1, "a restart lost the waiting weapon");
         foundry.mc.Gate.handBack(player);
         helper.assertTrue(player.getInventory().countItem(item("kingdoms:azrak_pick_1")) == 1, "the weapon returns on respawn");
         foundry.mc.Gate.handBack(player);
         helper.assertTrue(player.getInventory().countItem(item("kingdoms:azrak_pick_1")) == 1, "handing back twice does not duplicate it");
+        foundry.mc.Gate.restartForTest(helper.getLevel().getServer());
+        helper.assertValueEqual(foundry.mc.Gate.waiting(player.getUUID()), 0, "the file still holds a handed back weapon");
+        helper.succeed();
+    }
+
+    private static final java.util.Set<java.util.UUID> RESTORES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static boolean restoring;
+
+    /**
+     * A mod that gives the whole old inventory back in COPY_FROM (Charter's spawn rule and executions do) no longer
+     * wipes the rank weapon (2026-11-16): it is handed back after the respawn, so it is there whichever runs first.
+     */
+    @GameTest
+    public void aWeaponSurvivesAnInventoryRestoreOnRespawn(GameTestHelper helper) {
+        if (!restoring) {
+            restoring = true;
+            net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.COPY_FROM.register((old, fresh, alive) -> {
+                if (RESTORES.remove(old.getUUID())) fresh.getInventory().replaceWith(old.getInventory());
+            });
+        }
+        var player = holder(helper, "kingdoms:azrak_pick_1");
+        player.getInventory().add(new ItemStack(Items.COBBLESTONE, 5));
+        foundry.mc.Gate.setAside(player);
+        RESTORES.add(player.getUUID());
+        player.setHealth(0.0f);
+        var fresh = helper.getLevel().getServer().getPlayerList().respawn(player, false,
+                net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        helper.assertTrue(fresh.getInventory().countItem(Items.COBBLESTONE) == 5, "the restore did not run");
+        helper.assertTrue(fresh.getInventory().countItem(item("kingdoms:azrak_pick_1")) == 1,
+                "the inventory restore wiped the rank weapon");
+        helper.assertValueEqual(foundry.mc.Gate.waiting(fresh.getUUID()), 0, "the weapon is still waiting");
         helper.succeed();
     }
 

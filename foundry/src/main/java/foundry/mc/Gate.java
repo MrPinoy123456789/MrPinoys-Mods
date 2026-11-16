@@ -2,9 +2,7 @@ package foundry.mc;
 
 import foundry.core.ItemDef;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -24,8 +22,11 @@ import net.minecraft.world.item.ItemStack;
  * The melee hit is stopped here because attack damage is a plain attribute that no mechanic can switch off.
  */
 public final class Gate {
-    /** Stacks set aside at a death, handed back when the player respawns. */
-    private static final Map<UUID, List<ItemStack>> KEPT = new HashMap<>();
+    /**
+     * Stacks set aside at a death, with the slot each was in, handed back when the player respawns. On disk as well
+     * ({@code <world>/foundry/kept_on_death.json}), so a restart or a crash while the owner is dead loses nothing.
+     */
+    private static final PendingItems KEPT = new PendingItems("kept_on_death");
 
     private Gate() {}
 
@@ -74,13 +75,17 @@ public final class Gate {
             if (entity instanceof ServerPlayer sp) setAside(sp);
             return true;
         });
-        ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> handBack(newPlayer));
+        // After the respawn, not in COPY_FROM: a mod that restores the whole inventory there (Charter's spawn rule,
+        // its executions) would overwrite what was handed back first (2026-11-16).
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> handBack(newPlayer));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(KEPT::load);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> KEPT.unload());
         // A totem saves the player after ALLOW_DEATH has already lifted their weapons, and no respawn follows to give
         // them back (2026-11-08: a War Pick vanished on every totem until the next real death). So at the end of the
         // tick, anyone still alive gets theirs back at once.
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (KEPT.isEmpty()) return;
-            for (UUID id : List.copyOf(KEPT.keySet())) {
+            for (UUID id : KEPT.ids()) {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player != null) returnIfSaved(player);
             }
@@ -94,30 +99,51 @@ public final class Gate {
 
     /** Takes every keep_on_death stack out of the inventory before the death drops it. */
     public static void setAside(ServerPlayer player) {
-        List<ItemStack> kept = new ArrayList<>();
+        List<PendingItems.Held> kept = new ArrayList<>();
         var inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             ItemDef def = defOf(stack);
             if (def != null && def.keepOnDeath()) {
-                kept.add(stack.copy());
+                kept.add(new PendingItems.Held(slot, stack.copy()));
                 inventory.setItem(slot, ItemStack.EMPTY);
             }
         }
-        if (!kept.isEmpty()) KEPT.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).addAll(kept);
+        KEPT.add(player.getUUID(), kept);
     }
 
-    /** Gives the set aside stacks to the respawned player; whatever does not fit is dropped at their feet. */
+    /**
+     * Gives the set aside stacks to the respawned player: the slot each was in if it is free, else anywhere; whatever
+     * does not fit is dropped at their feet.
+     */
     public static void handBack(ServerPlayer player) {
-        List<ItemStack> kept = KEPT.remove(player.getUUID());
+        List<PendingItems.Held> kept = KEPT.take(player.getUUID());
         if (kept == null) return;
-        for (ItemStack stack : kept) {
-            if (!player.getInventory().add(stack)) player.spawnAtLocation(player.level(), stack);
+        var inventory = player.getInventory();
+        for (PendingItems.Held k : kept) {
+            if (k.slot() < inventory.getContainerSize() && inventory.getItem(k.slot()).isEmpty()) {
+                inventory.setItem(k.slot(), k.stack());
+            } else if (!inventory.add(k.stack())) {
+                player.spawnAtLocation(player.level(), k.stack());
+            }
         }
+        inventory.setChanged();
+    }
+
+    /** For tests: what a restart does, memory dropped and the list read back from the file. */
+    public static void restartForTest(net.minecraft.server.MinecraftServer server) {
+        KEPT.forgetMemory();
+        KEPT.load(server);
+    }
+
+    /** Stacks waiting for this player's respawn (for tests). */
+    public static int waiting(UUID player) {
+        return KEPT.count(player);
     }
 
 
+    /** At server stop: memory only, the file keeps what still waits for a respawn. */
     public static void clear() {
-        KEPT.clear();
+        KEPT.forgetMemory();
     }
 }
