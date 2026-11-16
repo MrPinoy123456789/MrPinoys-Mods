@@ -1,0 +1,9 @@
+{
+  "asset_id": "kingdoms:two_cats",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "text": "Two Cats",
+    "color": "yellow"
+  }
+}

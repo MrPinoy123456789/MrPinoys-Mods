@@ -1,0 +1,262 @@
+{
+ "king_cat": {
+  "title": "The Cat King",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "skeleton_toast": {
+  "title": "Bone Dry",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "dragon_hoard": {
+  "title": "Mine, All Mine",
+  "blocks": 4,
+  "collection": "kingdom"
+ },
+ "wizard_fishing": {
+  "title": "Gone Fishing",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "cow_and_chicken": {
+  "title": "Cow, Airborne",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "watchtower": {
+  "title": "The Watchtower",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "creeper_king": {
+  "title": "Long May He Hiss",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "knight_on_holiday": {
+  "title": "Knight Off",
+  "blocks": 4,
+  "collection": "kingdom"
+ },
+ "sheep_stack": {
+  "title": "Sheep Stack",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "sleeping_fox": {
+  "title": "Fox Nap",
+  "blocks": 2,
+  "collection": "kingdom"
+ },
+ "night_dragon": {
+  "title": "Night Flight",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "wanted_chicken": {
+  "title": "Wanted",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "unicorn_knight": {
+  "title": "Sir Sparkle",
+  "blocks": 3,
+  "collection": "kingdom"
+ },
+ "tavern_mug": {
+  "title": "The Usual",
+  "blocks": 2,
+  "collection": "kingdom"
+ },
+ "merfolk_king": {
+  "title": "King of the Tide",
+  "blocks": 4,
+  "collection": "races"
+ },
+ "forest_fae": {
+  "title": "The Fae",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "fairy_toadstool": {
+  "title": "Fairy Light",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "dwarf_ale": {
+  "title": "Dwarven Cheer",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "goblin_gold": {
+  "title": "Goblin Gold",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "sheldorian_harvest": {
+  "title": "The Harvester",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "tavern_friends": {
+  "title": "Three Races Walk Into a Bar",
+  "blocks": 4,
+  "collection": "races"
+ },
+ "royal_nap": {
+  "title": "Royal Nap",
+  "blocks": 2,
+  "collection": "races"
+ },
+ "no_creepers": {
+  "title": "No Creepers",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "wizard_cat": {
+  "title": "The Familiar",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "sunset_company": {
+  "title": "The Company",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "fish_good": {
+  "title": "Fish Good",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "sky_tower": {
+  "title": "Sky Tower",
+  "blocks": 3,
+  "collection": "races"
+ },
+ "feast": {
+  "title": "The Feast",
+  "blocks": 3,
+  "collection": "life"
+ },
+ "lute": {
+  "title": "The Lute",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "treasure_chest": {
+  "title": "Treasure",
+  "blocks": 3,
+  "collection": "life"
+ },
+ "potion": {
+  "title": "Potion",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "dragon_egg": {
+  "title": "The Egg",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "night_witch": {
+  "title": "Night Witch",
+  "blocks": 3,
+  "collection": "life"
+ },
+ "black_cat": {
+  "title": "Black Cat",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "old_map": {
+  "title": "The Map",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "amethyst": {
+  "title": "Amethyst",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "forest_gate": {
+  "title": "Forest Gate",
+  "blocks": 3,
+  "collection": "life"
+ },
+ "sword_in_stone": {
+  "title": "Sword in the Stone",
+  "blocks": 3,
+  "collection": "life"
+ },
+ "crown": {
+  "title": "The Crown",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "white_tree": {
+  "title": "The White Tree",
+  "blocks": 2,
+  "collection": "life"
+ },
+ "the_bard": {
+  "title": "The Bard",
+  "blocks": 3,
+  "collection": "good"
+ },
+ "two_cats": {
+  "title": "Two Cats",
+  "blocks": 2,
+  "collection": "good"
+ },
+ "hay_nap": {
+  "title": "Hay Nap",
+  "blocks": 2,
+  "collection": "good"
+ },
+ "snowman": {
+  "title": "Snowman",
+  "blocks": 2,
+  "collection": "good"
+ },
+ "penguin_king": {
+  "title": "Penguin King",
+  "blocks": 2,
+  "collection": "good"
+ },
+ "slime_king": {
+  "title": "Slime King",
+  "blocks": 2,
+  "collection": "good"
+ },
+ "mushroom_house": {
+  "title": "Mushroom House",
+  "blocks": 3,
+  "collection": "good"
+ },
+ "lantern_cat": {
+  "title": "Rainy Night",
+  "blocks": 2,
+  "collection": "good"
+ },
+ "dusk_castle": {
+  "title": "Castle at Dusk",
+  "blocks": 3,
+  "collection": "good"
+ },
+ "rainbow": {
+  "title": "Rainbow",
+  "blocks": 2,
+  "collection": "good"
+ },
+ "stone_portal": {
+  "title": "The Portal",
+  "blocks": 3,
+  "collection": "good"
+ },
+ "crescent_moon": {
+  "title": "Crescent Moon",
+  "blocks": 2,
+  "collection": "good"
+ }
+}

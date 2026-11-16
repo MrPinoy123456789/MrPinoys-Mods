@@ -1,0 +1,9 @@
+{
+  "asset_id": "kingdoms:wanted_chicken",
+  "width": 3,
+  "height": 3,
+  "title": {
+    "text": "Wanted",
+    "color": "yellow"
+  }
+}

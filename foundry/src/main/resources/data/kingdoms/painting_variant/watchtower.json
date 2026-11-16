@@ -1,0 +1,9 @@
+{
+  "asset_id": "kingdoms:watchtower",
+  "width": 3,
+  "height": 3,
+  "title": {
+    "text": "The Watchtower",
+    "color": "yellow"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "asset_id": "kingdoms:stone_portal",
+  "width": 3,
+  "height": 3,
+  "title": {
+    "text": "The Portal",
+    "color": "yellow"
+  }
+}

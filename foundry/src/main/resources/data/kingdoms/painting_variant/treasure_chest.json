@@ -1,0 +1,9 @@
+{
+  "asset_id": "kingdoms:treasure_chest",
+  "width": 3,
+  "height": 3,
+  "title": {
+    "text": "Treasure",
+    "color": "yellow"
+  }
+}

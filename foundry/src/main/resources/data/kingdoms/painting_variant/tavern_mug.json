@@ -1,0 +1,9 @@
+{
+  "asset_id": "kingdoms:tavern_mug",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "text": "The Usual",
+    "color": "yellow"
+  }
+}

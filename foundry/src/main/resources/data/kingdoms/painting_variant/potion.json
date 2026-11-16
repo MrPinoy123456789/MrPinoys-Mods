@@ -1,0 +1,9 @@
+{
+  "asset_id": "kingdoms:potion",
+  "width": 2,
+  "height": 2,
+  "title": {
+    "text": "Potion",
+    "color": "yellow"
+  }
+}
