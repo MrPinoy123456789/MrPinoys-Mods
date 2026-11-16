@@ -34,7 +34,7 @@ public final class BedrockBlocks {
     }
 
     static void check(Path geyserMappings) {
-        boolean any = Furniture.all().values().stream().anyMatch(b -> b instanceof TexturedFurnitureBlock);
+        boolean any = MazeSigil.block() != null || Furniture.all().values().stream().anyMatch(b -> b instanceof TexturedFurnitureBlock);
         if (!any) return;
         Path file = geyserMappings.resolve("foundry_blocks.json");
         if (!Files.isRegularFile(file)) {
@@ -64,6 +64,21 @@ public final class BedrockBlocks {
                     FoundryMod.LOG.error("Foundry: Bedrock mapping is out of step: {} facing {} is {}, which {} does not draw as {}. "
                             + "Bedrock players will see the wrong block. Fix examples/bedrock/block_states.json and rerun gen_bedrock.py.",
                             b.definition().id(), facing.getSerializedName(), k, file.getFileName(), name);
+                }
+            }
+        }
+        if (MazeSigil.block() != null) {
+            for (boolean lit : new boolean[] {false, true}) for (Direction facing : MazeSigil.FACINGS) {
+                String name = "kingdoms_maze_sigil" + (lit ? "_lit" : "");
+                String k = key(MazeSigil.block().shownState(lit, facing));
+                String javaBlock = k.substring(0, k.indexOf('['));
+                String props = k.substring(k.indexOf('[') + 1, k.length() - 1);
+                JsonObject entry = blocks == null ? null : blocks.getAsJsonObject(javaBlock);
+                JsonObject override = entry == null || !entry.has("state_overrides") ? null : entry.getAsJsonObject("state_overrides").getAsJsonObject(props);
+                if (override == null || !override.toString().contains("\"" + name + "\"")) {
+                    bad++;
+                    FoundryMod.LOG.error("Foundry: Bedrock mapping is out of step: the maze sigil (lit={}, facing {}) is {}, which {} does not draw as {}. "
+                            + "Fix examples/bedrock/block_states.json and rerun gen_bedrock.py.", lit, facing.getSerializedName(), k, file.getFileName(), name);
                 }
             }
         }

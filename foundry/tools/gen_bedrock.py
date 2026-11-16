@@ -73,12 +73,12 @@ def texture_file(item):
 def bedrock_geometry(identifier, model, size):
     """A Java block model (axis aligned cuboids, uv in 0 to 16 over a square texture of {@code size} pixels) as Bedrock
     block geometry: one bone, a cube per element. Bedrock's x runs the other way from Java's, so x is mirrored about the
-    block's centre (as Blockbench converts); up and down uvs are read from the far corner, as Bedrock draws them."""
+    block's centre (as Blockbench converts); up and down uvs are read from the far corner, as Bedrock draws them. An
+    element turned about one axis keeps its turn about its own origin; the x mirror turns rotations about y and z the
+    other way (the same rule as gen_bedrock_looks.py, whose skins are live on Bedrock)."""
     scale = size / 16.0
     cubes = []
     for e in model["elements"]:
-        if e.get("rotation") and e["rotation"].get("angle", 0):
-            raise ValueError(identifier + ": a rotated element cannot be converted yet")
         f, t = e["from"], e["to"]
         uv = {}
         for face, fd in e["faces"].items():
@@ -89,8 +89,16 @@ def bedrock_geometry(identifier, model, size):
                 uv[face] = {"uv": [u2, v2], "uv_size": [round(u1 - u2, 4), round(v1 - v2, 4)]}
             else:
                 uv[face] = {"uv": [u1, v1], "uv_size": [round(u2 - u1, 4), round(v2 - v1, 4)]}
-        cubes.append({"origin": [round(8 - t[0], 4), round(f[1], 4), round(f[2] - 8, 4)],
-                      "size": [round(t[0] - f[0], 4), round(t[1] - f[1], 4), round(t[2] - f[2], 4)], "uv": uv})
+        cube = {"origin": [round(8 - t[0], 4), round(f[1], 4), round(f[2] - 8, 4)],
+                "size": [round(t[0] - f[0], 4), round(t[1] - f[1], 4), round(t[2] - f[2], 4)], "uv": uv}
+        r = e.get("rotation")
+        if r and r.get("angle", 0):
+            o = r["origin"]
+            turn = [0, 0, 0]
+            turn["xyz".index(r["axis"])] = r["angle"] * {"x": 1, "y": -1, "z": -1}[r["axis"]]
+            cube["pivot"] = [round(8 - o[0], 4), round(o[1], 4), round(o[2] - 8, 4)]
+            cube["rotation"] = turn
+        cubes.append(cube)
     return {"format_version": "1.16.0", "minecraft:geometry": [{
         "description": {"identifier": identifier, "texture_width": size, "texture_height": size},
         "bones": [{"name": "root", "pivot": [0, 0, 0], "cubes": cubes}]}]}
@@ -104,9 +112,25 @@ def selftest_geometry():
     assert cube["origin"] == [3, 2, -5] and cube["size"] == [4, 5, 8], cube
     assert cube["uv"]["north"] == {"uv": [0, 0], "uv_size": [8, 10]}, cube["uv"]["north"]
     assert cube["uv"]["up"] == {"uv": [16, 16], "uv_size": [-8, -16]}, cube["uv"]["up"]
+    turned = bedrock_geometry("geometry.t", {"elements": [{"from": [7, 7, 5], "to": [9, 9, 15], "rotation": {
+        "origin": [8, 8, 15], "axis": "x", "angle": 45}, "faces": {}}]}, 16)["minecraft:geometry"][0]["bones"][0]["cubes"][0]
+    assert turned["pivot"] == [0, 8, 7] and turned["rotation"] == [45, 0, 0], turned
 
 
 # Java y rotation of each facing's model (the model's front is its north face) and Bedrock's turn for the same facing:
+# World fixtures registered in code, not furniture. The Pale Maze sigil (2026-11-16): a wall lever in creaking heart
+# colours, one model per look (the jar's own assets), on spare open trapdoor states by look and facing
+# (bedrock/block_states.json: {"unlit": {facing: state}, "lit": {...}}). Boxes are Bedrock units for the model pointing
+# north; the facing's transformation turns them with the geometry. Collision is the base only, selection the whole lever.
+FIXTURES = [
+    {"id": "kingdoms:maze_sigil", "display_name": "Sigil",
+     "looks": {"unlit": ("maze_sigil", 0), "lit": ("maze_sigil_lit", 15)},
+     "collision_box": {"origin": [-3, 4, 5], "size": [6, 8, 3]},
+     "selection_box": {"origin": [-3, 1, 0], "size": [6, 14, 8]}},
+]
+JAR_ASSETS = os.path.join(HERE, "..", "src", "main", "resources", "assets")
+
+
 # Java turns clockwise seen from above, Bedrock's rotation the other way.
 FACING_Y = {"north": 0, "east": 90, "south": 180, "west": 270}
 
@@ -239,6 +263,41 @@ def main():
                 "material_instances": {"*": {"texture": key, "render_method": "opaque"}},
                 "only_override_states": True, "state_overrides": {}})
             entry["state_overrides"][props.rstrip("]")] = look
+
+    states_path = os.path.join(OUT, "block_states.json")
+    all_states = {}
+    if os.path.isfile(states_path):
+        with open(states_path, encoding="utf8") as f:
+            all_states = json.load(f)
+    for fx in FIXTURES:
+        if fx["id"] not in all_states:
+            raise SystemExit(fx["id"] + " has no states in bedrock/block_states.json")
+        ns = fx["id"].split(":")[0]
+        for look, (texture, light) in fx["looks"].items():
+            key = f"{ns}_{texture}"
+            with open(os.path.join(JAR_ASSETS, ns, "textures", "block", texture + ".png"), "rb") as f:
+                files[f"textures/blocks/{key}.png"] = f.read()
+            terrain[key] = {"textures": f"textures/blocks/{key}"}
+            with open(os.path.join(JAR_ASSETS, ns, "models", "block", texture + ".json"), encoding="utf8") as f:
+                model = json.load(f)
+            files[f"models/blocks/{key}.geo.json"] = json.dumps(bedrock_geometry("geometry." + key, model, 16), indent=1).encode("utf8")
+            for facing, state in all_states[fx["id"]][look].items():
+                java_block, props = state.split("[", 1)
+                # a fixture cannot be mined on Java; Bedrock is only told it takes a very long time
+                override = {"display_name": fx["display_name"], "geometry": "geometry." + key,
+                            "destructible_by_mining": 1000.0, "light_dampening": 0,
+                            "collision_box": fx["collision_box"], "selection_box": fx["selection_box"],
+                            "material_instances": {"*": {"texture": key, "render_method": "alpha_test", "ambient_occlusion": False}},
+                            "transformation": {"rotation": [0, (360 - FACING_Y[facing]) % 360, 0]}}
+                if light:
+                    override["light_emission"] = light
+                # Geyser maps one custom block per Java block, and its name must be unique
+                entry = block_mappings.setdefault(java_block, {
+                    "name": "foundry_" + java_block.split(":")[1], "display_name": fx["display_name"],
+                    "destructible_by_mining": 1000.0, "light_dampening": 0,
+                    "material_instances": {"*": {"texture": key, "render_method": "alpha_test"}},
+                    "only_override_states": True, "state_overrides": {}})
+                entry["state_overrides"][props.rstrip("]")] = override
 
     os.makedirs(os.path.join(OUT, "custom_mappings"), exist_ok=True)
     blocks_file = os.path.join(OUT, "custom_mappings", "foundry_blocks.json")

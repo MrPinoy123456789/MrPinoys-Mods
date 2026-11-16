@@ -158,6 +158,392 @@
           "destructible_by_mining": 3.0
         }
       }
+    },
+    "minecraft:copper_trapdoor": {
+      "name": "foundry_copper_trapdoor",
+      "display_name": "Sigil",
+      "destructible_by_mining": 1000.0,
+      "light_dampening": 0,
+      "material_instances": {
+        "*": {
+          "texture": "kingdoms_maze_sigil",
+          "render_method": "alpha_test"
+        }
+      },
+      "only_override_states": true,
+      "state_overrides": {
+        "facing=north,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "facing=east,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              270,
+              0
+            ]
+          }
+        },
+        "facing=south,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          }
+        },
+        "facing=west,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          }
+        }
+      }
+    },
+    "minecraft:exposed_copper_trapdoor": {
+      "name": "foundry_exposed_copper_trapdoor",
+      "display_name": "Sigil",
+      "destructible_by_mining": 1000.0,
+      "light_dampening": 0,
+      "material_instances": {
+        "*": {
+          "texture": "kingdoms_maze_sigil_lit",
+          "render_method": "alpha_test"
+        }
+      },
+      "only_override_states": true,
+      "state_overrides": {
+        "facing=north,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil_lit",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil_lit",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          "light_emission": 15
+        },
+        "facing=east,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil_lit",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil_lit",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              270,
+              0
+            ]
+          },
+          "light_emission": 15
+        },
+        "facing=south,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil_lit",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil_lit",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              180,
+              0
+            ]
+          },
+          "light_emission": 15
+        },
+        "facing=west,half=top,open=true,powered=false,waterlogged=false": {
+          "display_name": "Sigil",
+          "geometry": "geometry.kingdoms_maze_sigil_lit",
+          "destructible_by_mining": 1000.0,
+          "light_dampening": 0,
+          "collision_box": {
+            "origin": [
+              -3,
+              4,
+              5
+            ],
+            "size": [
+              6,
+              8,
+              3
+            ]
+          },
+          "selection_box": {
+            "origin": [
+              -3,
+              1,
+              0
+            ],
+            "size": [
+              6,
+              14,
+              8
+            ]
+          },
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_maze_sigil_lit",
+              "render_method": "alpha_test",
+              "ambient_occlusion": false
+            }
+          },
+          "transformation": {
+            "rotation": [
+              0,
+              90,
+              0
+            ]
+          },
+          "light_emission": 15
+        }
+      }
     }
   }
 }

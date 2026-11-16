@@ -1,0 +1,146 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "kingdoms:block/maze_sigil_lit",
+    "sheet": "kingdoms:block/maze_sigil_lit"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        4,
+        13
+      ],
+      "to": [
+        11,
+        12,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            6,
+            8
+          ],
+          "texture": "#sheet"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            6,
+            8
+          ],
+          "texture": "#sheet",
+          "cullface": "south"
+        },
+        "east": {
+          "uv": [
+            6,
+            0,
+            9,
+            8
+          ],
+          "texture": "#sheet"
+        },
+        "west": {
+          "uv": [
+            6,
+            0,
+            9,
+            8
+          ],
+          "texture": "#sheet"
+        },
+        "up": {
+          "uv": [
+            0,
+            8,
+            6,
+            11
+          ],
+          "texture": "#sheet"
+        },
+        "down": {
+          "uv": [
+            0,
+            8,
+            6,
+            11
+          ],
+          "texture": "#sheet"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        7,
+        5
+      ],
+      "to": [
+        9,
+        9,
+        15
+      ],
+      "rotation": {
+        "origin": [
+          8,
+          8,
+          15
+        ],
+        "axis": "x",
+        "angle": -45
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            0,
+            14,
+            2
+          ],
+          "texture": "#sheet"
+        },
+        "east": {
+          "uv": [
+            0,
+            11,
+            10,
+            13
+          ],
+          "texture": "#sheet"
+        },
+        "west": {
+          "uv": [
+            10,
+            11,
+            0,
+            13
+          ],
+          "texture": "#sheet"
+        },
+        "up": {
+          "uv": [
+            10,
+            0,
+            12,
+            10
+          ],
+          "texture": "#sheet"
+        },
+        "down": {
+          "uv": [
+            10,
+            10,
+            12,
+            0
+          ],
+          "texture": "#sheet"
+        }
+      }
+    }
+  ]
+}

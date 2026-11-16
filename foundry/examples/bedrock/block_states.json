@@ -8,5 +8,19 @@
   },
   "kingdoms:guild_board": "minecraft:note_block[instrument=harp,note=3,powered=true]",
   "kingdoms:order_board": "minecraft:note_block[instrument=harp,note=3,powered=false]",
-  "kingdoms:the_forge": "minecraft:note_block[instrument=harp,note=4,powered=true]"
+  "kingdoms:the_forge": "minecraft:note_block[instrument=harp,note=4,powered=true]",
+  "kingdoms:maze_sigil": {
+    "unlit": {
+      "north": "minecraft:copper_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false]",
+      "east": "minecraft:copper_trapdoor[facing=east,half=top,open=true,powered=false,waterlogged=false]",
+      "south": "minecraft:copper_trapdoor[facing=south,half=top,open=true,powered=false,waterlogged=false]",
+      "west": "minecraft:copper_trapdoor[facing=west,half=top,open=true,powered=false,waterlogged=false]"
+    },
+    "lit": {
+      "north": "minecraft:exposed_copper_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false]",
+      "east": "minecraft:exposed_copper_trapdoor[facing=east,half=top,open=true,powered=false,waterlogged=false]",
+      "south": "minecraft:exposed_copper_trapdoor[facing=south,half=top,open=true,powered=false,waterlogged=false]",
+      "west": "minecraft:exposed_copper_trapdoor[facing=west,half=top,open=true,powered=false,waterlogged=false]"
+    }
+  }
 }
