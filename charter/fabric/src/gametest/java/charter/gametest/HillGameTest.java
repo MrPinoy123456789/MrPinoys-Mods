@@ -53,6 +53,16 @@ public final class HillGameTest {
                 helper.assertTrue(HillWorld.bar() != null && HillWorld.bar().getPlayers().contains(fae), "A player by the hill has no bar");
                 helper.assertTrue(HillWorld.marked(fae) && HillWorld.marked(drifter), "The hill is not on the locator bar of players in its world");
 
+                // Owner, 2026-11-16: the flag's dig speed only while aiming at the flag, at the hill's 3 seconds.
+                fae.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(flag.getX() + 0.5, flag.getY() + 8, flag.getZ() + 0.5));
+                charter.mc.season.FlagDig.apply(rt, fae);
+                var speed = fae.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED);
+                helper.assertTrue(speed.getModifier(charter.mc.season.FlagDig.MODIFIER) == null, "Digging was changed while not aiming at the flag");
+                fae.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, new net.minecraft.world.phys.Vec3(flag.getX() + 0.5, flag.getY() + 0.5, flag.getZ() + 0.5));
+                charter.mc.season.FlagDig.apply(rt, fae);
+                helper.assertTrue(speed.getModifier(charter.mc.season.FlagDig.MODIFIER) != null, "Aiming at the flag did not set its dig speed");
+                helper.assertTrue(rt.knobs.hillFlagBreakSeconds == 3, "The hill's break time is not 3 seconds");
+
                 // A player with no kingdom: refused, nothing changes, the block stays.
                 helper.assertTrue(!breaks(kit, drifter, flag), "The flag broke as a block for a drifter");
                 helper.assertTrue(h.holder == null, "A drifter took the flag");

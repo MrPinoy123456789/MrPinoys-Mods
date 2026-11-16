@@ -58,6 +58,26 @@ public final class Hill {
         return null;
     }
 
+    /** A gap between passes longer than this is the server being down, not a slow tick. */
+    public static final long DOWNTIME_MILLIS = 30_000;
+
+    /**
+     * The server is back up with a hill running (owner, 2026-11-16: pause for downtime): every clock of the event moves
+     * forward by the time it was down, so nobody gains time while nobody can play and no bell rings to an empty server.
+     * Returns the length of the pause, 0 for none.
+     */
+    public static long resume(HillBook h, long now) {
+        if (!h.running) return 0;
+        long down = now - h.lastPassAt;
+        if (down <= DOWNTIME_MILLIS) return 0;
+        h.startedAt += down;
+        h.bellAt += down;
+        h.capAt += down;
+        h.lastPassAt = now;
+        h.touched();
+        return down;
+    }
+
     /** Staff stop it: no winner unless one was already decided. */
     public static void stop(HillBook h, long now) {
         if (!h.running) return;

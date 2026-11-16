@@ -679,6 +679,11 @@ public final class Knobs {
     public int hillOvertimeMinutes = 15;
     /** Blocks from the hill's flag (plus 6) within which the flag's dig speed applies. */
     public int hillNearBlocks = 12;
+    /**
+     * Seconds to break the hill's flag, whatever the player holds (owner, 2026-11-16: 3). Outposts keep
+     * {@code seasonFlagBreakSeconds}. 0 lets the flag break as any banner does.
+     */
+    public double hillFlagBreakSeconds = 3;
     /** Blocks from the flag within which players see the hill's bar. */
     public int hillAreaBlocks = 96;
     /** Chunks from an outpost's flag chunk to its plot edge: 1 makes a 3 by 3 plot. */
@@ -1019,6 +1024,7 @@ public final class Knobs {
         if (seasonOutposts < 1) out.add("seasonOutposts must be at least 1.");
         if (seasonFlagPadBlocks < 0 || seasonFlagPadBlocks > 8) out.add("seasonFlagPadBlocks must be 0 to 8.");
         if (!(seasonFlagBreakSeconds >= 0) || seasonFlagBreakSeconds > 600) out.add("seasonFlagBreakSeconds must be 0 to 600.");
+        if (!(hillFlagBreakSeconds >= 0) || hillFlagBreakSeconds > 600) out.add("hillFlagBreakSeconds must be 0 to 600.");
         if (seasonBreakHoldSeconds < 0 || seasonBreakHoldSeconds > 3600) out.add("seasonBreakHoldSeconds must be 0 to 3600.");
         if (seasonGarrisonTotal < 0 || seasonGarrisonTotal > 1000) out.add("seasonGarrisonTotal must be 0 to 1000.");
         if (seasonHolderNode == null || !seasonHolderNode.isEmpty() && !seasonHolderNode.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {

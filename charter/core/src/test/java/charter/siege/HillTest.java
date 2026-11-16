@@ -29,6 +29,24 @@ public final class HillTest {
         overtimeWonByOvertaking();
         overtimeEndsAtTheCap();
         refusals();
+        aRestartPausesTheClock();
+    }
+
+    /** Owner, 2026-11-16: the server down for 20 minutes past the bell gives nobody time and rings no bell at boot. */
+    static void aRestartPausesTheClock() {
+        Game g = new Game();
+        g.take(FAE);
+        g.pass(10 * 60_000L);
+        long held = g.time(FAE);
+        long bell = g.h.bellAt;
+        g.now += 40 * 60_000L;
+        long down = Hill.resume(g.h, g.now);
+        check("hill: the downtime is the pause", down == 40 * 60_000L);
+        check("hill: the bell moves with it", g.h.bellAt == bell + down);
+        Hill.pass(g.h, g.k, g.now);
+        check("hill: still running after the restart", g.h.running && !g.h.overtime);
+        check("hill: no time gained while down", g.time(FAE) == held);
+        check("hill: a short gap is no pause", Hill.resume(g.h, g.now + 5_000) == 0);
     }
 
     /** A hill of 30 minutes with 15 of overtime. */

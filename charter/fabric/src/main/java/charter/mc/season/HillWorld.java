@@ -79,6 +79,16 @@ public final class HillWorld {
             if (!CharterServer.running()) return;
             if (++ticks % EVERY_TICKS == 0) tend(server);
         });
+        // Back up with a hill running: the event was paused for the downtime (owner, 2026-11-16).
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            CharterRuntime rt = rt();
+            if (rt == null) return;
+            long down = Hill.resume(rt.state.season.hill, rt.clock.now());
+            if (down > 0) {
+                rt.state.season.touched();
+                CharterMod.LOG.info("King of the Hill paused for {} s of downtime; it picks up where it left off", down / 1000);
+            }
+        });
         // A client may drop its waypoints on a respawn, a world change or a relog: the next pass sends the marker again.
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> MARKED.remove(handler.player.getUUID()));
         net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((old, fresh, alive) -> MARKED.remove(fresh.getUUID()));
@@ -511,6 +521,8 @@ public final class HillWorld {
         } else {
             var spot = rt.state.season.spots.stream().filter(s -> s.name.equalsIgnoreCase(where)).findFirst().orElse(null);
             if (spot == null) return fail(ctx, Text.get("hill.admin.no_spot", "name", where));
+            // An outpost standing on the spot would clash with the hill and lose its flag when the hill ends (owner, 2026-11-16).
+            if (outpostOn(rt, spot.id)) return fail(ctx, Text.get("hill.admin.outpost_spot", "name", spot.name));
             dimension = spot.chunk.dimension();
             x = spot.stood ? spot.x : spot.chunk.x() * 16 + 8;
             z = spot.stood ? spot.z : spot.chunk.z() * 16 + 8;
@@ -531,6 +543,11 @@ public final class HillWorld {
         ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(Component.literal(startLine).withStyle(ChatFormatting.GOLD), false);
         CharterMod.LOG.info("King of the Hill started at {} {} {} {} for {} minutes", dimension, x, y, z, length);
         return 1;
+    }
+
+    /** Whether an outpost stands on this spot in a running season. */
+    public static boolean outpostOn(CharterRuntime rt, long spot) {
+        return rt.state.season.running && rt.state.season.standingOn(spot).isPresent();
     }
 
     private static HillBook dimensionBook(String dimension) {

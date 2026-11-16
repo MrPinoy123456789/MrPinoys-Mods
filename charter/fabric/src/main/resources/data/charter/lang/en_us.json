@@ -2429,6 +2429,7 @@
   "hill.admin.status": "Hill at {name} ({x}, {y}, {z}): {bar}",
   "hill.admin.status_none": "No King of the Hill is running.",
   "hill.admin.no_spot": "No season spot called {name}. Use a spot name or here.",
+  "hill.admin.outpost_spot": "An outpost stands on {name} this season. Pick another spot or use here.",
   "hill.admin.here_needs_player": "Stand where the flag goes and use here.",
   "hill.admin.here_name": "the hill",
   "season.cmd.alerts.on": "Horn alerts on Discord: on. You'll hear when your kingdom's outposts are attacked.",

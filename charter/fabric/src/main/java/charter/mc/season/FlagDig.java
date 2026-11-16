@@ -53,9 +53,11 @@ public final class FlagDig {
         AttributeInstance speed = player.getAttribute(Attributes.BLOCK_BREAK_SPEED);
         if (speed == null) return;
         SeasonBook.Standing s = plotOf(rt, player);
-        // The King of the Hill's flag breaks the same way, with the same seconds.
-        boolean hill = s == null && HillWorld.nearFlag(rt, player);
-        if ((s == null && !hill) || rt.knobs.seasonFlagBreakSeconds <= 0) {
+        // The King of the Hill's flag breaks the same way, at its own seconds, and only while the player aims at it: every
+        // other block near the hill breaks as normal (owner, 2026-11-16).
+        boolean hill = s == null && HillWorld.nearFlag(rt, player) && aimsAt(player, HillWorld.flagPos(rt));
+        double seconds = hill ? rt.knobs.hillFlagBreakSeconds : rt.knobs.seasonFlagBreakSeconds;
+        if ((s == null && !hill) || seconds <= 0) {
             if (speed.getModifier(MODIFIER) != null) speed.removeModifier(MODIFIER);
             return;
         }
@@ -85,10 +87,17 @@ public final class FlagDig {
         }
         double own = now / (1 + heldAmount);
         if (!(own > 1e-6)) return;
-        double want = DIVISOR / (20.0 * rt.knobs.seasonFlagBreakSeconds);
+        double want = DIVISOR / (20.0 * seconds);
         double amount = want / own - 1;
         if (held != null && Math.abs(amount - heldAmount) <= 1e-4 * Math.max(1, Math.abs(heldAmount))) return;
         speed.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+
+    /** Whether the block this player is aiming at, within their reach, is {@code pos}. */
+    static boolean aimsAt(ServerPlayer player, net.minecraft.core.BlockPos pos) {
+        var hit = player.pick(player.blockInteractionRange(), 1.0f, false);
+        return hit instanceof net.minecraft.world.phys.BlockHitResult b && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                && b.getBlockPos().equals(pos);
     }
 
     /** The standing outpost whose plot this player is in, or null (no season, or the system off). */
