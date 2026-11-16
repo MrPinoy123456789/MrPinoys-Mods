@@ -119,6 +119,9 @@ public final class ElytraSmashGameTest {
         var fairy = player(helper, 5.5, 1.5);
         foundry.mc.RaceTraitsRuntime.assignNode(dwarf, "race:azrak");
         foundry.mc.RaceTraitsRuntime.assignNode(fairy, "race:everdelle");
+        // the race scan clears a node the player has no permission for, and the glide check below waits two ticks
+        TestPerms.grant(dwarf, "race:azrak");
+        TestPerms.grant(fairy, "race:everdelle");
         for (var p : new ServerPlayer[] {dwarf, nobody, fairy}) p.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
         // a Fairy's wings open only after a crouch just before (owner, 2026-11-15)
         fairy.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());

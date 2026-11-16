@@ -222,6 +222,7 @@ public final class ForgeRules {
                 if (cost != null) result.set(DataComponents.REPAIR_COST, cost);
             }
         }
+        MadeBy.sign(result, player, plan.input().items());  // "Made by", or the first maker of a signed ingredient
         var remaining = holder.value().getRemainingItems(plan.input());
         for (int s : plan.slots()) if (s >= 0) inv.getItem(s).shrink(1);
         if (mainSlot >= 0 && inv.getItem(mainSlot).isEmpty()) {

@@ -197,6 +197,7 @@ public final class FoundryMod implements ModInitializer {
         Bleed.register();
         FairyFire.register();
         Gate.register();
+        MadeBy.register();
         Bonuses.register();
         Parry.register();
         ShieldBreak.register();

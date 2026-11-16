@@ -29,6 +29,7 @@
     "LastEquipment",
     "LivingEntityFall",
     "LivingEntityGlide",
+    "CraftingGridMadeBy",
     "MerchantDiscount",
     "MobElytraDrop",
     "MobGoals",
