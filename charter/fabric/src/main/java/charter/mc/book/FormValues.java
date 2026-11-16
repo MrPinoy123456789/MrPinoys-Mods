@@ -34,6 +34,22 @@ public final class FormValues {
         return PREFIX + String.join(SEPARATOR, values);
     }
 
+    /**
+     * Undoes the Java client's escaping. A dialog's run command template puts each text input through
+     * {@code StringTag.escapeWithoutQuotes}, which sets a backslash before every {@code "}, {@code '} and {@code \}, so
+     * "Won't" arrived as "Won\'t" (duel mwigz63j, 2026-11-15). Bedrock forms send plain text and do not come here.
+     */
+    public static String unescape(String raw) {
+        if (raw == null || raw.indexOf('\\') < 0) return raw;
+        StringBuilder out = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char ch = raw.charAt(i);
+            if (ch == '\\' && i + 1 < raw.length()) ch = raw.charAt(++i);
+            out.append(ch);
+        }
+        return out.toString();
+    }
+
     /** The values in order, trimmed, or empty when the count is not the one the page asked for. */
     public static Optional<List<String>> split(String raw, int expected) {
         if (raw == null || !raw.startsWith(PREFIX)) return Optional.empty();

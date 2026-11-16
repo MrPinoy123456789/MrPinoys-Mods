@@ -48,8 +48,8 @@ import java.util.UUID;
  * from charter.json ({@code duelPit}, {@code duelRedGate} ...), behind {@code duelsEnabled}.
  *
  * <ul>
- *   <li><b>Sides:</b> sneak and right-click a gate to fight as its colour (north red, south blue). A plain click opens
- *       the gate as any fence gate. On Bedrock: sneak and tap the gate.</li>
+ *   <li><b>Sides:</b> right-click a gate, plain or sneaking, to fight as its colour (north red, south blue); on Bedrock
+ *       a tap. The gates never open (owner, 2026-11-15): duellists are put in and out, nobody walks through.</li>
  *   <li><b>Stakes:</b> the same sneaking click opens the duel screen: both stakes in whole Gold Sovereigns (0 is a
  *       friendly duel, and the two need not match), Agree and Ready. A changed stake clears both agrees.</li>
  *   <li><b>Start:</b> both ready, the stakes leave the banks into escrow ({@link DuelEscrow}), a three second count,
@@ -281,19 +281,26 @@ public final class Duels {
             if (!(player instanceof ServerPlayer sp) || !CharterServer.running()) return InteractionResult.PASS;
             Side side = gateAt(level, hit.getBlockPos());
             if (side == null) return InteractionResult.PASS;
-            // The phase first: a duel underway keeps its gates shut and its yield even if duels were just switched off.
-            if (phase == Phase.SETUP && !knobs().duelsEnabled) return InteractionResult.PASS;
-            // Mid duel nobody opens a gate: an open gate is a way to knock a duellist out (audit part two, 4). A
-            // duellist's sneaking click on their own gate yields.
+            // The gates never open, for anyone (owner, 2026-11-15: "closed permanently"). Every click on one is answered
+            // here, so nothing in hand is placed or used on it either.
+            if (hand != InteractionHand.MAIN_HAND) return InteractionResult.FAIL;
             if (phase != Phase.SETUP) {
-                if (hand == InteractionHand.MAIN_HAND && sp.isShiftKeyDown()) {
-                    if (phase == Phase.FIGHT && sideOf(sp.getUUID()) == side) askToYield(sp);
-                    else bar(sp, Text.get("duel.busy"), ChatFormatting.RED);
+                // A duellist's sneaking click on their own gate yields; a plain click there does nothing, so a swing at
+                // the gate in the fight never gives up.
+                boolean mine = sideOf(sp.getUUID()) == side;
+                if (phase == Phase.FIGHT && mine) {
+                    if (sp.isShiftKeyDown()) askToYield(sp);
+                } else if (sideOf(sp.getUUID()) == null) {
+                    bar(sp, Text.get("duel.busy"), ChatFormatting.RED);
                 }
                 return InteractionResult.FAIL;
             }
-            if (!sp.isShiftKeyDown()) return InteractionResult.PASS;
-            if (hand == InteractionHand.MAIN_HAND) gate(sp, side);
+            if (!knobs().duelsEnabled) {
+                bar(sp, Text.get("duel.closed"), ChatFormatting.GRAY);
+                return InteractionResult.FAIL;
+            }
+            // A plain click or a sneaking one: take the side, or open the screen on your own side.
+            gate(sp, side);
             return InteractionResult.SUCCESS;
         });
         // The opponent's hit counts for a ring out where it lands, shield blocks included, never on a harmless probe
@@ -648,7 +655,7 @@ public final class Duels {
 
     // ---- the gates ----
 
-    /** A sneaking click on a gate: take the side, or open the duel screen. */
+    /** A click on a gate: take the side, or open the duel screen. */
     static void gate(ServerPlayer player, Side side) {
         if (phase != Phase.SETUP) {
             bar(player, Text.get("duel.busy"), ChatFormatting.RED);
@@ -676,7 +683,7 @@ public final class Duels {
         unready();
         Corner o = corner(other(side));
         if (o.player == null) {
-            bar(player, Text.get("duel.waiting", "side", sideName(side), "other", sideName(other(side))), colour(side));
+            bar(player, waitingLine(side), colour(side));
             return;
         }
         screen(player, null);
@@ -692,14 +699,31 @@ public final class Duels {
         GameType mode = player.gameMode.getGameModeForPlayer();
         // Creative cannot be hurt, so could never lose; a player with no kingdom or race cannot swing. Staff godmode
         // gives way to the duel's own hits (audit part two, 2), so staff duel like anyone.
-        if (mode == GameType.SPECTATOR || mode == GameType.CREATIVE || !player.isAlive()) return Text.get("duel.cannot");
-        if (charter.mc.moderation.Freeze.frozen(player)) return Text.get("duel.cannot");
-        if (Protection.isDrifter(player)) return Text.get("duel.cannot");
+        if (mode == GameType.SPECTATOR || mode == GameType.CREATIVE) return Text.get("duel.cannot_mode");
+        if (!player.isAlive()) return Text.get("duel.cannot");
+        if (charter.mc.moderation.Freeze.frozen(player)) return Text.get("duel.cannot_frozen");
+        if (Protection.isDrifter(player)) return Text.get("duel.cannot_drifter");
         // A fight already on is not walked away from into the pit. Duel hits never tag, so only an outside fight does.
         if (charter.mc.combat.CombatLog.tagged(player)) return Text.get("duel.in_combat");
-        if (charter.mc.combat.Capture.busy(player) || charter.mc.combat.Capture.carrying(player)) return Text.get("duel.cannot");
-        if (charter.mc.justice.Jail.held(new PlayerId(player.getUUID()))) return Text.get("duel.cannot");
+        if (charter.mc.combat.Capture.busy(player)) return Text.get("duel.cannot_downed");
+        if (charter.mc.combat.Capture.carrying(player)) return Text.get("duel.cannot_carrying");
+        if (charter.mc.justice.Jail.held(new PlayerId(player.getUUID()))) return Text.get("duel.cannot_jailed");
         return null;
+    }
+
+    /** "You're Red. Waiting for someone at the Blue gate." */
+    static String waitingLine(Side side) {
+        return Text.get("duel.waiting", "side", sideName(side), "other", sideName(other(side)));
+    }
+
+    /** While one side waits alone, the line again every few seconds: an action bar fades, and the wait can be long. */
+    static void remindWaiting() {
+        for (Side side : Side.values()) {
+            Corner c = corner(side);
+            if (c.player == null || corner(other(side)).player != null) continue;
+            ServerPlayer p = online(c.player);
+            if (p != null) bar(p, waitingLine(side), colour(side));
+        }
     }
 
     static String sideName(Side side) {
@@ -743,8 +767,18 @@ public final class Duels {
             buttons.add(BookDialogs.act(player, Text.get("duel.button.ready"), null, p -> ready(p, seen)).icon(BookIcons.WAR));
         }
         buttons.add(BookDialogs.act(player, Text.get("duel.button.leave"), null, p -> leave(p, true)));
+        if (notice == null) notice = nextStep(me, them);
         BookDialogs.show(player, BookDialogs.list(Text.get("duel.title"), BookDialogs.withNotice(notice, body), buttons,
                 BookDialogs.close()));
+    }
+
+    /** What to do now on the screen, for a first timer: agree, wait, or press Ready. */
+    static String nextStep(Corner me, Corner them) {
+        if (them.player == null) return Text.get("duel.next_wait_side");
+        if (!me.agreed) return Text.get("duel.next_agree");
+        if (!them.agreed) return Text.get("duel.next_wait_agree", "player", name(them.player));
+        if (!me.ready) return Text.get("duel.next_ready");
+        return Text.get("duel.next_wait_ready", "player", name(them.player));
     }
 
     /** "Red: Steve, 10 Sovereigns, agreed" as it stands. */
@@ -776,7 +810,7 @@ public final class Duels {
 
     static String termsLine(Side side) {
         Corner c = corner(side);
-        return Text.get("duel.terms_line", "side", sideName(side), "days", c.days, "terms", DuelText.quoted(c.terms));
+        return Text.get("duel.terms_line", "side", sideName(side), "player", name(c.player), "days", c.days, "terms", DuelText.quoted(c.terms));
     }
 
     static String stakeWords(int sovereigns) {
@@ -827,7 +861,7 @@ public final class Duels {
         boolean stakeChanged = mineCorner.stake != n.getAsInt();
         if (!termsChanged && !stakeChanged) {
             // The same again is no change: it keeps nobody's side alive and clears nobody's Agree (second audit, 11).
-            screen(player, Text.get("duel.stake_set", "stake", stakeWords(n.getAsInt())));
+            screen(player, Text.get("duel.stake_same", "stake", stakeWords(n.getAsInt())));
             return;
         }
         mineCorner.stake = n.getAsInt();
@@ -1091,6 +1125,8 @@ public final class Duels {
         put(blue, level, startOf(Side.BLUE));
         title(red, Text.get("duel.fight"), Text.get("duel.fight_sub", "player", blue.getPlainTextName()), ChatFormatting.RED);
         title(blue, Text.get("duel.fight"), Text.get("duel.fight_sub", "player", red.getPlainTextName()), ChatFormatting.BLUE);
+        bar(red, Text.get("duel.fight_hint"), ChatFormatting.GRAY);
+        bar(blue, Text.get("duel.fight_hint"), ChatFormatting.GRAY);
     }
 
     static ServerLevel arenaLevel(MinecraftServer server) {
@@ -1188,6 +1224,8 @@ public final class Duels {
         UUID red = RED.player;
         UUID blue = BLUE.player;
         int pot = RED.stake + BLUE.stake;
+        int[] stakes = {RED.stake, BLUE.stake};
+        boolean[] hasTerms = {!RED.terms.isEmpty(), !BLUE.terms.isEmpty()};
         float[] health = {RED.startHealth, BLUE.startHealth};
         List<java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>, net.minecraft.world.effect.MobEffectInstance>> effects = List.of(RED.startEffects, BLUE.startEffects);
         UUID winnerId = winner == null ? null : winner == Side.RED ? red : blue;
@@ -1249,7 +1287,10 @@ public final class Duels {
             } else if (won) {
                 title(p, Text.get("duel.win"), pot > 0 ? Text.get("duel.win_sub", "pot", stakeWords(pot)) : "", ChatFormatting.GOLD);
             } else {
-                title(p, Text.get("duel.lose"), "", ChatFormatting.GRAY);
+                int lost = stakes[side.ordinal()];
+                String sub = lost > 0 ? Text.get("duel.lose_sub", "stake", stakeWords(lost)) : "";
+                if (hasTerms[side.ordinal()]) sub = sub.isEmpty() ? Text.get("duel.lose_terms") : sub + ". " + Text.get("duel.lose_terms");
+                title(p, Text.get("duel.lose"), sub, ChatFormatting.GRAY);
             }
         }
         if (winner != null && level != null) {
@@ -1370,6 +1411,7 @@ public final class Duels {
     static void shutGates(ServerLevel level) {
         for (int[] at : new int[][] {knobs().duelRedGate, knobs().duelBlueGate}) {
             BlockPos pos = pos(at);
+            if (!level.isLoaded(pos)) continue;
             var state = level.getBlockState(pos);
             var open = net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN;
             if (state.hasProperty(open) && state.getValue(open)) level.setBlock(pos, state.setValue(open, false), 10);
@@ -1586,10 +1628,10 @@ public final class Duels {
     static void tick(MinecraftServer server) {
         ticks++;
         if (!CharterServer.running() || escrow == null) return;
-        if (knobs().duelsEnabled) {
-            ServerLevel arena = arenaLevel(server);
-            if (arena != null) sweepThrown(arena);
-        }
+        ServerLevel arena = arenaLevel(server);
+        // The gates stay shut for good: one found open (redstone, a mob, a command) is closed at once.
+        if (arena != null) shutGates(arena);
+        if (knobs().duelsEnabled && arena != null) sweepThrown(arena);
         if (ticks % 1200 == 0) {
             escrow.pay(rt());
             expireTerms();
@@ -1598,6 +1640,7 @@ public final class Duels {
         if (record != null) record.flush();
         if (phase == Phase.SETUP) {
             if (ticks % 20 == 0) strays();
+            if (ticks % 60 == 0) remindWaiting();
             return;
         }
         if (phase == Phase.COUNTDOWN) {
@@ -1609,7 +1652,7 @@ public final class Duels {
                 String n = String.valueOf((countUntil - ticks) / 20);
                 for (Corner c : List.of(RED, BLUE)) {
                     ServerPlayer p = online(c.player);
-                    if (p != null) title(p, n, "", ChatFormatting.GOLD);
+                    if (p != null) title(p, n, Text.get("duel.count_stay"), ChatFormatting.GOLD);
                 }
             }
             if (ticks % WALK_EVERY_TICKS == 0) walkOut(server);
