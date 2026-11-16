@@ -16,7 +16,8 @@ public final class DuelText {
 
     /** The longest terms line, in characters. */
     public static final int MAX = 100;
-    public static final int DAYS_DEFAULT = 7;
+    /** Terms with no days are a one off (owner, 2026-11-16: "the days should be optional too"); a blank box means that. */
+    public static final int DAYS_DEFAULT = 0;
     public static final int DAYS_MAX = 30;
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).withZone(ZoneOffset.UTC);
@@ -74,13 +75,17 @@ public final class DuelText {
         return "\"" + terms + "\"";
     }
 
-    /** Days as typed: blank is the default, anything else must be 1 to {@link #DAYS_MAX}. -1 when it does not read. */
+    /**
+     * Days as typed: blank or 0 is a one off (0), anything else must be 1 to {@link #DAYS_MAX}. -1 when it does not read.
+     * Before 2026-11-16 a blank box meant 7 and 0 was refused, so no saved terms have 0 days: old records never read as
+     * a one off by accident.
+     */
     public static int days(String raw) {
         String s = raw == null ? "" : raw.strip();
-        if (s.isEmpty()) return DAYS_DEFAULT;
+        if (s.isEmpty()) return 0;
         try {
             int n = Integer.parseInt(s);
-            return n >= 1 && n <= DAYS_MAX ? n : -1;
+            return n >= 0 && n <= DAYS_MAX ? n : -1;
         } catch (NumberFormatException e) {
             return -1;
         }
@@ -154,39 +159,109 @@ public final class DuelText {
         return DAY.format(Instant.ofEpochMilli(millis));
     }
 
+    private static final String SWORDS = "\u2694\uFE0F";
+    private static final String COIN = "\uD83D\uDCB0";
+    private static final String SCROLL = "\uD83D\uDCDC";
+    private static final String HOURGLASS = "\u23F3";
+    private static final String FLAG = "\uD83C\uDFF3\uFE0F";
+
+    /** A Discord timestamp: every reader sees it in their own time zone. {@code style} is D (date), R (relative) or f. */
+    static String when(long millis, char style) {
+        return "<t:" + Math.floorDiv(millis, 1000L) + ":" + style + ">";
+    }
+
+    /** "10 Sovereigns", bold. */
+    private static String coinBold(int sovereigns) {
+        return "**" + charter.api.Coin.words(charter.api.Coin.marks(sovereigns)) + "**";
+    }
+
+    private static String number(int sovereigns) {
+        return charter.api.Coin.sovereigns(charter.api.Coin.marks(sovereigns));
+    }
+
+    /** How the loser lost, in a few words, when it was not a plain kill. */
+    private static String how(String how) {
+        if (how == null) return "";
+        return switch (how) {
+            case "yield" -> "yielded";
+            case "ringout" -> "knocked out of the pit";
+            case "pearl" -> "left the pit";
+            case "logout" -> "disconnected";
+            case "forfeit" -> "left the fight";
+            default -> "";
+        };
+    }
+
     /**
-     * The stakes list line for one duel: "Wing beat Moss. 10 Sovereigns. Terms, 7 days: no kills on Everdelle." with
-     * "Ended 22 Nov" or "Struck by staff 18 Nov" once the terms are done. Names are Minecraft names, which cannot carry
-     * markdown, but go through the same escape.
+     * The stakes post for one duel (owner, 2026-11-16: "format the stake posts better"): a short block that reads at a
+     * glance on a phone. The result, the coin when there was any, the terms when owed, when they end, and a small line
+     * with the duel id (staff need it to strike or reverse) and when it was fought. Made fresh at every post and edit,
+     * so an old post takes this shape the next time it is edited.
+     *
+     * <p>Every name and every word a player typed goes through {@link #discord}, inside the bold too. Times are Discord
+     * timestamps.
      */
     static String stakesLine(DuelRecord.Result r) {
-        StringBuilder b = new StringBuilder();
+        java.util.List<String> lines = new java.util.ArrayList<>();
         if (r.backedDown()) {
             // A duel that never happened: the back down and the coin, never the terms.
-            b.append(discord(r.backerName())).append(" backed down against ").append(discord(r.otherName()))
-                    .append(" (").append(r.backReason).append(").");
-            boolean anyTerms = !r.redTerms.isEmpty() || !r.blueTerms.isEmpty();
-            if (r.redStake > 0 && r.redStake == r.blueStake) {
-                b.append(' ').append(charter.api.Coin.words(charter.api.Coin.marks(r.redStake))).append(" each, returned.");
-            } else if (r.pot() > 0 || anyTerms) {
-                b.append(" Stakes returned.");
+            lines.add(FLAG + " **" + discord(r.backerName()) + "** backed down against **" + discord(r.otherName()) + "**"
+                    + (r.backReason == null || r.backReason.isEmpty() ? "" : " (" + discord(r.backReason) + ")"));
+            if (r.pot() > 0) {
+                lines.add(COIN + " Stakes returned" + (r.redStake == r.blueStake
+                        ? " (" + charter.api.Coin.words(charter.api.Coin.marks(r.redStake)) + " each)" : ""));
             }
-            return b.toString();
+            footer(lines, r);
+            return String.join("\n", lines);
         }
-        b.append(discord(r.winnerName())).append(" beat ").append(discord(r.loserName()));
-        if (r.friendly()) b.append(" (friendly)");
-        b.append('.');
-        if (r.pot() > 0) b.append(' ').append(charter.api.Coin.words(charter.api.Coin.marks(r.pot()))).append('.');
+        if (r.draw()) {
+            // Draws are never posted; a line for one still reads (staff pages and tests ask for any result).
+            lines.add(SWORDS + " **" + discord(r.redName) + "** and **" + discord(r.blueName) + "** drew");
+            footer(lines, r);
+            return String.join("\n", lines);
+        }
+        boolean winnerRed = r.winner.equals(r.red);
+        String note = how(r.how);
+        if (r.friendly()) note = note.isEmpty() ? "friendly" : note + ", friendly";
+        lines.add(SWORDS + " **" + discord(r.winnerName()) + "** beat **" + discord(r.loserName()) + "**"
+                + (note.isEmpty() ? "" : " (" + note + ")"));
+        if (r.pot() > 0) {
+            int won = winnerRed ? r.redStake : r.blueStake;
+            int lost = winnerRed ? r.blueStake : r.redStake;
+            String split = won == lost ? charter.api.Coin.words(charter.api.Coin.marks(won)) + " each"
+                    : discord(r.winnerName()) + " " + number(won) + " v " + discord(r.loserName()) + " " + number(lost);
+            String coin = coinBold(r.pot()) + " to the winner (" + split + ")";
+            // A reversed duel keeps the line, struck through: the coin went back.
+            lines.add(COIN + " " + (r.reversed ? "~~" + coin + "~~" : coin));
+        }
         if (r.term != null) {
-            b.append(" Terms, ").append(r.loserDays()).append(r.loserDays() == 1 ? " day" : " days");
-            if (r.loserLord) b.append(", as Lord of ").append(discord(r.loserLordOf));
+            String who = "**" + discord(r.loserName()) + " owes"
+                    + (r.loserLord && r.loserLordOf != null && !r.loserLordOf.isEmpty() ? " as Lord of " + discord(r.loserLordOf) : "")
+                    + (r.oneOff() ? "" : ", " + r.loserDays() + (r.loserDays() == 1 ? " day" : " days")) + ":**";
+            String what;
             // The text goes in quotes, and never at all once struck or reversed, or with no chat filter to check it.
-            if (r.term == DuelRecord.TermState.STRUCK || r.reversed) b.append(": (terms struck by staff).");
-            else if (!filterFound()) b.append(": terms on record.");
-            else b.append(": ").append(discord(quoted(r.loserTerms()))).append('.');
-            if (r.term == DuelRecord.TermState.ENDED) b.append(" Ended ").append(day(r.termEndedAt)).append('.');
+            if (r.term == DuelRecord.TermState.STRUCK || r.reversed) {
+                long at = r.reversed && r.reversedAt > 0 ? r.reversedAt : r.termEndedAt;
+                what = "struck by staff" + (at > 0 ? " " + when(at, 'D') : "");
+            } else if (!filterFound()) {
+                what = "terms on record";
+            } else {
+                what = discord(quoted(r.loserTerms()));
+            }
+            lines.add(SCROLL + " " + who + " " + what);
+            if (!r.reversed && r.term == DuelRecord.TermState.STANDING && !r.oneOff() && r.termUntil > 0) {
+                lines.add(HOURGLASS + " Ends " + when(r.termUntil, 'D') + " (" + when(r.termUntil, 'R') + ")");
+            } else if (!r.reversed && r.term == DuelRecord.TermState.ENDED && r.termEndedAt > 0) {
+                lines.add(HOURGLASS + " Ended " + when(r.termEndedAt, 'D'));
+            }
         }
-        if (r.reversed) b.append(" Reversed by staff ").append(day(r.reversedAt)).append('.');
-        return b.toString();
+        if (r.reversed) lines.add("Reversed by staff" + (r.reversedAt > 0 ? " " + when(r.reversedAt, 'D') : ""));
+        footer(lines, r);
+        return String.join("\n", lines);
+    }
+
+    /** The small last line: the duel id and when it was fought. */
+    private static void footer(java.util.List<String> lines, DuelRecord.Result r) {
+        lines.add("-# Duel " + discord(r.id == null ? "" : r.id) + (r.at > 0 ? " \u00b7 " + when(r.at, 'f') : ""));
     }
 }

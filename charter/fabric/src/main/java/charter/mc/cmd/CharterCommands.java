@@ -236,7 +236,8 @@ public final class CharterCommands {
             ctx.getSource().sendFailure(Chat.bad(Text.get("link.expired")));
             return 0;
         }
-        run.get().accept(new Form(player, StringArgumentType.getString(ctx, "values")));
+        // A Java dialog escapes quotes and backslashes in what it sends; the value is the plain text the player typed.
+        run.get().accept(new Form(player, charter.mc.book.FormValues.unescape(StringArgumentType.getString(ctx, "values"))));
         return 1;
     }
 

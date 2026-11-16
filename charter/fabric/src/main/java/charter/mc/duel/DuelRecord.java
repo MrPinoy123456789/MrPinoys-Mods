@@ -119,6 +119,11 @@ final class DuelRecord {
             return redStake + blueStake;
         }
 
+        /** The loser's terms are a one off: no days, no end on a timer; they stand until staff strike them. */
+        boolean oneOff() {
+            return term != null && loserDays() <= 0;
+        }
+
         boolean friendly() {
             return pot() == 0;
         }
@@ -170,6 +175,9 @@ final class DuelRecord {
                     if (r.blueName == null) r.blueName = "";
                     if (r.redTerms == null) r.redTerms = "";
                     if (r.blueTerms == null) r.blueTerms = "";
+                    // Terms saved before the form fix (2026-11-15) kept the Java dialog's escapes: show them plain.
+                    r.redTerms = charter.mc.book.FormValues.unescape(r.redTerms);
+                    r.blueTerms = charter.mc.book.FormValues.unescape(r.blueTerms);
                     if (r.messageId == null) r.messageId = "";
                     if (r.how == null) r.how = "draw_other";
                     if (r.backReason == null) r.backReason = "";
