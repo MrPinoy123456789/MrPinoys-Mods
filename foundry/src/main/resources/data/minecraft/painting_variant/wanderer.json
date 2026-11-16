@@ -1,0 +1,9 @@
+{
+  "asset_id": "minecraft:wanderer",
+  "width": 1,
+  "height": 2,
+  "title": {
+    "text": "Harvest Watch",
+    "color": "yellow"
+  }
+}

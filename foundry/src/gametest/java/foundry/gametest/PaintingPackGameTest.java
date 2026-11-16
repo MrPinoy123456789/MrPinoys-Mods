@@ -99,6 +99,41 @@ public final class PaintingPackGameTest {
         helper.succeed();
     }
 
+    /**
+     * The Races of the Realm set (owner, 2026-11-16) repaints 23 vanilla paintings: same id, size and art path, a new title
+     * and no author, the new art in the jar's pack at vanilla density. Every other vanilla painting is untouched.
+     */
+    @GameTest
+    public void theRealmSetRepaintsVanillaPaintings(GameTestHelper helper) throws Exception {
+        var lookup = helper.getLevel().registryAccess().lookupOrThrow(Registries.PAINTING_VARIANT);
+        String[][] repainted = {{"kebab", "Sun Hat", "1", "1"}, {"wanderer", "Harvest Watch", "1", "2"}, {"pool", "Siren Shore", "2", "1"},
+                {"baroque", "Tide Queen", "2", "2"}, {"changing", "Last Orders", "4", "2"}, {"pointer", "Dusk Dragon", "4", "4"}};
+        int count = 0;
+        for (String[] r : repainted) {
+            var v = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:" + r[0]))).value();
+            helper.assertTrue(v.assetId().equals(Identifier.parse("minecraft:" + r[0])), r[0] + " has another art path " + v.assetId());
+            helper.assertTrue(v.width() == Integer.parseInt(r[2]) && v.height() == Integer.parseInt(r[3]), r[0] + " changed size");
+            helper.assertTrue(v.title().map(t -> t.getString().equals(r[1])).orElse(false), r[0] + " is titled " + v.title());
+            helper.assertTrue(v.author().isEmpty(), r[0] + " still names the old author");
+        }
+        String dir = "assets/minecraft/textures/painting/";
+        for (String name : new String[] {"kebab", "aztec", "alban", "meditative", "wanderer", "graham", "prairie_ride", "pool", "courbet",
+                "sea", "sunset", "baroque", "humble", "match", "bust", "changing", "finding", "lowmist", "passage", "orb", "unpacked",
+                "pointer", "pigscene"}) {
+            var v = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:" + name))).value();
+            try (var in = PaintingPackGameTest.class.getClassLoader().getResourceAsStream(dir + name + ".png")) {
+                helper.assertTrue(in != null, "no new art for " + name);
+                var img = javax.imageio.ImageIO.read(in);
+                helper.assertTrue(img.getWidth() == 16 * v.width() && img.getHeight() == 16 * v.height(), name + " art is not 16 pixels a block");
+            }
+            count++;
+        }
+        helper.assertValueEqual(count, 23, "repainted paintings");
+        var bomb = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:bomb"))).value();
+        helper.assertTrue(bomb.author().isPresent(), "an unrepainted vanilla painting lost its author");
+        helper.succeed();
+    }
+
     /** The painting variant in the pairing data a player is sent, or null. */
     private static Holder<?> variantSent(ServerEntity server, net.minecraft.server.level.ServerPlayer player) {
         List<Packet<?>> sent = new ArrayList<>();

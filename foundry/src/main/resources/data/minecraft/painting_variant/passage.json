@@ -1,0 +1,9 @@
+{
+  "asset_id": "minecraft:passage",
+  "width": 4,
+  "height": 2,
+  "title": {
+    "text": "The Long Walk",
+    "color": "yellow"
+  }
+}

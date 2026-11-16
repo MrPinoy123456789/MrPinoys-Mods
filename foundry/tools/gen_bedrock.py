@@ -158,6 +158,41 @@ def blocks():
     return out
 
 
+REALM = os.path.join(HERE, "art", "realm")
+
+
+def realm_paintings():
+    """Bedrock repaints of vanilla paintings (the Races of the Realm set, 2026-11-16; see gen_paintings.py). Newer paintings
+    have a file each; the classic ones share one sheet, textures/painting/kz.png, laid out like Java's (kz_layout.json,
+    found by matching every Java painting against it), so the new art goes onto Mojang's sheet in those places and every
+    other classic painting keeps its own. Each file gets a plain texture set so Vibrant Visuals keeps no old surface map."""
+    from io import BytesIO
+    from PIL import Image
+    with open(os.path.join(REALM, "map.json"), encoding="utf8") as f:
+        slots = json.load(f)
+    with open(os.path.join(REALM, "kz_layout.json"), encoding="utf8") as f:
+        layout = json.load(f)
+    out = {}
+    kz = Image.open(os.path.join(REALM, "bedrock_kz_vanilla.png")).convert("RGBA")
+    def put(name, img):
+        buf = BytesIO()
+        img.save(buf, "PNG")
+        out[f"textures/painting/{name}.png"] = buf.getvalue()
+        out[f"textures/painting/{name}.texture_set.json"] = json.dumps(
+            {"format_version": "1.16.100", "minecraft:texture_set": {"color": name}}, indent=2).encode("utf8")
+    for slot in sorted(slots):
+        art = Image.open(os.path.join(REALM, "out", slot + ".png")).convert("RGBA")
+        if slot in layout:
+            x, y, w, h = layout[slot][:4]
+            if art.size != (w, h):
+                raise SystemExit(f"{slot}: {art.size} does not fit its place on kz.png, {w} by {h}")
+            kz.paste(art, (x, y))
+        else:
+            put(slot, art)
+    put("kz", kz)
+    return out
+
+
 def creative_category(item):
     """Where Bedrock files the item: weapons and tools under equipment, furniture under construction, the rest items."""
     if item.get("handheld"):
@@ -298,6 +333,8 @@ def main():
                     "material_instances": {"*": {"texture": key, "render_method": "alpha_test"}},
                     "only_override_states": True, "state_overrides": {}})
                 entry["state_overrides"][props.rstrip("]")] = override
+
+    files.update(realm_paintings())
 
     os.makedirs(os.path.join(OUT, "custom_mappings"), exist_ok=True)
     blocks_file = os.path.join(OUT, "custom_mappings", "foundry_blocks.json")

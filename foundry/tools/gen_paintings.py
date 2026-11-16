@@ -11,6 +11,13 @@ This writes, into the jar's own resources (nothing to stage besides the jar):
   assets/kingdoms/textures/painting/<id>.png           the art; the vanilla paintings atlas takes every namespace
 Bedrock cannot show new painting art; PaintingStandIns gives Bedrock players a vanilla painting of the same size.
 
+It also repaints vanilla paintings with the Races of the Realm set (owner, 2026-11-16: "generate a new set of paintings
+to replace the vanilla set", from the sheet in tools/art/realm, cut by realm_cut.py and brought to vanilla density by
+realm_convert.py; map.json says which vanilla painting each one replaces and its new title):
+  assets/minecraft/textures/painting/<vanilla id>.png  the new art over the vanilla texture
+  data/minecraft/painting_variant/<vanilla id>.json    the same painting, new title, no author
+gen_bedrock.py puts the same art in the Bedrock pack, where vanilla paintings can be repainted.
+
 Run from the foundry folder: python tools/gen_paintings.py
 """
 import json
@@ -54,6 +61,33 @@ def main():
         json.dump({"replace": False, "values": ids}, f, indent=2)
         f.write("\n")
     print(f"wrote {len(ids)} paintings")
+    realm()
+
+
+REALM = os.path.join(HERE, "art", "realm")
+
+
+def realm():
+    with open(os.path.join(REALM, "map.json"), encoding="utf8") as f:
+        slots = json.load(f)
+    textures = os.path.join(RES, "assets", "minecraft", "textures", "painting")
+    variants = os.path.join(RES, "data", "minecraft", "painting_variant")
+    for folder in (textures, variants):
+        if os.path.isdir(folder):
+            shutil.rmtree(folder)
+        os.makedirs(folder)
+    for slot, info in slots.items():
+        src = os.path.join(REALM, "out", slot + ".png")
+        with Image.open(src) as img:
+            if img.size != (16 * info["width"], 16 * info["height"]):
+                raise SystemExit(f"{slot}: {img.size} is not {info['width']} by {info['height']} blocks")
+        shutil.copyfile(src, os.path.join(textures, slot + ".png"))
+        variant = {"asset_id": "minecraft:" + slot, "width": info["width"], "height": info["height"],
+                   "title": {"text": info["title"], "color": "yellow"}}
+        with open(os.path.join(variants, slot + ".json"), "w", encoding="utf8", newline="\n") as f:
+            json.dump(variant, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+    print(f"repainted {len(slots)} vanilla paintings")
 
 
 if __name__ == "__main__":
