@@ -38,8 +38,10 @@ def hexrgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-DUSK = [hexrgb(c) for c in ('#2b2640', '#463f60', '#615880', '#8a80a8')]  # the Dusk fins' purple, dark to light
-TIPS = [hexrgb(c) for c in ('#5c121c', '#8f1d2b', '#b2404d')]
+# Siren Shore's merfolk, owner 2026-11-16: "more vibrant and closer to #8F1D2B". Shadows in the Dusk purple (#615880),
+# the body in crimson round #8F1D2B; tips a brighter crimson.
+DUSK = [hexrgb(c) for c in ('#2e1a3a', '#615880', '#8f1d2b', '#b8323f')]
+TIPS = [hexrgb(c) for c in ('#8f1d2b', '#c42a3c', '#e85a66')]
 
 
 def siren_dusk(tile):
@@ -92,10 +94,15 @@ def siren_dusk(tile):
                     tail.add((x, y))
 
     def paint(points, tips):
-        for x, y in points:
-            light = hls(x, y)[1]
+        # spread each part's own brightness over the whole ramp, so it reads vivid rather than one dull shade
+        lights = sorted(hls(x, y)[1] for x, y in points)
+        if not lights:
+            return
+        lo, hi = lights[len(lights) // 20], lights[-len(lights) // 20 - 1]
+        for x, y in list(points):
+            t = (hls(x, y)[1] - lo) / max(1e-6, hi - lo)
             ramp = TIPS if tips(x, y) else DUSK
-            px[x, y] = ramp[min(len(ramp) - 1, int(light / 0.62 * len(ramp)))]
+            px[x, y] = ramp[max(0, min(len(ramp) - 1, int(t * len(ramp))))]
 
     paint(hair, lambda x, y: False)
     paint(ear, lambda x, y: x < 50)
