@@ -119,6 +119,11 @@ final class DuelRecord {
             return redStake + blueStake;
         }
 
+        /** The loser's terms are a one off: no days, no end on a timer; they stand until staff strike them. */
+        boolean oneOff() {
+            return term != null && loserDays() <= 0;
+        }
+
         boolean friendly() {
             return pot() == 0;
         }

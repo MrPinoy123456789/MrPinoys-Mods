@@ -810,7 +810,8 @@ public final class Duels {
 
     static String termsLine(Side side) {
         Corner c = corner(side);
-        return Text.get("duel.terms_line", "side", sideName(side), "player", name(c.player), "days", c.days, "terms", DuelText.quoted(c.terms));
+        return Text.get(c.days <= 0 ? "duel.terms_line_once" : "duel.terms_line", "side", sideName(side), "player", name(c.player),
+                "days", c.days, "terms", DuelText.quoted(c.terms));
     }
 
     static String stakeWords(int sovereigns) {
@@ -823,7 +824,7 @@ public final class Duels {
         Corner me = corner(mine);
         List<BookInput> inputs = List.of(BookDialogs.textInput("stake", Text.get("duel.form_stake"), String.valueOf(me.stake), 9),
                 BookDialogs.textInput("terms", Text.get("duel.form_terms"), me.terms, DuelText.MAX),
-                BookDialogs.textInput("days", Text.get("duel.form_days"), String.valueOf(me.days), 2));
+                BookDialogs.textInput("days", Text.get("duel.form_days"), me.days <= 0 ? "" : String.valueOf(me.days), 2));
         BookDialogs.show(player, BookDialogs.form(Text.get("duel.title"), List.of(BookDialogs.text(Text.get("duel.form_intro"))), inputs,
                 BookDialogs.submit(player, Text.get("duel.form_set"), null, inputs, form -> setStake(form.player(), form.raw())),
                 BookDialogs.back(player, p -> screen(p, null))));
@@ -1301,8 +1302,7 @@ public final class Duels {
             String line = Text.get(flawless ? "duel.result_flawless" : "duel.result", "winner", name(w), "loser", name(l));
             // The loser's terms, as plain text: no colour, click or hover can ride in on them.
             Component owes = result != null && result.term != null
-                    ? Component.literal(Text.get("duel.result_terms", "loser", result.loserName(), "winner", result.winnerName(),
-                            "days", result.loserDays(), "terms", DuelText.quoted(result.loserTerms()))).withStyle(ChatFormatting.YELLOW)
+                    ? Component.literal(resultTerms(result)).withStyle(ChatFormatting.YELLOW)
                     : null;
             Vec3 middle = middle();
             for (ServerPlayer p : level.players()) {
@@ -1327,7 +1327,8 @@ public final class Duels {
         UUID loser = r.loser();
         if (loser != null && !r.loserTerms().isEmpty()) {
             r.term = DuelRecord.TermState.STANDING;
-            r.termUntil = now + r.loserDays() * 86_400_000L;
+            // A one off never ends on a timer: the sweep and the sort see it as ending last of all.
+            r.termUntil = r.loserDays() <= 0 ? Long.MAX_VALUE : now + r.loserDays() * 86_400_000L;
             var lordOf = charter.moderation.LordRules.kingdomOf(rt.state, new PlayerId(loser));
             r.loserLord = lordOf.isPresent();
             r.loserLordOf = lordOf.flatMap(id -> rt.state.org(id)).map(o -> o.name()).orElse("");
@@ -2064,6 +2065,25 @@ public final class Duels {
     }
 
     /** The newest result in the record, as its stakes line (or null), its term state and its how, for tests. */
+    /** The line said at the pit after a duel whose loser owes terms: "Moss owes Wing for 7 days: ..." or, one off, without days. */
+    static String resultTerms(DuelRecord.Result result) {
+        return Text.get(result.oneOff() ? "duel.result_terms_once" : "duel.result_terms", "loser", result.loserName(), "winner",
+                result.winnerName(), "days", result.loserDays(), "terms", DuelText.quoted(result.loserTerms()));
+    }
+
+    /** This side's terms line on the duel screen, for tests. */
+    public static String testTermsLine(ServerPlayer player) {
+        Side mine = sideOf(player.getUUID());
+        return mine == null ? null : termsLine(mine);
+    }
+
+    /** The newest result as the pit line, the book lines and the chat line of /charter duel terms show it, for tests. */
+    public static String[] testNewestText() {
+        if (record == null || record.recent(1).isEmpty()) return null;
+        DuelRecord.Result r = record.recent(1).get(0);
+        return new String[] {r.term == null ? "" : resultTerms(r), String.join(" / ", DuelPages.lines(r)), r.term == null ? "" : DuelPages.chatTerm(r)};
+    }
+
     public static String[] testNewest() {
         if (record == null || record.recent(1).isEmpty()) return null;
         DuelRecord.Result r = record.recent(1).get(0);

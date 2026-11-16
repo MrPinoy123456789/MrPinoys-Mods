@@ -138,7 +138,7 @@ public final class DuelTermsGameTest {
             String[] newest = Duels.testNewest();
             helper.assertTrue(newest != null && newest[1].equals("STANDING") && newest[2].equals("kill"),
                     "The loser's terms are not standing on the record: " + java.util.Arrays.toString(newest));
-            helper.assertTrue(newest[3].contains("Terms, 7 days") && newest[3].contains(": \"no kills on Everdelle for a week\"."), "The stakes line is wrong: " + newest[3]);
+            helper.assertTrue(newest[3].contains(", 7 days:**") && newest[3].contains(":** \"no kills on Everdelle for a week\""), "The stakes line is wrong: " + newest[3]);
             helper.assertTrue(newest[4].equals("true") && newest[5].equals("true"), "The duel is not waiting for the stakes list");
             int[] rt0 = Duels.testTally(red);
             int[] bt0 = Duels.testTally(blue);
@@ -150,7 +150,7 @@ public final class DuelTermsGameTest {
             helper.assertTrue(DuelPages.strike(newest[0], "test") != null, "Staff could not strike the terms");
             helper.assertTrue(Duels.testNewest()[1].equals("STRUCK"), "The terms were not struck");
             // Text review, 2: struck terms are gone from the line players and Discord see.
-            helper.assertTrue(Duels.testNewest()[3].contains("(terms struck by staff)") && !Duels.testNewest()[3].contains("Everdelle"),
+            helper.assertTrue(Duels.testNewest()[3].contains(":** struck by staff") && !Duels.testNewest()[3].contains("Everdelle"),
                     "Struck terms still show: " + Duels.testNewest()[3]);
             helper.assertTrue(DuelPages.strike(newest[0], "test") == null, "Terms were struck twice");
             // A second duel's terms run out.
@@ -183,12 +183,48 @@ public final class DuelTermsGameTest {
                     String[] back = Duels.testNewest();
                     helper.assertTrue(!Duels.underway() && back[2].equals("backdown") && back[5].equals("true"),
                             "Walking off in the count was not recorded as a back down: " + java.util.Arrays.toString(back));
-                    helper.assertTrue(back[3].contains("backed down against") && back[3].contains("(walked off)") && back[3].contains("each, returned."),
+                    helper.assertTrue(back[3].contains("backed down against") && back[3].contains("(walked off)") && back[3].contains("Stakes returned (") && back[3].contains(" each)"),
                             "The back down line is wrong: " + back[3]);
                     helper.assertTrue(Duels.testTally(red)[3] >= 1, "The back down was not counted");
                     helper.assertTrue(port.wallet(new PlayerId(red.getUUID())) == 64L * 20 - 64L * 10, "A back down moved coin");
-                    helper.succeed();
-                    cleanup.run();
+                    // Owner, 2026-11-16: "the days should be optional too". A one off: the days box left empty.
+                    Duels.testNoBackDownWait();
+                    red.teleportTo(mid.getX() + 0.5, kit.y, mid.getZ() - 7.5);
+                    Duels.testGate(red, Duels.Side.RED);
+                    Duels.testGate(blue, Duels.Side.BLUE);
+                    Duels.testTerms(red, 0, "gives up the river plot", "");
+                    helper.assertTrue(Duels.testTermsOf(red).equals("gives up the river plot"), "Empty days refused the terms: " + Duels.testTermsOf(red));
+                    String screenLine = Duels.testTermsLine(red);
+                    helper.assertTrue(screenLine.contains("loses: \"gives up the river plot\"") && !screenLine.contains("days"),
+                            "The screen line for a one off is wrong: " + screenLine);
+                    Duels.testAgree(red);
+                    Duels.testAgree(blue);
+                    helper.assertTrue(Duels.testAgreed(red) && Duels.testAgreed(blue), "A one off could not be agreed");
+                    Duels.testReady(red, blue);
+                    Duels.testSkipCount();
+                    helper.runAfterDelay(25, () -> step(cleanup, () -> {
+                        helper.assertTrue(Duels.fighting(), "The one off duel did not start");
+                        for (int i = 0; i < 20 && Duels.fighting(); i++) {
+                            red.setInvulnerableTime(0);
+                            red.hurtServer(kit.level, kit.level.damageSources().playerAttack(blue), 1000f);
+                        }
+                        String[] once = Duels.testNewest();
+                        helper.assertTrue(once[1].equals("STANDING"), "The one off does not stand: " + java.util.Arrays.toString(once));
+                        helper.assertTrue(once[3].contains(":** \"gives up the river plot\"") && !once[3].contains(", 0 days") && !once[3].contains("Ends") && !once[3].contains("days"),
+                                "The stakes post for a one off is wrong: " + once[3]);
+                        String[] text = Duels.testNewestText();
+                        helper.assertTrue(text[0].contains("owes") && text[0].contains(": \"gives up the river plot\"") && !text[0].contains("days"),
+                                "The pit line for a one off is wrong: " + text[0]);
+                        helper.assertTrue(text[1].contains("(one off)") && !text[1].contains("ends ") && !text[1].contains("days"),
+                                "The book for a one off is wrong: " + text[1]);
+                        helper.assertTrue(text[2].contains(", one off: \"gives up the river plot\"") && !text[2].contains("until"),
+                                "The chat line for a one off is wrong: " + text[2]);
+                        // It never runs out on a timer.
+                        Duels.testExpire(rt.clock.now() + 400L * 86_400_000L);
+                        helper.assertTrue(Duels.testNewest()[1].equals("STANDING"), "A one off ran out on the clock");
+                        helper.succeed();
+                        cleanup.run();
+                    }));
                 }));
             }));
         }));

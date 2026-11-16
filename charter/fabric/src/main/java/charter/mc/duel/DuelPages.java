@@ -170,14 +170,14 @@ public final class DuelPages {
                 "rs", Duels.stakeWords(r.redStake), "blue", r.blueName, "bs", Duels.stakeWords(r.blueStake)));
         if (r.term != null) {
             String state = switch (r.term) {
-                case STANDING -> Text.get("duel.book.state_standing", "day", DuelText.day(r.termUntil));
+                case STANDING -> r.oneOff() ? Text.get("duel.book.state_once") : Text.get("duel.book.state_standing", "day", DuelText.day(r.termUntil));
                 case ENDED -> Text.get("duel.book.state_ended", "day", DuelText.day(r.termEndedAt));
                 case STRUCK -> Text.get("duel.book.state_struck", "day", DuelText.day(r.termEndedAt));
             };
             String who = r.loserLord ? Text.get("duel.book.as_lord", "player", r.loserName(), "kingdom", r.loserLordOf) : r.loserName();
             // Struck or reversed, the words are gone from every page; only the server's record keeps them for staff.
             String shown = r.term == DuelRecord.TermState.STRUCK || r.reversed ? Text.get("duel.book.struck_text") : DuelText.quoted(r.loserTerms());
-            out.add(Text.get("duel.book.owes_line", "loser", who, "winner", r.winnerName(), "days", r.loserDays(), "state", state)
+            out.add(Text.get(r.oneOff() ? "duel.book.owes_line_once" : "duel.book.owes_line", "loser", who, "winner", r.winnerName(), "days", r.loserDays(), "state", state)
                     .replace("{terms}", shown));
         }
         out.add(Text.get("duel.book.id", "id", r.id, "day", DuelText.day(r.at)));
@@ -211,6 +211,12 @@ public final class DuelPages {
         return 1;
     }
 
+    /** One standing term in /charter duel terms: "Moss owes Wing until 22 Nov: ..." or, one off, "Moss owes Wing, one off: ...". */
+    static String chatTerm(DuelRecord.Result r) {
+        return Text.get(r.oneOff() ? "duel.chat.term_once" : "duel.chat.term", "loser", r.loserName(), "winner", r.winnerName(),
+                "day", DuelText.day(r.termUntil), "id", r.id).replace("{terms}", DuelText.quoted(r.loserTerms()));
+    }
+
     private static int terms(CommandContext<CommandSourceStack> ctx, String name) {
         if (!CharterServer.running() || Duels.record == null) return 0;
         var src = ctx.getSource();
@@ -226,8 +232,7 @@ public final class DuelPages {
         int n = 0;
         for (DuelRecord.Result r : Duels.record.terms()) {
             if (r.term != DuelRecord.TermState.STANDING || (only != null && !r.involves(only))) continue;
-            src.sendSystemMessage(Component.literal(Text.get("duel.chat.term", "loser", r.loserName(), "winner", r.winnerName(),
-                    "day", DuelText.day(r.termUntil), "id", r.id).replace("{terms}", DuelText.quoted(r.loserTerms()))).withStyle(ChatFormatting.YELLOW));
+            src.sendSystemMessage(Component.literal(chatTerm(r)).withStyle(ChatFormatting.YELLOW));
             if (++n >= 10) break;
         }
         if (n == 0) src.sendSystemMessage(Component.literal(Text.get("duel.chat.no_terms")).withStyle(ChatFormatting.GRAY));
