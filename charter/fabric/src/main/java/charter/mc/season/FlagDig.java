@@ -63,9 +63,14 @@ public final class FlagDig {
         AttributeModifier held = speed.getModifier(MODIFIER);
         double heldAmount = held == null ? 0 : held.amount();
         // Someone who may not break the flag now digs nothing at all: the crack never starts on their screen either.
-        if ((hill ? HillWorld.digRefusal(rt, player) : SeasonWorld.digRefusal(rt, player, s)) != null) {
+        var refused = hill ? HillWorld.digRefusal(rt, player) : SeasonWorld.digRefusal(rt, player, s);
+        if (refused != null) {
             if (held == null || held.amount() != -1) {
                 speed.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                // The flag will not crack, so the break never runs to say why: say it once now, in chat, where the combat
+                // tag on the action bar does not paint over it (UX review, H).
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(charter.mc.cmd.Chat.reason(refused))
+                        .withStyle(net.minecraft.ChatFormatting.RED));
             }
             return;
         }

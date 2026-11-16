@@ -51,6 +51,7 @@ public final class HillGameTest {
                 HillWorld.tend(kit.server);
                 helper.assertTrue(kit.level.getBlockState(flag).is(WHITE), "No white flag stood: " + kit.level.getBlockState(flag));
                 helper.assertTrue(HillWorld.bar() != null && HillWorld.bar().getPlayers().contains(fae), "A player by the hill has no bar");
+                helper.assertTrue(HillWorld.marked(fae) && HillWorld.marked(drifter), "The hill is not on the locator bar of players in its world");
 
                 // A player with no kingdom: refused, nothing changes, the block stays.
                 helper.assertTrue(!breaks(kit, drifter, flag), "The flag broke as a block for a drifter");
@@ -59,6 +60,7 @@ public final class HillGameTest {
                 // A kingdom's break: the flag is theirs at once (no grey hold, owner 2026-11-13), never broken as a block.
                 helper.assertTrue(!breaks(kit, fae, flag), "The flag broke as a block");
                 helper.assertTrue(faeland.equals(h.holder), "The break did not make the flag Faeland's");
+                helper.assertTrue(HillWorld.lastCue().equals("hill.cue.taken_title"), "Taking the hill gave no cue: " + HillWorld.lastCue());
                 helper.assertTrue(!kit.level.getBlockState(flag).is(GREY), "The flag hangs grey: " + kit.level.getBlockState(flag));
                 h.lastPassAt = now;
                 Hill.pass(h, rt.knobs, now + Durations.seconds(60));
@@ -68,15 +70,27 @@ public final class HillGameTest {
                 helper.assertTrue(kit.level.getBlockState(flag).is(BlockTags.BANNERS) && !kit.level.getBlockState(flag).is(GREY),
                         "The flag does not show Faeland's banner: " + kit.level.getBlockState(flag));
                 String bar = HillWorld.barText(rt, h, now + Durations.seconds(121));
-                helper.assertTrue(bar.contains(" | ") && bar.contains(rt.describe.org(faeland) + " holds"), "The bar is not the short form: " + bar);
-                helper.assertTrue(bar.contains(rt.describe.org(faeland)), "The bar does not name the holder: " + bar);
+                String faeShort = rt.describe.org(faeland).length() > 12 ? rt.describe.org(faeland).substring(0, 12) : rt.describe.org(faeland);
+                helper.assertTrue(bar.contains(" | ") && bar.contains(faeShort + " holds"), "The bar is not the short form: " + bar);
+                helper.assertTrue(bar.length() <= 66, "The bar is too long for Bedrock: " + bar.length() + " " + bar);
                 helper.assertTrue(!breaks(kit, fae, flag) && faeland.equals(h.holder), "The holders broke their own flag");
+
+                // Overtime (owner, 2026-11-15): the kingdoms' count-up times are still on the bar, still counting.
+                h.overtime = true;
+                long ot = h.bellAt + Durations.seconds(30);
+                h.time.put(faeland, Durations.seconds(95));
+                String over = HillWorld.barText(rt, h, ot);
+                String fae12 = rt.describe.org(faeland).length() > 12 ? rt.describe.org(faeland).substring(0, 12) : rt.describe.org(faeland);
+                helper.assertTrue(over.startsWith("OVERTIME ") && over.contains(fae12 + " holds")
+                        && over.contains(fae12 + " leads " + Hill.clock(Durations.seconds(95))), "The overtime bar dropped the timers: " + over);
+                h.overtime = false;
 
                 // Stopping takes it down and puts the ground back.
                 Hill.stop(h, rt.clock.now());
                 HillWorld.tend(kit.server);
                 helper.assertTrue(kit.level.getBlockState(flag).isAir(), "The flag is still standing: " + kit.level.getBlockState(flag));
                 helper.assertTrue(HillWorld.bar() == null, "The bar stayed after the hill");
+                helper.assertTrue(!HillWorld.marked(fae) && !HillWorld.marked(drifter), "The locator bar marker stayed after the hill");
             } finally {
                 if (h.running) Hill.stop(h, rt.clock.now());
                 HillWorld.tend(kit.server);
