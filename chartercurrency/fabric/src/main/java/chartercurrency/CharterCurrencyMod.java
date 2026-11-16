@@ -208,6 +208,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         services.rounds = new ServerRounds(services, configDir, roundsCore, roundsFile::flushNow);
         services.rounds.register();
         RenownCommands renownCommands = new RenownCommands(services, treasuryCommands);
+        services.renown = renownCommands;
         StatsCommands statsCommands = new StatsCommands(services, configDir, shopConfig, catalog);
 
         loginSnapshot = new LoginSnapshot(leaderboard, currencies, names, settings);

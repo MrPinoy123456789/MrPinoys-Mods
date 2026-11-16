@@ -80,6 +80,7 @@ final class RenownCommands {
         dispatcher.register(Commands.literal("renown")
                 .executes(this::overview)
                 .then(Commands.literal("catalog").executes(this::catalog))
+                .then(Commands.literal("shop").executes(this::catalog))
                 .then(Commands.literal("top").executes(this::top))
                 .then(Commands.literal("ledger")
                         .executes(ctx -> treasuryCommands.showLedger(ctx.getSource(), "renown", 1, null))
@@ -206,14 +207,24 @@ final class RenownCommands {
             return 0;
         }
         long amount = LongArgumentType.getLong(ctx, "amount");
-        if (!s.treasury.adjustRenown(org.get(), add ? amount : -amount, source.getTextName())) {
+        // A staff add counts as earned, so it raises the /renown top ranking (owner, 2026-11-16). A remove
+        // takes from the balance only, as spending does.
+        boolean done = add
+                ? s.treasury.creditRenown(org.get(), amount, "admin_add", source.getTextName(), "")
+                : s.treasury.adjustRenown(org.get(), -amount, source.getTextName());
+        if (!done) {
             source.sendFailure(Messages.bad(add ? "That would exceed the maximum."
                     : "That kingdom only has " + Wallet.format(s.treasury.renown(org.get())) + " Renown."));
             return 0;
         }
         source.sendSuccess(() -> Messages.good((add ? "Added " : "Removed ") + Wallet.format(amount)
                 + " Renown " + (add ? "to " : "from ") + KingdomNames.name(src(), org.get()) + ". Now "
-                + Wallet.format(s.treasury.renown(org.get())) + "."), true);
+                + Wallet.format(s.treasury.renown(org.get())) + " to spend."), true);
+        if (add) {
+            // The 2026-11-16 mix up: an add is not a buy.
+            source.sendSuccess(() -> Messages.body("Nothing was bought. The Lord still buys in /renown shop."), false);
+            RenownShop.arrived(s, source.getServer(), org.get(), amount, "from staff");
+        }
         s.log.admin(source.getTextName() + (add ? " added " : " removed ") + amount + " Renown "
                 + (add ? "to " : "from ") + KingdomNames.traced(src(), org.get()),
                 Analytics.Event.of(Analytics.RENOWN_ADMIN).kingdom(org.get()).currency("renown")
@@ -244,6 +255,8 @@ final class RenownCommands {
         }
         source.sendSuccess(() -> Messages.good("Credited " + Wallet.format(amount) + " earned Renown to "
                 + KingdomNames.name(src(), org.get()) + "."), true);
+        RenownShop.arrived(s, source.getServer(), org.get(), amount,
+                reason.toLowerCase(Locale.ROOT).contains("turnout") ? "for the fight" : "earned");
         s.log.admin(source.getTextName() + " credited " + amount + " earned Renown to "
                 + KingdomNames.traced(src(), org.get()) + " (" + reason + ")",
                 Analytics.Event.of(Analytics.RENOWN_ADMIN).kingdom(org.get()).currency("renown")
@@ -275,8 +288,9 @@ final class RenownCommands {
         } else {
             String id = org;
             source.sendSuccess(() -> Messages.title(KingdomNames.name(src(), id).toUpperCase(Locale.ROOT) + " RENOWN"), false);
-            source.sendSuccess(() -> Messages.body("Balance: " + Wallet.format(s.treasury.renown(id))
-                    + "   Earned in all: " + Wallet.format(s.treasury.renownLifetime(id))), false);
+            source.sendSuccess(() -> Messages.good(Wallet.format(s.treasury.renown(id)) + " Renown to spend"), false);
+            source.sendSuccess(() -> Messages.body("Earned in all: " + Wallet.format(s.treasury.renownLifetime(id))
+                    + " (this is what /renown top ranks)"), false);
             List<String> bought = new ArrayList<>();
             for (Treasury.CatalogEntry e : s.catalog) {
                 int n = s.treasury.bought(id, e.key());
@@ -286,7 +300,7 @@ final class RenownCommands {
             List<String> honours = s.treasury.honours(id, s.catalog);
             if (!honours.isEmpty()) source.sendSuccess(() -> Messages.good("Honours: " + String.join(", ", honours)), false);
         }
-        source.sendSuccess(() -> Messages.body("/renown catalog   /renown top   /renown ledger"), false);
+        source.sendSuccess(() -> Messages.body("/renown shop   /renown top   /renown ledger"), false);
         source.sendSuccess(Messages::rule, false);
         return 1;
     }
@@ -294,6 +308,11 @@ final class RenownCommands {
     private int catalog(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         ServerPlayer player = source.getPlayer();
+        // A player gets the same screen as the shop's Renown tile (owner, 2026-11-16); the console keeps the list.
+        if (player != null) {
+            RenownShop.open(player);
+            return 1;
+        }
         String org = null;
         if (player != null) {
             try {
@@ -322,7 +341,7 @@ final class RenownCommands {
                 source.sendSuccess(() -> Messages.helpLine("", "Needs " + e.requires()), false);
             }
         }
-        source.sendSuccess(() -> Messages.body("The Lord buys with /renown buy <key>"), false);
+        source.sendSuccess(() -> Messages.body("The Lord buys in /renown shop or with /renown buy <key>"), false);
         source.sendSuccess(Messages::rule, false);
         return 1;
     }
@@ -336,19 +355,41 @@ final class RenownCommands {
                 .thenComparing(id -> id));
         source.sendSuccess(Messages::rule, false);
         source.sendSuccess(() -> Messages.title("RENOWN TOP"), false);
-        if (ids.isEmpty()) source.sendSuccess(() -> Messages.body("No kingdom has earned Renown yet."), false);
-        for (int i = 0; i < Math.min(10, ids.size()); i++) {
-            String id = ids.get(i);
-            int rank = i + 1;
-            List<String> honours = s.treasury.honours(id, s.catalog);
-            source.sendSuccess(() -> Messages.body(String.format("%2d. %s  %s", rank,
-                    KingdomNames.name(src(), id), Wallet.format(s.treasury.renownLifetime(id))))
-                    .append(honours.isEmpty() ? Component.empty()
-                            : Component.literal("  " + String.join(" ", honours))
-                                    .withStyle(net.minecraft.ChatFormatting.GOLD)), false);
+        String own = null;
+        if (source.getPlayer() != null) {
+            try {
+                own = src().kingdomOf(source.getPlayer().getUUID()).orElse(null);
+            } catch (RuntimeException e) {
+                own = null;
+            }
         }
+        for (String line : topLines(ids, own)) source.sendSuccess(() -> Messages.body(line), false);
         source.sendSuccess(Messages::rule, false);
         return 1;
+    }
+
+    /**
+     * The /renown top lines after the title (2026-11-16): ranked by Renown earned in all, labelled so, with the
+     * viewer's own kingdom showing what it has to spend. Staff gifts count as earned; spending never lowers it.
+     */
+    List<String> topLines(List<String> ranked, String own) {
+        List<String> out = new ArrayList<>();
+        out.add("Ranked by Renown earned in all.");
+        if (ranked.isEmpty()) out.add("No kingdom has earned Renown yet.");
+        for (int i = 0; i < Math.min(10, ranked.size()); i++) {
+            String id = ranked.get(i);
+            List<String> honours = s.treasury.honours(id, s.catalog);
+            out.add(String.format("%2d. %s  %s earned", i + 1, KingdomNames.name(src(), id),
+                    Wallet.format(s.treasury.renownLifetime(id)))
+                    + (id.equals(own) ? "  (" + Wallet.format(s.treasury.renown(id)) + " to spend)" : "")
+                    + (honours.isEmpty() ? "" : "  " + String.join(" ", honours)));
+        }
+        if (own != null && !Treasury.COMMONS.equals(own) && !ranked.subList(0, Math.min(10, ranked.size())).contains(own)) {
+            out.add(KingdomNames.name(src(), own) + ": " + Wallet.format(s.treasury.renownLifetime(own)) + " earned, "
+                    + Wallet.format(s.treasury.renown(own)) + " to spend");
+        }
+        out.add("Staff gifts count. Spending doesn't lower it.");
+        return out;
     }
 
     private int ledger(CommandContext<CommandSourceStack> ctx) {
@@ -425,8 +466,7 @@ final class RenownCommands {
             }
         }
         if (!allowed) {
-            source.sendFailure(Messages.bad("Only the Lord of " + KingdomNames.name(src(), org)
-                    + " can spend its Renown."));
+            source.sendFailure(Messages.bad("Only your Lord can buy."));
             return 0;
         }
 
@@ -455,10 +495,8 @@ final class RenownCommands {
             source.sendFailure(Messages.bad(outcome.message()));
             return 0;
         }
-        source.sendSuccess(() -> Messages.good(outcome.message()), false);
-        if (outcome.purchase().prizeId() > 0) {
-            source.sendSuccess(() -> Messages.body("Prize #" + outcome.purchase().prizeId() + ". Staff hand it out."), false);
-        }
+        // The same lines the shop screen gives: to the buyer and the kingdom's online members (2026-11-16).
+        RenownShop.announceBuy(s, source.getServer(), org, entry, outcome, player);
         return 1;
     }
 
@@ -472,16 +510,16 @@ final class RenownCommands {
      */
     Outcome complete(MinecraftServer server, String org, Treasury.CatalogEntry entry, String buyer, UUID buyerId) {
         String notNow = checkRefusal(server, entry, org, buyer);
-        if (notNow != null) return new Outcome(false, notNow, null);
+        if (notNow != null) return new Outcome(false, notNow + " Nothing was spent.", null);
         long today = s.settings.today();
         Treasury.Purchase purchase = s.treasury.buy(org, entry, buyer, today);
         String refusal = switch (purchase.status()) {
-            case INSUFFICIENT -> "Not enough Renown: " + entry.name() + " costs "
-                    + Wallet.format(purchase.price()) + " and you have " + Wallet.format(s.treasury.renown(org)) + ".";
-            case MAXED -> "You have all " + entry.maxBuys() + " " + entry.name() + ".";
+            case INSUFFICIENT -> "Need " + Wallet.format(Math.max(0, purchase.price() - s.treasury.renown(org)))
+                    + " more Renown for " + entry.name() + ".";
+            case MAXED -> "All " + entry.maxBuys() + " " + entry.name() + " bought.";
             case WEEK_LIMIT -> entry.name() + " again next week.";
-            case ALREADY_BOUGHT -> "You already have " + entry.name() + ".";
-            case REQUIRES_MISSING -> entry.name() + " needs " + entry.requires() + " first.";
+            case ALREADY_BOUGHT -> "Your kingdom already has " + entry.name() + ".";
+            case REQUIRES_MISSING -> entry.name() + " needs " + RenownShop.nameOf(s, entry.requires()) + " first.";
             case UNKNOWN -> "That cannot be bought.";
             case OK -> null;
         };
@@ -502,14 +540,19 @@ final class RenownCommands {
                     entry.key(), buyer, purchase.price());
             return new Outcome(false, why + (back ? " Your Renown is back." : ""), purchase);
         }
-        s.log.tx(buyer + " bought " + entry.key() + " for " + purchase.price()
-                + " Renown for " + KingdomNames.traced(src(), org)
-                + (purchase.prizeId() > 0 ? " (prize #" + purchase.prizeId() + ")" : ""),
+        s.log.tx(buyLogLine(org, entry, purchase, buyer),
                 Analytics.Event.of(Analytics.RENOWN_BUY).player(buyerId, buyer)
                         .kingdom(org).currency("renown").amount(purchase.price())
                         .balanceAfter(s.treasury.renown(org)).put("item", entry.key()));
         return new Outcome(true, "Bought " + entry.name() + " for " + Wallet.format(purchase.price()) + " Renown.",
                 purchase);
+    }
+
+    /** The server log line for a Renown buy: kingdom, item, cost, buyer, balance after (2026-11-16). */
+    String buyLogLine(String org, Treasury.CatalogEntry entry, Treasury.Purchase purchase, String buyer) {
+        return "Renown buy: " + KingdomNames.traced(src(), org) + " bought " + entry.name() + " (" + entry.key()
+                + ") for " + purchase.price() + " Renown, buyer " + buyer + ", " + s.treasury.renown(org)
+                + " Renown left" + (purchase.prizeId() > 0 ? ", prize #" + purchase.prizeId() : "");
     }
 
     /** The entry's check refusal: null when it has no check or the check passed, else the line to show. */

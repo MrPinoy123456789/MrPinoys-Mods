@@ -30,7 +30,8 @@
       "chartercurrency.ServerRoundsGameTest",
       "chartercurrency.ConfigReloadGameTest",
       "chartercurrency.FlushOkGameTest",
-      "chartercurrency.SaveFailGameTest"
+      "chartercurrency.SaveFailGameTest",
+      "chartercurrency.RenownShopGameTest"
     ]
   },
   "depends": {

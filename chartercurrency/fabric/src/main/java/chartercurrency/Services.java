@@ -45,6 +45,8 @@ final class Services {
     SpawnTurnIns turnIns;
     /** Ender chest tabs bought with Valor (owner, 2026-11-14). */
     EnderTabs enderTabs;
+    /** The Renown commands, for the Renown shop screen's buy (2026-11-16). Null before the mod wires it. */
+    RenownCommands renown;
     /** Server rounds bought with Valor (owner, 2026-11-14). */
     ServerRounds rounds;
     /**

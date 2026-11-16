@@ -177,6 +177,7 @@ final class KingdomOrders {
                 continue;
             }
             orders.paid(kingdom);
+            RenownShop.arrived(s, server, kingdom, renown, "from Kingdom Orders");
             s.log.tx(KingdomNames.traced(s.kingdoms.source(), kingdom) + " earned " + renown
                             + " Renown from last week's orders",
                     Analytics.Event.of(Analytics.ORDERS_WEEK_RENOWN).kingdom(kingdom).currency("renown").amount(renown));

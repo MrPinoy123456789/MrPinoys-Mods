@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * {@code /chartercurrency renown earn}: Renown earned outside the earn endpoint (warfare's Pay the Turnout) counts
- * toward lifetime, so {@code /renown top} ranks it. {@code renown add} still does not.
+ * toward lifetime, so {@code /renown top} ranks it. {@code renown add} counts too since 2026-11-16.
  */
 public final class RenownEarnGameTest {
 
@@ -76,8 +76,9 @@ public final class RenownEarnGameTest {
 
             helper.assertTrue(run(helper, "chartercurrency renown add \"" + KINGDOM + "\" 10") == 1, "renown add was refused");
             helper.assertTrue(s.treasury.renown(KINGDOM) == renown + 40, "renown add did not add");
-            helper.assertTrue(s.treasury.renownLifetime(KINGDOM) == lifetime + 30,
-                    "renown add counted toward lifetime; it must not");
+            // Owner, 2026-11-16: a staff add counts toward the ranking.
+            helper.assertTrue(s.treasury.renownLifetime(KINGDOM) == lifetime + 40,
+                    "renown add did not count toward lifetime");
 
             helper.assertTrue(run(helper, "chartercurrency renown earn nowhere 5 battle_turnout") == 0, "An unknown kingdom was credited");
             helper.assertTrue(run(helper, "chartercurrency renown earn \"" + KINGDOM + "\" 0 battle_turnout") == -1,

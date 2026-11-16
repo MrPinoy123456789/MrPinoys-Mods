@@ -200,6 +200,12 @@ public final class ShopDialogs {
         reopenCategory(player, tag);
     }
 
+    /** The Server Shop hub, for screens that were not handed the shop's wiring (the Renown shop's Back). */
+    static void openHub(ServerPlayer player) {
+        if (catalog == null) return;
+        ShopMenu.openCategories(player, economy, catalog, log, settings);
+    }
+
     private static void reopenCategory(ServerPlayer player, CompoundTag tag) {
         String category = tag.getStringOr(CTX_CATEGORY, "");
         if (category.isBlank()) return;
@@ -503,6 +509,7 @@ public final class ShopDialogs {
             player.sendSystemMessage(Messages.bad("Only an admin can edit the shop."));
             return true;
         }
+        if (RenownShop.handle(player, path, tag)) return true;
         switch (path) {
             case BUY -> handleBuy(player, tag);
             case BUY_CANCEL -> reopenCategory(player, tag);

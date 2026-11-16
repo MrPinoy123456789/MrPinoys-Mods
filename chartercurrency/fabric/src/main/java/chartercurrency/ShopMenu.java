@@ -57,17 +57,21 @@ final class ShopMenu {
                                TransactionLog log, EconomySettings settings) {
         grantOnboarding(player);
         List<String> categories = catalog.categories();
-        int rows = rowsFor(categories.size() + 2); // +2: the wallet slot and Close
+        // The Renown shop sits on the hub beside the categories (owner, 2026-11-16).
+        boolean renown = Services.current != null && !Services.current.catalog.isEmpty();
+        int extra = renown ? 3 : 2; // the Renown tile, the wallet slot and Close
+        int rows = rowsFor(categories.size() + extra);
         SimpleGui gui = new SimpleGui(menuType(rows), player, false);
         gui.setTitle(Component.literal("Server Shop").withStyle(ChatFormatting.GOLD));
 
         int slots = rows * 9;
-        int shown = Math.min(categories.size(), slots - 2);
+        int shown = Math.min(categories.size(), slots - extra);
         for (int i = 0; i < shown; i++) {
             String category = categories.get(i);
             List<ShopEntry> entries = catalog.inCategory(category);
             gui.setSlot(i, categoryElement(economy, catalog, log, settings, player, category, entries));
         }
+        if (renown) gui.setSlot(slots - 3, RenownShop.hubElement(player));
         gui.setSlot(slots - 2, walletElement(economy, catalog, player));
         // This is the root of /shop, so there is nothing to go back to -- but a player
         // should never have to reach for Esc to leave a menu the mod opened for them.
