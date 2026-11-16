@@ -100,14 +100,15 @@ public final class PaintingPackGameTest {
     }
 
     /**
-     * The Races of the Realm set (owner, 2026-11-16) repaints 23 vanilla paintings: same id, size and art path, a new title
-     * and no author, the new art in the jar's pack at vanilla density. Every other vanilla painting is untouched.
+     * The Races of the Realm set (owner, 2026-11-16) repaints 22 vanilla paintings: same id, size and art path, a new title
+     * and no author, the new art in the jar's pack at vanilla density. Three show Mojang's own art moved from another
+     * painting (Burning Skull, Graham, Pigscene) and keep its title and author. Every other vanilla painting is untouched.
      */
     @GameTest
     public void theRealmSetRepaintsVanillaPaintings(GameTestHelper helper) throws Exception {
         var lookup = helper.getLevel().registryAccess().lookupOrThrow(Registries.PAINTING_VARIANT);
-        String[][] repainted = {{"kebab", "Sun Hat", "1", "1"}, {"wanderer", "Harvest Watch", "1", "2"}, {"pool", "Siren Shore", "2", "1"},
-                {"baroque", "Tide Queen", "2", "2"}, {"changing", "Last Orders", "4", "2"}, {"pointer", "Dusk Dragon", "4", "4"}};
+        String[][] repainted = {{"aztec", "The Dryad", "1", "1"}, {"wanderer", "Harvest Watch", "1", "2"}, {"pool", "Siren Shore", "2", "1"},
+                {"baroque", "Tide Queen", "2", "2"}, {"changing", "The Arquebus", "4", "2"}, {"pointer", "Dusk Dragon", "4", "4"}};
         int count = 0;
         for (String[] r : repainted) {
             var v = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:" + r[0]))).value();
@@ -118,7 +119,7 @@ public final class PaintingPackGameTest {
         }
         String dir = "assets/minecraft/textures/painting/";
         for (String name : new String[] {"kebab", "aztec", "alban", "meditative", "wanderer", "graham", "prairie_ride", "pool", "courbet",
-                "sea", "sunset", "baroque", "humble", "match", "bust", "changing", "finding", "lowmist", "passage", "orb", "unpacked",
+                "sunset", "baroque", "humble", "match", "bust", "changing", "finding", "lowmist", "passage", "orb", "unpacked",
                 "pointer", "pigscene"}) {
             var v = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:" + name))).value();
             try (var in = PaintingPackGameTest.class.getClassLoader().getResourceAsStream(dir + name + ".png")) {
@@ -128,7 +129,17 @@ public final class PaintingPackGameTest {
             }
             count++;
         }
-        helper.assertValueEqual(count, 23, "repainted paintings");
+        helper.assertValueEqual(count, 22, "repainted paintings");
+        String[][] moved = {{"kebab", "burning_skull"}, {"prairie_ride", "graham"}, {"unpacked", "pigscene"}};
+        for (String[] m : moved) {
+            var v = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:" + m[0]))).value();
+            var title = v.title().map(t -> t.getContents()).orElse(null);
+            helper.assertTrue(title instanceof net.minecraft.network.chat.contents.TranslatableContents tr
+                    && tr.getKey().equals("painting.minecraft." + m[1] + ".title") && v.author().isPresent(),
+                    m[0] + " should carry " + m[1] + "'s title and author, has " + v.title());
+        }
+        var sea = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:sea"))).value();
+        helper.assertTrue(sea.author().isPresent(), "Sea should be vanilla again");
         var bomb = lookup.getOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, Identifier.parse("minecraft:bomb"))).value();
         helper.assertTrue(bomb.author().isPresent(), "an unrepainted vanilla painting lost its author");
         helper.succeed();

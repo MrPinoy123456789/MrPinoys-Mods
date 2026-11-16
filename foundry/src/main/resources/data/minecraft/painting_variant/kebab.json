@@ -3,7 +3,11 @@
   "width": 1,
   "height": 1,
   "title": {
-    "text": "Sun Hat",
+    "translate": "painting.minecraft.burning_skull.title",
     "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.minecraft.burning_skull.author",
+    "color": "gray"
   }
 }

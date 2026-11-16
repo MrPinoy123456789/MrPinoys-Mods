@@ -15,7 +15,8 @@ It also repaints vanilla paintings with the Races of the Realm set (owner, 2026-
 to replace the vanilla set", from the sheet in tools/art/realm, cut by realm_cut.py and brought to vanilla density by
 realm_convert.py; map.json says which vanilla painting each one replaces and its new title):
   assets/minecraft/textures/painting/<vanilla id>.png  the new art over the vanilla texture
-  data/minecraft/painting_variant/<vanilla id>.json    the same painting, new title, no author
+  data/minecraft/painting_variant/<vanilla id>.json    the same painting, new title, no author (Mojang art moved
+                                                       to another place keeps its own title and author)
 gen_bedrock.py puts the same art in the Bedrock pack, where vanilla paintings can be repainted.
 
 Run from the foundry folder: python tools/gen_paintings.py
@@ -82,8 +83,14 @@ def realm():
             if img.size != (16 * info["width"], 16 * info["height"]):
                 raise SystemExit(f"{slot}: {img.size} is not {info['width']} by {info['height']} blocks")
         shutil.copyfile(src, os.path.join(textures, slot + ".png"))
-        variant = {"asset_id": "minecraft:" + slot, "width": info["width"], "height": info["height"],
-                   "title": {"text": info["title"], "color": "yellow"}}
+        variant = {"asset_id": "minecraft:" + slot, "width": info["width"], "height": info["height"]}
+        if info.get("vanilla"):
+            # Mojang's own art moved to another place keeps that painting's title and author
+            src = info["vanilla"]
+            variant["title"] = {"translate": f"painting.minecraft.{src}.title", "color": "yellow"}
+            variant["author"] = {"translate": f"painting.minecraft.{src}.author", "color": "gray"}
+        else:
+            variant["title"] = {"text": info["title"], "color": "yellow"}
         with open(os.path.join(variants, slot + ".json"), "w", encoding="utf8", newline="\n") as f:
             json.dump(variant, f, indent=2, ensure_ascii=False)
             f.write("\n")

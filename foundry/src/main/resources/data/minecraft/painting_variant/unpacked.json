@@ -3,7 +3,11 @@
   "width": 4,
   "height": 4,
   "title": {
-    "text": "House Rules",
+    "translate": "painting.minecraft.pigscene.title",
     "color": "yellow"
+  },
+  "author": {
+    "translate": "painting.minecraft.pigscene.author",
+    "color": "gray"
   }
 }

@@ -1,140 +1,134 @@
 {
  "kebab": {
-  "tile": "0_0",
-  "title": "Sun Hat",
+  "source": "vanilla:burning_skull",
   "width": 1,
-  "height": 1
+  "height": 1,
+  "vanilla": "burning_skull"
  },
  "aztec": {
-  "tile": "1_0",
-  "title": "The Dryad",
+  "source": "1_0",
   "width": 1,
-  "height": 1
+  "height": 1,
+  "title": "The Dryad"
  },
  "alban": {
-  "tile": "2_0",
-  "title": "Tail End",
+  "source": "2_0",
   "width": 1,
-  "height": 1
+  "height": 1,
+  "title": "Tail End"
  },
  "meditative": {
-  "tile": "3_0",
-  "title": "Royal Goo",
+  "source": "3_0",
   "width": 1,
-  "height": 1
+  "height": 1,
+  "title": "Royal Goo"
  },
  "wanderer": {
-  "tile": "0_1",
-  "title": "Harvest Watch",
+  "source": "0_1",
   "width": 1,
-  "height": 2
+  "height": 2,
+  "title": "Harvest Watch"
  },
  "graham": {
-  "tile": "1_1",
-  "title": "Wisp",
+  "source": "1_1",
   "width": 1,
-  "height": 2
+  "height": 2,
+  "title": "Wisp"
  },
  "prairie_ride": {
-  "tile": "2_1",
-  "title": "The Trident",
+  "source": "vanilla:graham",
   "width": 1,
-  "height": 2
+  "height": 2,
+  "vanilla": "graham"
  },
  "pool": {
-  "tile": "0_2",
-  "title": "Siren Shore",
+  "source": "0_2",
   "width": 2,
-  "height": 1
+  "height": 1,
+  "title": "Siren Shore"
  },
  "courbet": {
-  "tile": "1_2",
-  "title": "Fat Cat",
+  "source": "1_2",
   "width": 2,
-  "height": 1
- },
- "sea": {
-  "tile": "2_2",
-  "title": "Hold the Line",
-  "width": 2,
-  "height": 1
+  "height": 1,
+  "title": "Fat Cat"
  },
  "sunset": {
-  "tile": "3_2",
-  "title": "The Old Mill",
+  "source": "3_2",
   "width": 2,
-  "height": 1
+  "height": 1,
+  "title": "The Old Mill"
  },
  "baroque": {
-  "tile": "0_3",
-  "title": "Tide Queen",
+  "source": "0_3",
   "width": 2,
-  "height": 2
+  "height": 2,
+  "title": "Tide Queen"
  },
  "humble": {
-  "tile": "1_3",
-  "title": "One More Round",
+  "source": "1_3",
   "width": 2,
-  "height": 2
+  "height": 2,
+  "title": "One More Round"
  },
  "match": {
-  "tile": "2_3",
-  "title": "The Tide Crest",
+  "source": "2_3",
   "width": 2,
-  "height": 2
+  "height": 2,
+  "title": "The Tide Crest"
  },
  "bust": {
-  "tile": "3_3",
-  "title": "The Archmage",
+  "source": "3_3",
   "width": 2,
-  "height": 2
+  "height": 2,
+  "title": "The Archmage"
  },
  "changing": {
-  "tile": "0_4",
-  "title": "Last Orders",
+  "source": "arquebus.png",
   "width": 4,
-  "height": 2
+  "height": 2,
+  "title": "The Arquebus"
  },
  "finding": {
-  "tile": "1_4",
-  "title": "Finders Keepers",
+  "source": "1_4",
   "width": 4,
-  "height": 2
+  "height": 2,
+  "title": "Finders Keepers"
  },
  "lowmist": {
-  "tile": "2_4",
-  "title": "The Plan",
+  "source": "2_4",
   "width": 4,
-  "height": 2
+  "height": 2,
+  "title": "The Plan"
  },
  "passage": {
-  "tile": "3_4",
-  "title": "The Long Walk",
+  "source": "3_4",
   "width": 4,
-  "height": 2
+  "height": 2,
+  "title": "The Long Walk"
  },
  "orb": {
-  "tile": "0_5",
-  "title": "Toadstool Throne",
+  "source": "0_5",
   "width": 4,
-  "height": 4
+  "height": 4,
+  "title": "Toadstool Throne"
  },
  "unpacked": {
-  "tile": "1_5",
-  "title": "House Rules",
+  "source": "vanilla:pigscene",
   "width": 4,
-  "height": 4
+  "height": 4,
+  "vanilla": "pigscene"
  },
  "pointer": {
-  "tile": "2_5",
-  "title": "Dusk Dragon",
+  "source": "2_5",
   "width": 4,
-  "height": 4
+  "height": 4,
+  "title": "Dusk Dragon"
  },
  "pigscene": {
-  "tile": "3_5",
-  "title": "Harvest Day",
+  "source": "3_5",
   "width": 4,
-  "height": 4
+  "height": 4,
+  "title": "Harvest Day"
  }
 }
