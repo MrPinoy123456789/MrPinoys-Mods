@@ -119,7 +119,7 @@ public final class Quickdraw {
         AABB swept = box.move(from.subtract(to)).minmax(box).inflate(REACH, 0.25, REACH);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, swept,
                 t -> t != player && t.isAlive() && !t.isSpectator() && !d.cut().contains(t.getUUID())
-                        && MechanicHost.passesFilters(d.action(), t))) {
+                        && MechanicHost.passesFilters(d.action(), t, player))) {
             d.cut().add(target.getUUID());
             target.damageCooldownTime = 0;
             var outcome = ShieldBreak.strike(level, target, level.damageSources().playerAttack(player), d.amount());

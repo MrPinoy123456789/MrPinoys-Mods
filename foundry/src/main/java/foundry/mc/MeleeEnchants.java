@@ -56,7 +56,7 @@ public final class MeleeEnchants {
 
     /** Punch on a blow that landed: the target goes further. Public for tests. */
     public static void punch(ServerPlayer attacker, ItemStack weapon, LivingEntity target) {
-        if (!melee(weapon)) return;
+        if (!melee(weapon) || Pve.apart(attacker, target)) return;
         int lvl = level(weapon, PUNCH, attacker.registryAccess());
         if (lvl > 0 && target.isAlive()) Effects.knock(attacker, target, PUNCH_PER_LEVEL * lvl, 0.1);
     }

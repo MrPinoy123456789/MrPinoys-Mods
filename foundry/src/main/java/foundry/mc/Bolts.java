@@ -353,7 +353,7 @@ public final class Bolts {
         for (var e : b.level.getEntities(owner, sweep, x -> x instanceof LivingEntity l && l.isAlive() && !l.isSpectator())) {
             LivingEntity living = (LivingEntity) e;
             if (b.coming && b.struckOnReturn.contains(living.getUUID())) continue;
-            if (!MechanicHost.passesFilters(b.spec, living)) continue;
+            if (!MechanicHost.passesFilters(b.spec, living, owner)) continue;
             Optional<Vec3> at = living.getBoundingBox().inflate(b.hitRadius).clip(from, to);
             if (at.isPresent() && from.distanceToSqr(at.get()) < bestDistance) {
                 bestDistance = from.distanceToSqr(at.get());

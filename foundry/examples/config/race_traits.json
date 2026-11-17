@@ -175,6 +175,7 @@
     }
   },
   "race:shel_dorian": {
+    "pve": false,
     "scale": 0.85,
     "fall_damage": 1.0,
     "jump_drift": 0.15,

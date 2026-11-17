@@ -297,6 +297,14 @@ public final class MechanicHost implements MechanicRunner.Host {
                         net.minecraft.server.permissions.PermissionLevel.byId(level)));
     }
 
+    /**
+     * True when {@code entity} passes the step's filters and {@code actor} may reach it: never across the PvE line
+     * ({@link Pve#apart}).
+     */
+    public static boolean passesFilters(Step step, LivingEntity entity, net.minecraft.world.entity.Entity actor) {
+        return passesFilters(step, entity) && !Pve.apart(actor, entity);
+    }
+
     /** True when {@code entity} passes the step's require_permission and exclude_permission filters. */
     public static boolean passesFilters(Step step, LivingEntity entity) {
         String require = step.param("require_permission", "");
@@ -384,6 +392,12 @@ public final class MechanicHost implements MechanicRunner.Host {
         return m.trigger() == Trigger.ON_SWING ? level(QUICKCAST) : 0;
     }
 
+    /** The steps that only show or sound, and so may still play on a player across the PvE line. */
+    private static final java.util.Set<String> COSMETIC = java.util.Set.of("play_sound", "particle_shape", "spawn_particles");
+    /** The steps that work on the entity struck whatever their target says, so the PvE line is checked against it. */
+    private static final java.util.Set<String> ON_STRUCK = java.util.Set.of("combo", "mark", "mark_pull", "bleed", "fairy_fire",
+            "steal", "remove_effect");
+
     /** The entity a step acts on: the hit entity for {@code target "hit"}, the acting player otherwise. */
     private LivingEntity targetOf(Step step) {
         return "hit".equals(step.param("target", "self")) && hit != null ? hit : player;
@@ -401,6 +415,10 @@ public final class MechanicHost implements MechanicRunner.Host {
             return;
         }
         LivingEntity target = targetOf(action);
+        // a PvE line (Pve): nothing reaches another player across it but a sound or particles
+        if (target != player && Pve.apart(player, target) && !COSMETIC.contains(action.type())) return;
+        // and the steps that act on the one struck whatever they aim at (a combo count, a mark, a theft)
+        if (hit != null && ON_STRUCK.contains(action.type()) && Pve.apart(player, hit)) return;
         switch (action.type()) {
             case "play_sound" -> {
                 var sound = BuiltInRegistries.SOUND_EVENT.getValue(Identifier.parse(action.param("sound", "")));
@@ -657,7 +675,7 @@ public final class MechanicHost implements MechanicRunner.Host {
         var lookup = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
         int density = lookup.get(net.minecraft.world.item.enchantment.Enchantments.DENSITY)
                 .map(h -> net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(h, weapon)).orElse(0);
-        boolean deep = ArmsRuntime.shockwave(player, action, e -> passesFilters(action, e), (e, amount) -> {
+        boolean deep = ArmsRuntime.shockwave(player, action, e -> passesFilters(action, e, player), (e, amount) -> {
             var source = level.damageSources().playerAttack(player);
             float total = net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDamage(level, weapon, e, source, amount + density);
             e.damageCooldownTime = 0;
@@ -730,7 +748,7 @@ public final class MechanicHost implements MechanicRunner.Host {
             LivingEntity source = from;
             LivingEntity next = level.getEntitiesOfClass(LivingEntity.class, source.getBoundingBox().inflate(r),
                             e -> e != player && !struck.contains(e) && e.isAlive() && !e.isSpectator()
-                                    && e.distanceToSqr(source) <= r * r && passesFilters(action, e))
+                                    && e.distanceToSqr(source) <= r * r && passesFilters(action, e, player))
                     .stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(source))).orElse(null);
             if (next == null) return;
             struck.add(next);
@@ -749,7 +767,7 @@ public final class MechanicHost implements MechanicRunner.Host {
         double r = action.decimalParam("radius", 3);
         return player.level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(impact, impact).inflate(r),
                 e -> e != player && e.isAlive() && !e.isSpectator()
-                        && e.getBoundingBox().distanceToSqr(impact) <= r * r && passesFilters(action, e));
+                        && e.getBoundingBox().distanceToSqr(impact) <= r * r && passesFilters(action, e, player));
     }
 
     /**
@@ -760,7 +778,7 @@ public final class MechanicHost implements MechanicRunner.Host {
         double r = action.decimalParam("radius", 3);
         LivingEntity centre = hit != null ? hit : player;
         return player.level().getEntitiesOfClass(LivingEntity.class, centre.getBoundingBox().inflate(r),
-                e -> e != player && e.isAlive() && !e.isSpectator() && e.distanceToSqr(centre) <= r * r && passesFilters(action, e));
+                e -> e != player && e.isAlive() && !e.isSpectator() && e.distanceToSqr(centre) <= r * r && passesFilters(action, e, player));
     }
 
     /** Adds an error for every sound, effect or item id a mechanic names that Minecraft does not have. */

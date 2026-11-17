@@ -212,7 +212,7 @@ public final class ArmsRuntime {
                 if (taken > 0 && !blocked) STRUCK.putIfAbsent(p.getUUID(), new Struck(attacker, blow));
                 return;
             }
-            if (!blow) return;
+            if (!blow || Pve.apart(p, attacker)) return;
             attacker.damageCooldownTime = 0;
             attacker.hurtServer(p.level(), p.level().damageSources().indirectMagic(p, p), w.amount());
             // the glaive's Punch knocks the one the thorns struck back too

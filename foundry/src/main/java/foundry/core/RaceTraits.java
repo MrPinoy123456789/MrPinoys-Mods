@@ -117,10 +117,17 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * the forward push of a double jump (blocks per tick along the way the player faces), for a race that has one.
      * {@code tradeDiscount} is the share taken off villager and wandering trader prices (see {@link #discount}).
      * {@code furnaceExp} is the extra share of experience for taking smelted items from a furnace (0.5 is 50% more).
+     * {@code pve} makes a PvE race: no damage to or from other players ({@code foundry.mc.Pve}).
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                         Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
-                        double furnaceExp, Farming farming) {
+                        double furnaceExp, Farming farming, boolean pve) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
+                     double furnaceExp, Farming farming) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, furnaceExp, farming, false);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                      Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale, double furnaceExp) {
             this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, furnaceExp, null);
@@ -289,7 +296,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         // the Shel'dorian (no kingdom, 2026-11-10): the Fae's wing dash, a little small, and farming
         // no fall damage at all (owner, 2026-11-12): a fall_damage share of 1 cuts the whole of it
         r.put("race:shel_dorian", new Trait(null, null, 1.0, 0.15, new Sense("Harvest sense", HARVEST, 12, 40, 0xD8B23A), 0,
-                null, Dash.DEFAULT, null, null, false, 0.85, 0, SHELDORIAN_FARMING));
+                null, Dash.DEFAULT, null, null, false, 0.85, 0, SHELDORIAN_FARMING, false));
         return new RaceTraits(Map.copyOf(r));
     }
 
@@ -529,8 +536,10 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                     share(fa, "breed_share", where + " farming", problems), share(fa, "baby_share", where + " farming", problems),
                     Math.max(0, Math.min(1, hearty)));
         }
+        // a PvE race (owner, 2026-11-14 and 2026-11-17): no damage to or from other players (foundry.mc.Pve); off unless set
+        boolean pve = o.has("pve") && o.get("pve").getAsBoolean();
         return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut,
-                Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)), farming);
+                Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)), farming, pve);
     }
 
     /**
