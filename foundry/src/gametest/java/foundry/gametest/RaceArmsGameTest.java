@@ -268,8 +268,8 @@ public final class RaceArmsGameTest {
 
     /**
      * Fairy Fire: the target burns and its armour is halved for the time, with fire resistance only the burn stops, and
-     * the armour comes back exactly when it ends. The wand's sparkle bolt slows instead since 2026-11-14 (owner: "remove the
-     * fire from sparklebolt but add slowness I"); the fairy_fire action stays for other content.
+     * the armour comes back exactly when it ends. The wand's sparkle bolt sets it again since 2026-11-17 (owner: "Everdelle
+     * needs to keep it's faerie fire"), 3s at half armour, and keeps its 3s of Slowness I (2026-11-14) beside it.
      */
     @GameTest(maxTicks = 80)
     public void fairyFireBurnsAndHalvesArmour(GameTestHelper helper) {
@@ -299,8 +299,12 @@ public final class RaceArmsGameTest {
             helper.assertTrue(zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).getModifier(foundry.mc.FairyFire.MODIFIER) == null,
                     "the armour cut outlasted Fairy Fire");
             var wand = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:everdelle_wand_1"));
-            helper.assertFalse(wand.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("fairy_fire")),
-                    "the sparkle bolt still sets Fairy Fire");
+            for (String rank : java.util.List.of("1", "2", "3")) {
+                var w = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:everdelle_wand_" + rank));
+                helper.assertTrue(w.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("fairy_fire")
+                        && a.param("ticks", "").equals("60") && a.param("armour", "").equals("0.5")),
+                        "the sparkle bolt of rank " + rank + " sets no 3s of Fairy Fire at half armour");
+            }
             helper.assertTrue(wand.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("apply_effect")
                     && a.param("effect", "").equals("minecraft:slowness") && a.param("duration", "").equals("60")
                     && a.param("amplifier", "0").equals("0")), "the sparkle bolt has no 3s of Slowness I");
@@ -1157,6 +1161,42 @@ public final class RaceArmsGameTest {
             helper.assertTrue(brute.getHealth() == mid, "a magic sparkle raised no ward");
             helper.succeed();
         });
+    }
+
+    /**
+     * The Tide Trident's hit in water or rain (owner, 2026-11-17: "tide trident needs to deal more extra damage and that
+     * should be piercing"): 2, 2.5 and 3 extra by rank, magic damage that armour does not soften; nothing extra when dry.
+     */
+    @GameTest(maxTicks = 20)
+    public void theTideTridentsWetHitIgnoresArmour(GameTestHelper helper) {
+        float[] extra = {2f, 2.5f, 3f};
+        for (int t = 0; t < 3; t++) {
+            String id = "kingdoms:azurius_trident_" + (t + 1);
+            var wet = player(helper, 1.5 + t * 2, 2, 1.5, id);
+            var dry = player(helper, 1.5 + t * 2, 2, 5.5, id);
+            TestPerms.grant(wet, "race:azurius");
+            TestPerms.grant(dry, "race:azurius");
+            try {
+                var f = net.minecraft.world.entity.Entity.class.getDeclaredField("wasTouchingWater");
+                f.setAccessible(true);
+                f.setBoolean(wet, true);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+            Mob armoured = still(helper, EntityTypes.ZOMBIE, 1.5 + t * 2, 2, 3.5);
+            armoured.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            armoured.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            Mob other = still(helper, EntityTypes.ZOMBIE, 1.5 + t * 2, 2, 7.5);
+            float before = armoured.getHealth(), otherBefore = other.getHealth();
+            var stack = wet.getMainHandItem();
+            stack.getItem().hurtEnemy(stack, armoured, wet);
+            float lost = before - armoured.getHealth();
+            helper.assertTrue(Math.abs(lost - extra[t]) < 0.01f, id + " wet: " + extra[t] + " through diamond armour, lost " + lost);
+            var dryStack = dry.getMainHandItem();
+            dryStack.getItem().hurtEnemy(dryStack, other, dry);
+            helper.assertTrue(other.getHealth() == otherBefore, id + " dry adds nothing, lost " + (otherBefore - other.getHealth()));
+        }
+        helper.succeed();
     }
 
     // ---- Sticky Shiv ----

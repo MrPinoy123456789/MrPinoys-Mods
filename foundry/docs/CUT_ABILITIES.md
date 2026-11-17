@@ -856,7 +856,10 @@ Right click: Mischief, a bolt that bursts where it lands. 10s recharge.
 ]
 ```
 
-## Fairy Fire on the sparkle bolt
+## Fairy Fire on the sparkle bolt (restored 2026-11-17)
+
+**Restored:** owner, 2026-11-17: "Everdelle needs to keep it's faerie fire". The sparkle bolt sets it again at all
+three ranks, exactly as below, and keeps the 3s of Slowness I beside it. The entry stays as the record.
 
 **From:** Everdelle Wand (Fairies). **Did:** A sparkle bolt hit set the target burning with its armour halved for 3s. Replaced by Slowness I 3s.
 
@@ -903,7 +906,7 @@ Left click: a sparkle bolt, 5 damage and Fairy Fire for 3s:
 ]
 ```
 
-The fairy_fire action and foundry.mc.FairyFire stay in the engine; nothing else uses them now.
+The fairy_fire action and foundry.mc.FairyFire stay in the engine; the sparkle bolt uses them again since 2026-11-17.
 
 ## Thorn Bolt
 
@@ -2754,7 +2757,7 @@ After Ram and Pocket Sand went (2026-11-17), also unused: `minecraft:entity.rava
 ## Engine code only the cut abilities used (left in place)
 
 - `bleed` action, `foundry.mc.Bleed`: the Oathblade's bleed.
-- `fairy_fire` action, `foundry.mc.FairyFire`: the sparkle bolt's Fairy Fire.
+- `fairy_fire` action, `foundry.mc.FairyFire`: the sparkle bolt's Fairy Fire (back on the bolt since 2026-11-17).
 - `kin_nearby` condition (MechanicHost.kinNearby): Crown's Call.
 - `damage` params `far_from` and `far_amount`, `GunEnchants.POWER_REACH_PER_LEVEL`: the shot's falloff.
 - The `aimed` flag (content only, via `set_flag` and `flag`): Steady Aim.

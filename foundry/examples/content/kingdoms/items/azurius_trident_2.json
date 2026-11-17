@@ -3,7 +3,7 @@
   "id": "kingdoms:azurius_trident_2",
   "display_name": "Tide Trident II",
   "lore": [
-    "Hit: 1 extra damage in water or rain.",
+    "Hit: 2.5 extra damage in water or rain. It ignores armour.",
     "Right click: throw the trident, 6 damage. It flies out, hits, and returns, soaking what it strikes. 14s recharge.",
     "  Right click again within 3s of a hit: you are pulled to who it hit, up to 20 blocks.",
     "Upgrade: a heart of the sea and 2 nautilus shells, crafted with this."
@@ -86,7 +86,7 @@
       "actions": [
         {
           "type": "damage",
-          "amount": 1,
+          "amount": 2.5,
           "target": "hit",
           "ignore_hit_delay": true
         },

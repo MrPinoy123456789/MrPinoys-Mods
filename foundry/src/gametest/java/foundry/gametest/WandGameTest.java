@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The Fairies' Everdelle Wand (two ability plan, owner 2026-11-14): a sparkle bolt on the left click that lands on a later
- * tick and slows, Healing Light on any right click, the swing detection, and the old demo:fairy_wand turning into it in a
+ * tick, sets Fairy Fire and slows, Healing Light on any right click, the swing detection, and the old demo:fairy_wand turning into it in a
  * player's inventory.
  */
 public final class WandGameTest {
@@ -136,7 +136,7 @@ public final class WandGameTest {
     }
 
     @GameTest
-    public void aSparkleBoltSlowsWhatItHitsAndSetsNoFire(GameTestHelper helper) {
+    public void aSparkleBoltSlowsWhatItHitsAndSetsFairyFire(GameTestHelper helper) {
         var player = holder(helper, 1.5, 1.5);
         LivingEntity zombie = helper.spawn(EntityTypes.HUSK, 1, 2, 4);
         ((net.minecraft.world.entity.Mob) zombie).setNoAi(true);
@@ -144,7 +144,7 @@ public final class WandGameTest {
         helper.runAfterDelay(12, () -> {
             var slow = zombie.getEffect(MobEffects.SLOWNESS);
             helper.assertTrue(slow != null && slow.getAmplifier() == 0, "Slowness I on what the bolt hit (owner, 2026-11-14)");
-            helper.assertTrue(!zombie.isOnFire() && !foundry.mc.FairyFire.on(zombie), "and no Fairy Fire");
+            helper.assertTrue(foundry.mc.FairyFire.on(zombie), "and Fairy Fire (owner, 2026-11-17: \"Everdelle needs to keep it's faerie fire\")");
             helper.assertTrue(!player.hasEffect(MobEffects.SLOWNESS), "the caster is untouched");
             helper.succeed();
         });

@@ -69,14 +69,28 @@ public final class PveGameTest {
     }
 
     private static boolean harmed(LivingEntity e) {
+        // Fairy Fire is a burn and an armour cut, not an effect
+        if (e.isOnFire() || foundry.mc.FairyFire.on(e)) return true;
         return e.getActiveEffects().stream().anyMatch(i -> i.getEffect().value().getCategory() == MobEffectCategory.HARMFUL);
     }
 
     private static void reset(LivingEntity e) {
         e.removeAllEffects();
+        e.clearFire();
         e.setHealth(e.getMaxHealth());
         e.damageCooldownTime = 0;
         e.setDeltaMovement(Vec3.ZERO);
+    }
+
+    /** Whether the game counts this player as standing in water (the trident's wet hit). */
+    private static void wet(ServerPlayer p, boolean wet) {
+        try {
+            var f = net.minecraft.world.entity.Entity.class.getDeclaredField("wasTouchingWater");
+            f.setAccessible(true);
+            f.setBoolean(p, wet);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** One hit of the held weapon on {@code target}, as a landed melee blow (its on_hit powers run). */
@@ -172,6 +186,12 @@ public final class PveGameTest {
         check.accept("the Sparkle Bolt", true, () -> {
             hold.accept("kingdoms:everdelle_wand_1");
             MechanicHost.strike("sparkle", a, b);
+        });
+        check.accept("the Tide Trident's wet hit", true, () -> {
+            hold.accept("kingdoms:azurius_trident_3");
+            wet(a, true);
+            blow(a, b);
+            wet(a, false);
         });
         check.accept("Bramble Burst", true, () -> {
             hold.accept("kingdoms:faeloria_staff_1");

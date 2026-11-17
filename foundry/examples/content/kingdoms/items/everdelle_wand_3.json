@@ -3,7 +3,7 @@
   "id": "kingdoms:everdelle_wand_3",
   "display_name": "Everdelle Wand III",
   "lore": [
-    "Left click: a sparkle bolt, 7 damage and Slowness for 3s.",
+    "Left click: a sparkle bolt, 7 damage. For 3s they burn, lose half their armour and slow.",
     "Right click: Healing Light, regeneration for players within 5 blocks for 12s. 65s recharge.",
     "Fully upgraded."
   ],
@@ -63,6 +63,12 @@
           "type": "damage",
           "amount": 7,
           "target": "hit"
+        },
+        {
+          "type": "fairy_fire",
+          "ticks": 60,
+          "armour": 0.5,
+          "colour": "#F59AC4"
         },
         {
           "type": "apply_effect",

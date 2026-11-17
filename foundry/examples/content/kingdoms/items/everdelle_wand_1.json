@@ -3,7 +3,7 @@
   "id": "kingdoms:everdelle_wand_1",
   "display_name": "Everdelle Wand",
   "lore": [
-    "Left click: a sparkle bolt, 5 damage and Slowness for 3s.",
+    "Left click: a sparkle bolt, 5 damage. For 3s they burn, lose half their armour and slow.",
     "Right click: Healing Light, regeneration for players within 5 blocks for 8s. 75s recharge.",
     "Craft: a stick, an iron ingot, a feather and any small flower. Fits the 2 by 2 grid.",
     "Upgrade: 3 amethyst shards and a glow ink sac, crafted with this at a crafting table."
@@ -64,6 +64,12 @@
           "type": "damage",
           "amount": 5,
           "target": "hit"
+        },
+        {
+          "type": "fairy_fire",
+          "ticks": 60,
+          "armour": 0.5,
+          "colour": "#F59AC4"
         },
         {
           "type": "apply_effect",

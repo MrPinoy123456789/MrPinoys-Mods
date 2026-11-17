@@ -223,14 +223,16 @@ def aurelia(t):
 
 
 def azurius(t):
-    wet = [1, 1, 2][t]
+    # more in water or rain (owner, 2026-11-17: "tide trident needs to deal more extra damage and that should be
+    # piercing"); a plain damage action is magic, which ignores armour, as the Guardbreaker's 1.5 does
+    wet = [2, 2.5, 3][t]
     throw = [5, 6, 7][t]
     throw_cd = [300, 280, 260][t]
     soak = [80, 100, 120][t]
     sea = "#3FC2CF"
     return dict(
         key="azurius_trident", name="Tide Trident", base="minecraft:bone", damage=[7, 8, 9][t], speed=1.1,
-        lore=[f"Hit: {wet} extra damage in water or rain.",
+        lore=[f"Hit: {wet} extra damage in water or rain. It ignores armour.",
               f"Right click: throw the trident, {throw} damage. It flies out, hits, and returns, soaking what it strikes. {secs(throw_cd)}s recharge.",
               "  Right click again within 3s of a hit: you are pulled to who it hit, up to 20 blocks."],
         mechanics=[
@@ -335,7 +337,7 @@ def everdelle(t):
 
     return dict(
         key="everdelle_wand", name="Everdelle Wand", base="minecraft:breeze_rod", damage=0, speed=0,
-        lore=[f"Left click: a sparkle bolt, {spark} damage and Slowness for 3s.",
+        lore=[f"Left click: a sparkle bolt, {spark} damage. For 3s they burn, lose half their armour and slow.",
               f"Right click: Healing Light, regeneration for players within 5 blocks for {secs(heal)}s. {secs(heal_cd)}s recharge."],
         mechanics=[
             {"name": "Sparkle Bolt", "trigger": "on_swing", "cooldown_ticks": 16, "actions": [sound("minecraft:entity.allay.item_thrown", 1.0, 1.9),
@@ -343,9 +345,10 @@ def everdelle(t):
                                                                        spare(bolt("sparkle", ARROW_RANGE, 1.4, "minecraft:end_rod",
                                                                                   model="minecraft:nether_star", model_scale=0.35,
                                                                                   spin=True, colour=pink))]},
-            # Slowness I for 3s in place of Fairy Fire (owner, 2026-11-14: "remove the fire from sparklebolt but add
-            # slowness I"); only on what the bolt hurt, as Fairy Fire was
-            hit("sparkle", [damage(spark), dict(effect("minecraft:slowness", 60, 0, "hit"), only_hurt=True),
+            # Fairy Fire back (owner, 2026-11-17: "Everdelle needs to keep it's faerie fire"): 3s of burning and half armour,
+            # as at 4bc4ab33. Slowness I for 3s stays (owner, 2026-11-14), only on what the bolt hurt; drop its line for fire only
+            hit("sparkle", [damage(spark), {"type": "fairy_fire", "ticks": 60, "armour": 0.5, "colour": pink},
+                            dict(effect("minecraft:slowness", 60, 0, "hit"), only_hurt=True),
                             shape("burst", 12, 0.5, "hit", colour=pink)]),
             use("Healing Light", heal_cd, [sound("minecraft:entity.player.levelup", 0.7, 1.6),
                                            effect("minecraft:regeneration", heal, [0, 1, 1][t], "area", 5),

@@ -3,7 +3,7 @@
   "id": "kingdoms:azurius_trident_3",
   "display_name": "Tide Trident III",
   "lore": [
-    "Hit: 2 extra damage in water or rain.",
+    "Hit: 3 extra damage in water or rain. It ignores armour.",
     "Right click: throw the trident, 7 damage. It flies out, hits, and returns, soaking what it strikes. 13s recharge.",
     "  Right click again within 3s of a hit: you are pulled to who it hit, up to 20 blocks.",
     "Fully upgraded."
@@ -86,7 +86,7 @@
       "actions": [
         {
           "type": "damage",
-          "amount": 2,
+          "amount": 3,
           "target": "hit",
           "ignore_hit_delay": true
         },

@@ -3,7 +3,7 @@
   "id": "kingdoms:azurius_trident_1",
   "display_name": "Tide Trident",
   "lore": [
-    "Hit: 1 extra damage in water or rain.",
+    "Hit: 2 extra damage in water or rain. It ignores armour.",
     "Right click: throw the trident, 5 damage. It flies out, hits, and returns, soaking what it strikes. 15s recharge.",
     "  Right click again within 3s of a hit: you are pulled to who it hit, up to 20 blocks.",
     "Craft: 2 iron ingots, kelp and an ink sac. Fits the 2 by 2 grid.",
@@ -87,7 +87,7 @@
       "actions": [
         {
           "type": "damage",
-          "amount": 1,
+          "amount": 2,
           "target": "hit",
           "ignore_hit_delay": true
         },

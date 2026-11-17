@@ -1356,6 +1356,9 @@ public final class CoreSuite {
         // the Oathblade's three hit combo is knowingly over (owner, 2026-11-14, third hit "15"; ranks I and II matched):
         // 11.2, 12.8 and 14.4 a second, about what the blade did with its bleed
         if (name.startsWith("aurelia_oathblade")) yard = new double[] {11.2, 12.8, 14.4}[tier - 1];
+        // the Tide Trident's hit in water or rain is knowingly over (owner, 2026-11-17: "tide trident needs to deal more
+        // extra damage and that should be piercing", 2, 2.5 and 3): 9.9, 11.55 and 13.2 a second, wet only; dry it is 7.7 to 9.9
+        if (name.startsWith("azurius_trident")) yard = new double[] {9.9, 11.55, 13.2}[tier - 1];
         check(meleeDps <= yard + 0.01, name + " melee " + meleeDps + " a second is at most a tier " + tier + " sword's " + yard);
         // Bramble Burst on every left click with no recharge (owner, 2026-11-14, ruled C, warned it roots a group for
         // good at click speed): the bolt's rate is the player's clicking, so the staff has no bolt yardstick
