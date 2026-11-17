@@ -128,7 +128,9 @@ final class ServerRounds {
             List<Rounds.Kind> kinds = new ArrayList<>();
             // A round the file leaves out keeps its default.
             for (String key : Rounds.KEYS) kinds.add(byKey.getOrDefault(key, d.kind(key)));
-            return new Rounds.Settings(kinds, dims);
+            int looting = root.has("lootingBonus") ? root.get("lootingBonus").getAsInt() : d.lootingBonus();
+            int fortune = root.has("fortuneLevel") ? root.get("fortuneLevel").getAsInt() : d.fortuneLevel();
+            return new Rounds.Settings(kinds, dims, looting, fortune);
         } catch (Exception e) {
             if (strict) throw new IllegalStateException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
             CharterCurrencyMod.LOG.error("rounds.json is broken, so every round is closed until it is fixed and "
@@ -146,6 +148,8 @@ final class ServerRounds {
         JsonArray dims = new JsonArray();
         d.dungeonDimensions().forEach(dims::add);
         root.add("dungeonDimensions", dims);
+        root.addProperty("lootingBonus", d.lootingBonus());
+        root.addProperty("fortuneLevel", d.fortuneLevel());
         JsonArray list = new JsonArray();
         for (Rounds.Kind k : d.kinds()) {
             JsonObject o = new JsonObject();
@@ -201,6 +205,51 @@ final class ServerRounds {
         if (c == null || c.rounds == null || level == null || level.isClientSide()) return 1;
         ServerRounds r = c.rounds;
         return r.rounds.running("scholar") && !r.rounds.dungeon(dimension(level)) ? 2 : 1;
+    }
+
+    /**
+     * The Looting a mob's loot table reads for {@code killer} (looter round, 2026-11-17). While the round runs, a
+     * player's kill of a mob outside a dungeon loots at the weapon's own level plus {@code lootingBonus}, over the
+     * vanilla cap too (owner: Looting III becomes IV). Only entity death loot counts (the context has a damage source): chests, fishing, blocks and a player's
+     * own drops never change. Any other enchantment, or no round, is the vanilla level.
+     */
+    static int looting(Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment,
+                       net.minecraft.world.entity.LivingEntity killer, net.minecraft.world.level.storage.loot.LootContext ctx,
+                       int vanilla) {
+        Services c = Services.current;
+        if (c == null || c.rounds == null || ctx == null || !(killer instanceof ServerPlayer)) return vanilla;
+        if (!enchantment.is(net.minecraft.world.item.enchantment.Enchantments.LOOTING)) return vanilla;
+        ServerRounds r = c.rounds;
+        if (!r.rounds.running("looter")) return vanilla;
+        if (ctx.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE) == null) {
+            return vanilla;
+        }
+        var victim = ctx.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY);
+        if (victim == null || victim instanceof net.minecraft.world.entity.player.Player) return vanilla;
+        if (r.rounds.dungeon(dimension(ctx.getLevel()))) return vanilla;
+        return vanilla + r.rounds.settings().lootingBonus();
+    }
+
+    /**
+     * The Fortune a block's loot table reads (prospector round, 2026-11-17). While the round runs, a block a player
+     * breaks outside a dungeon drops at {@code fortuneLevel}, or at the tool's own level when that is higher. Only a
+     * player's block break counts (the context has a block and the breaker is a player): explosions, mob drops,
+     * chests and fishing never change. A Silk Touch tool still takes the Silk Touch drop, as in vanilla.
+     */
+    static int fortune(Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment,
+                       net.minecraft.world.level.storage.loot.LootContext ctx, int vanilla) {
+        Services c = Services.current;
+        if (c == null || c.rounds == null || ctx == null) return vanilla;
+        if (!enchantment.is(net.minecraft.world.item.enchantment.Enchantments.FORTUNE)) return vanilla;
+        ServerRounds r = c.rounds;
+        if (!r.rounds.running("prospector")) return vanilla;
+        if (ctx.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE) == null) {
+            return vanilla;
+        }
+        var breaker = ctx.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY);
+        if (!(breaker instanceof ServerPlayer)) return vanilla;
+        if (r.rounds.dungeon(dimension(ctx.getLevel()))) return vanilla;
+        return Math.max(vanilla, r.rounds.settings().fortuneLevel());
     }
 
     void register() {

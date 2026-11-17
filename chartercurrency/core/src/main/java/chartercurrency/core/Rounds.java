@@ -14,8 +14,18 @@ import java.util.function.Function;
  */
 public final class Rounds {
 
-    /** The seven rounds the owner chose. The key is what a shop listing names. */
-    public static final List<String> KEYS = List.of("miner", "scholar", "harvest", "angler", "feast", "lantern", "skies");
+    /** The rounds the owner chose (looter and prospector added 2026-11-17). The key is what a shop listing names. */
+    public static final List<String> KEYS = List.of("miner", "scholar", "harvest", "angler", "feast", "lantern", "skies",
+            "looter", "prospector");
+
+    /**
+     * The Looting levels added to every player's mob kill while the looter round runs (owner, 2026-11-17: "looting I
+     * and have it stack onto whatever each player has", over the cap too). Looting III becomes IV.
+     */
+    public static final int DEFAULT_LOOTING = 1;
+
+    /** The Fortune level everyone mines with while the prospector round runs (owner, 2026-11-17: Fortune I). */
+    public static final int DEFAULT_FORTUNE = 1;
 
     /**
      * One round's settings. {@code name} is the fun name players see, {@code effect} the plain meaning always shown
@@ -30,11 +40,21 @@ public final class Rounds {
         }
     }
 
-    /** {@code dungeonDimensions}: dimension ids rounds never reach. */
-    public record Settings(List<Kind> kinds, List<String> dungeonDimensions) {
+    /**
+     * {@code dungeonDimensions}: dimension ids rounds never reach. {@code lootingBonus}: Looting levels added on top of
+     * the killing blow's own while the looter round runs. {@code fortuneLevel}: the Fortune every player mines with
+     * while the prospector round runs; a tool with more keeps its own.
+     */
+    public record Settings(List<Kind> kinds, List<String> dungeonDimensions, int lootingBonus, int fortuneLevel) {
         public Settings {
             kinds = kinds == null ? List.of() : List.copyOf(kinds);
             dungeonDimensions = dungeonDimensions == null ? List.of() : List.copyOf(dungeonDimensions);
+            lootingBonus = Math.max(0, Math.min(10, lootingBonus));
+            fortuneLevel = Math.max(0, Math.min(10, fortuneLevel));
+        }
+
+        public Settings(List<Kind> kinds, List<String> dungeonDimensions) {
+            this(kinds, dungeonDimensions, DEFAULT_LOOTING, DEFAULT_FORTUNE);
         }
 
         public static Settings defaults() {
@@ -45,7 +65,9 @@ public final class Rounds {
                     new Kind("angler", "Bigger Boat", "Better fishing", 30, true),
                     new Kind("feast", "Second Breakfast", "Everyone fed", 10, true),
                     new Kind("lantern", "Lumos", "Night Vision", 30, true),
-                    new Kind("skies", "Rise and Shine", "Clear skies, morning", 30, true)),
+                    new Kind("skies", "Rise and Shine", "Clear skies, morning", 30, true),
+                    new Kind("looter", "Finders Keepers", "+1 Looting", 30, true),
+                    new Kind("prospector", "Strike It Rich", "Fortune I", 30, true)),
                     List.of("pocketdungeons:void"));
         }
 

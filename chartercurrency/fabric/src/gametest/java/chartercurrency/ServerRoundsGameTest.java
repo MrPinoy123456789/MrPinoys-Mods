@@ -24,6 +24,22 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.LevelBasedValue;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.predicates.BonusLevelTableCondition;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
+import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceWithEnchantedBonusCondition;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Server rounds (owner, 2026-11-14): side by side, a running round refused (so the shop refunds), never inside a
@@ -52,6 +68,32 @@ public final class ServerRoundsGameTest {
             o.discard();
         }
         return n;
+    }
+
+    private static LootContext kill(ServerLevel level, net.minecraft.world.entity.Entity victim, ServerPlayer killer) {
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.THIS_ENTITY, victim)
+                .withParameter(LootContextParams.ORIGIN, victim.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().playerAttack(killer))
+                .withParameter(LootContextParams.ATTACKING_ENTITY, killer)
+                .create(LootContextParamSets.ENTITY);
+        return new LootContext.Builder(params).create(Optional.empty());
+    }
+
+    private static LootContext dig(ServerLevel level, BlockPos pos, net.minecraft.world.entity.Entity breaker,
+                                   ItemStack tool) {
+        LootParams.Builder b = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
+                .withParameter(LootContextParams.BLOCK_STATE, Blocks.DIAMOND_ORE.defaultBlockState())
+                .withParameter(LootContextParams.TOOL, tool);
+        if (breaker != null) b.withOptionalParameter(LootContextParams.THIS_ENTITY, breaker);
+        return new LootContext.Builder(b.create(LootContextParamSets.BLOCK)).create(Optional.empty());
+    }
+
+    /** Whether a +1 uniform Fortune bonus ever adds to a one-item stack in 64 tries (it never does at Fortune 0). */
+    private static boolean fortuneAdds(LootItemFunction bonus, LootContext ctx) {
+        for (int i = 0; i < 64; i++) if (bonus.apply(new ItemStack(Items.DIAMOND), ctx).getCount() > 1) return true;
+        return false;
     }
 
     @GameTest(maxTicks = 200)
@@ -151,6 +193,79 @@ public final class ServerRoundsGameTest {
             r.rounds.configure(new Rounds.Settings(before.kinds(), List.of(ServerRounds.dimension(level))));
             helper.assertTrue(ServerRounds.xpScale(level) == 1, "Scholar's doubled XP inside a dungeon");
             r.rounds.configure(before);
+
+            // Looter (owner, 2026-11-17): +1 Looting on a player's mob kill, on top of the sword, past III; nothing else.
+            var enchants = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+            Holder<Enchantment> looting = enchants.getOrThrow(Enchantments.LOOTING);
+            Holder<Enchantment> fortune = enchants.getOrThrow(Enchantments.FORTUNE);
+            r.rounds.stop("looter");
+            Zombie victim = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+            victim.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))));
+            LootContext killed = kill(level, victim, farmer);
+            // The real rare-drop condition: chance 0 with no Looting, certain with any.
+            LootItemCondition rare = new LootItemRandomChanceWithEnchantedBonusCondition(0f, LevelBasedValue.constant(1f),
+                    looting);
+            helper.assertTrue(RoundsHooks.looting(looting, farmer, killed, 0) == 0 && !rare.test(killed),
+                    "A kill looted before the round");
+            helper.assertTrue(r.buy(server, "looter", name) == 1, "The looter round did not start");
+            helper.assertTrue(RoundsHooks.looting(looting, farmer, killed, 0) == 1 && rare.test(killed),
+                    "A player's kill with no Looting did not loot at Looting I");
+            ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            sword.enchant(looting, 3);
+            farmer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+            helper.assertTrue(RoundsHooks.looting(looting, farmer, killed,
+                            EnchantmentHelper.getEnchantmentLevel(looting, farmer)) == 4,
+                    "A Looting III sword did not loot at IV");
+            // Level IV really works in the loot functions: the rare-drop chance keeps scaling past III.
+            LootItemCondition overCap = new LootItemRandomChanceWithEnchantedBonusCondition(0f,
+                    LevelBasedValue.lookup(List.of(0f, 0f, 0f), LevelBasedValue.constant(1f)), looting);
+            helper.assertTrue(overCap.test(killed), "Looting IV did not reach the loot condition");
+            farmer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            LootContext chest = new LootContext.Builder(new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, victim.position())
+                    .withOptionalParameter(LootContextParams.THIS_ENTITY, farmer)
+                    .create(LootContextParamSets.CHEST)).create(Optional.empty());
+            helper.assertTrue(RoundsHooks.looting(looting, farmer, kill(level, p, farmer), 0) == 0,
+                    "A player's own drops were looted");
+            helper.assertTrue(RoundsHooks.looting(looting, farmer, chest, 0) == 0, "A chest was looted");
+            helper.assertTrue(RoundsHooks.looting(fortune, farmer, killed, 0) == 0, "Another enchantment was raised");
+            helper.assertTrue(RoundsHooks.looting(looting, victim, killed, 0) == 0, "A mob's kill was looted");
+            r.rounds.configure(new Rounds.Settings(before.kinds(), List.of(ServerRounds.dimension(level))));
+            helper.assertTrue(RoundsHooks.looting(looting, farmer, killed, 0) == 0 && !rare.test(killed),
+                    "The looter round reached a dungeon");
+            r.rounds.configure(before);
+            helper.assertTrue(r.rounds.left("looter") == 1800 && r.rounds.tick(1800).contains("looter")
+                            && RoundsHooks.looting(looting, farmer, killed, 0) == 0 && !rare.test(killed),
+                    "The looter round did not end on time");
+
+            // Prospector (owner, 2026-11-17): a player's block break mines at Fortune I; more on the tool is kept.
+            BlockPos diamond = helper.absolutePos(new BlockPos(2, 2, 3));
+            ItemStack pick = new ItemStack(Items.IRON_PICKAXE);
+            LootContext mined = dig(level, diamond, farmer, pick);
+            LootItemCondition sapling = BonusLevelTableCondition.bonusLevelFlatChance(fortune, 0f, 1f).build();
+            LootItemFunction bonus = ApplyBonusCount.addUniformBonusCount(fortune, 1).build();
+            helper.assertTrue(RoundsHooks.fortune(fortune, mined, 0) == 0 && !sapling.test(mined)
+                    && !fortuneAdds(bonus, mined), "A break had Fortune before the round");
+            helper.assertTrue(r.buy(server, "prospector", name) == 1, "The prospector round did not start");
+            helper.assertTrue(RoundsHooks.fortune(fortune, mined, 0) == 1 && sapling.test(mined)
+                    && fortuneAdds(bonus, mined), "A player's break did not mine at Fortune I");
+            ItemStack rich = new ItemStack(Items.DIAMOND_PICKAXE);
+            rich.enchant(fortune, 3);
+            helper.assertTrue(RoundsHooks.fortune(fortune, dig(level, diamond, farmer, rich),
+                    EnchantmentHelper.getItemEnchantmentLevel(fortune, rich)) == 3, "A Fortune III pick was lowered");
+            helper.assertTrue(RoundsHooks.fortune(fortune, dig(level, diamond, null, pick), 0) == 0,
+                    "A break with no player (an explosion) had Fortune");
+            helper.assertTrue(RoundsHooks.fortune(fortune, dig(level, diamond, victim, pick), 0) == 0,
+                    "A mob's break had Fortune");
+            helper.assertTrue(RoundsHooks.fortune(fortune, killed, 0) == 0 && RoundsHooks.fortune(looting, mined, 0) == 0,
+                    "A mob kill had Fortune, or another enchantment was raised");
+            r.rounds.configure(new Rounds.Settings(before.kinds(), List.of(ServerRounds.dimension(level))));
+            helper.assertTrue(RoundsHooks.fortune(fortune, mined, 0) == 0 && !sapling.test(mined),
+                    "The prospector round reached a dungeon");
+            r.rounds.configure(before);
+            helper.assertTrue(r.rounds.tick(1800).contains("prospector") && RoundsHooks.fortune(fortune, mined, 0) == 0,
+                    "The prospector round did not end on time");
+            victim.discard();
 
             // Through the real shop: the name expands, a second buy is refused and refunded in full.
             stopAll(r);

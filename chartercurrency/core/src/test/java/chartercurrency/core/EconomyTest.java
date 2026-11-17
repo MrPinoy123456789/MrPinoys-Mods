@@ -2050,8 +2050,13 @@ public final class EconomyTest {
     private static void serverRounds() {
         int[] dirty = {0};
         Rounds r = new Rounds(null, Rounds.Settings.defaults(), () -> dirty[0]++);
-        check("rounds: the seven owner rounds are in the defaults", Rounds.KEYS.size() == 7
+        check("rounds: the nine owner rounds are in the defaults", Rounds.KEYS.size() == 9
                 && Rounds.KEYS.stream().allMatch(k -> r.settings().kind(k) != null));
+        check("rounds: +1 Looting and Fortune I by default, one value each",
+                r.settings().lootingBonus() == 1 && r.settings().fortuneLevel() == 1
+                        && "+1 Looting".equals(r.settings().kind("looter").effect())
+                        && "Fortune I".equals(r.settings().kind("prospector").effect())
+                        && r.settings().kind("looter").minutes() == 30 && r.settings().kind("prospector").minutes() == 30);
         check("rounds: the fun names are on at launch", "Rock and Stone!".equals(r.settings().kind("miner").name())
                 && "Haste".equals(r.settings().kind("miner").effect()));
         check("rounds: the Feast runs 10 minutes, the others 30", r.settings().kind("feast").minutes() == 10

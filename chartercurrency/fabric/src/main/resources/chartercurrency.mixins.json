@@ -10,7 +10,11 @@
     "OrdersPlaceMixin",
     "TextDisplayAccessor",
     "RoundsMobXpMixin",
-    "RoundsBlockXpMixin"
+    "RoundsBlockXpMixin",
+    "RoundsLootCountMixin",
+    "RoundsLootChanceMixin",
+    "RoundsFortuneCountMixin",
+    "RoundsFortuneTableMixin"
   ],
   "injectors": {
     "defaultRequire": 1
