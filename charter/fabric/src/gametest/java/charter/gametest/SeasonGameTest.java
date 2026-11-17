@@ -85,6 +85,8 @@ public final class SeasonGameTest {
                 rt.engine.recordSystem(Seasons.start(rt.state, rt.knobs, rt.clock.now(), new Random(1), false));
                 helper.assertTrue(book.running && book.standing.size() == 1, "The season did not start with one outpost");
                 SeasonBook.Standing s = book.standing.getFirst();
+                helper.assertTrue(rt.claims.at(spot.chunk) != null && rt.claims.at(spot.chunk.offset(1, 1)) != null,
+                        "The claim index does not know the new outpost's plot");
                 helper.assertTrue(holders.equals(Seasons.sideOf(rt.state, id(merc))), "The contracted mercenary is not on the holders' side");
 
                 // The platform: a war banner on a stone pad at the middle of the flag chunk.
@@ -181,6 +183,9 @@ public final class SeasonGameTest {
                 helper.assertTrue(!kit.level.getBlockState(flag).is(BlockTags.BANNERS), "The banner is still standing");
                 helper.assertTrue(kit.level.getBlockState(ground.below()).equals(groundWas), "The ground under the pad was not put back");
                 helper.assertTrue(rt.state.claimAt(spot.chunk).isEmpty(), "The plot is still claimed");
+                // Live 16 Nov: the season ended but the index kept the plot, so it still read as an outpost.
+                helper.assertTrue(rt.claims.at(spot.chunk) == null && rt.claims.at(spot.chunk.offset(1, 1)) == null,
+                        "The claim index still holds the ended outpost's plot");
             } finally {
                 if (book.running) {
                     rt.engine.recordSystem(Seasons.end(rt.state, rt.knobs, rt.clock.now()));

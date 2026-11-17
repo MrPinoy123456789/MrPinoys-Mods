@@ -10,6 +10,7 @@ import charter.land.Claim;
 import charter.land.ClaimKind;
 import charter.land.LandEvents;
 import charter.mc.store.StoreEvents;
+import charter.season.SeasonEvents;
 import charter.siege.SiegeEvents;
 import charter.state.CharterState;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -37,9 +38,15 @@ public final class ClaimIndex {
         }
     }
 
-    /** Siege events that add, remove or reassign claims. */
+    /**
+     * Other events that add, remove or reassign claims. The season plants and clears its outposts without land events
+     * (they would say where a hidden outpost stands), so its start, reshuffle and end rebuild the index here.
+     */
     private static final Set<Class<?>> REBUILD_ON = Set.of(
-            StoreEvents.Repaired.class);
+            StoreEvents.Repaired.class,
+            SeasonEvents.SeasonStarted.class,
+            SeasonEvents.Reshuffled.class,
+            SeasonEvents.SeasonEnded.class);
 
     private final CharterState state;
     private final Map<String, Long2ObjectOpenHashMap<ClaimRef>> byDimension = new HashMap<>();
