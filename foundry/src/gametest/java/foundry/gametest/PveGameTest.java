@@ -279,9 +279,13 @@ public final class PveGameTest {
             wolf.tame(a);
             helper.assertFalse(b.hurtServer(level, level.damageSources().mobAttack(wolf), 4), "a fighter's wolf hurt a PvE player");
             helper.assertTrue(c.hurtServer(level, level.damageSources().playerAttack(a), 1), "two fighters can no longer fight");
-            helper.assertTrue(b.hurtServer(level, level.damageSources().fall(), 1) || b.getHealth() == b.getMaxHealth(),
-                    "a PvE player no longer takes world damage");
+            // (not a fall: a Shel'dorian takes no fall damage at all)
+            b.damageCooldownTime = 0;
+            helper.assertTrue(b.hurtServer(level, level.damageSources().generic(), 1), "a PvE player no longer takes world damage");
             Mob husk = husk(helper, 1.5, 3.5);
+            b.damageCooldownTime = 0;
+            helper.assertTrue(net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.invoker()
+                    .allowDamage(b, level.damageSources().mobAttack(husk), 4f), "a wild mob's blow on a PvE player was refused");
             helper.assertTrue(husk.hurtServer(level, level.damageSources().playerAttack(b), 1), "a PvE player can no longer hurt a mob");
             // a helpful effect from another player still lands; a harmful one does not
             helper.assertTrue(b.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 40), a), "a friend's Regeneration was refused");
