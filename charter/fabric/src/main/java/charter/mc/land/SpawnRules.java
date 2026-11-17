@@ -233,6 +233,10 @@ public final class SpawnRules {
         return live() == null ? null : BuildAreas.at(level, pos);
     }
 
+    public static BuildAreas.Area areaAt(ChunkKey chunk) {
+        return live() == null || !BuildAreas.any() ? null : BuildAreas.at(chunk);
+    }
+
     /**
      * Free to build, break and use blocks here: exempt, or a builder in a build area. Only the building rules ask this;
      * fighting, projectiles and the rest stay as in spawn for builders.

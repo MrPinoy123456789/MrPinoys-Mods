@@ -225,6 +225,51 @@ public final class BuildAreaGameTest {
         }
     }
 
+    /**
+     * Owner, 2026-11-17: "free build should have a blue claim border". The border view draws an area's outer edge in
+     * blue, not the chunk lines inside it, and two touching areas each draw their own edge on the line between them.
+     */
+    @GameTest(maxTicks = 100)
+    public void aBuildAreaHasABlueBorderRoundItsOutsideOnly(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean spawnWas = kit.rt.knobs.spawnRulesEnabled;
+        String tag = Long.toString(System.nanoTime() & 0xFFFFFF, 36);
+        BuildAreas.Area wide = null;
+        BuildAreas.Area next = null;
+        try {
+            kit.rt.knobs.spawnRulesEnabled = true;
+            wide = BuildAreas.create("Wide " + tag);
+            next = BuildAreas.create("Next " + tag);
+            // Wide is chunks rx and rx+1 (pos -24 and -8); Next touches it on the west, chunk rx-1 (pos -40).
+            BuildAreas.add(kit.rt, wide, chunk(kit, kit.pos(-24, 0)));
+            BuildAreas.add(kit.rt, wide, chunk(kit, kit.pos(-8, 0)));
+            BuildAreas.add(kit.rt, next, chunk(kit, kit.pos(-40, 0)));
+            ServerPlayer viewer = at(kit, kit.pos(-24, 0));
+            var dots = charter.mc.land.Signals.borderDots(kit.rt, viewer);
+            int minZ = kit.rz * 16;
+            int shared = kit.rx * 16;        // Wide | Next
+            int inside = (kit.rx + 1) * 16;  // inside Wide
+            int east = (kit.rx + 2) * 16;    // Wide | wild
+            long onShared = dots.stream().filter(d -> d.x() == shared && d.z() > minZ && d.z() < minZ + 16).count();
+            long onInside = dots.stream().filter(d -> d.x() == inside && d.z() > minZ && d.z() < minZ + 16).count();
+            long onEast = dots.stream().filter(d -> d.x() == east && d.z() > minZ && d.z() < minZ + 16).count();
+            helper.assertTrue(dots.stream().anyMatch(d -> d.colour().equals("blue")), "A build area has no blue border");
+            helper.assertTrue(onInside == 0, "A chunk line inside one area was drawn: " + onInside);
+            helper.assertTrue(onEast == 7, "The area's outer edge was not drawn once: " + onEast);
+            helper.assertTrue(onShared == 14, "Two touching areas did not each draw their edge: " + onShared);
+            helper.assertTrue(dots.stream().filter(d -> d.x() == shared || d.x() == east).allMatch(d -> d.colour().equals("blue")),
+                    "An area's edge is not blue");
+            helper.succeed();
+        } finally {
+            if (wide != null) BuildAreas.delete(wide);
+            if (next != null) BuildAreas.delete(next);
+            BuildAreas.save(kit.server);
+            kit.rt.knobs.spawnRulesEnabled = spawnWas;
+            SpawnRules.refresh();
+            kit.close();
+        }
+    }
+
     private static void piston(LandKit kit, BlockPos pos, Direction facing) {
         kit.level.setBlockAndUpdate(pos, Blocks.PISTON.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING, facing));

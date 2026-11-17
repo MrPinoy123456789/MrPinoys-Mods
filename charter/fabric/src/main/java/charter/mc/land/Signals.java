@@ -50,6 +50,8 @@ public final class Signals {
     private static final ParticleOptions YELLOW = new DustParticleOptions(0xFFDD33, 1.0F);
     /** A neutral outpost's plot edge: light grey. */
     private static final ParticleOptions GREY = new DustParticleOptions(0xC8C8C8, 1.0F);
+    /** A build area's outer edge (owner, 2026-11-17: "free build should have a blue claim border"). */
+    private static final ParticleOptions BLUE = new DustParticleOptions(0x3377FF, 1.0F);
     /** Dust in a kingdom's own {@code tagColors} colour, made once per colour. */
     private static final java.util.Map<Integer, ParticleOptions> HEX = new java.util.HashMap<>();
     /** Blocks from an outpost's plot edge within which its edge shows to anyone, with no tool, while a season runs. */
@@ -195,7 +197,7 @@ public final class Signals {
         return stack.is(Items.COMPASS) || LandItems.WAR_BANNER.equals(LandItems.kindOf(stack));
     }
 
-    /** One piece of border dust: where, and which colour ("green", "red", "yellow", "grey", or a kingdom's "#RRGGBB"). */
+    /** One piece of border dust: where, and which colour ("green", "red", "yellow", "grey", "blue", or a kingdom's "#RRGGBB"). */
     public record Dot(double x, double y, double z, String colour) {
     }
 
@@ -214,6 +216,7 @@ public final class Signals {
             case "green" -> GREEN;
             case "red" -> RED;
             case "grey" -> GREY;
+            case "blue" -> BLUE;
             case "yellow" -> YELLOW;
             default -> {
                 int rgb = charter.mc.map.MapView.parseColour(colour);
@@ -240,12 +243,13 @@ public final class Signals {
         for (int dx = -BORDER_CHUNKS; dx <= BORDER_CHUNKS; dx++) {
             for (int dz = -BORDER_CHUNKS; dz <= BORDER_CHUNKS; dz++) {
                 ChunkKey chunk = new ChunkKey(dimension, cx + dx, cz + dz);
-                String colour = colour(rt, chunk, home, seasonSide, open);
-                if (colour == null) continue;
+                Object region = region(rt, chunk, home, seasonSide, open);
+                if (region == null) continue;
+                String colour = region instanceof BuildAreas.Area ? "blue" : (String) region;
                 for (int side = 0; side < 4; side++) {
                     int nx = side == 0 ? -1 : side == 1 ? 1 : 0;
                     int nz = side == 2 ? -1 : side == 3 ? 1 : 0;
-                    if (colour.equals(colour(rt, chunk.offset(nx, nz), home, seasonSide, open))) continue;
+                    if (region.equals(region(rt, chunk.offset(nx, nz), home, seasonSide, open))) continue;
                     edge(dots, colour, chunk, side, y);
                 }
             }
@@ -258,6 +262,13 @@ public final class Signals {
      * ground. A standing outpost's plot goes by who holds it ({@link #outpostColour}); every chunk of it has the same
      * colour, so only its outer edge is drawn.
      */
+    private static Object region(CharterRuntime rt, ChunkKey chunk, OrgId home, OrgId side, Set<ChunkKey> open) {
+        // A build area is its own region, drawn blue: only its outer edge shows, and two touching areas each show theirs.
+        BuildAreas.Area area = SpawnRules.areaAt(chunk);
+        if (area != null) return area;
+        return colour(rt, chunk, home, side, open);
+    }
+
     private static String colour(CharterRuntime rt, ChunkKey chunk, OrgId home, OrgId side, Set<ChunkKey> open) {
         var ref = rt.claims.at(chunk);
         if (ref == null) return open.contains(chunk) ? "yellow" : null;
