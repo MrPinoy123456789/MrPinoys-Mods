@@ -10,6 +10,12 @@ crafting grid and the crafter refuse it to anyone else) and anyone may wear or w
   sword:  8.5 a hit at 1.5 a second (12.75 a second; netherite 8 at 1.6, 12.8), 2500 durability, not fireproof.
   axe:    11 a hit at 0.9 a second (9.9 a second; netherite 10 at 1.0), 2500 durability, not fireproof.
 Each piece is a diamond piece and one Runesteel Ingot, keeping its enchantments, trim and wear.
+
+The two Dwarf weapon types (plan section 8, pair A), also Runesteel, Dwarves craft, anyone wields:
+  Warhammer:     11 a hit at 0.8 a second (8.8 a second). Crack: a full blow takes 5% off the target's armour for 4s,
+                 stacking to 15%.
+  Rune Knuckles: 4 a hit at 2.0 a second. Build: each full hit within 1s adds 0.5, up to 2 more (12 a second at the
+                 top). Guard (right click): a 0.5s guard that stops the next melee blow, 8s recharge, half back on a block.
 """
 import json
 import os
@@ -36,6 +42,11 @@ ARMOUR_COMMON = ["minecraft:trimmable_armor", "minecraft:enchantable/armor", "mi
 SWORD_TAGS = ["minecraft:swords", "minecraft:enchantable/melee_weapon", "minecraft:enchantable/sweeping",
               "minecraft:enchantable/sharp_weapon", "minecraft:enchantable/fire_aspect", "minecraft:enchantable/weapon",
               "minecraft:enchantable/durability", "minecraft:enchantable/vanishing", "excellentenchants:swords_axes"]
+# a hammer and knuckles: melee enchantments (Sharpness, Smite, Bane, Knockback, Fire Aspect, Looting) and Excellent
+# Enchants' weapon ones, never sweeping
+HAMMER_TAGS = ["minecraft:enchantable/melee_weapon", "minecraft:enchantable/sharp_weapon", "minecraft:enchantable/weapon",
+               "minecraft:enchantable/fire_aspect", "minecraft:enchantable/durability", "minecraft:enchantable/vanishing",
+               "excellentenchants:swords_axes"]
 AXE_TAGS = ["minecraft:axes", "minecraft:enchantable/melee_weapon", "minecraft:enchantable/sharp_weapon",
             "minecraft:enchantable/weapon", "minecraft:enchantable/mining", "minecraft:enchantable/mining_loot",
             "minecraft:enchantable/durability", "minecraft:enchantable/vanishing", "excellentenchants:swords_axes"]
@@ -91,6 +102,45 @@ def items():
         "enchantable": {"value": 15, "as": AXE_TAGS}, "handheld": True,
         "gear": {"repair": INGOT, "fireproof": False},
     }
+    out["runesteel_warhammer"] = {
+        "schema_version": 1, "id": "kingdoms:runesteel_warhammer", "display_name": "Runesteel Warhammer",
+        "lore": ["Dwarf made. Slow, and it cracks armour.",
+                 "Full hit: their armour is 5% weaker for 4s. Stacks to 15%.",
+                 "Not fireproof.",
+                 "Craft (Dwarves): a diamond axe, a Runesteel Ingot, an iron block."],
+        "base_item": "minecraft:netherite_sword", "texture": "kingdoms:item/runesteel_warhammer", "stack_size": 1,
+        "durability": 2500, "rarity": "rare", "attack_damage": 11, "attack_speed": 0.8,
+        "enchantable": {"value": 15, "as": HAMMER_TAGS}, "handheld": True,
+        "gear": {"repair": INGOT, "fireproof": False},
+        "mechanics": [
+            {"trigger": "on_hit_entity", "actions": [
+                {"type": "crack_armour", "share": 0.05, "max_stacks": 3, "ticks": 80},
+                {"type": "play_sound", "sound": "minecraft:block.anvil.land", "volume": 0.35, "pitch": 1.6}]},
+        ],
+    }
+    build = [{"trigger": "on_hit_entity", "actions": [{"type": "combo", "window": 20, "steps": 5, "hold": True}]}]
+    for count, extra in ((2, 0.5), (3, 1.0), (4, 1.5), (5, 2.0)):
+        build.append({"trigger": "on_hit_entity", "conditions": [{"type": "combo", "count": count}],
+                      "actions": [{"type": "damage", "amount": extra, "target": "hit", "ignore_hit_delay": True,
+                                   "physical": True}]})
+    out["rune_knuckles"] = {
+        "schema_version": 1, "id": "kingdoms:rune_knuckles", "display_name": "Rune Knuckles",
+        "lore": ["Dwarf made. Keep swinging, hit harder.",
+                 "Each full hit within 1s adds 0.5, up to 2 more.",
+                 "Right click: Guard. The next melee blow is stopped. 8s recharge.",
+                 "Not fireproof.",
+                 "Craft (Dwarves): a Runesteel Ingot, 2 iron ingots, a leather."],
+        "base_item": "minecraft:netherite_sword", "texture": "kingdoms:item/rune_knuckles", "stack_size": 1,
+        "durability": 2500, "rarity": "rare", "attack_damage": 4, "attack_speed": 2.0,
+        "enchantable": {"value": 15, "as": HAMMER_TAGS}, "handheld": True,
+        "gear": {"repair": INGOT, "fireproof": False},
+        "mechanics": build + [
+            {"name": "Guard", "trigger": "on_use", "cooldown_ticks": 160, "actions": [
+                {"type": "parry", "window": 10, "refund": 0.5},
+                {"type": "play_sound", "sound": "minecraft:item.armor.equip_iron", "volume": 1.0, "pitch": 1.2},
+                {"type": "particle_shape", "shape": "ring", "count": 16, "radius": 0.9, "particle": "minecraft:crit"}]},
+        ],
+    }
     return out
 
 
@@ -107,6 +157,16 @@ def recipes():
             "ingredients": [f"minecraft:diamond_{piece}", INGOT], "result": f"kingdoms:runesteel_{piece}",
             "keep_enchantments": True,
         }
+    out["runesteel_warhammer"] = {
+        "schema_version": 1, "id": "kingdoms:runesteel_warhammer", "type": "shapeless", "unlock_permission": DWARF,
+        "ingredients": ["minecraft:diamond_axe", INGOT, "minecraft:iron_block"], "result": "kingdoms:runesteel_warhammer",
+        "keep_enchantments": True,
+    }
+    out["rune_knuckles"] = {
+        "schema_version": 1, "id": "kingdoms:rune_knuckles", "type": "shapeless", "unlock_permission": DWARF,
+        "ingredients": [INGOT, "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:leather"],
+        "result": "kingdoms:rune_knuckles",
+    }
     return out
 
 
@@ -131,7 +191,7 @@ def main():
     if check:
         print("gen_runesteel_content: " + ("in sync" if not drift else "drift in " + ", ".join(drift)))
         sys.exit(1 if drift else 0)
-    print("wrote 7 items and 7 recipes")
+    print(f"wrote {len(items())} items and {len(recipes())} recipes")
 
 
 if __name__ == "__main__":

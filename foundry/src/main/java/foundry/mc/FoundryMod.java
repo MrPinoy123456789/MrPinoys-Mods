@@ -204,6 +204,7 @@ public final class FoundryMod implements ModInitializer {
         Parry.register();
         ShieldBreak.register();
         Pve.register();
+        Crack.register();
         HurtClock.register();
         Tidewater.register();
         ArmsRuntime.register();
@@ -299,6 +300,7 @@ public final class FoundryMod implements ModInitializer {
             ArmourCloak.clear();
             Bleed.clear();
             FairyFire.clear();
+            Crack.clear();
             MeleeEnchants.clear();
             RootGuard.clear();
             Tidewater.clear();

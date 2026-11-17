@@ -51,6 +51,24 @@ public final class Combo {
      * after a weak blow).
      */
     static int step(ServerPlayer player, String contentId, int window, int steps) {
+        return step(player, contentId, window, steps, false);
+    }
+
+    /**
+     * True when the blow being dealt now began at full strength, without using the reading up (Crack asks; the combo
+     * step that may follow still reads it).
+     */
+    static boolean fullNow(ServerPlayer player) {
+        long[] read = STRENGTH.get(player.getUUID());
+        if (read == null || read[1] != player.level().getServer().getTickCount()) return true;
+        return Float.intBitsToFloat((int) read[0]) > FULL;
+    }
+
+    /**
+     * As above; with {@code hold} a combo at its top step stays there on the next full blow instead of starting again
+     * (the Rune Knuckles' Build, owner 2026-11-17).
+     */
+    static int step(ServerPlayer player, String contentId, int window, int steps, boolean hold) {
         long now = player.level().getServer().getTickCount();
         UUID id = player.getUUID();
         State s = STATES.get(id);
@@ -58,11 +76,11 @@ public final class Combo {
             breakOff(player);
             return 0;
         }
-        int count = s != null && s.contentId().equals(contentId) && now - s.last() <= s.window() && s.count() < steps
-                ? s.count() + 1 : 1;
+        boolean going = s != null && s.contentId().equals(contentId) && now - s.last() <= s.window();
+        int count = going && s.count() < steps ? s.count() + 1 : going && hold ? steps : 1;
         boolean show = count >= 2;
         // a full combo is the hint learned
-        if (count >= steps) Hints.learn(player, foundry.core.HintBook.OATHBLADE);
+        if (count >= steps && contentId.startsWith("kingdoms:aurelia_oathblade")) Hints.learn(player, foundry.core.HintBook.OATHBLADE);
         STATES.put(id, new State(contentId, count, now, window, show));
         if (show) {
             player.sendSystemMessage(Component.literal("x" + count).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);

@@ -182,7 +182,7 @@ public final class MechanicParser {
                     "Remove the target."));
         }
         boolean blowOnly = action && (step.type().equals("crash") || step.type().equals("mark") || step.type().equals("steal")
-                || step.type().equals("combo"))
+                || step.type().equals("combo") || step.type().equals("crack_armour"))
                 || !action && (step.type().equals("crashed") || step.type().equals("bloomed"));
         if (blowOnly && trigger != Trigger.ON_HIT_ENTITY) {
             out.add(Problem.error(source, where, step.type() + " is about a melee blow, so it works only in on_hit_entity.",

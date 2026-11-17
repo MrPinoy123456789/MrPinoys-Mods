@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_warhammer",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "minecraft:diamond_axe",
+    "kingdoms:runesteel_ingot",
+    "minecraft:iron_block"
+  ],
+  "result": "kingdoms:runesteel_warhammer",
+  "keep_enchantments": true
+}

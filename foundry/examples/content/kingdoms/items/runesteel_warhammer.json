@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_warhammer",
+  "display_name": "Runesteel Warhammer",
+  "lore": [
+    "Dwarf made. Slow, and it cracks armour.",
+    "Full hit: their armour is 5% weaker for 4s. Stacks to 15%.",
+    "Not fireproof.",
+    "Craft (Dwarves): a diamond axe, a Runesteel Ingot, an iron block."
+  ],
+  "base_item": "minecraft:netherite_sword",
+  "texture": "kingdoms:item/runesteel_warhammer",
+  "stack_size": 1,
+  "durability": 2500,
+  "rarity": "rare",
+  "attack_damage": 11,
+  "attack_speed": 0.8,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sharp_weapon",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/fire_aspect",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "gear": {
+    "repair": "kingdoms:runesteel_ingot",
+    "fireproof": false
+  },
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "crack_armour",
+          "share": 0.05,
+          "max_stacks": 3,
+          "ticks": 80
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.anvil.land",
+          "volume": 0.35,
+          "pitch": 1.6
+        }
+      ]
+    }
+  ]
+}

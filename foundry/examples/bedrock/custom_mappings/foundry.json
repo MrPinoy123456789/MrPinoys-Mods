@@ -1208,6 +1208,53 @@
         }
       }
     ],
+    "minecraft:netherite_sword": [
+      {
+        "type": "definition",
+        "model": "kingdoms:rune_knuckles",
+        "bedrock_identifier": "kingdoms:rune_knuckles",
+        "display_name": "Rune Knuckles",
+        "bedrock_options": {
+          "icon": "kingdoms:rune_knuckles",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:runesteel_sword",
+        "bedrock_identifier": "kingdoms:runesteel_sword",
+        "display_name": "Runesteel Sword",
+        "bedrock_options": {
+          "icon": "kingdoms:runesteel_sword",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:runesteel_warhammer",
+        "bedrock_identifier": "kingdoms:runesteel_warhammer",
+        "display_name": "Runesteel Warhammer",
+        "bedrock_options": {
+          "icon": "kingdoms:runesteel_warhammer",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
     "minecraft:netherite_ingot": [
       {
         "type": "definition",
@@ -1222,23 +1269,6 @@
         },
         "components": {
           "minecraft:max_stack_size": 64
-        }
-      }
-    ],
-    "minecraft:netherite_sword": [
-      {
-        "type": "definition",
-        "model": "kingdoms:runesteel_sword",
-        "bedrock_identifier": "kingdoms:runesteel_sword",
-        "display_name": "Runesteel Sword",
-        "bedrock_options": {
-          "icon": "kingdoms:runesteel_sword",
-          "display_handheld": true,
-          "allow_offhand": true,
-          "creative_category": "equipment"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
         }
       }
     ],

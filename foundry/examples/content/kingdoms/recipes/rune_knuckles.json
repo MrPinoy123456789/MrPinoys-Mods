@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:rune_knuckles",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "kingdoms:runesteel_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:leather"
+  ],
+  "result": "kingdoms:rune_knuckles"
+}

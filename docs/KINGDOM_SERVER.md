@@ -292,6 +292,21 @@ are in `foundry/docs/2026-11-17-dwarf-alloy-plan.md`; the items and recipes come
   chops, strips, disables shields), 2500 durability, not fireproof.
 - **Engine:** an item's `gear` object gives an armour piece its own material: armour, toughness, knockback resistance,
   speed share, the worn asset, the repair item (tag `foundry:repairs/<ns>/<item>`) and fireproof false.
+- **Two Dwarf weapon types** (stage 2, plan section 8, pair A). Both are Runesteel, crafted by Dwarves, wielded by
+  anyone, 2500 durability, not fireproof:
+  - **Runesteel Warhammer** (`kingdoms:runesteel_warhammer`): 11 a hit at 0.8 a second (8.8 a second).
+    - Crack (passive): a full strength blow takes 5% off the target's armour for 4s, stacking to 15%, for everyone
+      hitting it.
+    - Craft: a diamond axe, a Runesteel Ingot and an iron block. It keeps enchantments.
+  - **Rune Knuckles** (`kingdoms:rune_knuckles`): 4 a hit at 2.0 a second.
+    - Build (passive): each full hit within 1s adds 0.5, up to 2 more, and it stays at 2 while it keeps going. That is
+      12 a second at the top. The gold x2 to x5 count shows it.
+    - Guard (right click): a 0.5s guard that stops the next melee blow. 8s recharge, half back when it stops one.
+    - Craft: a Runesteel Ingot, 2 iron ingots and a leather.
+  - **Engine:** the `crack_armour` action (Crack), and `hold` on the combo action.
+- **Wear:** every Runesteel weapon wears a point a blow, as a vanilla sword does (the vanilla `weapon` component). Other
+  Foundry melee items with a durability (Gravewarden, Rimeedge) still do not wear from hits. That is older behaviour,
+  left alone.
 
 ## Elytras fly for the Fairies only (2026-11-09)
 

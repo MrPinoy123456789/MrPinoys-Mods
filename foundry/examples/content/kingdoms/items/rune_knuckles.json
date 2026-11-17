@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:rune_knuckles",
+  "display_name": "Rune Knuckles",
+  "lore": [
+    "Dwarf made. Keep swinging, hit harder.",
+    "Each full hit within 1s adds 0.5, up to 2 more.",
+    "Right click: Guard. The next melee blow is stopped. 8s recharge.",
+    "Not fireproof.",
+    "Craft (Dwarves): a Runesteel Ingot, 2 iron ingots, a leather."
+  ],
+  "base_item": "minecraft:netherite_sword",
+  "texture": "kingdoms:item/rune_knuckles",
+  "stack_size": 1,
+  "durability": 2500,
+  "rarity": "rare",
+  "attack_damage": 4,
+  "attack_speed": 2.0,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sharp_weapon",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/fire_aspect",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "gear": {
+    "repair": "kingdoms:runesteel_ingot",
+    "fireproof": false
+  },
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "combo",
+          "window": 20,
+          "steps": 5,
+          "hold": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "combo",
+          "count": 2
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 0.5,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "combo",
+          "count": 3
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 1.0,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "combo",
+          "count": 4
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 1.5,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "combo",
+          "count": 5
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 2.0,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        }
+      ]
+    },
+    {
+      "name": "Guard",
+      "trigger": "on_use",
+      "cooldown_ticks": 160,
+      "actions": [
+        {
+          "type": "parry",
+          "window": 10,
+          "refund": 0.5
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.armor.equip_iron",
+          "volume": 1.0,
+          "pitch": 1.2
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 16,
+          "radius": 0.9,
+          "particle": "minecraft:crit"
+        }
+      ]
+    }
+  ]
+}

@@ -395,7 +395,7 @@ public final class MechanicHost implements MechanicRunner.Host {
     /** The steps that only show or sound, and so may still play on a player across the PvE line. */
     private static final java.util.Set<String> COSMETIC = java.util.Set.of("play_sound", "particle_shape", "spawn_particles");
     /** The steps that work on the entity struck whatever their target says, so the PvE line is checked against it. */
-    private static final java.util.Set<String> ON_STRUCK = java.util.Set.of("combo", "mark", "mark_pull", "bleed", "fairy_fire",
+    private static final java.util.Set<String> ON_STRUCK = java.util.Set.of("combo", "crack_armour", "mark", "mark_pull", "bleed", "fairy_fire",
             "steal", "remove_effect");
 
     /** The entity a step acts on: the hit entity for {@code target "hit"}, the acting player otherwise. */
@@ -575,7 +575,14 @@ public final class MechanicHost implements MechanicRunner.Host {
             }
             case "thorns" -> ArmsRuntime.ward(player, action.intParam("window", 40), action.decimalParam("amount", 3));
             case "combo" -> {
-                if (hit != null && hurt.contains(hit)) Combo.step(player, contentId, action.intParam("window", 30), action.intParam("steps", 3));
+                if (hit != null && hurt.contains(hit)) Combo.step(player, contentId, action.intParam("window", 30), action.intParam("steps", 3),
+                        Boolean.parseBoolean(action.param("hold", "false")));
+            }
+            case "crack_armour" -> {
+                // only a full strength blow cracks (the Runesteel Warhammer)
+                if (hit != null && hurt.contains(hit) && hit != player && Combo.fullNow(player)) {
+                    Crack.add(hit, action.decimalParam("share", 0.05), action.intParam("max_stacks", 3), action.intParam("ticks", 80));
+                }
             }
             case "mark_pull" -> {
                 if (hit != null && hurt.contains(hit) && hit != player) {

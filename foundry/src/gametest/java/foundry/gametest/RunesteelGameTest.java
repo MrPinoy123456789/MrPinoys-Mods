@@ -180,6 +180,95 @@ public final class RunesteelGameTest {
         helper.succeed();
     }
 
+    private static net.minecraft.world.entity.Mob still(GameTestHelper helper, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob> type,
+                                                       double x, double z) {
+        var m = (net.minecraft.world.entity.Mob) helper.spawn(type, new Vec3(x, 2, z));
+        m.setNoAi(true);
+        return m;
+    }
+
+    /** One blow of the held weapon, begun with the swing meter at {@code scale} (1 is full). */
+    private static void blow(ServerPlayer p, net.minecraft.world.entity.LivingEntity target, float scale) {
+        foundry.mc.Combo.attacking(p, scale);
+        var stack = p.getMainHandItem();
+        target.damageCooldownTime = 0;
+        stack.getItem().hurtEnemy(stack, target, p);
+    }
+
+    /** The Warhammer's Crack: a full blow takes 5% off the armour for 4s, up to 15%; a weak blow cracks nothing. */
+    @GameTest(maxTicks = 120)
+    public void theWarhammerCracksArmourOnFullBlows(GameTestHelper helper) {
+        var human = player(helper, 1.5, 1.5, "race:aurelia");
+        human.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item("kingdoms:runesteel_warhammer")));
+        var zombie = still(helper, net.minecraft.world.entity.EntityTypes.ZOMBIE, 1.5, 3.5);
+        zombie.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        helper.runAfterDelay(1, () -> {
+            double armour = zombie.getAttributeValue(Attributes.ARMOR);
+            helper.assertTrue(armour >= 8, "the zombie wears its diamond chestplate: " + armour);
+            blow(human, zombie, 0.3f);
+            helper.assertValueEqual(foundry.mc.Crack.stacks(zombie), 0, "a weak blow cracks nothing");
+            for (int i = 1; i <= 4; i++) {
+                blow(human, zombie, 1f);
+                helper.assertValueEqual(foundry.mc.Crack.stacks(zombie), Math.min(i, 3), "stacks after full blow " + i);
+            }
+            double cracked = zombie.getAttributeValue(Attributes.ARMOR);
+            helper.assertTrue(Math.abs(cracked - armour * 0.85) < 1e-6, "three stacks take 15% off, " + armour + " to " + cracked);
+            helper.runAfterDelay(84, () -> {
+                helper.assertValueEqual(foundry.mc.Crack.stacks(zombie), 0, "Crack ends after 4s");
+                helper.assertTrue(Math.abs(zombie.getAttributeValue(Attributes.ARMOR) - armour) < 1e-6, "the armour comes back");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** The Knuckles' Build: 0, 0.5, 1, 1.5, 2 more on full blows in a row, then 2 a blow while it keeps going; a weak blow starts it over. */
+    @GameTest(maxTicks = 40)
+    public void theKnucklesBuildAndHoldAtTheTop(GameTestHelper helper) {
+        var human = player(helper, 1.5, 1.5, "race:aurelia");
+        human.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item("kingdoms:rune_knuckles")));
+        var golem = still(helper, net.minecraft.world.entity.EntityTypes.IRON_GOLEM, 1.5, 3.5);
+        float[] expected = {0f, 0.5f, 1f, 1.5f, 2f, 2f, 2f};
+        for (int i = 0; i < expected.length; i++) {
+            float before = golem.getHealth();
+            blow(human, golem, 1f);
+            float lost = before - golem.getHealth();
+            helper.assertTrue(Math.abs(lost - expected[i]) < 0.01f, "full blow " + (i + 1) + " adds " + expected[i] + ", added " + lost);
+        }
+        float before = golem.getHealth();
+        blow(human, golem, 0.3f);
+        blow(human, golem, 1f);
+        helper.assertTrue(golem.getHealth() == before, "a weak blow starts the build over, then a first full blow adds nothing");
+        helper.succeed();
+    }
+
+    /** The Knuckles' Guard stops the next melee blow; the one after lands. */
+    @GameTest(maxTicks = 20)
+    public void theKnucklesGuardStopsTheNextBlow(GameTestHelper helper) {
+        var human = player(helper, 1.5, 1.5, "race:aurelia");
+        human.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item("kingdoms:rune_knuckles")));
+        var golem = still(helper, net.minecraft.world.entity.EntityTypes.IRON_GOLEM, 1.5, 3.5);
+        var level = helper.getLevel();
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Guard", human), "the guard goes up");
+        float health = human.getHealth();
+        human.hurtServer(level, level.damageSources().mobAttack(golem), 4f);
+        helper.assertTrue(human.getHealth() == health, "the guard stopped the blow");
+        human.damageCooldownTime = 0;
+        human.hurtServer(level, level.damageSources().mobAttack(golem), 4f);
+        helper.assertTrue(human.getHealth() < health, "the next blow lands");
+        helper.succeed();
+    }
+
+    /** The Runesteel weapons wear a point a blow, as a sword does, so their extra durability is real. */
+    @GameTest(maxTicks = 20)
+    public void theWeaponsWear(GameTestHelper helper) {
+        for (String id : List.of("runesteel_sword", "runesteel_axe", "runesteel_warhammer", "rune_knuckles")) {
+            var stack = new ItemStack(item("kingdoms:" + id));
+            helper.assertTrue(stack.has(DataComponents.WEAPON), id + " has no weapon component, so it never wears");
+            helper.assertValueEqual(stack.getMaxDamage(), 2500, id + " durability");
+        }
+        helper.succeed();
+    }
+
     /** Anyone may wield the weapons: a Human's Runesteel sword hits a mob for its full 8.5. */
     @GameTest(maxTicks = 20)
     public void anyRaceWieldsIt(GameTestHelper helper) {

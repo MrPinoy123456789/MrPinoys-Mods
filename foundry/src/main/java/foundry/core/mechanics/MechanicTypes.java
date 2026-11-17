@@ -214,7 +214,11 @@ public final class MechanicTypes {
         // The Oathblade's combo (on_hit_entity only; owner, 2026-11-14): a full strength blow within window ticks of the
         // last counts one more, up to steps, then starts again at 1; a weak blow, a full swing at nothing or putting the
         // item away breaks it. The count shows in gold on the action bar from 2. Read it with the combo condition.
-        action("combo", Param.integer("window", true, 1, 200), Param.integer("steps", true, 2, 9));
+        action("combo", Param.integer("window", true, 1, 200), Param.integer("steps", true, 2, 9), Param.bool("hold"));
+        // Crack (the Runesteel Warhammer, owner 2026-11-17; on_hit_entity only): a full strength blow takes share off
+        // the struck entity's armour for ticks, stacking up to max_stacks; each blow sets the time again.
+        action("crack_armour", Param.decimal("share", true, 0.01, 0.5), Param.integer("max_stacks", true, 1, 10),
+                Param.integer("ticks", true, 1, 400));
         // The Tide Trident's pull, first half (on_bolt_hit only): the entity the bolt hurt can be pulled to for window
         // ticks, while it is within range blocks. See pull and the pull_ready condition.
         action("mark_pull", Param.integer("window", true, 1, 200), Param.decimal("range", true, 1, 64));

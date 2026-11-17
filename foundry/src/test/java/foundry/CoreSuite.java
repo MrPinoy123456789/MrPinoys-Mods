@@ -1302,8 +1302,18 @@ public final class CoreSuite {
             check(dps <= 12.8 + 1e-9, names[i] + " is under the sword yardstick");
             check(def.gear() != null && !def.gear().fireproof() && !def.locked(), names[i] + " is not fireproof and any race wields it");
         }
+        // the two Dwarf weapon types: under the yardstick, the Knuckles at the top of their build
+        var hammer = ItemParser.parse("w", Files.readString(Path.of("examples/content/kingdoms/items/runesteel_warhammer.json"))).def();
+        check(hammer.attackDamage() * hammer.attackSpeed() <= 12.8 + 1e-9 && !hammer.locked(), "the Warhammer is under the yardstick, any race");
+        var knuckles = ItemParser.parse("k", Files.readString(Path.of("examples/content/kingdoms/items/rune_knuckles.json"))).def();
+        double top = 0;
+        for (var m : knuckles.mechanics()) for (var a : m.actions()) if (a.type().equals("damage")) top = Math.max(top, a.decimalParam("amount", 0));
+        check((knuckles.attackDamage() + top) * knuckles.attackSpeed() <= 12.8 + 1e-9 && !knuckles.locked(),
+                "the Rune Knuckles at the top of their build are under the yardstick, any race");
+        check(knuckles.mechanics().stream().filter(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_USE).count() == 1,
+                "the Knuckles have one right click power");
         for (String r : java.util.List.of("runesteel_ingot", "runesteel_helmet", "runesteel_chestplate", "runesteel_leggings",
-                "runesteel_boots", "runesteel_sword", "runesteel_axe")) {
+                "runesteel_boots", "runesteel_sword", "runesteel_axe", "runesteel_warhammer", "rune_knuckles")) {
             var def = foundry.core.RecipeParser.parse(r, Files.readString(Path.of("examples/content/kingdoms/recipes", r + ".json"))).def();
             check(def != null && "race:azrak".equals(def.unlockPermission()), r + " is crafted by Dwarves only");
         }

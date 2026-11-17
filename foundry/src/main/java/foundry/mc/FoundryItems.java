@@ -118,6 +118,11 @@ final class FoundryItems {
         if (def.gear() != null && def.gear().repair() != null && armour == null) {
             props.repairable(net.minecraft.tags.TagKey.create(Registries.ITEM, Identifier.parse(def.gear().repairTag().toString())));
         }
+        // a gear weapon wears one point a blow, as a vanilla sword does (an axe base already does; the axe's own weapon
+        // component, which also disables shields, is kept)
+        if (def.gear() != null && def.hasMeleeStats() && def.durability() > 0 && axe == null) {
+            props.component(DataComponents.WEAPON, new net.minecraft.world.item.component.Weapon(1));
+        }
         if (def.hasMeleeStats()) {
             // The base values are the player's own 1 damage and 4 swings a second, so the modifiers are the difference.
             props.attributes(ItemAttributeModifiers.builder()

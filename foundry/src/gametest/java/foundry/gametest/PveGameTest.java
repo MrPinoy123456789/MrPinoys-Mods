@@ -70,7 +70,7 @@ public final class PveGameTest {
 
     private static boolean harmed(LivingEntity e) {
         // Fairy Fire is a burn and an armour cut, not an effect
-        if (e.isOnFire() || foundry.mc.FairyFire.on(e)) return true;
+        if (e.isOnFire() || foundry.mc.FairyFire.on(e) || foundry.mc.Crack.stacks(e) > 0) return true;
         return e.getActiveEffects().stream().anyMatch(i -> i.getEffect().value().getCategory() == MobEffectCategory.HARMFUL);
     }
 
@@ -342,6 +342,58 @@ public final class PveGameTest {
         } finally {
             off(a);
         }
+        helper.succeed();
+    }
+
+    /**
+     * The Runesteel Warhammer's Crack and the Rune Knuckles' Build (owner, 2026-11-17) across the Shel'dorian line, both
+     * ways, and between two fighters. Their own tests, so the many blows stay under the runner's 20 a second.
+     */
+    private static void runesteelBlows(GameTestHelper helper, ServerPlayer a, ServerPlayer b, ServerPlayer pve, boolean lands) {
+        if (pve != null) on(pve);
+        reset(b);
+        a.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:runesteel_warhammer"))));
+        blow(a, b);
+        helper.assertValueEqual(foundry.mc.Crack.stacks(b) > 0, lands, "the Warhammer cracked the other player's armour");
+        if (pve != null) on(pve);
+        reset(b);
+        a.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:rune_knuckles"))));
+        float before = b.getHealth();
+        blow(a, b);
+        b.damageCooldownTime = 0;
+        blow(a, b);
+        helper.assertValueEqual(b.getHealth() < before, lands, "the Knuckles' build hurt the other player");
+    }
+
+    @GameTest(maxTicks = 20)
+    public void runesteelBlowsReachNoPvePlayer(GameTestHelper helper) {
+        var a = player(helper, 1.5, 1.5, null);
+        var b = player(helper, 1.5, 3.5, null);
+        try {
+            runesteelBlows(helper, a, b, b, false);
+        } finally {
+            off(b);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void aPvePlayersRunesteelBlowsReachNoPlayer(GameTestHelper helper) {
+        var a = player(helper, 1.5, 1.5, null);
+        var b = player(helper, 1.5, 3.5, null);
+        try {
+            runesteelBlows(helper, a, b, a, false);
+        } finally {
+            off(a);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void runesteelBlowsLandBetweenTwoFighters(GameTestHelper helper) {
+        var a = player(helper, 1.5, 1.5, null);
+        var b = player(helper, 1.5, 3.5, null);
+        runesteelBlows(helper, a, b, null, true);
         helper.succeed();
     }
 

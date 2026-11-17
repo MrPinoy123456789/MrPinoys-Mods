@@ -325,9 +325,10 @@ public final class WeaponsGameTest {
         TestPerms.grant(player, "race:azrak");
         try {
             // the war pick, the Dwarves' Stoneward shield and the Quake Maul (tools/gen_arms.py), and the seven Runesteel
-            // recipes (the ingot, four armour pieces, sword and axe; owner 2026-11-17)
+            // recipes and the two Dwarf weapon types (the ingot, four armour pieces, sword, axe, Warhammer and Rune
+            // Knuckles; owner 2026-11-17)
             int got = foundry.mc.RecipeUnlocks.check(player);
-            helper.assertTrue(got == 10, "a Dwarf gets exactly ten new recipes, got " + got);
+            helper.assertTrue(got == 12, "a Dwarf gets exactly twelve new recipes, got " + got);
             helper.assertTrue(book.contains(key.apply("kingdoms:azrak_pick_1")), "the war pick recipe is in the Dwarf's book");
             helper.assertTrue(book.contains(key.apply("kingdoms:stoneward")), "and the Stoneward's");
             for (String weapon : WEAPONS) {
