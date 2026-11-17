@@ -384,19 +384,14 @@ in the main hand.
 - **Bedrock:** an icon drawn by the same script (`bedrock/icons`), mapped through `gen_bedrock.py`. Bedrock players
   see that icon in hand. The ally is a plain iron golem on both editions, named.
 
-### Questions for the owner (each with a recommendation)
+### Owner rulings (2026-11-17)
 
-1. **Does it stay on death?** Recommend **yes**. There is only what staff hand out, so one lost in lava, to a despawn
-   or to a kill is gone until staff give another. A drop on death would also make every holder a target in PvP.
-2. **Can a holder trade it, or lose it to another player?** Recommend **trade yes, lose no**:
-   - They may hand it over or sell it, so it can change hands as a prize.
-   - With keep on death on, nobody can take it by a kill.
-   - The Sticky Shiv only takes consumables, so it cannot be stolen.
-   - Staff can always take it back with `/clear`, and give it again.
-   - If the owner wants it bound to the one staff chose, it can be made untradeable (it never leaves their
-     inventory). That needs a little new code.
-3. **The beard look on non Dwarves?** Recommend **yes**. It is cosmetic and funny, and it is the source's old curse
-   without any of its harm.
+Owner: "keep on death yes, tradeable yes, beard yes".
+
+- **Keep on death:** yes. The axe stays with its holder through a death.
+- **Trading:** yes. A holder may hand it over or sell it. Nobody can take it by a kill, and the Sticky Shiv cannot
+  steal it. Staff can take it back with `/clear` and give it again.
+- **The beard look:** yes. A non Dwarf holding it in the main hand grows the Dwarf beard. It is cosmetic only.
 
 ### Size of sections 8 and 9
 
@@ -421,4 +416,4 @@ in the main hand.
 5. Tools now, later or never.
 6. Whether Bedrock may show netherite armour for now.
 7. Which weapon pair: A (Warhammer and Rune Knuckles), B or C.
-8. The three Axe of Dwarven Lords questions in section 9 (keep on death, trading or losing it, the beard look).
+8. Settled 2026-11-17 for the Axe of Dwarven Lords: kept on death, tradeable, beard look on.
