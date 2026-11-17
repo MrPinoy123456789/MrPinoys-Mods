@@ -31,8 +31,12 @@ public final class Combo {
 
     /** An attack on an entity is starting (AttackEntityCallback, before Player.attack resets the meter). */
     static void attacking(ServerPlayer player) {
-        STRENGTH.put(player.getUUID(), new long[] {Float.floatToIntBits(player.getAttackStrengthScale(0.5f)),
-                player.level().getServer().getTickCount()});
+        attacking(player, player.getAttackStrengthScale(0.5f));
+    }
+
+    /** As above, with the swing meter given (0 to 1); public so a test can swing at a chosen strength. */
+    public static void attacking(ServerPlayer player, float scale) {
+        STRENGTH.put(player.getUUID(), new long[] {Float.floatToIntBits(scale), player.level().getServer().getTickCount()});
     }
 
     /** True when the blow being dealt now began at full strength. A blow with no attack read this tick counts as full. */
@@ -69,7 +73,7 @@ public final class Combo {
     }
 
     /** The count this player's combo with {@code contentId} stands at (0 when there is none). */
-    static int count(ServerPlayer player, String contentId) {
+    public static int count(ServerPlayer player, String contentId) {
         State s = STATES.get(player.getUUID());
         return s != null && s.contentId().equals(contentId) ? s.count() : 0;
     }

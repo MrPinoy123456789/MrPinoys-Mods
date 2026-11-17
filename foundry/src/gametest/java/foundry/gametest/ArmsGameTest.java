@@ -263,14 +263,14 @@ public final class ArmsGameTest {
         Mob husk = still(helper, 2.2, 2, 2.5);
         float huskBefore = husk.getHealth();
         moveLikeAClient(helper, ram);
-        ram.setShiftKeyDown(true);
+        // a plain hold since 2026-11-14 (owner: "ram right click"), no sneak
         var axe = item("kingdoms:guardbreaker");
         helper.runAfterDelay(8, () -> {
             guard.startUsingItem(InteractionHand.MAIN_HAND);
             raisedLongAgo(guard);
             helper.assertTrue(guard.isBlocking(), "the guard's shield is up");
             axe.use(helper.getLevel(), ram, InteractionHand.MAIN_HAND);
-            helper.assertTrue(ram.isUsingItem(), "sneak and right click starts the Ram");
+            helper.assertTrue(ram.isUsingItem(), "a right click starts the Ram");
             helper.runAfterDelay(17, () -> {
                 axe.releaseUsing(ram.getMainHandItem(), helper.getLevel(), ram, 0);
                 ram.stopUsingItem();

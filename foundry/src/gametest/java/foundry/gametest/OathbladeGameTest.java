@@ -1,6 +1,6 @@
 package foundry.gametest;
 
-import foundry.mc.Parry;
+import foundry.mc.Combo;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,9 +16,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * The Oathblade's Iaijutsu: right click is Mikiri, a short parry that stops one melee hit or projectile and counters the
- * attacker; sneak and hold right click is Quickdraw, a dash along the ground that cuts what it passes, shorter and softer
- * for a quick release, and stopped by walls.
+ * The Oathblade (two ability plan, owner 2026-11-14): left click is a three hit combo, full hits in a row within 1.5s
+ * paying 15 on the third at rank III; hold right click is Quickdraw, a dash along the ground that cuts what it passes,
+ * shorter and softer for a quick release, and stopped by walls.
  */
 public final class OathbladeGameTest {
     private static Item item(String id) {
@@ -45,95 +45,102 @@ public final class OathbladeGameTest {
         return zombie;
     }
 
-    private static void parry(GameTestHelper helper, ServerPlayer player, String id) {
-        player.setShiftKeyDown(false);
-        item(id).use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-        player.stopUsingItem();
+    /** One blow of the blade on {@code target}, begun with the swing meter at {@code scale} (1 is full). */
+    private static void blow(ServerPlayer player, Mob target, float scale) {
+        Combo.attacking(player, scale);
+        var stack = player.getMainHandItem();
+        stack.getItem().hurtEnemy(stack, target, player);
     }
 
     @GameTest(maxTicks = 60)
-    public void mikiriStopsOneMeleeHitAndCountersTheAttacker(GameTestHelper helper) {
-        var player = human(helper, "kingdoms:aurelia_oathblade_1", 1.5, 1.5);
+    public void threeFullHitsInARowPayOnTheThird(GameTestHelper helper) {
+        String id = "kingdoms:aurelia_oathblade_3";
+        var player = human(helper, id, 1.5, 1.5);
         Mob zombie = still(helper, 1.5, 3);
-        float zombieBefore = zombie.getHealth();
-        parry(helper, player, "kingdoms:aurelia_oathblade_1");
-        helper.assertTrue(Parry.open(player.getUUID()), "a plain right click raises the parry");
-        var level = helper.getLevel();
-        boolean landed = player.hurtServer(level, level.damageSources().mobAttack(zombie), 5f);
-        helper.assertTrue(!landed && player.getHealth() == player.getMaxHealth(), "the first melee hit is stopped");
-        helper.assertTrue(!Parry.open(player.getUUID()), "a parry takes one hit, not a stream");
-        player.damageCooldownTime = 0;
-        player.hurtServer(level, level.damageSources().mobAttack(zombie), 5f);
-        helper.assertTrue(player.getHealth() < player.getMaxHealth(), "the next hit lands");
-        helper.runAfterDelay(2, () -> {
-            helper.assertTrue(zombie.getHealth() <= zombieBefore - 5.9f, "the counter cuts the attacker for 6, it lost "
-                    + (zombieBefore - zombie.getHealth()));
-            helper.assertTrue(zombie.hasEffect(MobEffects.WEAKNESS) && zombie.hasEffect(MobEffects.SLOWNESS),
-                    "and leaves it weak and slow");
-            helper.succeed();
-        });
+        float before = zombie.getHealth();
+        blow(player, zombie, 1f);
+        helper.assertValueEqual(Combo.count(player, id), 1, "the first full hit");
+        blow(player, zombie, 1f);
+        helper.assertValueEqual(Combo.count(player, id), 2, "the second");
+        helper.assertTrue(zombie.getHealth() == before, "the first two add nothing to the blow");
+        blow(player, zombie, 1f);
+        helper.assertValueEqual(Combo.count(player, id), 3, "the third");
+        float lost = before - zombie.getHealth();
+        helper.assertTrue(lost >= 8.9f && lost <= 9.1f, "the third adds 9 to the blade's 6, for 15; it added " + lost);
+        blow(player, zombie, 1f);
+        helper.assertValueEqual(Combo.count(player, id), 1, "then it starts again at 1");
+        helper.succeed();
     }
 
     @GameTest(maxTicks = 60)
-    public void mikiriStopsAnArrowButNeverAFallAnExplosionOrMagic(GameTestHelper helper) {
-        var player = human(helper, "kingdoms:aurelia_oathblade_2", 1.5, 1.5);
-        var level = helper.getLevel();
-        parry(helper, player, "kingdoms:aurelia_oathblade_2");
-        player.hurtServer(level, level.damageSources().fall(), 2f);
-        helper.assertTrue(player.getHealth() < player.getMaxHealth(), "a fall is not parried");
-        player.damageCooldownTime = 0;
-        float h = player.getHealth();
-        player.hurtServer(level, level.damageSources().explosion(null, null), 2f);
-        helper.assertTrue(player.getHealth() < h, "an explosion is not parried");
-        player.damageCooldownTime = 0;
-        h = player.getHealth();
-        player.hurtServer(level, level.damageSources().magic(), 2f);
-        helper.assertTrue(player.getHealth() < h, "magic is not parried");
-        helper.assertTrue(Parry.open(player.getUUID()), "and none of them used the parry up");
-        player.damageCooldownTime = 0;
-        h = player.getHealth();
-        var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(level, player.getX(), player.getY() + 5, player.getZ(),
-                new ItemStack(net.minecraft.world.item.Items.ARROW), null);
-        boolean landed = player.hurtServer(level, level.damageSources().arrow(arrow, null), 4f);
-        helper.assertTrue(!landed && player.getHealth() == h, "an arrow is stopped, even with no archer to answer");
+    public void aRankOneThirdHitAddsSix(GameTestHelper helper) {
+        String id = "kingdoms:aurelia_oathblade_1";
+        var player = human(helper, id, 1.5, 1.5);
+        Mob zombie = still(helper, 1.5, 3);
+        float before = zombie.getHealth();
+        for (int i = 0; i < 3; i++) blow(player, zombie, 1f);
+        float lost = before - zombie.getHealth();
+        helper.assertTrue(lost >= 5.9f && lost <= 6.1f, "rank I's third adds 6 to its 5, for 11; it added " + lost);
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 60)
+    public void aWeakHitBreaksTheCombo(GameTestHelper helper) {
+        String id = "kingdoms:aurelia_oathblade_3";
+        var player = human(helper, id, 1.5, 1.5);
+        Mob zombie = still(helper, 1.5, 3);
+        blow(player, zombie, 1f);
+        blow(player, zombie, 1f);
+        float before = zombie.getHealth();
+        blow(player, zombie, 0.5f);
+        helper.assertValueEqual(Combo.count(player, id), 0, "a hit before the arm is back counts nothing and breaks it");
+        helper.assertTrue(zombie.getHealth() == before, "so it pays nothing");
+        blow(player, zombie, 1f);
+        helper.assertValueEqual(Combo.count(player, id), 1, "the next full hit starts again");
         helper.succeed();
     }
 
     @GameTest(maxTicks = 80)
-    public void anUnusedParryRunsOutAfterThreeQuartersOfASecond(GameTestHelper helper) {
-        var player = human(helper, "kingdoms:aurelia_oathblade_1", 1.5, 1.5);
+    public void theComboRunsOutAfterASecondAndAHalf(GameTestHelper helper) {
+        String id = "kingdoms:aurelia_oathblade_3";
+        var player = human(helper, id, 1.5, 1.5);
         Mob zombie = still(helper, 1.5, 3);
-        parry(helper, player, "kingdoms:aurelia_oathblade_1");
-        helper.runAfterDelay(20, () -> {
-            var level = helper.getLevel();
-            player.hurtServer(level, level.damageSources().mobAttack(zombie), 3f);
-            helper.assertTrue(player.getHealth() < player.getMaxHealth(), "after the window a hit lands");
+        blow(player, zombie, 1f);
+        blow(player, zombie, 1f);
+        helper.runAfterDelay(25, () -> {
+            helper.assertValueEqual(Combo.count(player, id), 2, "still up inside the window");
+            helper.runAfterDelay(10, () -> {
+                helper.assertValueEqual(Combo.count(player, id), 0, "gone once 1.5s pass with no hit");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(maxTicks = 40)
+    public void puttingTheBladeAwayBreaksTheCombo(GameTestHelper helper) {
+        String id = "kingdoms:aurelia_oathblade_3";
+        var player = human(helper, id, 1.5, 1.5);
+        Mob zombie = still(helper, 1.5, 3);
+        blow(player, zombie, 1f);
+        blow(player, zombie, 1f);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.runAfterDelay(2, () -> {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item(id)));
+            helper.assertValueEqual(Combo.count(player, id), 0, "a blade put away loses its combo");
             helper.succeed();
         });
     }
 
-    @GameTest(maxTicks = 60)
-    public void aRankThreeParryStrengthensAlliesNearby(GameTestHelper helper) {
-        var lord = human(helper, "kingdoms:aurelia_oathblade_3", 1.5, 1.5);
-        var ally = human(helper, "kingdoms:aurelia_oathblade_1", 3.5, 1.5);
+    @GameTest(maxTicks = 40)
+    public void beingHitDoesNotBreakTheCombo(GameTestHelper helper) {
+        String id = "kingdoms:aurelia_oathblade_3";
+        var player = human(helper, id, 1.5, 1.5);
         Mob zombie = still(helper, 1.5, 3);
-        parry(helper, lord, "kingdoms:aurelia_oathblade_3");
-        lord.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(zombie), 3f);
+        blow(player, zombie, 1f);
+        blow(player, zombie, 1f);
+        player.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(zombie), 2f);
         helper.runAfterDelay(2, () -> {
-            helper.assertTrue(lord.hasEffect(MobEffects.STRENGTH) && ally.hasEffect(MobEffects.STRENGTH),
-                    "a rank 3 parry gives Strength to the parrier and allies within 6 blocks");
-            helper.succeed();
-        });
-    }
-
-    @GameTest(maxTicks = 60)
-    public void aRankOneParryGivesNoStrength(GameTestHelper helper) {
-        var player = human(helper, "kingdoms:aurelia_oathblade_1", 1.5, 1.5);
-        Mob zombie = still(helper, 1.5, 3);
-        parry(helper, player, "kingdoms:aurelia_oathblade_1");
-        player.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(zombie), 3f);
-        helper.runAfterDelay(2, () -> {
-            helper.assertTrue(!player.hasEffect(MobEffects.STRENGTH), "only rank 3 strengthens");
+            helper.assertValueEqual(Combo.count(player, id), 2, "a blow taken leaves the count alone");
             helper.succeed();
         });
     }
@@ -170,7 +177,7 @@ public final class OathbladeGameTest {
         player.setShiftKeyDown(true);
         helper.runAfterDelay(SETTLES, () -> {
             blade.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-            helper.assertTrue(player.isUsingItem(), "sneak and right click starts the draw");
+            helper.assertTrue(player.isUsingItem(), "a right click starts the draw");
             helper.runAfterDelay(22, () -> {
                 blade.releaseUsing(player.getMainHandItem(), helper.getLevel(), player, 0);
                 player.stopUsingItem();
@@ -237,9 +244,11 @@ public final class OathbladeGameTest {
                     player.stopUsingItem();
                     helper.runAfterDelay(12, () -> {
                         double went = player.getZ() - startZ;
-                        helper.assertTrue(went >= 2.9 && went <= 4.5, "a quick release dashes about 3 blocks, went " + went);
+                        // 6 ticks of the 10 tick draw (0.5s since 2026-11-14), past the 5 tick least: a fifth of the
+                        // way from 3 blocks to 10, and from half the cut to all of it
+                        helper.assertTrue(went >= 2.9 && went <= 5.2, "a quick release dashes about 4 blocks, went " + went);
                         float lost = before - zombie.getHealth();
-                        helper.assertTrue(lost >= 2.9f && lost < 4.5f, "and cuts for about half, lost " + lost);
+                        helper.assertTrue(lost >= 2.9f && lost < 4.5f, "and cuts for a little over half, lost " + lost);
                         helper.succeed();
                     });
                 });
@@ -293,61 +302,36 @@ public final class OathbladeGameTest {
     }
 
     /**
-     * The sword is offered as drawable (the bow pose) only while a right click would draw: sneaking, with Quickdraw off
-     * recharge. A plain right click, the parry, must never pose or slow the player.
+     * The sword is offered as drawable (the bow pose) while a right click would draw: Quickdraw is its only right click
+     * since 2026-11-14, so standing or sneaking, with Quickdraw off recharge.
      */
     @GameTest(maxTicks = 60)
-    public void theDrawIsOfferedOnlyWhileSneaking(GameTestHelper helper) {
+    public void theDrawIsOfferedStandingOrSneaking(GameTestHelper helper) {
         var player = human(helper, "kingdoms:aurelia_oathblade_1", 1.5, 1.5);
         helper.runAfterDelay(SETTLES, () -> {
-            helper.assertTrue(!foundry.mc.Charging.drawSettled(player, "kingdoms:aurelia_oathblade_1"), "standing, the sword cannot be drawn");
+            helper.assertTrue(foundry.mc.Charging.drawSettled(player, "kingdoms:aurelia_oathblade_1"), "standing, the sword can be drawn");
             player.setShiftKeyDown(true);
             helper.runAfterDelay(SETTLES, () -> {
-                helper.assertTrue(foundry.mc.Charging.drawSettled(player, "kingdoms:aurelia_oathblade_1"), "sneaking, it can");
+                helper.assertTrue(foundry.mc.Charging.drawSettled(player, "kingdoms:aurelia_oathblade_1"), "sneaking, too");
                 helper.succeed();
             });
         });
     }
 
-    /** Sneak and right click before the client was offered the draw: no hold that would never end, a cast that fires itself. */
+    /** A right click before the client was offered the draw: no hold that would never end, a cast that fires itself. */
     @GameTest(maxTicks = 80)
     public void aDrawPressedBeforeTheClientCanDrawCastsInstead(GameTestHelper helper) {
         var player = human(helper, "kingdoms:aurelia_oathblade_1", 0.4, 0.4);
         player.setYRot(-45f);
         var start = player.position();
         moveLikeAClient(helper, player);
-        helper.runAfterDelay(SETTLES, () -> {
-            player.setShiftKeyDown(true);
-            item("kingdoms:aurelia_oathblade_1").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-            helper.assertTrue(!player.isUsingItem() && foundry.mc.Charging.casting(player.getUUID()), "the press becomes a cast");
-            helper.runAfterDelay(36, () -> {
-                double went = player.position().subtract(start).horizontalDistance();
-                helper.assertTrue(went > 9.5, "which dashes at full charge by itself, went " + went);
-                helper.succeed();
-            });
-        });
-    }
-
-    /** Holding right click does not parry: a held click repeats, and only a new press counts once the recharge is over. */
-    @GameTest(maxTicks = 320)
-    public void aHeldRightClickDoesNotParryWhenTheRechargeEnds(GameTestHelper helper) {
-        var player = human(helper, "kingdoms:aurelia_oathblade_3", 1.5, 1.5);
-        var blade = item("kingdoms:aurelia_oathblade_3");
-        parry(helper, player, "kingdoms:aurelia_oathblade_3");
-        helper.assertTrue(Parry.open(player.getUUID()), "the first press parries");
-        boolean[] reopened = {false};
-        int[] ticks = {0};
-        // a held click: the client repeats the use every 4 ticks, through the 10 s recharge and past it
-        helper.onEachTick(() -> {
-            ticks[0]++;
-            if (ticks[0] < 250 && ticks[0] % 4 == 0) blade.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-            if (ticks[0] > 20 && ticks[0] < 250 && Parry.open(player.getUUID())) reopened[0] = true;
-            if (ticks[0] == 262) {
-                helper.assertTrue(!reopened[0], "a held click never parried again");
-                blade.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-                helper.assertTrue(Parry.open(player.getUUID()), "a new press after letting go parries");
-                helper.succeed();
-            }
+        // pressed in the first tick, before any drawable copy reached the client
+        item("kingdoms:aurelia_oathblade_1").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!player.isUsingItem() && foundry.mc.Charging.casting(player.getUUID()), "the press becomes a cast");
+        helper.runAfterDelay(36, () -> {
+            double went = player.position().subtract(start).horizontalDistance();
+            helper.assertTrue(went > 9.5, "which dashes at full charge by itself, went " + went);
+            helper.succeed();
         });
     }
 }

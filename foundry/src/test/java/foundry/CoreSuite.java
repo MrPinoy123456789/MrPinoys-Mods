@@ -46,6 +46,7 @@ public final class CoreSuite {
         enchanting();
         iaijutsu();
         impact();
+        twoAbility();
         netherMechanics();
         armsEngine();
         arms();
@@ -894,6 +895,34 @@ public final class CoreSuite {
         check(badId.def() == null, "invalid id blocks the def");
     }
 
+    /**
+     * The two ability weapons' new types (2026-11-14 plan): combo only on a blow, mark_pull only on a bolt's hit, pull only
+     * on a right click, thorns on a right click or when struck, and the on_hurt trigger.
+     */
+    private static void twoAbility() {
+        String combo = "{\"type\":\"combo\",\"window\":30,\"steps\":3}";
+        check(ItemParser.parse("c.json", withMechanics("[{\"trigger\":\"on_hit_entity\",\"actions\":[" + combo + "]},"
+                + "{\"trigger\":\"on_hit_entity\",\"conditions\":[{\"type\":\"combo\",\"count\":3}],"
+                + "\"actions\":[{\"type\":\"damage\",\"amount\":9,\"ignore_hit_delay\":true}]}]")).def() != null,
+                "a combo on a blow, and a step that reads it, parse");
+        check(hasError(withMechanics("[{\"trigger\":\"on_use\",\"actions\":[" + combo + "]}]"), "only in on_hit_entity"),
+                "a combo off a blow is refused");
+        String mark = "{\"type\":\"mark_pull\",\"window\":60,\"range\":20}";
+        check(ItemParser.parse("p.json", withMechanics("[{\"trigger\":\"on_bolt_hit\",\"tag\":\"t\",\"actions\":[" + mark + "]},"
+                + "{\"trigger\":\"on_use\",\"conditions\":[{\"type\":\"pull_ready\",\"value\":true}],"
+                + "\"actions\":[{\"type\":\"pull\",\"stop\":2}]}]")).def() != null, "a pull and its mark parse");
+        check(hasError(withMechanics("[{\"trigger\":\"on_use\",\"actions\":[" + mark + "]}]"), "only in on_bolt_hit"),
+                "mark_pull off a bolt's hit is refused");
+        check(hasError(withMechanics("[{\"trigger\":\"on_swing\",\"actions\":[{\"type\":\"pull\"}]}]"), "only works on an on_use"),
+                "a pull off a right click is refused");
+        check(ItemParser.parse("w.json", withMechanics("[{\"trigger\":\"on_hurt\",\"cooldown_ticks\":360,"
+                + "\"conditions\":[{\"type\":\"melee_hit\",\"value\":true}],"
+                + "\"actions\":[{\"type\":\"thorns\",\"window\":40,\"amount\":3}]}]")).def() != null,
+                "a ward that rises when struck parses");
+        check(hasError(withMechanics("[{\"trigger\":\"on_swing\",\"actions\":[{\"type\":\"thorns\",\"window\":40,\"amount\":3}]}]"),
+                "on_use or on_hurt"), "thorns on a left click is refused");
+    }
+
     private static String withMechanics(String mechanics) {
         return GOOD.replace("\"durability\": 500", "\"durability\": 500, \"mechanics\": " + mechanics);
     }
@@ -1057,7 +1086,7 @@ public final class CoreSuite {
         try {
             var text = java.nio.file.Files.readString(java.nio.file.Path.of("examples/content/kingdoms/items/everdelle_wand_1.json"));
             var wand = ItemParser.parse("everdelle_wand_1.json", text);
-            check(wand.def() != null && wand.def().mechanics().size() == 5, "the Everdelle wand parses with five mechanics");
+            check(wand.def() != null && wand.def().mechanics().size() == 3, "the Everdelle wand parses with three mechanics");
             var moved = ItemParser.parse("fairy_wand.json",
                     java.nio.file.Files.readString(java.nio.file.Path.of("examples/content/demo/items/fairy_wand.json")));
             check(moved.def() != null && "kingdoms:everdelle_wand_1".equals(String.valueOf(moved.def().replacedBy()))
@@ -1310,9 +1339,13 @@ public final class CoreSuite {
         double melee = def.attackDamage();
         String bolt = null;
         int swingCooldown = 0;
+        // a combo's steps: a blow that pays only on one step of it pays once in that many blows
+        int steps = 1;
+        for (var m : def.mechanics()) for (var a : m.actions()) if (a.type().equals("combo")) steps = a.intParam("steps", 1);
         for (var m : def.mechanics()) {
             if (m.trigger() == foundry.core.mechanics.Trigger.ON_HIT_ENTITY) {
-                for (var a : m.actions()) if (a.type().equals("damage")) melee += a.decimalParam("amount", 0);
+                boolean onStep = m.conditions().stream().anyMatch(c -> c.type().equals("combo"));
+                for (var a : m.actions()) if (a.type().equals("damage")) melee += a.decimalParam("amount", 0) / (onStep ? steps : 1);
             }
             if (m.trigger() == foundry.core.mechanics.Trigger.ON_SWING) {
                 swingCooldown = m.cooldownTicks();
@@ -1320,7 +1353,13 @@ public final class CoreSuite {
             }
         }
         double meleeDps = melee * def.attackSpeed();
+        // the Oathblade's three hit combo is knowingly over (owner, 2026-11-14, third hit "15"; ranks I and II matched):
+        // 11.2, 12.8 and 14.4 a second, about what the blade did with its bleed
+        if (name.startsWith("aurelia_oathblade")) yard = new double[] {11.2, 12.8, 14.4}[tier - 1];
         check(meleeDps <= yard + 0.01, name + " melee " + meleeDps + " a second is at most a tier " + tier + " sword's " + yard);
+        // Bramble Burst on every left click with no recharge (owner, 2026-11-14, ruled C, warned it roots a group for
+        // good at click speed): the bolt's rate is the player's clicking, so the staff has no bolt yardstick
+        if (name.startsWith("faeloria_staff")) bolt = null;
         if (bolt != null) {
             double hit = 0;
             for (var m : def.mechanics()) {
@@ -1511,8 +1550,9 @@ public final class CoreSuite {
             double cap = name.equals("arquebus") ? 14.5 : name.equals("quake_maul") ? 14.6 : 12.8;
             check(total <= cap + 0.01, name + " does " + total + " damage a second, at most the " + cap + " yardstick");
             if (name.equals("arquebus")) {
-                // fully enchanted it stays under the cap, and it takes the five enchantments and nothing else by id
-                double full = 3 + (13 + foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * foundry.core.GunEnchants.POWER_MAX) * 20.0
+                // fully enchanted it stays under the cap (a 10 shot since Steady Aim went, 2026-11-14), and it takes the
+                // five enchantments and nothing else by id
+                double full = 3 + (10 + foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * foundry.core.GunEnchants.POWER_MAX) * 20.0
                         / (foundry.core.GunEnchants.charge(25, foundry.core.GunEnchants.QUICK_CHARGE_MAX) + 5);
                 check(Math.abs(total - full) < 0.01 && foundry.core.GunEnchants.charge(25, 3) == 22
                         && foundry.core.GunEnchants.charge(2, 3) == 1, "the Arquebus at Power V, Quick Charge III does "

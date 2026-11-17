@@ -18,8 +18,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The Fairies' Everdelle Wand: three inputs, bolts that land on a later tick, an area heal and the swing detection, and
- * the old demo:fairy_wand turning into it in a player's inventory.
+ * The Fairies' Everdelle Wand (two ability plan, owner 2026-11-14): a sparkle bolt on the left click that lands on a later
+ * tick and slows, Healing Light on any right click, the swing detection, and the old demo:fairy_wand turning into it in a
+ * player's inventory.
  */
 public final class WandGameTest {
     /** Looked up on use: the class loads during test discovery, and a missing id would quietly resolve to air. */
@@ -46,9 +47,9 @@ public final class WandGameTest {
     }
 
     @GameTest
-    public void theWandIsRegisteredWithItsFiveMechanics(GameTestHelper helper) {
+    public void theWandIsRegisteredWithItsThreeMechanics(GameTestHelper helper) {
         helper.assertTrue(BuiltInRegistries.ITEM.containsKey(Identifier.parse("kingdoms:everdelle_wand_1")), "the wand is registered");
-        helper.assertValueEqual(foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:everdelle_wand_1")).mechanics().size(), 5, "mechanics");
+        helper.assertValueEqual(foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:everdelle_wand_1")).mechanics().size(), 3, "mechanics");
         helper.succeed();
     }
 
@@ -77,13 +78,13 @@ public final class WandGameTest {
     }
 
     @GameTest
-    public void aRightClickCastsMischiefAndItsArmSwingIsNotALeftClick(GameTestHelper helper) {
+    public void aRightClickHealsAndItsArmSwingIsNotALeftClick(GameTestHelper helper) {
         var player = holder(helper, 1.5, 1.5);
         wand().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-        helper.assertValueEqual(Bolts.liveFor(player.getUUID()), 1, "Mischief launches its bolt");
+        helper.assertTrue(player.hasEffect(MobEffects.REGENERATION), "a right click is Healing Light");
         player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
         Swings.observe(player, now(player));
-        helper.assertValueEqual(Bolts.liveFor(player.getUUID()), 1, "the swing that follows a right click launches no sparkle bolt");
+        helper.assertValueEqual(Bolts.liveFor(player.getUUID()), 0, "the swing that follows a right click launches no sparkle bolt");
         helper.succeed();
     }
 
@@ -106,15 +107,15 @@ public final class WandGameTest {
         helper.assertTrue(caster.hasEffect(MobEffects.REGENERATION), "the caster is healed");
         helper.assertTrue(near.hasEffect(MobEffects.REGENERATION), "a player within five blocks is healed");
         helper.assertTrue(!far.hasEffect(MobEffects.REGENERATION), "a player far away is not");
-        helper.assertValueEqual(Bolts.liveFor(caster.getUUID()), 0, "sneaking launches no Mischief bolt");
+        helper.assertValueEqual(Bolts.liveFor(caster.getUUID()), 0, "the heal launches no bolt");
         helper.succeed();
     }
 
     @GameTest
-    public void plainRightClickDoesNotHeal(GameTestHelper helper) {
+    public void aPlainRightClickHealsToo(GameTestHelper helper) {
         var caster = holder(helper, 1.5, 1.5);
         wand().use(helper.getLevel(), caster, InteractionHand.MAIN_HAND);
-        helper.assertTrue(!caster.hasEffect(MobEffects.REGENERATION), "Healing Light needs sneaking");
+        helper.assertTrue(caster.hasEffect(MobEffects.REGENERATION), "Healing Light needs no sneak since 2026-11-14");
         helper.succeed();
     }
 
@@ -135,54 +136,16 @@ public final class WandGameTest {
     }
 
     @GameTest
-    public void aMischiefBoltLiftsWhatItHits(GameTestHelper helper) {
+    public void aSparkleBoltSlowsWhatItHitsAndSetsNoFire(GameTestHelper helper) {
         var player = holder(helper, 1.5, 1.5);
-        LivingEntity zombie = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 4);
+        LivingEntity zombie = helper.spawn(EntityTypes.HUSK, 1, 2, 4);
         ((net.minecraft.world.entity.Mob) zombie).setNoAi(true);
-        wand().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        leftClick(player);
         helper.runAfterDelay(12, () -> {
-            helper.assertTrue(zombie.hasEffect(MobEffects.LEVITATION), "lifted off the ground");
-            helper.assertTrue(!zombie.hasEffect(MobEffects.BLINDNESS) && !zombie.hasEffect(MobEffects.SLOWNESS),
-                    "Mischief no longer blinds or slows (the Fae own deception)");
-            helper.assertTrue(!player.hasEffect(MobEffects.LEVITATION), "the caster is untouched");
-            helper.succeed();
-        });
-    }
-
-    /**
-     * Mischief bursts where it lands, on a wall as well as on a body: every enemy around the spot is hurt and lifted,
-     * and a Fairy standing in it is neither (the bolt flies through her too).
-     */
-    @GameTest
-    @SuppressWarnings("removal")
-    public void aMischiefBurstOnAWallHitsEveryEnemyAroundAndSparesFairies(GameTestHelper helper) {
-        for (int x = 0; x < 4; x++) {
-            for (int y = 2; y < 5; y++) helper.setBlock(new net.minecraft.core.BlockPos(x, y, 6), net.minecraft.world.level.block.Blocks.STONE);
-        }
-        var player = holder(helper, 1.5, 1.5);
-        // husks either side of the bolt's line, so it passes them and bursts on the wall behind
-        LivingEntity left = helper.spawn(EntityTypes.HUSK, new net.minecraft.world.phys.Vec3(0.3, 2, 5));
-        LivingEntity right = helper.spawn(EntityTypes.HUSK, new net.minecraft.world.phys.Vec3(2.7, 2, 5));
-        ((net.minecraft.world.entity.Mob) left).setNoAi(true);
-        ((net.minecraft.world.entity.Mob) right).setNoAi(true);
-        // a Fairy standing right in the bolt's path and inside the burst
-        var fairy = helper.makeMockServerPlayerInLevel();
-        fairy.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        fairy.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
-        var at = helper.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2, 4));
-        fairy.snapTo(at.x, at.y, at.z, 0f, 0f);
-        TestPerms.grant(fairy, "race:everdelle");
-        float leftBefore = left.getHealth(), rightBefore = right.getHealth(), fairyBefore = fairy.getHealth();
-        wand().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-        helper.runAfterDelay(12, () -> {
-            helper.assertValueEqual(Bolts.liveFor(player.getUUID()), 0, "the bolt has landed");
-            helper.assertTrue(left.getHealth() <= leftBefore - 3.9f && right.getHealth() <= rightBefore - 3.9f,
-                    "both husks are hurt by the burst, they lost " + (leftBefore - left.getHealth()) + " and "
-                            + (rightBefore - right.getHealth()));
-            helper.assertTrue(left.hasEffect(MobEffects.LEVITATION) && right.hasEffect(MobEffects.LEVITATION), "and lifted");
-            helper.assertTrue(fairy.getHealth() == fairyBefore && !fairy.hasEffect(MobEffects.LEVITATION),
-                    "the Fairy in the path and the burst is untouched");
-            helper.assertTrue(!player.hasEffect(MobEffects.LEVITATION), "and so is the caster");
+            var slow = zombie.getEffect(MobEffects.SLOWNESS);
+            helper.assertTrue(slow != null && slow.getAmplifier() == 0, "Slowness I on what the bolt hit (owner, 2026-11-14)");
+            helper.assertTrue(!zombie.isOnFire() && !foundry.mc.FairyFire.on(zombie), "and no Fairy Fire");
+            helper.assertTrue(!player.hasEffect(MobEffects.SLOWNESS), "the caster is untouched");
             helper.succeed();
         });
     }

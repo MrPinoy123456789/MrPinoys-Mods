@@ -22,8 +22,9 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Crown Mace (docs/2026-11-09-crown-mace.md on feature/crown-mace-design): a real mace's smash, Crown's Call for
- * the holder's kingdom only and never for the holder alone, and a retired trophy with no powers.
+ * The Crown Mace (docs/2026-11-09-crown-mace.md on feature/crown-mace-design): a real mace's smash and its Royal Glow.
+ * Crown's Call was cut in the two ability plan (owner, 2026-11-14: "remove crowns call"), so the live mace and the
+ * retired trophy call nothing.
  */
 public final class CrownMaceGameTest {
     private static final String CROWN = "kingdoms:crown_mace";
@@ -52,54 +53,20 @@ public final class CrownMaceGameTest {
         return player;
     }
 
-    /** Sneak and right click with an ally near: the ally and the holder get 6s of Speed and Resistance, an enemy nothing. */
+    /** Sneak and right click, or a plain one, with an ally near: no call since 2026-11-14, nobody gets anything. */
     @GameTest(maxTicks = 20)
-    public void crownsCallRalliesTheKingdom(GameTestHelper helper) {
+    public void theCrownMaceCallsNothing(GameTestHelper helper) {
         var holder = player(helper, 1.5, 1.5, CROWN);
         var ally = player(helper, 4.5, 1.5, null);
-        var enemy = player(helper, 1.5, 4.5, null);
         KINGDOMS.put(holder.getUUID(), "Aurelia");
         KINGDOMS.put(ally.getUUID(), "Aurelia");
-        KINGDOMS.put(enemy.getUUID(), "Azrak");
+        item(CROWN).use(helper.getLevel(), holder, InteractionHand.MAIN_HAND);
         holder.setShiftKeyDown(true);
         item(CROWN).use(helper.getLevel(), holder, InteractionHand.MAIN_HAND);
-        helper.assertTrue(ally.hasEffect(MobEffects.SPEED) && ally.hasEffect(MobEffects.RESISTANCE)
-                && ally.getEffect(MobEffects.RESISTANCE).getDuration() == 120, "the ally gets 6s of Speed and Resistance");
-        helper.assertTrue(holder.hasEffect(MobEffects.SPEED), "the holder rallies too");
-        helper.assertFalse(enemy.hasEffect(MobEffects.SPEED) || enemy.hasEffect(MobEffects.RESISTANCE), "an enemy gets nothing");
-        helper.succeed();
-    }
-
-    /** Alone (the nearest ally 20 blocks off), the call does nothing and costs no recharge; unsneaked it does nothing. */
-    @GameTest(maxTicks = 20)
-    public void crownsCallNeedsSomeoneToRally(GameTestHelper helper) {
-        var holder = player(helper, 1.5, 1.5, CROWN);
-        var ally = player(helper, 1.5, 21.5, null);
-        KINGDOMS.put(holder.getUUID(), "Faeloria");
-        KINGDOMS.put(ally.getUUID(), "Faeloria");
-        var level = helper.getLevel();
-        item(CROWN).use(level, holder, InteractionHand.MAIN_HAND);
-        helper.assertFalse(holder.hasEffect(MobEffects.SPEED), "a plain right click calls nothing");
-        holder.setShiftKeyDown(true);
-        item(CROWN).use(level, holder, InteractionHand.MAIN_HAND);
-        helper.assertFalse(holder.hasEffect(MobEffects.SPEED) || holder.hasEffect(MobEffects.RESISTANCE), "a lone holder got the call");
-        helper.assertFalse(ally.hasEffect(MobEffects.SPEED), "an ally 20 blocks off got the call");
-        // the ally walks up: the call works at once, so the refused one cost no recharge
-        var near = helper.absoluteVec(new Vec3(4.5, 2, 1.5));
-        ally.snapTo(near.x, near.y, near.z, 0f, 0f);
-        item(CROWN).use(level, holder, InteractionHand.MAIN_HAND);
-        helper.assertTrue(ally.hasEffect(MobEffects.SPEED) && holder.hasEffect(MobEffects.RESISTANCE), "the call works once an ally is near");
-        helper.succeed();
-    }
-
-    /** A player in no kingdom has nobody to rally, even beside another player in no kingdom. */
-    @GameTest(maxTicks = 20)
-    public void crownsCallNeedsAKingdom(GameTestHelper helper) {
-        var holder = player(helper, 1.5, 1.5, CROWN);
-        var other = player(helper, 3.5, 1.5, null);
-        holder.setShiftKeyDown(true);
-        item(CROWN).use(helper.getLevel(), holder, InteractionHand.MAIN_HAND);
-        helper.assertFalse(holder.hasEffect(MobEffects.SPEED) || other.hasEffect(MobEffects.SPEED), "a kingdomless call went off");
+        helper.assertFalse(ally.hasEffect(MobEffects.SPEED) || ally.hasEffect(MobEffects.RESISTANCE)
+                || holder.hasEffect(MobEffects.SPEED), "the Crown Mace still called");
+        helper.assertTrue(foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse(CROWN)).mechanics().stream()
+                .anyMatch(m -> "Royal Glow".equals(m.name())), "it keeps its Royal Glow");
         helper.succeed();
     }
 

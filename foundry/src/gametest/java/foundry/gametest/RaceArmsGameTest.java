@@ -218,9 +218,12 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
-    /** The Oathblade's bleed: a stack a blow, three at most, 0.5 a stack a second, and no knockback from a bite. */
+    /**
+     * A bleed: a stack a blow, three at most, 0.5 a stack a second, and no knockback from a bite. The Oathblade's bleed
+     * was cut (owner, 2026-11-14: "no bleed"); the bleed action stays for other content.
+     */
     @GameTest(maxTicks = 140)
-    public void theOathbladeBleedStacksToThreeAndBites(GameTestHelper helper) {
+    public void aBleedStacksToThreeAndBitesAndTheOathbladeHasNone(GameTestHelper helper) {
         var p = player(helper, 1.5, 2, 1.5, "kingdoms:aurelia_oathblade_1");
         Mob target = golem(helper, 1.5, 2, 4.5);
         for (int i = 0; i < 4; i++) foundry.mc.Bleed.cut(p, target, 0.5, 4, 3, 0xB0101A);
@@ -234,13 +237,16 @@ public final class RaceArmsGameTest {
         helper.runAfterDelay(4 * 20 + 25, () -> {
             helper.assertValueEqual(foundry.mc.Bleed.stacks(target), 0, "the bleed outlasted 4s");
             var blade = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:aurelia_oathblade_1"));
-            helper.assertTrue(blade.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("bleed")
-                    && a.param("max_stacks", "").equals("3") && a.param("per_stack", "").startsWith("0.5")), "the Oathblade has no bleed of 0.5 to 3 stacks");
+            helper.assertFalse(blade.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("bleed")),
+                    "the Oathblade still bleeds");
             helper.succeed();
         });
     }
 
-    /** The staff's root and poison are half again, and a rooted player cannot be rooted again for 5s after. */
+    /**
+     * The staff's root and poison are half again, and a rooted player cannot be rooted again for 5s after. Thorn Bolt and
+     * its poison were cut (owner, 2026-11-14); Bramble Burst is the left click, with no recharge.
+     */
     @GameTest(maxTicks = 20)
     public void theStaffRootIsLongerAndGuarded(GameTestHelper helper) {
         var staff = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:faeloria_staff_1"));
@@ -249,8 +255,9 @@ public final class RaceArmsGameTest {
                 && a.param("duration", "").equals("60") && a.param("root_guard", "").equals("100")), "the root is not 3s and guarded");
         helper.assertTrue(actions.stream().anyMatch(a -> a.type().equals("apply_effect") && a.param("effect", "").equals("minecraft:poison")
                 && a.param("duration", "").equals("150")), "the burst's poison is not 7.5s");
-        helper.assertTrue(actions.stream().anyMatch(a -> a.type().equals("apply_effect") && a.param("effect", "").equals("minecraft:poison")
-                && a.param("duration", "").equals("90")), "the bolt's poison is not 4.5s");
+        helper.assertTrue(staff.mechanics().stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_SWING
+                && "Bramble Burst".equals(m.name()) && m.cooldownTicks() == 0), "Bramble Burst is not the left click with no recharge");
+        helper.assertFalse(staff.mechanics().stream().anyMatch(m -> "Thorn Bolt".equals(m.name())), "Thorn Bolt is still there");
         var victim = player(helper, 1.5, 2, 1.5, null);
         helper.assertTrue(foundry.mc.RootGuard.allow(victim, 60, 100), "the first root was refused");
         helper.assertFalse(foundry.mc.RootGuard.allow(victim, 30, 100), "a second root chained onto the first");
@@ -261,7 +268,8 @@ public final class RaceArmsGameTest {
 
     /**
      * Fairy Fire: the target burns and its armour is halved for the time, with fire resistance only the burn stops, and
-     * the armour comes back exactly when it ends.
+     * the armour comes back exactly when it ends. The wand's sparkle bolt slows instead since 2026-11-14 (owner: "remove the
+     * fire from sparklebolt but add slowness I"); the fairy_fire action stays for other content.
      */
     @GameTest(maxTicks = 80)
     public void fairyFireBurnsAndHalvesArmour(GameTestHelper helper) {
@@ -291,8 +299,11 @@ public final class RaceArmsGameTest {
             helper.assertTrue(zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).getModifier(foundry.mc.FairyFire.MODIFIER) == null,
                     "the armour cut outlasted Fairy Fire");
             var wand = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:everdelle_wand_1"));
-            helper.assertTrue(wand.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("fairy_fire")
-                    && a.param("ticks", "").equals("60")), "the sparkle bolt has no 3s Fairy Fire");
+            helper.assertFalse(wand.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("fairy_fire")),
+                    "the sparkle bolt still sets Fairy Fire");
+            helper.assertTrue(wand.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("apply_effect")
+                    && a.param("effect", "").equals("minecraft:slowness") && a.param("duration", "").equals("60")
+                    && a.param("amplifier", "0").equals("0")), "the sparkle bolt has no 3s of Slowness I");
             helper.succeed();
         });
     }
@@ -606,9 +617,9 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
-    /** A left click fires a loaded gun once; a shot does 10, or 6 from past 24 blocks. */
+    /** A left click fires a loaded gun once; a shot flies 63 blocks and does 10 the whole way (owner, 2026-11-14). */
     @GameTest(maxTicks = 20)
-    public void aShotHitsHardAndFallsOffAtRange(GameTestHelper helper) {
+    public void aShotHitsForTenAllTheWay(GameTestHelper helper) {
         var p = gunner(helper, 1.5, 1.5, 1);
         foundry.mc.MechanicHost.fireNamed("Load", p);
         // aimed at the sky, so the real bolt flies off over nobody's plot
@@ -628,7 +639,10 @@ public final class RaceArmsGameTest {
         foundry.mc.MechanicHost.strike("shot", p, near);
         float far = before - near.getHealth();
         near.discard();
-        helper.assertTrue(Math.abs(far - 6f) < 0.01f, "6 past 24 blocks, did " + far);
+        helper.assertTrue(Math.abs(far - 10f) < 0.01f, "10 at 26 blocks too, did " + far);
+        var gun = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:arquebus"));
+        helper.assertTrue(gun.mechanics().stream().flatMap(m -> m.actions().stream()).filter(a -> a.type().equals("launch_bolt"))
+                .allMatch(a -> a.param("range", "").startsWith("63")), "the shot does not fly 63 blocks");
         helper.succeed();
     }
 
@@ -673,26 +687,14 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
-    /** Steady Aim slows the shooter and makes that one shot 13; it needs a loaded gun and holds for one shot. */
+    /** Steady Aim was cut (owner, 2026-11-14): sneaking or not, the right click loads, and nothing else. */
     @GameTest(maxTicks = 20)
-    public void steadyAimRaisesOneShot(GameTestHelper helper) {
+    public void aSneakingRightClickLoadsAndThereIsNoSteadyAim(GameTestHelper helper) {
         var p = gunner(helper, 1.5, 1.5, 1);
         p.setShiftKeyDown(true);
-        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "nothing to steady before it is loaded");
-        p.setShiftKeyDown(false);
-        foundry.mc.MechanicHost.fireNamed("Load", p);
-        p.setShiftKeyDown(true);
-        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "loaded, sneak and right click steadies");
-        helper.assertTrue(p.hasEffect(MobEffects.SLOWNESS), "the shooter slows");
-        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "once per load");
-        p.snapTo(p.getX(), p.getY(), p.getZ(), 0f, -90f);
-        p.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
-        foundry.mc.Swings.observe(p, helper.getLevel().getServer().getTickCount() + 10);
-        helper.assertFalse(foundry.mc.ArmsRuntime.flagOn(p, "kingdoms:arquebus", "aimed"), "the aimed shot is spent");
-        Mob target = golem(helper, 1.5, 2, 6.5);
-        float before = target.getHealth();
-        foundry.mc.MechanicHost.strike("aimed_shot", p, target);
-        helper.assertTrue(Math.abs(before - target.getHealth() - 13f) < 0.01f, "an aimed shot does 13, did " + (before - target.getHealth()));
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Load", p), "sneaking, it loads");
+        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Steady Aim", p), "and there is no Steady Aim");
+        helper.assertFalse(p.hasEffect(MobEffects.SLOWNESS), "so the shooter is not slowed");
         helper.succeed();
     }
 
@@ -747,9 +749,9 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
-    /** Power keeps full damage 2 blocks further a level (34 at Power V), and adds what GunEnchants says to each shot. */
+    /** Power adds what GunEnchants says to each shot, near or far (no falloff since 2026-11-14). */
     @GameTest(maxTicks = 20)
-    public void powerKeepsFullDamageFurtherOut(GameTestHelper helper) {
+    public void powerAddsToEveryShotNearOrFar(GameTestHelper helper) {
         var p = enchantedGunner(helper, 1.5, 1.5, 0, "minecraft:power", 5);
         float extra = (float) (foundry.core.GunEnchants.POWER_DAMAGE_PER_LEVEL * 5);
         Mob target = golem(helper, 1.5, 2, 6.5);
@@ -768,7 +770,7 @@ public final class RaceArmsGameTest {
         float at36 = before - target.getHealth();
         target.discard();
         helper.assertTrue(Math.abs(at30 - 10f - extra) < 0.01f, "full damage at 30 blocks with Power V, did " + at30);
-        helper.assertTrue(Math.abs(at36 - 6f - extra) < 0.01f, "falls off past 34, did " + at36);
+        helper.assertTrue(Math.abs(at36 - 10f - extra) < 0.01f, "and at 36, did " + at36);
         helper.succeed();
     }
 
@@ -1092,18 +1094,33 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
-    /** Briar Ward: a melee blow taken while it is up costs the attacker 3. */
-    @GameTest(maxTicks = 20)
-    public void briarWardThornsTheAttacker(GameTestHelper helper) {
+    /**
+     * Briar Ward, a passive since 2026-11-14 (owner: "ward passive", ruled A): the first melee blow that lands raises it and
+     * is not thorned; blows in the next 2s cost the attacker 3 each; then it stays down until 18s after it rose.
+     */
+    @GameTest(maxTicks = 80)
+    public void briarWardRisesWhenStruckAndThornsTheNextBlows(GameTestHelper helper) {
         var p = fae(helper, 1.5, 1.5);
         Mob brute = golem(helper, 1.5, 2, 3.5);
-        p.setShiftKeyDown(true);
-        item("kingdoms:thornglaive").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
-        float before = brute.getHealth();
         var world = helper.getLevel();
+        p.setShiftKeyDown(true);
+        item("kingdoms:thornglaive").use(world, p, InteractionHand.MAIN_HAND);
+        p.setShiftKeyDown(false);
+        float before = brute.getHealth();
         p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
-        helper.assertTrue(Math.abs(before - brute.getHealth() - 3f) < 0.01f, "the attacker takes 3, took " + (before - brute.getHealth()));
-        helper.succeed();
+        helper.assertTrue(brute.getHealth() == before, "a sneak right click raises nothing, and the blow that raises it is not thorned");
+        p.damageCooldownTime = 0;
+        p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
+        helper.assertTrue(Math.abs(before - brute.getHealth() - 3f) < 0.01f, "the next blow costs the attacker 3, took " + (before - brute.getHealth()));
+        helper.runAfterDelay(45, () -> {
+            float after = brute.getHealth();
+            p.damageCooldownTime = 0;
+            p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
+            p.damageCooldownTime = 0;
+            p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
+            helper.assertTrue(brute.getHealth() == after, "the ward is down and does not rise again inside its 16s");
+            helper.succeed();
+        });
     }
 
     // ---- Sticky Shiv ----
@@ -1163,61 +1180,65 @@ public final class RaceArmsGameTest {
         helper.succeed();
     }
 
-    /** Smoke Bomb blinds a player close by, never the goblin, and the goblin gets Speed II and vanishes. */
+    /**
+     * The Shiv's right click is Pocket Sand since 2026-11-14 (owner: "give sand to sticky shiv right click"), a 0.5s hold
+     * on a 26s recharge: Speed for 2s and no vanishing. Smoke Bomb is gone. The sand's blind is in GoblinGameTest.
+     */
     @GameTest(maxTicks = 20)
-    public void aSmokeBombBlindsAndSpeedsTheGoblin(GameTestHelper helper) {
+    public void theShivThrowsPocketSandAndNoSmoke(GameTestHelper helper) {
         var g = goblin(helper, 1.5, 1.5);
-        var near = player(helper, 3.0, 2, 1.5, null);
-        var far = player(helper, 6.5, 2, 6.5, null);
-        g.setShiftKeyDown(true);
-        item("kingdoms:sticky_shiv").use(helper.getLevel(), g, InteractionHand.MAIN_HAND);
-        helper.assertTrue(near.hasEffect(MobEffects.BLINDNESS) && near.getEffect(MobEffects.BLINDNESS).getDuration() == 40, "2s of Blindness");
-        helper.assertFalse(far.hasEffect(MobEffects.BLINDNESS) || g.hasEffect(MobEffects.BLINDNESS), "not far off, not the goblin");
+        var shiv = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:sticky_shiv"));
+        helper.assertTrue(shiv.mechanics().stream().anyMatch(m -> "Pocket Sand".equals(m.name()) && m.chargeTicks() == 10
+                && m.cooldownTicks() == 520), "Pocket Sand is not a 0.5s hold on a 26s recharge");
+        helper.assertFalse(shiv.mechanics().stream().anyMatch(m -> "Smoke Bomb".equals(m.name())), "the Smoke Bomb is still there");
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Pocket Sand", g), "the sand flies");
         var speed = g.getEffect(MobEffects.SPEED);
-        helper.assertTrue(speed != null && speed.getAmplifier() == 1 && g.hasEffect(MobEffects.INVISIBILITY), "Speed II and gone");
+        helper.assertTrue(speed != null && speed.getAmplifier() == 0 && speed.getDuration() <= 40, "2s of Speed");
+        helper.assertFalse(g.hasEffect(MobEffects.INVISIBILITY), "and no vanishing");
         helper.succeed();
     }
 
     /**
      * FoundryCooldowns.shift (owner, 2026-11-15, Charter's duel grace to rejoin): a paused fight does not recharge a
-     * weapon ability for free. Mischief (200 ticks) used at 0 and shifted by 100 at 50 is ready at 300, not before. A
+     * weapon ability for free. Ground Slam III (200 ticks) used at 0 and shifted by 100 at 50 is ready at 300, not before. A
      * recharge still running when a pause began keeps what it had left even if it ran out during the pause; one ready
      * before the pause stays ready; an unknown id and a zero pause change nothing.
      */
     @GameTest(maxTicks = 800)
     public void aPausedFightDoesNotRechargeAbilities(GameTestHelper helper) {
-        ServerPlayer p = player(helper, 1.5, 2, 1.5, "kingdoms:everdelle_wand_3");
-        TestPerms.grant(p, "race:everdelle");
+        ServerPlayer p = player(helper, 1.5, 2, 1.5, "kingdoms:azrak_pick_3");
+        TestPerms.grant(p, "race:azrak");
         var server = helper.getLevel().getServer();
         long t0 = server.getTickCount();
         java.util.function.LongSupplier at = () -> server.getTickCount() - t0;
-        java.util.function.BooleanSupplier mischief = () -> foundry.mc.MechanicHost.fireNamed("Mischief", p);
-        helper.assertTrue(mischief.getAsBoolean(), "Mischief runs at tick 0");
+        // Mischief was cut (2026-11-14); Ground Slam III has the same 200 tick recharge
+        java.util.function.BooleanSupplier slam = () -> foundry.mc.MechanicHost.fireNamed("Ground Slam", p);
+        helper.assertTrue(slam.getAsBoolean(), "Ground Slam runs at tick 0");
         foundry.api.FoundryCooldowns.shift(java.util.UUID.randomUUID(), 100);  // an unknown id: nothing happens
         foundry.api.FoundryCooldowns.shift(p.getUUID(), 0);
         helper.runAfterDelay(50, () -> {
-            helper.assertFalse(mischief.getAsBoolean(), "Mischief is still recharging at tick " + at.getAsLong());
+            helper.assertFalse(slam.getAsBoolean(), "Ground Slam is still recharging at tick " + at.getAsLong());
             foundry.api.FoundryCooldowns.shift(p.getUUID(), 100);
         });
-        helper.runAfterDelay(200, () -> helper.assertFalse(mischief.getAsBoolean(),
-                "Mischief recharged through the pause at tick " + at.getAsLong()));
-        helper.runAfterDelay(299, () -> helper.assertFalse(mischief.getAsBoolean(),
-                "Mischief is ready before 300, at tick " + at.getAsLong()));
-        helper.runAfterDelay(300, () -> helper.assertTrue(mischief.getAsBoolean(),
-                "Mischief is not ready at tick " + at.getAsLong()));
+        helper.runAfterDelay(200, () -> helper.assertFalse(slam.getAsBoolean(),
+                "Ground Slam recharged through the pause at tick " + at.getAsLong()));
+        helper.runAfterDelay(299, () -> helper.assertFalse(slam.getAsBoolean(),
+                "Ground Slam is ready before 300, at tick " + at.getAsLong()));
+        helper.runAfterDelay(300, () -> helper.assertTrue(slam.getAsBoolean(),
+                "Ground Slam is not ready at tick " + at.getAsLong()));
         // used at 300, so ready at 500; a 30 tick pause from 490 to 520 leaves the 10 ticks it had
         helper.runAfterDelay(520, () -> {
             foundry.api.FoundryCooldowns.shift(p.getUUID(), 30);
-            helper.assertFalse(mischief.getAsBoolean(), "a pause that began before 500 gave the last 10 ticks free");
+            helper.assertFalse(slam.getAsBoolean(), "a pause that began before 500 gave the last 10 ticks free");
         });
-        helper.runAfterDelay(529, () -> helper.assertFalse(mischief.getAsBoolean(),
-                "Mischief is ready before 530, at tick " + at.getAsLong()));
-        helper.runAfterDelay(530, () -> helper.assertTrue(mischief.getAsBoolean(),
-                "Mischief is not ready at 530, at tick " + at.getAsLong()));
+        helper.runAfterDelay(529, () -> helper.assertFalse(slam.getAsBoolean(),
+                "Ground Slam is ready before 530, at tick " + at.getAsLong()));
+        helper.runAfterDelay(530, () -> helper.assertTrue(slam.getAsBoolean(),
+                "Ground Slam is not ready at 530, at tick " + at.getAsLong()));
         // used at 530, so ready at 730; a pause from 735 to 740 began after it was ready, so it stays ready
         helper.runAfterDelay(740, () -> {
             foundry.api.FoundryCooldowns.shift(p.getUUID(), 5);
-            helper.assertTrue(mischief.getAsBoolean(), "a pause after it was ready took the ability away");
+            helper.assertTrue(slam.getAsBoolean(), "a pause after it was ready took the ability away");
             helper.succeed();
         });
     }

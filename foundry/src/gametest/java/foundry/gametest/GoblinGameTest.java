@@ -221,16 +221,18 @@ public class GoblinGameTest {
 
     /** Pocket Sand blinds what stands by the burst, never another Goblin, and quickens the thrower. */
     @GameTest(maxTicks = 60)
-    public void pocketSandBlindsEnemiesAndNeverAGoblin(GameTestHelper helper) {
+    public void pocketSandOnTheShivBlindsEnemiesAndNeverAGoblin(GameTestHelper helper) {
         ServerPlayer goblin = player(helper, 1.5, 2, 1.5, true);
-        goblin.setItemInHand(InteractionHand.MAIN_HAND, hook(1));
+        // Pocket Sand moved from the Snaghook to the Sticky Shiv (owner, 2026-11-14), on a 0.5s hold
+        helper.assertFalse(foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:goblin_snaghook_3"))
+                .mechanics().stream().anyMatch(m -> "Pocket Sand".equals(m.name())), "the Snaghook still throws sand");
+        goblin.setItemInHand(InteractionHand.MAIN_HAND, item("kingdoms:sticky_shiv"));
         ServerPlayer friend = player(helper, 0.5, 2, 4.5, true);
         ServerPlayer enemy = player(helper, 2.5, 2, 4.5, false);
         // a player who has not finished loading cannot be hurt, so no power may blind them either
         enemy.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
         helper.runAfterDelay(25, () -> {
-            goblin.setShiftKeyDown(true);
-            goblin.getMainHandItem().getItem().use(helper.getLevel(), goblin, InteractionHand.MAIN_HAND);
+            helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Pocket Sand", goblin), "the hold let go throws the sand");
             helper.runAfterDelay(8, () -> {
                 helper.assertTrue(enemy.hasEffect(MobEffects.BLINDNESS), "The sand missed the enemy");
                 helper.assertFalse(friend.hasEffect(MobEffects.BLINDNESS), "The sand blinded a Goblin");
@@ -298,7 +300,8 @@ public class GoblinGameTest {
             foundry.mc.MechanicHost.strike("snag", goblin, open);
             helper.assertTrue(moved(open), "A Snaghook did not yank a player who can be hurt");
 
-            // Pocket Sand
+            // Pocket Sand, on the Sticky Shiv since 2026-11-14
+            goblin.setItemInHand(InteractionHand.MAIN_HAND, item("kingdoms:sticky_shiv"));
             open.setDeltaMovement(Vec3.ZERO);
             foundry.mc.MechanicHost.strike("sand", goblin, safe);
             helper.assertFalse(safe.hasEffect(MobEffects.BLINDNESS), "Pocket Sand blinded a protected player");
