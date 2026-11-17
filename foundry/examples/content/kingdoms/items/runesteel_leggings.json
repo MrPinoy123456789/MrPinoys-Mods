@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_leggings",
+  "display_name": "Runesteel Leggings",
+  "lore": [
+    "Dwarf made. Holds its ground, slows your step.",
+    "As tough as netherite. Less knockback, 2% slower.",
+    "Not fireproof.",
+    "Craft (Dwarves): a diamond leggings and a Runesteel Ingot."
+  ],
+  "base_item": "minecraft:netherite_leggings",
+  "texture": "kingdoms:item/runesteel_leggings",
+  "stack_size": 1,
+  "durability": 555,
+  "rarity": "rare",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:leg_armor",
+      "minecraft:enchantable/leg_armor",
+      "minecraft:trimmable_armor",
+      "minecraft:enchantable/armor",
+      "minecraft:enchantable/equippable",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing"
+    ]
+  },
+  "gear": {
+    "asset": "kingdoms:runesteel",
+    "armour": 6,
+    "toughness": 3,
+    "knockback_resistance": 0.15,
+    "speed": -0.02,
+    "repair": "kingdoms:runesteel_ingot",
+    "fireproof": false
+  }
+}

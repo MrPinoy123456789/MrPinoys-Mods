@@ -52,6 +52,10 @@ public final class PackFiles {
         Map<String, java.util.TreeSet<String>> members = new TreeMap<>();
         for (ItemDef def : set.items().values()) {
             for (String tag : def.enchantableAs()) members.computeIfAbsent(tag, t -> new java.util.TreeSet<>()).add(def.id().toString());
+            // the repair item of gear of its own material, in the tag its armour material names
+            if (def.gear() != null && def.gear().repair() != null) {
+                members.computeIfAbsent(def.gear().repairTag().toString(), t -> new java.util.TreeSet<>()).add(def.gear().repair().toString());
+            }
         }
         Map<String, String> out = new TreeMap<>();
         for (var e : members.entrySet()) {

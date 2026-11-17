@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_chestplate",
+  "display_name": "Runesteel Chestplate",
+  "lore": [
+    "Dwarf made. Holds its ground, slows your step.",
+    "As tough as netherite. Less knockback, 2% slower.",
+    "Not fireproof.",
+    "Craft (Dwarves): a diamond chestplate and a Runesteel Ingot."
+  ],
+  "base_item": "minecraft:netherite_chestplate",
+  "texture": "kingdoms:item/runesteel_chestplate",
+  "stack_size": 1,
+  "durability": 592,
+  "rarity": "rare",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:chest_armor",
+      "minecraft:enchantable/chest_armor",
+      "excellentenchants:chestplate_elytra",
+      "minecraft:trimmable_armor",
+      "minecraft:enchantable/armor",
+      "minecraft:enchantable/equippable",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing"
+    ]
+  },
+  "gear": {
+    "asset": "kingdoms:runesteel",
+    "armour": 8,
+    "toughness": 3,
+    "knockback_resistance": 0.15,
+    "speed": -0.02,
+    "repair": "kingdoms:runesteel_ingot",
+    "fireproof": false
+  }
+}

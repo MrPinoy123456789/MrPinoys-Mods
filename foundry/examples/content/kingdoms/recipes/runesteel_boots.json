@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_boots",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "minecraft:diamond_boots",
+    "kingdoms:runesteel_ingot"
+  ],
+  "result": "kingdoms:runesteel_boots",
+  "keep_enchantments": true
+}

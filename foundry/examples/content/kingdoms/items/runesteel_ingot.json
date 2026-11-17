@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_ingot",
+  "display_name": "Runesteel Ingot",
+  "lore": [
+    "Dwarf steel. Only Dwarves can work it.",
+    "Craft (Dwarves): 4 netherite scrap, 2 gold, 2 iron, a copper block."
+  ],
+  "base_item": "minecraft:netherite_ingot",
+  "texture": "kingdoms:item/runesteel_ingot",
+  "stack_size": 64,
+  "rarity": "rare"
+}

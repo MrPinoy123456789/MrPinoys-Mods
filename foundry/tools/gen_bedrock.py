@@ -53,6 +53,10 @@ def items():
                 continue
             with open(os.path.join(folder, name), encoding="utf8") as f:
                 item = json.load(f)
+            # worn armour of its own look (Runesteel) is left to the base: a mapped Bedrock item has no worn look without
+            # an attachable, so Bedrock shows it as the netherite piece it is built on, under its own name
+            if item.get("gear", {}).get("asset") and item.get("base_item", "").rsplit("_", 1)[-1] in ("helmet", "chestplate", "leggings", "boots"):
+                continue
             if item.get("texture") or os.path.isfile(bedrock_icon(item)):
                 yield item
 

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_helmet",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "minecraft:diamond_helmet",
+    "kingdoms:runesteel_ingot"
+  ],
+  "result": "kingdoms:runesteel_helmet",
+  "keep_enchantments": true
+}

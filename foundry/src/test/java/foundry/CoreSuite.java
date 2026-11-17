@@ -32,6 +32,7 @@ public final class CoreSuite {
         packInputs();
         charging();
         weaponTiers();
+        runesteelIsASideGrade();
         generatorMatchesCommittedContent();
         itemLocks();
         bonuses();
@@ -1146,10 +1147,13 @@ public final class CoreSuite {
             check(!tags.containsKey("data/excellentenchants/tags/item/bow_crossbow.json")
                             && !tags.containsKey("data/minecraft/tags/item/enchantable/bow.json"),
                     "no Foundry item joins the bow enchantments: Ghast and Ender Bow swap an arrow, and Foundry bolts are not arrows");
-            // Incendium's one enchantment, Poison Protection, is for armour; no Foundry item is armour
+            // Incendium's one enchantment, Poison Protection, is for armour; the only Foundry armour is Runesteel (owner,
+            // 2026-11-17), which takes armour enchantments as netherite does
             for (String armour : java.util.List.of("armor", "head_armor", "chest_armor", "leg_armor", "foot_armor", "equippable")) {
-                check(!tags.containsKey("data/minecraft/tags/item/enchantable/" + armour + ".json"),
-                        "no Foundry item joins enchantable/" + armour + ", so none takes Incendium's Poison Protection");
+                String members = tags.getOrDefault("data/minecraft/tags/item/enchantable/" + armour + ".json", "");
+                check(members.isEmpty() || members.replaceAll("\"kingdoms:runesteel_[a-z]+\"", "").replaceAll(",", "").strip()
+                                .equals("{\"replace\":false\"values\":[]}"),
+                        "only Runesteel armour joins enchantable/" + armour + ": " + members);
             }
             check(!tags.keySet().stream().anyMatch(k -> k.startsWith("data/incendium/")), "no Foundry item joins an Incendium tag");
             Path venomCopy = Path.of("src/gametest/resources/data/excellentenchants/enchantment/venom.json");
@@ -1266,6 +1270,56 @@ public final class CoreSuite {
         Process run = new ProcessBuilder(python, "tools/gen_weapons.py", "--check").redirectErrorStream(true).start();
         String output = new String(run.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         check(run.waitFor() == 0, "the committed weapon content matches tools/gen_weapons.py: " + output.trim());
+    }
+
+    /**
+     * Runesteel (owner, 2026-11-17, docs/2026-11-17-dwarf-alloy-plan.md) is a side-grade to netherite: no piece is
+     * strictly better than its netherite twin. Armour matches netherite's armour and toughness, gains knockback
+     * resistance and pays with speed and fire; the sword and axe hit harder a blow but no harder a second, and are not
+     * fireproof. Every recipe is for Dwarves; no item is locked to a race. The generator matches the committed files.
+     */
+    private static void runesteelIsASideGrade() throws Exception {
+        java.util.Map<String, double[]> netherite = java.util.Map.of(
+                "helmet", new double[] {3, 3}, "chestplate", new double[] {8, 3}, "leggings", new double[] {6, 3}, "boots", new double[] {3, 3});
+        for (var e : netherite.entrySet()) {
+            String name = "runesteel_" + e.getKey() + ".json";
+            var def = ItemParser.parse(name, Files.readString(Path.of("examples/content/kingdoms/items", name))).def();
+            check(def != null && def.gear() != null, name + " parses with gear");
+            var g = def.gear();
+            check(g.armour() == e.getValue()[0] && g.toughness() == e.getValue()[1], name + " has netherite's armour and toughness");
+            check(g.knockbackResistance() > 0.1 && g.speed() < 0 && !g.fireproof(),
+                    name + " gains knockback resistance and pays with speed and fire");
+            check(!def.locked(), name + " is worn by any race");
+            check(def.lore().stream().noneMatch(l -> l.contains("\u2014") || l.contains(" -- ")), name + " lore has no dashes");
+        }
+        double[][] weapons = {{8, 1.6}, {10, 1.0}};
+        String[] names = {"runesteel_sword", "runesteel_axe"};
+        for (int i = 0; i < 2; i++) {
+            var def = ItemParser.parse(names[i], Files.readString(Path.of("examples/content/kingdoms/items", names[i] + ".json"))).def();
+            double dps = def.attackDamage() * def.attackSpeed();
+            check(def.attackDamage() > weapons[i][0] && dps <= weapons[i][0] * weapons[i][1] + 1e-9,
+                    names[i] + " hits harder a blow but no harder a second than netherite (" + dps + ")");
+            check(dps <= 12.8 + 1e-9, names[i] + " is under the sword yardstick");
+            check(def.gear() != null && !def.gear().fireproof() && !def.locked(), names[i] + " is not fireproof and any race wields it");
+        }
+        for (String r : java.util.List.of("runesteel_ingot", "runesteel_helmet", "runesteel_chestplate", "runesteel_leggings",
+                "runesteel_boots", "runesteel_sword", "runesteel_axe")) {
+            var def = foundry.core.RecipeParser.parse(r, Files.readString(Path.of("examples/content/kingdoms/recipes", r + ".json"))).def();
+            check(def != null && "race:azrak".equals(def.unlockPermission()), r + " is crafted by Dwarves only");
+        }
+        Path assets = Path.of("examples/assets");
+        var set = ContentLoader.load(Path.of("examples/content"), i -> true, a -> Files.isRegularFile(assets.resolve(a)), a -> {
+            try {
+                return Files.readString(assets.resolve(a));
+            } catch (java.io.IOException e) {
+                return null;
+            }
+        });
+        var tags = foundry.core.PackFiles.itemTags(set);
+        check(tags.getOrDefault("data/foundry/tags/item/repairs/kingdoms/runesteel_ingot.json", "").contains("kingdoms:runesteel_ingot"),
+                "the Runesteel Ingot is in the repair tag its armour names");
+        check(set.problems().stream().noneMatch(pr -> pr.blocking() && pr.toString().contains("runesteel")),
+                "the Runesteel content loads with no blocking problem");
     }
 
     private static void weaponTiers() throws Exception {

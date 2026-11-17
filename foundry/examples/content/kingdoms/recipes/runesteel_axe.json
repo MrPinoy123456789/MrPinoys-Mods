@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_axe",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "minecraft:diamond_axe",
+    "kingdoms:runesteel_ingot"
+  ],
+  "result": "kingdoms:runesteel_axe",
+  "keep_enchantments": true
+}

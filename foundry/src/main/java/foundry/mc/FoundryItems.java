@@ -74,7 +74,7 @@ final class FoundryItems {
         var axe = AXES.get(def.baseItem().toString());
         if (axe != null) {
             props.axe(axe, AXE_DAMAGE.get(def.baseItem().toString()), AXE_SPEED.get(def.baseItem().toString()));
-            if (axe == net.minecraft.world.item.ToolMaterial.NETHERITE) props.fireResistant();
+            if (axe == net.minecraft.world.item.ToolMaterial.NETHERITE && (def.gear() == null || def.gear().fireproof())) props.fireResistant();
             if (def.durability() > 0) props.durability(def.durability());
             else UNWORN.add(def.id());
             if (def.enchantability() > 0) props.enchantable(def.enchantability());
@@ -82,7 +82,11 @@ final class FoundryItems {
         // An armour base is real armour: vanilla's own numbers for that material and piece (points, toughness, slot, look,
         // repair), as vanilla builds them; durability and enchantability from the definition still win below.
         String[] armour = def.armorPiece();
-        if (armour != null) {
+        if (armour != null && def.gear() != null) {
+            gearArmour(props, def.gear(), armour[1]);
+            if (def.durability() > 0) props.durability(def.durability());
+            if (def.enchantability() > 0) props.enchantable(def.enchantability());
+        } else if (armour != null) {
             armour(props, armour[0], armour[1]);
             if (def.durability() > 0) props.durability(def.durability());
             if (def.enchantability() > 0) props.enchantable(def.enchantability());
@@ -109,6 +113,10 @@ final class FoundryItems {
             // No weapon component, so a blow costs no durability.
             props.attributes(net.minecraft.world.item.MaceItem.createAttributes());
             props.component(DataComponents.TOOL, net.minecraft.world.item.MaceItem.createToolProperties());
+        }
+        // gear of its own material mends with its own item (a Runesteel sword with a Runesteel Ingot)
+        if (def.gear() != null && def.gear().repair() != null && armour == null) {
+            props.repairable(net.minecraft.tags.TagKey.create(Registries.ITEM, Identifier.parse(def.gear().repairTag().toString())));
         }
         if (def.hasMeleeStats()) {
             // The base values are the player's own 1 damage and 4 swings a second, so the modifiers are the difference.
@@ -165,6 +173,39 @@ final class FoundryItems {
             "minecraft:golden_spear", net.minecraft.world.item.ToolMaterial.GOLD,
             "minecraft:diamond_spear", net.minecraft.world.item.ToolMaterial.DIAMOND,
             "minecraft:netherite_spear", net.minecraft.world.item.ToolMaterial.NETHERITE);
+
+    /**
+     * Makes {@code props} armour of the gear's own material (Runesteel): its armour, toughness and knockback resistance
+     * on that piece, worn with the gear's asset, mended by its repair item, never fire resistant, and a movement speed
+     * share on top (taken off the base speed, so four pieces at -0.02 are 8% slower).
+     */
+    static void gearArmour(Item.Properties props, ItemDef.Gear gear, String piece) {
+        var type = switch (piece) {
+            case "helmet" -> net.minecraft.world.item.equipment.ArmorType.HELMET;
+            case "chestplate" -> net.minecraft.world.item.equipment.ArmorType.CHESTPLATE;
+            case "leggings" -> net.minecraft.world.item.equipment.ArmorType.LEGGINGS;
+            default -> net.minecraft.world.item.equipment.ArmorType.BOOTS;
+        };
+        var asset = ResourceKey.create(net.minecraft.world.item.equipment.EquipmentAssets.ROOT_ID,
+                Identifier.parse(gear.asset().toString()));
+        var repair = gear.repair() == null ? net.minecraft.tags.ItemTags.REPAIRS_NETHERITE_ARMOR
+                : net.minecraft.tags.TagKey.create(Registries.ITEM, Identifier.parse(gear.repairTag().toString()));
+        // one material per piece: only this piece's points matter, so every type gets the same number
+        var defense = new java.util.EnumMap<net.minecraft.world.item.equipment.ArmorType, Integer>(net.minecraft.world.item.equipment.ArmorType.class);
+        for (var t : net.minecraft.world.item.equipment.ArmorType.values()) defense.put(t, (int) Math.round(gear.armour()));
+        var material = new net.minecraft.world.item.equipment.ArmorMaterial(37, defense, 15,
+                net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_NETHERITE, (float) gear.toughness(), (float) gear.knockbackResistance(),
+                repair, asset);
+        props.humanoidArmor(material, type);
+        var attributes = material.createAttributes(type);
+        if (gear.speed() != 0) {
+            attributes = attributes.withModifierAdded(Attributes.MOVEMENT_SPEED,
+                    new AttributeModifier(Identifier.parse("foundry:gear_speed_" + piece), gear.speed(),
+                            AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
+                    EquipmentSlotGroup.bySlot(type.getSlot()));
+        }
+        props.attributes(attributes);
+    }
 
     /** Makes {@code props} vanilla armour of that material and piece (see ItemDef.armorPiece). */
     private static void armour(Item.Properties props, String material, String piece) {

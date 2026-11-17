@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_sword",
+  "display_name": "Runesteel Sword",
+  "lore": [
+    "Dwarf made. Hits harder, swings slower.",
+    "Not fireproof.",
+    "Craft (Dwarves): a diamond sword and a Runesteel Ingot."
+  ],
+  "base_item": "minecraft:netherite_sword",
+  "texture": "kingdoms:item/runesteel_sword",
+  "stack_size": 1,
+  "durability": 2500,
+  "rarity": "rare",
+  "attack_damage": 8.5,
+  "attack_speed": 1.5,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:swords",
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sweeping",
+      "minecraft:enchantable/sharp_weapon",
+      "minecraft:enchantable/fire_aspect",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "gear": {
+    "repair": "kingdoms:runesteel_ingot",
+    "fireproof": false
+  }
+}

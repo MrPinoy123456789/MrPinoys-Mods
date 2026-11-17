@@ -59,6 +59,40 @@ public final class RecipeUnlocks {
         return added;
     }
 
+    /**
+     * The permission node a Foundry recipe asks of whoever crafts it (its {@code unlock_permission}: Runesteel is for
+     * Dwarves, owner 2026-11-17), or null for a recipe anyone may craft or one that is not Foundry's.
+     */
+    public static String nodeFor(Identifier recipe) {
+        var set = FoundryMod.loaded();
+        if (set == null) return null;
+        var def = set.recipes().get(foundry.core.Ident.parse(recipe.toString()));
+        return def == null ? null : def.unlockPermission();
+    }
+
+    /**
+     * What a crafting grid may show this player: nothing when the recipe it matches asks a node they do not hold. The
+     * recipe book already hides such a recipe; this stops one laid out by hand. Called by the CraftingGridMadeBy mixin.
+     */
+    public static net.minecraft.world.item.ItemStack allowed(net.minecraft.world.item.ItemStack result,
+                                                             net.minecraft.world.entity.player.Player player,
+                                                             net.minecraft.world.inventory.CraftingContainer grid) {
+        return allowed(result, player, grid.asCraftInput());
+    }
+
+    /** As above, for a crafting input (for tests and the Forge's own grid). */
+    public static net.minecraft.world.item.ItemStack allowed(net.minecraft.world.item.ItemStack result,
+                                                             net.minecraft.world.entity.player.Player player,
+                                                             net.minecraft.world.item.crafting.CraftingInput input) {
+        if (result.isEmpty() || !(player instanceof ServerPlayer sp)) return result;
+        var level = sp.level();
+        var holder = level.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,
+                input, level).orElse(null);
+        if (holder == null) return result;
+        String node = nodeFor(holder.id().identifier());
+        return node == null || Gate.hasNode(sp, node) ? result : net.minecraft.world.item.ItemStack.EMPTY;
+    }
+
     /** "Runed War Pick is in your recipe book. Craft: ..." with the Craft line taken from the item's own lore. */
     static Component message(ItemDef def) {
         if (def == null) return Component.literal("A new recipe is in your recipe book.").withStyle(ChatFormatting.GOLD);

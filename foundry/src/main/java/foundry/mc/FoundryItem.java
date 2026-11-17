@@ -302,6 +302,15 @@ final class FoundryItem extends SimplePolymerItem {
             var attributes = stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
             if (attributes != null) out.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, attributes);
         }
+        // gear of its own material (Runesteel): the client draws its own worn look and lists its own armour numbers, and
+        // a netherite base shown to the client is not fire resistant when the gear is not
+        if (def != null && def.gear() != null) {
+            var attributes = stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
+            if (attributes != null) out.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, attributes);
+            var equippable = stack.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+            if (equippable != null) out.set(net.minecraft.core.component.DataComponents.EQUIPPABLE, equippable);
+            if (!def.gear().fireproof()) out.remove(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT);
+        }
         // The client predicts mining from its own copy, so it gets the same tool as the server (a war pick of rank 3 mines
         // as diamond on screen too, not as its stone pickaxe base).
         var tool = stack.get(net.minecraft.core.component.DataComponents.TOOL);

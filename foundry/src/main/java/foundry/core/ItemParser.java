@@ -174,6 +174,28 @@ public final class ItemParser {
                 tool = new ItemDef.Tool(kind, tier);
             }
         }
+        // "gear": its own material (Runesteel): armour numbers on an armour base, a repair item, not fireproof
+        ItemDef.Gear gear = null;
+        if (o.has("gear")) {
+            if (!o.get("gear").isJsonObject()) {
+                problems.add(Problem.error(source, "gear", "gear must be an object.",
+                        "Use { \"asset\": \"kingdoms:runesteel\", \"armour\": 8, \"toughness\": 3, \"repair\": \"kingdoms:runesteel_ingot\" }."));
+            } else {
+                JsonObject g = o.getAsJsonObject("gear");
+                Ident asset = g.has("asset") ? identField(g, "asset", false, source, problems) : null;
+                Ident repair = g.has("repair") ? identField(g, "repair", false, source, problems) : null;
+                double armourPoints = decimalField(g, "armour", 0, 0, 30, source, problems);
+                double toughness = decimalField(g, "toughness", 0, 0, 20, source, problems);
+                double knockback = decimalField(g, "knockback_resistance", 0, 0, 1, source, problems);
+                double speed = decimalField(g, "speed", 0, -0.5, 0.5, source, problems);
+                boolean fireproof = !g.has("fireproof") || g.get("fireproof").getAsBoolean();
+                if (ItemDef.armorPiece(base) != null && asset == null) {
+                    problems.add(Problem.error(source, "gear", "Armour gear needs an asset, the worn look.",
+                            "Add \"asset\": \"kingdoms:runesteel\" (assets/kingdoms/equipment/runesteel.json)."));
+                }
+                gear = new ItemDef.Gear(asset, armourPoints, toughness, knockback, speed, repair, fireproof);
+            }
+        }
         if (wornSlots.isEmpty() && ItemDef.armorPiece(base) == null
                 && mechanics.stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.WHILE_WORN)) {
             problems.add(Problem.error(source, "mechanics", "A while_worn mechanic needs worn_slots, or an armour base item.",
@@ -183,7 +205,7 @@ public final class ItemParser {
         if (problems.stream().anyMatch(Problem::blocking)) return new Result(null, problems);
         return new Result(new ItemDef(version, id, name, List.copyOf(lore), base, model, texture, stack, durability, glint, rarity, attackDamage, attackSpeed,
                 requirePermission, lockedMessage, keepOnDeath, handheld, List.copyOf(mechanics), List.copyOf(wornSlots), glider, wornModel,
-                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool, List.copyOf(enchantments)),
+                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool, List.copyOf(enchantments), gear),
                 problems);
     }
 

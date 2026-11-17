@@ -1095,6 +1095,21 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:runesteel_axe",
+        "bedrock_identifier": "kingdoms:runesteel_axe",
+        "display_name": "Runesteel Axe",
+        "bedrock_options": {
+          "icon": "kingdoms:runesteel_axe",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:iron_nugget": [
@@ -1184,6 +1199,40 @@
         "display_name": "Tide Net",
         "bedrock_options": {
           "icon": "kingdoms:tide_net",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:netherite_ingot": [
+      {
+        "type": "definition",
+        "model": "kingdoms:runesteel_ingot",
+        "bedrock_identifier": "kingdoms:runesteel_ingot",
+        "display_name": "Runesteel Ingot",
+        "bedrock_options": {
+          "icon": "kingdoms:runesteel_ingot",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      }
+    ],
+    "minecraft:netherite_sword": [
+      {
+        "type": "definition",
+        "model": "kingdoms:runesteel_sword",
+        "bedrock_identifier": "kingdoms:runesteel_sword",
+        "display_name": "Runesteel Sword",
+        "bedrock_options": {
+          "icon": "kingdoms:runesteel_sword",
           "display_handheld": true,
           "allow_offhand": true,
           "creative_category": "equipment"

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_leggings",
+  "type": "shapeless",
+  "unlock_permission": "race:azrak",
+  "ingredients": [
+    "minecraft:diamond_leggings",
+    "kingdoms:runesteel_ingot"
+  ],
+  "result": "kingdoms:runesteel_leggings",
+  "keep_enchantments": true
+}

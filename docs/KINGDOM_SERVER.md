@@ -261,6 +261,38 @@ land rules and friendly fire judge it; area effects skip villagers and tamed pet
   `launch_bolt` speed up to 10. Runtime: `foundry.mc.Tidewater` (momentum, only for players holding a crash item) and
   `foundry.mc.ArmsRuntime` (flags, marks, wards, steals, the shockwave). A spear base item is a real spear.
 
+## Runesteel, the Dwarf alloy (2026-11-17, feature/runesteel)
+
+Owner: "give the dwarves a special material / alloy they can craft weapons and armour out of that's a side-grade to
+netherite. The armour and weapons are usable by any race", then "build it as recommended". The plan and its numbers
+are in `foundry/docs/2026-11-17-dwarf-alloy-plan.md`; the items and recipes come from
+`foundry/tools/gen_runesteel_content.py` and the art from `foundry/tools/gen_runesteel.py`.
+
+- **Only Dwarves craft it.**
+  - Every Runesteel recipe has `unlock_permission: race:azrak`. It is in a Dwarf's recipe book and the Forge, and in
+    nobody else's.
+  - Laid out by hand on a crafting table, it gives nothing to anyone without the race (`RecipeUnlocks.allowed`, through
+    the CraftingGridMadeBy mixin). That guard covers every race recipe, the weapon starters too.
+  - A crafter never makes any race recipe (the CrafterLock mixin).
+  - A Dwarf crafting for someone else is intended: the gear checks no race.
+- **Anyone wears and wields it.** No `require_permission`.
+- **Ingot:** `kingdoms:runesteel_ingot` from 4 netherite scrap, 2 gold ingots, 2 iron ingots and a copper block.
+- **Gear:** a diamond piece and one ingot, shapeless. It keeps the piece's enchantments, anvil work, trim and wear.
+- **Armour** (`kingdoms:runesteel_helmet`, `_chestplate`, `_leggings`, `_boots`):
+  - netherite's armour (3, 8, 6, 3), toughness (3 a piece) and durability;
+  - 0.15 knockback resistance a piece (netherite 0.10);
+  - 2% slower a piece, so 8% in a full set;
+  - not fireproof;
+  - repairs with the ingot.
+  - It is worn with its own look on Java (`assets/kingdoms/equipment/runesteel.json`). Bedrock shows it as netherite
+    armour under the Runesteel name; the four pieces are left out of the Geyser mappings on purpose.
+- **Sword** (`kingdoms:runesteel_sword`): 8.5 at 1.5 a second (12.75 a second; netherite 12.8), sweeps, 2500
+  durability, not fireproof.
+- **Axe** (`kingdoms:runesteel_axe`): 11 at 0.9 a second (9.9 a second; netherite 10), a real netherite tier axe (it
+  chops, strips, disables shields), 2500 durability, not fireproof.
+- **Engine:** an item's `gear` object gives an armour piece its own material: armour, toughness, knockback resistance,
+  speed share, the worn asset, the repair item (tag `foundry:repairs/<ns>/<item>`) and fireproof false.
+
 ## Elytras fly for the Fairies only (2026-11-09)
 
 Owner: "just deactivate elytras for now", then "it should only work for fairies", and "everyone can loot the elytra,

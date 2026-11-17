@@ -26,6 +26,13 @@ public final class KeptEnchants {
                 if (e.getKey().value().canEnchant(result)) kept.upgrade(e.getKey(), e.getIntValue());
             }
             work = Math.max(work, in.getOrDefault(DataComponents.REPAIR_COST, 0));
+            // gear of its own material made from a piece (Runesteel from diamond, owner 2026-11-17) keeps its trim and
+            // its wear, as a netherite upgrade at a smithing table does
+            if (f.def() != null && f.def().gear() != null && in.isDamageableItem()) {
+                var trim = in.get(DataComponents.TRIM);
+                if (trim != null) result.set(DataComponents.TRIM, trim);
+                if (result.isDamageableItem()) result.setDamageValue(Math.min(in.getDamageValue(), result.getMaxDamage() - 1));
+            }
         }
         EnchantmentHelper.setEnchantments(result, kept.toImmutable());
         if (work > 0) result.set(DataComponents.REPAIR_COST, work);

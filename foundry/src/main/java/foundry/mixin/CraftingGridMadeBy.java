@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Signs crafted gear "Made by" as the crafting table or the 2 by 2 grid shows its result (MadeBy), so a shift click
- * signs every one it makes. The crafter block does not come through here.
+ * signs every one it makes. It also empties the result of a recipe kept for one race (its unlock_permission) for anyone
+ * without that race. The crafter block does not come through here; CrafterLock keeps such recipes out of it.
  */
 @Mixin(CraftingMenu.class)
 abstract class CraftingGridMadeBy {
@@ -21,6 +22,8 @@ abstract class CraftingGridMadeBy {
             target = "Lnet/minecraft/world/inventory/ResultContainer;setItem(ILnet/minecraft/world/item/ItemStack;)V"))
     private static void foundry$madeBy(ResultContainer result, int slot, ItemStack stack, Operation<Void> original,
                                        @Local(argsOnly = true) Player player, @Local(argsOnly = true) CraftingContainer grid) {
-        original.call(result, slot, foundry.mc.MadeBy.sign(stack, player, grid.getItems()));
+        // a recipe kept for one race (Runesteel, the race weapons' starters) gives nothing to anyone else laid out by hand
+        ItemStack allowed = foundry.mc.RecipeUnlocks.allowed(stack, player, grid);
+        original.call(result, slot, allowed.isEmpty() ? allowed : foundry.mc.MadeBy.sign(allowed, player, grid.getItems()));
     }
 }

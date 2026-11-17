@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:runesteel_axe",
+  "display_name": "Runesteel Axe",
+  "lore": [
+    "Dwarf made. Hits harder, swings slower.",
+    "Not fireproof.",
+    "Craft (Dwarves): a diamond axe and a Runesteel Ingot."
+  ],
+  "base_item": "minecraft:netherite_axe",
+  "texture": "kingdoms:item/runesteel_axe",
+  "stack_size": 1,
+  "durability": 2500,
+  "rarity": "rare",
+  "attack_damage": 11,
+  "attack_speed": 0.9,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:axes",
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sharp_weapon",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/mining",
+      "minecraft:enchantable/mining_loot",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "gear": {
+    "repair": "kingdoms:runesteel_ingot",
+    "fireproof": false
+  }
+}

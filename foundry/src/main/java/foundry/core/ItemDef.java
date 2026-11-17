@@ -41,7 +41,35 @@ public record ItemDef(
         int enchantability,
         List<String> enchantableAs,
         Tool tool,
-        List<String> enchantments) {
+        List<String> enchantments,
+        Gear gear) {
+
+    /**
+     * Gear of its own material (Runesteel, owner 2026-11-17): on an armour base, the piece's armour, toughness,
+     * knockback resistance and movement speed share replace the vanilla material's, and it is worn with {@code asset}'s
+     * look. On any base, {@code repair} is the item that mends it at an anvil and {@code fireproof} false keeps a
+     * netherite base from being fire resistant. Null for an item with none of this. {@code speed} is a share of the base
+     * movement speed (-0.02 is 2% slower); 0 for none.
+     */
+    public record Gear(Ident asset, double armour, double toughness, double knockbackResistance, double speed, Ident repair,
+                       boolean fireproof) {
+        /** The item tag the repair item sits in (an armour material names its repair item by tag). */
+        public Ident repairTag() {
+            return repair == null ? null : Ident.parse("foundry:repairs/" + repair.namespace() + "/" + repair.path());
+        }
+    }
+
+    /** As the full record, with no gear of its own. */
+    public ItemDef(int schemaVersion, Ident id, String displayName, List<String> lore, Ident baseItem, Ident model, Ident texture,
+                   int stackSize, int durability, boolean glint, String rarity, double attackDamage, double attackSpeed,
+                   String requirePermission, String lockedMessage, boolean keepOnDeath, boolean handheld,
+                   List<foundry.core.mechanics.MechanicDef> mechanics, List<String> wornSlots, boolean glider, Ident wornModel,
+                   Ident replacedBy, Ident heldModel, int enchantability, List<String> enchantableAs, Tool tool,
+                   List<String> enchantments) {
+        this(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint, rarity, attackDamage,
+                attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, mechanics, wornSlots, glider, wornModel,
+                replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, null);
+    }
 
     /**
      * How the item mines, as a vanilla tool of that kind and tier would (the war pick mines as a stone, iron or diamond
@@ -107,7 +135,7 @@ public record ItemDef(
     public ItemDef withMechanics(List<foundry.core.mechanics.MechanicDef> replacement) {
         return new ItemDef(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint,
                 rarity, attackDamage, attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, replacement,
-                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments);
+                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear);
     }
 
     /** True when the item is locked to holders of a permission node. */
