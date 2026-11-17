@@ -297,9 +297,18 @@ source's words:
 Sources: https://www.aidedd.org/magic-item/axe-of-the-dwarvish-lords (2024) and
 https://dnd5e.wikidot.com/wondrous-items:axe-of-the-dwarvish-lords (2014).
 
+### How it is had (owner, 2026-11-17)
+
+Owner: "it's a special weapon only obtainable by admins".
+- **No recipe:** not craftable by Dwarves or anyone.
+- **Not sold, not loot:** it is not in the shop or in any loot table.
+- **Given by staff:** `/foundry give <player> kingdoms:axe_of_dwarven_lords`, the same command that gives every other
+  Foundry item (operator only). The item id is `kingdoms:axe_of_dwarven_lords`.
+- **Who uses it:** whoever holds it, of any race. No `require_permission`.
+
 ### The Minecraft weapon
 
-It is the one weapon allowed a little above netherite. Its two actives follow the source's throw and its elemental.
+Staff choose who holds it, so it may sit above netherite. Its two actives follow the source's throw and its elemental.
 The passives follow the attunement blessings, and the 2014 curse is offered as a look. The source's teleport is left
 out: a teleport home would let a holder escape any fight or war.
 
@@ -318,6 +327,11 @@ out: a teleport home would let a holder escape any fight or war.
 **Where it is above netherite:**
 - The melee is only +1 over a netherite axe and under the Guardbreaker.
 - Its edge is the throw, the stone ally and the blessings, not the swing.
+- Taken together it is clearly stronger than any netherite weapon:
+  - a 10 damage ranged hit every 10s on top of the melee;
+  - a 100 health ally against mobs every 20 minutes;
+  - poison immunity and 1 extra heart.
+- **If the owner wants it stronger still:** 12 a hit at 1.0 (12 a second), still under the 12.8 yardstick.
 
 **The two actives:**
 
@@ -372,24 +386,24 @@ in the main hand.
 
 ### Questions for the owner (each with a recommendation)
 
-1. **One of a kind, or craftable?** Recommend **one of a kind**: a single axe on the server, like the Crown Mace
-   trophy. It is held by Azrak's Lord, or won at an event. If craftable, it should cost about 4 Runesteel Ingots, a
-   heavy core and a netherite block, Dwarves only.
-2. **Keep on death?** Recommend **yes**. A one of a kind axe lost in lava or to a despawn is gone for good, and a kill
-   for it would make every holder a target.
-3. **Traded or stolen?** Recommend **it can be handed over or traded, never stolen**. The Sticky Shiv only takes
-   consumables, so it already cannot. Staff can move it with a command.
-4. **What is it made from?** If one of a kind, staff give it and there is no recipe. If craftable, as in question 1.
-5. **Blessings for anyone, as in the 2024 source, or Dwarves only?** Recommend **anyone**. The Dwarf tie is that a
-   Dwarf made it, and that the beard look marks everyone else who holds it.
-6. **The beard look on non Dwarves?** Recommend **yes**. It is cosmetic and funny, and it is the source's old curse
+1. **Does it stay on death?** Recommend **yes**. There is only what staff hand out, so one lost in lava, to a despawn
+   or to a kill is gone until staff give another. A drop on death would also make every holder a target in PvP.
+2. **Can a holder trade it, or lose it to another player?** Recommend **trade yes, lose no**:
+   - They may hand it over or sell it, so it can change hands as a prize.
+   - With keep on death on, nobody can take it by a kill.
+   - The Sticky Shiv only takes consumables, so it cannot be stolen.
+   - Staff can always take it back with `/clear`, and give it again.
+   - If the owner wants it bound to the one staff chose, it can be made untradeable (it never leaves their
+     inventory). That needs a little new code.
+3. **The beard look on non Dwarves?** Recommend **yes**. It is cosmetic and funny, and it is the source's old curse
    without any of its harm.
 
 ### Size of sections 8 and 9
 
 - **Warhammer and Knuckles:** about half a day on top of the alloy, as the crack action, the combo hold, two items
   and two recipes, the art and the tests.
-- **The Axe:** about a day and a half, nearly all of it the stone ally. The throw and the passives are data.
+- **The Axe:** about a day and a half, nearly all of it the stone ally. The throw and the passives are data. It has
+  no recipe.
 - **Restart and live checks:** the same restart as the alloy. Live checks:
   - the throw and return on Java and Bedrock;
   - the ally fights a zombie and ignores a player;
@@ -407,4 +421,4 @@ in the main hand.
 5. Tools now, later or never.
 6. Whether Bedrock may show netherite armour for now.
 7. Which weapon pair: A (Warhammer and Rune Knuckles), B or C.
-8. The six Axe of Dwarven Lords questions in section 9.
+8. The three Axe of Dwarven Lords questions in section 9 (keep on death, trading or losing it, the beard look).
