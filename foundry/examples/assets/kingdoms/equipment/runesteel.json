@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "kingdoms:runesteel"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "kingdoms:runesteel"
+      }
+    ]
+  }
+}
