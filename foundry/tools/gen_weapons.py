@@ -186,8 +186,8 @@ def aurelia(t):
     silver, steel = "#C9CED8", "#F2F4F8"
     lore = ["Full hits in a row, each within 1.5s, build a combo:",
             f"  {blow}, {blow}, then {third} on the third. A weak hit or a miss starts it over.",
-            "Hold right click 0.5s and let go: Quickdraw, a dash of up to 10 blocks.",
-            f"  It cuts everything you pass for up to {cut} damage. {secs(draw_cd)}s recharge."]
+            "Hold right click and let go: Quickdraw, a dash of up to 10 blocks.",
+            f"  It cuts all you pass for up to {cut} damage; hold 0.5s for full. {secs(draw_cd)}s recharge."]
 
     def step(n):
         return [{"type": "combo", "count": n}]

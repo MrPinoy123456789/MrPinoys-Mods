@@ -1109,16 +1109,52 @@ public final class RaceArmsGameTest {
         float before = brute.getHealth();
         p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
         helper.assertTrue(brute.getHealth() == before, "a sneak right click raises nothing, and the blow that raises it is not thorned");
-        p.damageCooldownTime = 0;
-        p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
-        helper.assertTrue(Math.abs(before - brute.getHealth() - 3f) < 0.01f, "the next blow costs the attacker 3, took " + (before - brute.getHealth()));
-        helper.runAfterDelay(45, () -> {
+        // the ward rises at the end of the tick the blow landed in
+        helper.runAfterDelay(1, () -> {
+            p.damageCooldownTime = 0;
+            p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
+            helper.assertTrue(Math.abs(before - brute.getHealth() - 3f) < 0.01f, "the next blow costs the attacker 3, took " + (before - brute.getHealth()));
+        });
+        helper.runAfterDelay(46, () -> {
             float after = brute.getHealth();
             p.damageCooldownTime = 0;
             p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
             p.damageCooldownTime = 0;
             p.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
             helper.assertTrue(brute.getHealth() == after, "the ward is down and does not rise again inside its 16s");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A Foundry power's hit on a Thornglaive holder (owner review, 2026-11-17). Its damage lands while the power's own
+     * mechanic runs, so the ward's on_hurt waits for the end of the tick instead of being refused. A physical blow from
+     * within 6 blocks (an Arquebus shot up close) raises the ward like a melee blow; a magic one (a sparkle bolt) does
+     * not, as Briar Ward is for blows.
+     */
+    @GameTest(maxTicks = 40)
+    public void aFoundryPowersBlowRaisesBriarWardAndAMagicOneDoesNot(GameTestHelper helper) {
+        var shot = fae(helper, 1.5, 1.5);
+        var gun = gunner(helper, 1.5, 3.5, 0);
+        var zapped = fae(helper, 5.5, 1.5);
+        var wand = player(helper, 5.5, 2, 3.5, "kingdoms:everdelle_wand_1");
+        TestPerms.grant(wand, "race:everdelle");
+        Mob brute = golem(helper, 3.5, 2, 1.5);
+        var world = helper.getLevel();
+        float shotBefore = shot.getHealth(), zappedBefore = zapped.getHealth();
+        helper.assertTrue(foundry.mc.MechanicHost.strike("shot", gun, shot), "the shot ran");
+        helper.assertTrue(foundry.mc.MechanicHost.strike("sparkle", wand, zapped), "the sparkle ran");
+        helper.assertTrue(shot.getHealth() < shotBefore && zapped.getHealth() < zappedBefore, "both powers hurt their Fae");
+        helper.runAfterDelay(1, () -> {
+            float before = brute.getHealth();
+            shot.damageCooldownTime = 0;
+            shot.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
+            helper.assertTrue(Math.abs(before - brute.getHealth() - 3f) < 0.01f,
+                    "the shot raised the ward, so the next blow costs 3, took " + (before - brute.getHealth()));
+            float mid = brute.getHealth();
+            zapped.damageCooldownTime = 0;
+            zapped.hurtServer(world, world.damageSources().mobAttack(brute), 2f);
+            helper.assertTrue(brute.getHealth() == mid, "a magic sparkle raised no ward");
             helper.succeed();
         });
     }
@@ -1181,20 +1217,22 @@ public final class RaceArmsGameTest {
     }
 
     /**
-     * The Shiv's right click is Pocket Sand since 2026-11-14 (owner: "give sand to sticky shiv right click"), a 0.5s hold
-     * on a 26s recharge: Speed for 2s and no vanishing. Smoke Bomb is gone. The sand's blind is in GoblinGameTest.
+     * The Shiv has no right click power: the Smoke Bomb was cut (2026-11-14), then Pocket Sand (owner, 2026-11-17: "We can
+     * get rid of pocket sand"). A right click with it leaves the use free, so a shield in the off hand raises.
      */
     @GameTest(maxTicks = 20)
-    public void theShivThrowsPocketSandAndNoSmoke(GameTestHelper helper) {
+    public void theShivHasNoRightClickAndTheOffHandShieldWorks(GameTestHelper helper) {
         var g = goblin(helper, 1.5, 1.5);
         var shiv = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:sticky_shiv"));
-        helper.assertTrue(shiv.mechanics().stream().anyMatch(m -> "Pocket Sand".equals(m.name()) && m.chargeTicks() == 10
-                && m.cooldownTicks() == 520), "Pocket Sand is not a 0.5s hold on a 26s recharge");
-        helper.assertFalse(shiv.mechanics().stream().anyMatch(m -> "Smoke Bomb".equals(m.name())), "the Smoke Bomb is still there");
-        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Pocket Sand", g), "the sand flies");
-        var speed = g.getEffect(MobEffects.SPEED);
-        helper.assertTrue(speed != null && speed.getAmplifier() == 0 && speed.getDuration() <= 40, "2s of Speed");
-        helper.assertFalse(g.hasEffect(MobEffects.INVISIBILITY), "and no vanishing");
+        helper.assertFalse(shiv.mechanics().stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_USE),
+                "the Shiv still has a right click power");
+        helper.assertFalse(foundry.mc.MechanicHost.fireNamed("Pocket Sand", g) || foundry.mc.MechanicHost.fireNamed("Smoke Bomb", g),
+                "Pocket Sand or the Smoke Bomb still fires");
+        g.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+        var used = item("kingdoms:sticky_shiv").use(helper.getLevel(), g, InteractionHand.MAIN_HAND);
+        helper.assertFalse(used.consumesAction() || g.isUsingItem(), "the Shiv's right click took the use: " + used);
+        Items.SHIELD.use(helper.getLevel(), g, InteractionHand.OFF_HAND);
+        helper.assertTrue(g.isUsingItem() && g.getUseItem().is(Items.SHIELD), "the off hand shield raises");
         helper.succeed();
     }
 

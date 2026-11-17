@@ -142,23 +142,17 @@ def gutting_knife():
 
 
 def guardbreaker():
-    steel = "#B9B9B9"
     return dict(
         # a netherite axe with the powers (owner, 2026-11-14): its damage, speed, chopping, stripping and shield break
         key="guardbreaker", name="Guardbreaker", base="minecraft:netherite_axe", rarity="uncommon",
         damage=10, speed=1.0, enchantable=(15, AXE_TAGS),
-        lore=["A netherite axe, and more.",
-              "Hit: 1.5 extra damage that ignores armour.",
-              "Hold right click 0.75s and let go: Ram, a 4 block charge.",
-              "  Everything you hit takes 6 damage and slows for 2s.",
-              "  A shield it hits is useless for 6s. 12s recharge."],
+        # Ram cut (owner, 2026-11-17: "remove the ram, just the armour piercing is enough"); see docs/CUT_ABILITIES.md.
+        # With no right click power, the off hand's shield and food work as with any axe.
+        lore=["A netherite axe that bites through armour.",
+              "Hit: 1.5 extra damage that ignores armour."],
         mechanics=[
             {"trigger": "on_hit_entity", "actions": [damage(1.5, ignore_hit_delay=True),
                                                      sound("minecraft:item.mace.smash_ground", 0.4, 1.6)]},
-            on_foot(use("Ram", 240, [sound("minecraft:entity.ravager.roar", 0.6, 1.4),
-                                     {"type": "dash_strike", "range": 4, "amount": 6, "effect": "minecraft:slowness",
-                                      "duration": 40, "amplifier": 0, "disable_shield": 120, "colour": steel}],
-                        charge=15)),
         ],
         recipe=(["minecraft:netherite_axe"], "a netherite axe"),
         keep_enchantments=True,  # owner, 2026-11-14: "carry enchants"
@@ -462,32 +456,16 @@ def thornglaive():
 
 
 def sticky_shiv():
-    """The Goblins' dagger (owner, 2026-11-09): fast, light fingers, and Pocket Sand (from the Snaghook, 2026-11-14)."""
-    sandy = "#D8C690"
-
-    def spare(a):
-        # the sand never gets in a Goblin's eyes
-        a["exclude_permission"] = "race:goblin"
-        return a
-
+    """The Goblins' dagger (owner, 2026-11-09): fast, light fingers. Its Smoke Bomb (2026-11-14) and then Pocket Sand
+    (owner, 2026-11-17: "We can get rid of pocket sand") were cut; see docs/CUT_ABILITIES.md. With no right click power,
+    the off hand's shield and food work."""
     return dict(
         key="sticky_shiv", name="Sticky Shiv", base="minecraft:iron_sword", rarity="uncommon",
         damage=4, speed=2.2, enchantable=(14, SWORD_TAGS), race=("goblin", "Goblins"),
         lore=["Hit a player: nick one of their snacks. Once in 5s on each.",
-              "  Gapples, pearls, wind charges, rockets, potions, cooked food.",
-              "Hold right click 0.5s and let go: Pocket Sand! It lands 4 blocks out.",
-              "  Enemies near it are blind for 1.5s, and you get Speed for 2s. 26s recharge."],
+              "  Gapples, pearls, wind charges, rockets, potions, cooked food."],
         mechanics=[
             {"trigger": "on_hit_entity", "actions": [{"type": "steal", "cooldown": 100}]},
-            use("Pocket Sand", 520, [sound("minecraft:block.sand.break", 1.0, 1.3),
-                                     sound("minecraft:entity.witch.throw", 0.8, 1.3),
-                                     effect("minecraft:speed", 40, 0),
-                                     spare(bolt("sand", 4, 1.0, "minecraft:ash", radius=0.6, colour=sandy, bursts=True))],
-                charge=10),
-            hit("sand", [spare(effect("minecraft:blindness", 30, 0, "impact", 3)),
-                         sound_at("minecraft:block.sand.fall", 1.0, 1.2),
-                         shape("burst", 40, 1.6, "impact", colour=sandy, size=1.2),
-                         shape("ring", 24, 3.0, "impact", colour=sandy, size=1.0)]),
         ],
         # scrap: an iron sword cut down, a slime ball for the sticky, string for the grip, a nugget for luck
         recipe=(["minecraft:diamond_sword", "minecraft:slime_block", "minecraft:string", "minecraft:gold_ingot"],

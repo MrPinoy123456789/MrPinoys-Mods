@@ -126,6 +126,10 @@ public final class ArmsRuntime {
     private record Ward(long until, float amount) {}
     private static final Map<UUID, Ward> WARDS = new HashMap<>();
 
+    /** A hit that landed this tick with no ward up, for the end of tick on_hurt (see register). */
+    private record Struck(LivingEntity attacker, boolean blow) {}
+    private static final Map<UUID, Struck> STRUCK = new HashMap<>();
+
     static void ward(ServerPlayer p, int window, double amount) {
         WARDS.put(p.getUUID(), new Ward(p.level().getServer().getTickCount() + window, (float) amount));
     }
@@ -202,12 +206,10 @@ public final class ArmsRuntime {
             }
             if (w == null) {
                 // nothing up: a hit that landed may raise the held item's on_hurt power (the Thornglaive's Briar Ward),
-                // so the blow that raises the ward is never thorned itself
-                if (taken > 0 && !blocked && p.getMainHandItem().getItem() instanceof FoundryItem item
-                        && item.def() != null && Gate.allowed(p, item.def())) {
-                    MechanicHost.fire(foundry.core.mechanics.Trigger.ON_HURT, "", item.contentId(), item.def().mechanics(),
-                            p, attacker, null, blow);
-                }
+                // so the blow that raises the ward is never thorned itself. It runs at the end of the tick: a Foundry
+                // power's damage lands while that power's mechanic is still running, and one mechanic may not run
+                // another (the runner would refuse it as re-entered). The first hit of the tick decides.
+                if (taken > 0 && !blocked) STRUCK.putIfAbsent(p.getUUID(), new Struck(attacker, blow));
                 return;
             }
             if (!blow) return;
@@ -231,6 +233,18 @@ public final class ArmsRuntime {
 
     static void tick(MinecraftServer server) {
         long now = server.getTickCount();
+        if (!STRUCK.isEmpty()) {
+            var struck = new HashMap<>(STRUCK);
+            STRUCK.clear();
+            struck.forEach((id, s) -> {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p == null || !p.isAlive()) return;
+                if (p.getMainHandItem().getItem() instanceof FoundryItem item && item.def() != null && Gate.allowed(p, item.def())) {
+                    MechanicHost.fire(foundry.core.mechanics.Trigger.ON_HURT, "", item.contentId(), item.def().mechanics(),
+                            p, s.attacker(), null, s.blow());
+                }
+            });
+        }
         if (!RESEND.isEmpty()) {
             for (UUID id : RESEND) {
                 ServerPlayer p = server.getPlayerList().getPlayer(id);
@@ -327,6 +341,7 @@ public final class ArmsRuntime {
     static void forget(UUID player) {
         FLAGS.remove(player);
         WARDS.remove(player);
+        STRUCK.remove(player);
     }
 
     static void clear() {
@@ -334,6 +349,7 @@ public final class ArmsRuntime {
         FLAGS.clear();
         MARKS.clear();
         WARDS.clear();
+        STRUCK.clear();
         STEAL_READY.clear();
     }
 

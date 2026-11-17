@@ -5,8 +5,8 @@
   "lore": [
     "Full hits in a row, each within 1.5s, build a combo:",
     "  6, 6, then 15 on the third. A weak hit or a miss starts it over.",
-    "Hold right click 0.5s and let go: Quickdraw, a dash of up to 10 blocks.",
-    "  It cuts everything you pass for up to 8 damage. 10s recharge.",
+    "Hold right click and let go: Quickdraw, a dash of up to 10 blocks.",
+    "  It cuts all you pass for up to 8 damage; hold 0.5s for full. 10s recharge.",
     "Fully upgraded."
   ],
   "base_item": "minecraft:iron_sword",

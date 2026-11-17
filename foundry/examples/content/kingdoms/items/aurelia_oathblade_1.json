@@ -5,8 +5,8 @@
   "lore": [
     "Full hits in a row, each within 1.5s, build a combo:",
     "  5, 5, then 11 on the third. A weak hit or a miss starts it over.",
-    "Hold right click 0.5s and let go: Quickdraw, a dash of up to 10 blocks.",
-    "  It cuts everything you pass for up to 6 damage. 12s recharge.",
+    "Hold right click and let go: Quickdraw, a dash of up to 10 blocks.",
+    "  It cuts all you pass for up to 6 damage; hold 0.5s for full. 12s recharge.",
     "Craft: 2 iron ingots, a gold ingot and leather. Fits the 2 by 2 grid.",
     "Upgrade: 2 diamonds and 2 gold blocks, crafted with this at a crafting table."
   ],

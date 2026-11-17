@@ -5,8 +5,6 @@
   "lore": [
     "Hit a player: nick one of their snacks. Once in 5s on each.",
     "  Gapples, pearls, wind charges, rockets, potions, cooked food.",
-    "Hold right click 0.5s and let go: Pocket Sand! It lands 4 blocks out.",
-    "  Enemies near it are blind for 1.5s, and you get Speed for 2s. 26s recharge.",
     "Craft: diamond sword, slime block, string, gold ingot. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:iron_sword",
@@ -36,87 +34,6 @@
         {
           "type": "steal",
           "cooldown": 100
-        }
-      ]
-    },
-    {
-      "name": "Pocket Sand",
-      "trigger": "on_use",
-      "cooldown_ticks": 520,
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.sand.break",
-          "volume": 1.0,
-          "pitch": 1.3
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.witch.throw",
-          "volume": 0.8,
-          "pitch": 1.3
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:speed",
-          "duration": 40,
-          "amplifier": 0
-        },
-        {
-          "type": "launch_bolt",
-          "tag": "sand",
-          "range": 4,
-          "speed": 1.0,
-          "particle": "minecraft:ash",
-          "radius": 0.6,
-          "colour": "#D8C690",
-          "bursts": true,
-          "exclude_permission": "race:goblin"
-        }
-      ],
-      "charge_ticks": 10
-    },
-    {
-      "trigger": "on_bolt_hit",
-      "tag": "sand",
-      "actions": [
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:blindness",
-          "duration": 30,
-          "amplifier": 0,
-          "target": "impact",
-          "radius": 3,
-          "exclude_permission": "race:goblin",
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.sand.fall",
-          "volume": 1.0,
-          "pitch": 1.2,
-          "target": "impact"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "burst",
-          "count": 40,
-          "radius": 1.6,
-          "colour": "#D8C690",
-          "size": 1.2,
-          "target": "impact"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 24,
-          "radius": 3.0,
-          "colour": "#D8C690",
-          "size": 1.0,
-          "target": "impact"
         }
       ]
     }

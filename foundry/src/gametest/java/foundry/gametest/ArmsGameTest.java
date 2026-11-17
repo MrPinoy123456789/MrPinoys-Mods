@@ -251,41 +251,25 @@ public final class ArmsGameTest {
         helper.succeed();
     }
 
-    /** The Ram charges 4 blocks: a raised shield in its path takes the blow and is useless for 6s; a mob takes 6. */
-    @GameTest(maxTicks = 100)
-    public void aRamBreaksARaisedShieldAndCutsWhatItPasses(GameTestHelper helper) {
-        var ram = player(helper, 1.5, 2, 0.5, "kingdoms:guardbreaker");
-        var guard = player(helper, 1.5, 2, 3.5, null);
-        // the guard faces the charge with a shield up
-        guard.snapTo(guard.getX(), guard.getY(), guard.getZ(), 180f, 0f);
-        guard.setYHeadRot(180f);
-        guard.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHIELD));
-        Mob husk = still(helper, 2.2, 2, 2.5);
-        float huskBefore = husk.getHealth();
-        moveLikeAClient(helper, ram);
-        // a plain hold since 2026-11-14 (owner: "ram right click"), no sneak
-        var axe = item("kingdoms:guardbreaker");
-        helper.runAfterDelay(8, () -> {
-            guard.startUsingItem(InteractionHand.MAIN_HAND);
-            raisedLongAgo(guard);
-            helper.assertTrue(guard.isBlocking(), "the guard's shield is up");
-            axe.use(helper.getLevel(), ram, InteractionHand.MAIN_HAND);
-            helper.assertTrue(ram.isUsingItem(), "a right click starts the Ram");
-            helper.runAfterDelay(17, () -> {
-                axe.releaseUsing(ram.getMainHandItem(), helper.getLevel(), ram, 0);
-                ram.stopUsingItem();
-                helper.assertTrue(foundry.mc.Quickdraw.dashing(ram.getUUID()), "letting go charges");
-                helper.runAfterDelay(10, () -> {
-                    helper.assertTrue(huskBefore - husk.getHealth() >= 5.9f, "the husk on the path took 6, lost "
-                            + (huskBefore - husk.getHealth()));
-                    helper.assertTrue(husk.hasEffect(MobEffects.SLOWNESS), "and is slowed");
-                    helper.assertTrue(guard.getHealth() == guard.getMaxHealth(), "the shield took the guard's blow");
-                    helper.assertTrue(!guard.isUsingItem() && guard.getCooldowns().isOnCooldown(guard.getMainHandItem()),
-                            "and is down, on a cooldown");
-                    helper.succeed();
-                });
-            });
-        });
+    /**
+     * The Ram was cut (owner, 2026-11-17: "remove the ram, just the armour piercing is enough"): the Guardbreaker has no
+     * right click power, so a right click leaves the use free and a shield in the off hand raises. Its hit still adds 1.5.
+     */
+    @GameTest(maxTicks = 20)
+    public void theGuardbreakerHasNoRamAndTheOffHandShieldWorks(GameTestHelper helper) {
+        var p = player(helper, 1.5, 2, 0.5, "kingdoms:guardbreaker");
+        var def = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:guardbreaker"));
+        helper.assertFalse(def.mechanics().stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_USE),
+                "the Guardbreaker still has a right click power");
+        helper.assertTrue(def.mechanics().stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_HIT_ENTITY
+                && m.actions().stream().anyMatch(a -> a.type().equals("damage") && a.param("amount", "").startsWith("1.5"))),
+                "the hit lost its 1.5 through armour");
+        p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));
+        var used = item("kingdoms:guardbreaker").use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        helper.assertFalse(used.consumesAction() || p.isUsingItem(), "the Guardbreaker's right click took the use: " + used);
+        Items.SHIELD.use(helper.getLevel(), p, InteractionHand.OFF_HAND);
+        helper.assertTrue(p.isUsingItem() && p.getUseItem().is(Items.SHIELD), "the off hand shield raises");
+        helper.succeed();
     }
 
     /** A blow that is refused (a creative guard) is no block: it breaks no shield. */

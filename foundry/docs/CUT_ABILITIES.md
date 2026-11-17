@@ -5,7 +5,7 @@ feature/two-ability-weapons; owner 2026-11-17: "keep track of the abilities we'r
 Kept so one can go on another weapon, a trinket or an event item later.
 
 **Source:** the item files at commit `4bc4ab33` (Foundry: Siren Shore merfolk brighter), the last commit before
-the rework. Each JSON block below is the mechanic exactly as it stood there; paste it into an item's
+the rework. Ram and Pocket Sand on the Shiv, cut a day later, are from `1eb74762`. Each JSON block below is the mechanic exactly as it stood there; paste it into an item's
 `mechanics` list to bring it back. Race weapons were made by `foundry/tools/gen_weapons.py` and the arms by
 `foundry/tools/gen_arms.py`; the old functions are in those files at the same commit
 (`git show 4bc4ab33:foundry/tools/gen_weapons.py`). The Crown Mace file is written by hand.
@@ -2510,6 +2510,217 @@ Needs someone of your kingdom near. A rally, not a duel.
 
 The kin_nearby condition stays in the engine; nothing uses it now. same_kingdom is still used by the War Drum.
 
+## Ram
+
+**From:** Guardbreaker (anyone). **Cut:** owner, 2026-11-17: "remove the ram, just the armour piercing is enough".
+On a plain hold it took the right click whenever it was ready, so an off hand shield or food stopped working.
+
+**Did:** hold right click 0.75s and let go: a 4 block charge on foot; everything passed takes 6 physical and
+Slowness I 2s, and a struck player's shields go on a 6s cooldown (lowered if raised). 12s recharge.
+
+**Numbers:** one rank: 4 blocks, 6 damage, Slowness I 2s, shield disabled 6s, 12s recharge, 0.75s hold.
+
+Lore at 1eb74762:
+
+```text
+Hold right click 0.75s and let go: Ram, a 4 block charge.
+  Everything you hit takes 6 damage and slows for 2s.
+  A shield it hits is useless for 6s. 12s recharge.
+```
+
+`guardbreaker.json` at `1eb74762` (the plain hold form, the last before the cut):
+
+```json
+[
+  {
+    "name": "Ram",
+    "trigger": "on_use",
+    "cooldown_ticks": 240,
+    "actions": [
+      {
+        "type": "play_sound",
+        "sound": "minecraft:entity.ravager.roar",
+        "volume": 0.6,
+        "pitch": 1.4
+      },
+      {
+        "type": "dash_strike",
+        "range": 4,
+        "amount": 6,
+        "effect": "minecraft:slowness",
+        "duration": 40,
+        "amplifier": 0,
+        "disable_shield": 120,
+        "colour": "#B9B9B9",
+        "exclude": [
+          "villagers",
+          "tamed"
+        ]
+      }
+    ],
+    "charge_ticks": 15,
+    "conditions": [
+      {
+        "type": "on_foot",
+        "value": true
+      }
+    ]
+  }
+]
+```
+
+The older sneak form at `4bc4ab33` (sneak, hold 0.75s):
+
+```json
+[
+  {
+    "name": "Ram",
+    "trigger": "on_use",
+    "cooldown_ticks": 240,
+    "conditions": [
+      {
+        "type": "is_sneaking",
+        "value": true
+      },
+      {
+        "type": "on_foot",
+        "value": true
+      }
+    ],
+    "actions": [
+      {
+        "type": "play_sound",
+        "sound": "minecraft:entity.ravager.roar",
+        "volume": 0.6,
+        "pitch": 1.4
+      },
+      {
+        "type": "dash_strike",
+        "range": 4,
+        "amount": 6,
+        "effect": "minecraft:slowness",
+        "duration": 40,
+        "amplifier": 0,
+        "disable_shield": 120,
+        "colour": "#B9B9B9",
+        "exclude": [
+          "villagers",
+          "tamed"
+        ]
+      }
+    ],
+    "charge_ticks": 15
+  }
+]
+```
+
+The `dash_strike` action and its `disable_shield` parameter stay in the engine (Quickdraw uses dash_strike).
+
+## Pocket Sand on the Sticky Shiv
+
+**From:** Sticky Shiv (Goblins), where it went from the Snaghook on 2026-11-14 (the Snaghook form is above).
+**Cut:** owner, 2026-11-17: "We can get rid of pocket sand". On a plain hold it took the right click whenever it
+was ready, so an off hand shield or food stopped working.
+
+**Did:** hold right click 0.5s and let go: sand bursts 4 blocks out; everyone within 3 blocks of it is blind 1.5s,
+Goblins spared; the thrower gets Speed I 2s. 26s recharge.
+
+**Numbers:** one rank: 4 blocks out, blind 1.5s within 3, Speed I 2s, 26s recharge, 0.5s hold.
+
+Lore at 1eb74762:
+
+```text
+Hold right click 0.5s and let go: Pocket Sand! It lands 4 blocks out.
+  Enemies near it are blind for 1.5s, and you get Speed for 2s. 26s recharge.
+```
+
+`sticky_shiv.json` at `1eb74762`:
+
+```json
+[
+  {
+    "name": "Pocket Sand",
+    "trigger": "on_use",
+    "cooldown_ticks": 520,
+    "actions": [
+      {
+        "type": "play_sound",
+        "sound": "minecraft:block.sand.break",
+        "volume": 1.0,
+        "pitch": 1.3
+      },
+      {
+        "type": "play_sound",
+        "sound": "minecraft:entity.witch.throw",
+        "volume": 0.8,
+        "pitch": 1.3
+      },
+      {
+        "type": "apply_effect",
+        "effect": "minecraft:speed",
+        "duration": 40,
+        "amplifier": 0
+      },
+      {
+        "type": "launch_bolt",
+        "tag": "sand",
+        "range": 4,
+        "speed": 1.0,
+        "particle": "minecraft:ash",
+        "radius": 0.6,
+        "colour": "#D8C690",
+        "bursts": true,
+        "exclude_permission": "race:goblin"
+      }
+    ],
+    "charge_ticks": 10
+  },
+  {
+    "trigger": "on_bolt_hit",
+    "tag": "sand",
+    "actions": [
+      {
+        "type": "apply_effect",
+        "effect": "minecraft:blindness",
+        "duration": 30,
+        "amplifier": 0,
+        "target": "impact",
+        "radius": 3,
+        "exclude_permission": "race:goblin",
+        "exclude": [
+          "villagers",
+          "tamed"
+        ]
+      },
+      {
+        "type": "play_sound",
+        "sound": "minecraft:block.sand.fall",
+        "volume": 1.0,
+        "pitch": 1.2,
+        "target": "impact"
+      },
+      {
+        "type": "particle_shape",
+        "shape": "burst",
+        "count": 40,
+        "radius": 1.6,
+        "colour": "#D8C690",
+        "size": 1.2,
+        "target": "impact"
+      },
+      {
+        "type": "particle_shape",
+        "shape": "ring",
+        "count": 24,
+        "radius": 3.0,
+        "colour": "#D8C690",
+        "size": 1.0,
+        "target": "impact"
+      }
+    ]
+  }
+]
+```
 ## Inputs that changed (the power stays)
 
 | Power | Weapon | Was | Now |
@@ -2517,7 +2728,7 @@ The kin_nearby condition stays in the engine; nothing uses it now. same_kingdom 
 | Quickdraw | Oathblade | sneak, hold 1s | any right click, hold 0.5s |
 | Healing Light | Everdelle Wand | sneak and right click | any right click |
 | Glamour | Briarthorn Staff | sneak and right click, instant | any right click, hold 0.5s |
-| Ram | Guardbreaker | sneak, hold 0.75s | any right click, hold 0.75s |
+| Ram | Guardbreaker | sneak, hold 0.75s | any right click, hold 0.75s (2026-11-14), then cut (2026-11-17) |
 | Ground Slam, Trident Throw, Snag, Arquebus load | War Pick, Trident, Snaghook, Arquebus | right click while not sneaking | any right click |
 
 ## Sounds, particles and models only the cut abilities used
@@ -2536,6 +2747,9 @@ No live item uses these now (nothing to remove: they are vanilla ids):
 - `minecraft:item.goat_horn.sound.1`
 - `minecraft:item.spyglass.use`
 - `minecraft:pointed_dripstone`
+
+After Ram and Pocket Sand went (2026-11-17), also unused: `minecraft:entity.ravager.roar`, `minecraft:block.sand.break`,
+`minecraft:entity.witch.throw`, `minecraft:block.sand.fall` and the `minecraft:ash` particle.
 
 ## Engine code only the cut abilities used (left in place)
 

@@ -3,11 +3,8 @@
   "id": "kingdoms:guardbreaker",
   "display_name": "Guardbreaker",
   "lore": [
-    "A netherite axe, and more.",
+    "A netherite axe that bites through armour.",
     "Hit: 1.5 extra damage that ignores armour.",
-    "Hold right click 0.75s and let go: Ram, a 4 block charge.",
-    "  Everything you hit takes 6 damage and slows for 2s.",
-    "  A shield it hits is useless for 6s. 12s recharge.",
     "Craft: a netherite axe. Its enchants stay. Fits the 2 by 2 grid."
   ],
   "base_item": "minecraft:netherite_axe",
@@ -40,40 +37,6 @@
           "sound": "minecraft:item.mace.smash_ground",
           "volume": 0.4,
           "pitch": 1.6
-        }
-      ]
-    },
-    {
-      "name": "Ram",
-      "trigger": "on_use",
-      "cooldown_ticks": 240,
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.ravager.roar",
-          "volume": 0.6,
-          "pitch": 1.4
-        },
-        {
-          "type": "dash_strike",
-          "range": 4,
-          "amount": 6,
-          "effect": "minecraft:slowness",
-          "duration": 40,
-          "amplifier": 0,
-          "disable_shield": 120,
-          "colour": "#B9B9B9",
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        }
-      ],
-      "charge_ticks": 15,
-      "conditions": [
-        {
-          "type": "on_foot",
-          "value": true
         }
       ]
     }
