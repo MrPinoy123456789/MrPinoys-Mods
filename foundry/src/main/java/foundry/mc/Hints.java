@@ -201,10 +201,10 @@ public final class Hints {
         }
     }
 
-    /** A fight, an open screen, a cast, a held item or the ability bar speaking: the hint yields. */
+    /** A fight, an open screen, a cast, a held item, the ability bar or a combo count speaking: the hint yields. */
     private static boolean busy(ServerPlayer player, Watch w, long now) {
         return (w.hurtAt != Long.MIN_VALUE && now - w.hurtAt < COMBAT_TICKS) || player.containerMenu != player.inventoryMenu || Charging.casting(player.getUUID())
-                || player.isUsingItem() || AbilityBar.busy(player.getUUID(), now);
+                || player.isUsingItem() || AbilityBar.busy(player.getUUID(), now) || Combo.showing(player.getUUID());
     }
 
     /** A hit from anything: no hint for a moment. Public so a test can drive it. */
