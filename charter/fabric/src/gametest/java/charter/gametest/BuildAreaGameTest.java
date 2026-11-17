@@ -5,11 +5,13 @@ import charter.land.LandReasons;
 import charter.mc.Text;
 import charter.mc.land.BuildAreas;
 import charter.mc.land.Crossings;
+import charter.mc.land.Hazards;
 import charter.mc.land.Protection;
 import charter.mc.land.SpawnRules;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -21,6 +23,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
 
 /**
@@ -146,6 +151,145 @@ public final class BuildAreaGameTest {
             BuildAreas.named(name).ifPresent(BuildAreas::delete);
             BuildAreas.save(kit.server);
             kit.rt.knobs.spawnRulesEnabled = spawnWas;
+            kit.close();
+        }
+    }
+
+    /**
+     * Owner, 2026-11-17, "Fix first": a sealed border between two touching areas, and between an area and spawn. Open
+     * "Building area" (chunk -1) touches a crew-only "WAR GAMES" (chunk -2) on the west and the spawn (x 0 on) on the east.
+     */
+    @GameTest(maxTicks = 100)
+    public void touchingAreasAndSpawnAreSealedFromEachOther(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean spawnWas = kit.rt.knobs.spawnRulesEnabled;
+        boolean bypassWas = kit.rt.knobs.adminKingdomBypass;
+        String tag = Long.toString(System.nanoTime() & 0xFFFFFF, 36);
+        BuildAreas.Area open = null;
+        BuildAreas.Area crew = null;
+        ServerPlayer lord = null;
+        try {
+            lord = kit.faction("Seal");
+            kit.keep(lord);
+            kit.rt.state.org(kit.orgOf(lord)).orElseThrow().adminKingdom = true;
+            kit.rt.knobs.spawnRulesEnabled = true;
+            kit.rt.knobs.adminKingdomBypass = false;
+            open = BuildAreas.create("Open " + tag);
+            crew = BuildAreas.create("Crew " + tag);
+            crew.whitelist = true;
+            helper.assertTrue(BuildAreas.add(kit.rt, open, chunk(kit, kit.pos(-8, 0))) && BuildAreas.add(kit.rt, crew, chunk(kit, kit.pos(-24, 0))),
+                    "The two areas were not made");
+            SpawnRules.refresh();
+            helper.assertTrue(SpawnRules.inSpawn(kit.level, kit.pos(0, 0)) && BuildAreas.at(kit.level, kit.pos(-1, 0)) == open
+                    && BuildAreas.at(kit.level, kit.pos(-17, 0)) == crew, "The layout is not spawn | open | crew");
+
+            // Fluids and dispensers (the check their mixins ask): sealed at both lines, free inside one area.
+            helper.assertTrue(Protection.crossesIntoGuarded(kit.level, kit.pos(-16, 3), kit.pos(-17, 3)), "Fluid could cross from one area into the next");
+            helper.assertTrue(Protection.crossesIntoGuarded(kit.level, kit.pos(-17, 3), kit.pos(-16, 3)), "Fluid could cross back between the areas");
+            helper.assertTrue(Protection.crossesIntoGuarded(kit.level, kit.pos(-1, 3), kit.pos(0, 3)), "Fluid could cross from an area into spawn");
+            helper.assertTrue(Protection.crossesIntoGuarded(kit.level, kit.pos(0, 3), kit.pos(-1, 3)), "Fluid could cross from spawn into an area");
+            helper.assertTrue(!Protection.crossesIntoGuarded(kit.level, kit.pos(-9, 3), kit.pos(-8, 3)), "Fluid could not flow inside one area");
+
+            // Pistons: pushing a block over the line, and a bare head reaching over it, are held; inside one area they move.
+            BlockPos pusher = kit.pos(-16, 5);
+            piston(kit, pusher, Direction.WEST);
+            kit.level.setBlockAndUpdate(kit.pos(-17, 5), Blocks.COBBLESTONE.defaultBlockState());
+            helper.assertTrue(!Hazards.pistonMayMove(kit.level, pusher, Direction.WEST, true), "A piston pushed a block from one area into the next");
+            BlockPos bare = kit.pos(-16, 6);
+            piston(kit, bare, Direction.WEST);
+            helper.assertTrue(!Hazards.pistonMayMove(kit.level, bare, Direction.WEST, true), "A piston head reached from one area into the next");
+            BlockPos toSpawn = kit.pos(-1, 6);
+            piston(kit, toSpawn, Direction.EAST);
+            helper.assertTrue(!Hazards.pistonMayMove(kit.level, toSpawn, Direction.EAST, true), "A piston head reached from an area into spawn");
+            BlockPos inside = kit.pos(-8, 5);
+            piston(kit, inside, Direction.WEST);
+            kit.level.setBlockAndUpdate(kit.pos(-9, 5), Blocks.COBBLESTONE.defaultBlockState());
+            helper.assertTrue(Hazards.pistonMayMove(kit.level, inside, Direction.WEST, true), "A piston could not push inside one area");
+
+            // Hoppers, container to container, and chest halves.
+            helper.assertTrue(hopperMoves(kit, kit.pos(-10, -5), kit.pos(-9, -5)), "Items could not move inside one area");
+            helper.assertTrue(!hopperMoves(kit, kit.pos(-16, -5), kit.pos(-17, -5)), "Items crossed from one area into the next");
+            helper.assertTrue(!hopperMoves(kit, kit.pos(-1, -3), kit.pos(0, -3)), "Items crossed from an area into spawn");
+            helper.assertTrue(!Protection.sameLand(kit.level, kit.pos(-16, -7), kit.pos(-17, -7)), "A chest could join across two areas");
+            helper.assertTrue(Protection.sameLand(kit.level, kit.pos(-10, -7), kit.pos(-9, -7)), "A chest could not join inside one area");
+            helper.succeed();
+        } finally {
+            if (open != null) BuildAreas.delete(open);
+            if (crew != null) BuildAreas.delete(crew);
+            BuildAreas.save(kit.server);
+            if (lord != null) kit.rt.state.org(kit.orgOf(lord)).ifPresent(o -> o.adminKingdom = false);
+            kit.rt.knobs.spawnRulesEnabled = spawnWas;
+            kit.rt.knobs.adminKingdomBypass = bypassWas;
+            SpawnRules.refresh();
+            kit.close();
+        }
+    }
+
+    private static void piston(LandKit kit, BlockPos pos, Direction facing) {
+        kit.level.setBlockAndUpdate(pos, Blocks.PISTON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING, facing));
+    }
+
+    private static boolean hopperMoves(LandKit kit, BlockPos from, BlockPos to) {
+        kit.level.setBlockAndUpdate(from, Blocks.BARREL.defaultBlockState());
+        kit.level.setBlockAndUpdate(to, Blocks.BARREL.defaultBlockState());
+        var dest = (net.minecraft.world.Container) kit.level.getBlockEntity(to);
+        net.minecraft.world.level.block.entity.HopperBlockEntity.addItem((net.minecraft.world.Container) kit.level.getBlockEntity(from),
+                dest, new ItemStack(Items.BREAD, 4), Direction.WEST);
+        return dest.countItem(Items.BREAD) == 4;
+    }
+
+    /** Owner, 2026-11-17, "Fix first": a file cut short by a crash is kept aside, never saved over, and a good one reads back. */
+    @GameTest(maxTicks = 100)
+    public void aCutShortAreaFileIsKeptAndNotSavedOver(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        String name = "Saved " + Long.toString(System.nanoTime() & 0xFFFFFF, 36);
+        ChunkKey far = new ChunkKey(Protection.dimension(kit.level), 900_001, 900_001);
+        Path file = BuildAreas.file(kit.server);
+        java.util.List<Path> copies = new java.util.ArrayList<>();
+        try {
+            BuildAreas.Area area = BuildAreas.create(name);
+            BuildAreas.add(kit.rt, area, far);
+            helper.assertTrue(BuildAreas.save(kit.server), "The areas did not save");
+            String whole = Files.readString(file, StandardCharsets.UTF_8);
+            helper.assertTrue(!Files.exists(file.resolveSibling(file.getFileName() + ".tmp")), "The temp file was left behind");
+
+            // Cut short, as a crash mid write would leave it: read as unreadable, copied aside, nothing loaded.
+            String cut = whole.substring(0, whole.length() / 2);
+            Files.writeString(file, cut, StandardCharsets.UTF_8);
+            BuildAreas.load(kit.server);
+            Path copy = BuildAreas.lastBadCopy();
+            if (copy != null) copies.add(copy);
+            helper.assertTrue(copy != null && Files.readString(copy, StandardCharsets.UTF_8).equals(cut), "The cut short file was not kept aside");
+            helper.assertTrue(BuildAreas.named(name).isEmpty() && BuildAreas.at(far) == null, "A cut short file loaded areas");
+
+            // The next save writes what is in memory; the kept copy is untouched.
+            helper.assertTrue(BuildAreas.save(kit.server), "Saving after a bad load failed");
+            helper.assertTrue(Files.readString(copy, StandardCharsets.UTF_8).equals(cut), "The next save wrote over the kept copy");
+
+            // An empty file is a cut short save too.
+            Files.writeString(file, "", StandardCharsets.UTF_8);
+            BuildAreas.load(kit.server);
+            if (BuildAreas.lastBadCopy() != null) copies.add(BuildAreas.lastBadCopy());
+            helper.assertTrue(BuildAreas.lastBadCopy() != null && !BuildAreas.lastBadCopy().equals(copy), "An empty file was not kept aside beside the first copy");
+
+            // The whole file still reads back.
+            Files.writeString(file, whole, StandardCharsets.UTF_8);
+            BuildAreas.load(kit.server);
+            helper.assertTrue(BuildAreas.lastBadCopy() == null && BuildAreas.named(name).isPresent()
+                    && BuildAreas.at(far) == BuildAreas.named(name).get(), "A whole file did not read back");
+            helper.succeed();
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        } finally {
+            BuildAreas.named(name).ifPresent(BuildAreas::delete);
+            BuildAreas.save(kit.server);
+            for (Path p : copies) {
+                try {
+                    Files.deleteIfExists(p);
+                } catch (java.io.IOException ignored) {
+                }
+            }
             kit.close();
         }
     }

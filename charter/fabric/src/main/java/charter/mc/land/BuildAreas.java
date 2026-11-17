@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -248,42 +249,73 @@ public final class BuildAreas {
 
     // ---- the file ----
 
-    static Path file(MinecraftServer server) {
+    public static Path file(MinecraftServer server) {
         return CharterServer.charterDir(server).resolve(FILE);
     }
 
-    /** Reads the areas at server start; no file means none. */
+    /** Where the last unreadable file was copied to at load, or null. */
+    private static Path lastBadCopy;
+
+    public static Path lastBadCopy() {
+        return lastBadCopy;
+    }
+
+    /**
+     * Reads the areas at server start; no file means none. A file that is there but can't be read is copied aside
+     * first ({@code buildareas.json.bad}), so the next save, which writes the areas in memory, never loses it.
+     */
     public static void load(MinecraftServer server) {
         AREAS.clear();
+        lastBadCopy = null;
+        Path path = file(server);
         try {
-            Path path = file(server);
             if (Files.exists(path)) {
                 Saved saved = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), Saved.class);
-                if (saved != null && saved.areas != null) {
-                    for (Area a : saved.areas) {
-                        if (a == null || a.name == null || a.name.isBlank()) continue;
-                        if (a.builders == null) a.builders = new LinkedHashMap<>();
-                        if (a.chunks == null) a.chunks = new ArrayList<>();
-                        a.chunks.removeIf(s -> s == null || s.dimension == null);
-                        AREAS.add(a);
-                    }
+                // An empty file reads as null: a save cut short, not "no areas" (a save always writes the list).
+                if (saved == null || saved.areas == null) throw new IllegalStateException("no area list in the file");
+                for (Area a : saved.areas) {
+                    if (a == null || a.name == null || a.name.isBlank()) continue;
+                    if (a.builders == null) a.builders = new LinkedHashMap<>();
+                    if (a.chunks == null) a.chunks = new ArrayList<>();
+                    a.chunks.removeIf(s -> s == null || s.dimension == null);
+                    AREAS.add(a);
                 }
             }
         } catch (IOException | RuntimeException e) {
-            CharterMod.LOG.warn("Build areas could not be read: {}", e.toString());
+            AREAS.clear();
+            keepBadCopy(path, e);
         }
         reindex();
     }
 
-    public static void save(MinecraftServer server) {
+    private static void keepBadCopy(Path path, Exception why) {
+        Path copy = path.resolveSibling(FILE + ".bad");
+        if (Files.exists(copy)) copy = path.resolveSibling(FILE + ".bad-" + System.currentTimeMillis());
+        try {
+            Files.copy(path, copy);
+            lastBadCopy = copy;
+            CharterMod.LOG.error("Build areas could not be read ({}). The server starts with none; the file is kept as {}.",
+                    why.toString(), copy);
+        } catch (IOException e) {
+            CharterMod.LOG.error("Build areas could not be read ({}), and the file could not be copied aside ({}).",
+                    why.toString(), e.toString());
+        }
+    }
+
+    /** Writes the areas: a temp file moved into place, so a crash mid save leaves the old file whole. False on failure. */
+    public static boolean save(MinecraftServer server) {
         Saved saved = new Saved();
         saved.areas = new ArrayList<>(AREAS);
+        Path path = file(server);
         try {
-            Path path = file(server);
             Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(saved) + "\n", StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            CharterMod.LOG.warn("Build areas could not be saved: {}", e.toString());
+            Path tmp = path.resolveSibling(FILE + ".tmp");
+            Files.writeString(tmp, GSON.toJson(saved) + "\n", StandardCharsets.UTF_8);
+            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            CharterMod.LOG.error("Build areas could not be saved to {}: {}", path, e.toString());
+            return false;
         }
     }
 
@@ -292,9 +324,10 @@ public final class BuildAreas {
     private static int ok(CommandContext<CommandSourceStack> ctx, String line, boolean changed) {
         CommandSourceStack source = ctx.getSource();
         if (changed) {
-            save(source.getServer());
             CharterRuntime rt = CharterServer.runtime();
             rt.siegeLog.admin(rt.clock.now(), source.getTextName(), ctx.getInput());
+            // The change holds until a restart, but the command must not say it worked.
+            if (!save(source.getServer())) return fail(ctx, line + "\n" + Text.get("area.not_saved"));
         }
         source.sendSuccess(() -> Chat.good(line), changed);
         return 1;

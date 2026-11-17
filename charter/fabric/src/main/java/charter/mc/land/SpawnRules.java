@@ -106,6 +106,15 @@ public final class SpawnRules {
     private static final Map<String, LongOpenHashSet> BY_DIMENSION = new HashMap<>();
     private static final Map<ResourceKey<Level>, LongOpenHashSet> BY_KEY = new IdentityHashMap<>();
     private static final LongOpenHashSet NONE = new LongOpenHashSet();
+    /**
+     * The zone of each protected chunk, per dimension: its build area, or {@link #SPAWN_ZONE} for spawn land. Outside
+     * reads as null. The sealed border holds between any two zones, so touching areas, and an area beside spawn, are
+     * sealed from each other as spawn is from the wild.
+     */
+    private static final Map<String, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object>> ZONES = new HashMap<>();
+    private static final Map<ResourceKey<Level>, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object>> ZONES_BY_KEY = new IdentityHashMap<>();
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object> NO_ZONES = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static final Object SPAWN_ZONE = new Object();
     /** While build viewing is on ({@link Viewing}): each kingdom's keep plot chunks, per dimension, to that kingdom. */
     private static final Map<String, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<OrgId>> VIEWING = new HashMap<>();
     private static boolean dirty = true;
@@ -168,6 +177,8 @@ public final class SpawnRules {
         builtFor = rt;
         BY_DIMENSION.clear();
         BY_KEY.clear();
+        ZONES.clear();
+        ZONES_BY_KEY.clear();
         VIEWING.clear();
         count = 0;
         Set<OrgId> admins = new HashSet<>();
@@ -177,7 +188,9 @@ public final class SpawnRules {
         boolean viewing = Viewing.on();
         // Build areas: neutral chunks with every spawn rule but the building one (BuildAreas).
         for (ChunkKey chunk : BuildAreas.chunks()) {
-            if (BY_DIMENSION.computeIfAbsent(chunk.dimension(), d -> new LongOpenHashSet()).add(ClaimIndex.pack(chunk.x(), chunk.z()))) count++;
+            long packed = ClaimIndex.pack(chunk.x(), chunk.z());
+            if (BY_DIMENSION.computeIfAbsent(chunk.dimension(), d -> new LongOpenHashSet()).add(packed)) count++;
+            ZONES.computeIfAbsent(chunk.dimension(), d -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>()).put(packed, BuildAreas.at(chunk));
         }
         if (admins.isEmpty() && !viewing) return;
         for (Claim claim : rt.state.claims()) {
@@ -189,6 +202,7 @@ public final class SpawnRules {
             if (!admin && !keep) continue;
             long packed = ClaimIndex.pack(claim.chunk.x(), claim.chunk.z());
             if (!BY_DIMENSION.computeIfAbsent(claim.chunk.dimension(), d -> new LongOpenHashSet()).add(packed)) continue;
+            ZONES.computeIfAbsent(claim.chunk.dimension(), d -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>()).put(packed, SPAWN_ZONE);
             if (keep) VIEWING.computeIfAbsent(claim.chunk.dimension(), d -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>()).put(packed, top);
             count++;
         }
@@ -247,6 +261,23 @@ public final class SpawnRules {
             BY_KEY.put(key, set);
         }
         return set;
+    }
+
+    /** The zone of this column (its build area, spawn, or null outside); one hash read. With the rules off, null. */
+    private static Object zoneAt(Level level, BlockPos pos) {
+        if (live() == null) return null;
+        ResourceKey<Level> key = level.dimension();
+        var zones = ZONES_BY_KEY.get(key);
+        if (zones == null) {
+            zones = ZONES.getOrDefault(Protection.dimension(level), NO_ZONES);
+            ZONES_BY_KEY.put(key, zones);
+        }
+        return zones.get(ClaimIndex.pack(pos.getX() >> 4, pos.getZ() >> 4));
+    }
+
+    /** Whether two blocks are in the same zone: both outside, both in spawn, or both in one build area. */
+    public static boolean sameZone(Level level, BlockPos a, BlockPos b) {
+        return zoneAt(level, a) == zoneAt(level, b);
     }
 
     /** Whether the column at this block lies in an admin kingdom's land (with the rules on). */
@@ -577,11 +608,14 @@ public final class SpawnRules {
 
     // ---- the world ----
 
-    /** Whether something going from one block to another crosses the spawn's border (fluids, pistons, dispensers, hoppers). */
+    /**
+     * Whether something going from one block to another crosses a sealed border (fluids, pistons, dispensers, hoppers):
+     * from one zone to another, where spawn, each build area and the outside are zones of their own.
+     */
     public static boolean crossesBorder(Level level, BlockPos from, BlockPos to) {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnSealBorder) return false;
-        return SpawnPolicy.crossesBorder(inSpawn(level, from), inSpawn(level, to));
+        return !sameZone(level, from, to);
     }
 
     /** Whether fire may not be set or burn here. */

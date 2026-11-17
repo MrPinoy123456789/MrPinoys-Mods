@@ -514,6 +514,7 @@
   "area.builder_removed": "{player} can't build in {name} now.",
   "area.builder_missing": "{player} isn't on the {name} whitelist.",
   "area.no_player": "No player called {name}.",
+  "area.not_saved": "Not saved. It lasts until a restart; see the server log.",
   "wand.why.build_area": "Build area. Nobody claims it.",
   "spawn.no_pearl": "Ender pearls and chorus fruit cannot carry you into the spawn area.",
   "spawn.void_rescue": "You fell out of the world under the spawn and were brought back.",
