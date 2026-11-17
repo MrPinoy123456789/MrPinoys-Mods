@@ -290,6 +290,13 @@ public final class Protection {
         Long last = LAST_WARNED.get(sp.getUUID());
         if (last != null && now - last < 1000) return;
         LAST_WARNED.put(sp.getUUID(), now);
+        BuildAreas.Area area = SpawnRules.areaAt(level, pos);
+        if (area != null) {
+            String key = !area.build ? "area.protected_closed"
+                    : !BuildAreas.mayBuild(player, area) ? "area.protected_crew" : "area.protected_open";
+            sp.sendSystemMessage(Component.literal(Text.get(key)).withStyle(ChatFormatting.RED), true);
+            return;
+        }
         if (SpawnRules.inSpawn(level, pos) || SpawnRules.inSpawn(player)) {
             boolean viewing = SpawnRules.viewingAt(level, pos) != null || SpawnRules.viewingAt(player.level(), player.blockPosition()) != null;
             sp.sendSystemMessage(Component.literal(Text.get(viewing ? "viewing.protected" : "spawn.protected")).withStyle(ChatFormatting.RED), true);

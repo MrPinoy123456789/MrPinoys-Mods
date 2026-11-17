@@ -386,7 +386,7 @@ public final class Seasons {
     static boolean free(CharterState state, Knobs knobs, ChunkKey center) {
         if (!knobs.claimDimensions.contains(center.dimension())) return false;
         for (ChunkKey chunk : plot(center, knobs.seasonPlotRadius)) {
-            if (state.claimAt(chunk).isPresent()) return false;
+            if (state.claimAt(chunk).isPresent() || charter.land.LandGraph.buildArea.test(chunk)) return false;
         }
         return true;
     }

@@ -2,6 +2,7 @@ package charter.mc.land;
 
 import charter.config.SpawnPolicy;
 import charter.config.SpawnRuleSet;
+import charter.id.ChunkKey;
 import charter.id.OrgId;
 import charter.land.Claim;
 import charter.land.Core;
@@ -174,6 +175,10 @@ public final class SpawnRules {
             if (org.adminKingdom && org.isTopLevel() && org.exists()) admins.add(org.id);
         }
         boolean viewing = Viewing.on();
+        // Build areas: neutral chunks with every spawn rule but the building one (BuildAreas).
+        for (ChunkKey chunk : BuildAreas.chunks()) {
+            if (BY_DIMENSION.computeIfAbsent(chunk.dimension(), d -> new LongOpenHashSet()).add(ClaimIndex.pack(chunk.x(), chunk.z()))) count++;
+        }
         if (admins.isEmpty() && !viewing) return;
         for (Claim claim : rt.state.claims()) {
             OrgId top = rt.state.root(claim.owner);
@@ -183,7 +188,7 @@ public final class SpawnRules {
                     && (claim.kind() == charter.land.ClaimKind.KEEP_CORE || claim.kind() == charter.land.ClaimKind.KEEP_RING);
             if (!admin && !keep) continue;
             long packed = ClaimIndex.pack(claim.chunk.x(), claim.chunk.z());
-            BY_DIMENSION.computeIfAbsent(claim.chunk.dimension(), d -> new LongOpenHashSet()).add(packed);
+            if (!BY_DIMENSION.computeIfAbsent(claim.chunk.dimension(), d -> new LongOpenHashSet()).add(packed)) continue;
             if (keep) VIEWING.computeIfAbsent(claim.chunk.dimension(), d -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>()).put(packed, top);
             count++;
         }
@@ -207,6 +212,21 @@ public final class SpawnRules {
         CharterRuntime rt = rt();
         return rt.state.membership(new charter.id.PlayerId(player.getUUID()))
                 .map(m -> rt.state.root(m.org()).equals(keep)).orElse(false);
+    }
+
+    /** The build area under this block, with the spawn rules on; else null. */
+    public static BuildAreas.Area areaAt(Level level, BlockPos pos) {
+        return live() == null ? null : BuildAreas.at(level, pos);
+    }
+
+    /**
+     * Free to build, break and use blocks here: exempt, or a builder in a build area. Only the building rules ask this;
+     * fighting, projectiles and the rest stay as in spawn for builders.
+     */
+    public static boolean builds(Player player, Level level, BlockPos pos) {
+        if (exempt(player, level, pos)) return true;
+        BuildAreas.Area area = areaAt(level, pos);
+        return area != null && BuildAreas.mayBuild(player, area) && !Protection.isDrifter(player);
     }
 
     /** Exempt from the building and using rules here: an operator, or a member in their own keep during build viewing. */
@@ -268,6 +288,10 @@ public final class SpawnRules {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !inSpawn(level, pos)) return null;
         if (isOp(player)) return true;
+        // A build area is nobody's land: its builders build, and nobody else does. A drifter (no kingdom, no race) only
+        // looks around, here as anywhere.
+        BuildAreas.Area area = BuildAreas.at(level, pos);
+        if (area != null) return BuildAreas.mayBuild(player, area) && !Protection.isDrifter(player);
         // During build viewing a keep's own members build there as usual; the claim rules decide.
         return viewingMember(player, level, pos) ? null : false;
     }
@@ -319,7 +343,7 @@ public final class SpawnRules {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !(player instanceof ServerPlayer sp)) return null;
         BlockPos pos = hit.getBlockPos();
-        if (!inSpawn(level, pos) || exempt(player, level, pos)) return null;
+        if (!inSpawn(level, pos) || builds(player, level, pos)) return null;
         ItemStack stack = player.getItemInHand(hand);
         if ((stack.isEmpty() || !player.isSecondaryUseActive()) && allowedUse(level, pos, level.getBlockState(pos))) {
             return InteractionResult.PASS;
@@ -338,7 +362,7 @@ public final class SpawnRules {
         Player player = context.getPlayer();
         if (player == null || player.level().isClientSide()) return false;
         if (context.getItemInHand().getItem() instanceof BlockItem) return false;
-        if (!inSpawn(context.getLevel(), context.getClickedPos()) || exempt(player, context.getLevel(), context.getClickedPos())) return false;
+        if (!inSpawn(context.getLevel(), context.getClickedPos()) || builds(player, context.getLevel(), context.getClickedPos())) return false;
         deny(player, context.getLevel(), context.getClickedPos());
         return true;
     }
@@ -350,7 +374,7 @@ public final class SpawnRules {
     public static InteractionResult useEntityVerdict(Player player, InteractionHand hand, Entity entity) {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !(player instanceof ServerPlayer)) return null;
-        if (!inSpawn(entity) || exempt(player, entity.level(), entity.blockPosition())) return null;
+        if (!inSpawn(entity) || builds(player, entity.level(), entity.blockPosition())) return null;
         if (entity instanceof Player) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
         Item item = stack.getItem();
@@ -375,7 +399,7 @@ public final class SpawnRules {
         boolean refused;
         if (target instanceof Player) refused = r.spawnNoPvp;
         else if (target instanceof LivingEntity && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)) refused = r.spawnProtectMobs;
-        else refused = r.spawnNoBuild && inSpawn(target);
+        else refused = r.spawnNoBuild && inSpawn(target) && !builds(player, target.level(), target.blockPosition());
         return refused ? InteractionResult.FAIL : null;
     }
 
@@ -641,7 +665,7 @@ public final class SpawnRules {
         if (r == null || !inSpawn(thing)) return false;
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         Player behind = playerBehind(source.getEntity());
-        if (behind != null) return r.spawnNoBuild && !exempt(behind, thing.level(), thing.blockPosition());
+        if (behind != null) return r.spawnNoBuild && !builds(behind, thing.level(), thing.blockPosition());
         if (source.is(DamageTypeTags.IS_EXPLOSION)) return r.spawnNoExplosions;
         return r.spawnNoBuild && source.getEntity() != null;
     }

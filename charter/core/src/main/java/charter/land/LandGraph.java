@@ -240,7 +240,7 @@ public final class LandGraph {
         if (!dimensionAllowed(center)) return Optional.of(LandReasons.WRONG_DIMENSION);
         int r = radiusOf(owner);
         for (ChunkKey chunk : footprint(center, r)) {
-            if (state.claimAt(chunk).isPresent()) return Optional.of(LandReasons.KEEP_NEEDS_ROOM);
+            if (state.claimAt(chunk).isPresent() || buildArea.test(chunk)) return Optional.of(LandReasons.KEEP_NEEDS_ROOM);
         }
         OrgId faction = faction(owner);
         for (Core other : state.cores()) {
@@ -260,7 +260,7 @@ public final class LandGraph {
         if (!dimensionAllowed(center)) return Optional.of(LandReasons.WRONG_DIMENSION);
         int r = raiders ? 1 : Math.max(1, knobs.keepRadiusChunks);
         for (ChunkKey chunk : footprint(center, r)) {
-            if (state.claimAt(chunk).isPresent()) return Optional.of(LandReasons.KEEP_NEEDS_ROOM);
+            if (state.claimAt(chunk).isPresent() || buildArea.test(chunk)) return Optional.of(LandReasons.KEEP_NEEDS_ROOM);
         }
         for (Core other : state.cores()) {
             if (!other.isKeep()) continue;
@@ -279,6 +279,7 @@ public final class LandGraph {
         r = radiusOf(org);
         for (ChunkKey chunk : footprint(center, r)) {
             var claim = state.claimAt(chunk);
+            if (buildArea.test(chunk)) return Optional.of(LandReasons.KEEP_NEEDS_ROOM);
             if (claim.isPresent() && !(claim.get().owner.equals(org) && state.core(claim.get().core()).map(Core::isKeep).orElse(false))) {
                 return Optional.of(LandReasons.KEEP_NEEDS_ROOM);
             }
@@ -328,7 +329,10 @@ public final class LandGraph {
         Optional<Reason> refusal = Optional.empty();
         for (ChunkKey chunk : footprint(keep.center, r)) {
             var claim = state.claimAt(chunk);
-            if (claim.isEmpty()) {
+            if (claim.isEmpty() && buildArea.test(chunk)) {
+                refusal = Optional.of(LandReasons.KEEP_NEEDS_ROOM);
+                break;
+            } else if (claim.isEmpty()) {
                 missing.add(chunk);
             } else if (!keep.id.equals(claim.get().core())) {
                 refusal = Optional.of(LandReasons.KEEP_NEEDS_ROOM);
@@ -375,10 +379,13 @@ public final class LandGraph {
     public Optional<Reason> campProblem(ChunkKey center) {
         if (!dimensionAllowed(center)) return Optional.of(LandReasons.WRONG_DIMENSION);
         if (state.claimAt(center).isPresent()) return Optional.of(LandReasons.CLAIMED);
+        if (buildArea.test(center)) return Optional.of(LandReasons.BUILD_AREA);
         return Optional.empty();
     }
 
     public Optional<Reason> claimProblem(OrgId owner, ChunkKey chunk, long wallNow) {
+        // A build area is nobody's land, an admin kingdom's included.
+        if (buildArea.test(chunk)) return Optional.of(LandReasons.BUILD_AREA);
         // An admin kingdom claims any chunk anywhere, any dimension, "even owned land": no edge, range or cap (owner,
         // 2026-11-14). It only needs a keep or an outpost to hang the land on. Another kingdom's chunk passes to it,
         // except the chunks that make up a keep or outpost, or hold a cell, which would leave that kingdom broken.
@@ -495,6 +502,12 @@ public final class LandGraph {
      * alone know of none.
      */
     public static java.util.function.BiPredicate<CharterState, ChunkKey> markedCell = (s, c) -> false;
+
+    /**
+     * Whether a chunk is in a build area: neutral land staff set aside, which no kingdom claims, keeps or outposts take.
+     * Areas live on the Minecraft side, which sets this; the rules alone know of none.
+     */
+    public static java.util.function.Predicate<ChunkKey> buildArea = c -> false;
 
     /** Adds a claim and assigns it. The caller has checked {@link #claimProblem}. */
     public List<HistoryEvent> claim(OrgId owner, ChunkKey chunk, long wallNow) {

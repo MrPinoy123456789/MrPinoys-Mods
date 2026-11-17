@@ -50,8 +50,12 @@ public final class Crossings {
     }
 
     /** What a player is standing on: a kind of holding and the kingdom that owns it, or the wild. */
-    public record Place(Kind kind, String kingdom) {
-        public enum Kind { WILD, KEEP, OUTPOST, CLAIM, SPAWN }
+    public record Place(Kind kind, String kingdom, String name, String line) {
+        public enum Kind { WILD, KEEP, OUTPOST, CLAIM, SPAWN, AREA }
+
+        public Place(Kind kind, String kingdom) {
+            this(kind, kingdom, "", "");
+        }
 
         public String key() {
             return kind + ":" + kingdom;
@@ -59,6 +63,9 @@ public final class Crossings {
     }
 
     public static Place placeOf(CharterRuntime rt, ServerPlayer player) {
+        // A build area reads as itself, by name: open, crew only or closed.
+        BuildAreas.Area area = SpawnRules.areaAt(player.level(), player.blockPosition());
+        if (area != null) return new Place(Place.Kind.AREA, BuildAreas.state(area), area.name, BuildAreas.entryKey(area));
         var ref = rt.claims.at(Protection.dimension(player.level()), player.chunkPosition().x(), player.chunkPosition().z());
         if (ref == null) return new Place(Place.Kind.WILD, "");
         // An admin kingdom's land is the spawn: one line says so and what is off there, for members and visitors alike.
@@ -81,6 +88,7 @@ public final class Crossings {
         return switch (place.kind()) {
             case WILD -> Component.literal(Text.get("entry.wild")).withStyle(ChatFormatting.GREEN);
             case SPAWN -> Component.literal(Text.get("entry.spawn")).withStyle(ChatFormatting.AQUA);
+            case AREA -> Component.literal(Text.get(place.line(), "name", place.name())).withStyle(ChatFormatting.AQUA);
             case KEEP -> Component.literal(Text.get("entry.keep", "kingdom", place.kingdom(), "race", raceOf(rt, place.kingdom())))
                     .withStyle(ChatFormatting.GOLD);
             case OUTPOST -> Component.literal(Text.get("entry.outpost", "kingdom", place.kingdom())).withStyle(ChatFormatting.YELLOW);
