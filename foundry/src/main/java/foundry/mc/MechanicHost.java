@@ -117,7 +117,8 @@ public final class MechanicHost implements MechanicRunner.Host {
         if (fresh) return fire(trigger, "", contentId, mechanics, player, hit);
         List<MechanicDef> kept = new ArrayList<>();
         for (MechanicDef m : mechanics) {
-            boolean parries = m.actions().stream().anyMatch(a -> a.type().equals("parry"));
+            // a parry, and a trident's pull (a held throw must not pull the moment the trident hits)
+            boolean parries = m.actions().stream().anyMatch(a -> a.type().equals("parry") || a.type().equals("pull"));
             // keep the indexes (cooldowns are keyed by them): a power left out becomes one this trigger never runs
             kept.add(parries ? new MechanicDef(Trigger.WHILE_WORN, m.conditions(), m.actions(), m.cooldownTicks(),
                     m.probability(), m.name(), m.tag(), m.chargeTicks(), m.minChargeTicks()) : m);
@@ -158,12 +159,14 @@ public final class MechanicHost implements MechanicRunner.Host {
             host.index = i;
             host.halted = false;
             var outcome = RUNNER.fire(player.getStringUUID(), contentId, i, m, host);
+            // a passive that rises when struck (on_hurt) is never on the ability line
+            boolean shown = trigger != Trigger.ON_HURT;
             if (outcome == MechanicRunner.Outcome.RAN) {
                 any = true;
-                AbilityBar.started(player, contentId, i, m);
+                if (shown) AbilityBar.started(player, contentId, i, m);
             }
             // A press on recharge answers with the ability line (what is ready, and when the rest is back).
-            if (outcome == MechanicRunner.Outcome.ON_COOLDOWN && !m.name().isEmpty()) AbilityBar.poke(player);
+            if (outcome == MechanicRunner.Outcome.ON_COOLDOWN && !m.name().isEmpty() && shown) AbilityBar.poke(player);
             if (outcome == MechanicRunner.Outcome.RATE_LIMITED || outcome == MechanicRunner.Outcome.REENTERED) {
                 FoundryMod.LOG.warn("Foundry: mechanic {} #{} refused ({}) for {}.", contentId, i, outcome,
                         player.getName().getString());
@@ -264,6 +267,9 @@ public final class MechanicHost implements MechanicRunner.Host {
                     == Boolean.parseBoolean(condition.param("value", "true"));
             case "kin_nearby" -> kinNearby(condition.decimalParam("radius", 12))
                     == Boolean.parseBoolean(condition.param("value", "true"));
+            case "combo" -> (Combo.count(player, contentId) == condition.intParam("count", 1))
+                    == Boolean.parseBoolean(condition.param("value", "true"));
+            case "pull_ready" -> TidePull.ready(player, contentId) == Boolean.parseBoolean(condition.param("value", "true"));
             case "hidden" -> (player.isInvisible() || player.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)
                     || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20))
                     || FairyFlight.flappedWithin(player, condition.intParam("dash_ticks", 20)))
@@ -550,6 +556,15 @@ public final class MechanicHost implements MechanicRunner.Host {
                 player.setInvisible(false);
             }
             case "thorns" -> ArmsRuntime.ward(player, action.intParam("window", 40), action.decimalParam("amount", 3));
+            case "combo" -> {
+                if (hit != null && hurt.contains(hit)) Combo.step(player, contentId, action.intParam("window", 30), action.intParam("steps", 3));
+            }
+            case "mark_pull" -> {
+                if (hit != null && hurt.contains(hit) && hit != player) {
+                    TidePull.mark(player, contentId, hit, action.intParam("window", 60), action.decimalParam("range", 20));
+                }
+            }
+            case "pull" -> TidePull.pull(player, contentId, action.decimalParam("stop", 2));
             case "bleed" -> {
                 if (hit != null && hurt.contains(hit)) {
                     Bleed.cut(player, hit, action.decimalParam("per_stack", 0.5), action.intParam("seconds", 4),

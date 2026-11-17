@@ -30,7 +30,7 @@ import java.util.UUID;
  * removed effect, the Thornglaive's ambush), they die, or they hit another player (a staff only escape: an attack is
  * seen). Taking a hit does not end it.
  *
- * <p>Every invisibility one of our weapons gives a player cloaks them (the staff's Glamour, the Shiv's Smoke Bomb, and any
+ * <p>Every invisibility one of our weapons gives a player cloaks them (the staff's Glamour, and any
  * later one): an apply_effect of invisibility on a player calls {@link #hide}. A potion of invisibility is vanilla's.
  * While cloaked, the race look that rides the head slot (WornDisplays) sends nothing, so the two never fight over the
  * helmet (the flicker players saw); when the cloak ends the gear and that look are sent back.

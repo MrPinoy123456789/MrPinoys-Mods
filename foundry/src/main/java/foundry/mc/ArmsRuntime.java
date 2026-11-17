@@ -130,6 +130,19 @@ public final class ArmsRuntime {
         WARDS.put(p.getUUID(), new Ward(p.level().getServer().getTickCount() + window, (float) amount));
     }
 
+    /**
+     * A melee blow: the one who struck is the one who touched them (not an arrow or a thrown thing), a blow and never a
+     * thorn or a spell (two warded players must not thorn each other for ever), from within 6 blocks.
+     */
+    private static boolean blow(net.minecraft.world.damagesource.DamageSource source, LivingEntity attacker, ServerPlayer p) {
+        if (source.getDirectEntity() != attacker) return false;
+        if (!source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK_NO_AGGRO)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.SPEAR)) return false;
+        return attacker.distanceToSqr(p) <= 36;
+    }
+
     // ---- Sticky Fingers ----
 
     private static final Map<String, Long> STEAL_READY = new HashMap<>();
@@ -179,21 +192,25 @@ public final class ArmsRuntime {
     static void register() {
         // Briar Ward: a melee blow taken while it is up thorns the attacker back, credited to the warded player
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-            if (!(entity instanceof ServerPlayer p) || WARDS.isEmpty()) return;
+            if (!(entity instanceof ServerPlayer p)) return;
+            if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == p) return;
+            boolean blow = blow(source, attacker, p);
             Ward w = WARDS.get(p.getUUID());
-            if (w == null) return;
-            if (w.until() < p.level().getServer().getTickCount()) {
+            if (w != null && w.until() < p.level().getServer().getTickCount()) {
                 WARDS.remove(p.getUUID());
+                w = null;
+            }
+            if (w == null) {
+                // nothing up: a hit that landed may raise the held item's on_hurt power (the Thornglaive's Briar Ward),
+                // so the blow that raises the ward is never thorned itself
+                if (taken > 0 && !blocked && p.getMainHandItem().getItem() instanceof FoundryItem item
+                        && item.def() != null && Gate.allowed(p, item.def())) {
+                    MechanicHost.fire(foundry.core.mechanics.Trigger.ON_HURT, "", item.contentId(), item.def().mechanics(),
+                            p, attacker, null, blow);
+                }
                 return;
             }
-            // melee: the one who struck is the one who touched them, not an arrow or a thrown thing
-            if (!(source.getEntity() instanceof LivingEntity attacker) || source.getDirectEntity() != attacker || attacker == p) return;
-            // a blow, never a thorn or a spell (two warded players must not thorn each other for ever)
-            if (!source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
-                    && !source.is(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK)
-                    && !source.is(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK_NO_AGGRO)
-                    && !source.is(net.minecraft.world.damagesource.DamageTypes.SPEAR)) return;
-            if (attacker.distanceToSqr(p) > 36) return;
+            if (!blow) return;
             attacker.damageCooldownTime = 0;
             attacker.hurtServer(p.level(), p.level().damageSources().indirectMagic(p, p), w.amount());
             // the glaive's Punch knocks the one the thorns struck back too

@@ -196,7 +196,7 @@ public final class MechanicTypes {
         // Ends the acting player's invisibility (an ambush shows the attacker).
         action("reveal");
         // For window ticks, a melee blow the acting player takes costs the attacker amount magic damage, credited to them
-        // (on_use only; Briar Ward).
+        // (on_use, or on_hurt for a ward that rises when struck; Briar Ward).
         action("thorns", Param.integer("window", true, 1, 200), Param.decimal("amount", true, 0.5, 20));
         // A bleed on the entity struck (on_hit_entity; the Oathblade, owner 2026-11-11): each blow adds a stack, up to
         // max_stacks, and sets the bleed to last seconds again; every second it does per_stack magic damage a stack,
@@ -211,6 +211,16 @@ public final class MechanicTypes {
         // own inventory (never armour, a weapon, a totem or anything Foundry or bound), at most once in cooldown ticks
         // per target; into the wielder's inventory, or at their feet when it is full.
         action("steal", Param.integer("cooldown", false, 0, 1200));
+        // The Oathblade's combo (on_hit_entity only; owner, 2026-11-14): a full strength blow within window ticks of the
+        // last counts one more, up to steps, then starts again at 1; a weak blow, a full swing at nothing or putting the
+        // item away breaks it. The count shows in gold on the action bar from 2. Read it with the combo condition.
+        action("combo", Param.integer("window", true, 1, 200), Param.integer("steps", true, 2, 9));
+        // The Tide Trident's pull, first half (on_bolt_hit only): the entity the bolt hurt can be pulled to for window
+        // ticks, while it is within range blocks. See pull and the pull_ready condition.
+        action("mark_pull", Param.integer("window", true, 1, 200), Param.decimal("range", true, 1, 64));
+        // The second half (on_use only, a fresh press): pulls the acting player to the marked entity, stopping stop blocks
+        // short, and spends the mark.
+        action("pull", Param.decimal("stop", false, 0, 8));
         condition("has_permission", Param.integer("level", true, 0, 4), Param.target());
         condition("is_sneaking", Param.bool("value"));
         condition("in_water", Param.bool("value"));
@@ -241,6 +251,10 @@ public final class MechanicTypes {
         // another living player of the acting player's own kingdom (Charter membership) is within radius blocks; never
         // true for a player in no kingdom, or without Charter (the Crown Mace's Crown's Call is a rally, not a duel tool)
         condition("kin_nearby", Param.decimal("radius", true, 1, 32), Param.bool("value"));
+        // the combo action has this item's combo at count right now (the blow that just counted, in on_hit_entity)
+        condition("combo", Param.integer("count", true, 0, 9), Param.bool("value"));
+        // a pull action could pull now: a mark_pull of this item is live, its target alive and in range
+        condition("pull_ready", Param.bool("value"));
     }
 
     private static void action(String name, Param... p) {

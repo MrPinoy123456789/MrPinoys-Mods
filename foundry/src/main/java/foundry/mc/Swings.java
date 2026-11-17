@@ -28,7 +28,11 @@ public final class Swings {
 
     static void register() {
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (player instanceof ServerPlayer sp) attacked(sp);
+            if (player instanceof ServerPlayer sp) {
+                // the swing meter as the blow begins, before Player.attack resets it (the Oathblade's combo)
+                Combo.attacking(sp);
+                attacked(sp);
+            }
             return InteractionResult.PASS;
         });
         AttackBlockCallback.EVENT.register((player, level, hand, pos, direction) -> {
@@ -75,8 +79,9 @@ public final class Swings {
         WAS_SWINGING.put(player.getUUID(), swinging);
         if (!swinging || before) return;
         if (now - SUPPRESSED_AT.getOrDefault(player.getUUID(), Long.MIN_VALUE / 2) <= WINDOW) return;
-        // a swing at nothing spends the Tidebreaker's momentum, as a blow does
+        // a swing at nothing spends the Tidebreaker's momentum, as a blow does, and a full one breaks a combo
         Tidewater.swung(player);
+        Combo.swung(player);
         // Lunge taken by id (the Thornglaive, the Tidebreaker): a left click throws the wielder forward, as a spear's jab
         MeleeEnchants.lunge(player, now);
         if (player.getMainHandItem().getItem() instanceof FoundryItem item) item.fire(Trigger.ON_SWING, player, null);

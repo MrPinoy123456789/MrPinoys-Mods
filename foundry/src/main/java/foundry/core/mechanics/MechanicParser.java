@@ -109,7 +109,7 @@ public final class MechanicParser {
                     : "See the condition list in the add-foundry-item skill."));
         }
         boolean strikes = trigger == Trigger.ON_HIT_ENTITY || trigger == Trigger.ON_BOLT_HIT || trigger == Trigger.ON_PARRY
-                || trigger == Trigger.ON_BLOCK || trigger == Trigger.ON_KILL;
+                || trigger == Trigger.ON_BLOCK || trigger == Trigger.ON_KILL || trigger == Trigger.ON_HURT;
         if ("hit".equals(step.params().get("target")) && !strikes) {
             out.add(Problem.error(source, where, "target \"hit\" only works with an on_hit_entity, on_bolt_hit, on_parry, on_block or on_kill trigger.",
                     "Use target \"self\", or change the trigger to on_hit_entity, on_bolt_hit, on_parry, on_block or on_kill."));
@@ -137,7 +137,7 @@ public final class MechanicParser {
                     "Use { \"type\": \"remove_effect\", \"effect\": \"minecraft:absorption\", \"target\": \"hit\" } in on_hit_entity."));
         }
         if (!action && step.type().equals("melee_hit") && trigger != Trigger.ON_BLOCK && trigger != Trigger.ON_PARRY
-                && trigger != Trigger.ON_HIT_ENTITY) {
+                && trigger != Trigger.ON_HIT_ENTITY && trigger != Trigger.ON_HURT) {
             out.add(Problem.error(source, where, "melee_hit asks about the hit that raised an on_block, on_parry or on_hit_entity.",
                     "Move it to one of those mechanics, or remove it."));
         }
@@ -165,15 +165,24 @@ public final class MechanicParser {
                     "Add \"target\": \"area\", or remove them."));
         }
         if (action && (step.type().equals("dash_strike") || step.type().equals("parry") || step.type().equals("shockwave")
-                || step.type().equals("thorns")) && trigger != Trigger.ON_USE) {
+                || step.type().equals("pull")) && trigger != Trigger.ON_USE) {
             out.add(Problem.error(source, where, step.type() + " only works on an on_use mechanic.",
                     "Move it to a right click (on_use) mechanic."));
+        }
+        if (action && step.type().equals("thorns") && trigger != Trigger.ON_USE && trigger != Trigger.ON_HURT) {
+            out.add(Problem.error(source, where, "thorns only works on an on_use or on_hurt mechanic.",
+                    "Move it to a right click (on_use) mechanic, or to on_hurt."));
+        }
+        if (action && step.type().equals("mark_pull") && trigger != Trigger.ON_BOLT_HIT) {
+            out.add(Problem.error(source, where, "mark_pull remembers what a bolt hurt, so it works only in on_bolt_hit.",
+                    "Move it to the bolt's on_bolt_hit mechanic."));
         }
         if (action && (step.type().equals("heal") || step.type().equals("pay_health")) && step.params().containsKey("target")) {
             out.add(Problem.error(source, where, step.type() + " is for the acting player only and takes no target.",
                     "Remove the target."));
         }
-        boolean blowOnly = action && (step.type().equals("crash") || step.type().equals("mark") || step.type().equals("steal"))
+        boolean blowOnly = action && (step.type().equals("crash") || step.type().equals("mark") || step.type().equals("steal")
+                || step.type().equals("combo"))
                 || !action && (step.type().equals("crashed") || step.type().equals("bloomed"));
         if (blowOnly && trigger != Trigger.ON_HIT_ENTITY) {
             out.add(Problem.error(source, where, step.type() + " is about a melee blow, so it works only in on_hit_entity.",

@@ -190,7 +190,7 @@ public final class Hints {
             ItemStack hand = player.getMainHandItem();
             ItemDef def = Gate.defOf(hand);
             if (def != null && def.handheld() && node.equals(def.requirePermission())) {
-                if (parries(def)) show(player, HintBook.OATHBLADE, now, busy);
+                if (combos(def)) show(player, HintBook.OATHBLADE, now, busy);
                 if (rank(def) == 1 && hand.isDamageableItem() && hand.getMaxDamage() > 0
                         && hand.getDamageValue() >= hand.getMaxDamage() * WORN) {
                     show(player, HintBook.RANK_TWO, now, busy);
@@ -276,8 +276,8 @@ public final class Hints {
         }
     }
 
-    private static boolean parries(ItemDef def) {
-        for (var m : def.mechanics()) for (var a : m.actions()) if (a.type().equals("parry")) return true;
+    private static boolean combos(ItemDef def) {
+        for (var m : def.mechanics()) for (var a : m.actions()) if (a.type().equals("combo")) return true;
         return false;
     }
 

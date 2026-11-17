@@ -35,7 +35,8 @@ public final class HintBook {
     public static final String SENSE = "sense";
     public static final String SWIM_DASH = "swim_dash";
     public static final String SLIDE = "slide";
-    public static final String OATHBLADE = "oathblade";
+    /** A new id since 2026-11-17 (the combo replaced the parry), so players who learned the parry line see this one. */
+    public static final String OATHBLADE = "oathblade_combo";
     public static final String FIRST_BLADE = "first_blade";
     public static final String RANK_TWO = "rank_two";
     // marks that are not hints
@@ -47,7 +48,7 @@ public final class HintBook {
             GLIDE, "Crouch, then jump twice to fly.",
             SWIM_DASH, "Sprint underwater to dash. You breathe fine down here.",
             SLIDE, "Sneak while sprinting to slide.",
-            OATHBLADE, "Right click as the hit lands to parry. Hold to dash.",
+            OATHBLADE, "Hits in a row build a combo. Hold right click to dash.",
             FIRST_BLADE, "Your first blade: the Primer shows the shape.",
             RANK_TWO, "It is wearing out. Rank 2 is crafted from this one.");
 

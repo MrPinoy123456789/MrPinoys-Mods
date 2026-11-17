@@ -34,7 +34,13 @@ public enum Trigger {
      * The wielder killed something with this item in the main hand (a blow, or a power of the item). It runs at the end
      * of that tick; {@code target "hit"} is the one slain, good for a sound or particles where it fell.
      */
-    ON_KILL("on_kill");
+    ON_KILL("on_kill"),
+    /**
+     * The wielder, with this item in the main hand, was hurt by a living attacker (a blow, a shot or a spell; the
+     * melee_hit condition asks for a blow). {@code target "hit"} is the attacker. A passive: never shown on the ability
+     * line (the Thornglaive's Briar Ward, owner 2026-11-14).
+     */
+    ON_HURT("on_hurt");
 
     public final String id;
 
