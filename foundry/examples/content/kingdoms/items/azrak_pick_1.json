@@ -5,8 +5,8 @@
   "lore": [
     "Hit: 2 extra damage that ignores armour.",
     "Mines as a stone pickaxe.",
-    "Right click: Ground Slam, 4 damage and a heavy shove to everything within 3 blocks. 12s recharge.",
-    "Sneak and right click: Stone Skin, tough but slow for 6s. 90s recharge.",
+    "Right click: Ground Slam, 4 damage and a heavy shove to everything within 3 blocks.",
+    "  Then Stone Skin: you are tough for 3s. 12s recharge.",
     "Craft: 2 iron ingots, a copper ingot and a cobbled deepslate. Fits the 2 by 2 grid.",
     "Upgrade: 2 diamonds and 2 iron blocks, crafted with this at a crafting table."
   ],
@@ -64,12 +64,6 @@
       "name": "Ground Slam",
       "trigger": "on_use",
       "cooldown_ticks": 240,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": false
-        }
-      ],
       "actions": [
         {
           "type": "play_sound",
@@ -105,6 +99,18 @@
           ]
         },
         {
+          "type": "apply_effect",
+          "effect": "minecraft:resistance",
+          "duration": 60,
+          "amplifier": 1
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.stone.place",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
           "type": "particle_shape",
           "shape": "ring",
           "count": 48,
@@ -125,37 +131,6 @@
           "count": 20,
           "radius": 1.0,
           "particle": "minecraft:crit"
-        }
-      ]
-    },
-    {
-      "name": "Stone Skin",
-      "trigger": "on_use",
-      "cooldown_ticks": 1800,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": true
-        }
-      ],
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.stone.place",
-          "volume": 1.0,
-          "pitch": 0.6
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:resistance",
-          "duration": 120,
-          "amplifier": 1
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:slowness",
-          "duration": 120,
-          "amplifier": 0
         },
         {
           "type": "particle_shape",

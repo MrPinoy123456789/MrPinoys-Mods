@@ -3,11 +3,8 @@
   "id": "kingdoms:everdelle_wand_3",
   "display_name": "Everdelle Wand III",
   "lore": [
-    "Left click: a sparkle bolt, 7 damage and Fairy Fire for 3s:",
-    "  they burn and their armour is halved.",
-    "Right click: Mischief, a bolt that bursts where it lands. 10s recharge.",
-    "  Every enemy within 4 blocks takes 7 damage and floats for 2.5s. Fairies are spared.",
-    "Sneak and right click: Healing Light, regeneration for players within 5 blocks for 12s. 65s recharge.",
+    "Left click: a sparkle bolt, 7 damage and Slowness for 3s.",
+    "Right click: Healing Light, regeneration for players within 5 blocks for 12s. 65s recharge.",
     "Fully upgraded."
   ],
   "base_item": "minecraft:breeze_rod",
@@ -68,10 +65,12 @@
           "target": "hit"
         },
         {
-          "type": "fairy_fire",
-          "ticks": 60,
-          "armour": 0.5,
-          "colour": "#F59AC4"
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 60,
+          "amplifier": 0,
+          "target": "hit",
+          "only_hurt": true
         },
         {
           "type": "particle_shape",
@@ -84,116 +83,9 @@
       ]
     },
     {
-      "name": "Mischief",
-      "trigger": "on_use",
-      "cooldown_ticks": 200,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": false
-        }
-      ],
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.evoker.cast_spell",
-          "volume": 0.7,
-          "pitch": 1.8
-        },
-        {
-          "type": "launch_bolt",
-          "tag": "mischief",
-          "range": 120,
-          "speed": 1.2,
-          "particle": "minecraft:witch",
-          "model": "minecraft:feather",
-          "model_scale": 0.6,
-          "spin": true,
-          "colour": "#B48CFF",
-          "bursts": true,
-          "exclude_permission": "race:everdelle"
-        }
-      ]
-    },
-    {
-      "trigger": "on_bolt_hit",
-      "tag": "mischief",
-      "actions": [
-        {
-          "type": "damage",
-          "amount": 7,
-          "target": "impact",
-          "radius": 4.0,
-          "exclude_permission": "race:everdelle",
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:levitation",
-          "duration": 50,
-          "amplifier": 0,
-          "target": "impact",
-          "radius": 4.0,
-          "exclude_permission": "race:everdelle",
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.firework_rocket.large_blast",
-          "volume": 1.0,
-          "pitch": 1.4,
-          "target": "impact"
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.allay.death",
-          "volume": 0.6,
-          "pitch": 1.8,
-          "target": "impact"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 40,
-          "radius": 4.0,
-          "colour": "#B48CFF",
-          "size": 1.3,
-          "target": "impact"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 24,
-          "radius": 2.0,
-          "particle": "minecraft:cloud",
-          "target": "impact"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "burst",
-          "count": 30,
-          "radius": 1.2,
-          "particle": "minecraft:witch",
-          "target": "impact"
-        }
-      ]
-    },
-    {
       "name": "Healing Light",
       "trigger": "on_use",
       "cooldown_ticks": 1300,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": true
-        }
-      ],
       "actions": [
         {
           "type": "play_sound",

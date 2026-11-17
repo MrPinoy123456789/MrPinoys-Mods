@@ -3,10 +3,10 @@
   "id": "kingdoms:faeloria_staff_1",
   "display_name": "Briarthorn Staff",
   "lore": [
-    "Left click: Thorn Bolt, 4 damage and 4.5s of poison.",
-    "Right click: hold for a second, then let go (on Bedrock: tap once and keep it in hand). Bramble Burst bursts where it lands. 12s recharge.",
+    "Left click: Bramble Burst, a bolt that bursts where it lands.",
     "  Every enemy within 3 blocks takes 6 damage, 7.5s of poison and is rooted for 3s. The Fae are spared.",
-    "Sneak and right click: Glamour, unseen (gear too) and swift for 8s. Hitting a player ends it. 60s recharge.",
+    "Hold right click 0.5s and let go: Glamour, unseen (gear too) and swift for 8s.",
+    "  Hitting a player ends it. 60s recharge.",
     "Craft: a stick, an iron ingot, a vine and sweet berries. Fits the 2 by 2 grid.",
     "Upgrade: 3 amethyst shards and an ender pearl, crafted with this at a crafting table."
   ],
@@ -28,65 +28,8 @@
   "keep_on_death": true,
   "mechanics": [
     {
-      "name": "Thorn Bolt",
-      "trigger": "on_swing",
-      "cooldown_ticks": 16,
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.sweet_berry_bush.pick_berries",
-          "volume": 1.0,
-          "pitch": 1.4
-        },
-        {
-          "type": "launch_bolt",
-          "tag": "thorn",
-          "range": 120,
-          "speed": 1.4,
-          "particle": "minecraft:composter",
-          "model": "minecraft:pointed_dripstone",
-          "model_scale": 0.5,
-          "colour": "#7CD35A",
-          "exclude_permission": "race:faeloria"
-        }
-      ]
-    },
-    {
-      "trigger": "on_bolt_hit",
-      "tag": "thorn",
-      "actions": [
-        {
-          "type": "damage",
-          "amount": 4,
-          "target": "hit"
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:poison",
-          "duration": 90,
-          "amplifier": 0,
-          "target": "hit"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "burst",
-          "count": 10,
-          "radius": 0.5,
-          "colour": "#7CD35A",
-          "target": "hit"
-        }
-      ]
-    },
-    {
       "name": "Bramble Burst",
-      "trigger": "on_use",
-      "cooldown_ticks": 240,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": false
-        }
-      ],
+      "trigger": "on_swing",
       "actions": [
         {
           "type": "play_sound",
@@ -115,8 +58,7 @@
           "bursts": true,
           "exclude_permission": "race:faeloria"
         }
-      ],
-      "charge_ticks": 20
+      ]
     },
     {
       "trigger": "on_bolt_hit",
@@ -205,12 +147,6 @@
       "name": "Glamour",
       "trigger": "on_use",
       "cooldown_ticks": 1200,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": true
-        }
-      ],
       "actions": [
         {
           "type": "play_sound",
@@ -241,7 +177,8 @@
           "radius": 1.0,
           "particle": "minecraft:witch"
         }
-      ]
+      ],
+      "charge_ticks": 10
     }
   ]
 }

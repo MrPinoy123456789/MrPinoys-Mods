@@ -149,7 +149,7 @@ def guardbreaker():
         damage=10, speed=1.0, enchantable=(15, AXE_TAGS),
         lore=["A netherite axe, and more.",
               "Hit: 1.5 extra damage that ignores armour.",
-              "Sneak, hold right click 0.75s and let go: Ram, a 4 block charge.",
+              "Hold right click 0.75s and let go: Ram, a 4 block charge.",
               "  Everything you hit takes 6 damage and slows for 2s.",
               "  A shield it hits is useless for 6s. 12s recharge."],
         mechanics=[
@@ -158,7 +158,7 @@ def guardbreaker():
             on_foot(use("Ram", 240, [sound("minecraft:entity.ravager.roar", 0.6, 1.4),
                                      {"type": "dash_strike", "range": 4, "amount": 6, "effect": "minecraft:slowness",
                                       "duration": 40, "amplifier": 0, "disable_shield": 120, "colour": steel}],
-                        True, charge=15)),
+                        charge=15)),
         ],
         recipe=(["minecraft:netherite_axe"], "a netherite axe"),
         keep_enchantments=True,  # owner, 2026-11-14: "carry enchants"
@@ -328,58 +328,49 @@ def arquebus():
     def set_flag(name, value):
         return {"type": "set_flag", "flag": name, "value": value}
 
-    def shot(tag, amount, far):
+    def shot(tag, amount):
         dmg = damage(amount, physical=True)
-        # armour piercing (owner, 2026-11-09): half of each shot goes through armour
-        dmg.update(far_from=24, far_amount=far, pierce=0.5)
+        # armour piercing (owner, 2026-11-09): half of each shot goes through armour. Full damage the whole way (owner,
+        # 2026-11-14: "flies 63 full"), so no falloff
+        dmg.update(pierce=0.5)
         return hit(tag, [dmg, dict(knock(0.8, 0.1), only_hurt=True),
                          sound("minecraft:entity.arrow.hit", 1.0, 0.6),
                          shape("burst", 10, 0.4, "hit", particle="minecraft:smoke")])
 
     def fire(tag):
-        return [set_flag("loaded", False), set_flag("aimed", False),
+        return [set_flag("loaded", False),
                 # volume 3 is heard 48 blocks off: a shot gives the shooter away
                 sound("minecraft:entity.generic.explode", 3.0, 1.8), sound("minecraft:item.crossbow.shoot", 1.0, 0.6),
                 shape("burst", 18, 0.5, particle="minecraft:large_smoke"),
-                bolt(tag, 40, 8.0, "minecraft:smoke", radius=0.25)]
+                bolt(tag, 63, 8.0, "minecraft:smoke", radius=0.25)]
 
-    dry = {"type": "is_sneaking", "value": False}
     return dict(
         key="arquebus", name="Aurelian Arquebus", base="minecraft:breeze_rod", rarity="rare",
         damage=3, speed=1.0, race=("aurelia", "Humans of Aurelia"),
         lore=["Hold right click 1.25s to load. It takes 1 gunpowder.",
-              "Left click: fire, 40 blocks. 10 damage, 6 past 24 blocks.",
-              "Half of each shot goes through armour.",
+              "Left click: fire, 63 blocks. 10 damage the whole way.",
+              "Half of each shot goes through armour. A raised shield stops a shot.",
               "Loud: everyone within 48 blocks hears the shot.",
-              "Loaded, sneak and right click: Steady Aim. You slow down,",
-              "  and that shot does 13. A raised shield stops a shot.",
               "Books at an anvil: Breach, Power, Punch, Quick Charge, Flame.",
-              "  Power: 0.5 more damage and 2 blocks more range a level."],
+              "  Power: 0.5 more damage a level."],
         # bow, crossbow and mace enchantments by id (owner, 2026-11-09), not by their tags: no Infinity, no Multishot.
         # What each does on a shot is in foundry.core.GunEnchants, capped at the 12.8 yardstick.
         enchantments=["minecraft:breach", "minecraft:power", "minecraft:punch", "minecraft:quick_charge", "minecraft:flame"],
         mechanics=[
             {"name": "Load", "trigger": "on_use", "charge_ticks": 25,
-             "conditions": [dry, flag("loaded", False), {"type": "has_item", "item": "minecraft:gunpowder"}],
+             "conditions": [flag("loaded", False), {"type": "has_item", "item": "minecraft:gunpowder"}],
              "actions": [{"type": "consume_item", "item": "minecraft:gunpowder"}, set_flag("loaded", True),
                          sound("minecraft:item.crossbow.loading_end", 1.0, 0.6),
                          {"type": "send_message", "message": "Loaded. Left click to fire."}]},
             {"trigger": "on_use", "cooldown_ticks": 20,
-             "conditions": [dry, flag("loaded", False), {"type": "has_item", "item": "minecraft:gunpowder", "value": False}],
+             "conditions": [flag("loaded", False), {"type": "has_item", "item": "minecraft:gunpowder", "value": False}],
              "actions": [{"type": "send_message", "message": "No gunpowder to load."}]},
-            {"name": "Steady Aim", "trigger": "on_use",
-             "conditions": [{"type": "is_sneaking", "value": True}, flag("loaded", True), flag("aimed", False)],
-             "actions": [effect("minecraft:slowness", 60, 0), set_flag("aimed", True),
-                         sound("minecraft:item.spyglass.use", 1.0, 0.8),
-                         {"type": "send_message", "message": "Steady. This shot hits harder."}]},
             # first, so a shot that just went off is not answered with "not loaded"
             {"trigger": "on_swing", "cooldown_ticks": 40, "conditions": [flag("loaded", False)],
              "actions": [sound("minecraft:block.dispenser.fail", 0.6, 1.4),
                          {"type": "send_message", "message": "Not loaded. Hold right click to load."}]},
-            {"trigger": "on_swing", "conditions": [flag("loaded", True), flag("aimed", True)], "actions": fire("aimed_shot")},
             {"trigger": "on_swing", "conditions": [flag("loaded", True)], "actions": fire("shot")},
-            shot("shot", 10, 6),
-            shot("aimed_shot", 13, 8),
+            shot("shot", 10),
         ],
         # a crossbow for the stock, an iron block for the barrel, gold for the Aurelian fittings, the powder, and a
         # flint for the lock
@@ -439,7 +430,8 @@ def thornglaive():
               "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
               "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
               "  It ends your invisibility. Once every 8s.",
-              "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3.",
+              "Briar Ward: once a blow lands on you, more blows in 2s",
+              "  thorn back 3 each. Then 16s before it rises again.",
               "Takes Punch, Piercing and Lunge."],
         mechanics=[
             # the ambush first, so its thorn and the blow's own make two
@@ -454,8 +446,10 @@ def thornglaive():
                          dict(only_hurt(effect("minecraft:slowness", 30, 3, "hit")), root_guard=100),
                          sound("minecraft:block.azalea_leaves.break", 1.0, 0.6),
                          shape("burst", 20, 0.8, "hit", colour=green)]},
-            {"name": "Briar Ward", "trigger": "on_use", "cooldown_ticks": 320,
-             "conditions": [{"type": "is_sneaking", "value": True}],
+            # a passive (owner, 2026-11-14: "ward passive", ruled A): the first melee blow that lands starts it; 2s up,
+            # then 16s down, so the recharge counts from the rise
+            {"name": "Briar Ward", "trigger": "on_hurt", "cooldown_ticks": 360,
+             "conditions": [{"type": "melee_hit", "value": True}],
              "actions": [{"type": "thorns", "window": 40, "amount": 3},
                          sound("minecraft:block.sweet_berry_bush.place", 1.0, 0.8),
                          shape("ring", 20, 1.0, colour=green)]},
@@ -468,22 +462,32 @@ def thornglaive():
 
 
 def sticky_shiv():
-    """The Goblins' dagger (owner, 2026-11-09): fast, light fingers, and a smoke bomb to get away."""
+    """The Goblins' dagger (owner, 2026-11-09): fast, light fingers, and Pocket Sand (from the Snaghook, 2026-11-14)."""
+    sandy = "#D8C690"
+
+    def spare(a):
+        # the sand never gets in a Goblin's eyes
+        a["exclude_permission"] = "race:goblin"
+        return a
+
     return dict(
         key="sticky_shiv", name="Sticky Shiv", base="minecraft:iron_sword", rarity="uncommon",
         damage=4, speed=2.2, enchantable=(14, SWORD_TAGS), race=("goblin", "Goblins"),
         lore=["Hit a player: nick one of their snacks. Once in 5s on each.",
               "  Gapples, pearls, wind charges, rockets, potions, cooked food.",
-              "Sneak and right click: Smoke Bomb. Players by you go blind 2s,",
-              "  and you get Speed II 2s and vanish for 1s. 20s recharge."],
+              "Hold right click 0.5s and let go: Pocket Sand! It lands 4 blocks out.",
+              "  Enemies near it are blind for 1.5s, and you get Speed for 2s. 26s recharge."],
         mechanics=[
             {"trigger": "on_hit_entity", "actions": [{"type": "steal", "cooldown": 100}]},
-            {"name": "Smoke Bomb", "trigger": "on_use", "cooldown_ticks": 400,
-             "conditions": [{"type": "is_sneaking", "value": True}],
-             "actions": [sound("minecraft:entity.generic.extinguish_fire", 1.0, 0.6),
-                         shape("burst", 40, 1.5, particle="minecraft:campfire_cosy_smoke"),
-                         dict(effect("minecraft:blindness", 40, 0, "area", 3), exclude_permission="race:goblin"),
-                         effect("minecraft:speed", 40, 1), effect("minecraft:invisibility", 20, 0)]},
+            use("Pocket Sand", 520, [sound("minecraft:block.sand.break", 1.0, 1.3),
+                                     sound("minecraft:entity.witch.throw", 0.8, 1.3),
+                                     effect("minecraft:speed", 40, 0),
+                                     spare(bolt("sand", 4, 1.0, "minecraft:ash", radius=0.6, colour=sandy, bursts=True))],
+                charge=10),
+            hit("sand", [spare(effect("minecraft:blindness", 30, 0, "impact", 3)),
+                         sound_at("minecraft:block.sand.fall", 1.0, 1.2),
+                         shape("burst", 40, 1.6, "impact", colour=sandy, size=1.2),
+                         shape("ring", 24, 3.0, "impact", colour=sandy, size=1.0)]),
         ],
         # scrap: an iron sword cut down, a slime ball for the sticky, string for the grip, a nugget for luck
         recipe=(["minecraft:diamond_sword", "minecraft:slime_block", "minecraft:string", "minecraft:gold_ingot"],

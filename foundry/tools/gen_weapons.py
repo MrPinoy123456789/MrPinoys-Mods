@@ -93,9 +93,13 @@ def bolt(tag, rng, speed, particle, **extra):
     return a
 
 
-def use(name, cooldown, actions, sneaking, charge=0):
-    m = {"name": name, "trigger": "on_use", "cooldown_ticks": cooldown,
-         "conditions": [{"type": "is_sneaking", "value": sneaking}], "actions": actions}
+def use(name, cooldown, actions, sneaking=None, charge=0):
+    """A right click power. sneaking True or False asks for sneak to match; None (a weapon with one right click power,
+    since the two ability plan of 2026-11-14) takes any right click."""
+    m = {"name": name, "trigger": "on_use", "cooldown_ticks": cooldown}
+    if sneaking is not None:
+        m["conditions"] = [{"type": "is_sneaking", "value": sneaking}]
+    m["actions"] = actions
     if charge:
         m["charge_ticks"] = charge
     return m
@@ -103,7 +107,7 @@ def use(name, cooldown, actions, sneaking, charge=0):
 
 def on_foot(m):
     """Only when not riding and not in water (the Oathblade's Quickdraw)."""
-    m["conditions"].append({"type": "on_foot", "value": True})
+    m.setdefault("conditions", []).append({"type": "on_foot", "value": True})
     return m
 
 
@@ -139,8 +143,9 @@ def azrak(t):
     pierce = [2, 3, 3][t]
     slam = [4, 5, 6][t]
     slam_cd = [240, 220, 200][t]
-    skin = [120, 140, 160][t]
-    skin_cd = [1800, 1700, 1600][t]
+    # Stone Skin rides the Slam (two ability plan, owner 2026-11-14): Resistance II, no Slowness, half the old 6, 7, 8s,
+    # as the Slam's 10s recharge would keep the old length almost always on
+    skin = [60, 70, 80][t]
     stone = "#7A6A55"
     tier = ["stone", "iron", "diamond"][t]
     return dict(
@@ -148,8 +153,8 @@ def azrak(t):
         tool={"kind": "pickaxe", "tier": tier}, extra_tags=["minecraft:pickaxes"],
         lore=[f"Hit: {pierce} extra damage that ignores armour.",
               f"Mines as {'an' if tier == 'iron' else 'a'} {tier} pickaxe.",
-              f"Right click: Ground Slam, {slam} damage and a heavy shove to everything within 3 blocks. {secs(slam_cd)}s recharge.",
-              f"Sneak and right click: Stone Skin, tough but slow for {secs(skin)}s. {secs(skin_cd)}s recharge."],
+              f"Right click: Ground Slam, {slam} damage and a heavy shove to everything within 3 blocks.",
+              f"  Then Stone Skin: you are tough for {secs(skin)}s. {secs(slam_cd)}s recharge."],
         mechanics=[
             {"trigger": "on_hit_entity", "actions": [damage(pierce, ignore_hit_delay=True),
                                                      sound("minecraft:block.anvil.hit", 0.6, 1.4),
@@ -157,12 +162,12 @@ def azrak(t):
             use("Ground Slam", slam_cd, [sound("minecraft:block.anvil.land", 0.8, 0.6),
                                          sound("minecraft:entity.generic.explode", 0.4, 1.5),
                                          damage(slam, "area", radius=3), knock(0.9, 0.45, "area", 3),
+                                         effect("minecraft:resistance", skin, 1),
+                                         sound("minecraft:block.stone.place", 1.0, 0.6),
                                          shape("ring", 48, 3.0, colour=stone, size=1.6),
                                          shape("ring", 32, 2.0, particle="minecraft:cloud"),
-                                         shape("ring", 20, 1.0, particle="minecraft:crit")], False),
-            use("Stone Skin", skin_cd, [sound("minecraft:block.stone.place", 1.0, 0.6),
-                                        effect("minecraft:resistance", skin, 1), effect("minecraft:slowness", skin, 0),
-                                        shape("spiral", 40, 0.7, colour=stone, size=1.2)], True),
+                                         shape("ring", 20, 1.0, particle="minecraft:crit"),
+                                         shape("spiral", 40, 0.7, colour=stone, size=1.2)]),
         ],
         upgrade=[None,
                  ["minecraft:diamond", "minecraft:diamond", "minecraft:iron_block", "minecraft:iron_block"],
@@ -172,46 +177,42 @@ def azrak(t):
 
 
 def aurelia(t):
-    smite = [1, 1, 2][t]
-    weak = [40, 60, 80][t]
-    counter = [6, 7, 8][t]
-    parry_cd = [240, 220, 200][t]
+    blow = [5, 6, 6][t]
+    # the three hit combo (owner, 2026-11-14: "no bleed, just three hit combo with noise cues"): the third full hit in a
+    # row does this in all, 15 at III; I and II match the old extra and bleed (plan of 2026-11-14)
+    third = [11, 12, 15][t]
     cut = [6, 7, 8][t]
     draw_cd = [240, 220, 200][t]
     silver, steel = "#C9CED8", "#F2F4F8"
-    lore = [f"Hit: {smite} extra damage, and a 1 in 4 chance of Weakness for {secs(weak)}s.",
-            "Each hit bleeds: 0.5 a second for 4s, stacks up to 3.",
-            "Right click: Mikiri, a 0.75s parry. The next melee hit or arrow is stopped.",
-            f"  You counter for {counter} damage, Weakness and Slowness. {secs(parry_cd)}s recharge, half back on a parry.",
-            "Sneak, hold right click and let go: Quickdraw, a dash of up to 10 blocks.",
-            f"  It cuts everything you pass for up to {cut} damage; hold 1s for full. {secs(draw_cd)}s recharge."]
-    answer = [damage(counter, ignore_hit_delay=True), effect("minecraft:weakness", 40, 0, "hit"),
-              effect("minecraft:slowness", 40, 0, "hit"),
-              sound("minecraft:entity.player.attack.crit", 1.0, 1.4),
-              shape("arc", 18, 1.4, "hit", colour=steel, size=1.0)]
-    if t == 2:
-        lore.append("A parry also gives you and allies within 6 blocks Strength for 5s.")
-        answer += [effect("minecraft:strength", 100, 0, "area", 6), shape("ring", 32, 6.0, colour=silver, size=1.2)]
+    lore = ["Full hits in a row, each within 1.5s, build a combo:",
+            f"  {blow}, {blow}, then {third} on the third. A weak hit or a miss starts it over.",
+            "Hold right click 0.5s and let go: Quickdraw, a dash of up to 10 blocks.",
+            f"  It cuts everything you pass for up to {cut} damage. {secs(draw_cd)}s recharge."]
+
+    def step(n):
+        return [{"type": "combo", "count": n}]
+
     return dict(
-        key="aurelia_oathblade", name="Oathblade", base="minecraft:iron_sword", damage=[5, 6, 6][t], speed=1.6,
+        key="aurelia_oathblade", name="Oathblade", base="minecraft:iron_sword", damage=blow, speed=1.6,
         lore=lore,
         mechanics=[
-            {"trigger": "on_hit_entity", "actions": [damage(smite, ignore_hit_delay=True),
-                                                     sound("minecraft:entity.player.attack.sweep", 0.7, 1.3),
-                                                     shape("arc", 14, 1.6, colour=silver, size=0.9)]},
-            # a stacking bleed (owner, 2026-11-11): 0.5 magic a stack a second, 4s from the last hit, 3 stacks at most
-            {"trigger": "on_hit_entity", "actions": [{"type": "bleed", "per_stack": 0.5, "seconds": 4, "max_stacks": 3,
-                                                      "colour": "#B0101A"}]},
-            # Weakness on every swing made the Oathblade win duels on numbers alone (audit FO-5): one hit in four
-            {"trigger": "on_hit_entity", "chance": 0.25, "actions": [effect("minecraft:weakness", weak, 0, "hit")]},
-            use("Mikiri", parry_cd, [{"type": "parry", "window": 15, "refund": 0.5},
-                                     sound("minecraft:item.armor.equip_iron", 0.9, 1.5),
-                                     shape("arc", 10, 1.0, colour=silver, size=0.8)], False),
-            {"trigger": "on_parry", "actions": answer},
+            # counts the blow first, so the steps below read this hit's place in the combo
+            {"trigger": "on_hit_entity", "actions": [{"type": "combo", "window": 30, "steps": 3}]},
+            {"trigger": "on_hit_entity", "conditions": step(1),
+             "actions": [sound("minecraft:entity.player.attack.sweep", 0.8, 1.0),
+                         shape("arc", 14, 1.6, colour=silver, size=0.9)]},
+            {"trigger": "on_hit_entity", "conditions": step(2),
+             "actions": [sound("minecraft:entity.player.attack.sweep", 0.8, 1.3),
+                         shape("arc", 14, 1.6, colour=silver, size=0.9)]},
+            {"trigger": "on_hit_entity", "conditions": step(3),
+             "actions": [damage(third - blow, ignore_hit_delay=True),
+                         sound("minecraft:entity.player.attack.strong", 1.0, 1.0),
+                         sound("minecraft:block.note_block.bell", 1.0, 1.5),
+                         shape("arc", 22, 1.8, colour=steel, size=1.1)]},
             on_foot(dict(use("Quickdraw", draw_cd, [sound("minecraft:item.trident.riptide_1", 0.8, 1.6),
                                             {"type": "dash_strike", "range": 10, "min_range": 3, "amount": cut,
                                              "min_damage": 0.5, "effect": "minecraft:slowness", "duration": 20,
-                                             "colour": steel}], True, charge=20),
+                                             "colour": steel}], charge=10),
                  min_charge_ticks=5)),
         ],
         upgrade=[None,
@@ -226,15 +227,18 @@ def azurius(t):
     throw = [5, 6, 7][t]
     throw_cd = [300, 280, 260][t]
     soak = [80, 100, 120][t]
-    pull = [2, 3, 4][t]
-    pull_cd = [600, 560, 520][t]
     sea = "#3FC2CF"
     return dict(
         key="azurius_trident", name="Tide Trident", base="minecraft:bone", damage=[7, 8, 9][t], speed=1.1,
         lore=[f"Hit: {wet} extra damage in water or rain.",
               f"Right click: throw the trident, {throw} damage. It flies out, hits, and returns, soaking what it strikes. {secs(throw_cd)}s recharge.",
-              f"Sneak and right click: Undertow, {pull} damage to everything within 6 blocks, dragged toward you. {secs(pull_cd)}s recharge."],
+              "  Right click again within 3s of a hit: you are pulled to who it hit, up to 20 blocks."],
         mechanics=[
+            # the pull (owner, 2026-11-14: "trident throw shortly after hit can right click again to pull user to the
+            # target"): first, so a press with a hit to follow pulls; the throw is on recharge then anyway
+            {"trigger": "on_use", "conditions": [{"type": "pull_ready", "value": True}],
+             "actions": [{"type": "pull", "stop": 2}, sound("minecraft:item.trident.riptide_2", 1.0, 1.2),
+                         shape("spiral", 24, 0.8, particle="minecraft:splash")]},
             {"trigger": "on_hit_entity", "actions": [sound("minecraft:entity.player.splash", 0.5, 1.6),
                                                      shape("burst", 8, 0.5, "hit", particle="minecraft:splash")]},
             {"trigger": "on_hit_entity", "conditions": [{"type": "in_water", "value": True}],
@@ -242,20 +246,15 @@ def azurius(t):
             use("Trident Throw", throw_cd, [sound("minecraft:item.trident.throw", 1.0, 1.0),
                                             bolt("trident_out", [20, 22, 24][t], 1.4, "minecraft:bubble_pop",
                                                  returns=True, return_tag="trident_back", radius=0.8,
-                                                 model="minecraft:trident", model_scale=1.1, colour=sea)], False),
+                                                 model="minecraft:trident", model_scale=1.1, colour=sea)]),
             hit("trident_out", [damage(throw), effect("minecraft:slowness", soak, 1, "hit"),
                                 effect("minecraft:mining_fatigue", soak, 0, "hit"),
+                                {"type": "mark_pull", "window": 60, "range": 20},
                                 sound("minecraft:item.trident.hit", 1.0, 1.0),
                                 shape("spiral", 30, 0.7, "hit", particle="minecraft:splash")]),
             hit("trident_back", [damage([2, 3, 3][t]), effect("minecraft:slowness", soak // 2, 1, "hit"),
                                  sound("minecraft:item.trident.return", 0.8, 1.2),
                                  shape("burst", 10, 0.5, "hit", particle="minecraft:splash")]),
-            use("Undertow", pull_cd, [sound("minecraft:entity.elder_guardian.curse", 0.5, 1.6),
-                                      sound("minecraft:ambient.underwater.enter", 1.0, 0.8),
-                                      damage(pull, "area", radius=6), knock(-0.9, 0.15, "area", 6),
-                                      shape("ring", 48, 6.0, colour=sea, size=1.4),
-                                      shape("ring", 32, 3.5, particle="minecraft:splash"),
-                                      shape("spiral", 30, 1.0, particle="minecraft:bubble_pop")], True),
         ],
         upgrade=[None,
                  ["minecraft:prismarine_crystals", "minecraft:prismarine_crystals", "minecraft:prismarine_crystals",
@@ -273,15 +272,12 @@ ARROW_RANGE = 120
 
 
 def faeloria(t):
-    thorn = [4, 5, 6][t]
-    # half again (owner, 2026-11-11: "buff the poison damage, increase the root time"): was 60, 80, 100
-    venom = [90, 120, 150][t]
+    # Bramble Burst on every left click, no recharge, today's numbers (owner, 2026-11-14, ruled C); Thorn Bolt cut
     burst = [6, 7, 8][t]
     reach = 3.0
     # was 40, 50, 60; a rooted player cannot be rooted again by a Fae root for 5s after (RootGuard)
     root = [60, 75, 90][t]
     burst_poison = [150, 180, 210][t]  # was 100, 120, 140
-    burst_cd = [240, 220, 200][t]
     glam = [160, 200, 240][t]
     glam_cd = [1200, 1100, 1000][t]
     leaf = "#7CD35A"
@@ -294,23 +290,17 @@ def faeloria(t):
 
     return dict(
         key="faeloria_staff", name="Briarthorn Staff", base="minecraft:blaze_rod", damage=0, speed=0,
-        lore=[f"Left click: Thorn Bolt, {thorn} damage and {secs(venom)}s of poison.",
-              f"Right click: hold for a second, then let go (on Bedrock: tap once and keep it in hand). Bramble Burst bursts where it lands. {secs(burst_cd)}s recharge.",
+        lore=["Left click: Bramble Burst, a bolt that bursts where it lands.",
               f"  Every enemy within {reach:g} blocks takes {burst} damage, {secs(burst_poison)}s of poison and is rooted for {secs(root)}s. The Fae are spared.",
-              f"Sneak and right click: Glamour, unseen (gear too) and swift for {secs(glam)}s. Hitting a player ends it. {secs(glam_cd)}s recharge."],
+              f"Hold right click 0.5s and let go: Glamour, unseen (gear too) and swift for {secs(glam)}s.",
+              f"  Hitting a player ends it. {secs(glam_cd)}s recharge."],
         mechanics=[
-            {"name": "Thorn Bolt", "trigger": "on_swing", "cooldown_ticks": 16,
-             "actions": [sound("minecraft:block.sweet_berry_bush.pick_berries", 1.0, 1.4),
-                         spare(bolt("thorn", ARROW_RANGE, 1.4, "minecraft:composter", model="minecraft:pointed_dripstone",
-                                    model_scale=0.5, colour=leaf))]},
-            hit("thorn", [damage(thorn), effect("minecraft:poison", venom, 0, "hit"),
-                          shape("burst", 10, 0.5, "hit", colour=leaf)]),
-            use("Bramble Burst", burst_cd, [sound("minecraft:entity.evoker.cast_spell", 1.0, 1.3),
-                                            shape("spiral", 24, 0.6, particle="minecraft:spore_blossom_air"),
-                                            spare(bolt("bramble", ARROW_RANGE, 1.6, "minecraft:spore_blossom_air", radius=0.9,
-                                                       model="minecraft:spore_blossom", model_scale=0.8, spin=True,
-                                                       colour=leaf, bursts=True))],
-                False, charge=20),
+            {"name": "Bramble Burst", "trigger": "on_swing",
+             "actions": [sound("minecraft:entity.evoker.cast_spell", 1.0, 1.3),
+                         shape("spiral", 24, 0.6, particle="minecraft:spore_blossom_air"),
+                         spare(bolt("bramble", ARROW_RANGE, 1.6, "minecraft:spore_blossom_air", radius=0.9,
+                                    model="minecraft:spore_blossom", model_scale=0.8, spin=True,
+                                    colour=leaf, bursts=True))]},
             hit("bramble", [spare(damage(burst, "impact", radius=reach)),
                             spare(effect("minecraft:poison", burst_poison, 0, "impact", reach)),
                             dict(spare(effect("minecraft:slowness", root, 3, "impact", reach)), root_guard=100),
@@ -322,7 +312,7 @@ def faeloria(t):
             use("Glamour", glam_cd, [sound("minecraft:entity.illusioner.mirror_move", 1.0, 1.2),
                                      effect("minecraft:invisibility", glam), {"type": "hide_armour", "duration": glam},
                                      effect("minecraft:speed", glam, 0),
-                                     shape("burst", 30, 1.0, particle="minecraft:witch")], True),
+                                     shape("burst", 30, 1.0, particle="minecraft:witch")], charge=10),
         ],
         upgrade=[None,
                  ["minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:ender_pearl"],
@@ -333,10 +323,6 @@ def faeloria(t):
 
 def everdelle(t):
     spark = [5, 6, 7][t]
-    blast = [5, 6, 7][t]
-    reach = [3.0, 3.5, 4.0][t]
-    lift = [30, 40, 50][t]
-    mis_cd = [280, 240, 200][t]
     heal = [160, 200, 240][t]
     heal_cd = [1500, 1400, 1300][t]
     pink = "#F59AC4"
@@ -349,35 +335,23 @@ def everdelle(t):
 
     return dict(
         key="everdelle_wand", name="Everdelle Wand", base="minecraft:breeze_rod", damage=0, speed=0,
-        lore=[f"Left click: a sparkle bolt, {spark} damage and Fairy Fire for 3s:",
-              "  they burn and their armour is halved.",
-              f"Right click: Mischief, a bolt that bursts where it lands. {secs(mis_cd)}s recharge.",
-              f"  Every enemy within {reach:g} blocks takes {blast} damage and floats for {secs(lift)}s. Fairies are spared.",
-              f"Sneak and right click: Healing Light, regeneration for players within 5 blocks for {secs(heal)}s. {secs(heal_cd)}s recharge."],
+        lore=[f"Left click: a sparkle bolt, {spark} damage and Slowness for 3s.",
+              f"Right click: Healing Light, regeneration for players within 5 blocks for {secs(heal)}s. {secs(heal_cd)}s recharge."],
         mechanics=[
             {"name": "Sparkle Bolt", "trigger": "on_swing", "cooldown_ticks": 16, "actions": [sound("minecraft:entity.allay.item_thrown", 1.0, 1.9),
                                                                        sound("minecraft:entity.firework_rocket.twinkle", 0.6, 1.6),
                                                                        spare(bolt("sparkle", ARROW_RANGE, 1.4, "minecraft:end_rod",
                                                                                   model="minecraft:nether_star", model_scale=0.35,
                                                                                   spin=True, colour=pink))]},
-            # Fairy Fire (owner, 2026-11-11): 3s of burning and half armour, pink motes circling; a new bolt sets it again
-            hit("sparkle", [damage(spark), {"type": "fairy_fire", "ticks": 60, "armour": 0.5, "colour": pink},
+            # Slowness I for 3s in place of Fairy Fire (owner, 2026-11-14: "remove the fire from sparklebolt but add
+            # slowness I"); only on what the bolt hurt, as Fairy Fire was
+            hit("sparkle", [damage(spark), dict(effect("minecraft:slowness", 60, 0, "hit"), only_hurt=True),
                             shape("burst", 12, 0.5, "hit", colour=pink)]),
-            use("Mischief", mis_cd, [sound("minecraft:entity.evoker.cast_spell", 0.7, 1.8),
-                                     spare(bolt("mischief", ARROW_RANGE, 1.2, "minecraft:witch", model="minecraft:feather",
-                                                model_scale=0.6, spin=True, colour="#B48CFF", bursts=True))], False),
-            hit("mischief", [spare(damage(blast, "impact", radius=reach)),
-                             spare(effect("minecraft:levitation", lift, 0, "impact", reach)),
-                             sound_at("minecraft:entity.firework_rocket.large_blast", 1.0, 1.4),
-                             sound_at("minecraft:entity.allay.death", 0.6, 1.8),
-                             shape("ring", 40, reach, "impact", colour="#B48CFF", size=1.3),
-                             shape("ring", 24, reach * 0.5, "impact", particle="minecraft:cloud"),
-                             shape("burst", 30, 1.2, "impact", particle="minecraft:witch")]),
             use("Healing Light", heal_cd, [sound("minecraft:entity.player.levelup", 0.7, 1.6),
                                            effect("minecraft:regeneration", heal, [0, 1, 1][t], "area", 5),
                                            shape("ring", 40, 5.0, colour=pink, size=1.3),
                                            shape("ring", 16, 2.0, particle="minecraft:heart"),
-                                           shape("column", 12, 2.0, particle="minecraft:end_rod")], True),
+                                           shape("column", 12, 2.0, particle="minecraft:end_rod")]),
         ],
         upgrade=[None,
                  ["minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:glow_ink_sac"],
@@ -389,10 +363,7 @@ def everdelle(t):
 def goblin(t):
     snag = [3, 4, 5][t]
     snag_cd = [40, 35, 30][t]
-    blind = 30
-    sand_cd = [600, 560, 520][t]
-    sandy = "#D8C690"
-    # the hook passes Goblins by, and the sand never gets in a Goblin's eyes
+    # the hook passes Goblins by (Pocket Sand went to the Sticky Shiv, owner 2026-11-14)
     own = "race:goblin"
 
     def spare(a):
@@ -402,25 +373,15 @@ def goblin(t):
     return dict(
         key="goblin_snaghook", name="Snaghook", base="minecraft:fishing_rod", damage=[6, 7, 8][t], speed=1.6,
         lore=[f"Right click: Snag, a hook on a line that flies 80 blocks. {secs(snag_cd)}s recharge.",
-              f"  On a body: {snag} damage and a yank toward you, right out of the air. On a block: it pulls you there.",
-              f"Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for {secs(blind)}s. {secs(sand_cd)}s recharge."],
+              f"  On a body: {snag} damage and a yank toward you, right out of the air. On a block: it pulls you there."],
         mechanics=[
             {"trigger": "on_hit_entity", "actions": [sound("minecraft:entity.player.attack.sweep", 0.6, 1.5)]},
             use("Snag", snag_cd, [sound("minecraft:entity.fishing_bobber.throw", 1.0, 0.8),
                                   sound("minecraft:block.chain.break", 0.6, 1.4),
-                                  spare(bolt("snag", 80, 3.6, "minecraft:white_ash", radius=0.7, grapple=8, line=True))], False),
+                                  spare(bolt("snag", 80, 3.6, "minecraft:white_ash", radius=0.7, grapple=8, line=True))]),
             hit("snag", [damage(snag, physical=True), knock(1.5, 0.2, yank=True, reel=8),
                          sound("minecraft:entity.fishing_bobber.retrieve", 1.0, 0.8),
                          sound("minecraft:block.chain.hit", 1.0, 0.7)]),
-            use("Pocket Sand", sand_cd, [sound("minecraft:block.sand.break", 1.0, 1.3),
-                                         sound("minecraft:entity.witch.throw", 0.8, 1.3),
-                                         effect("minecraft:speed", 40, 0),
-                                         spare(bolt("sand", 4, 1.0, "minecraft:ash",
-                                                    radius=0.6, colour=sandy, bursts=True))], True),
-            hit("sand", [spare(effect("minecraft:blindness", blind, 0, "impact", 3)),
-                         sound_at("minecraft:block.sand.fall", 1.0, 1.2),
-                         shape("burst", 40, 1.6, "impact", colour=sandy, size=1.2),
-                         shape("ring", 24, 3.0, "impact", colour=sandy, size=1.0)]),
         ],
         upgrade=[None,
                  ["minecraft:diamond", "minecraft:diamond", "minecraft:phantom_membrane", "minecraft:phantom_membrane"],

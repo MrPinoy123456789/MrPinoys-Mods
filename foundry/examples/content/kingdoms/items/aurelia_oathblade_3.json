@@ -3,13 +3,10 @@
   "id": "kingdoms:aurelia_oathblade_3",
   "display_name": "Oathblade III",
   "lore": [
-    "Hit: 2 extra damage, and a 1 in 4 chance of Weakness for 4s.",
-    "Each hit bleeds: 0.5 a second for 4s, stacks up to 3.",
-    "Right click: Mikiri, a 0.75s parry. The next melee hit or arrow is stopped.",
-    "  You counter for 8 damage, Weakness and Slowness. 10s recharge, half back on a parry.",
-    "Sneak, hold right click and let go: Quickdraw, a dash of up to 10 blocks.",
-    "  It cuts everything you pass for up to 8 damage; hold 1s for full. 10s recharge.",
-    "A parry also gives you and allies within 6 blocks Strength for 5s.",
+    "Full hits in a row, each within 1.5s, build a combo:",
+    "  6, 6, then 15 on the third. A weak hit or a miss starts it over.",
+    "Hold right click 0.5s and let go: Quickdraw, a dash of up to 10 blocks.",
+    "  It cuts everything you pass for up to 8 damage. 10s recharge.",
     "Fully upgraded."
   ],
   "base_item": "minecraft:iron_sword",
@@ -36,15 +33,50 @@
       "trigger": "on_hit_entity",
       "actions": [
         {
-          "type": "damage",
-          "amount": 2,
-          "target": "hit",
-          "ignore_hit_delay": true
-        },
+          "type": "combo",
+          "window": 30,
+          "steps": 3
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "combo",
+          "count": 1
+        }
+      ],
+      "actions": [
         {
           "type": "play_sound",
           "sound": "minecraft:entity.player.attack.sweep",
-          "volume": 0.7,
+          "volume": 0.8,
+          "pitch": 1.0
+        },
+        {
+          "type": "particle_shape",
+          "shape": "arc",
+          "count": 14,
+          "radius": 1.6,
+          "colour": "#C9CED8",
+          "size": 0.9
+        }
+      ]
+    },
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "combo",
+          "count": 2
+        }
+      ],
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.sweep",
+          "volume": 0.8,
           "pitch": 1.3
         },
         {
@@ -59,118 +91,38 @@
     },
     {
       "trigger": "on_hit_entity",
-      "actions": [
-        {
-          "type": "bleed",
-          "per_stack": 0.5,
-          "seconds": 4,
-          "max_stacks": 3,
-          "colour": "#B0101A"
-        }
-      ]
-    },
-    {
-      "trigger": "on_hit_entity",
-      "chance": 0.25,
-      "actions": [
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:weakness",
-          "duration": 80,
-          "amplifier": 0,
-          "target": "hit"
-        }
-      ]
-    },
-    {
-      "name": "Mikiri",
-      "trigger": "on_use",
-      "cooldown_ticks": 200,
       "conditions": [
         {
-          "type": "is_sneaking",
-          "value": false
+          "type": "combo",
+          "count": 3
         }
       ],
       "actions": [
         {
-          "type": "parry",
-          "window": 15,
-          "refund": 0.5
+          "type": "damage",
+          "amount": 9,
+          "target": "hit",
+          "ignore_hit_delay": true
         },
         {
           "type": "play_sound",
-          "sound": "minecraft:item.armor.equip_iron",
-          "volume": 0.9,
+          "sound": "minecraft:entity.player.attack.strong",
+          "volume": 1.0,
+          "pitch": 1.0
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.note_block.bell",
+          "volume": 1.0,
           "pitch": 1.5
         },
         {
           "type": "particle_shape",
           "shape": "arc",
-          "count": 10,
-          "radius": 1.0,
-          "colour": "#C9CED8",
-          "size": 0.8
-        }
-      ]
-    },
-    {
-      "trigger": "on_parry",
-      "actions": [
-        {
-          "type": "damage",
-          "amount": 8,
-          "target": "hit",
-          "ignore_hit_delay": true
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:weakness",
-          "duration": 40,
-          "amplifier": 0,
-          "target": "hit"
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:slowness",
-          "duration": 40,
-          "amplifier": 0,
-          "target": "hit"
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.player.attack.crit",
-          "volume": 1.0,
-          "pitch": 1.4
-        },
-        {
-          "type": "particle_shape",
-          "shape": "arc",
-          "count": 18,
-          "radius": 1.4,
+          "count": 22,
+          "radius": 1.8,
           "colour": "#F2F4F8",
-          "size": 1.0,
-          "target": "hit"
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:strength",
-          "duration": 100,
-          "amplifier": 0,
-          "target": "area",
-          "radius": 6,
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 32,
-          "radius": 6.0,
-          "colour": "#C9CED8",
-          "size": 1.2
+          "size": 1.1
         }
       ]
     },
@@ -178,16 +130,6 @@
       "name": "Quickdraw",
       "trigger": "on_use",
       "cooldown_ticks": 200,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": true
-        },
-        {
-          "type": "on_foot",
-          "value": true
-        }
-      ],
       "actions": [
         {
           "type": "play_sound",
@@ -210,8 +152,14 @@
           ]
         }
       ],
-      "charge_ticks": 20,
-      "min_charge_ticks": 5
+      "charge_ticks": 10,
+      "min_charge_ticks": 5,
+      "conditions": [
+        {
+          "type": "on_foot",
+          "value": true
+        }
+      ]
     }
   ]
 }

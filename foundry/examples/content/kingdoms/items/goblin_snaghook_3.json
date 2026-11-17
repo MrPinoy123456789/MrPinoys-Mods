@@ -5,7 +5,6 @@
   "lore": [
     "Right click: Snag, a hook on a line that flies 80 blocks. 1.5s recharge.",
     "  On a body: 5 damage and a yank toward you, right out of the air. On a block: it pulls you there.",
-    "Sneak and right click: Pocket Sand! Enemies near where it lands, 4 blocks out, are blind for 1.5s. 26s recharge.",
     "Fully upgraded."
   ],
   "base_item": "minecraft:fishing_rod",
@@ -43,12 +42,6 @@
       "name": "Snag",
       "trigger": "on_use",
       "cooldown_ticks": 30,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": false
-        }
-      ],
       "actions": [
         {
           "type": "play_sound",
@@ -104,92 +97,6 @@
           "sound": "minecraft:block.chain.hit",
           "volume": 1.0,
           "pitch": 0.7
-        }
-      ]
-    },
-    {
-      "name": "Pocket Sand",
-      "trigger": "on_use",
-      "cooldown_ticks": 520,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": true
-        }
-      ],
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.sand.break",
-          "volume": 1.0,
-          "pitch": 1.3
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.witch.throw",
-          "volume": 0.8,
-          "pitch": 1.3
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:speed",
-          "duration": 40,
-          "amplifier": 0
-        },
-        {
-          "type": "launch_bolt",
-          "tag": "sand",
-          "range": 4,
-          "speed": 1.0,
-          "particle": "minecraft:ash",
-          "radius": 0.6,
-          "colour": "#D8C690",
-          "bursts": true,
-          "exclude_permission": "race:goblin"
-        }
-      ]
-    },
-    {
-      "trigger": "on_bolt_hit",
-      "tag": "sand",
-      "actions": [
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:blindness",
-          "duration": 30,
-          "amplifier": 0,
-          "target": "impact",
-          "radius": 3,
-          "exclude_permission": "race:goblin",
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.sand.fall",
-          "volume": 1.0,
-          "pitch": 1.2,
-          "target": "impact"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "burst",
-          "count": 40,
-          "radius": 1.6,
-          "colour": "#D8C690",
-          "size": 1.2,
-          "target": "impact"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 24,
-          "radius": 3.0,
-          "colour": "#D8C690",
-          "size": 1.0,
-          "target": "impact"
         }
       ]
     }

@@ -5,8 +5,8 @@
   "lore": [
     "Hit: 3 extra damage that ignores armour.",
     "Mines as a diamond pickaxe.",
-    "Right click: Ground Slam, 6 damage and a heavy shove to everything within 3 blocks. 10s recharge.",
-    "Sneak and right click: Stone Skin, tough but slow for 8s. 80s recharge.",
+    "Right click: Ground Slam, 6 damage and a heavy shove to everything within 3 blocks.",
+    "  Then Stone Skin: you are tough for 4s. 10s recharge.",
     "Fully upgraded."
   ],
   "base_item": "minecraft:stone_pickaxe",
@@ -63,12 +63,6 @@
       "name": "Ground Slam",
       "trigger": "on_use",
       "cooldown_ticks": 200,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": false
-        }
-      ],
       "actions": [
         {
           "type": "play_sound",
@@ -104,6 +98,18 @@
           ]
         },
         {
+          "type": "apply_effect",
+          "effect": "minecraft:resistance",
+          "duration": 80,
+          "amplifier": 1
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.stone.place",
+          "volume": 1.0,
+          "pitch": 0.6
+        },
+        {
           "type": "particle_shape",
           "shape": "ring",
           "count": 48,
@@ -124,37 +130,6 @@
           "count": 20,
           "radius": 1.0,
           "particle": "minecraft:crit"
-        }
-      ]
-    },
-    {
-      "name": "Stone Skin",
-      "trigger": "on_use",
-      "cooldown_ticks": 1600,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": true
-        }
-      ],
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.stone.place",
-          "volume": 1.0,
-          "pitch": 0.6
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:resistance",
-          "duration": 160,
-          "amplifier": 1
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:slowness",
-          "duration": 160,
-          "amplifier": 0
         },
         {
           "type": "particle_shape",

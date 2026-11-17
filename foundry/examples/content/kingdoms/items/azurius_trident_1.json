@@ -5,7 +5,7 @@
   "lore": [
     "Hit: 1 extra damage in water or rain.",
     "Right click: throw the trident, 5 damage. It flies out, hits, and returns, soaking what it strikes. 15s recharge.",
-    "Sneak and right click: Undertow, 2 damage to everything within 6 blocks, dragged toward you. 30s recharge.",
+    "  Right click again within 3s of a hit: you are pulled to who it hit, up to 20 blocks.",
     "Craft: 2 iron ingots, kelp and an ink sac. Fits the 2 by 2 grid.",
     "Upgrade: 4 prismarine crystals and a nautilus shell, crafted with this at a crafting table."
   ],
@@ -29,6 +29,34 @@
   "locked_message": "Only the Merfolk of Azurius can wield this.",
   "keep_on_death": true,
   "mechanics": [
+    {
+      "trigger": "on_use",
+      "conditions": [
+        {
+          "type": "pull_ready",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "pull",
+          "stop": 2
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.trident.riptide_2",
+          "volume": 1.0,
+          "pitch": 1.2
+        },
+        {
+          "type": "particle_shape",
+          "shape": "spiral",
+          "count": 24,
+          "radius": 0.8,
+          "particle": "minecraft:splash"
+        }
+      ]
+    },
     {
       "trigger": "on_hit_entity",
       "actions": [
@@ -77,12 +105,6 @@
       "name": "Trident Throw",
       "trigger": "on_use",
       "cooldown_ticks": 300,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": false
-        }
-      ],
       "actions": [
         {
           "type": "play_sound",
@@ -129,6 +151,11 @@
           "target": "hit"
         },
         {
+          "type": "mark_pull",
+          "window": 60,
+          "range": 20
+        },
+        {
           "type": "play_sound",
           "sound": "minecraft:item.trident.hit",
           "volume": 1.0,
@@ -173,74 +200,6 @@
           "radius": 0.5,
           "particle": "minecraft:splash",
           "target": "hit"
-        }
-      ]
-    },
-    {
-      "name": "Undertow",
-      "trigger": "on_use",
-      "cooldown_ticks": 600,
-      "conditions": [
-        {
-          "type": "is_sneaking",
-          "value": true
-        }
-      ],
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.elder_guardian.curse",
-          "volume": 0.5,
-          "pitch": 1.6
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:ambient.underwater.enter",
-          "volume": 1.0,
-          "pitch": 0.8
-        },
-        {
-          "type": "damage",
-          "amount": 2,
-          "target": "area",
-          "radius": 6,
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        },
-        {
-          "type": "knockback",
-          "strength": -0.9,
-          "lift": 0.15,
-          "target": "area",
-          "radius": 6,
-          "exclude": [
-            "villagers",
-            "tamed"
-          ]
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 48,
-          "radius": 6.0,
-          "colour": "#3FC2CF",
-          "size": 1.4
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 32,
-          "radius": 3.5,
-          "particle": "minecraft:splash"
-        },
-        {
-          "type": "particle_shape",
-          "shape": "spiral",
-          "count": 30,
-          "radius": 1.0,
-          "particle": "minecraft:bubble_pop"
         }
       ]
     }

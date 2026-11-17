@@ -7,7 +7,8 @@
     "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
     "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
     "  It ends your invisibility. Once every 8s.",
-    "Sneak and right click: Briar Ward, 2s. Blows on you thorn back 3.",
+    "Briar Ward: once a blow lands on you, more blows in 2s",
+    "  thorn back 3 each. Then 16s before it rises again.",
     "Takes Punch, Piercing and Lunge.",
     "Craft: netherite sword, 2 berries, vine, amethyst block. At a crafting table."
   ],
@@ -145,11 +146,11 @@
     },
     {
       "name": "Briar Ward",
-      "trigger": "on_use",
-      "cooldown_ticks": 320,
+      "trigger": "on_hurt",
+      "cooldown_ticks": 360,
       "conditions": [
         {
-          "type": "is_sneaking",
+          "type": "melee_hit",
           "value": true
         }
       ],
