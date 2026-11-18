@@ -132,7 +132,7 @@ final class ServerRounds {
             // fortuneLevel is the 2026-11-17 name, still read so an older file needs no edit.
             int fortune = root.has("fortuneBonus") ? root.get("fortuneBonus").getAsInt()
                     : root.has("fortuneLevel") ? root.get("fortuneLevel").getAsInt() : d.fortuneBonus();
-            return new Rounds.Settings(kinds, dims, looting, fortune);
+            return new Rounds.Settings(kinds, dims, looting, fortune, happyHour(root, d.happyHour()));
         } catch (Exception e) {
             if (strict) throw new IllegalStateException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
             CharterCurrencyMod.LOG.error("rounds.json is broken, so every round is closed until it is fixed and "
@@ -145,6 +145,31 @@ final class ServerRounds {
         }
     }
 
+    /** rounds.json {@code happyHour}; a field the file leaves out keeps its default. */
+    private static Rounds.HappyHour happyHour(JsonObject root, Rounds.HappyHour d) {
+        if (!root.has("happyHour")) return d;
+        JsonObject o = root.getAsJsonObject("happyHour");
+        List<String> mix = new ArrayList<>();
+        if (o.has("mix")) {
+            for (JsonElement e : o.getAsJsonArray("mix")) {
+                String key = e.getAsString();
+                if (!Rounds.KEYS.contains(key) || "happy".equals(key)) {
+                    CharterCurrencyMod.LOG.warn("rounds.json: happyHour mix \"{}\" is not a round, left out", key);
+                } else {
+                    mix.add(key);
+                }
+            }
+        } else {
+            mix.addAll(d.mix());
+        }
+        return new Rounds.HappyHour(mix,
+                o.has("fromHour") ? o.get("fromHour").getAsInt() : d.fromHour(),
+                o.has("toHour") ? o.get("toHour").getAsInt() : d.toHour(),
+                o.has("minPlayers") ? o.get("minPlayers").getAsInt() : d.minPlayers(),
+                o.has("maxPlayers") ? o.get("maxPlayers").getAsInt() : d.maxPlayers(),
+                o.has("quietMinutes") ? o.get("quietMinutes").getAsInt() : d.quietMinutes());
+    }
+
     private static void write(Path file, Rounds.Settings d) {
         JsonObject root = new JsonObject();
         JsonArray dims = new JsonArray();
@@ -152,6 +177,16 @@ final class ServerRounds {
         root.add("dungeonDimensions", dims);
         root.addProperty("lootingBonus", d.lootingBonus());
         root.addProperty("fortuneBonus", d.fortuneBonus());
+        JsonObject happy = new JsonObject();
+        JsonArray mix = new JsonArray();
+        d.happyHour().mix().forEach(mix::add);
+        happy.add("mix", mix);
+        happy.addProperty("fromHour", d.happyHour().fromHour());
+        happy.addProperty("toHour", d.happyHour().toHour());
+        happy.addProperty("minPlayers", d.happyHour().minPlayers());
+        happy.addProperty("maxPlayers", d.happyHour().maxPlayers());
+        happy.addProperty("quietMinutes", d.happyHour().quietMinutes());
+        root.add("happyHour", happy);
         JsonArray list = new JsonArray();
         for (Rounds.Kind k : d.kinds()) {
             JsonObject o = new JsonObject();
@@ -206,7 +241,7 @@ final class ServerRounds {
         Services c = Services.current;
         if (c == null || c.rounds == null || level == null || level.isClientSide()) return 1;
         ServerRounds r = c.rounds;
-        return r.rounds.running("scholar") && !r.rounds.dungeon(dimension(level)) ? 2 : 1;
+        return r.rounds.active("scholar") && !r.rounds.dungeon(dimension(level)) ? 2 : 1;
     }
 
     /**
@@ -222,7 +257,7 @@ final class ServerRounds {
         if (c == null || c.rounds == null || ctx == null || !(killer instanceof ServerPlayer)) return vanilla;
         if (!enchantment.is(net.minecraft.world.item.enchantment.Enchantments.LOOTING)) return vanilla;
         ServerRounds r = c.rounds;
-        if (!r.rounds.running("looter")) return vanilla;
+        if (!r.rounds.active("looter")) return vanilla;
         if (ctx.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE) == null) {
             return vanilla;
         }
@@ -245,7 +280,7 @@ final class ServerRounds {
         if (c == null || c.rounds == null || ctx == null) return vanilla;
         if (!enchantment.is(net.minecraft.world.item.enchantment.Enchantments.FORTUNE)) return vanilla;
         ServerRounds r = c.rounds;
-        if (!r.rounds.running("prospector")) return vanilla;
+        if (!r.rounds.active("prospector")) return vanilla;
         if (ctx.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE) == null) {
             return vanilla;
         }
@@ -267,7 +302,7 @@ final class ServerRounds {
      * the same way.
      */
     boolean harvest(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
-        if (!rounds.running("harvest") || player.isCreative() || player.isSpectator()) return false;
+        if (!rounds.active("harvest") || player.isCreative() || player.isSpectator()) return false;
         if (rounds.dungeon(dimension(level)) || !grown(state)) return false;
         List<net.minecraft.world.item.ItemStack> drops = Block.getDrops(state, level, pos, be, player,
                 player.getMainHandItem());
@@ -309,9 +344,23 @@ final class ServerRounds {
         }
         flush.run();
         Rounds.Kind k = r.kind();
-        if ("skies".equals(key)) clearSkies(server, k.minutes());
-        MutableComponent line = Component.literal(buyer + " bought a round: ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(k.name()).withStyle(ChatFormatting.GOLD))
+        announce(server, r, Component.literal(buyer + " bought a round: ").withStyle(ChatFormatting.GRAY));
+        return 1;
+    }
+
+    /** Happy Hour by the server: everyone hears it start, with no buyer named. */
+    void startHappy(MinecraftServer server, Rounds.Result r) {
+        flush.run();
+        announce(server, r, Component.literal("It's ").withStyle(ChatFormatting.GRAY));
+    }
+
+    private void announce(MinecraftServer server, Rounds.Result r, MutableComponent lead) {
+        Rounds.Kind k = r.kind();
+        String key = k.key();
+        if ("skies".equals(key) || ("happy".equals(key) && rounds.settings().happyHour().mix().contains("skies"))) {
+            clearSkies(server, k.minutes());
+        }
+        MutableComponent line = lead.append(Component.literal(k.name()).withStyle(ChatFormatting.GOLD))
                 .append(Component.literal(" (" + k.effect() + ", " + Rounds.clock(r.secondsLeft()) + ")")
                         .withStyle(ChatFormatting.YELLOW));
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
@@ -322,7 +371,6 @@ final class ServerRounds {
             }
         }
         apply(server);
-        return 1;
     }
 
     /** Clear weather for the round's minutes, starting at morning. {@link #holdDay} keeps it day after that. */
@@ -347,11 +395,19 @@ final class ServerRounds {
     void tick(MinecraftServer server) {
         if (server.getTickCount() % 20 != 0) return;
         List<String> ended = rounds.tick(1);
-        if (rounds.running().containsKey("skies")) holdDay(server);
         for (String key : ended) {
             ServerBossEvent bar = bars.remove(key);
             if (bar != null) bar.removeAllPlayers();
+            if ("happy".equals(key)) {
+                Component line = Component.literal("Happy Hour's over. Thanks for hanging out.")
+                        .withStyle(ChatFormatting.GOLD);
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) p.sendSystemMessage(line);
+            }
         }
+        Rounds.Result happy = rounds.autoHappy(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC),
+                server.getPlayerList().getPlayerCount(), 1);
+        if (happy != null && happy.started()) startHappy(server, happy);
+        if (rounds.active("skies")) holdDay(server);
         apply(server);
     }
 
@@ -369,7 +425,8 @@ final class ServerRounds {
             if (dungeon && !was) {
                 inside.add(p.getUUID());
                 if (!running.isEmpty()) {
-                    for (String key : running.keySet()) {
+                    for (String key : Rounds.KEYS) {
+                        if (!rounds.active(key)) continue;
                         Holder<MobEffect> e = effect(key);
                         if (e != null && ours(p.getEffect(e))) p.removeEffect(e);
                     }
@@ -387,12 +444,18 @@ final class ServerRounds {
                     continue;
                 }
                 if (!bar.getPlayers().contains(p)) bar.addPlayer(p);
+            }
+            if (dungeon) continue;
+            // Effects by what is on, bought or through Happy Hour's mix, so the same effect never doubles.
+            for (String key : Rounds.KEYS) {
+                long left = rounds.activeLeft(key);
+                if (left <= 0) continue;
                 Holder<MobEffect> effect = effect(key);
                 if (effect != null) {
                     int amp = amplifier(key);
                     MobEffectInstance now = p.getEffect(effect);
                     if (now == null || (now.getAmplifier() <= amp && now.getDuration() < TOP_UP_BELOW)) {
-                        int ticks = (int) Math.min(EFFECT_TICKS, e.getValue().secondsLeft * 20);
+                        int ticks = (int) Math.min(EFFECT_TICKS, left * 20);
                         p.addEffect(new MobEffectInstance(effect, ticks, amp, true, false, true));
                     }
                 }

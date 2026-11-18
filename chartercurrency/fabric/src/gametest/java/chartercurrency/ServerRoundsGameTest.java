@@ -152,6 +152,17 @@ public final class ServerRoundsGameTest {
             helper.assertTrue(server.clockManager().getInstance(dayClock).totalTicks() == evening - 7000L,
                     "Rise and Shine let the sun set");
 
+            // Happy Hour: the server's mix, Haste and double XP with no round of its own bought.
+            stopAll(r);
+            p.removeEffect(MobEffects.HASTE);
+            r.startHappy(server, r.rounds.start("happy", Rounds.SERVER));
+            helper.assertTrue(p.getEffect(MobEffects.HASTE) != null && ServerRounds.xpScale(level) == 2
+                    && !r.rounds.running("miner") && !r.rounds.running("scholar"),
+                    "Happy Hour did not give its mix");
+            stopAll(r);
+            r.apply(server);
+            p.removeEffect(MobEffects.HASTE);
+
             // Harvest: a grown crop a survival player breaks drops twice; nothing else does.
             FakePlayer farmer = FakePlayer.get(level);
             farmer.setGameMode(GameType.SURVIVAL);

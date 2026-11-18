@@ -101,6 +101,7 @@ public final class EconomyTest {
         kingdomOrders();
         spawnBuyer();
         serverRounds();
+        happyHour();
         dungeonIncome();
         playerTextInSovereigns();
         typedAmounts();
@@ -2047,10 +2048,58 @@ public final class EconomyTest {
         check("the sources with income are listed", book.incomeSources().equals(new java.util.TreeSet<>(List.of("dungeon"))));
     }
 
+    private static void happyHour() {
+        int[] dirty = {0};
+        Rounds r = new Rounds(null, Rounds.Settings.defaults(), () -> dirty[0]++);
+        Rounds.HappyHour h = r.settings().happyHour();
+        check("happy hour: the master's mix by default", h.mix().equals(List.of("miner", "scholar", "harvest"))
+                && h.fromHour() == 18 && h.toHour() == 23 && h.minPlayers() == 1 && h.maxPlayers() == 5
+                && h.quietMinutes() == 10 && r.settings().kind("happy").minutes() == 30);
+        java.time.LocalDateTime seven = java.time.LocalDateTime.of(2026, 11, 18, 19, 0);
+        check("happy hour: not before 10 quiet minutes", r.autoHappy(seven, 3, 599) == null && !r.running("happy"));
+        Rounds.Result started = r.autoHappy(seven, 3, 1);
+        check("happy hour: starts after 10 minutes with 1 to 5 online", started != null && started.started()
+                && r.left("happy") == 1800 && Rounds.SERVER.equals(r.running().get("happy").buyer));
+        check("happy hour: the mix is on, the rest is not", r.active("miner") && r.active("scholar")
+                && r.active("harvest") && !r.active("looter") && !r.running("miner"));
+        r.tick(1000);
+        r.start("scholar", "Kri");
+        check("happy hour: a bought round of the same effect does not stack, it runs on after",
+                r.activeLeft("scholar") == 1800 && r.activeLeft("miner") == 800);
+        r.tick(800);
+        check("happy hour: ends with its time", !r.running("happy") && !r.active("miner") && r.active("scholar"));
+        check("happy hour: once a night", r.autoHappy(seven.plusHours(1), 3, 600) == null
+                && r.autoHappy(seven.plusHours(1), 3, 600) == null);
+        Rounds next = new Rounds(null, Rounds.Settings.defaults(), () -> { });
+        java.time.LocalDateTime noon = java.time.LocalDateTime.of(2026, 11, 18, 12, 0);
+        check("happy hour: not outside 18 to 23 UTC", next.autoHappy(noon, 3, 600) == null
+                && next.autoHappy(seven.withHour(23), 3, 600) == null);
+        check("happy hour: not with nobody or more than 5 online", next.autoHappy(seven, 0, 600) == null
+                && next.autoHappy(seven, 6, 600) == null);
+        next.autoHappy(seven, 3, 300);
+        next.autoHappy(seven, 6, 1);
+        check("happy hour: a busy moment restarts the quiet minutes", next.autoHappy(seven, 3, 300) == null
+                && next.autoHappy(seven, 3, 300) != null);
+        Rounds.State saved = new Rounds.State();
+        saved.happyNight = "2026-11-18";
+        Rounds back = new Rounds(saved, Rounds.Settings.defaults(), () -> { });
+        check("happy hour: a restart keeps tonight's run", back.autoHappy(seven, 3, 600) == null
+                && back.autoHappy(seven.plusDays(1), 3, 600) != null);
+        Rounds.HappyHour late = new Rounds.HappyHour(List.of("lantern", "happy", "nope"), 22, 2, 1, 5, 10);
+        check("happy hour: a window past midnight is the night it opened, and only real rounds mix",
+                late.mix().equals(List.of("lantern"))
+                        && "2026-11-17".equals(String.valueOf(late.night(java.time.LocalDateTime.of(2026, 11, 18, 1, 0))))
+                        && "2026-11-18".equals(String.valueOf(late.night(java.time.LocalDateTime.of(2026, 11, 18, 22, 0))))
+                        && late.night(java.time.LocalDateTime.of(2026, 11, 18, 2, 0)) == null);
+        Rounds off = new Rounds(null, new Rounds.Settings(List.of(new Rounds.Kind("happy", "Happy Hour", "", 30, false)),
+                List.of()), () -> { });
+        check("happy hour: switched off never starts", off.autoHappy(seven, 3, 600) == null);
+    }
+
     private static void serverRounds() {
         int[] dirty = {0};
         Rounds r = new Rounds(null, Rounds.Settings.defaults(), () -> dirty[0]++);
-        check("rounds: the nine owner rounds are in the defaults", Rounds.KEYS.size() == 9
+        check("rounds: the nine owner rounds and Happy Hour are in the defaults", Rounds.KEYS.size() == 10
                 && Rounds.KEYS.stream().allMatch(k -> r.settings().kind(k) != null));
         check("rounds: +1 Looting and +1 Fortune by default, one value each",
                 r.settings().lootingBonus() == 1 && r.settings().fortuneBonus() == 1
