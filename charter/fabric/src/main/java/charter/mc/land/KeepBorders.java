@@ -1,7 +1,10 @@
 package charter.mc.land;
 
+import charter.id.ChunkKey;
 import charter.id.OrgId;
 import charter.mc.CharterRuntime;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,12 +17,17 @@ import net.minecraft.server.level.ServerPlayer;
  * line between two of its own chunks is not drawn, and a line between two kingdoms is drawn once. It is end rod
  * particles on the ground, a dot every two blocks, so it needs no blocks and a Bedrock player sees it through Geyser.
  * The {@code keepBorderGlow} knob turns it on. {@link #circle} draws the same line round the war hour's battlefield.
+ *
+ * <p>Build areas get the same line in blue dust (owner, 2026-11-18: "should be blue"), round the outside of each area.
+ * Where an area meets claimed land, only the area's blue line is drawn there.
  */
 public final class KeepBorders {
 
     public static final int EVERY_TICKS = 20;
     static final int RANGE = 40;
     static final int STEP = 2;
+    /** A build area's line: the tool view's blue, a little larger so it reads on the ground. */
+    private static final ParticleOptions AREA_DUST = new DustParticleOptions(0x3377FF, 1.5F);
 
     private KeepBorders() {
     }
@@ -61,9 +69,31 @@ public final class KeepBorders {
     /** Whether the side towards this neighbour is drawn from {@code mine}'s chunk. */
     private static boolean open(CharterRuntime rt, String dimension, OrgId mine, int x, int z) {
         ClaimIndex.ClaimRef next = rt.claims.at(dimension, x, z);
-        if (next == null) return true;
+        // Beside a build area, the area's blue line is the one drawn.
+        if (next == null) return SpawnRules.areaAt(new ChunkKey(dimension, x, z)) == null;
         OrgId theirs = rt.state.root(next.owner());
         return !theirs.equals(mine) && mine.toString().compareTo(theirs.toString()) < 0;
+    }
+
+    /**
+     * The build area sides near a chunk: every side of an area chunk within {@link #REACH} chunks whose neighbour is not
+     * in the same area. Two touching areas each draw their own side. Hash lookups only; none with the spawn rules off.
+     */
+    public static java.util.List<Side> areaSides(String dimension, int chunkX, int chunkZ) {
+        java.util.List<Side> out = new java.util.ArrayList<>();
+        for (int x = chunkX - REACH; x <= chunkX + REACH; x++) {
+            for (int z = chunkZ - REACH; z <= chunkZ + REACH; z++) {
+                BuildAreas.Area area = SpawnRules.areaAt(new ChunkKey(dimension, x, z));
+                if (area == null) continue;
+                int bx = x * 16;
+                int bz = z * 16;
+                if (SpawnRules.areaAt(new ChunkKey(dimension, x - 1, z)) != area) out.add(new Side(bx, bz, bx, bz + 16));
+                if (SpawnRules.areaAt(new ChunkKey(dimension, x + 1, z)) != area) out.add(new Side(bx + 16, bz, bx + 16, bz + 16));
+                if (SpawnRules.areaAt(new ChunkKey(dimension, x, z - 1)) != area) out.add(new Side(bx, bz, bx + 16, bz));
+                if (SpawnRules.areaAt(new ChunkKey(dimension, x, z + 1)) != area) out.add(new Side(bx, bz + 16, bx + 16, bz + 16));
+            }
+        }
+        return out;
     }
 
     /** Draws the nearby border for one player. Returns the dots sent. */
@@ -73,12 +103,22 @@ public final class KeepBorders {
         double pz = player.getZ();
         double y = player.getY() + 0.6;
         int sent = 0;
-        for (Side side : sides(rt, Protection.dimension(level), player.chunkPosition().x(), player.chunkPosition().z())) {
-            for (int i = 0; i <= 16; i += STEP) {
-                double x = side.x1() == side.x2() ? side.x1() : side.x1() + i;
-                double z = side.z1() == side.z2() ? side.z1() : side.z1() + i;
-                if (dot(level, player, x, y, z, px, pz)) sent++;
-            }
+        String dimension = Protection.dimension(level);
+        int cx = player.chunkPosition().x();
+        int cz = player.chunkPosition().z();
+        for (Side side : sides(rt, dimension, cx, cz)) sent += line(level, player, side, y, px, pz, ParticleTypes.END_ROD);
+        if (BuildAreas.any()) {
+            for (Side side : areaSides(dimension, cx, cz)) sent += line(level, player, side, y, px, pz, AREA_DUST);
+        }
+        return sent;
+    }
+
+    private static int line(ServerLevel level, ServerPlayer player, Side side, double y, double px, double pz, ParticleOptions particle) {
+        int sent = 0;
+        for (int i = 0; i <= 16; i += STEP) {
+            double x = side.x1() == side.x2() ? side.x1() : side.x1() + i;
+            double z = side.z1() == side.z2() ? side.z1() : side.z1() + i;
+            if (dot(level, player, x, y, z, px, pz, particle)) sent++;
         }
         return sent;
     }
@@ -98,16 +138,17 @@ public final class KeepBorders {
         int sent = 0;
         for (int i = 0; i < points; i++) {
             double a = 2 * Math.PI * i / points;
-            if (dot(level, player, cx + Math.cos(a) * radius, y, cz + Math.sin(a) * radius, px, pz)) sent++;
+            if (dot(level, player, cx + Math.cos(a) * radius, y, cz + Math.sin(a) * radius, px, pz, ParticleTypes.END_ROD)) sent++;
         }
         return sent;
     }
 
-    private static boolean dot(ServerLevel level, ServerPlayer player, double x, double y, double z, double px, double pz) {
+    private static boolean dot(ServerLevel level, ServerPlayer player, double x, double y, double z, double px, double pz,
+                               ParticleOptions particle) {
         double dx = x - px;
         double dz = z - pz;
         if (dx * dx + dz * dz > (double) RANGE * RANGE) return false;
-        level.sendParticles(player, ParticleTypes.END_ROD, true, true, x, y, z, 1, 0, 0, 0, 0);
+        level.sendParticles(player, particle, true, true, x, y, z, 1, 0, 0, 0, 0);
         return true;
     }
 }

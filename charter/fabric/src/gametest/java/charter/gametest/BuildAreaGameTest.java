@@ -270,6 +270,64 @@ public final class BuildAreaGameTest {
         }
     }
 
+    /**
+     * Owner, 2026-11-18: "the borders don't show up for the free build areas like they do for kingdom claims", "should be
+     * blue". The ground line everyone sees with nothing in hand runs round an area's outside in blue, not inside it; where
+     * the area meets a keep only the area's line is drawn, and the keep's other sides stay as they were.
+     */
+    @GameTest(maxTicks = 100)
+    public void aBuildAreaHasAGroundLineLikeAClaim(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean spawnWas = kit.rt.knobs.spawnRulesEnabled;
+        BuildAreas.Area wide = null;
+        try {
+            kit.rt.knobs.spawnRulesEnabled = true;
+            ServerPlayer lord = kit.faction("Line");
+            kit.keep(lord);
+            String dim = Protection.dimension(kit.level);
+            int row = kit.rz * 16;
+            int west = kit.rx * 16;
+            int inside = (kit.rx + 1) * 16;
+            int keepEdge = (kit.rx + 2) * 16;
+            var before = charter.mc.land.KeepBorders.sides(kit.rt, dim, kit.rx + 2, kit.rz);
+            var meeting = new charter.mc.land.KeepBorders.Side(keepEdge, row, keepEdge, row + 16);
+            helper.assertTrue(before.contains(meeting), "The keep does not draw its west side, so the test proves nothing");
+
+            // A two chunk area, chunks rx and rx+1, its east side against the keep.
+            wide = BuildAreas.create("Line " + Long.toString(System.nanoTime() & 0xFFFFFF, 36));
+            BuildAreas.add(kit.rt, wide, chunk(kit, kit.pos(-24, 0)));
+            BuildAreas.add(kit.rt, wide, chunk(kit, kit.pos(-8, 0)));
+            var area = charter.mc.land.KeepBorders.areaSides(dim, kit.rx, kit.rz);
+            helper.assertTrue(area.contains(new charter.mc.land.KeepBorders.Side(west, row, west, row + 16)), "The area's west edge has no line");
+            helper.assertTrue(area.contains(meeting), "The area's side against the keep has no line");
+            helper.assertTrue(area.stream().noneMatch(s -> s.x1() == inside && s.x2() == inside && s.z1() == row),
+                    "The line between two chunks of one area was drawn");
+            helper.assertTrue(area.stream().filter(s -> s.z1() == s.z2()).count() == 4, "The area's north and south edges are not drawn once each");
+
+            // The keep: only its side against the area went, to the area's blue line.
+            var after = new java.util.ArrayList<>(charter.mc.land.KeepBorders.sides(kit.rt, dim, kit.rx + 2, kit.rz));
+            var expected = new java.util.ArrayList<>(before);
+            expected.remove(meeting);
+            helper.assertTrue(after.equals(expected), "The keep's sides changed beyond the one against the area");
+
+            // Nothing in hand: the dots are sent.
+            ServerPlayer viewer = at(kit, kit.pos(-24, 0));
+            helper.assertTrue(viewer.getMainHandItem().isEmpty() && charter.mc.land.KeepBorders.draw(viewer, kit.rt) > 0, "No line was sent");
+
+            // Spawn rules off: wild land, no line.
+            kit.rt.knobs.spawnRulesEnabled = false;
+            SpawnRules.refresh();
+            helper.assertTrue(charter.mc.land.KeepBorders.areaSides(dim, kit.rx, kit.rz).isEmpty(), "An area had a line with the spawn rules off");
+            helper.succeed();
+        } finally {
+            if (wide != null) BuildAreas.delete(wide);
+            BuildAreas.save(kit.server);
+            kit.rt.knobs.spawnRulesEnabled = spawnWas;
+            SpawnRules.refresh();
+            kit.close();
+        }
+    }
+
     private static void piston(LandKit kit, BlockPos pos, Direction facing) {
         kit.level.setBlockAndUpdate(pos, Blocks.PISTON.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.piston.PistonBaseBlock.FACING, facing));
