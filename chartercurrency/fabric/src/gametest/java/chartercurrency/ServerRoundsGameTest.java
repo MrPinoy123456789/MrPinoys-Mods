@@ -97,7 +97,7 @@ public final class ServerRoundsGameTest {
     }
 
     @GameTest(maxTicks = 200)
-    public void roundsRunSideBySideSkipDungeonsAndDoTheirWork(GameTestHelper helper) {
+    public void roundsRunSideBySideSkipDungeonsAndDoTheirWork(GameTestHelper helper) throws Exception {
         ServerRounds r = Services.current.rounds;
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
@@ -238,7 +238,7 @@ public final class ServerRoundsGameTest {
                             && RoundsHooks.looting(looting, farmer, killed, 0) == 0 && !rare.test(killed),
                     "The looter round did not end on time");
 
-            // Prospector (owner, 2026-11-17): a player's block break mines at Fortune I; more on the tool is kept.
+            // Prospector (owner, 2026-11-18): +1 Fortune on a player's block break, on top of the tool, past III.
             BlockPos diamond = helper.absolutePos(new BlockPos(2, 2, 3));
             ItemStack pick = new ItemStack(Items.IRON_PICKAXE);
             LootContext mined = dig(level, diamond, farmer, pick);
@@ -248,11 +248,14 @@ public final class ServerRoundsGameTest {
                     && !fortuneAdds(bonus, mined), "A break had Fortune before the round");
             helper.assertTrue(r.buy(server, "prospector", name) == 1, "The prospector round did not start");
             helper.assertTrue(RoundsHooks.fortune(fortune, mined, 0) == 1 && sapling.test(mined)
-                    && fortuneAdds(bonus, mined), "A player's break did not mine at Fortune I");
+                    && fortuneAdds(bonus, mined), "A player's break with no Fortune did not mine at Fortune I");
             ItemStack rich = new ItemStack(Items.DIAMOND_PICKAXE);
             rich.enchant(fortune, 3);
             helper.assertTrue(RoundsHooks.fortune(fortune, dig(level, diamond, farmer, rich),
-                    EnchantmentHelper.getItemEnchantmentLevel(fortune, rich)) == 3, "A Fortune III pick was lowered");
+                    EnchantmentHelper.getItemEnchantmentLevel(fortune, rich)) == 4, "A Fortune III pick did not mine at IV");
+            // Level IV really works in the loot functions: a chance table keeps reading past III.
+            LootItemCondition pastIII = BonusLevelTableCondition.bonusLevelFlatChance(fortune, 0f, 0f, 0f, 0f, 1f).build();
+            helper.assertTrue(pastIII.test(dig(level, diamond, farmer, rich)), "Fortune IV did not reach the loot table");
             helper.assertTrue(RoundsHooks.fortune(fortune, dig(level, diamond, null, pick), 0) == 0,
                     "A break with no player (an explosion) had Fortune");
             helper.assertTrue(RoundsHooks.fortune(fortune, dig(level, diamond, victim, pick), 0) == 0,
@@ -266,6 +269,12 @@ public final class ServerRoundsGameTest {
             helper.assertTrue(r.rounds.tick(1800).contains("prospector") && RoundsHooks.fortune(fortune, mined, 0) == 0,
                     "The prospector round did not end on time");
             victim.discard();
+
+            // A rounds.json written with the old fortuneLevel key still reads.
+            java.nio.file.Path old = java.nio.file.Files.createTempDirectory("cc-rounds");
+            java.nio.file.Files.writeString(old.resolve("rounds.json"),
+                    "{\"dungeonDimensions\": [], \"lootingBonus\": 1, \"fortuneLevel\": 2, \"rounds\": []}");
+            helper.assertTrue(ServerRounds.read(old).fortuneBonus() == 2, "The old fortuneLevel key was not read");
 
             // Through the real shop: the name expands, a second buy is refused and refunded in full.
             stopAll(r);

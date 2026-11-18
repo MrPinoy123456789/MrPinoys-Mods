@@ -129,7 +129,9 @@ final class ServerRounds {
             // A round the file leaves out keeps its default.
             for (String key : Rounds.KEYS) kinds.add(byKey.getOrDefault(key, d.kind(key)));
             int looting = root.has("lootingBonus") ? root.get("lootingBonus").getAsInt() : d.lootingBonus();
-            int fortune = root.has("fortuneLevel") ? root.get("fortuneLevel").getAsInt() : d.fortuneLevel();
+            // fortuneLevel is the 2026-11-17 name, still read so an older file needs no edit.
+            int fortune = root.has("fortuneBonus") ? root.get("fortuneBonus").getAsInt()
+                    : root.has("fortuneLevel") ? root.get("fortuneLevel").getAsInt() : d.fortuneBonus();
             return new Rounds.Settings(kinds, dims, looting, fortune);
         } catch (Exception e) {
             if (strict) throw new IllegalStateException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
@@ -149,7 +151,7 @@ final class ServerRounds {
         d.dungeonDimensions().forEach(dims::add);
         root.add("dungeonDimensions", dims);
         root.addProperty("lootingBonus", d.lootingBonus());
-        root.addProperty("fortuneLevel", d.fortuneLevel());
+        root.addProperty("fortuneBonus", d.fortuneBonus());
         JsonArray list = new JsonArray();
         for (Rounds.Kind k : d.kinds()) {
             JsonObject o = new JsonObject();
@@ -232,7 +234,8 @@ final class ServerRounds {
 
     /**
      * The Fortune a block's loot table reads (prospector round, 2026-11-17). While the round runs, a block a player
-     * breaks outside a dungeon drops at {@code fortuneLevel}, or at the tool's own level when that is higher. Only a
+     * breaks outside a dungeon drops at the tool's own Fortune plus {@code fortuneBonus}, over the vanilla cap too
+     * (owner, 2026-11-18: Fortune III becomes IV). Only a
      * player's block break counts (the context has a block and the breaker is a player): explosions, mob drops,
      * chests and fishing never change. A Silk Touch tool still takes the Silk Touch drop, as in vanilla.
      */
@@ -249,7 +252,7 @@ final class ServerRounds {
         var breaker = ctx.getOptional(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY);
         if (!(breaker instanceof ServerPlayer)) return vanilla;
         if (r.rounds.dungeon(dimension(ctx.getLevel()))) return vanilla;
-        return Math.max(vanilla, r.rounds.settings().fortuneLevel());
+        return vanilla + r.rounds.settings().fortuneBonus();
     }
 
     void register() {

@@ -24,7 +24,10 @@ public final class Rounds {
      */
     public static final int DEFAULT_LOOTING = 1;
 
-    /** The Fortune level everyone mines with while the prospector round runs (owner, 2026-11-17: Fortune I). */
+    /**
+     * The Fortune levels added to every player's block break while the prospector round runs (owner, 2026-11-18:
+     * stacks "with existing fortune", over the cap too). Fortune III becomes IV.
+     */
     public static final int DEFAULT_FORTUNE = 1;
 
     /**
@@ -42,15 +45,15 @@ public final class Rounds {
 
     /**
      * {@code dungeonDimensions}: dimension ids rounds never reach. {@code lootingBonus}: Looting levels added on top of
-     * the killing blow's own while the looter round runs. {@code fortuneLevel}: the Fortune every player mines with
-     * while the prospector round runs; a tool with more keeps its own.
+     * the killing blow's own while the looter round runs. {@code fortuneBonus}: Fortune levels added on top of the
+     * tool's own while the prospector round runs.
      */
-    public record Settings(List<Kind> kinds, List<String> dungeonDimensions, int lootingBonus, int fortuneLevel) {
+    public record Settings(List<Kind> kinds, List<String> dungeonDimensions, int lootingBonus, int fortuneBonus) {
         public Settings {
             kinds = kinds == null ? List.of() : List.copyOf(kinds);
             dungeonDimensions = dungeonDimensions == null ? List.of() : List.copyOf(dungeonDimensions);
             lootingBonus = Math.max(0, Math.min(10, lootingBonus));
-            fortuneLevel = Math.max(0, Math.min(10, fortuneLevel));
+            fortuneBonus = Math.max(0, Math.min(10, fortuneBonus));
         }
 
         public Settings(List<Kind> kinds, List<String> dungeonDimensions) {
@@ -67,7 +70,7 @@ public final class Rounds {
                     new Kind("lantern", "Lumos", "Night Vision", 30, true),
                     new Kind("skies", "Rise and Shine", "Clear skies, morning", 30, true),
                     new Kind("looter", "Finders Keepers", "+1 Looting", 30, true),
-                    new Kind("prospector", "Strike It Rich", "Fortune I", 30, true)),
+                    new Kind("prospector", "Strike It Rich", "+1 Fortune", 30, true)),
                     List.of("pocketdungeons:void"));
         }
 

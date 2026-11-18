@@ -2052,10 +2052,10 @@ public final class EconomyTest {
         Rounds r = new Rounds(null, Rounds.Settings.defaults(), () -> dirty[0]++);
         check("rounds: the nine owner rounds are in the defaults", Rounds.KEYS.size() == 9
                 && Rounds.KEYS.stream().allMatch(k -> r.settings().kind(k) != null));
-        check("rounds: +1 Looting and Fortune I by default, one value each",
-                r.settings().lootingBonus() == 1 && r.settings().fortuneLevel() == 1
+        check("rounds: +1 Looting and +1 Fortune by default, one value each",
+                r.settings().lootingBonus() == 1 && r.settings().fortuneBonus() == 1
                         && "+1 Looting".equals(r.settings().kind("looter").effect())
-                        && "Fortune I".equals(r.settings().kind("prospector").effect())
+                        && "+1 Fortune".equals(r.settings().kind("prospector").effect())
                         && r.settings().kind("looter").minutes() == 30 && r.settings().kind("prospector").minutes() == 30);
         check("rounds: the fun names are on at launch", "Rock and Stone!".equals(r.settings().kind("miner").name())
                 && "Haste".equals(r.settings().kind("miner").effect()));
