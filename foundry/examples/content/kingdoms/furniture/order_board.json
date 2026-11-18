@@ -9,7 +9,8 @@
   "station": {
     "on_place": "chartercurrency orders board place %x% %y% %z% %uuid%",
     "on_break": "chartercurrency orders board remove %x% %y% %z%",
-    "place_permission": "*"
+    "place_permission": "*",
+    "break_permission": "foundry:move_boards"
   },
   "scale": 1.0,
   "solid": true,

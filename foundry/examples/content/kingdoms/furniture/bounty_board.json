@@ -7,7 +7,9 @@
   },
   "block_model": "kingdoms:block/bounty_board",
   "station": {
-    "on_use": "charter bounty open %player%"
+    "on_use": "charter bounty open %player%",
+    "place_permission": "foundry:move_boards",
+    "break_permission": "foundry:move_boards"
   },
   "scale": 1.0,
   "solid": true,

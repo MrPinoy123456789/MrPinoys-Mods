@@ -26,7 +26,12 @@ public final class StationGameTest {
     private static ServerPlayer admin(GameTestHelper helper, String item, boolean allowed) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         // (a mock player always counts as creative, so whether the item is used up is not checked here)
-        if (allowed) TestPerms.grant(player, "foundry:place_station");
+        if (allowed) {
+            TestPerms.grant(player, "foundry:place_station");
+            // the boards (Bounty, Guild, Order) are placed and moved with foundry:move_boards, as live (Lords get it from
+            // Charter's Lord group mirror; ops have every node)
+            TestPerms.grant(player, "foundry:move_boards");
+        }
         player.setItemInHand(InteractionHand.MAIN_HAND,
                 new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(item)), 2));
         return player;

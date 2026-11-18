@@ -11,7 +11,9 @@
     "on_break": "charter admin guild board remove %x% %y% %z%",
     "swap_from": "minecraft:lectern",
     "swap_check": "charter admin terminal kind %x% %y% %z%",
-    "swap_check_expect": 0
+    "swap_check_expect": 0,
+    "place_permission": "foundry:move_boards",
+    "break_permission": "foundry:move_boards"
   },
   "scale": 1.0,
   "solid": true,
