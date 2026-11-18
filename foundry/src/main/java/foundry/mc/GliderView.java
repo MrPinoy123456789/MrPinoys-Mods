@@ -24,6 +24,9 @@ import net.minecraft.world.item.ItemStack;
  * distance (ServerGamePacketListenerImpl.handleMovePlayer: movedUpwards, resetFallDistance). A hit in that window has
  * no fall distance, and Player.canCriticalAttack needs {@code fallDistance > 0}: no crit.
  *
+ * <p>It is off unless race_traits.json turns it on in a race's flight block ({@code "hide_glider_unarmed": true}),
+ * read again every 5 seconds; off, nothing here changes anything.
+ *
  * <p>The fix. While unarmed, the player's own Java client gets the wing elytra without the glider component, so it never
  * tries. The copy is the real stack with the glider component taken off and {@link HeadVisual#MARK} added, nothing else
  * (armour, enchantments, wear, trim, name, look all as they are). Only the player's own inventory packets carry it (the
@@ -43,7 +46,16 @@ public final class GliderView {
     private static final Map<UUID, Long> STRIPPED_AT = new java.util.concurrent.ConcurrentHashMap<>();
     public static final int CHEST_SLOT = InventoryMenu.ARMOR_SLOT_START + 1;
 
+    /** Gametests only: the switch for one player, whatever the file says (null goes back to the file). */
+    private static final Map<UUID, Boolean> FORCED = new java.util.concurrent.ConcurrentHashMap<>();
+
     private GliderView() {}
+
+    /** Gametests only: turns the fix on or off for one player, or back to the file with null. */
+    public static void forceForTest(UUID player, Boolean on) {
+        if (on == null) FORCED.remove(player);
+        else FORCED.put(player, on);
+    }
 
     static void register() {
     }
@@ -74,7 +86,10 @@ public final class GliderView {
      */
     static boolean wantStripped(ServerPlayer player, long now) {
         var f = RaceTraitsRuntime.of(player.getUUID()).flight();
-        if (f == null || f.armTicks() <= 0 || player.isFallFlying() || !player.isAlive()) return false;
+        // off unless race_traits.json turns it on for this race's flight ("hide_glider_unarmed": true; reread every 5 s)
+        Boolean forced = FORCED.get(player.getUUID());
+        boolean on = f != null && (forced != null ? forced : f.hideGliderUnarmed());
+        if (f == null || !on || f.armTicks() <= 0 || player.isFallFlying() || !player.isAlive()) return false;
         if (foundry.core.Floodgate.isBedrock(player.getUUID())) return false;
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
         if (!(WingArmour.isArmoured(chest) || WingArmour.isFree(chest))) return false;

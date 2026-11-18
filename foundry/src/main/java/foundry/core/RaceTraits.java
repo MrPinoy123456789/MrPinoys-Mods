@@ -212,7 +212,17 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * the fewest ticks between two wingbeats ({@code beatGap}; a press sooner is refused, not spent), so a burst of
      * bunched jump presses after a lag spike never spends every beat at once.
      */
-    public record Flight(int beats, double beatLift, double beatPush, int refill, double maxSpeed, int armTicks, int beatGap) {
+    /**
+     * {@code hideGliderUnarmed} ({@code "hide_glider_unarmed"}, default false; owner, 2026-11-18): while the wings are not
+     * armed, the flier's own Java client is shown them without the glider, so a jump in the air never starts a client
+     * glide that costs a crit (foundry.mc.GliderView). Off, everything is as before.
+     */
+    public record Flight(int beats, double beatLift, double beatPush, int refill, double maxSpeed, int armTicks, int beatGap,
+                         boolean hideGliderUnarmed) {
+        public Flight(int beats, double beatLift, double beatPush, int refill, double maxSpeed, int armTicks, int beatGap) {
+            this(beats, beatLift, beatPush, refill, maxSpeed, armTicks, beatGap, false);
+        }
+
         /** A crouch arms the wings for a jump press within 1.5 s unless the file says (owner, 2026-11-15). */
         public static final int DEFAULT_ARM_TICKS = 30;
         /** 4 ticks (0.2 s) between beats: a deliberate fast double tap still clears it. */
@@ -472,9 +482,11 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
             int gap = f.has("beat_gap") ? f.get("beat_gap").getAsInt() : Flight.DEFAULT_BEAT_GAP;
             if (gap < 0 || gap > 40) problems.add(where + " flight beat_gap must be 0 to 40 ticks");
             // leap, leap_cooldown and beat_clearance (gone 2026-11-15) may still be in an old file: read past, no problem
+            // the crit hop fix (GliderView), off unless the file turns it on
+            boolean hide = f.has("hide_glider_unarmed") && f.get("hide_glider_unarmed").getAsBoolean();
             flight = new Flight(Math.max(0, Math.min(10, beats)), Math.max(0, Math.min(1.5, lift)), Math.max(0, Math.min(1, push)),
                     Math.max(1, f.has("refill") ? f.get("refill").getAsInt() : 200), Math.max(0.1, Math.min(3, max)),
-                    Math.max(0, Math.min(200, arm)), Math.max(0, Math.min(40, gap)));
+                    Math.max(0, Math.min(200, arm)), Math.max(0, Math.min(40, gap)), hide);
         }
         Dash dash = null;
         if (o.has("wing_dash")) {

@@ -41,6 +41,8 @@ public final class GliderViewGameTest {
         TestPerms.grant(p, race);
         foundry.mc.Wings.wingedForTest(p.getUUID(), true);
         foundry.mc.WingArmour.dress(p);
+        // the fix is behind race_traits.json "hide_glider_unarmed", off by default: on for these players
+        GliderView.forceForTest(p.getUUID(), true);
         return p;
     }
 
@@ -127,6 +129,34 @@ public final class GliderViewGameTest {
         helper.assertTrue(foundry.mc.HeadVisual.isMarked(served), "the served copy is not marked, so a creative client could keep it");
         helper.assertTrue(real.has(DataComponents.GLIDER) && !foundry.mc.HeadVisual.isMarked(real), "the server's own wings changed");
         helper.succeed();
+    }
+
+    /**
+     * The switch: off (the default, and what is live) changes nothing, the wings keep their glider; turned on at runtime it
+     * takes effect within a tick, and off again gives the glider back. The file key is read.
+     */
+    @GameTest(maxTicks = 20)
+    public void theSwitchIsOffByDefaultAndTogglesAtRuntime(GameTestHelper helper) {
+        var off = fae(helper, 7.5);
+        GliderView.forceForTest(off.getUUID(), null);
+        helper.assertFalse(foundry.mc.RaceTraitsRuntime.of(off.getUUID()).flight().hideGliderUnarmed(), "the fix is on by default");
+        var parsed = foundry.core.RaceTraits.parse("{\"race:faeloria\": {\"flight\": {\"beats\": 3, \"beat_lift\": 0.55, "
+                + "\"beat_push\": 0.3, \"max_speed\": 1.2, \"hide_glider_unarmed\": true}}}");
+        helper.assertTrue(parsed.problems().isEmpty() && parsed.traits().of("race:faeloria").flight().hideGliderUnarmed(),
+                "the file key is not read: " + parsed.problems());
+        helper.runAfterDelay(2, () -> {
+            helper.assertFalse(GliderView.stripped(off.getUUID()), "with the switch off the wings lost their glider");
+            GliderView.forceForTest(off.getUUID(), true);
+        });
+        helper.runAfterDelay(4, () -> {
+            helper.assertTrue(GliderView.stripped(off.getUUID()), "turning the switch on did not take effect");
+            GliderView.forceForTest(off.getUUID(), false);
+        });
+        helper.runAfterDelay(6, () -> {
+            helper.assertFalse(GliderView.stripped(off.getUUID()), "turning the switch off did not give the glider back");
+            GliderView.forceForTest(off.getUUID(), null);
+            helper.succeed();
+        });
     }
 
     /**
