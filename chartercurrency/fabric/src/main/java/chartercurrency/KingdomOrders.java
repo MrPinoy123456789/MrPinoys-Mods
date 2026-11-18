@@ -389,8 +389,9 @@ final class KingdomOrders {
     // ---- handing in ---------------------------------------------------------------------------
 
     /**
-     * A right-click on any board: the clicker's own kingdom's orders. Hand in what is in the main hand, or show
-     * the board in chat with an empty hand.
+     * A right-click on any board: the clicker's own kingdom's orders. Holding an order's item hands in every
+     * matching stack in the inventory (owner, 2026-11-18). An empty hand shows the board in chat; sneaking with an
+     * empty hand hands in everything the board wants.
      */
     void handIn(ServerPlayer player) {
         if (!enabled()) {
@@ -415,6 +416,10 @@ final class KingdomOrders {
             return;
         }
         ItemStack held = player.getMainHandItem();
+        if (held.isEmpty() && player.isShiftKeyDown()) {
+            handInAll(player, kingdom, board.get());
+            return;
+        }
         if (held.isEmpty()) {
             player.sendSystemMessage(text(kingdom, board.get(), false, player.getUUID().toString()));
             return;
@@ -431,17 +436,65 @@ final class KingdomOrders {
             say(player, "This board does not want that.", ChatFormatting.RED);
             return;
         }
-        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), held.getCount());
+        Orders.Given g = giveFrom(player, kingdom, index, itemId, potion);
         if (g.status() != Orders.Status.OK) {
             refused(player, g);
             return;
         }
-        held.shrink((int) g.taken());
-        // The goods leave the inventory before anything is paid, and the inventory is saved first (as deposits).
-        s.saveInventory(player);
         String label = labelOf(kingdom, index);
         settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
         player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, index), name(kingdom), dayName()), true);
+    }
+
+    /** Sneak and right-click with an empty hand: every item order the player still owes, from the whole inventory. */
+    private void handInAll(ServerPlayer player, String kingdom, Orders.Board board) {
+        String me = player.getUUID().toString();
+        int handed = 0;
+        for (int i = 0; i < board.orders.size(); i++) {
+            Orders.Order o = board.orders.get(i);
+            if (!Orders.ITEM.equals(o.kind) || Orders.turnInDone(o, me)) continue;
+            Orders.Given g = giveFrom(player, kingdom, i, o.target, o.potion);
+            if (g.status() != Orders.Status.OK) continue;
+            String label = labelOf(kingdom, i);
+            settle(player.getUUID(), player.getName().getString(), kingdom, label, g);
+            player.sendSystemMessage(handInLine(label, g, pointsOf(kingdom, i), name(kingdom), dayName()));
+            handed++;
+        }
+        if (handed == 0) say(player, "Nothing on you the board wants.", ChatFormatting.GRAY);
+    }
+
+    /**
+     * Hands in plain stacks of {@code itemId} (and {@code potion}, when the order names one) from the player's
+     * inventory toward order {@code index}, the main hand first. The goods leave the inventory and the inventory is
+     * saved before anything is paid (as deposits). Status NOTHING when the player has none.
+     */
+    private Orders.Given giveFrom(ServerPlayer player, String kingdom, int index, String itemId, String potion) {
+        List<ItemStack> stacks = new ArrayList<>();
+        ItemStack hand = player.getMainHandItem();
+        if (matches(hand, itemId, potion)) stacks.add(hand);
+        for (ItemStack st : player.getInventory().getNonEquipmentItems()) {
+            if (st != hand && matches(st, itemId, potion)) stacks.add(st);
+        }
+        long have = 0;
+        for (ItemStack st : stacks) have += st.getCount();
+        Orders.Given g = orders.give(kingdom, index, player.getUUID().toString(), have);
+        if (g.status() != Orders.Status.OK) return g;
+        long left = g.taken();
+        for (ItemStack st : stacks) {
+            if (left <= 0) break;
+            int take = (int) Math.min(left, st.getCount());
+            st.shrink(take);
+            left -= take;
+        }
+        s.saveInventory(player);
+        return g;
+    }
+
+    /** A plain stack of this item: no custom data, and the order's potion when it names one. */
+    static boolean matches(ItemStack st, String itemId, String potion) {
+        if (st.isEmpty() || st.has(DataComponents.CUSTOM_DATA)) return false;
+        if (!BuiltInRegistries.ITEM.getKey(st.getItem()).toString().equals(itemId)) return false;
+        return potion == null || potion.equals(potionOf(st));
     }
 
     /** The day the kingdom's Renown is paid, for lines that name it. */
@@ -526,7 +579,7 @@ final class KingdomOrders {
     }
 
     /** The player's kingdom when this block stands on that kingdom's land, else null. */
-    private String ownLand(ServerPlayer player, Level level, BlockPos pos) {
+    String ownLand(ServerPlayer player, Level level, BlockPos pos) {
         try {
             KingdomSource src = s.kingdoms.source();
             if (!src.knowsLand()) return null;

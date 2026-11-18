@@ -19,7 +19,10 @@ import java.util.Set;
 final class OrderBoards {
 
     public static final class Site {
-        /** The kingdom a board was bound to before boards were universal; kept, never read. */
+        /**
+         * The kingdom whose land a Lord placed this board on (owner, 2026-11-18), or the kingdom a board was bound to
+         * before boards were universal. Shown to staff; every board still serves the clicker's own kingdom.
+         */
         public String kingdom;
         public String block;
 
@@ -50,11 +53,14 @@ final class OrderBoards {
         return MintSites.key(level, pos);
     }
 
-    /** Remembers a board here. False when one with this block is remembered already. */
+    /**
+     * Remembers a board here, with the kingdom whose land it was placed on (null for none). False when one with this
+     * block is remembered already and the kingdom is not new.
+     */
     synchronized boolean add(Level level, BlockPos pos, String kingdom, String blockId) {
         String key = key(level, pos);
         Site was = file.sites.get(key);
-        if (was != null && blockId.equals(was.block)) return false;
+        if (was != null && blockId.equals(was.block) && (kingdom == null || kingdom.equals(was.kingdom))) return false;
         file.sites.put(key, new Site(was != null && kingdom == null ? was.kingdom : kingdom, blockId));
         onChange.run();
         return true;
@@ -75,6 +81,12 @@ final class OrderBoards {
         if (boardBlocks.contains(id)) return true;
         Site site = file.sites.get(key(level, pos));
         return site != null && site.block != null && site.block.equals(id);
+    }
+
+    /** The kingdom a board here was placed for, or null. Boards serve every kingdom either way. */
+    synchronized String kingdom(Level level, BlockPos pos) {
+        Site site = file.sites.get(key(level, pos));
+        return site == null ? null : site.kingdom;
     }
 
     synchronized boolean remembered(Level level, BlockPos pos) {

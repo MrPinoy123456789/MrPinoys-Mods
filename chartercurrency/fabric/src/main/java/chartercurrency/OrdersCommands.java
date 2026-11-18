@@ -13,6 +13,7 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,11 @@ final class OrdersCommands {
                                                 // Boards are universal: a kingdom typed out of habit is accepted
                                                 // and ignored.
                                                 .then(kingdom().executes(this::boardAdd))))
+                                // Foundry's on_place for a board a Lord places (owner, 2026-11-18).
+                                .then(Commands.literal("place")
+                                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                                .then(Commands.argument("player", StringArgumentType.word())
+                                                        .executes(this::boardPlace))))
                                 .then(Commands.literal("remove")
                                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                                 .executes(this::boardRemove)))
@@ -124,6 +130,45 @@ final class OrdersCommands {
         return 1;
     }
 
+    /**
+     * A board a player placed: remembered at once, with their kingdom when it stands on that kingdom's land. Always 1
+     * while a block stands, so the placing never fails on it.
+     */
+    private int boardPlace(CommandContext<CommandSourceStack> ctx) {
+        ServerLevel level = ctx.getSource().getLevel();
+        BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
+        String name = StringArgumentType.getString(ctx, "player");
+        if (level.getBlockState(pos).isAir()) {
+            ctx.getSource().sendFailure(Messages.bad("Nothing stands at " + xyz(pos) + "."));
+            return 0;
+        }
+        String block = MintSites.blockId(level.getBlockState(pos));
+        ServerPlayer player = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+        if (player == null) {
+            // A UUID works too (tests; mock players share one name and stand only in their level).
+            try {
+                Player byId = level.getPlayerByUUID(UUID.fromString(name));
+                if (byId instanceof ServerPlayer sp) player = sp;
+            } catch (IllegalArgumentException notUuid) {
+                // A name nobody online has: the board still serves every kingdom.
+            }
+        }
+        String kingdom = player == null ? null : s.orders.ownLand(player, level, pos);
+        s.orders.boards.add(level, pos, kingdom, block);
+        String where = kingdom == null ? "no kingdom's land" : kingdom;
+        try {
+            if (kingdom != null) where = KingdomNames.name(s.kingdoms.source(), kingdom);
+        } catch (RuntimeException ignored) {
+            // The org id says it well enough.
+        }
+        String said = where;
+        ctx.getSource().sendSuccess(() -> Messages.good("Order Board at " + xyz(pos) + " placed by " + name
+                + " (" + said + ")."), false);
+        s.log.admin(name + " placed an Order Board at " + OrderBoards.key(level, pos)
+                + (kingdom == null ? "" : " for " + kingdom));
+        return 1;
+    }
+
     private int boardRemove(CommandContext<CommandSourceStack> ctx) {
         ServerLevel level = ctx.getSource().getLevel();
         BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
@@ -140,7 +185,8 @@ final class OrdersCommands {
         Map<String, OrderBoards.Site> all = s.orders.boards.all();
         ctx.getSource().sendSuccess(() -> Messages.title("Order Boards: " + all.size()), false);
         for (Map.Entry<String, OrderBoards.Site> e : all.entrySet()) {
-            String line = "  " + e.getKey() + "  (" + e.getValue().block + ")";
+            String line = "  " + e.getKey() + "  (" + e.getValue().block + ")"
+                    + (e.getValue().kingdom == null ? "" : "  " + e.getValue().kingdom);
             ctx.getSource().sendSuccess(() -> Messages.body(line), false);
         }
         return 1;

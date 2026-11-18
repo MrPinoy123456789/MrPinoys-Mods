@@ -172,6 +172,59 @@ public final class OrdersGameTest {
     }
 
     @GameTest(maxTicks = 100)
+    public void aClickTakesEveryStackAndSneakingHandsInTheWholeBoard(GameTestHelper helper) {
+        Services s = Services.current;
+        String kingdom = "org:0rders00-0000-0000-0000-0000000000b7";
+        ServerPlayer amy = helper.makeMockServerPlayerInLevel();
+        ServerPlayer bob = helper.makeMockServerPlayerInLevel();
+        s.kingdoms.use(new Land(kingdom, "Easy Hold", Set.of(amy.getUUID(), bob.getUUID())), "gametest");
+        s.orders.orders.configure(on(List.of("crop", "root")), List.of(
+                new Orders.PoolEntry("wheat", "crop", Orders.ITEM, "minecraft:wheat", null, 16, 20, 0, "Wheat", 1),
+                new Orders.PoolEntry("carrot", "root", Orders.ITEM, "minecraft:carrot", null, 16, 20, 0, "Carrots", 1)));
+        BlockPos at = board(helper, s, kingdom);
+        BlockPos placed = helper.absolutePos(new BlockPos(2, 1, 1));
+        try {
+            // One click with wheat in hand takes the hand first, then the other wheat stacks, 16 in all.
+            amy.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 4));
+            amy.getInventory().setItem(10, new ItemStack(Items.WHEAT, 8));
+            amy.getInventory().setItem(11, new ItemStack(Items.WHEAT, 10));
+            click(helper, amy, at);
+            int wheat = amy.getMainHandItem().getCount() + amy.getInventory().getItem(10).getCount()
+                    + amy.getInventory().getItem(11).getCount();
+            helper.assertTrue(wheat == 6 && amy.getMainHandItem().isEmpty() && amy.getInventory().getItem(10).isEmpty(),
+                    "One click did not take 16 wheat from every stack, hand first; " + wheat + " left");
+
+            // Sneaking with an empty hand hands in everything the board wants.
+            bob.getInventory().setItem(10, new ItemStack(Items.CARROT, 20));
+            bob.getInventory().setItem(11, new ItemStack(Items.WHEAT, 16));
+            bob.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            bob.setShiftKeyDown(true);
+            click(helper, bob, at);
+            Orders.Board b = s.orders.orders.peek(kingdom).orElseThrow();
+            helper.assertTrue(bob.getInventory().getItem(10).getCount() == 4 && bob.getInventory().getItem(11).isEmpty()
+                            && Orders.turnInDone(b.orders.get(0), bob.getUUID().toString())
+                            && Orders.turnInDone(b.orders.get(1), bob.getUUID().toString()),
+                    "Sneaking with an empty hand did not hand in the whole board");
+
+            // A board a player places on their kingdom's land is remembered as that kingdom's.
+            helper.getLevel().setBlockAndUpdate(placed, Blocks.LODESTONE.defaultBlockState());
+            int ran = console(helper, "chartercurrency orders board place " + placed.getX() + " " + placed.getY() + " "
+                    + placed.getZ() + " " + amy.getUUID());
+            helper.assertTrue(ran == 1 && s.orders.boards.remembered(helper.getLevel(), placed)
+                            && kingdom.equals(s.orders.boards.kingdom(helper.getLevel(), placed)),
+                    "A placed board was not remembered for the placer's kingdom: ran " + ran + ", remembered "
+                            + s.orders.boards.remembered(helper.getLevel(), placed) + ", kingdom "
+                            + s.orders.boards.kingdom(helper.getLevel(), placed) + ", name " + amy.getName().getString());
+        } finally {
+            bob.setShiftKeyDown(false);
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));
+            s.orders.boards.remove(OrderBoards.key(helper.getLevel(), placed));
+            reset(s);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
     public void aPlayerWithNoKingdomAndTheOffSwitchTakeNothing(GameTestHelper helper) {
         Services s = Services.current;
         String kingdom = "org:0rders00-0000-0000-0000-0000000000a2";
