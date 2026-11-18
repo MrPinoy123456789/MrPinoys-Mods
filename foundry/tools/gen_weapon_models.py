@@ -129,6 +129,11 @@ g.MATERIALS.update({
     "weathered": dict(base="#7a6a55", pattern="ringed", noise=12, bevel=16),
     "poster": dict(base="#d9c79a", pattern="felt", noise=8, bevel=8),
     "poster_ink": dict(base="#3a2a20", pattern="plain", noise=4, bevel=0),
+    # Runesteel, the Dwarf alloy (2026-11-17): blue grey steel, a bright edge, dark leather
+    "runesteel": dict(base="#566179", pattern="brushed", noise=7, bevel=34),
+    "runesteel_edge": dict(base="#aeb9cc", pattern="sheen", noise=4, bevel=46),
+    "lords_leather": dict(base="#5a3a24", pattern="leather", noise=7, bevel=18),
+    "lords_leather_dark": dict(base="#34210f", pattern="leather", noise=6, bevel=14),
 })
 
 
@@ -737,6 +742,41 @@ def guardbreaker():
     return parts
 
 
+def axe_of_dwarven_lords():
+    """The Axe of Dwarven Lords (2026-11-17): a wide double bit axe. Runesteel heads flaring to bright edges, gold inlaid
+    by the socket and a gold rune line down each bit, a long haft wrapped in leather, a gold collar, cap and pommel."""
+    parts = [
+        box(7.3, 8.7, -2.6, 12.8, "lords_leather", 0.7),                               # the haft, wrapped
+        box(6.6, 9.4, -4.2, -2.6, "crown_gold", 1.3),                                  # the pommel
+        box(7.2, 8.8, -4.8, -4.2, "crown_gold_dark", 0.75),
+        box(6.7, 9.3, 12.6, 13.6, "crown_gold", 1.15),                                 # the collar
+        box(6.6, 9.4, 13.6, 18.6, "runesteel", 1.1),                                   # the socket
+        box(6.9, 9.1, 18.6, 19.4, "crown_gold", 0.9),                                  # the cap
+    ]
+    for y in (-0.6, 2.6, 5.8, 9.0):                                                    # leather wraps
+        parts.append(box(7.1, 8.9, y, y + 0.9, "lords_leather_dark", 0.85))
+
+    def bit(flip):
+        # one bit, built to -x, mirrored to +x for the other
+        x = (lambda v: v) if not flip else (lambda v: 16.0 - v)
+        pieces = [
+            (4.9, 6.6, 13.9, 18.3, "runesteel", 0.62),
+            (3.2, 4.9, 12.8, 19.2, "runesteel", 0.52),
+            (1.8, 3.2, 11.6, 19.8, "runesteel", 0.44),
+            (0.8, 1.8, 11.2, 20.0, "runesteel_edge", 0.38),
+            (5.8, 6.2, 13.6, 18.6, "crown_gold", 0.68),                                # gold inlay by the socket
+            (2.4, 2.8, 12.8, 18.6, "rune_gold", 0.5),                                  # the rune line
+            (2.8, 3.6, 15.4, 15.8, "rune_gold", 0.5),
+        ]
+        out = []
+        for x0, x1, y0, y1, mat, d in pieces:
+            a, b = sorted((x(x0), x(x1)))
+            out.append(box(a, b, y0, y1, mat, d))
+        return out
+
+    return parts + bit(False) + bit(True)
+
+
 def brace_pike():
     """A boar spear for bracing, built like a vanilla spear (tip top left once turned): a long ash haft, a leather grip,
     wide iron lugs below the head to stop a charge, a wind charge swirl at the socket and a broad steel leaf head."""
@@ -1209,7 +1249,14 @@ def crown_mace_icon():
     return Image.open(os.path.join(HERE, "art", "crown_mace_icon_16.png")).convert("RGBA")
 
 
-HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon, "war_drum": war_drum_icon}
+def lords_axe_icon():
+    """The Axe of Dwarven Lords' Bedrock icon: its own 16 by 16 inventory icon (tools/gen_runesteel.py)."""
+    return Image.open(os.path.join(HERE, "..", "examples", "assets", "kingdoms", "textures", "item",
+                                   "axe_of_dwarven_lords.png")).convert("RGBA")
+
+
+HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon, "war_drum": war_drum_icon,
+                    "axe_of_dwarven_lords": lords_axe_icon}
 # Items that share another's look, so their Bedrock icon is a copy of it: the retired Crown Mace is the same trophy.
 SAME_ICON = {"crown_mace_retired": "crown_mace"}
 
@@ -1248,6 +1295,7 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "trackers_sling": lambda: model("trackers_sling", trackers_sling()),
            "gutting_knife": lambda: model("gutting_knife", gutting_knife()),
            "guardbreaker": lambda: model("guardbreaker", guardbreaker()),
+           "axe_of_dwarven_lords": lambda: model("axe_of_dwarven_lords", axe_of_dwarven_lords()),
            "brace_pike": lambda: model("brace_pike", brace_pike(), "minecraft:item/spear_in_hand", 45),
            "climbing_hook": lambda: model("climbing_hook", climbing_hook(), "minecraft:item/handheld_rod"),
            # the station blocks: drawn whole in the block and as a block in the inventory and the hand; the Bounty Board

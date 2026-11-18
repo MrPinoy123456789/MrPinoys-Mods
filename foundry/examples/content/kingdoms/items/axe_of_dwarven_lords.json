@@ -13,6 +13,7 @@
   ],
   "base_item": "minecraft:netherite_axe",
   "texture": "kingdoms:item/axe_of_dwarven_lords",
+  "held_model": "kingdoms:item/held/axe_of_dwarven_lords",
   "stack_size": 1,
   "glint": true,
   "rarity": "epic",
