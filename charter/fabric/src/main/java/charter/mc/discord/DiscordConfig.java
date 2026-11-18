@@ -103,6 +103,16 @@ public final class DiscordConfig {
      * {@code /charter admin reload} changes it at once.
      */
     public String stakesChannelId = "";
+    /**
+     * The What's On card: one message Gord keeps in {@link #whatsOnChannelId} and edits every two minutes, with who is
+     * online, the Server Rounds running, the next Discord event and a graph of the last 24 hours. It never pings. Off
+     * by default; read when used, so {@code /charter admin reload} turns it on or off at once.
+     */
+    public boolean whatsOn = false;
+    /** The channel for the What's On card (its id). Blank: no card, even with {@code whatsOn} on. */
+    public String whatsOnChannelId = "";
+    /** The channel the card's "How to join" button opens (its id), such as #welcome. Blank: no such button. */
+    public String whatsOnJoinChannelId = "";
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
 
@@ -133,6 +143,12 @@ public final class DiscordConfig {
             out.add("roleSync must be off, dry or on, was " + roleSync);
         } else if (!roleMode().equals("off") && (guildId == null || guildId.isBlank())) {
             out.add("roleSync needs guildId");
+        }
+        if (whatsOnChannelId != null && !whatsOnChannelId.isBlank() && !whatsOnChannelId.strip().matches("\\d{5,25}")) {
+            out.add("whatsOnChannelId must be the channel's numeric id (Developer Mode, right click the channel, Copy Channel ID), was " + whatsOnChannelId);
+        }
+        if (whatsOnJoinChannelId != null && !whatsOnJoinChannelId.isBlank() && !whatsOnJoinChannelId.strip().matches("\\d{5,25}")) {
+            out.add("whatsOnJoinChannelId must be the channel's numeric id, was " + whatsOnJoinChannelId);
         }
         if (guildId != null && !guildId.isBlank() && !guildId.strip().matches("\\d{5,25}")) {
             out.add("guildId must be the server's numeric id (Developer Mode, right click the server, Copy Server ID), was " + guildId);

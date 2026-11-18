@@ -89,6 +89,7 @@ public final class DiscordBridge {
             if (tickCount % 200 == 0) sendDigests();
             if (tickCount % 72_000 == 0 && roles != null) roles.forget();
             if (tickCount % 600 == 0) sweepRoles();
+            if (rest != null) WhatsOn.tick(s, tickCount, rest, config);
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter").then(Commands.literal("discord")
@@ -161,6 +162,7 @@ public final class DiscordBridge {
         gate = new NoticeGate(config.applicantCooldownMinutes, config.quietMinutes);
         gate.load(linksDir, CharterMod.LOG::warn);
         rest = new DiscordRest(token, CharterMod.LOG::warn);
+        WhatsOn.start(linksDir);
         if (!config.roleMode().equals("off")) {
             RoleMap map = RoleMap.readOrCreate(configDir, CharterMod.LOG::info, CharterMod.LOG::warn);
             if (map != null) {
@@ -252,6 +254,12 @@ public final class DiscordBridge {
         if (!java.util.Objects.equals(old.staffRoleId, fresh.staffRoleId)) changed.add(line("staffRoleId", old.staffRoleId, fresh.staffRoleId));
         if (!java.util.Objects.equals(old.stakesChannelId, fresh.stakesChannelId)) changed.add(line("stakesChannelId", old.stakesChannelId, fresh.stakesChannelId));
         old.stakesChannelId = fresh.stakesChannelId;
+        if (old.whatsOn != fresh.whatsOn) changed.add(line("whatsOn", old.whatsOn, fresh.whatsOn));
+        if (!java.util.Objects.equals(old.whatsOnChannelId, fresh.whatsOnChannelId)) changed.add(line("whatsOnChannelId", old.whatsOnChannelId, fresh.whatsOnChannelId));
+        if (!java.util.Objects.equals(old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId)) changed.add(line("whatsOnJoinChannelId", old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId));
+        old.whatsOn = fresh.whatsOn;
+        old.whatsOnChannelId = fresh.whatsOnChannelId;
+        old.whatsOnJoinChannelId = fresh.whatsOnJoinChannelId;
         old.notifyJoinRequests = fresh.notifyJoinRequests;
         old.notifyRaids = fresh.notifyRaids;
         old.linkTip = fresh.linkTip;
@@ -314,6 +322,7 @@ public final class DiscordBridge {
         if (CharterServer.running()) CharterServer.runtime().state.joinGate = p -> true;
         if (gateway != null) gateway.stop();
         saveLinks();
+        WhatsOn.stop();
         gateway = null;
         rest = null;
         interactions = null;

@@ -158,6 +158,70 @@ public final class DiscordRest {
         return withBody("PATCH", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), message, reason, true);
     }
 
+    /** The server's scheduled events (Discord's Events tab), or null when they could not be read. */
+    public CompletableFuture<JsonElement> scheduledEvents(String guildId) {
+        return call("GET", "/guilds/" + guildId.strip() + "/scheduled-events", null, true);
+    }
+
+    /**
+     * Posts a message with one file attached (the What's On card and its graph), or edits {@code messageId} when it is
+     * set. The body's {@code attachments} names the file as id 0. A 404 on an edit means the message was deleted.
+     */
+    public CompletableFuture<Posted> sendWithFile(String channelId, String messageId, JsonObject message, String fileName,
+                                                  byte[] file, String reason) {
+        boolean edit = messageId != null && !messageId.isBlank();
+        String path = "/channels/" + channelId.strip() + "/messages" + (edit ? "/" + messageId.strip() : "");
+        return multipart(edit ? "PATCH" : "POST", path, message, fileName, file, reason, true);
+    }
+
+    private CompletableFuture<Posted> multipart(String method, String path, JsonObject body, String fileName, byte[] file,
+                                                String reason, boolean mayRetry) {
+        String boundary = "charter" + Long.toHexString(System.nanoTime()) + Long.toHexString(Double.doubleToLongBits(Math.random()));
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        java.nio.charset.Charset utf8 = java.nio.charset.StandardCharsets.UTF_8;
+        out.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
+                + "Content-Type: application/json\r\n\r\n").getBytes(utf8));
+        out.writeBytes(body.toString().getBytes(utf8));
+        out.writeBytes(("\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"" + fileName
+                + "\"\r\nContent-Type: image/png\r\n\r\n").getBytes(utf8));
+        out.writeBytes(file);
+        out.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(utf8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(API + path))
+                .timeout(Duration.ofSeconds(30))
+                .header("User-Agent", USER_AGENT)
+                .header("Authorization", "Bot " + token)
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("X-Audit-Log-Reason", reason)
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()))
+                .build();
+        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenCompose(response -> {
+            int status = response.statusCode();
+            if (status == 429 && mayRetry) {
+                long waitMillis = Math.min(60_000L, retryAfterMillis(response.body()));
+                return CompletableFuture.supplyAsync(() -> null, CompletableFuture.delayedExecutor(waitMillis, TimeUnit.MILLISECONDS))
+                        .thenCompose(x -> multipart(method, path, body, fileName, file, reason, false));
+            }
+            if (status / 100 != 2) {
+                // A deleted card is expected (the caller posts a new one), so a 404 on an edit is not a warning.
+                if (!(status == 404 && method.equals("PATCH"))) {
+                    warn.accept("Discord " + method + " " + redact(path) + " answered " + status + ": " + clip(response.body()));
+                }
+                return CompletableFuture.completedFuture(new Posted(status, null));
+            }
+            String id = null;
+            try {
+                var json = JsonParser.parseString(response.body());
+                if (json.isJsonObject() && json.getAsJsonObject().has("id")) id = json.getAsJsonObject().get("id").getAsString();
+            } catch (RuntimeException ignored) {
+                // The id stays as the caller had it.
+            }
+            return CompletableFuture.completedFuture(new Posted(status, id));
+        }).exceptionally(e -> {
+            warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
+            return new Posted(0, null);
+        });
+    }
+
     private CompletableFuture<Posted> withBody(String method, String path, JsonObject body, String reason, boolean mayRetry) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(API + path))
                 .timeout(Duration.ofSeconds(15))
