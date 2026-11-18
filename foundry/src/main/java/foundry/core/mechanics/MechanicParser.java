@@ -131,7 +131,9 @@ public final class MechanicParser {
             out.add(Problem.error(source, where, "same_kingdom only narrows target \"area\" on players (not with mobs).",
                     "Use { \"type\": \"apply_effect\", \"target\": \"area\", \"radius\": 8, \"same_kingdom\": true, ... }."));
         }
-        if (action && step.type().equals("remove_effect") && (!"hit".equals(step.params().get("target")) || !strikes)) {
+        // remove_effect on the wielder ("self", the Axe of Dwarven Lords clearing poison) works under any trigger
+        if (action && step.type().equals("remove_effect") && !"self".equals(step.params().get("target"))
+                && (!"hit".equals(step.params().get("target")) || !strikes)) {
             out.add(Problem.error(source, where, "remove_effect takes an effect off the entity struck: it needs target \"hit\" "
                     + "and an on_hit_entity, on_bolt_hit, on_parry, on_block or on_kill trigger.",
                     "Use { \"type\": \"remove_effect\", \"effect\": \"minecraft:absorption\", \"target\": \"hit\" } in on_hit_entity."));

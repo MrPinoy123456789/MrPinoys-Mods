@@ -419,6 +419,9 @@ public final class WornDisplays {
     }
 
     /** Works out which trinkets the player wears now and builds, keeps or removes their displays. */
+    /** The Axe of Dwarven Lords: a non Dwarf holding it shows the Dwarf beard. */
+    static final String LORDS_AXE = "kingdoms:axe_of_dwarven_lords";
+
     private static void rescan(ServerPlayer player) {
         List<ItemStack> stacks = new ArrayList<>();
         List<WornPlacement> places = new ArrayList<>();
@@ -440,6 +443,27 @@ public final class WornDisplays {
                         stacks.add(new ItemStack(item));
                         places.add(p);
                         ids.add(id);
+                        slotNames.add(look.slot());
+                        flaps.add(look.flap());
+                    });
+                }
+            }
+        }
+        // The Axe of Dwarven Lords (owner, 2026-11-17: "beard yes"): a non Dwarf who holds it grows the Dwarf beard while it
+        // is in the main hand. A look only; it changes nothing else.
+        if (player.isAlive() && !Gate.hasNode(player, "race:azrak") && player.getMainHandItem().getItem() instanceof FoundryItem held
+                && LORDS_AXE.equals(held.contentId())) {
+            var current = table;
+            var dwarf = current.races().get("race:azrak");
+            if (dwarf != null) {
+                for (var look : dwarf) {
+                    if (!look.item().contains("beard") || ids.contains(look.item())) continue;
+                    var item = FoundryItems.get(foundry.core.Ident.parse(look.item()));
+                    if (item == null) continue;
+                    current.find(look.item(), look.slot()).ifPresent(p -> {
+                        stacks.add(new ItemStack(item));
+                        places.add(p);
+                        ids.add(look.item());
                         slotNames.add(look.slot());
                         flaps.add(look.flap());
                     });

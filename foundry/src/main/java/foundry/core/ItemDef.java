@@ -49,10 +49,11 @@ public record ItemDef(
      * knockback resistance and movement speed share replace the vanilla material's, and it is worn with {@code asset}'s
      * look. On any base, {@code repair} is the item that mends it at an anvil and {@code fireproof} false keeps a
      * netherite base from being fire resistant. Null for an item with none of this. {@code speed} is a share of the base
-     * movement speed (-0.02 is 2% slower); 0 for none.
+     * movement speed (-0.02 is 2% slower); 0 for none. {@code health} is extra max health while held in the main hand
+     * (2 is one heart; the Axe of Dwarven Lords).
      */
     public record Gear(Ident asset, double armour, double toughness, double knockbackResistance, double speed, Ident repair,
-                       boolean fireproof) {
+                       boolean fireproof, double health) {
         /** The item tag the repair item sits in (an armour material names its repair item by tag). */
         public Ident repairTag() {
             return repair == null ? null : Ident.parse("foundry:repairs/" + repair.namespace() + "/" + repair.path());

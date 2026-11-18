@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:axe_of_dwarven_lords",
+  "display_name": "Axe of Dwarven Lords",
+  "lore": [
+    "A Dwarf lord's axe. One of a kind.",
+    "Right click: Hurl it, 10 damage. It flies back to you. 10s recharge.",
+    "Right click while it recharges: Call the Stone, an ally for 60s.",
+    "  It fights mobs, never players. 20 minute recharge.",
+    "In hand: poison can't touch you, you see in the dark below ground,",
+    "  and you get 1 more heart. Non Dwarves grow a beard.",
+    "Never wears. Stays with you when you die."
+  ],
+  "base_item": "minecraft:netherite_axe",
+  "texture": "kingdoms:item/axe_of_dwarven_lords",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "epic",
+  "attack_damage": 11,
+  "attack_speed": 1.0,
+  "keep_on_death": true,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:axes",
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sharp_weapon",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/mining",
+      "minecraft:enchantable/mining_loot",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "gear": {
+    "health": 2
+  },
+  "mechanics": [
+    {
+      "name": "Call the Stone",
+      "trigger": "on_use",
+      "cooldown_ticks": 24000,
+      "conditions": [
+        {
+          "type": "recharging",
+          "mechanic": "hurl",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "summon_ally",
+          "seconds": 60,
+          "leash": 32
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.deepslate.place",
+          "volume": 1.2,
+          "pitch": 0.6
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 30,
+          "radius": 1.6,
+          "colour": "#E8C25A"
+        }
+      ]
+    },
+    {
+      "name": "Hurl",
+      "trigger": "on_use",
+      "cooldown_ticks": 200,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.trident.throw",
+          "volume": 1.0,
+          "pitch": 0.7
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "lords_out",
+          "range": 24,
+          "speed": 1.4,
+          "particle": "minecraft:crit",
+          "returns": true,
+          "return_tag": "lords_back",
+          "radius": 0.8,
+          "model": "kingdoms:axe_of_dwarven_lords",
+          "model_scale": 1.1,
+          "spin": true,
+          "colour": "#E8C25A"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "lords_out",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 10,
+          "target": "hit",
+          "physical": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.trident.hit",
+          "volume": 1.0,
+          "pitch": 0.7
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 12,
+          "radius": 0.5,
+          "target": "hit",
+          "colour": "#E8C25A"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "lords_back",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 3,
+          "target": "hit",
+          "physical": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.trident.return",
+          "volume": 0.8,
+          "pitch": 0.8
+        }
+      ]
+    },
+    {
+      "trigger": "while_held",
+      "actions": [
+        {
+          "type": "remove_effect",
+          "effect": "minecraft:poison",
+          "target": "self"
+        }
+      ]
+    },
+    {
+      "trigger": "while_held",
+      "conditions": [
+        {
+          "type": "underground",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:night_vision",
+          "duration": 260,
+          "amplifier": 0
+        }
+      ]
+    }
+  ]
+}

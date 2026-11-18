@@ -525,6 +525,53 @@
         }
       }
     ],
+    "minecraft:netherite_axe": [
+      {
+        "type": "definition",
+        "model": "kingdoms:axe_of_dwarven_lords",
+        "bedrock_identifier": "kingdoms:axe_of_dwarven_lords",
+        "display_name": "Axe of Dwarven Lords",
+        "bedrock_options": {
+          "icon": "kingdoms:axe_of_dwarven_lords",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:guardbreaker",
+        "bedrock_identifier": "kingdoms:guardbreaker",
+        "display_name": "Guardbreaker",
+        "bedrock_options": {
+          "icon": "kingdoms:guardbreaker",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:runesteel_axe",
+        "bedrock_identifier": "kingdoms:runesteel_axe",
+        "display_name": "Runesteel Axe",
+        "bedrock_options": {
+          "icon": "kingdoms:runesteel_axe",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
     "minecraft:stone_pickaxe": [
       {
         "type": "definition",
@@ -1074,38 +1121,6 @@
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      }
-    ],
-    "minecraft:netherite_axe": [
-      {
-        "type": "definition",
-        "model": "kingdoms:guardbreaker",
-        "bedrock_identifier": "kingdoms:guardbreaker",
-        "display_name": "Guardbreaker",
-        "bedrock_options": {
-          "icon": "kingdoms:guardbreaker",
-          "display_handheld": true,
-          "allow_offhand": true,
-          "creative_category": "equipment"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      },
-      {
-        "type": "definition",
-        "model": "kingdoms:runesteel_axe",
-        "bedrock_identifier": "kingdoms:runesteel_axe",
-        "display_name": "Runesteel Axe",
-        "bedrock_options": {
-          "icon": "kingdoms:runesteel_axe",
-          "display_handheld": true,
-          "allow_offhand": true,
-          "creative_category": "equipment"
         },
         "components": {
           "minecraft:max_stack_size": 1

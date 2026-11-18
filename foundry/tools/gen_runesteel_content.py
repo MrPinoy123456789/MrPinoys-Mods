@@ -16,6 +16,12 @@ The two Dwarf weapon types (plan section 8, pair A), also Runesteel, Dwarves cra
                  stacking to 15%.
   Rune Knuckles: 4 a hit at 2.0 a second. Build: each full hit within 1s adds 0.5, up to 2 more (12 a second at the
                  top). Guard (right click): a 0.5s guard that stops the next melee blow, 8s recharge, half back on a block.
+
+The Axe of Dwarven Lords (plan section 9): staff give it (/foundry give <player> kingdoms:axe_of_dwarven_lords); no
+recipe, not sold, not loot. Any race. 11 a hit at 1.0, never wears, kept on death, tradeable.
+  Hurl (right click): thrown 24 blocks, 10 damage, flies back hitting for 3 on the way. 10s recharge.
+  Call the Stone (right click while Hurl recharges): a stone ally for 60s, mobs only. 20 minute recharge.
+  While held: poison clears, night vision 4 blocks or more underground, 1 more heart. A non Dwarf grows the beard.
 """
 import json
 import os
@@ -139,6 +145,44 @@ def items():
                 {"type": "parry", "window": 10, "refund": 0.5},
                 {"type": "play_sound", "sound": "minecraft:item.armor.equip_iron", "volume": 1.0, "pitch": 1.2},
                 {"type": "particle_shape", "shape": "ring", "count": 16, "radius": 0.9, "particle": "minecraft:crit"}]},
+        ],
+    }
+    gold = "#E8C25A"
+    out["axe_of_dwarven_lords"] = {
+        "schema_version": 1, "id": "kingdoms:axe_of_dwarven_lords", "display_name": "Axe of Dwarven Lords",
+        "lore": ["A Dwarf lord's axe. One of a kind.",
+                 "Right click: Hurl it, 10 damage. It flies back to you. 10s recharge.",
+                 "Right click while it recharges: Call the Stone, an ally for 60s.",
+                 "  It fights mobs, never players. 20 minute recharge.",
+                 "In hand: poison can't touch you, you see in the dark below ground,",
+                 "  and you get 1 more heart. Non Dwarves grow a beard.",
+                 "Never wears. Stays with you when you die."],
+        "base_item": "minecraft:netherite_axe", "texture": "kingdoms:item/axe_of_dwarven_lords", "stack_size": 1,
+        "glint": True, "rarity": "epic", "attack_damage": 11, "attack_speed": 1.0, "keep_on_death": True,
+        "enchantable": {"value": 15, "as": AXE_TAGS}, "handheld": True,
+        "gear": {"health": 2},
+        "mechanics": [
+            # first, so a press while Hurl recharges calls; on a press with Hurl ready, Hurl alone runs
+            {"name": "Call the Stone", "trigger": "on_use", "cooldown_ticks": 24000,
+             "conditions": [{"type": "recharging", "mechanic": "hurl", "value": True}],
+             "actions": [{"type": "summon_ally", "seconds": 60, "leash": 32},
+                         {"type": "play_sound", "sound": "minecraft:block.deepslate.place", "volume": 1.2, "pitch": 0.6},
+                         {"type": "particle_shape", "shape": "ring", "count": 30, "radius": 1.6, "colour": gold}]},
+            {"name": "Hurl", "trigger": "on_use", "cooldown_ticks": 200,
+             "actions": [{"type": "play_sound", "sound": "minecraft:item.trident.throw", "volume": 1.0, "pitch": 0.7},
+                         {"type": "launch_bolt", "tag": "lords_out", "range": 24, "speed": 1.4, "particle": "minecraft:crit",
+                          "returns": True, "return_tag": "lords_back", "radius": 0.8,
+                          "model": "kingdoms:axe_of_dwarven_lords", "model_scale": 1.1, "spin": True, "colour": gold}]},
+            {"trigger": "on_bolt_hit", "tag": "lords_out",
+             "actions": [{"type": "damage", "amount": 10, "target": "hit", "physical": True},
+                         {"type": "play_sound", "sound": "minecraft:item.trident.hit", "volume": 1.0, "pitch": 0.7},
+                         {"type": "particle_shape", "shape": "burst", "count": 12, "radius": 0.5, "target": "hit", "colour": gold}]},
+            {"trigger": "on_bolt_hit", "tag": "lords_back",
+             "actions": [{"type": "damage", "amount": 3, "target": "hit", "physical": True},
+                         {"type": "play_sound", "sound": "minecraft:item.trident.return", "volume": 0.8, "pitch": 0.8}]},
+            {"trigger": "while_held", "actions": [{"type": "remove_effect", "effect": "minecraft:poison", "target": "self"}]},
+            {"trigger": "while_held", "conditions": [{"type": "underground", "value": True}],
+             "actions": [{"type": "apply_effect", "effect": "minecraft:night_vision", "duration": 260, "amplifier": 0}]},
         ],
     }
     return out

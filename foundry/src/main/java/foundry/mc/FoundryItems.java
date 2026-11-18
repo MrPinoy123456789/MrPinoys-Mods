@@ -125,12 +125,17 @@ final class FoundryItems {
         }
         if (def.hasMeleeStats()) {
             // The base values are the player's own 1 damage and 4 swings a second, so the modifiers are the difference.
-            props.attributes(ItemAttributeModifiers.builder()
+            var melee = ItemAttributeModifiers.builder()
                     .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID,
                             def.attackDamage() - 1, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
                     .add(Attributes.ATTACK_SPEED, new AttributeModifier(Item.BASE_ATTACK_SPEED_ID,
-                            def.attackSpeed() - 4, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND)
-                    .build());
+                            def.attackSpeed() - 4, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+            // gear that gives a heart or more while held (the Axe of Dwarven Lords)
+            if (def.gear() != null && def.gear().health() > 0) {
+                melee.add(Attributes.MAX_HEALTH, new AttributeModifier(Identifier.parse("foundry:gear_health"),
+                        def.gear().health(), AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+            }
+            props.attributes(melee.build());
         }
         if (!def.lore().isEmpty()) {
             List<Component> lines = def.lore().stream().<Component>map(Component::literal).toList();

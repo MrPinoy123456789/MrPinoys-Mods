@@ -270,6 +270,8 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "combo" -> (Combo.count(player, contentId) == condition.intParam("count", 1))
                     == Boolean.parseBoolean(condition.param("value", "true"));
             case "pull_ready" -> TidePull.ready(player, contentId) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "recharging" -> recharging(condition.param("mechanic", "")) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "underground" -> underground(player) == Boolean.parseBoolean(condition.param("value", "true"));
             case "hidden" -> (player.isInvisible() || player.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)
                     || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20))
                     || FairyFlight.flappedWithin(player, condition.intParam("dash_ticks", 20)))
@@ -279,6 +281,28 @@ public final class MechanicHost implements MechanicRunner.Host {
     }
 
     /** True when another living player of the acting player's kingdom stands within {@code r} blocks. */
+    /** Whether this item's mechanic called {@code name} is on its recharge for this player. */
+    private boolean recharging(String name) {
+        var def = FoundryMod.loaded().items().get(foundry.core.Ident.parse(contentId));
+        if (def == null) return false;
+        var list = def.mechanics();
+        for (int i = 0; i < list.size(); i++) {
+            // the condition names it in lowercase with underscores ("hurl" for Hurl, "call_the_stone")
+            String own = list.get(i).name();
+            if (own != null && name.equals(own.toLowerCase(java.util.Locale.ROOT).replace(' ', '_'))) {
+                return RUNNER.cooldownLeft(player.getStringUUID(), contentId, i, nowTick()) > 0;
+            }
+        }
+        return false;
+    }
+
+    /** At least 4 blocks below the surface where the player stands. */
+    public static boolean underground(ServerPlayer p) {
+        int surface = p.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                p.getBlockX(), p.getBlockZ());
+        return p.getBlockY() < surface - 4;
+    }
+
     private boolean kinNearby(double r) {
         var mine = kingdomOf.apply(player);
         if (mine.isEmpty()) return false;
@@ -337,6 +361,12 @@ public final class MechanicHost implements MechanicRunner.Host {
      * For tests: runs the on_bolt_hit mechanics tagged {@code tag} of the Foundry item in the player's main hand, as if
      * its bolt had struck {@code hit}. False when the hand holds no Foundry item.
      */
+    /** For tests: runs the while_held mechanics of the Foundry item in the player's main hand, as the once a second tick does. */
+    public static boolean held(ServerPlayer player) {
+        if (!(player.getMainHandItem().getItem() instanceof FoundryItem f) || f.def() == null) return false;
+        return f.fire(Trigger.WHILE_HELD, player, null);
+    }
+
     public static boolean strike(String tag, ServerPlayer player, LivingEntity hit) {
         if (!(player.getMainHandItem().getItem() instanceof FoundryItem f) || f.def() == null) return false;
         return fire(Trigger.ON_BOLT_HIT, tag, f.contentId(), f.def().mechanics(), player, hit, hit.position());
@@ -578,6 +608,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                 if (hit != null && hurt.contains(hit)) Combo.step(player, contentId, action.intParam("window", 30), action.intParam("steps", 3),
                         Boolean.parseBoolean(action.param("hold", "false")));
             }
+            case "summon_ally" -> StoneAlly.call(player, action.intParam("seconds", 60) * 20, action.decimalParam("leash", 32));
             case "crack_armour" -> {
                 // only a full strength blow cracks (the Runesteel Warhammer)
                 if (hit != null && hurt.contains(hit) && hit != player && Combo.fullNow(player)) {
@@ -608,6 +639,11 @@ public final class MechanicHost implements MechanicRunner.Host {
             }
             case "hide_armour" -> ArmourCloak.hide(player, action.intParam("duration", 160));
             case "remove_effect" -> {
+                // on the wielder (the Axe of Dwarven Lords clears poison while held)
+                if ("self".equals(action.param("target", "hit"))) {
+                    BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(action.param("effect", ""))).ifPresent(player::removeEffect);
+                    return;
+                }
                 // only from what this power hurt, so land protection that refused the blow keeps the effect on
                 if (hit == null || !hurt.contains(hit)) return;
                 BuiltInRegistries.MOB_EFFECT.get(Identifier.parse(action.param("effect", ""))).ifPresent(effect -> {

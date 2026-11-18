@@ -363,6 +363,15 @@ public final class PveGameTest {
         b.damageCooldownTime = 0;
         blow(a, b);
         helper.assertValueEqual(b.getHealth() < before, lands, "the Knuckles' build hurt the other player");
+        // the Axe of Dwarven Lords' Hurl, out and back
+        if (pve != null) on(pve);
+        reset(b);
+        a.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:axe_of_dwarven_lords"))));
+        before = b.getHealth();
+        MechanicHost.strike("lords_out", a, b);
+        b.damageCooldownTime = 0;
+        MechanicHost.strike("lords_back", a, b);
+        helper.assertValueEqual(b.getHealth() < before, lands, "the Axe of Dwarven Lords' Hurl hurt the other player");
     }
 
     @GameTest(maxTicks = 20)

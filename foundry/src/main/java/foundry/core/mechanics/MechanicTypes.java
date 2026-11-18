@@ -217,6 +217,10 @@ public final class MechanicTypes {
         action("combo", Param.integer("window", true, 1, 200), Param.integer("steps", true, 2, 9), Param.bool("hold"));
         // Crack (the Runesteel Warhammer, owner 2026-11-17; on_hit_entity only): a full strength blow takes share off
         // the struck entity's armour for ticks, stacking up to max_stacks; each blow sets the time again.
+        // Call the Stone (the Axe of Dwarven Lords, owner 2026-11-17): a stone ally (an iron golem named for its bearer)
+        // for seconds, fighting hostile mobs only, never a player; it drops nothing, one at a time, and goes past leash
+        // blocks or when its bearer logs off (foundry.mc.StoneAlly).
+        action("summon_ally", Param.integer("seconds", true, 5, 300), Param.decimal("leash", true, 8, 64));
         action("crack_armour", Param.decimal("share", true, 0.01, 0.5), Param.integer("max_stacks", true, 1, 10),
                 Param.integer("ticks", true, 1, 400));
         // The Tide Trident's pull, first half (on_bolt_hit only): the entity the bolt hurt can be pulled to for window
@@ -259,6 +263,11 @@ public final class MechanicTypes {
         condition("combo", Param.integer("count", true, 0, 9), Param.bool("value"));
         // a pull action could pull now: a mark_pull of this item is live, its target alive and in range
         condition("pull_ready", Param.bool("value"));
+        // The named mechanic of this item is recharging (the Axe of Dwarven Lords: Call the Stone while Hurl recharges);
+        // named in lowercase with underscores, "hurl" for Hurl.
+        condition("recharging", Param.name("mechanic"), Param.bool("value"));
+        // The player is at least 4 blocks below the surface (the Axe of Dwarven Lords' sight in the dark).
+        condition("underground", Param.bool("value"));
     }
 
     private static void action(String name, Param... p) {

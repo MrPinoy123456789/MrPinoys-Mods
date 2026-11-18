@@ -307,6 +307,26 @@ are in `foundry/docs/2026-11-17-dwarf-alloy-plan.md`; the items and recipes come
 - **Wear:** every Runesteel weapon wears a point a blow, as a vanilla sword does (the vanilla `weapon` component). Other
   Foundry melee items with a durability (Gravewarden, Rimeedge) still do not wear from hits. That is older behaviour,
   left alone.
+- **Axe of Dwarven Lords** (`kingdoms:axe_of_dwarven_lords`, stage 3, plan section 9). Owner: "it's a special weapon
+  only obtainable by admins", and "keep on death yes, tradeable yes, beard yes".
+  - **How it is had:** staff give it with `/foundry give <player> kingdoms:axe_of_dwarven_lords`. There is no recipe,
+    and it is not sold or loot.
+  - **Who uses it:** any race. It is kept on death and can be traded; nothing steals it.
+  - **Numbers:** a netherite axe base, 11 a hit at 1.0 a second. It never wears and it is fireproof.
+  - **Hurl** (right click): it flies 24 blocks, hits for 10 and flies back, hitting for 3 on the way. 10s recharge. It
+    never pulls its bearer. The hits are physical, so armour and a raised shield count.
+  - **Call the Stone** (right click while Hurl recharges): a stone ally for 60s, with a 20 minute recharge
+    (`foundry.mc.StoneAlly`). It is an iron golem named for its bearer that fights hostile mobs only, never a creeper:
+    - it never targets or hurts a player;
+    - a killing blow crumbles it, with no drops;
+    - there is one at a time;
+    - it goes at 60s, past 32 blocks, in another world, or when its bearer logs off;
+    - one left by a restart crumbles as it loads.
+  - **While held:** poison clears (once a second), Night Vision 4 blocks or more below the surface, and 1 more heart.
+    A non Dwarf holding it grows the Dwarf beard (WornDisplays), a look only.
+  - **Left out:** the source's teleport. A teleport home would let a holder escape any fight or war.
+  - **Engine:** the `summon_ally` action; the `recharging` (lowercase mechanic name) and `underground` conditions;
+    `remove_effect` with target `self` under any trigger; and `gear.health`, a main hand max health bonus.
 
 ## Elytras fly for the Fairies only (2026-11-09)
 

@@ -1312,6 +1312,13 @@ public final class CoreSuite {
                 "the Rune Knuckles at the top of their build are under the yardstick, any race");
         check(knuckles.mechanics().stream().filter(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_USE).count() == 1,
                 "the Knuckles have one right click power");
+        // the Axe of Dwarven Lords: admin only (no recipe), any race, kept on death, its swing under the yardstick
+        var lords = ItemParser.parse("l", Files.readString(Path.of("examples/content/kingdoms/items/axe_of_dwarven_lords.json"))).def();
+        check(lords != null && !lords.locked() && lords.keepOnDeath() && lords.attackDamage() * lords.attackSpeed() <= 12.8 + 1e-9,
+                "the Axe of Dwarven Lords is any race, kept on death, its swing under the yardstick");
+        check(!Files.exists(Path.of("examples/content/kingdoms/recipes/axe_of_dwarven_lords.json")), "the Axe of Dwarven Lords has no recipe");
+        check(lords.mechanics().stream().filter(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_USE).count() == 2,
+                "the Axe of Dwarven Lords has two actives");
         for (String r : java.util.List.of("runesteel_ingot", "runesteel_helmet", "runesteel_chestplate", "runesteel_leggings",
                 "runesteel_boots", "runesteel_sword", "runesteel_axe", "runesteel_warhammer", "rune_knuckles")) {
             var def = foundry.core.RecipeParser.parse(r, Files.readString(Path.of("examples/content/kingdoms/recipes", r + ".json"))).def();

@@ -10,4 +10,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface MobGoals {
     @Accessor("goalSelector")
     GoalSelector foundry$goals();
+
+    /** The target goals (the Axe of Dwarven Lords' stone ally fights hostile mobs only). */
+    @Accessor("targetSelector")
+    GoalSelector foundry$targets();
 }
