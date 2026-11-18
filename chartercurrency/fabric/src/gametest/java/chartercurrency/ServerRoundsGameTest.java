@@ -145,6 +145,12 @@ public final class ServerRoundsGameTest {
             // Clear Skies.
             helper.assertTrue(r.buy(server, "skies", name) == 1 && !level.isRaining()
                     && r.buy(server, "skies", name) == 0, "Clear Skies did not clear, or sold twice");
+            var dayClock = server.overworld().dimensionType().defaultClock().orElseThrow();
+            long evening = server.clockManager().getInstance(dayClock).totalTicks() / 24000L * 24000L + 13000L;
+            server.clockManager().setTotalTicks(dayClock, evening);
+            ServerRounds.holdDay(server);
+            helper.assertTrue(server.clockManager().getInstance(dayClock).totalTicks() == evening - 7000L,
+                    "Rise and Shine let the sun set");
 
             // Harvest: a grown crop a survival player breaks drops twice; nothing else does.
             FakePlayer farmer = FakePlayer.get(level);

@@ -68,7 +68,7 @@ public final class Rounds {
                     new Kind("angler", "Bigger Boat", "Better fishing", 30, true),
                     new Kind("feast", "Second Breakfast", "Everyone fed", 10, true),
                     new Kind("lantern", "Lumos", "Night Vision", 30, true),
-                    new Kind("skies", "Rise and Shine", "Clear skies, morning", 30, true),
+                    new Kind("skies", "Rise and Shine", "Clear skies, all day", 30, true),
                     new Kind("looter", "Finders Keepers", "+1 Looting", 30, true),
                     new Kind("prospector", "Strike It Rich", "+1 Fortune", 30, true)),
                     List.of("pocketdungeons:void"));
@@ -191,6 +191,18 @@ public final class Rounds {
 
     public boolean dungeon(String dimension) {
         return dimension != null && settings.dungeonDimensions().contains(dimension);
+    }
+
+    /** Ticks in a Minecraft day, and noon within it. */
+    public static final long DAY_TICKS = 24000L, NOON_TICKS = 6000L;
+
+    /**
+     * Rise and Shine keeps it day for the whole round (owner, 2026-11-18: "keep it day"). Once the sun passes noon the
+     * clock goes back to noon of the same day, so the sun holds there until the round ends. Before noon it is left alone.
+     */
+    public static long heldDay(long totalTicks) {
+        long time = Math.floorMod(totalTicks, DAY_TICKS);
+        return time > NOON_TICKS ? totalTicks - (time - NOON_TICKS) : totalTicks;
     }
 
     /** "24 min" from a minute up, rounded up so a round never shows 0 min while it runs; "40 s" below. */

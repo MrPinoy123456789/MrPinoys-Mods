@@ -2070,6 +2070,11 @@ public final class EconomyTest {
         check("rounds: the refusal keeps the first buyer", "Kri".equals(r.running().get("miner").buyer));
         check("rounds: a different round runs side by side", r.start("lantern", "Bob").started()
                 && r.running().size() == 2);
+        check("rounds: Rise and Shine leaves the morning alone", Rounds.heldDay(1000) == 1000
+                && Rounds.heldDay(6000) == 6000 && Rounds.heldDay(24000L * 5 + 3000) == 24000L * 5 + 3000);
+        check("rounds: Rise and Shine holds the sun at noon of the same day", Rounds.heldDay(6020) == 6000
+                && Rounds.heldDay(11999) == 6000 && Rounds.heldDay(24000L * 7 + 13000) == 24000L * 7 + 6000);
+        check("rounds: Rise and Shine says all day", "Clear skies, all day".equals(r.settings().kind("skies").effect()));
         check("rounds: an unknown round is refused", r.start("traveller", "Bob").status() == Rounds.Status.UNKNOWN);
         r.tick(600);
         check("rounds: the clock counts down", r.left("miner") == 1200 && "20 min".equals(Rounds.clock(r.left("miner"))));

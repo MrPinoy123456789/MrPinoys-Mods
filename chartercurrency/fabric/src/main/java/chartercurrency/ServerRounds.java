@@ -325,7 +325,7 @@ final class ServerRounds {
         return 1;
     }
 
-    /** Clear weather for the round's minutes, then the next morning. */
+    /** Clear weather for the round's minutes, starting at morning. {@link #holdDay} keeps it day after that. */
     static void clearSkies(MinecraftServer server, int minutes) {
         server.setWeatherParameters(minutes * 60 * 20, 0, false, false);
         ServerLevel overworld = server.overworld();
@@ -333,11 +333,21 @@ final class ServerRounds {
                 server.clockManager().moveToTimeMarker(clock, ClockTimeMarkers.DAY));
     }
 
+    /** While Rise and Shine runs, the overworld sun holds at noon instead of setting. */
+    static void holdDay(MinecraftServer server) {
+        server.overworld().dimensionType().defaultClock().ifPresent(clock -> {
+            long now = server.clockManager().getInstance(clock).totalTicks();
+            long held = Rounds.heldDay(now);
+            if (held != now) server.clockManager().setTotalTicks(clock, held);
+        });
+    }
+
     // ---- every second ----
 
     void tick(MinecraftServer server) {
         if (server.getTickCount() % 20 != 0) return;
         List<String> ended = rounds.tick(1);
+        if (rounds.running().containsKey("skies")) holdDay(server);
         for (String key : ended) {
             ServerBossEvent bar = bars.remove(key);
             if (bar != null) bar.removeAllPlayers();
