@@ -3,7 +3,7 @@
   "id": "kingdoms:everdelle_wand_2",
   "display_name": "Everdelle Wand II",
   "lore": [
-    "Left click: a sparkle bolt, 6 damage. For 3s they burn, lose half their armour and slow.",
+    "Left click: a sparkle bolt, 6 damage. For 3.5s they burn, lose half their armour and slow.",
     "Right click: Healing Light, regeneration for players within 5 blocks for 10s. 70s recharge.",
     "Upgrade: an echo shard, an amethyst block and a glow ink sac, crafted with this."
   ],
@@ -66,14 +66,14 @@
         },
         {
           "type": "fairy_fire",
-          "ticks": 60,
+          "ticks": 70,
           "armour": 0.5,
           "colour": "#F59AC4"
         },
         {
           "type": "apply_effect",
           "effect": "minecraft:slowness",
-          "duration": 60,
+          "duration": 70,
           "amplifier": 0,
           "target": "hit",
           "only_hurt": true

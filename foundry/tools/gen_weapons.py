@@ -274,7 +274,10 @@ ARROW_RANGE = 120
 
 
 def faeloria(t):
-    # Bramble Burst on every left click, no recharge, today's numbers (owner, 2026-11-14, ruled C); Thorn Bolt cut
+    # Bramble Burst on the left click (owner, 2026-11-14, ruled C); Thorn Bolt cut. A short recharge so it cannot be
+    # spammed (owner, 2026-11-18: "faeloria staff can spam the left click attack a bit too much"), the same at every rank;
+    # it holds for a click on a mob or a block too, as every cast goes through the recharge
+    burst_cd = 12
     burst = [6, 7, 8][t]
     reach = 3.0
     # was 40, 50, 60; a rooted player cannot be rooted again by a Fae root for 5s after (RootGuard)
@@ -297,7 +300,7 @@ def faeloria(t):
               f"Hold right click 0.5s and let go: Glamour, unseen (gear too) and swift for {secs(glam)}s.",
               f"  Hitting a player ends it. {secs(glam_cd)}s recharge."],
         mechanics=[
-            {"name": "Bramble Burst", "trigger": "on_swing",
+            {"name": "Bramble Burst", "trigger": "on_swing", "cooldown_ticks": burst_cd,
              "actions": [sound("minecraft:entity.evoker.cast_spell", 1.0, 1.3),
                          shape("spiral", 24, 0.6, particle="minecraft:spore_blossom_air"),
                          spare(bolt("bramble", ARROW_RANGE, 1.6, "minecraft:spore_blossom_air", radius=0.9,
@@ -325,6 +328,8 @@ def faeloria(t):
 
 def everdelle(t):
     spark = [5, 6, 7][t]
+    # the sparkle bolt's burn, armour cut and slow (owner, 2026-11-18: "fairy wand should add 0.5s to the debuffs"; was 60)
+    debuff = 70
     heal = [160, 200, 240][t]
     heal_cd = [1500, 1400, 1300][t]
     pink = "#F59AC4"
@@ -337,7 +342,7 @@ def everdelle(t):
 
     return dict(
         key="everdelle_wand", name="Everdelle Wand", base="minecraft:breeze_rod", damage=0, speed=0,
-        lore=[f"Left click: a sparkle bolt, {spark} damage. For 3s they burn, lose half their armour and slow.",
+        lore=[f"Left click: a sparkle bolt, {spark} damage. For {secs(debuff)}s they burn, lose half their armour and slow.",
               f"Right click: Healing Light, regeneration for players within 5 blocks for {secs(heal)}s. {secs(heal_cd)}s recharge."],
         mechanics=[
             {"name": "Sparkle Bolt", "trigger": "on_swing", "cooldown_ticks": 16, "actions": [sound("minecraft:entity.allay.item_thrown", 1.0, 1.9),
@@ -347,8 +352,8 @@ def everdelle(t):
                                                                                   spin=True, colour=pink))]},
             # Fairy Fire back (owner, 2026-11-17: "Everdelle needs to keep it's faerie fire"): 3s of burning and half armour,
             # as at 4bc4ab33. Slowness I for 3s stays (owner, 2026-11-14), only on what the bolt hurt; drop its line for fire only
-            hit("sparkle", [damage(spark), {"type": "fairy_fire", "ticks": 60, "armour": 0.5, "colour": pink},
-                            dict(effect("minecraft:slowness", 60, 0, "hit"), only_hurt=True),
+            hit("sparkle", [damage(spark), {"type": "fairy_fire", "ticks": debuff, "armour": 0.5, "colour": pink},
+                            dict(effect("minecraft:slowness", debuff, 0, "hit"), only_hurt=True),
                             shape("burst", 12, 0.5, "hit", colour=pink)]),
             use("Healing Light", heal_cd, [sound("minecraft:entity.player.levelup", 0.7, 1.6),
                                            effect("minecraft:regeneration", heal, [0, 1, 1][t], "area", 5),

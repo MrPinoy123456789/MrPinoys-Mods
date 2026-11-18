@@ -520,6 +520,32 @@ public final class WeaponsGameTest {
     }
 
     /**
+     * Bramble Burst's 0.6s recharge (owner, 2026-11-18) holds for hits on a mob too, the quick path that only waits 2
+     * ticks: a hit 4 ticks after a cast casts nothing, one 13 ticks after casts again.
+     */
+    @GameTest(maxTicks = 40)
+    public void theStaffRechargeHoldsForHitsOnAMob(GameTestHelper helper) {
+        var player = holder(helper, "kingdoms:faeloria_staff_1");
+        Mob zombie = still(helper, 1, 2, 3);
+        int before = Bolts.liveFor(player.getUUID());
+        Runnable hit = () -> net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.invoker()
+                .interact(player, helper.getLevel(), InteractionHand.MAIN_HAND, zombie, null);
+        hit.run();
+        helper.assertValueEqual(Bolts.liveFor(player.getUUID()), before + 1, "the first hit casts");
+        helper.runAfterDelay(4, () -> {
+            int now = Bolts.liveFor(player.getUUID());
+            hit.run();
+            helper.assertValueEqual(Bolts.liveFor(player.getUUID()), now, "a hit 4 ticks later cast through the recharge");
+        });
+        helper.runAfterDelay(13, () -> {
+            int now = Bolts.liveFor(player.getUUID());
+            hit.run();
+            helper.assertValueEqual(Bolts.liveFor(player.getUUID()), now + 1, "a hit after the recharge casts again");
+            helper.succeed();
+        });
+    }
+
+    /**
      * A controller's crosshair sits on the ground or locks onto a mob, so a left click with a caster mostly lands on a block
      * or a mob, which the plain swing watch ignores. With a staff or wand in hand that attack is the cast, and only one.
      */

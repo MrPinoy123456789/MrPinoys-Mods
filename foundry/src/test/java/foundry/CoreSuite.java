@@ -1431,8 +1431,8 @@ public final class CoreSuite {
         // extra damage and that should be piercing", 2, 2.5 and 3): 9.9, 11.55 and 13.2 a second, wet only; dry it is 7.7 to 9.9
         if (name.startsWith("azurius_trident")) yard = new double[] {9.9, 11.55, 13.2}[tier - 1];
         check(meleeDps <= yard + 0.01, name + " melee " + meleeDps + " a second is at most a tier " + tier + " sword's " + yard);
-        // Bramble Burst on every left click with no recharge (owner, 2026-11-14, ruled C, warned it roots a group for
-        // good at click speed): the bolt's rate is the player's clicking, so the staff has no bolt yardstick
+        // Bramble Burst on the left click (owner, 2026-11-14, ruled C), knowingly over the bolt yardstick: a 0.6s recharge
+        // since 2026-11-18 ("a bit too much" spam) keeps it to 10, 11.7 and 13.3 a second in its burst
         if (name.startsWith("faeloria_staff")) bolt = null;
         if (bolt != null) {
             double hit = 0;

@@ -245,7 +245,8 @@ public final class RaceArmsGameTest {
 
     /**
      * The staff's root and poison are half again, and a rooted player cannot be rooted again for 5s after. Thorn Bolt and
-     * its poison were cut (owner, 2026-11-14); Bramble Burst is the left click, with no recharge.
+     * its poison were cut (owner, 2026-11-14); Bramble Burst is the left click, with a 0.6s recharge since 2026-11-18
+     * (owner: "faeloria staff can spam the left click attack a bit too much").
      */
     @GameTest(maxTicks = 20)
     public void theStaffRootIsLongerAndGuarded(GameTestHelper helper) {
@@ -256,7 +257,7 @@ public final class RaceArmsGameTest {
         helper.assertTrue(actions.stream().anyMatch(a -> a.type().equals("apply_effect") && a.param("effect", "").equals("minecraft:poison")
                 && a.param("duration", "").equals("150")), "the burst's poison is not 7.5s");
         helper.assertTrue(staff.mechanics().stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_SWING
-                && "Bramble Burst".equals(m.name()) && m.cooldownTicks() == 0), "Bramble Burst is not the left click with no recharge");
+                && "Bramble Burst".equals(m.name()) && m.cooldownTicks() == 12), "Bramble Burst is not the left click with a 0.6s recharge");
         helper.assertFalse(staff.mechanics().stream().anyMatch(m -> "Thorn Bolt".equals(m.name())), "Thorn Bolt is still there");
         var victim = player(helper, 1.5, 2, 1.5, null);
         helper.assertTrue(foundry.mc.RootGuard.allow(victim, 60, 100), "the first root was refused");
@@ -302,12 +303,12 @@ public final class RaceArmsGameTest {
             for (String rank : java.util.List.of("1", "2", "3")) {
                 var w = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:everdelle_wand_" + rank));
                 helper.assertTrue(w.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("fairy_fire")
-                        && a.param("ticks", "").equals("60") && a.param("armour", "").equals("0.5")),
-                        "the sparkle bolt of rank " + rank + " sets no 3s of Fairy Fire at half armour");
+                        && a.param("ticks", "").equals("70") && a.param("armour", "").equals("0.5")),
+                        "the sparkle bolt of rank " + rank + " sets no 3.5s of Fairy Fire at half armour");
             }
             helper.assertTrue(wand.mechanics().stream().flatMap(m -> m.actions().stream()).anyMatch(a -> a.type().equals("apply_effect")
-                    && a.param("effect", "").equals("minecraft:slowness") && a.param("duration", "").equals("60")
-                    && a.param("amplifier", "0").equals("0")), "the sparkle bolt has no 3s of Slowness I");
+                    && a.param("effect", "").equals("minecraft:slowness") && a.param("duration", "").equals("70")
+                    && a.param("amplifier", "0").equals("0")), "the sparkle bolt has no 3.5s of Slowness I (owner, 2026-11-18)");
             helper.succeed();
         });
     }
