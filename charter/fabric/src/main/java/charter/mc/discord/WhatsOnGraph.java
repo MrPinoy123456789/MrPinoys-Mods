@@ -18,10 +18,10 @@ final class WhatsOnGraph {
     static final int WIDTH = 640;
     static final int HEIGHT = 200;
 
-    private static final int LEFT = 40;
-    private static final int RIGHT = 16;
-    private static final int TOP = 14;
-    private static final int BOTTOM = 26;
+    private static final int LEFT = 72;
+    private static final int RIGHT = 20;
+    private static final int TOP = 20;
+    private static final int BOTTOM = 40;
     private static final int BACK = 0x2B2D31;
     private static final int GRID = 0x3F4147;
     private static final int LABEL = 0xB5BAC1;
@@ -36,9 +36,9 @@ final class WhatsOnGraph {
         return Math.floorDiv(epochMillis, SLOT_MILLIS);
     }
 
-    /** The top of the scale: the peak rounded up to a step of 5, at least 5. */
+    /** The top of the scale: the peak rounded up to a step of 10, at least 10, so the middle mark is whole too. */
     static int scale(int peak) {
-        return Math.max(5, ((peak + 4) / 5) * 5);
+        return Math.max(10, ((peak + 9) / 10) * 10);
     }
 
     /** The PNG for the 144 slots that end with the one {@code nowMillis} is in. {@code samples} maps slot to players. */
@@ -59,7 +59,7 @@ final class WhatsOnGraph {
             int y = base - plotH * step / 2;
             line(px, LEFT, WIDTH - RIGHT, y, GRID);
             String text = Integer.toString(value);
-            word(px, LEFT - 6 - textWidth(text), y - 5, text, LABEL);
+            word(px, LEFT - 10 - textWidth(text), y - 5 * DOT / 2, text, LABEL);
         }
         double per = plotW / (double) SLOTS;
         for (int i = 0; i < SLOTS; i++) {
@@ -73,7 +73,7 @@ final class WhatsOnGraph {
                 for (int y = y0; y < base; y++) put(px, x, y, y < y0 + 2 ? BAR_TOP : BAR);
             }
         }
-        int labelY = base + 8;
+        int labelY = base + 10;
         word(px, LEFT, labelY, "-24H", LABEL);
         String mid = "-12H";
         word(px, LEFT + plotW / 2 - textWidth(mid) / 2, labelY, mid, LABEL);
@@ -91,29 +91,55 @@ final class WhatsOnGraph {
         for (int x = x0; x < x1; x++) put(px, x, y, rgb);
     }
 
-    /** A 3 by 5 pixel font, drawn at twice the size: digits and the few letters the labels use. */
-    private static final Map<Character, String> FONT = Map.ofEntries(
-            Map.entry('0', "111101101101111"), Map.entry('1', "010110010010111"), Map.entry('2', "111001111100111"),
-            Map.entry('3', "111001111001111"), Map.entry('4', "101101111001001"), Map.entry('5', "111100111001111"),
-            Map.entry('6', "111100111101111"), Map.entry('7', "111001001001001"), Map.entry('8', "111101111101111"),
-            Map.entry('9', "111101111001111"), Map.entry('-', "000000111000000"), Map.entry('H', "101101111101101"),
-            Map.entry('N', "101111111111101"), Map.entry('O', "111101101101111"), Map.entry('W', "101101111111101"));
-    private static final int DOT = 2;
+    /**
+     * A pixel font five rows high, drawn at four times the size so the labels still read when a phone shows the image
+     * at half width. Most glyphs are 3 wide; N is 4 and W is 5 so "NOW" never reads "WOW". Rows run top to bottom.
+     */
+    private static final Map<Character, String[]> FONT = Map.ofEntries(
+            Map.entry('0', rows("111", "101", "101", "101", "111")), Map.entry('1', rows("010", "110", "010", "010", "111")),
+            Map.entry('2', rows("111", "001", "111", "100", "111")), Map.entry('3', rows("111", "001", "111", "001", "111")),
+            Map.entry('4', rows("101", "101", "111", "001", "001")), Map.entry('5', rows("111", "100", "111", "001", "111")),
+            Map.entry('6', rows("111", "100", "111", "101", "111")), Map.entry('7', rows("111", "001", "001", "001", "001")),
+            Map.entry('8', rows("111", "101", "111", "101", "111")), Map.entry('9', rows("111", "101", "111", "001", "111")),
+            Map.entry('-', rows("000", "000", "111", "000", "000")), Map.entry('H', rows("101", "101", "111", "101", "101")),
+            Map.entry('N', rows("1001", "1101", "1011", "1001", "1001")), Map.entry('O', rows("111", "101", "101", "101", "111")),
+            Map.entry('W', rows("10001", "10001", "10101", "10101", "01010")));
+    static final int DOT = 4;
+
+    private static String[] rows(String... r) {
+        return r;
+    }
+
+    /** The glyph for a character, or null when the font has none. */
+    static String[] glyph(char c) {
+        return FONT.get(c);
+    }
 
     static int textWidth(String s) {
-        return s.isEmpty() ? 0 : s.length() * 4 * DOT - DOT;
+        int w = 0;
+        for (int c = 0; c < s.length(); c++) {
+            String[] g = FONT.get(s.charAt(c));
+            w += ((g == null ? 3 : g[0].length()) + 1) * DOT;
+        }
+        return s.isEmpty() ? 0 : w - DOT;
     }
 
     private static void word(int[] px, int x, int y, String s, int rgb) {
+        int cx = x;
         for (int c = 0; c < s.length(); c++) {
-            String glyph = FONT.get(s.charAt(c));
-            if (glyph == null) continue;
-            for (int i = 0; i < 15; i++) {
-                if (glyph.charAt(i) != '1') continue;
-                int gx = x + c * 4 * DOT + (i % 3) * DOT;
-                int gy = y + (i / 3) * DOT;
-                for (int dx = 0; dx < DOT; dx++) for (int dy = 0; dy < DOT; dy++) put(px, gx + dx, gy + dy, rgb);
+            String[] g = FONT.get(s.charAt(c));
+            int width = g == null ? 3 : g[0].length();
+            if (g != null) {
+                for (int row = 0; row < g.length; row++) {
+                    for (int col = 0; col < width; col++) {
+                        if (g[row].charAt(col) != '1') continue;
+                        int gx = cx + col * DOT;
+                        int gy = y + row * DOT;
+                        for (int dx = 0; dx < DOT; dx++) for (int dy = 0; dy < DOT; dy++) put(px, gx + dx, gy + dy, rgb);
+                    }
+                }
             }
+            cx += (width + 1) * DOT;
         }
     }
 

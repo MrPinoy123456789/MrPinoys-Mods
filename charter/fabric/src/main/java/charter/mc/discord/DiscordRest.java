@@ -142,7 +142,11 @@ public final class DiscordRest {
     }
 
     /** A channel message call's answer: the HTTP status (0 when nothing arrived) and the message id on success. */
-    public record Posted(int status, String id) {
+    public record Posted(int status, String id, String detail) {
+        public Posted(int status, String id) {
+            this(status, id, "");
+        }
+
         public boolean ok() {
             return status / 100 == 2;
         }
@@ -158,14 +162,31 @@ public final class DiscordRest {
         return withBody("PATCH", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), message, reason, true);
     }
 
-    /** The server's scheduled events (Discord's Events tab), or null when they could not be read. */
-    public CompletableFuture<JsonElement> scheduledEvents(String guildId) {
-        return call("GET", "/guilds/" + guildId.strip() + "/scheduled-events", null, true);
+    /** A read that logs nothing: the status (0 when nothing arrived), the body when it read, and why it failed. */
+    public record Read(int status, JsonElement body, String detail) {
+        public boolean ok() {
+            return status / 100 == 2 && body != null;
+        }
+    }
+
+    /** The server's scheduled events (Discord's Events tab). Logs nothing; the caller says it once. */
+    public CompletableFuture<Read> scheduledEvents(String guildId) {
+        return raw("GET", "/guilds/" + guildId.strip() + "/scheduled-events", true, false).thenApply(r -> {
+            if (r == null) return new Read(0, null, "no answer");
+            if (r.statusCode() / 100 != 2) return new Read(r.statusCode(), null, clip(r.body()));
+            try {
+                return new Read(r.statusCode(), JsonParser.parseString(r.body()), "");
+            } catch (RuntimeException e) {
+                return new Read(r.statusCode(), null, "unreadable answer");
+            }
+        });
     }
 
     /**
      * Posts a message with one file attached (the What's On card and its graph), or edits {@code messageId} when it is
      * set. The body's {@code attachments} names the file as id 0. A 404 on an edit means the message was deleted.
+     * Logs nothing: a refusal comes back with its status and Discord's words in {@code detail}, for the caller to say
+     * once.
      */
     public CompletableFuture<Posted> sendWithFile(String channelId, String messageId, JsonObject message, String fileName,
                                                   byte[] file, String reason) {
@@ -202,11 +223,7 @@ public final class DiscordRest {
                         .thenCompose(x -> multipart(method, path, body, fileName, file, reason, false));
             }
             if (status / 100 != 2) {
-                // A deleted card is expected (the caller posts a new one), so a 404 on an edit is not a warning.
-                if (!(status == 404 && method.equals("PATCH"))) {
-                    warn.accept("Discord " + method + " " + redact(path) + " answered " + status + ": " + clip(response.body()));
-                }
-                return CompletableFuture.completedFuture(new Posted(status, null));
+                return CompletableFuture.completedFuture(new Posted(status, null, clip(response.body())));
             }
             String id = null;
             try {
@@ -216,10 +233,7 @@ public final class DiscordRest {
                 // The id stays as the caller had it.
             }
             return CompletableFuture.completedFuture(new Posted(status, id));
-        }).exceptionally(e -> {
-            warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
-            return new Posted(0, null);
-        });
+        }).exceptionally(e -> new Posted(0, null, String.valueOf(e.getMessage())));
     }
 
     private CompletableFuture<Posted> withBody(String method, String path, JsonObject body, String reason, boolean mayRetry) {
@@ -260,6 +274,11 @@ public final class DiscordRest {
 
     /** A bodiless call that hands back the response as it is (after one wait on a 429), or null if it never arrived. */
     private CompletableFuture<HttpResponse<String>> raw(String method, String path, boolean mayRetry) {
+        return raw(method, path, mayRetry, true);
+    }
+
+    /** As above; {@code loud} false logs nothing when Discord cannot be reached. */
+    private CompletableFuture<HttpResponse<String>> raw(String method, String path, boolean mayRetry, boolean loud) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(API + path))
                 .timeout(Duration.ofSeconds(15))
                 .header("User-Agent", USER_AGENT)
@@ -271,11 +290,11 @@ public final class DiscordRest {
             if (response.statusCode() == 429 && mayRetry) {
                 long waitMillis = retryAfterMillis(response.body());
                 return CompletableFuture.supplyAsync(() -> null, CompletableFuture.delayedExecutor(waitMillis, TimeUnit.MILLISECONDS))
-                        .thenCompose(x -> raw(method, path, false));
+                        .thenCompose(x -> raw(method, path, false, loud));
             }
             return CompletableFuture.completedFuture(response);
         }).exceptionally(e -> {
-            warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
+            if (loud) warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
             return null;
         });
     }

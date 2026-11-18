@@ -257,6 +257,8 @@ public final class DiscordBridge {
         if (old.whatsOn != fresh.whatsOn) changed.add(line("whatsOn", old.whatsOn, fresh.whatsOn));
         if (!java.util.Objects.equals(old.whatsOnChannelId, fresh.whatsOnChannelId)) changed.add(line("whatsOnChannelId", old.whatsOnChannelId, fresh.whatsOnChannelId));
         if (!java.util.Objects.equals(old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId)) changed.add(line("whatsOnJoinChannelId", old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId));
+        if (old.whatsOn != fresh.whatsOn || !java.util.Objects.equals(old.whatsOnChannelId, fresh.whatsOnChannelId)
+                || !java.util.Objects.equals(old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId)) WhatsOn.retrySoon();
         old.whatsOn = fresh.whatsOn;
         old.whatsOnChannelId = fresh.whatsOnChannelId;
         old.whatsOnJoinChannelId = fresh.whatsOnJoinChannelId;

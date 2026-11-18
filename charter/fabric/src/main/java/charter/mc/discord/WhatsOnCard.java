@@ -87,7 +87,59 @@ final class WhatsOnCard {
         } catch (RuntimeException unreadable) {
             return new ArrayList<>();
         }
+        // Happy Hour stands out: first, the rest in the order they were bought.
+        out.sort(java.util.Comparator.comparing(r -> !r.key().equals("happy")));
         return out;
+    }
+
+    /**
+     * When Happy Hour next opens its window, from {@code rounds.json} {@code happyHour.fromHour} (UTC; Currency's
+     * default 18 when the file leaves it out), as epoch millis. Null when there is no rounds.json, it does not read, or
+     * Happy Hour is turned off there.
+     */
+    static Long happyHourOpens(String settingsJson, long nowMillis) {
+        if (settingsJson == null || settingsJson.isBlank()) return null;
+        int from = 18;
+        try {
+            JsonObject s = JsonParser.parseString(settingsJson).getAsJsonObject();
+            if (s.has("rounds")) for (JsonElement e : s.getAsJsonArray("rounds")) {
+                JsonObject o = e.getAsJsonObject();
+                if (o.has("key") && o.get("key").getAsString().equals("happy") && o.has("enabled") && !o.get("enabled").getAsBoolean()) return null;
+            }
+            if (s.has("happyHour") && s.getAsJsonObject("happyHour").has("fromHour")) {
+                from = Math.floorMod(s.getAsJsonObject("happyHour").get("fromHour").getAsInt(), 24);
+            }
+        } catch (RuntimeException unreadable) {
+            return null;
+        }
+        java.time.ZonedDateTime now = Instant.ofEpochMilli(nowMillis).atZone(java.time.ZoneOffset.UTC);
+        java.time.ZonedDateTime at = now.toLocalDate().atTime(from, 0).atZone(java.time.ZoneOffset.UTC);
+        if (!at.isAfter(now)) at = at.plusDays(1);
+        return at.toInstant().toEpochMilli();
+    }
+
+    // ---- Wild Dungeons' daily Hollow bonus ----
+
+    /**
+     * The Hollow line, from Wild Dungeons' {@code wilddungeons.json} ({@code wildHollowDailySovereigns} and
+     * {@code wildHollowDailyValor}, Wild's defaults 150 and 20 when a key is left out). Unreadable: the line without
+     * numbers. Both 0: no line, since there is no bonus.
+     */
+    static String hollowLine(String wildJson) {
+        int sov = 150;
+        int valor = 20;
+        if (wildJson == null || wildJson.isBlank()) return Text.get("discord.whatson.hollow_plain");
+        try {
+            JsonObject o = JsonParser.parseString(wildJson).getAsJsonObject();
+            if (o.has("wildHollowDailySovereigns")) sov = o.get("wildHollowDailySovereigns").getAsInt();
+            if (o.has("wildHollowDailyValor")) valor = o.get("wildHollowDailyValor").getAsInt();
+        } catch (RuntimeException unreadable) {
+            return Text.get("discord.whatson.hollow_plain");
+        }
+        if (sov > 0 && valor > 0) return Text.get("discord.whatson.hollow", "sovereigns", sov, "valor", valor);
+        if (sov > 0) return Text.get("discord.whatson.hollow_sovereigns", "sovereigns", sov);
+        if (valor > 0) return Text.get("discord.whatson.hollow_valor", "valor", valor);
+        return "";
     }
 
     /** "24 min" from a minute up, rounded up as Currency's boss bar does; "40 s" below. */
@@ -98,8 +150,14 @@ final class WhatsOnCard {
 
     // ---- Discord's scheduled events ----
 
-    /** The event to show: one under way first, else the soonest still to start. Null when there is none. */
-    static Event nextEvent(JsonElement events) {
+    /** A planned event this long past its start time, and still not started, is left out. */
+    static final long LATE_MILLIS = 30 * 60_000L;
+
+    /**
+     * The event to show: one under way first, else the soonest still to start. A planned event whose start passed more
+     * than {@link #LATE_MILLIS} ago (staff never started it) is left out. Null when there is none.
+     */
+    static Event nextEvent(JsonElement events, long nowMillis) {
         if (events == null || !events.isJsonArray()) return null;
         Event best = null;
         for (JsonElement e : events.getAsJsonArray()) {
@@ -108,6 +166,7 @@ final class WhatsOnCard {
                 int status = o.get("status").getAsInt();
                 if (status != 1 && status != 2) continue; // 1 scheduled, 2 active; 3 done, 4 cancelled
                 long start = Instant.parse(o.get("scheduled_start_time").getAsString()).toEpochMilli();
+                if (status == 1 && start < nowMillis - LATE_MILLIS) continue;
                 Event ev = new Event(o.get("id").getAsString(), o.get("name").getAsString(), start, status == 2);
                 if (best == null || (ev.live() && !best.live()) || (ev.live() == best.live() && ev.startMillis() < best.startMillis())) best = ev;
             } catch (RuntimeException skipped) {
@@ -119,30 +178,39 @@ final class WhatsOnCard {
 
     // ---- the message ----
 
-    /** The card's text, line by line. */
-    static String description(int online, List<Round> rounds, Event event, String guildId) {
+    /** What goes on the card: everything worked out off the server thread. */
+    record Facts(int online, List<Round> rounds, Long happyOpens, Event event, String hollow) {
+    }
+
+    /**
+     * The card's text, line by line: who is online, then the rounds running (Happy Hour first), or when Happy Hour next
+     * opens when none runs; then the next event, left out when there is none; then the Hollow line.
+     */
+    static String description(Facts f, String guildId) {
         List<String> lines = new ArrayList<>();
-        lines.add(Text.get(online == 1 ? "discord.whatson.online_one" : "discord.whatson.online", "count", online));
-        lines.add("");
-        if (rounds.isEmpty()) {
-            lines.add(Text.get("discord.whatson.no_round"));
-        } else {
-            for (Round r : rounds) {
+        lines.add(Text.get(f.online() == 1 ? "discord.whatson.online_one" : "discord.whatson.online", "count", f.online()));
+        if (!f.rounds().isEmpty()) {
+            for (Round r : f.rounds()) {
                 lines.add(Text.get(r.effect().isBlank() ? "discord.whatson.round_plain" : "discord.whatson.round",
                         "name", clean(r.name()), "effect", clean(r.effect()), "left", clock(r.secondsLeft())));
             }
+        } else if (f.happyOpens() != null) {
+            lines.add(Text.get("discord.whatson.happy_next", "time", "<t:" + f.happyOpens() / 1000 + ":t>"));
         }
-        if (event == null) {
-            lines.add(Text.get("discord.whatson.no_event"));
-        } else {
+        List<String> later = new ArrayList<>();
+        Event event = f.event();
+        if (event != null) {
             String name = clean(event.name());
             if (guildId != null && !guildId.isBlank()) name = "[" + name + "](https://discord.com/events/" + guildId.strip() + "/" + event.id() + ")";
             long t = event.startMillis() / 1000;
-            lines.add(event.live() ? Text.get("discord.whatson.event_now", "name", name)
+            later.add(event.live() ? Text.get("discord.whatson.event_now", "name", name)
                     : Text.get("discord.whatson.event_next", "name", name, "when", "<t:" + t + ":f>", "in", "<t:" + t + ":R>"));
         }
-        lines.add("");
-        lines.add(Text.get("discord.whatson.hollow"));
+        if (f.hollow() != null && !f.hollow().isBlank()) later.add(f.hollow());
+        if (!later.isEmpty()) {
+            lines.add("");
+            lines.addAll(later);
+        }
         return String.join("\n", lines);
     }
 
@@ -153,11 +221,11 @@ final class WhatsOnCard {
     }
 
     /** The whole message body, with the graph as its attachment. No mentions are parsed, so nothing pings. */
-    static JsonObject body(int online, List<Round> rounds, Event event, String guildId, String joinChannelId, long nowMillis) {
+    static JsonObject body(Facts facts, String guildId, String joinChannelId, long nowMillis) {
         JsonObject embed = new JsonObject();
         embed.addProperty("title", Text.get("discord.whatson.title"));
         embed.addProperty("color", COLOUR);
-        embed.addProperty("description", description(online, rounds, event, guildId));
+        embed.addProperty("description", description(facts, guildId));
         JsonObject image = new JsonObject();
         image.addProperty("url", "attachment://" + GRAPH_FILE);
         embed.add("image", image);
