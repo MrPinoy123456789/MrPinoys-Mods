@@ -188,6 +188,34 @@ public final class RunesteelGameTest {
         helper.succeed();
     }
 
+    /**
+     * What the client is really sent for a race look on a Runesteel helmet (owner, 2026-11-18: "it wears properly
+     * originally but then turns into the icon floating over my head"): the combined model and no worn asset, so it is drawn
+     * as the helmet with the look on it. The Runesteel helmet is a Polymer item, so Polymer used to swap the model back
+     * for the helmet's own icon. A plain Runesteel helmet is still sent with its icon and its worn look.
+     */
+    @GameTest(maxTicks = 20)
+    public void aLookOnARunesteelHelmetReachesTheClientAsTheCombinedModel(GameTestHelper helper) {
+        var p = player(helper, 1.5, 1.5, "race:azrak");
+        var helmet = new ItemStack(item("kingdoms:runesteel_helmet"));
+        var visual = foundry.mc.HeadVisual.combine(helmet, new ItemStack(item("kingdoms:dwarf_beard")));
+        helper.assertTrue(visual != null, "no combined copy for the beard on a Runesteel helmet");
+        java.util.function.Function<ItemStack, ItemStack> toClient = stack -> net.fabricmc.fabric.api.networking.v1.context.PacketContext
+                .supplyWithContext(p.connection, () -> eu.pb4.polymer.core.api.item.PolymerItemUtils.getPolymerItemStack(stack,
+                        net.fabricmc.fabric.api.networking.v1.context.PacketContext.get(), p.registryAccess()));
+        var sent = toClient.apply(visual);
+        helper.assertTrue(String.valueOf(sent.get(DataComponents.ITEM_MODEL)).equals("kingdoms:dwarf_beard_on_runesteel"),
+                "the client is sent the model " + sent.get(DataComponents.ITEM_MODEL) + ", not the beard on the helmet");
+        helper.assertFalse(sent.has(DataComponents.EQUIPPABLE), "the combined copy is still worn as armour on the client");
+        var plain = toClient.apply(helmet);
+        helper.assertTrue(String.valueOf(plain.get(DataComponents.ITEM_MODEL)).equals("kingdoms:runesteel_helmet"),
+                "a plain Runesteel helmet lost its own model: " + plain.get(DataComponents.ITEM_MODEL));
+        var eq = plain.get(DataComponents.EQUIPPABLE);
+        helper.assertTrue(eq != null && eq.assetId().map(k -> k.identifier().toString().equals("kingdoms:runesteel")).orElse(false),
+                "a plain Runesteel helmet is not worn as Runesteel on the client: " + eq);
+        helper.succeed();
+    }
+
     /** The Axe of Dwarven Lords' beard on a non Dwarf wearing a Runesteel helmet sits on the helmet. */
     @GameTest(maxTicks = 20)
     public void theLordsBeardSitsOnARunesteelHelmet(GameTestHelper helper) {

@@ -388,6 +388,12 @@ final class FoundryItem extends SimplePolymerItem {
 
     @Override
     public Identifier getPolymerItemModel(ItemStack stack, PacketContext context, HolderLookup.Provider lookup) {
+        // a served head copy (a race look on a Runesteel helmet, HeadVisual) keeps the combined model it was given; with
+        // the item's own model the client drew the helmet's icon floating over the head (owner, 2026-11-18)
+        if (HeadVisual.isMarked(stack)) {
+            Identifier own = stack.get(net.minecraft.core.component.DataComponents.ITEM_MODEL);
+            if (own != null) return own;
+        }
         return clientModel != null ? clientModel : super.getPolymerItemModel(stack, context, lookup);
     }
 }
