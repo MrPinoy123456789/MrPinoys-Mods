@@ -156,28 +156,37 @@ public final class StationGameTest {
     }
 
     /**
-     * The Order Board (2026-11-12) is Currency's Kingdom Orders block: Currency binds it by position and takes the click,
-     * so Foundry only places it and, when it goes, tells Currency to unbind it. An admin's board stands; anyone else's is
-     * refused, and only an admin breaks it.
+     * The Order Board (2026-11-12) is Currency's Kingdom Orders block. Since 2026-11-18 (owner, "A and B") anyone may try
+     * to place it and Currency's {@code orders board place x y z uuid} decides: a kingdom's Lord on their own kingdom's
+     * land (and admins). A refused board is taken back and the item stays; only an admin breaks one; when it goes,
+     * Currency is told to unbind it.
      */
     @GameTest
-    public void theOrderBoardStandsForAdminsOnly(GameTestHelper helper) {
-        var admin = admin(helper, "kingdoms:order_board", true);
+    public void aLordPlacesTheOrderBoardAndOthersAreRefused(GameTestHelper helper) {
+        var lord = admin(helper, "kingdoms:order_board", false);
         var rel = new BlockPos(5, 1, 7);
         var pos = helper.absolutePos(rel);
-        place(helper, admin, rel);
+        place(helper, lord, rel);
+        helper.assertTrue(StationStubs.CALLS.contains("currency orders board place " + pos.toShortString()),
+                "Currency was not asked: " + StationStubs.CALLS);
+        var admin = admin(helper, "kingdoms:order_board", true);
         var state = helper.getLevel().getBlockState(pos);
         helper.assertTrue(state.getBlock() instanceof FurnitureBlock
-                && BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("kingdoms:order_board"), "an admin's board stands");
+                && BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString().equals("kingdoms:order_board"), "a Lord's board stands");
         helper.assertTrue(net.minecraft.world.level.block.Block.isShapeFullBlock(state.getCollisionShape(helper.getLevel(), pos))
                 && helper.getLevel().getBlockState(pos.above()).isAir(), "a full block with air above it");
+        helper.assertTrue(state.getDestroyProgress(lord, helper.getLevel(), pos) == 0f, "a Lord cannot break it");
+        // someone Currency refuses (no Lord, or not their kingdom's land): the block is taken back, the item stays
         var player = admin(helper, "kingdoms:order_board", false);
-        helper.assertTrue(state.getDestroyProgress(player, helper.getLevel(), pos) == 0f, "a player cannot break it");
+        StationStubs.NOT_LORD.add(player.getUUID().toString());
         var other = new BlockPos(3, 1, 7);
         place(helper, player, other);
         helper.assertFalse(helper.getLevel().getBlockState(helper.absolutePos(other)).getBlock() instanceof FurnitureBlock,
-                "a player cannot place one");
-        helper.assertTrue(admin.gameMode.destroyBlock(pos), "an admin breaks it, though nothing was bound there (0)");
+                "a refused player's board stands");
+        helper.assertTrue(player.getMainHandItem().is(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:order_board"))),
+                "the refused player lost the item");
+        StationStubs.NOT_LORD.remove(player.getUUID().toString());
+        helper.assertTrue(admin.gameMode.destroyBlock(pos), "an admin breaks it");
         helper.assertTrue(StationStubs.CALLS.contains("currency orders board remove " + pos.toShortString()),
                 "Currency was told to unbind it: " + StationStubs.CALLS);
         helper.succeed();

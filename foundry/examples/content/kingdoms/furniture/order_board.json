@@ -7,8 +7,9 @@
   },
   "block_model": "kingdoms:block/order_board",
   "station": {
-    "on_place": "execute if block %x% %y% %z% kingdoms:order_board",
-    "on_break": "chartercurrency orders board remove %x% %y% %z%"
+    "on_place": "chartercurrency orders board place %x% %y% %z% %uuid%",
+    "on_break": "chartercurrency orders board remove %x% %y% %z%",
+    "place_permission": "*"
   },
   "scale": 1.0,
   "solid": true,

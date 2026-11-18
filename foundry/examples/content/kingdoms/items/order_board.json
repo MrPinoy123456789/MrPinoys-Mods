@@ -3,9 +3,9 @@
   "id": "kingdoms:order_board",
   "display_name": "Order Board",
   "lore": [
-    "Place it: a kingdom's Order Board.",
-    "Hand in goods for the week's orders.",
-    "Admins only."
+    "Your kingdom's Order Board.",
+    "The Lord places it on kingdom land.",
+    "Hand in goods for the week's orders."
   ],
   "base_item": "minecraft:paper",
   "model": "kingdoms:block/order_board",

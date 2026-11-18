@@ -28,6 +28,8 @@ import net.minecraft.network.chat.Component;
 public final class StationStubs implements ModInitializer {
     static final Set<BlockPos> LISTED = ConcurrentHashMap.newKeySet();
     static final List<String> CALLS = new CopyOnWriteArrayList<>();
+    /** Players (by UUID) the Order Board stub treats as no Lord of the land: Currency refuses them. */
+    static final Set<String> NOT_LORD = ConcurrentHashMap.newKeySet();
     /** Listed spots that are keep terminals: terminal kind answers 2 for them, 1 for another listed spot, 0 else. */
     static final Set<BlockPos> KEEP = ConcurrentHashMap.newKeySet();
 
@@ -57,8 +59,16 @@ public final class StationStubs implements ModInitializer {
             dispatcher.register(Commands.literal("chartercurrency")
                     .then(pair(Commands.literal("bank"), "currency bank", "add", "remove", true))
                     .then(pair(Commands.literal("mint"), "currency mint", "bind", "unbind", false)));
-            // the Order Board (Kingdom Orders): Currency binds it by kingdom itself; Foundry only unbinds it on break
+            // the Order Board (Kingdom Orders): placing asks Currency (a Lord on their own kingdom's land, owner 2026-11-18),
+            // which answers 0 for anyone else; breaking unbinds it
             dispatcher.register(Commands.literal("chartercurrency").then(Commands.literal("orders").then(Commands.literal("board")
+                    .then(Commands.literal("place").then(xyz(Commands.argument("player", StringArgumentType.word()).executes(ctx -> {
+                        if (NOT_LORD.contains(StringArgumentType.getString(ctx, "player"))) {
+                            CALLS.add("currency orders board refused " + StringArgumentType.getString(ctx, "player"));
+                            return 0;
+                        }
+                        return run(ctx, "currency orders board place", true);
+                    }))))
                     .then(Commands.literal("remove").then(xyzRun("currency orders board remove", false))))));
         });
     }
