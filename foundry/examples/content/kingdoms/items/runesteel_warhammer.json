@@ -10,6 +10,7 @@
   ],
   "base_item": "minecraft:netherite_sword",
   "texture": "kingdoms:item/runesteel_warhammer",
+  "held_model": "kingdoms:item/held/runesteel_warhammer",
   "stack_size": 1,
   "durability": 2500,
   "rarity": "rare",

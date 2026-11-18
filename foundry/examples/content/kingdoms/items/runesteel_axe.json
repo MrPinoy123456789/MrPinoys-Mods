@@ -9,6 +9,7 @@
   ],
   "base_item": "minecraft:netherite_axe",
   "texture": "kingdoms:item/runesteel_axe",
+  "held_model": "kingdoms:item/held/runesteel_axe",
   "stack_size": 1,
   "durability": 2500,
   "rarity": "rare",

@@ -11,6 +11,7 @@
   ],
   "base_item": "minecraft:netherite_sword",
   "texture": "kingdoms:item/rune_knuckles",
+  "held_model": "kingdoms:item/held/rune_knuckles",
   "stack_size": 1,
   "durability": 2500,
   "rarity": "rare",

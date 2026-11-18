@@ -742,6 +742,92 @@ def guardbreaker():
     return parts
 
 
+def runesteel_sword():
+    """The Runesteel Sword (2026-11-17): a copper pommel and guard with Runesteel ends, a leather grip, and a broad
+    Runesteel blade with bright edges and a gold rune line down the fuller."""
+    parts = [
+        box(6.9, 9.1, -4.0, -2.6, "copper_trim", 1.0),                                 # the pommel
+        box(7.3, 8.7, -2.6, 1.6, "lords_leather", 0.6),                                # the grip
+        box(5.0, 11.0, 1.6, 2.6, "copper_trim", 0.9),                                  # the guard
+        box(4.3, 5.0, 1.3, 2.9, "runesteel", 1.0), box(11.0, 11.7, 1.3, 2.9, "runesteel", 1.0),
+        box(6.6, 9.4, 2.6, 16.0, "runesteel", 0.32),                                   # the blade
+        box(6.2, 6.6, 2.6, 16.0, "runesteel_edge", 0.26), box(9.4, 9.8, 2.6, 16.0, "runesteel_edge", 0.26),
+        box(6.6, 9.4, 16.0, 17.4, "runesteel", 0.3),                                   # the taper
+        box(6.4, 6.8, 16.0, 17.2, "runesteel_edge", 0.24), box(9.2, 9.6, 16.0, 17.2, "runesteel_edge", 0.24),
+        box(7.0, 9.0, 17.4, 18.6, "runesteel_edge", 0.28),
+        box(7.5, 8.5, 18.6, 19.4, "runesteel_edge", 0.24),                             # the point
+        box(7.8, 8.2, 3.4, 14.6, "rune_gold", 0.34),                                   # the rune line
+        box(7.4, 8.6, 6.0, 6.4, "rune_gold", 0.34), box(7.4, 8.6, 10.6, 11.0, "rune_gold", 0.34),
+    ]
+    for y in (-1.8, -0.4, 1.0):                                                        # the grip wraps
+        parts.append(box(7.15, 8.85, y, y + 0.6, "lords_leather_dark", 0.68))
+    return parts
+
+
+def runesteel_axe():
+    """The Runesteel Axe (2026-11-17): a dark haft with a leather grip and copper bands, a Runesteel socket and a broad
+    bearded bit to -x with a bright edge, a gold rune line and copper inlay, and a short spike on the back."""
+    parts = [
+        box(7.3, 8.7, -3, 17.4, "haft_dark", 0.7),                                     # the haft
+        box(7.1, 8.9, -2.4, 2.4, "lords_leather", 0.85),                               # the grip
+        box(6.9, 9.1, -3.8, -2.4, "copper_trim", 1.0),                                 # the pommel
+        box(7.0, 9.0, 5.0, 5.8, "copper_trim", 0.85), box(7.0, 9.0, 8.6, 9.4, "copper_trim", 0.85),
+        box(6.6, 9.4, 11.8, 18.2, "runesteel", 1.05),                                  # the socket
+        box(6.9, 9.1, 18.2, 19.0, "copper_trim", 0.9),                                 # the cap
+        box(4.6, 6.6, 12.6, 17.4, "runesteel", 0.58),                                  # the bit, to -x
+        box(2.8, 4.6, 11.6, 18.4, "runesteel", 0.48),
+        box(1.6, 2.8, 10.8, 18.8, "runesteel", 0.4),
+        box(0.8, 1.6, 10.6, 19.0, "runesteel_edge", 0.36),                             # its edge
+        box(6.0, 6.4, 12.2, 17.8, "copper_trim", 0.62),                                # copper inlay by the socket
+        box(3.4, 3.8, 12.6, 17.4, "rune_gold", 0.5),                                   # the rune line
+        box(3.8, 4.6, 14.8, 15.2, "rune_gold", 0.5),
+        box(9.4, 10.6, 14.0, 16.0, "runesteel", 0.7),                                  # the back spike
+        box(10.6, 11.2, 14.4, 15.6, "runesteel_edge", 0.5),
+    ]
+    return parts
+
+
+def runesteel_warhammer():
+    """The Runesteel Warhammer (2026-11-17): a dark haft with a leather grip and a copper ferrule, and a squared
+    Runesteel head with bright striking faces, a copper band round its middle and a gold rune on each side."""
+    parts = [
+        box(7.25, 8.75, -3, 12.2, "haft_dark", 0.75),                                  # the haft
+        box(7.05, 8.95, -2.4, 2.6, "lords_leather", 0.9),                              # the grip
+        box(6.8, 9.2, -3.9, -2.4, "runesteel", 1.05),                                  # the pommel
+        box(6.8, 9.2, 11.2, 12.2, "copper_trim", 1.0),                                 # the ferrule
+        box(3.0, 13.0, 12.2, 18.6, "runesteel", 2.4),                                  # the head
+        box(2.4, 3.0, 12.6, 18.2, "runesteel_edge", 2.2), box(13.0, 13.6, 12.6, 18.2, "runesteel_edge", 2.2),  # faces
+        box(7.2, 8.8, 12.0, 18.8, "copper_trim", 2.55),                                # the copper band
+        box(3.4, 12.6, 18.6, 19.0, "runesteel_edge", 2.2),                             # the crown
+        # a rune on each side of the head, gold set into the steel
+        box(4.6, 5.0, 13.6, 17.2, "rune_gold", 2.45), box(4.0, 5.6, 15.2, 15.6, "rune_gold", 2.45),
+        box(11.0, 11.4, 13.6, 17.2, "rune_gold", 2.45), box(10.4, 12.0, 15.2, 15.6, "rune_gold", 2.45),
+    ]
+    for y in (-1.6, 0.0, 1.6):                                                         # the grip wraps
+        parts.append(box(6.9, 9.1, y, y + 0.6, "lords_leather_dark", 0.95))
+    return parts
+
+
+def rune_knuckles():
+    """The Rune Knuckles (2026-11-17): a knuckle duster, four Runesteel finger rings over a plate with gold rune studs,
+    a copper band, two struts and a leather wrapped palm bar. Small, held across the fist."""
+    parts = [
+        box(2.0, 14.0, 5.8, 7.4, "runesteel", 1.0),                                    # the knuckle plate
+        box(2.0, 14.0, 5.2, 5.8, "copper_trim", 1.05),                                 # the copper band
+        box(3.0, 3.8, 3.0, 5.2, "runesteel", 0.7), box(12.2, 13.0, 3.0, 5.2, "runesteel", 0.7),  # the struts
+        box(3.4, 12.6, 2.0, 3.2, "lords_leather", 0.9),                                # the palm bar
+        box(5.0, 5.6, 2.0, 3.2, "lords_leather_dark", 0.95), box(10.4, 11.0, 2.0, 3.2, "lords_leather_dark", 0.95),
+    ]
+    for k in range(4):                                                                 # the four finger rings
+        x0 = 2.0 + 3.0 * k
+        x1 = x0 + 3.0
+        parts += [box(x0, x1, 9.6, 10.4, "runesteel_edge", 0.7),
+                  box(x0, x0 + 0.7, 7.4, 10.4, "runesteel", 0.7),
+                  box(x1 - 0.7, x1, 7.4, 10.4, "runesteel", 0.7),
+                  box(x0 + 1.1, x1 - 1.1, 6.2, 7.0, "rune_gold", 1.15)]                 # a rune stud
+    return parts
+
+
 def axe_of_dwarven_lords():
     """The Axe of Dwarven Lords (2026-11-17): a wide double bit axe. Runesteel heads flaring to bright edges, gold inlaid
     by the socket and a gold rune line down each bit, a long haft wrapped in leather, a gold collar, cap and pommel."""
@@ -1249,14 +1335,15 @@ def crown_mace_icon():
     return Image.open(os.path.join(HERE, "art", "crown_mace_icon_16.png")).convert("RGBA")
 
 
-def lords_axe_icon():
-    """The Axe of Dwarven Lords' Bedrock icon: its own 16 by 16 inventory icon (tools/gen_runesteel.py)."""
-    return Image.open(os.path.join(HERE, "..", "examples", "assets", "kingdoms", "textures", "item",
-                                   "axe_of_dwarven_lords.png")).convert("RGBA")
+def own_icon(name):
+    """A Runesteel item's Bedrock icon: its own 16 by 16 inventory icon (tools/gen_runesteel.py)."""
+    return lambda: Image.open(os.path.join(HERE, "..", "examples", "assets", "kingdoms", "textures", "item",
+                                           name + ".png")).convert("RGBA")
 
 
+RUNESTEEL_HELD = ["runesteel_sword", "runesteel_axe", "runesteel_warhammer", "rune_knuckles", "axe_of_dwarven_lords"]
 HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon, "war_drum": war_drum_icon,
-                    "axe_of_dwarven_lords": lords_axe_icon}
+                    **{n: own_icon(n) for n in RUNESTEEL_HELD}}
 # Items that share another's look, so their Bedrock icon is a copy of it: the retired Crown Mace is the same trophy.
 SAME_ICON = {"crown_mace_retired": "crown_mace"}
 
@@ -1296,6 +1383,10 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "gutting_knife": lambda: model("gutting_knife", gutting_knife()),
            "guardbreaker": lambda: model("guardbreaker", guardbreaker()),
            "axe_of_dwarven_lords": lambda: model("axe_of_dwarven_lords", axe_of_dwarven_lords()),
+           "runesteel_sword": lambda: model("runesteel_sword", runesteel_sword()),
+           "runesteel_axe": lambda: model("runesteel_axe", runesteel_axe()),
+           "runesteel_warhammer": lambda: model("runesteel_warhammer", runesteel_warhammer(), "minecraft:item/handheld_mace"),
+           "rune_knuckles": lambda: model("rune_knuckles", rune_knuckles(), "minecraft:item/handheld", 0),
            "brace_pike": lambda: model("brace_pike", brace_pike(), "minecraft:item/spear_in_hand", 45),
            "climbing_hook": lambda: model("climbing_hook", climbing_hook(), "minecraft:item/handheld_rod"),
            # the station blocks: drawn whole in the block and as a block in the inventory and the hand; the Bounty Board
