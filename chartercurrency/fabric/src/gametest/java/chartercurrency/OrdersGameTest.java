@@ -66,6 +66,39 @@ public final class OrdersGameTest {
         }
     }
 
+    /** As {@link Land}, with a Lord. */
+    private record LordLand(String kingdom, String name, Set<UUID> members, UUID lord) implements KingdomSource {
+        @Override
+        public Optional<String> kingdomOf(UUID player) {
+            return members.contains(player) ? Optional.of(kingdom) : Optional.empty();
+        }
+
+        @Override
+        public Optional<UUID> lordOf(String kingdomId) {
+            return kingdom.equals(kingdomId) ? Optional.of(lord) : Optional.empty();
+        }
+
+        @Override
+        public String displayName(String kingdomId) {
+            return kingdom.equals(kingdomId) ? name : kingdomId;
+        }
+
+        @Override
+        public Collection<String> kingdomIds() {
+            return List.of(kingdom);
+        }
+
+        @Override
+        public boolean knowsLand() {
+            return true;
+        }
+
+        @Override
+        public Optional<String> landOwner(String dimension, int chunkX, int chunkZ) {
+            return Optional.of(kingdom);
+        }
+    }
+
     /** Two kingdoms; each player is in one of them or in none. */
     private record Two(Map<UUID, String> members, Map<String, String> names) implements KingdomSource {
         @Override
@@ -206,15 +239,16 @@ public final class OrdersGameTest {
                             && Orders.turnInDone(b.orders.get(1), bob.getUUID().toString()),
                     "Sneaking with an empty hand did not hand in the whole board");
 
-            // A board a player places on their kingdom's land is remembered as that kingdom's.
+            // Bob is no Lord: refused, and the board is not remembered. Amy, the Lord, on her own land: kept.
             helper.getLevel().setBlockAndUpdate(placed, Blocks.LODESTONE.defaultBlockState());
-            int ran = console(helper, "chartercurrency orders board place " + placed.getX() + " " + placed.getY() + " "
-                    + placed.getZ() + " " + amy.getUUID());
-            helper.assertTrue(ran == 1 && s.orders.boards.remembered(helper.getLevel(), placed)
-                            && kingdom.equals(s.orders.boards.kingdom(helper.getLevel(), placed)),
-                    "A placed board was not remembered for the placer's kingdom: ran " + ran + ", remembered "
-                            + s.orders.boards.remembered(helper.getLevel(), placed) + ", kingdom "
-                            + s.orders.boards.kingdom(helper.getLevel(), placed) + ", name " + amy.getName().getString());
+            String xyz = placed.getX() + " " + placed.getY() + " " + placed.getZ();
+            helper.assertTrue(console(helper, "chartercurrency orders board place " + xyz + " " + bob.getUUID()) == 0
+                    && !s.orders.boards.remembered(helper.getLevel(), placed), "A member who is no Lord set a board");
+            s.kingdoms.use(new LordLand(kingdom, "Easy Hold", Set.of(amy.getUUID(), bob.getUUID()), amy.getUUID()),
+                    "gametest");
+            int ran = console(helper, "chartercurrency orders board place " + xyz + " " + amy.getUUID());
+            helper.assertTrue(ran == 1 && kingdom.equals(s.orders.boards.kingdom(helper.getLevel(), placed)),
+                    "The Lord's board on her land was not remembered for her kingdom: ran " + ran);
         } finally {
             bob.setShiftKeyDown(false);
             s.orders.boards.remove(OrderBoards.key(helper.getLevel(), at));

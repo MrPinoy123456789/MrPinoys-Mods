@@ -1,6 +1,7 @@
 package chartercurrency;
 
 import chartercurrency.core.KingdomNames;
+import chartercurrency.core.KingdomSource;
 import chartercurrency.core.Orders;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -130,42 +131,78 @@ final class OrdersCommands {
         return 1;
     }
 
+    static final String PLACE_REFUSED = "Only a kingdom's Lord can set this up, on their own kingdom's land.";
+
     /**
-     * A board a player placed: remembered at once, with their kingdom when it stands on that kingdom's land. Always 1
-     * while a block stands, so the placing never fails on it.
+     * Foundry's on_place for an Order Board (owner, 2026-11-18). A Lord on their own kingdom's land keeps it and it
+     * is remembered as that kingdom's board; an operator keeps it anywhere (remembered for the land's kingdom, if
+     * any). Anyone else gets 0, so Foundry takes the block back and they keep the item. Every board still serves
+     * the clicker's own kingdom.
      */
     private int boardPlace(CommandContext<CommandSourceStack> ctx) {
         ServerLevel level = ctx.getSource().getLevel();
         BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
-        String name = StringArgumentType.getString(ctx, "player");
+        String who = StringArgumentType.getString(ctx, "player");
         if (level.getBlockState(pos).isAir()) {
             ctx.getSource().sendFailure(Messages.bad("Nothing stands at " + xyz(pos) + "."));
             return 0;
         }
         String block = MintSites.blockId(level.getBlockState(pos));
-        ServerPlayer player = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+        ServerPlayer player = null;
+        try {
+            Player byId = level.getPlayerByUUID(UUID.fromString(who));
+            if (byId instanceof ServerPlayer sp) player = sp;
+        } catch (IllegalArgumentException notUuid) {
+            player = ctx.getSource().getServer().getPlayerList().getPlayerByName(who);
+        }
         if (player == null) {
-            // A UUID works too (tests; mock players share one name and stand only in their level).
-            try {
-                Player byId = level.getPlayerByUUID(UUID.fromString(name));
-                if (byId instanceof ServerPlayer sp) player = sp;
-            } catch (IllegalArgumentException notUuid) {
-                // A name nobody online has: the board still serves every kingdom.
+            ctx.getSource().sendFailure(Messages.bad("No placer " + who + " online, board refused."));
+            return 0;
+        }
+        boolean op = TreasuryCommands.isOp(player.createCommandSourceStack());
+        String kingdom = null;
+        String landOf = null;
+        boolean lord = false;
+        try {
+            KingdomSource src = s.kingdoms.source();
+            kingdom = src.kingdomOf(player.getUUID()).orElse(null);
+            String k = kingdom;
+            lord = k != null && src.lordsOf(k).contains(player.getUUID());
+            if (src.knowsLand()) {
+                landOf = src.landOwner(level.dimension().identifier().toString(), pos.getX() >> 4, pos.getZ() >> 4)
+                        .orElse(null);
+            }
+        } catch (RuntimeException e) {
+            if (!op) {
+                player.sendSystemMessage(Messages.bad("The kingdom records cannot be reached right now."));
+                return 0;
             }
         }
-        String kingdom = player == null ? null : s.orders.ownLand(player, level, pos);
-        s.orders.boards.add(level, pos, kingdom, block);
-        String where = kingdom == null ? "no kingdom's land" : kingdom;
+        String forKingdom;
+        if (op) {
+            forKingdom = landOf;
+        } else if (lord && kingdom != null && kingdom.equalsIgnoreCase(landOf)) {
+            forKingdom = kingdom;
+        } else {
+            player.sendSystemMessage(Messages.bad(PLACE_REFUSED));
+            return 0;
+        }
+        s.orders.boards.add(level, pos, forKingdom, block);
+        String name = forKingdom;
         try {
-            if (kingdom != null) where = KingdomNames.name(s.kingdoms.source(), kingdom);
+            if (forKingdom != null) name = KingdomNames.name(s.kingdoms.source(), forKingdom);
         } catch (RuntimeException ignored) {
             // The org id says it well enough.
         }
-        String said = where;
-        ctx.getSource().sendSuccess(() -> Messages.good("Order Board at " + xyz(pos) + " placed by " + name
-                + " (" + said + ")."), false);
-        s.log.admin(name + " placed an Order Board at " + OrderBoards.key(level, pos)
-                + (kingdom == null ? "" : " for " + kingdom));
+        String said = name;
+        String placer = player.getName().getString();
+        player.sendSystemMessage(Messages.good(said == null
+                ? "Order Board set. It serves every kingdom."
+                : "Order Board set for " + said + ". Right-click it with goods."));
+        ctx.getSource().sendSuccess(() -> Messages.good("Order Board at " + xyz(pos) + " placed by "
+                + placer + (said == null ? " (no kingdom's land)" : " for " + said) + "."), false);
+        s.log.admin(player.getName().getString() + (op ? " (op)" : "") + " placed an Order Board at "
+                + OrderBoards.key(level, pos) + (forKingdom == null ? "" : " for " + forKingdom));
         return 1;
     }
 
