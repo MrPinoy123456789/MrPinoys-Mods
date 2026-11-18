@@ -35,6 +35,10 @@
     {
       "type": "minecraft:single",
       "resource": "minecraft:entity/equipment/humanoid/copper"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/runesteel"
     }
   ]
 }

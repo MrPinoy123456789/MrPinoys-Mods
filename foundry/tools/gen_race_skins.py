@@ -145,7 +145,7 @@ def build_look(look, name, lore, rules, suffix):
     recolour(Image.open(os.path.join(ICON_TEX, look + ".png")), rules).save(os.path.join(ICON_TEX, skin + ".png"))
     variants = ["", "_left", "_right"] + [f"_on_{m}" for m in ("leather", "chainmail", "iron", "gold", "diamond",
                                                                 "netherite", "turtle_scute", "copper",
-                                                                "safety_goggles")]
+                                                                "safety_goggles", "runesteel")]
     for v in variants:
         if os.path.isfile(os.path.join(MODELS, look + v + ".json")):
             copy_json(os.path.join(MODELS, look + v + ".json"), os.path.join(MODELS, skin + v + ".json"), look, skin)

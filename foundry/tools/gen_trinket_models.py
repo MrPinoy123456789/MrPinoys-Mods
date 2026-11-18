@@ -1371,7 +1371,11 @@ def mirror_front_to_back(el):
 # models: the vanilla helmet shell, textured from the vanilla armour texture, with the antlers on top. One model per
 # helmet material. The vanilla armour textures are added to the items atlas by assets/minecraft/atlases/items.json
 # (Polymer merges atlas files), so nothing of Mojang's is copied into the pack.
-HELMET_MATERIALS = ["leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle_scute", "copper", "safety_goggles"]
+HELMET_MATERIALS = ["leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle_scute", "copper", "safety_goggles",
+                    "runesteel"]
+# Foundry's own armour sets (gear with an equipment asset, kingdoms:<name>): the shell is drawn from our own worn texture.
+# A new set needs only its name here and in HeadVisual.OWN_MATERIALS (owner, 2026-11-18: "add Runesteel helmet looks").
+OWN_MATERIALS = {"runesteel"}
 # Not a vanilla helmet: the Safety Goggles are a 3D head item, so a look on them is the look plus the goggles' own
 # elements (their texture as #1), with nothing lifted or moved out (they hug the head). Filled in by main().
 GOGGLES = {"elements": None}
@@ -1380,6 +1384,8 @@ GOGGLES = {"elements": None}
 def shell_texture(mat):
     if mat == "safety_goggles":
         return "kingdoms:item/worn/safety_goggles"
+    if mat in OWN_MATERIALS:
+        return f"kingdoms:entity/equipment/humanoid/{mat}"
     return f"minecraft:entity/equipment/humanoid/{mat}"
 HELMETS = os.path.join(ASSETS, "items")
 ATLAS = os.path.join(HERE, "..", "examples", "assets", "minecraft", "atlases", "items.json")

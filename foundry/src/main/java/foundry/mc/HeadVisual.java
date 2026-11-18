@@ -17,7 +17,7 @@ import net.minecraft.world.item.equipment.Equippable;
  * trinket itself is served. With a vanilla helmet on, a copy of that helmet is served with its equipment asset removed
  * and its item model set to "the trinket on that helmet" (for example {@code kingdoms:antler_circlet_on_iron}, made by
  * tools/gen_trinket_models.py from the vanilla helmet texture), so the helmet still shows, dye and enchantment glint
- * included, with the trinket on it. Armour trims do not show on the combined model. A head item that is not a vanilla
+ * included, with the trinket on it. Foundry's own sets (Runesteel) work the same way, listed in {@link #OWN_MATERIALS}. Armour trims do not show on the combined model. A head item that is not a vanilla
  * helmet (a pumpkin, a skull, a modded hat), or a material with no combined model, gives null and the trinket falls back
  * to a display.
  *
@@ -28,6 +28,12 @@ public final class HeadVisual {
     public static final String MARK = "foundry_worn_visual";
     static final Set<String> MATERIALS = Set.of("leather", "chainmail", "iron", "gold", "diamond", "netherite",
             "turtle_scute", "copper");
+    /**
+     * Foundry's own armour sets, by equipment asset ({@code kingdoms:runesteel}, owner 2026-11-18: "add Runesteel helmet
+     * looks"). A look on such a helmet is "{@code <look>_on_<path>}", drawn by tools/gen_trinket_models.py from our worn
+     * texture; a new set needs only its asset here and its name in that generator's OWN_MATERIALS.
+     */
+    static final Set<String> OWN_MATERIALS = Set.of("kingdoms:runesteel");
 
     private HeadVisual() {}
 
@@ -42,7 +48,8 @@ public final class HeadVisual {
             Equippable eq = realHead.get(DataComponents.EQUIPPABLE);
             if (eq == null || eq.slot() != EquipmentSlot.HEAD || eq.assetId().isEmpty()) return null;
             Identifier asset = eq.assetId().get().identifier();
-            if (!"minecraft".equals(asset.getNamespace()) || !MATERIALS.contains(asset.getPath())) return null;
+            boolean vanilla = "minecraft".equals(asset.getNamespace()) && MATERIALS.contains(asset.getPath());
+            if (!vanilla && !OWN_MATERIALS.contains(asset.toString())) return null;
             shell = asset.getPath();
         }
         if (!(trinket.getItem() instanceof FoundryItem item) || item.def() == null) return null;

@@ -163,6 +163,45 @@ public final class RunesteelGameTest {
         helper.succeed();
     }
 
+    /**
+     * Race looks on a Runesteel helmet (owner, 2026-11-18: "add Runesteel helmet looks"): each of the eleven looks sits on
+     * the helmet as "<look>_on_runesteel", the helmet keeps its enchantment glint, and a head item that is not a helmet
+     * still gives nothing to combine.
+     */
+    @GameTest(maxTicks = 20)
+    public void raceLooksSitOnARunesteelHelmet(GameTestHelper helper) {
+        var helmet = new ItemStack(item("kingdoms:runesteel_helmet"));
+        var protection = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION);
+        helmet.enchant(protection, 2);
+        for (String look : List.of("antler_circlet", "antler_circlet_autumn", "bombadil_cap", "dwarf_beard", "dwarf_beard_frost",
+                "goblin_ears", "goblin_ears_redcap", "merfolk_fins", "merfolk_fins_dusk", "sheldorian_hat", "sheldorian_hat_harvest")) {
+            var shown = foundry.mc.HeadVisual.combine(helmet, new ItemStack(item("kingdoms:" + look)));
+            helper.assertTrue(shown != null && String.valueOf(shown.get(DataComponents.ITEM_MODEL)).equals("kingdoms:" + look + "_on_runesteel"),
+                    look + " does not sit on the Runesteel helmet: " + (shown == null ? null : shown.get(DataComponents.ITEM_MODEL)));
+            helper.assertTrue(shown.hasFoil() && foundry.mc.HeadVisual.isMarked(shown) && !shown.has(DataComponents.EQUIPPABLE),
+                    look + " on the helmet lost its glint, its mark, or kept the worn asset");
+        }
+        helper.assertTrue(foundry.mc.HeadVisual.combine(new ItemStack(Items.CARVED_PUMPKIN), new ItemStack(item("kingdoms:dwarf_beard"))) == null,
+                "a pumpkin combined with a look");
+        helper.assertTrue(foundry.mc.HeadVisual.combine(new ItemStack(item("kingdoms:runesteel_chestplate")), new ItemStack(item("kingdoms:dwarf_beard"))) == null,
+                "a chestplate combined with a head look");
+        helper.succeed();
+    }
+
+    /** The Axe of Dwarven Lords' beard on a non Dwarf wearing a Runesteel helmet sits on the helmet. */
+    @GameTest(maxTicks = 20)
+    public void theLordsBeardSitsOnARunesteelHelmet(GameTestHelper helper) {
+        var human = player(helper, 1.5, 1.5, "race:aurelia");
+        human.setItemSlot(EquipmentSlot.HEAD, new ItemStack(item("kingdoms:runesteel_helmet")));
+        human.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item("kingdoms:axe_of_dwarven_lords")));
+        foundry.mc.WornDisplays.refresh(human);
+        helper.assertTrue(foundry.mc.WornDisplays.itemsShownFor(human.getUUID()).contains("kingdoms:dwarf_beard"), "no beard");
+        var head = foundry.mc.WornDisplays.headItemFor(human.getUUID());
+        helper.assertTrue(head != null && String.valueOf(head.get(DataComponents.ITEM_MODEL)).equals("kingdoms:dwarf_beard_on_runesteel"),
+                "the beard is not drawn on the Runesteel helmet: " + (head == null ? null : head.get(DataComponents.ITEM_MODEL)));
+        helper.succeed();
+    }
+
     /** A Dwarf's recipe book gets every Runesteel recipe; anyone else's gets none. */
     @GameTest(maxTicks = 20)
     public void theRecipeBookIsForDwarves(GameTestHelper helper) {
