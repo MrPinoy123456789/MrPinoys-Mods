@@ -120,6 +120,11 @@ public final class WingFlight {
         return Act.NONE;
     }
 
+    /** True while the jump key was held at the last tick (a press is a jump held now that was not then). */
+    public boolean jumpHeld() {
+        return held;
+    }
+
     /** Disarms the wings (in water: that is a landing too). */
     public void disarm() {
         armed = false;

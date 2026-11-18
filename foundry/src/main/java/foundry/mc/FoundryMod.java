@@ -206,6 +206,7 @@ public final class FoundryMod implements ModInitializer {
         Pve.register();
         Crack.register();
         StoneAlly.register();
+        GliderView.register();
         HurtClock.register();
         Tidewater.register();
         ArmsRuntime.register();
@@ -252,6 +253,7 @@ public final class FoundryMod implements ModInitializer {
             RecipeUnlocks.tick(server);
             RaceTraitsRuntime.tick(server);
             FairyFlight.tick(server);
+            GliderView.tick(server);
             ElytraSmash.tick(server);
             ElytraRaces.tick(server);
             Tidewater.tick(server);
@@ -316,7 +318,7 @@ public final class FoundryMod implements ModInitializer {
                 { Charging.forget(handler.getPlayer().getUUID()); UseGuard.forget(handler.getPlayer().getUUID()); Parry.forget(handler.getPlayer().getUUID()); HurtClock.forget(handler.getPlayer().getUUID()); Quickdraw.forget(handler.getPlayer().getUUID()); AbilityBar.forget(handler.getPlayer().getUUID()); Wings.forget(handler.getPlayer().getUUID());
                   DoubleJump.forget(handler.getPlayer().getUUID()); SwimDash.forget(handler.getPlayer().getUUID()); HumanSlide.forget(handler.getPlayer().getUUID()); WallScrabble.forget(handler.getPlayer().getUUID());
                   BedrockLooks.forget(handler.getPlayer().getUUID());
-                  RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); Pve.forget(handler.getPlayer().getUUID()); StoneAlly.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID());
+                  RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); Pve.forget(handler.getPlayer().getUUID()); StoneAlly.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID()); GliderView.forget(handler.getPlayer().getUUID());
                   Tidewater.forget(handler.getPlayer().getUUID()); ArmsRuntime.forget(handler.getPlayer().getUUID());
                   Combo.forget(handler.getPlayer().getUUID()); TidePull.forget(handler.getPlayer().getUUID());
                   Hints.forget(handler.getPlayer().getUUID()); });

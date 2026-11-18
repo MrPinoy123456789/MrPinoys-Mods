@@ -69,8 +69,13 @@ public final class FairyFlight {
             boolean onGround = player.onGround() && !player.isInWater();
             if (onGround || player.isInWater()) landed(player);
             if (player.isInWater()) state.disarm();
+            boolean pressed = input.jump() && !state.jumpHeld();
             if (state.tick(input.jump(), input.shift(), onGround, player.isFallFlying(), now, f) == WingFlight.Act.BEAT) {
                 beat(player, f, state.charges());
+            } else if (pressed && !onGround) {
+                // an armed jump in the air the client could not turn into a glide (its wings were shown no glider a
+                // moment ago): the server opens them itself (GliderView)
+                GliderView.openIfBeaten(player, now);
             }
         }
     }
