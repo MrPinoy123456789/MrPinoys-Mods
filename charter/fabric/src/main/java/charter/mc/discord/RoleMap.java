@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  *   executed                                    standing out an execution wait
  * </pre>
  *
- * Names match without regard to case. A missing file is written with the Kingdoms Of Fantasy roles as of
+ * Names match without regard to case. A missing file is written with the The Lost Realm roles as of
  * 2026-11-11.
  */
 public final class RoleMap {
@@ -119,7 +119,7 @@ public final class RoleMap {
 
     // ---- the file ----
 
-    /** The Kingdoms Of Fantasy roles as they stood on 2026-11-11. */
+    /** The The Lost Realm roles as they stood on 2026-11-11. */
     public static RoleMap kingdomsOfFantasy() {
         RoleMap m = new RoleMap();
         for (String k : new String[] {"Aurelia", "Azrak", "Azurius", "Everdelle", "Faeloria"}) m.kingdoms.put(k, k);
@@ -163,7 +163,7 @@ public final class RoleMap {
             try {
                 Files.createDirectories(dir);
                 Files.writeString(file, GSON.toJson(defaults) + "\n", StandardCharsets.UTF_8);
-                info.accept("Wrote " + file + " with the Kingdoms Of Fantasy roles. Check it before turning roleSync on.");
+                info.accept("Wrote " + file + " with the The Lost Realm roles. Check it before turning roleSync on.");
             } catch (IOException e) {
                 warn.accept("Could not write " + file + " (" + e.getMessage() + ").");
             }

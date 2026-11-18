@@ -20,7 +20,7 @@ public final class NewcomerFirstMinutesGameTest {
             NewcomerPages.forgetTitle(drifter.getUUID());
             helper.assertTrue(NewcomerPages.welcomeTitle(drifter), "The join title did not return after a new login");
             NewcomerPages.forgetTitle(drifter.getUUID());
-            helper.assertTrue(Text.get("join.title").equals("Kingdoms of Fantasy"), "Title text: " + Text.get("join.title"));
+            helper.assertTrue(Text.get("join.title").equals("The Lost Realm"), "Title text: " + Text.get("join.title"));
             helper.assertTrue(Text.get("join.subtitle").equals("Pick your kingdom at the sparkling lectern"),
                     "Subtitle text: " + Text.get("join.subtitle"));
             helper.succeed();
