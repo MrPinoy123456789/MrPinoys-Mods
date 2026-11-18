@@ -71,7 +71,17 @@ public final class RecipeUnlocks {
     }
 
     /**
-     * What a crafting grid may show this player: nothing when the recipe it matches asks a node they do not hold. The
+     * The race a Foundry recipe is kept for at the crafting table and the crafter: its unlock_permission when that is a
+     * race node ({@code race:azrak} for Runesteel and the race weapons' starters), else null. Another node (the War
+     * Drum's kingdoms:war_drum, owner 2026-11-18) only puts the recipe in a holder's book; anyone may still craft it.
+     */
+    public static String lockFor(Identifier recipe) {
+        String node = nodeFor(recipe);
+        return node != null && node.startsWith("race:") ? node : null;
+    }
+
+    /**
+     * What a crafting grid may show this player: nothing when the recipe it matches is kept for a race they are not of. The
      * recipe book already hides such a recipe; this stops one laid out by hand. Called by the CraftingGridMadeBy mixin.
      */
     public static net.minecraft.world.item.ItemStack allowed(net.minecraft.world.item.ItemStack result,
@@ -89,7 +99,7 @@ public final class RecipeUnlocks {
         var holder = level.recipeAccess().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,
                 input, level).orElse(null);
         if (holder == null) return result;
-        String node = nodeFor(holder.id().identifier());
+        String node = lockFor(holder.id().identifier());
         return node == null || Gate.hasNode(sp, node) ? result : net.minecraft.world.item.ItemStack.EMPTY;
     }
 

@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The crafter block has no player to ask, so a Foundry recipe kept for one race (its unlock_permission: Runesteel is for
- * Dwarves, owner 2026-11-17) never crafts in it.
+ * The crafter block has no player to ask, so a Foundry recipe kept for one race (a race:* unlock_permission: Runesteel is
+ * for Dwarves, owner 2026-11-17) never crafts in it. Recipes with another node (the War Drum) craft as before.
  */
 @Mixin(CrafterBlock.class)
 abstract class CrafterLock {
@@ -21,7 +21,7 @@ abstract class CrafterLock {
     private static void foundry$raceRecipes(ServerLevel level, CraftingInput input,
                                             CallbackInfoReturnable<Optional<RecipeHolder<CraftingRecipe>>> cir) {
         var found = cir.getReturnValue();
-        if (found.isPresent() && foundry.mc.RecipeUnlocks.nodeFor(found.get().id().identifier()) != null) {
+        if (found.isPresent() && foundry.mc.RecipeUnlocks.lockFor(found.get().id().identifier()) != null) {
             cir.setReturnValue(Optional.empty());
         }
     }

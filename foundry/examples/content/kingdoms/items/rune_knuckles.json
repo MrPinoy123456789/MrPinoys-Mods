@@ -32,7 +32,8 @@
   "handheld": true,
   "gear": {
     "repair": "kingdoms:runesteel_ingot",
-    "fireproof": false
+    "fireproof": false,
+    "main_hand_only": true
   },
   "mechanics": [
     {

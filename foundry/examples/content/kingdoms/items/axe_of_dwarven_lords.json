@@ -36,7 +36,8 @@
   },
   "handheld": true,
   "gear": {
-    "health": 2
+    "health": 2,
+    "main_hand_only": true
   },
   "mechanics": [
     {

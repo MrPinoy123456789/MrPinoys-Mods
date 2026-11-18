@@ -534,7 +534,7 @@
         "bedrock_options": {
           "icon": "kingdoms:axe_of_dwarven_lords",
           "display_handheld": true,
-          "allow_offhand": true,
+          "allow_offhand": false,
           "creative_category": "equipment"
         },
         "components": {
@@ -1232,7 +1232,7 @@
         "bedrock_options": {
           "icon": "kingdoms:rune_knuckles",
           "display_handheld": true,
-          "allow_offhand": true,
+          "allow_offhand": false,
           "creative_category": "equipment"
         },
         "components": {

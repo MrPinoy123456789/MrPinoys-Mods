@@ -190,11 +190,12 @@ public final class ItemParser {
                 double speed = decimalField(g, "speed", 0, -0.5, 0.5, source, problems);
                 boolean fireproof = !g.has("fireproof") || g.get("fireproof").getAsBoolean();
                 double health = decimalField(g, "health", 0, 0, 20, source, problems);
+                boolean mainHandOnly = g.has("main_hand_only") && g.get("main_hand_only").getAsBoolean();
                 if (ItemDef.armorPiece(base) != null && asset == null) {
                     problems.add(Problem.error(source, "gear", "Armour gear needs an asset, the worn look.",
                             "Add \"asset\": \"kingdoms:runesteel\" (assets/kingdoms/equipment/runesteel.json)."));
                 }
-                gear = new ItemDef.Gear(asset, armourPoints, toughness, knockback, speed, repair, fireproof, health);
+                gear = new ItemDef.Gear(asset, armourPoints, toughness, knockback, speed, repair, fireproof, health, mainHandOnly);
             }
         }
         if (wornSlots.isEmpty() && ItemDef.armorPiece(base) == null

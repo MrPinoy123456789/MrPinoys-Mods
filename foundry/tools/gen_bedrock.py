@@ -229,7 +229,9 @@ def main():
             "bedrock_options": {
                 "icon": ident,
                 "display_handheld": bool(item.get("handheld")),
-                "allow_offhand": True,
+                # Geyser lets a Bedrock player put the item in the off hand slot only when this is true; an item whose
+                # powers are main hand only (gear main_hand_only: the Rune Knuckles, the Axe of Dwarven Lords) stays out
+                "allow_offhand": not item.get("gear", {}).get("main_hand_only", False),
                 # Bedrock lists a recipe in its recipe book only when the result has a creative category (Geyser's
                 # custom item docs); without one the item is left out of the creative inventory and the book.
                 "creative_category": creative_category(item),

@@ -151,6 +151,66 @@ public final class LordsAxeGameTest {
         });
     }
 
+    /**
+     * Main hand only (owner, 2026-11-18): from the off hand the Knuckles' Guard, Hurl and Call the Stone do nothing, and
+     * the right click passes, so the other hand's use still works. From the main hand they work.
+     */
+    @GameTest(maxTicks = 20)
+    public void thePowersFireFromTheMainHandOnly(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var p = player(helper, 1.5, 1.5, "race:aurelia");
+        var knuckles = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:rune_knuckles")));
+        p.setItemInHand(InteractionHand.OFF_HAND, knuckles);
+        var r = knuckles.getItem().use(level, p, InteractionHand.OFF_HAND);
+        helper.assertFalse(r.consumesAction() || p.isUsingItem(), "the off hand Knuckles took the use: " + r);
+        p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        p.setItemInHand(InteractionHand.MAIN_HAND, knuckles);
+        helper.assertTrue(MechanicHost.fireNamed("Guard", p), "the off hand right click spent the Guard's recharge");
+
+        var q = player(helper, 3.5, 1.5, "race:aurelia");
+        var lords = axe();
+        q.setItemInHand(InteractionHand.OFF_HAND, lords);
+        for (int i = 0; i < 2; i++) {
+            var used = lords.getItem().use(level, q, InteractionHand.OFF_HAND);
+            helper.assertFalse(used.consumesAction(), "the off hand axe took the use: " + used);
+        }
+        helper.assertValueEqual(foundry.mc.Bolts.liveFor(q.getUUID()), 0, "the off hand axe was hurled");
+        helper.assertTrue(StoneAlly.of(q.getUUID()) == null, "the off hand axe called the stone");
+        q.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        q.setItemInHand(InteractionHand.MAIN_HAND, lords);
+        helper.assertTrue(MechanicHost.fireNamed("Hurl", q), "Hurl from the main hand");
+        helper.assertTrue(MechanicHost.fireNamed("Call the Stone", q), "Call the Stone from the main hand");
+        StoneAlly.dismiss(q.getUUID());
+        helper.succeed();
+    }
+
+    /**
+     * Through a portal a mob is rebuilt as a new entity with the same uuid and tags (owner, 2026-11-18, review fix 2). The
+     * copy crumbles as it loads, the bearer has no ally, and the recharge still holds a new call back.
+     */
+    @GameTest(maxTicks = 20)
+    public void theAllyCrumblesWhenItChangesWorld(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = player(helper, 1.5, 1.5, "race:azrak");
+        owner.setItemInHand(InteractionHand.MAIN_HAND, axe());
+        helper.assertTrue(MechanicHost.fireNamed("Hurl", owner), "Hurl throws");
+        helper.assertTrue(MechanicHost.fireNamed("Call the Stone", owner), "the call answers");
+        var ally = StoneAlly.of(owner.getUUID());
+        helper.assertTrue(ally != null, "an ally stands up");
+        // what a portal does: a new golem from the old one's data, the old one removed, the new one added
+        var copy = net.minecraft.world.entity.EntityTypes.IRON_GOLEM.create(level, net.minecraft.world.entity.EntitySpawnReason.DIMENSION_TRAVEL);
+        copy.restoreFrom(ally);
+        copy.snapTo(ally.getX(), ally.getY(), ally.getZ(), 0f, 0f);
+        ally.remove(net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION);
+        level.addDuringTeleport(copy);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(copy.isRemoved(), "the copy through the portal still stands");
+            helper.assertTrue(StoneAlly.of(owner.getUUID()) == null, "the bearer still has an ally");
+            helper.assertFalse(MechanicHost.fireNamed("Call the Stone", owner), "a new ally was called before the recharge");
+            helper.succeed();
+        });
+    }
+
     /** While held: poison clears; night vision only below ground; a non Dwarf shows the beard, a Dwarf has their own. */
     @GameTest(maxTicks = 40)
     public void theBlessingsAndTheBeard(GameTestHelper helper) {

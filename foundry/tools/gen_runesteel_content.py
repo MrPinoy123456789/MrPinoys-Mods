@@ -143,7 +143,7 @@ def items():
         "held_model": "kingdoms:item/held/rune_knuckles", "stack_size": 1,
         "durability": 2500, "rarity": "rare", "attack_damage": 4, "attack_speed": 2.0,
         "enchantable": {"value": 15, "as": HAMMER_TAGS}, "handheld": True,
-        "gear": {"repair": INGOT, "fireproof": False},
+        "gear": {"repair": INGOT, "fireproof": False, "main_hand_only": True},
         "mechanics": build + [
             {"name": "Guard", "trigger": "on_use", "cooldown_ticks": 160, "actions": [
                 {"type": "parry", "window": 10, "refund": 0.5},
@@ -165,7 +165,7 @@ def items():
         "held_model": "kingdoms:item/held/axe_of_dwarven_lords", "stack_size": 1,
         "glint": True, "rarity": "epic", "attack_damage": 11, "attack_speed": 1.0, "keep_on_death": True,
         "enchantable": {"value": 15, "as": AXE_TAGS}, "handheld": True,
-        "gear": {"health": 2},
+        "gear": {"health": 2, "main_hand_only": True},
         "mechanics": [
             # first, so a press while Hurl recharges calls; on a press with Hurl ready, Hurl alone runs
             {"name": "Call the Stone", "trigger": "on_use", "cooldown_ticks": 24000,

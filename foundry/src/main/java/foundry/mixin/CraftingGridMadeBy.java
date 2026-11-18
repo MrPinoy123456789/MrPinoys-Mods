@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Signs crafted gear "Made by" as the crafting table or the 2 by 2 grid shows its result (MadeBy), so a shift click
- * signs every one it makes. It also empties the result of a recipe kept for one race (its unlock_permission) for anyone
- * without that race. The crafter block does not come through here; CrafterLock keeps such recipes out of it.
+ * signs every one it makes. It also empties the result of a recipe kept for one race (a race:* unlock_permission) for
+ * anyone without that race. The crafter block does not come through here; CrafterLock keeps such recipes out of it.
  */
 @Mixin(CraftingMenu.class)
 abstract class CraftingGridMadeBy {

@@ -272,8 +272,11 @@ are in `foundry/docs/2026-11-17-dwarf-alloy-plan.md`; the items and recipes come
   - Every Runesteel recipe has `unlock_permission: race:azrak`. It is in a Dwarf's recipe book and the Forge, and in
     nobody else's.
   - Laid out by hand on a crafting table, it gives nothing to anyone without the race (`RecipeUnlocks.allowed`, through
-    the CraftingGridMadeBy mixin). That guard covers every race recipe, the weapon starters too.
+    the CraftingGridMadeBy mixin). That guard covers every recipe whose unlock_permission is a `race:` node, so the race
+    weapon starters too.
   - A crafter never makes any race recipe (the CrafterLock mixin).
+  - Other nodes are not locked (owner, 2026-11-18: "war drum open to craft"). The War Drum's `kingdoms:war_drum` only
+    puts the recipe in a holder's book; anyone may craft a drum by hand or in a crafter, as before.
   - A Dwarf crafting for someone else is intended: the gear checks no race.
 - **Anyone wears and wields it.** No `require_permission`.
 - **Ingot:** `kingdoms:runesteel_ingot` from 4 netherite scrap, 2 gold ingots, 2 iron ingots and a copper block.
@@ -304,6 +307,9 @@ are in `foundry/docs/2026-11-17-dwarf-alloy-plan.md`; the items and recipes come
     - Guard (right click): a 0.5s guard that stops the next melee blow. 8s recharge, half back when it stops one.
     - Craft: a Runesteel Ingot, 2 iron ingots and a leather.
   - **Engine:** the `crack_armour` action (Crack), and `hold` on the combo action.
+  - **Main hand only** (owner, 2026-11-18): the Knuckles' Guard fires only from the main hand (`gear.main_hand_only`).
+    In the off hand a right click passes to the other hand, and Bedrock keeps the item out of the off hand slot
+    (`allow_offhand` false in the Geyser mapping).
 - **Wear:** every Runesteel weapon wears a point a blow, as a vanilla sword does (the vanilla `weapon` component). Other
   Foundry melee items with a durability (Gravewarden, Rimeedge) still do not wear from hits. That is older behaviour,
   left alone.
@@ -321,12 +327,21 @@ are in `foundry/docs/2026-11-17-dwarf-alloy-plan.md`; the items and recipes come
     - a killing blow crumbles it, with no drops;
     - there is one at a time;
     - it goes at 60s, past 32 blocks, in another world, or when its bearer logs off;
-    - one left by a restart crumbles as it loads.
+    - only the golem the call made counts: a copy rebuilt by a portal, or reloaded from a chunk or a restart,
+      crumbles as it loads (owner, 2026-11-18);
+    - it drops any lead and gets out of a boat or a minecart at once.
   - **While held:** poison clears (once a second), Night Vision 4 blocks or more below the surface, and 1 more heart.
     A non Dwarf holding it grows the Dwarf beard (WornDisplays), a look only.
+  - **Main hand only** (owner, 2026-11-18): Hurl and Call the Stone fire only from the main hand; in the off hand a
+    right click passes, and Bedrock keeps it out of the off hand slot.
   - **Left out:** the source's teleport. A teleport home would let a holder escape any fight or war.
   - **Engine:** the `summon_ally` action; the `recharging` (lowercase mechanic name) and `underground` conditions;
-    `remove_effect` with target `self` under any trigger; and `gear.health`, a main hand max health bonus.
+    `remove_effect` with target `self` under any trigger; `gear.health`, a main hand max health bonus; and
+    `gear.main_hand_only`.
+  - **Other weapons from the off hand:** every other Foundry item's right click power still fires from the off hand when
+    the main hand's own use passes (an empty hand, or a sword or tool that has no use). That includes the race weapons'
+    right click powers: Ground Slam, Quickdraw, the trident's throw and pull, Healing Light, Glamour, the Arquebus load.
+    Left click and on hit powers are main hand only. Closing it for all of them is an open owner decision.
 
 ## Elytras fly for the Fairies only (2026-11-09)
 

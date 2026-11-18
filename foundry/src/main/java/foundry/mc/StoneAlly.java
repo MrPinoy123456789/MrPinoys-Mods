@@ -58,8 +58,20 @@ public final class StoneAlly {
             crumble(entity);
             return false;
         });
+        // A mob that crosses a portal is rebuilt as a new entity with the same uuid and tags; one that loads from a saved
+        // chunk is a new object too. Only the very golem this call made counts: any other copy crumbles as it loads,
+        // and so does one that loads in another world from its bearer.
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity.entityTags().contains(TAG) && !OWNER_OF.containsKey(entity.getUUID())) entity.discard();
+            if (!entity.entityTags().contains(TAG)) return;
+            UUID owner = OWNER_OF.get(entity.getUUID());
+            Ally a = owner == null ? null : BY_OWNER.get(owner);
+            ServerPlayer bearer = owner == null ? null : level.getServer().getPlayerList().getPlayer(owner);
+            if (a == null || a.golem() != entity || bearer == null || bearer.level() != level) {
+                if (a != null) BY_OWNER.remove(owner, a);
+                OWNER_OF.remove(entity.getUUID());
+                if (entity instanceof LivingEntity living) crumble(living);
+                else entity.discard();
+            }
         });
     }
 
@@ -126,8 +138,11 @@ public final class StoneAlly {
             if (gone) {
                 BY_OWNER.remove(a.owner(), a);
                 crumble(g);
-            } else if (g.getTarget() instanceof Player) {
-                g.setTarget(null);
+            } else {
+                if (g.getTarget() instanceof Player) g.setTarget(null);
+                // never led away on a lead, never carried off in a boat or a minecart
+                if (g.isLeashed()) g.dropLeash();
+                if (g.isPassenger()) g.stopRiding();
             }
         }
     }

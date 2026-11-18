@@ -140,6 +140,29 @@ public final class RunesteelGameTest {
         helper.succeed();
     }
 
+    /**
+     * The War Drum stays open to craft (owner, 2026-11-18): its unlock_permission (kingdoms:war_drum) only fills a
+     * holder's book, so a player without it crafts a drum by hand and a crafter makes one. Race recipes stay locked.
+     */
+    @GameTest(maxTicks = 20)
+    public void theWarDrumStaysOpenToCraft(GameTestHelper helper) {
+        var human = player(helper, 1.5, 1.5, "race:aurelia");
+        var level = helper.getLevel();
+        var input = grid(new ItemStack(item("minecraft:goat_horn")), new ItemStack(item("minecraft:white_banner")), new ItemStack(Items.LEATHER));
+        var holder = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level).orElse(null);
+        helper.assertTrue(holder != null && holder.id().identifier().toString().equals("kingdoms:war_drum"), "the drum recipe matches: " + holder);
+        var drum = holder.value().assemble(input);
+        helper.assertTrue(RecipeUnlocks.allowed(drum, human, input).is(item("kingdoms:war_drum")), "a player without the node got no drum");
+        helper.assertTrue(CrafterBlock.getPotentialResults(level, input).isPresent(), "a crafter no longer makes a drum");
+        helper.assertTrue(RecipeUnlocks.lockFor(Identifier.parse("kingdoms:war_drum")) == null, "the drum is locked");
+        helper.assertValueEqual(RecipeUnlocks.lockFor(Identifier.parse("kingdoms:runesteel_ingot")), "race:azrak", "the ingot lock");
+        helper.assertValueEqual(RecipeUnlocks.lockFor(Identifier.parse("kingdoms:azrak_pick_1")), "race:azrak", "the war pick starter lock");
+        var ingot = ingotGrid();
+        var made = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, ingot, level).orElseThrow().value().assemble(ingot);
+        helper.assertTrue(RecipeUnlocks.allowed(made, human, ingot).isEmpty(), "a Human crafted Runesteel by hand");
+        helper.succeed();
+    }
+
     /** A Dwarf's recipe book gets every Runesteel recipe; anyone else's gets none. */
     @GameTest(maxTicks = 20)
     public void theRecipeBookIsForDwarves(GameTestHelper helper) {

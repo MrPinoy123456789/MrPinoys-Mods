@@ -158,6 +158,12 @@ final class FoundryItem extends SimplePolymerItem {
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        // Powers kept to the main hand (the Rune Knuckles' Guard, the Axe of Dwarven Lords; owner, 2026-11-18): in the off
+        // hand a right click does nothing and passes, so the use is left to the other hand (food, a shield, a block).
+        var own = def();
+        if (hand == InteractionHand.OFF_HAND && own != null && own.gear() != null && own.gear().mainHandOnly()) {
+            return InteractionResult.PASS;
+        }
         if (player instanceof ServerPlayer sp) {
             // Right click makes the server swing the arm; that swing is not a left click.
             Swings.suppress(sp);
