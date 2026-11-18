@@ -1,12 +1,10 @@
 package foundry.mc;
 
-import eu.pb4.polymer.core.api.item.PolymerItemUtils;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.MinecraftServer;
@@ -27,38 +25,35 @@ import net.minecraft.world.item.ItemStack;
  * no fall distance, and Player.canCriticalAttack needs {@code fallDistance > 0}: no crit.
  *
  * <p>The fix. While unarmed, the player's own Java client gets the wing elytra without the glider component, so it never
- * tries. Everything else on the stack (armour, enchantments, wear, trim, name, look) is the same; only what the client
- * is told changes, so the server's item is untouched, nobody else sees a change, and no equip sound plays (the client
- * plays none for a slot update; the server's slot does not change). Polymer keeps the real stack for a creative client.
+ * tries. The copy is the real stack with the glider component taken off and {@link HeadVisual#MARK} added, nothing else
+ * (armour, enchantments, wear, trim, name, look all as they are). Only the player's own inventory packets carry it (the
+ * OwnChestView mixin on their container synchronizer), so the server's item is untouched, nobody else sees a change, and
+ * no equip sound plays (the client plays none for a slot update; the server's slot does not change). A creative client
+ * that sends the marked copy back is refused (CreativeSlotGuard) and sent its real inventory again.
  *
  * <p>The glider comes back as soon as a crouch arms the wings, before the jump, so a 150 ms ping still has it in hand by
  * the second press. Should a jump in the air still beat the update, the server opens the wings itself
- * ({@link #openIfBeaten}). Bedrock players are left as they were: Geyser needs the glider to let them glide, and a
- * Bedrock client does not start a glide on its own.
+ * ({@link #openIfBeaten}). Bedrock players are left as they were: Geyser needs the glider to let them glide. A Bedrock
+ * client may start a glide on its own too, so a Bedrock crit hop may still lose its crit; that is not covered here.
  */
 public final class GliderView {
-    /** Players whose own client is shown their wings without the glider. */
-    private static final Set<UUID> STRIPPED = new HashSet<>();
+    /** Players whose own client is shown their wings without the glider (read on the network thread as packets encode). */
+    private static final Set<UUID> STRIPPED = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** The tick each player's client was last shown no glider. */
-    private static final Map<UUID, Long> STRIPPED_AT = new HashMap<>();
-    static final int CHEST_SLOT = InventoryMenu.ARMOR_SLOT_START + 1;
+    private static final Map<UUID, Long> STRIPPED_AT = new java.util.concurrent.ConcurrentHashMap<>();
+    public static final int CHEST_SLOT = InventoryMenu.ARMOR_SLOT_START + 1;
 
     private GliderView() {}
 
     static void register() {
-        PolymerItemUtils.CONTEXT_ITEM_CHECK.register((item, context) ->
-                item instanceof ItemStack stack && strips(viewer(context), stack));
-        PolymerItemUtils.ITEM_MODIFICATION_EVENT.register((original, client, context) -> {
-            if (strips(viewer(context), original)) client.remove(DataComponents.GLIDER);
-            return client;
-        });
     }
 
-    private static ServerPlayer viewer(PacketContext context) {
-        if (context == null) return null;
-        var profile = context.get(PacketContext.GAME_PROFILE);
-        var server = context.get(PacketContext.SERVER_INSTANCE);
-        return profile == null || server == null ? null : server.getPlayerList().getPlayer(profile.id());
+    /** What the player's own client is shown for this chest slot stack: a marked copy without the glider, or the stack. */
+    public static ItemStack view(ServerPlayer owner, ItemStack stack) {
+        if (!strips(owner, stack)) return stack;
+        ItemStack copy = stack.copy();
+        copy.remove(DataComponents.GLIDER);
+        return HeadVisual.marked(copy);
     }
 
     /** True when this stack, sent to this player, goes without its glider: their own wings, while unarmed. */
@@ -112,7 +107,7 @@ public final class GliderView {
     static void resend(ServerPlayer player) {
         if (player.connection == null) return;
         player.connection.send(new ClientboundContainerSetSlotPacket(player.inventoryMenu.containerId,
-                player.inventoryMenu.getStateId(), CHEST_SLOT, player.getItemBySlot(EquipmentSlot.CHEST).copy()));
+                player.inventoryMenu.getStateId(), CHEST_SLOT, view(player, player.getItemBySlot(EquipmentSlot.CHEST).copy())));
     }
 
     /**

@@ -88,6 +88,48 @@ public final class GliderViewGameTest {
     }
 
     /**
+     * What the stripped player's own client is sent for armoured wings made from an enchanted, trimmed, named, worn
+     * netherite chestplate: the same stack in every component but the glider and the served copy mark (custom data), and
+     * the mark makes CreativeSlotGuard refuse it if a creative client sends it back. The server's stack is untouched.
+     */
+    @GameTest(maxTicks = 20)
+    public void theServedWingsDifferOnlyInTheGlider(GameTestHelper helper) {
+        var p = fae(helper, 5.5);
+        var level = helper.getLevel();
+        var plate = new ItemStack(Items.NETHERITE_CHESTPLATE);
+        plate.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION), 4);
+        plate.set(DataComponents.TRIM, new net.minecraft.world.item.equipment.trim.ArmorTrim(
+                level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL)
+                        .getOrThrow(net.minecraft.world.item.equipment.trim.TrimMaterials.GOLD),
+                level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN)
+                        .getOrThrow(net.minecraft.world.item.equipment.trim.TrimPatterns.COAST)));
+        plate.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Wingplate"));
+        plate.setDamageValue(37);
+        p.setItemSlot(EquipmentSlot.CHEST, plate);
+        foundry.mc.WingArmour.dress(p);
+        GliderView.update(p, level.getServer().getTickCount());
+        var real = p.getItemBySlot(EquipmentSlot.CHEST);
+        helper.assertTrue(real.is(Items.ELYTRA) && real.has(DataComponents.GLIDER) && GliderView.stripped(p.getUUID()),
+                "the chestplate did not become stripped armoured wings: " + real);
+        var served = GliderView.view(p, real);
+        helper.assertTrue(served.is(Items.ELYTRA), "the client is sent another item: " + served);
+        helper.assertFalse(served.has(DataComponents.GLIDER), "the client is still sent the glider");
+        for (var type : real.getComponents().keySet()) {
+            if (type == DataComponents.GLIDER || type == DataComponents.CUSTOM_DATA) continue;
+            helper.assertTrue(java.util.Objects.equals(real.get(type), served.get(type)),
+                    "the served wings differ in " + type + ": " + real.get(type) + " against " + served.get(type));
+        }
+        for (var type : served.getComponents().keySet()) {
+            if (type == DataComponents.CUSTOM_DATA) continue;
+            helper.assertTrue(real.has(type), "the served wings gained " + type + ": " + served.get(type));
+        }
+        helper.assertTrue(foundry.mc.HeadVisual.isMarked(served), "the served copy is not marked, so a creative client could keep it");
+        helper.assertTrue(real.has(DataComponents.GLIDER) && !foundry.mc.HeadVisual.isMarked(real), "the server's own wings changed");
+        helper.succeed();
+    }
+
+    /**
      * Armed: a crouch gives the glider back at once (before the jump), and a jump in the air that the client could not
      * turn into a glide yet is opened by the server; landing takes the glider away again.
      */
