@@ -245,7 +245,7 @@ public final class RaceArmsGameTest {
 
     /**
      * The staff's root and poison are half again, and a rooted player cannot be rooted again for 5s after. Thorn Bolt and
-     * its poison were cut (owner, 2026-11-14); Bramble Burst is the left click, with a 0.6s recharge since 2026-11-18
+     * its poison were cut (owner, 2026-11-14); Bramble Burst is the left click, with a 0.9s recharge since 2026-11-18
      * (owner: "faeloria staff can spam the left click attack a bit too much").
      */
     @GameTest(maxTicks = 20)
@@ -257,7 +257,7 @@ public final class RaceArmsGameTest {
         helper.assertTrue(actions.stream().anyMatch(a -> a.type().equals("apply_effect") && a.param("effect", "").equals("minecraft:poison")
                 && a.param("duration", "").equals("150")), "the burst's poison is not 7.5s");
         helper.assertTrue(staff.mechanics().stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_SWING
-                && "Bramble Burst".equals(m.name()) && m.cooldownTicks() == 12), "Bramble Burst is not the left click with a 0.6s recharge");
+                && "Bramble Burst".equals(m.name()) && m.cooldownTicks() == 18), "Bramble Burst is not the left click with a 0.9s recharge");
         helper.assertFalse(staff.mechanics().stream().anyMatch(m -> "Thorn Bolt".equals(m.name())), "Thorn Bolt is still there");
         var victim = player(helper, 1.5, 2, 1.5, null);
         helper.assertTrue(foundry.mc.RootGuard.allow(victim, 60, 100), "the first root was refused");

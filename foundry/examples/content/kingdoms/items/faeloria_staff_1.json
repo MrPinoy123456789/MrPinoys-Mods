@@ -30,7 +30,7 @@
     {
       "name": "Bramble Burst",
       "trigger": "on_swing",
-      "cooldown_ticks": 12,
+      "cooldown_ticks": 18,
       "actions": [
         {
           "type": "play_sound",

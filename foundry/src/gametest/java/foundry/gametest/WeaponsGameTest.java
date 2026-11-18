@@ -520,8 +520,8 @@ public final class WeaponsGameTest {
     }
 
     /**
-     * Bramble Burst's 0.6s recharge (owner, 2026-11-18) holds for hits on a mob too, the quick path that only waits 2
-     * ticks: a hit 4 ticks after a cast casts nothing, one 13 ticks after casts again.
+     * Bramble Burst's 0.9s recharge (owner, 2026-11-18) holds for hits on a mob too, the quick path that only waits 2
+     * ticks: a hit 4 ticks after a cast casts nothing, one 19 ticks after casts again.
      */
     @GameTest(maxTicks = 40)
     public void theStaffRechargeHoldsForHitsOnAMob(GameTestHelper helper) {
@@ -537,7 +537,7 @@ public final class WeaponsGameTest {
             hit.run();
             helper.assertValueEqual(Bolts.liveFor(player.getUUID()), now, "a hit 4 ticks later cast through the recharge");
         });
-        helper.runAfterDelay(13, () -> {
+        helper.runAfterDelay(19, () -> {
             int now = Bolts.liveFor(player.getUUID());
             hit.run();
             helper.assertValueEqual(Bolts.liveFor(player.getUUID()), now + 1, "a hit after the recharge casts again");

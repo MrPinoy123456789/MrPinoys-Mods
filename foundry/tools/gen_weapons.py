@@ -277,7 +277,8 @@ def faeloria(t):
     # Bramble Burst on the left click (owner, 2026-11-14, ruled C); Thorn Bolt cut. A short recharge so it cannot be
     # spammed (owner, 2026-11-18: "faeloria staff can spam the left click attack a bit too much"), the same at every rank;
     # it holds for a click on a mob or a block too, as every cast goes through the recharge
-    burst_cd = 12
+    # a little longer than the wand's Sparkle Bolt (16 ticks; owner, 2026-11-18: "the staff should be slightly long")
+    burst_cd = 18
     burst = [6, 7, 8][t]
     reach = 3.0
     # was 40, 50, 60; a rooted player cannot be rooted again by a Fae root for 5s after (RootGuard)
