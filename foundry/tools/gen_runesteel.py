@@ -309,44 +309,81 @@ ARM = faces(40, 16, 4, 12, 4)
 LEG = faces(0, 16, 4, 12, 4)
 
 
+# ---- the worn armour, face by face, shaped like vanilla armour (owner, 2026-11-17: "it should be shaped like a variation
+# of vanilla armour"): an open faced helm with a nose guard and copper brow band, a chestplate with a neck opening, a
+# gold rune down the breast, a copper belt and side plates, shoulder pauldrons (not full sleeves), a belted waist with
+# knee guards, and short copper cuffed boots. "." is clear, so the body shows through as it does on vanilla armour.
+
+HELM = {
+    "top": ["llllllll", "lmmhhmmd", "lmmhhmmd", "lmmrrmmd", "lmmhhmmd", "lmmhhmmd", "lmmhhmmd", "dddddddd"],
+    "front": ["llllllll", "lmmmrmmd", "cCccccCc", "lm.mm.md", "lm.mm.md", "lm....md", "lm....md", "dd....dd"],
+    "right": ["llllllll", "lmmmmmmd", "cCccccCc", "lmmmmmmd", "lmmddmmd", "lmmddmmd", "lmmmmmmd", "dddddddd"],
+    "back": ["llllllll", "lmmmmmmd", "cCccccCc", "lmmlmmmd", "lmmlmmmd", "lmmlmmmd", "lmmlmmmd", "dddddddd"],
+    "bottom": ["........"] * 8,
+}
+CHEST = {
+    "top": ["llllllll", "lh....hd", "lh....hd", "dddddddd"],
+    "bottom": ["........"] * 4,
+    "front": ["lh....hd", "lmh..hmd", "lmmrmrmd", "lmmrrmmd", "lmmrmrmd", "lmmrrmmd", "lmmrmmmd", "dmmmmmmd",
+              "cCcrrcCc", "lmd..lmd", "lmd..lmd", "........"],
+    "back": ["llllllll", "lmmllmmd", "lmmllmmd", "lmmllmmd", "lmmllmmd", "lmmllmmd", "lmmllmmd", "dmmllmmd",
+             "cCccccCc", "lmmmmmmd", "dddddddd", "........"],
+    "right": ["llll", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "cCcc", "lmmd", "dddd", "...."],
+}
+PAULDRON = {
+    "top": ["llll", "lmmd", "lmmd", "dddd"],
+    "bottom": ["...."] * 4,
+    "front": ["hlll", "lmmd", "lmmd", "lmmd", "CccC", "lmmd", "dddd"] + ["...."] * 5,
+    "back": ["hlll", "lmmd", "lmmd", "lmmd", "CccC", "lmmd", "dddd"] + ["...."] * 5,
+    "right": ["hlll", "lmmd", "lmmd", "lmmd", "CccC", "lmmd", "dddd"] + ["...."] * 5,
+}
+BOOT = {
+    "top": ["...."] * 4,
+    "bottom": ["dddd", "dmmd", "dmmd", "dddd"],
+    "front": ["...."] * 8 + ["cCcc", "lmmd", "lhmd", "dddd"],
+    "back": ["...."] * 8 + ["cCcc", "lmmd", "lmmd", "dddd"],
+    "right": ["...."] * 8 + ["cCcc", "lmmd", "lmmd", "dddd"],
+}
+WAIST = {
+    "top": ["........"] * 4,
+    "bottom": ["........"] * 4,
+    "front": ["........"] * 8 + ["cCcrrcCc", "lmmmmmmd", "lmmmmmmd", "dd....dd"],
+    "back": ["........"] * 8 + ["cCccccCc", "lmmmmmmd", "lmmmmmmd", "dddddddd"],
+    "right": ["...."] * 8 + ["cCcc", "lmmd", "lmmd", "dddd"],
+}
+LEGS_MAP = {
+    "top": ["...."] * 4,
+    "bottom": ["...."] * 4,
+    "front": ["lmmd", "lmmd", "lmmd", "lmmd", "lhhd", "lrrd", "lmmd", "lmmd", "dddd", "....", "....", "...."],
+    "back": ["lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "dddd", "....", "....", "...."],
+    "right": ["lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "lmmd", "dddd", "....", "....", "...."],
+}
+
+
+def paint(img, box_faces, maps):
+    """Draws each face's pixel map into its place; the left face is the right one mirrored."""
+    for name, (x, y, w, h) in box_faces.items():
+        rows = maps.get(name) or [r[::-1] for r in maps["right"]]
+        assert len(rows) == h and all(len(r) == w for r in rows), (name, w, h)
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                if ch != ".":
+                    img.putpixel((x + i, y + j), PALETTE[ch] + (255,))
+
+
 def worn_main():
     img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-    # helmet: a full cap, the face open below the brow band
-    for name, (x, y, w, h) in HEAD.items():
-        plate(img, x, y, w, h, rune=(name == "front"), band=(h - 1 if name not in ("top", "bottom") else None))
-    fx, fy, fw, fh = HEAD["front"]
-    for i in range(1, fw - 1):
-        for j in range(3, fh):
-            img.putpixel((fx + i, fy + j), (0, 0, 0, 0))
-    plate(img, fx + 1, fy + 2, fw - 2, 1, band=0)
-    # chestplate: body and arms, a copper belt, a rune down the front
-    for name, (x, y, w, h) in BODY.items():
-        plate(img, x, y, w, h, rune=(name == "front"), band=(8 if name not in ("top", "bottom") else None))
-    for name, (x, y, w, h) in ARM.items():
-        plate(img, x, y, w, h, band=(4 if name not in ("top", "bottom") else None))
-    # boots: the lower five rows of the legs
-    for name, (x, y, w, h) in LEG.items():
-        if name in ("top",):
-            continue
-        if name == "bottom":
-            plate(img, x, y, w, h)
-        else:
-            plate(img, x, y, w, h, band=7, top=7)
+    paint(img, HEAD, HELM)
+    paint(img, BODY, CHEST)
+    paint(img, ARM, PAULDRON)
+    paint(img, LEG, BOOT)
     return img
 
 
 def worn_leggings():
     img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-    # the waist: the lower rows of the body, banded
-    for name, (x, y, w, h) in BODY.items():
-        if name in ("top", "bottom"):
-            continue
-        plate(img, x, y, w, h, band=8, top=8)
-    # the legs down to above the boots
-    for name, (x, y, w, h) in LEG.items():
-        if name in ("top", "bottom"):
-            continue
-        plate(img, x, y, w, h - 3, rune=(name == "front"), band=5)
+    paint(img, BODY, WAIST)
+    paint(img, LEG, LEGS_MAP)
     return img
 
 
