@@ -52,9 +52,10 @@ public record ItemDef(
      * movement speed (-0.02 is 2% slower); 0 for none. {@code health} is extra max health while held in the main hand
      * (2 is one heart; the Axe of Dwarven Lords). {@code mainHandOnly}: its right click powers fire only from the main
      * hand; in the off hand a right click does nothing and leaves the use to the other hand (owner, 2026-11-18).
+     * {@code pierceResistance}: the share of armour piercing this worn piece shrugs off (foundry.mc.PierceGuard).
      */
     public record Gear(Ident asset, double armour, double toughness, double knockbackResistance, double speed, Ident repair,
-                       boolean fireproof, double health, boolean mainHandOnly) {
+                       boolean fireproof, double health, boolean mainHandOnly, double pierceResistance) {
         /** The item tag the repair item sits in (an armour material names its repair item by tag). */
         public Ident repairTag() {
             return repair == null ? null : Ident.parse("foundry:repairs/" + repair.namespace() + "/" + repair.path());

@@ -39,7 +39,9 @@ public final class Crack {
         int stacks = old != null && old.target() == target ? Math.min(max, old.stacks() + 1) : 1;
         var armour = target.getAttribute(Attributes.ARMOR);
         if (armour != null) {
-            armour.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, -share * stacks, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            // Runesteel shrugs off a share of the crack (PierceGuard)
+            armour.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, -PierceGuard.cut(target, share * stacks),
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
         CRACKED.put(target.getUUID(), new Cracked(target, stacks, share, now + ticks));
         if (target.level() instanceof ServerLevel level) {

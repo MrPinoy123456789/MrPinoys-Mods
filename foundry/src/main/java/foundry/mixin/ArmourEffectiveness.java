@@ -17,6 +17,8 @@ public abstract class ArmourEffectiveness {
     private static void foundry$pierce(ServerLevel level, ItemStack weapon, Entity target, DamageSource source, float base,
             CallbackInfoReturnable<Float> cir) {
         float next = foundry.mc.ArmourPierce.adjust(level, weapon, cir.getReturnValueF());
+        // Runesteel gives back its share of what Breach or a weapon's piercing took (PierceGuard)
+        if (target instanceof net.minecraft.world.entity.LivingEntity living) next = foundry.mc.PierceGuard.effectiveness(living, base, next);
         if (next != cir.getReturnValueF()) cir.setReturnValue(next);
     }
 }

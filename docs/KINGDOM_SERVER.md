@@ -295,6 +295,16 @@ are in `foundry/docs/2026-11-17-dwarf-alloy-plan.md`; the items and recipes come
   chops, strips, disables shields), 2500 durability, not fireproof.
 - **Engine:** an item's `gear` object gives an armour piece its own material: armour, toughness, knockback resistance,
   speed share, the worn asset, the repair item (tag `foundry:repairs/<ns>/<item>`) and fireproof false.
+- **Shrugs off armour piercing** (owner, 2026-11-18: "Also make runesteel resistant against piercing/breaching/etc").
+  Each worn piece has `pierce_resistance` 0.1 (one value, `PIERCE` in gen_runesteel_content.py), so a full set is 0.4.
+  Only worn pieces count, never one in a hand (`foundry.mc.PierceGuard`). On the wearer:
+  - Foundry damage that ignores armour lands 40% less on a full set. That is the magic part of a blow or a bolt, and the
+    through part of a pierce: the Guardbreaker's 1.5, the wet Tide Trident, the Oathblade's third hit, the War Pick's
+    hit, the Arquebus's through half, and the wand and staff bolts.
+  - Breach, and a Foundry weapon's own piercing (the Quake Maul), take 40% less of the armour away.
+  - Crack and Fairy Fire take 40% less armour off: Crack's 15% becomes 9%, Fairy Fire's half becomes 30%.
+  - Untouched: potions, poison, wither, falls, fire, the Thornglaive's thorns, and any vanilla magic. Excellent Enchants
+    (1276effd) has no armour piercing enchantment.
 - **Two Dwarf weapon types** (stage 2, plan section 8, pair A). Both are Runesteel, crafted by Dwarves, wielded by
   anyone, 2500 durability, not fireproof:
   - **Runesteel Warhammer** (`kingdoms:runesteel_warhammer`): 11 a hit at 0.8 a second (8.8 a second).

@@ -39,7 +39,9 @@ public final class FairyFire {
         target.igniteForTicks(Math.max(target.getRemainingFireTicks(), ticks));
         var armour = target.getAttribute(Attributes.ARMOR);
         if (armour != null) {
-            armour.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, -armourCut, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            // Runesteel shrugs off a share of the cut (PierceGuard)
+            armour.addOrUpdateTransientModifier(new AttributeModifier(MODIFIER, -PierceGuard.cut(target, armourCut),
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
         BURNS.put(target.getUUID(), new Burn(target, now + ticks, colour));
     }

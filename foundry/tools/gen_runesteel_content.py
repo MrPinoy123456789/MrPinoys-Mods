@@ -36,6 +36,9 @@ ASSET = "kingdoms:runesteel"
 # Knockback resistance and speed a piece (plan option A). One line each to tune.
 KNOCKBACK = 0.15
 SPEED = -0.02
+# The share of armour piercing each piece shrugs off (owner, 2026-11-18: "Also make runesteel resistant against
+# piercing/breaching/etc"); a full set is four times this. One line to tune.
+PIERCE = 0.10
 
 ARMOUR_TAGS = {
     "helmet": ["minecraft:head_armor", "minecraft:enchantable/head_armor"],
@@ -84,13 +87,13 @@ def items():
             "schema_version": 1, "id": f"kingdoms:runesteel_{piece}", "display_name": f"Runesteel {piece.capitalize()}",
             "lore": ["Dwarf made. Holds its ground, slows your step.",
                      "As tough as netherite. Less knockback, 2% slower.",
-                     "Not fireproof.",
+                     "Shrugs off armour piercing. Not fireproof.",
                      craft_line(piece)],
             "base_item": f"minecraft:netherite_{piece}", "texture": f"kingdoms:item/runesteel_{piece}", "stack_size": 1,
             "durability": durability, "rarity": "rare",
             "enchantable": {"value": 15, "as": ARMOUR_TAGS[piece] + ARMOUR_COMMON},
             "gear": {"asset": ASSET, "armour": armour, "toughness": toughness, "knockback_resistance": KNOCKBACK,
-                     "speed": SPEED, "repair": INGOT, "fireproof": False},
+                     "speed": SPEED, "repair": INGOT, "fireproof": False, "pierce_resistance": PIERCE},
         }
     out["runesteel_sword"] = {
         "schema_version": 1, "id": "kingdoms:runesteel_sword", "display_name": "Runesteel Sword",

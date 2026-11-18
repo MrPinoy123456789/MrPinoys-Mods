@@ -519,13 +519,15 @@ public final class MechanicHost implements MechanicRunner.Host {
                 if (Boolean.parseBoolean(action.param("ignore_hit_delay", "false"))) target.damageCooldownTime = 0;
                 boolean physical = Boolean.parseBoolean(action.param("physical", "false"));
                 float through = physical ? (float) (amount * action.decimalParam("pierce", 0)) : 0f;
+                // magic ignores armour; Runesteel shrugs off a share of it (PierceGuard)
+                float landed = physical ? amount - through : PierceGuard.blunt(target, amount - through);
                 if (target.hurtServer(level, physical
-                        ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), amount - through)) {
+                        ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), landed)) {
                     hurt.add(target);
                     // armour piercing: the rest goes through armour, but only after the blow itself landed
                     if (through > 0 && target.isAlive()) {
                         target.damageCooldownTime = 0;
-                        target.hurtServer(level, level.damageSources().indirectMagic(player, player), through);
+                        target.hurtServer(level, level.damageSources().indirectMagic(player, player), PierceGuard.blunt(target, through));
                     }
                     // a gun's Flame sets what the shot hurt alight; entities only, never a block
                     if (gun(foundry.core.GunEnchants.FLAME) > 0 && target.isAlive()) {
@@ -749,7 +751,7 @@ public final class MechanicHost implements MechanicRunner.Host {
     }
 
     private void harm(ServerLevel level, LivingEntity e, float amount) {
-        if (e.hurtServer(level, level.damageSources().indirectMagic(player, player), amount)) hurt.add(e);
+        if (e.hurtServer(level, level.damageSources().indirectMagic(player, player), PierceGuard.blunt(e, amount))) hurt.add(e);
     }
 
     /**

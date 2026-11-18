@@ -5,7 +5,7 @@
   "lore": [
     "Dwarf made. Holds its ground, slows your step.",
     "As tough as netherite. Less knockback, 2% slower.",
-    "Not fireproof.",
+    "Shrugs off armour piercing. Not fireproof.",
     "Craft (Dwarves): a diamond leggings and a Runesteel Ingot."
   ],
   "base_item": "minecraft:netherite_leggings",
@@ -32,6 +32,7 @@
     "knockback_resistance": 0.15,
     "speed": -0.02,
     "repair": "kingdoms:runesteel_ingot",
-    "fireproof": false
+    "fireproof": false,
+    "pierce_resistance": 0.1
   }
 }
