@@ -112,13 +112,13 @@ public final class CombatLog {
         ServerTickEvents.START_SERVER_TICK.register(server -> tickStart = System.nanoTime());
         ServerTickEvents.END_SERVER_TICK.register(CombatLog::tick);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-            if (taken <= 0 || !(entity instanceof ServerPlayer victim)) return;
-            Player attacker = FriendlyFire.playerBehind(source.getEntity());
-            if (!(attacker instanceof ServerPlayer hitter) || hitter == victim) return;
-            // A duel is not combat: its hits tag nobody, so logging out of one never leaves a body (audit 2026-11-15, 4).
-            if (charter.mc.duel.Duels.duelPair(victim, source.getEntity())) return;
+            ServerPlayer hitter = taggingHitter(entity, source, base, taken, blocked);
+            if (hitter == null) return;
+            ServerPlayer victim = (ServerPlayer) entity;
             tag(victim);
             tag(hitter);
+            // Struck, even through a shield: neither finishes a teleport they were waiting on.
+            charter.mc.cmd.Teleports.combatHit(victim, hitter, taken > 0);
         });
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             // The body's armour is only for show: what it drops is the copy taken at logout.
@@ -178,6 +178,25 @@ public final class CombatLog {
     }
 
     // ---- the tag ----
+
+    /**
+     * The player whose hit on {@code entity} tags them both, or null. Owner, 2026-11-18: "can we make attacks that do no
+     * damage stop combat tp/logging?" So a hit tags when it got through the whole damage step: it took health, or a
+     * shield blocked it, or it had damage that armour, Resistance or absorption soaked. This event only fires for a hit
+     * nothing refused: spawn and build areas, claim protection, friendly fire, godmode, the PvE race rule, a parry, a
+     * dodge, a carried prisoner and creative or spectator all stop the hit before it, so none of them tags. A duel
+     * pair's hits tag nobody, and a combat log body is not a player.
+     */
+    public static ServerPlayer taggingHitter(net.minecraft.world.entity.LivingEntity entity, DamageSource source, float base,
+                                             float taken, boolean blocked) {
+        if (!(entity instanceof ServerPlayer victim)) return null;
+        if (taken <= 0 && !blocked && base <= 0) return null;
+        Player attacker = FriendlyFire.playerBehind(source.getEntity());
+        if (!(attacker instanceof ServerPlayer hitter) || hitter == victim) return null;
+        // A duel is not combat: its hits tag nobody, so logging out of one never leaves a body (audit 2026-11-15, 4).
+        if (charter.mc.duel.Duels.duelPair(victim, source.getEntity())) return null;
+        return hitter;
+    }
 
     public static void tag(ServerPlayer player) {
         int length = tagTicks();

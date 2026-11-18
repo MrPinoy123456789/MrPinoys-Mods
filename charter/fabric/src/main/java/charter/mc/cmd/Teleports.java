@@ -156,6 +156,15 @@ public final class Teleports {
         return lines;
     }
 
+    /**
+     * A hit that tagged both players (CombatLog): each one's waiting teleport ends, even when a shield or armour took
+     * the whole blow. A struck player who lost health gets the usual "you were hurt" line.
+     */
+    public static void combatHit(ServerPlayer victim, ServerPlayer hitter, boolean hurt) {
+        if (PENDING.containsKey(victim.getUUID())) cancel(victim, hurt ? "teleport.hurt" : "teleport.in_combat");
+        if (PENDING.containsKey(hitter.getUUID())) cancel(hitter, "teleport.in_combat");
+    }
+
     /** Whether this player is waiting on a teleport (for tests). */
     public static boolean waiting(ServerPlayer player) {
         return PENDING.containsKey(player.getUUID());

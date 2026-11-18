@@ -76,6 +76,118 @@ public final class CombatLogGameTest {
         }
     }
 
+    /** A survival player at a spot in the kit's arena, loaded so the game lets them be hurt. */
+    private static ServerPlayer standing(GameTestHelper helper, LandKit kit, net.minecraft.core.BlockPos pos) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.teleportTo(pos.getX() + 0.5, kit.y, pos.getZ() + 0.5);
+        player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        return player;
+    }
+
+    /**
+     * Owner, 2026-11-18: "can we make attacks that do no damage stop combat tp/logging?" A hit that got through but took
+     * no health (shield, absorption) tags both and ends a waiting teleport; a hit the rules refused (spawn, godmode), a
+     * hit with no damage, and a swing at nobody tag nobody.
+     */
+    @GameTest(maxTicks = 100)
+    public void aHitThatTakesNoHealthStillTagsButARefusedOneDoesNot(GameTestHelper helper) {
+        var knobs = CharterServer.runtime().knobs;
+        int tagWas = knobs.combatTagSeconds;
+        int warmupWas = knobs.teleportWarmupSeconds;
+        boolean spawnWas = knobs.spawnRulesEnabled;
+        boolean bypassWas = knobs.adminKingdomBypass;
+        LandKit kit = new LandKit(helper);
+        charter.org.Organization staff = null;
+        java.util.List<ServerPlayer> all = new java.util.ArrayList<>();
+        try {
+            knobs.combatTagSeconds = 15;
+            var after = net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.invoker();
+
+            // A shield took the whole blow: both tagged, no teleport.
+            ServerPlayer a = standing(helper, kit, kit.pos(-6, -6));
+            ServerPlayer b = standing(helper, kit, kit.pos(-8, -6));
+            all.add(a);
+            all.add(b);
+            after.afterDamage(b, kit.level.damageSources().playerAttack(a), 4.0F, 0.0F, true);
+            helper.assertTrue(CombatLog.tagged(a) && CombatLog.tagged(b), "A shield blocked blow did not tag both");
+            helper.assertTrue(Text.get("teleport.in_combat").equals(Teleports.start(b, Teleports.Kind.HOME)), "A shield blocker could teleport");
+
+            // Absorption hearts took it all, through the real damage step.
+            ServerPlayer c = standing(helper, kit, kit.pos(-6, -3));
+            ServerPlayer d = standing(helper, kit, kit.pos(-8, -3));
+            all.add(c);
+            all.add(d);
+            d.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, 600, 4));
+            float soak = d.getAbsorptionAmount();
+            float health = d.getHealth();
+            d.hurtServer(kit.level, kit.level.damageSources().playerAttack(c), 4.0F);
+            helper.assertTrue(d.getHealth() == health && soak > 0 && d.getAbsorptionAmount() < soak, "The blow was not taken by absorption, so the test proves nothing");
+            helper.assertTrue(CombatLog.tagged(c) && CombatLog.tagged(d), "A blow soaked by absorption did not tag both");
+
+            // A waiting teleport ends on a blocked blow, for both of them.
+            knobs.teleportWarmupSeconds = 5;
+            ServerPlayer e = standing(helper, kit, kit.pos(-6, 0));
+            ServerPlayer f = standing(helper, kit, kit.pos(-8, 0));
+            all.add(e);
+            all.add(f);
+            String refusal = Teleports.start(e, Teleports.Kind.SPAWN);
+            helper.assertTrue(refusal == null && Teleports.waiting(e), "The teleport did not start: " + refusal);
+            after.afterDamage(e, kit.level.damageSources().playerAttack(f), 4.0F, 0.0F, true);
+            helper.assertTrue(!Teleports.waiting(e), "A blocked blow did not end the waiting teleport");
+
+            // No damage at all: nobody tagged. A swing at nobody never reaches the damage step, the only place a tag is set.
+            ServerPlayer g = standing(helper, kit, kit.pos(-6, 3));
+            ServerPlayer h = standing(helper, kit, kit.pos(-8, 3));
+            all.add(g);
+            all.add(h);
+            after.afterDamage(h, kit.level.damageSources().playerAttack(g), 0.0F, 0.0F, false);
+            helper.assertTrue(!CombatLog.tagged(g) && !CombatLog.tagged(h), "A hit with no damage tagged someone");
+
+            // Spawn: the hit is refused, so nobody is tagged.
+            ServerPlayer lord = kit.faction("TagSpawn");
+            kit.keep(lord);
+            staff = kit.rt.state.org(kit.orgOf(lord)).orElseThrow();
+            staff.adminKingdom = true;
+            knobs.spawnRulesEnabled = true;
+            knobs.adminKingdomBypass = false;
+            charter.mc.land.SpawnRules.refresh();
+            ServerPlayer inSpawn = standing(helper, kit, kit.pos(6, 0));
+            ServerPlayer puncher = standing(helper, kit, kit.pos(4, 0));
+            all.add(inSpawn);
+            all.add(puncher);
+            helper.assertTrue(charter.mc.land.SpawnRules.inSpawn(inSpawn), "The victim is not in spawn, so the test proves nothing");
+            inSpawn.hurtServer(kit.level, kit.level.damageSources().playerAttack(puncher), 4.0F);
+            helper.assertTrue(!CombatLog.tagged(inSpawn) && !CombatLog.tagged(puncher), "A hit refused at spawn tagged someone");
+
+            // A staffer with godmode on, out in the wild: refused, nobody tagged.
+            ServerPlayer staffer = standing(helper, kit, kit.pos(-6, 6));
+            ServerPlayer striker = standing(helper, kit, kit.pos(-8, 6));
+            all.add(staffer);
+            all.add(striker);
+            charter.id.PlayerId stafferId = new charter.id.PlayerId(staffer.getUUID());
+            kit.rt.state.touch(stafferId, "tagstaff", kit.rt.clock.now());
+            helper.assertTrue(kit.rt.engine.run(new charter.engine.Actor.Admin("test"), new charter.org.actions.AddMember(staff.id, stafferId)).done(),
+                    "The staffer did not join the admin kingdom");
+            helper.assertTrue(charter.mc.AdminGodmode.protectedPlayer(staffer), "The staffer has no godmode, so the test proves nothing");
+            staffer.hurtServer(kit.level, kit.level.damageSources().playerAttack(striker), 4.0F);
+            helper.assertTrue(!CombatLog.tagged(staffer) && !CombatLog.tagged(striker), "A hit on a godmode staffer tagged someone");
+            helper.succeed();
+        } finally {
+            for (ServerPlayer p : all) {
+                CombatLog.untag(p);
+                Teleports.cancelQuietly(p);
+            }
+            if (staff != null) staff.adminKingdom = false;
+            knobs.combatTagSeconds = tagWas;
+            knobs.teleportWarmupSeconds = warmupWas;
+            knobs.spawnRulesEnabled = spawnWas;
+            knobs.adminKingdomBypass = bypassWas;
+            charter.mc.land.SpawnRules.refresh();
+            kit.close();
+        }
+    }
+
     @GameTest(maxTicks = 100)
     public void aKilledBodyDropsTheItemsAndThePlayerDiesOnLogin(GameTestHelper helper) {
         var knobs = CharterServer.runtime().knobs;
