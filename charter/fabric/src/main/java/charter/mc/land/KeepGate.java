@@ -82,6 +82,8 @@ public final class KeepGate {
         if (SpawnRules.viewingAt(player.level(), player.blockPosition()) != null) return true;
         OrgId top = rt.state.root(owner);
         if (rt.state.org(top).map(o -> o.adminKingdom).orElse(false)) return true;
+        // Staff opened this keep to invaders (KeepModes).
+        if (KeepModes.of(rt, top) == KeepModes.Mode.INVASION) return true;
         // A guest of the kingdom may walk in, unless a war or a raid has their pass on hold.
         if (rt.state.guests.welcome(rt.state, top, new PlayerId(player.getUUID()), rt.clock.now())) return true;
         // A raider on a raid of this kingdom may walk in: that is the raid.

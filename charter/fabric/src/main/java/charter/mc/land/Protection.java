@@ -175,7 +175,11 @@ public final class Protection {
             counted |= Boolean.TRUE.equals(said);
         }
         if (claim == null) return true;
-        if (!counted && !isMemberOf(player, claim)) return right != null && guestMay(player, level, pos, claim, right);
+        if (!counted && !isMemberOf(player, claim)) {
+            // An invaded kingdom's doors open to anyone; its chests and blocks stay locked (KeepModes).
+            if (right == Guests.Right.DOORS && KeepModes.of(rt(), claim.owner) == KeepModes.Mode.INVASION) return true;
+            return right != null && guestMay(player, level, pos, claim, right);
+        }
         CharterRuntime rt = rt();
         if (claim.kind() != ClaimKind.KEEP_CORE || rt.knobs.coreChunkMembersBuild) return true;
         if (player instanceof ServerPlayer sp) {

@@ -192,12 +192,12 @@ public final class SpawnRules {
             if (BY_DIMENSION.computeIfAbsent(chunk.dimension(), d -> new LongOpenHashSet()).add(packed)) count++;
             ZONES.computeIfAbsent(chunk.dimension(), d -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>()).put(packed, BuildAreas.at(chunk));
         }
-        if (admins.isEmpty() && !viewing) return;
+        if (admins.isEmpty() && !viewing && !KeepModes.anyViewing()) return;
         for (Claim claim : rt.state.claims()) {
             OrgId top = rt.state.root(claim.owner);
             boolean admin = admins.contains(top);
-            // Build viewing: the keep plot, the same chunks the keep gate guards.
-            boolean keep = viewing && !admin
+            // Build viewing: the keep plot, the same chunks the keep gate guards; for every keep, or one kingdom's (KeepModes).
+            boolean keep = (viewing || KeepModes.viewing(top)) && !admin
                     && (claim.kind() == charter.land.ClaimKind.KEEP_CORE || claim.kind() == charter.land.ClaimKind.KEEP_RING);
             if (!admin && !keep) continue;
             long packed = ClaimIndex.pack(claim.chunk.x(), claim.chunk.z());

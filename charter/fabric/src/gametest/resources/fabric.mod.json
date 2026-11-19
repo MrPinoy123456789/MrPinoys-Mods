@@ -82,6 +82,7 @@
       "charter.gametest.AdminGapsGameTest",
       "charter.gametest.SpawnRulesGameTest",
       "charter.gametest.ViewingGameTest",
+      "charter.gametest.KeepModesGameTest",
       "charter.gametest.BuildAreaGameTest",
       "charter.gametest.BuildAreaWandGameTest",
       "charter.gametest.ReloadGameTest",
