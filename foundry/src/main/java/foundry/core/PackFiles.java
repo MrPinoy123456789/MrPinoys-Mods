@@ -100,6 +100,20 @@ public final class PackFiles {
             String item = threeD == null
                     ? "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + modelId + "\"}}\n"
                     : withWornModel(modelId, threeD);
+            String piece = trimPiece(def);
+            if (piece != null && threeD == null) {
+                // trimmable armour of its own (Runesteel, owner 2026-11-19): the icon shows the trim, as vanilla armour's does
+                StringBuilder cases = new StringBuilder();
+                for (String material : TRIM_MATERIALS) {
+                    Ident trimmed = new Ident(modelId.namespace(), modelId.path() + "_" + material + "_trim");
+                    out.put(modelPath(trimmed), "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\""
+                            + def.texture() + "\",\"layer1\":\"minecraft:trims/items/" + piece + "_trim_" + material + "\"}}\n");
+                    cases.append(cases.length() == 0 ? "" : ",").append("{\"when\":\"minecraft:").append(material)
+                            .append("\",\"model\":{\"type\":\"minecraft:model\",\"model\":\"").append(trimmed).append("\"}}");
+                }
+                item = "{\"model\":{\"type\":\"minecraft:select\",\"property\":\"minecraft:trim_material\",\"cases\":["
+                        + cases + "],\"fallback\":{\"type\":\"minecraft:model\",\"model\":\"" + modelId + "\"}}}\n";
+            }
             if (SHIELD.equals(def.baseItem().toString())) {
                 Ident raised = blockingModel(modelId);
                 out.put(modelPath(raised), blockingModelJson(modelId));
@@ -111,6 +125,23 @@ public final class PackFiles {
     }
 
     static final String SHIELD = "minecraft:shield";
+
+    /** Vanilla's trim materials (26.3, data/minecraft/trim_material), each with its own icon overlay texture. */
+    public static final java.util.List<String> TRIM_MATERIALS = java.util.List.of("quartz", "iron", "netherite", "redstone",
+            "copper", "gold", "emerald", "diamond", "lapis", "amethyst", "resin");
+
+    /**
+     * The armour piece ("helmet", "chestplate", "leggings" or "boots") a trimmable item with a flat icon of its own is, so
+     * its icon gets the trim overlays; null for anything else. Trimmable means listed in minecraft:trimmable_armor.
+     */
+    public static String trimPiece(ItemDef def) {
+        if (def.texture() == null || def.enchantableAs() == null || !def.enchantableAs().contains("minecraft:trimmable_armor")) return null;
+        String base = def.baseItem().path();
+        for (String piece : java.util.List.of("helmet", "chestplate", "leggings", "boots")) {
+            if (base.endsWith("_" + piece)) return piece;
+        }
+        return null;
+    }
 
     /**
      * Vanilla's shield_blocking hand poses (26.3). A custom shield model only has the lowered poses it gets from

@@ -107,6 +107,41 @@ public final class RunesteelGameTest {
         helper.succeed();
     }
 
+    /**
+     * Every vanilla trim goes on Runesteel at the smithing table (owner, 2026-11-19: "add all th armour trims to the dwarven
+     * runesteel armour"), for each piece; the trimmed piece carries the TRIM component Pocket Dungeons' trim bonuses read
+     * from any worn armour; and the generated icon picks a trimmed model for every material.
+     */
+    @GameTest(maxTicks = 20)
+    public void everyTrimGoesOnRunesteel(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var materials = List.of(Items.QUARTZ, Items.IRON_INGOT, Items.NETHERITE_INGOT, Items.REDSTONE, Items.COPPER_INGOT,
+                Items.GOLD_INGOT, Items.EMERALD, Items.DIAMOND, Items.LAPIS_LAZULI, Items.AMETHYST_SHARD, Items.RESIN_BRICK);
+        var templates = List.of(Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE,
+                Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE, Items.FLOW_ARMOR_TRIM_SMITHING_TEMPLATE);
+        int i = 0;
+        for (String piece : List.of("helmet", "chestplate", "leggings", "boots")) {
+            for (var material : materials) {
+                var template = templates.get(i++ % templates.size());
+                var input = new net.minecraft.world.item.crafting.SmithingRecipeInput(new ItemStack(template),
+                        new ItemStack(item("kingdoms:runesteel_" + piece)), new ItemStack(material));
+                var recipe = level.recipeAccess().getRecipeFor(RecipeType.SMITHING, input, level);
+                helper.assertTrue(recipe.isPresent(), "no smithing trim for Runesteel " + piece + " with " + material);
+                var made = recipe.get().value().assemble(input);
+                var trim = made.get(DataComponents.TRIM);
+                helper.assertTrue(made.is(item("kingdoms:runesteel_" + piece)) && trim != null,
+                        "Runesteel " + piece + " with " + material + " came out " + made);
+            }
+        }
+        var generated = foundry.core.PackFiles.generate(foundry.mc.FoundryMod.loaded());
+        for (String piece : List.of("helmet", "chestplate", "leggings", "boots")) {
+            String def = generated.get("kingdoms/items/runesteel_" + piece + ".json");
+            helper.assertTrue(def != null && def.contains("minecraft:trim_material") && def.contains("runesteel_" + piece + "_resin_trim"),
+                    "the Runesteel " + piece + " icon has no trims: " + def);
+        }
+        helper.succeed();
+    }
+
     private static CraftingInput grid(ItemStack... stacks) {
         return CraftingInput.of(3, 3, java.util.Arrays.asList(java.util.stream.Stream.concat(java.util.Arrays.stream(stacks),
                 java.util.stream.Stream.generate(() -> ItemStack.EMPTY)).limit(9).toArray(ItemStack[]::new)));
