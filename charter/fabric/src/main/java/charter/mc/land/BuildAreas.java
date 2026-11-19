@@ -109,6 +109,7 @@ public final class BuildAreas {
                                 .executes(BuildAreas::list)
                                 .then(Commands.literal("create").then(name().executes(BuildAreas::create)))
                                 .then(Commands.literal("delete").then(name().executes(BuildAreas::delete)))
+                                .then(Commands.literal("wand").then(name().executes(BuildAreas::wand)))
                                 .then(Commands.literal("add").then(name().executes(c -> add(c, 0))
                                         .then(Commands.argument("radius", IntegerArgumentType.integer(0, MAX_RADIUS))
                                                 .executes(c -> add(c, IntegerArgumentType.getInteger(c, "radius"))))))
@@ -211,6 +212,19 @@ public final class BuildAreas {
         area.chunks.add(new Spot(chunk));
         INDEX.computeIfAbsent(chunk.dimension(), d -> new Long2ObjectOpenHashMap<>()).put(ClaimIndex.pack(chunk.x(), chunk.z()), area);
         SpawnRules.refresh();
+        return true;
+    }
+
+    /**
+     * Moves a chunk from another area into this one (the area wand's override). False, with nothing changed, when no
+     * other area has it or kingdom land holds it.
+     */
+    public static boolean move(CharterRuntime rt, Area area, ChunkKey chunk) {
+        Area held = at(chunk);
+        if (held == null || held == area || rt.state.claimAt(chunk).isPresent()) return false;
+        held.chunks.removeIf(s -> s.key().equals(chunk));
+        area.chunks.add(new Spot(chunk));
+        reindex();
         return true;
     }
 
@@ -378,6 +392,15 @@ public final class BuildAreas {
         int chunks = area.chunks.size();
         delete(area);
         return ok(ctx, Text.get("area.deleted", "name", area.name, "chunks", chunks), true);
+    }
+
+    private static int wand(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        if (!CharterServer.running()) return 0;
+        Area area = area(ctx);
+        if (area == null) return fail(ctx, unknown(ctx));
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!BuildAreaWand.give(player, area)) return fail(ctx, Text.get("wand.full"));
+        return ok(ctx, Text.get("areawand.given", "name", area.name), false);
     }
 
     private static int add(CommandContext<CommandSourceStack> ctx, int radius) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

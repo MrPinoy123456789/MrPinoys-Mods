@@ -78,7 +78,7 @@ public final class ClaimWand {
 
     public enum Colour {
         GREEN(0x55FF55, ChatFormatting.GREEN), RED(0xFF5555, ChatFormatting.RED), YELLOW(0xFFFF55, ChatFormatting.YELLOW),
-        BLUE(0x5599FF, ChatFormatting.BLUE);
+        BLUE(0x5599FF, ChatFormatting.BLUE), ORANGE(0xFFAA00, ChatFormatting.GOLD);
 
         final int rgb;
         final ChatFormatting chat;
@@ -144,14 +144,17 @@ public final class ClaimWand {
         UseBlockCallback.EVENT.addPhaseOrdering(charter.mc.moderation.Freeze.PHASE, PHASE);
         UseBlockCallback.EVENT.register(PHASE, (player, level, hand, hit) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp) || !isWand(player.getItemInHand(hand))) return InteractionResult.PASS;
-            BlockState state = level.getBlockState(hit.getBlockPos());
-            if (state.getMenuProvider(level, hit.getBlockPos()) != null || state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS)
-                    || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.BUTTONS) || state.getBlock() instanceof net.minecraft.world.level.block.LeverBlock) {
-                return InteractionResult.PASS;
-            }
+            if (opensSomething(level, hit.getBlockPos())) return InteractionResult.PASS;
             if (hand == InteractionHand.MAIN_HAND) click(sp);
             return InteractionResult.SUCCESS_SERVER;
         });
+    }
+
+    /** A chest, a door, a button or anything with a screen: a wand tap on it works as normal. */
+    static boolean opensSomething(net.minecraft.world.level.Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.getMenuProvider(level, pos) != null || state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS)
+                || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.BUTTONS) || state.getBlock() instanceof net.minecraft.world.level.block.LeverBlock;
     }
 
     // ---- what the wand shows ----
@@ -259,7 +262,8 @@ public final class ClaimWand {
                 ok ? 0.8F : 0.7F, ok ? 1.4F : 1.0F, player.getRandom().nextLong()));
     }
 
-    private static void say(ServerPlayer player, String line, ChatFormatting colour) {
+    /** An action bar line from a wand; it never counts as another line holding the bar. */
+    static void say(ServerPlayer player, String line, ChatFormatting colour) {
         sending = true;
         try {
             player.sendSystemMessage(Component.literal(line).withStyle(colour), true);

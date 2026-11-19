@@ -83,6 +83,7 @@
       "charter.gametest.SpawnRulesGameTest",
       "charter.gametest.ViewingGameTest",
       "charter.gametest.BuildAreaGameTest",
+      "charter.gametest.BuildAreaWandGameTest",
       "charter.gametest.ReloadGameTest",
       "charter.gametest.KingdomExplosionsGameTest",
       "charter.gametest.PadGameTest",

@@ -21,6 +21,7 @@ public final class LandMod {
         Viewing.register();
         BuildAreas.register();
         ClaimWand.register();
+        BuildAreaWand.register();
         SplitChests.register();
         Signals.register();
         Crossings.register();
