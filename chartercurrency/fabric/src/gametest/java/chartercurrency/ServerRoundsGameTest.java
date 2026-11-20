@@ -292,6 +292,21 @@ public final class ServerRoundsGameTest {
             java.nio.file.Files.writeString(old.resolve("rounds.json"),
                     "{\"dungeonDimensions\": [], \"lootingBonus\": 1, \"fortuneLevel\": 2, \"rounds\": []}");
             helper.assertTrue(ServerRounds.read(old).fortuneBonus() == 2, "The old fortuneLevel key was not read");
+            // Happy Hour: the older single window still reads, and a list of windows reads as two.
+            java.nio.file.Files.writeString(old.resolve("rounds.json"),
+                    "{\"happyHour\": {\"fromHour\": 17, \"toHour\": 21}}");
+            helper.assertTrue(ServerRounds.read(old).happyHour().windows().equals(List.of(new Rounds.Window(17, 21))),
+                    "The single Happy Hour window did not read");
+            java.nio.file.Files.writeString(old.resolve("rounds.json"),
+                    "{\"happyHour\": {\"windows\": [{\"fromHour\": 16, \"toHour\": 20}, {\"fromHour\": 0, \"toHour\": 4}]}}");
+            Rounds.HappyHour twoHours = ServerRounds.read(old).happyHour();
+            helper.assertTrue(twoHours.windows().equals(List.of(new Rounds.Window(16, 20), new Rounds.Window(0, 4)))
+                            && twoHours.mix().equals(Rounds.HappyHour.defaults().mix()) && twoHours.quietMinutes() == 10,
+                    "Two Happy Hour windows did not read, or the shared fields lost their defaults");
+            java.nio.file.Path fresh = java.nio.file.Files.createTempDirectory("cc-rounds-new");
+            helper.assertTrue(ServerRounds.read(fresh).happyHour().equals(Rounds.HappyHour.defaults())
+                            && ServerRounds.read(fresh).happyHour().equals(Rounds.HappyHour.defaults()),
+                    "A written default rounds.json did not read back as today's single window");
 
             // Through the real shop: the name expands, a second buy is refused and refunded in full.
             stopAll(r);

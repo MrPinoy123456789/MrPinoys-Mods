@@ -162,12 +162,29 @@ final class ServerRounds {
         } else {
             mix.addAll(d.mix());
         }
-        return new Rounds.HappyHour(mix,
-                o.has("fromHour") ? o.get("fromHour").getAsInt() : d.fromHour(),
-                o.has("toHour") ? o.get("toHour").getAsInt() : d.toHour(),
+        // windows: [{fromHour, toHour}, ...]; without it the older single fromHour and toHour still read.
+        List<Rounds.Window> windows = new ArrayList<>();
+        Rounds.Window first = d.windows().isEmpty() ? new Rounds.Window(18, 23) : d.windows().get(0);
+        if (o.has("windows")) {
+            for (JsonElement e : o.getAsJsonArray("windows")) {
+                JsonObject w = e.getAsJsonObject();
+                windows.add(new Rounds.Window(w.has("fromHour") ? w.get("fromHour").getAsInt() : first.fromHour(),
+                        w.has("toHour") ? w.get("toHour").getAsInt() : first.toHour()));
+            }
+        } else if (o.has("fromHour") || o.has("toHour")) {
+            windows.add(new Rounds.Window(o.has("fromHour") ? o.get("fromHour").getAsInt() : first.fromHour(),
+                    o.has("toHour") ? o.get("toHour").getAsInt() : first.toHour()));
+        } else {
+            windows.addAll(d.windows());
+        }
+        Rounds.HappyHour h = new Rounds.HappyHour(mix, windows,
                 o.has("minPlayers") ? o.get("minPlayers").getAsInt() : d.minPlayers(),
                 o.has("maxPlayers") ? o.get("maxPlayers").getAsInt() : d.maxPlayers(),
                 o.has("quietMinutes") ? o.get("quietMinutes").getAsInt() : d.quietMinutes());
+        for (String pair : h.overlaps()) {
+            CharterCurrencyMod.LOG.warn("rounds.json: happyHour windows {} share hours; they still never run at once", pair);
+        }
+        return h;
     }
 
     private static void write(Path file, Rounds.Settings d) {
@@ -181,8 +198,14 @@ final class ServerRounds {
         JsonArray mix = new JsonArray();
         d.happyHour().mix().forEach(mix::add);
         happy.add("mix", mix);
-        happy.addProperty("fromHour", d.happyHour().fromHour());
-        happy.addProperty("toHour", d.happyHour().toHour());
+        JsonArray windows = new JsonArray();
+        for (Rounds.Window w : d.happyHour().windows()) {
+            JsonObject wo = new JsonObject();
+            wo.addProperty("fromHour", w.fromHour());
+            wo.addProperty("toHour", w.toHour());
+            windows.add(wo);
+        }
+        happy.add("windows", windows);
         happy.addProperty("minPlayers", d.happyHour().minPlayers());
         happy.addProperty("maxPlayers", d.happyHour().maxPlayers());
         happy.addProperty("quietMinutes", d.happyHour().quietMinutes());

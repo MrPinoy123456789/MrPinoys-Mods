@@ -2053,7 +2053,7 @@ public final class EconomyTest {
         Rounds r = new Rounds(null, Rounds.Settings.defaults(), () -> dirty[0]++);
         Rounds.HappyHour h = r.settings().happyHour();
         check("happy hour: the master's mix by default", h.mix().equals(List.of("miner", "scholar", "harvest"))
-                && h.fromHour() == 18 && h.toHour() == 23 && h.minPlayers() == 1 && h.maxPlayers() == 5
+                && h.windows().equals(List.of(new Rounds.Window(18, 23))) && h.minPlayers() == 1 && h.maxPlayers() == 5
                 && h.quietMinutes() == 10 && r.settings().kind("happy").minutes() == 30);
         java.time.LocalDateTime seven = java.time.LocalDateTime.of(2026, 11, 18, 19, 0);
         check("happy hour: not before 10 quiet minutes", r.autoHappy(seven, 3, 599) == null && !r.running("happy"));
@@ -2094,6 +2094,47 @@ public final class EconomyTest {
         Rounds off = new Rounds(null, new Rounds.Settings(List.of(new Rounds.Kind("happy", "Happy Hour", "", 30, false)),
                 List.of()), () -> { });
         check("happy hour: switched off never starts", off.autoHappy(seven, 3, 600) == null);
+        twoHappyHours();
+    }
+
+    private static void twoHappyHours() {
+        Rounds.HappyHour two = new Rounds.HappyHour(List.of("miner"),
+                List.of(new Rounds.Window(16, 20), new Rounds.Window(0, 4)), 1, 5, 10);
+        Rounds.Settings d = Rounds.Settings.defaults();
+        Rounds.Settings s = new Rounds.Settings(d.kinds(), d.dungeonDimensions(), d.lootingBonus(), d.fortuneBonus(), two);
+        Rounds r = new Rounds(null, s, () -> { });
+        java.time.LocalDateTime five = java.time.LocalDateTime.of(2026, 11, 20, 17, 0);
+        check("two happy hours: the first window fires", r.autoHappy(five, 3, 600) != null && r.running("happy"));
+        r.tick(1800);
+        check("two happy hours: the first window only once a night",
+                r.autoHappy(five.plusHours(1), 3, 600) == null && !r.running("happy"));
+        java.time.LocalDateTime one = java.time.LocalDateTime.of(2026, 11, 21, 1, 0);
+        check("two happy hours: the second window fires the same day on its own night",
+                r.autoHappy(one, 3, 600) != null && r.running("happy"));
+        r.tick(1800);
+        check("two happy hours: the second once too", r.autoHappy(one.plusHours(1), 3, 600) == null);
+        check("two happy hours: next day the first fires again", r.autoHappy(five.plusDays(1), 3, 600) != null);
+        check("two happy hours: not between windows",
+                new Rounds(null, s, () -> { }).autoHappy(five.withHour(12), 3, 600) == null);
+
+        Rounds.HappyHour overlap = new Rounds.HappyHour(List.of("miner"),
+                List.of(new Rounds.Window(18, 23), new Rounds.Window(20, 2), new Rounds.Window(18, 23)), 1, 5, 0);
+        check("two happy hours: a repeated window counts once, and a shared hour is named",
+                overlap.windows().size() == 2 && overlap.overlaps().equals(List.of("18-23 and 20-2")));
+        Rounds o = new Rounds(null, new Rounds.Settings(d.kinds(), d.dungeonDimensions(), d.lootingBonus(),
+                d.fortuneBonus(), overlap), () -> { });
+        java.time.LocalDateTime nine = java.time.LocalDateTime.of(2026, 11, 20, 21, 0);
+        check("two happy hours: overlapping windows never run at once",
+                o.autoHappy(nine, 3, 60) != null && o.autoHappy(nine, 3, 60) == null && o.left("happy") == 1800);
+        o.tick(1800);
+        check("two happy hours: the overlapping one may follow after", o.autoHappy(nine.plusMinutes(30), 3, 60) != null);
+
+        Rounds.State old = new Rounds.State();
+        old.happyNight = "2026-11-20";
+        old.happyNights = null;
+        Rounds up = new Rounds(old, s, () -> { });
+        check("two happy hours: an old saved night counts for the first window only",
+                up.autoHappy(five, 3, 600) == null && up.autoHappy(one, 3, 600) != null);
     }
 
     private static void serverRounds() {

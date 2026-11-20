@@ -96,31 +96,86 @@ public final class Rounds {
      * starts, never sold, that runs the rounds in {@code mix} at once. It starts once a night (UTC) between
      * {@code fromHour} and {@code toHour} once {@code minPlayers} to {@code maxPlayers} players have been online for
      * {@code quietMinutes} in a row. A window that crosses midnight (22 to 2) counts as the night it started.
+     *
+     * <p>Owner, 2026-11-20: "we should have two happy hours since our player base is divided". So there may be
+     * several {@code windows}, each firing at most once a night of its own, with the mix and player rules shared.
+     * Only one Happy Hour round runs at a time, so two windows never run at once.
      */
-    public record HappyHour(List<String> mix, int fromHour, int toHour, int minPlayers, int maxPlayers,
+    public record HappyHour(List<String> mix, List<Window> windows, int minPlayers, int maxPlayers,
                             int quietMinutes) {
         public HappyHour {
             List<String> ok = new ArrayList<>();
             if (mix != null) for (String k : mix) if (KEYS.contains(k) && !"happy".equals(k) && !ok.contains(k)) ok.add(k);
             mix = List.copyOf(ok);
-            fromHour = Math.floorMod(fromHour, 24);
-            toHour = Math.floorMod(toHour, 24);
+            List<Window> ws = new ArrayList<>();
+            if (windows != null) for (Window w : windows) if (w != null && !ws.contains(w)) ws.add(w);
+            windows = List.copyOf(ws);
             minPlayers = Math.max(0, minPlayers);
             maxPlayers = Math.max(minPlayers, maxPlayers);
             quietMinutes = Math.max(0, quietMinutes);
+        }
+
+        /** The older single window form. */
+        public HappyHour(List<String> mix, int fromHour, int toHour, int minPlayers, int maxPlayers, int quietMinutes) {
+            this(mix, List.of(new Window(fromHour, toHour)), minPlayers, maxPlayers, quietMinutes);
         }
 
         public static HappyHour defaults() {
             return new HappyHour(List.of("miner", "scholar", "harvest"), 18, 23, 1, 5, 10);
         }
 
+        /** The first window open at this hour, or null. */
+        public Window window(LocalDateTime utc) {
+            for (Window w : windows) if (w.night(utc) != null) return w;
+            return null;
+        }
+
+        /** The night an hour belongs to in the first window open then, or null outside every window. */
+        public java.time.LocalDate night(LocalDateTime utc) {
+            Window w = window(utc);
+            return w == null ? null : w.night(utc);
+        }
+
+        /** Pairs of windows that share an hour, for a warning: they still never run at once. */
+        public List<String> overlaps() {
+            List<String> out = new ArrayList<>();
+            for (int i = 0; i < windows.size(); i++) {
+                for (int j = i + 1; j < windows.size(); j++) {
+                    for (int h = 0; h < 24; h++) {
+                        if (windows.get(i).has(h) && windows.get(j).has(h)) {
+                            out.add(windows.get(i).key() + " and " + windows.get(j).key());
+                            break;
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+    }
+
+    /** One Happy Hour window, UTC hours, {@code toHour} not included. Equal hours never open. */
+    public record Window(int fromHour, int toHour) {
+        public Window {
+            fromHour = Math.floorMod(fromHour, 24);
+            toHour = Math.floorMod(toHour, 24);
+        }
+
+        /** How the window is named in the saved state, as "18-23". */
+        public String key() {
+            return fromHour + "-" + toHour;
+        }
+
+        boolean has(int h) {
+            if (fromHour < toHour) return h >= fromHour && h < toHour;
+            if (fromHour == toHour) return false;
+            return h >= fromHour || h < toHour;
+        }
+
         /** The night an hour belongs to: the date the window opened on, or null outside the window. */
         public java.time.LocalDate night(LocalDateTime utc) {
             int h = utc.getHour();
-            if (fromHour < toHour) return h >= fromHour && h < toHour ? utc.toLocalDate() : null;
-            if (fromHour == toHour) return null;
-            if (h >= fromHour) return utc.toLocalDate();
-            return h < toHour ? utc.toLocalDate().minusDays(1) : null;
+            if (!has(h)) return null;
+            return fromHour > toHour && h < toHour ? utc.toLocalDate().minusDays(1) : utc.toLocalDate();
         }
     }
 
@@ -136,6 +191,8 @@ public final class Rounds {
         public Map<String, Running> running = new LinkedHashMap<>();
         /** The night (UTC date) Happy Hour last started by itself, so it runs once a night across restarts. */
         public String happyNight;
+        /** The night each window ("18-23") last started, so each runs once a night of its own. */
+        public Map<String, String> happyNights = new LinkedHashMap<>();
     }
 
     public enum Status { STARTED, RUNNING, UNKNOWN, OFF }
@@ -150,12 +207,15 @@ public final class Rounds {
     private final State state;
     /** Seconds the player count has stayed in Happy Hour's range inside its window. Not saved. */
     private long quietSeconds;
+    /** The window those quiet seconds were counted in. Not saved. */
+    private String quietWindow;
     private final Runnable dirty;
     private volatile Settings settings;
 
     public Rounds(State loaded, Settings settings, Runnable dirty) {
         this.state = loaded == null ? new State() : loaded;
         if (this.state.running == null) this.state.running = new LinkedHashMap<>();
+        if (this.state.happyNights == null) this.state.happyNights = new LinkedHashMap<>();
         // A hand-edited or broken entry is dropped, never run.
         this.state.running.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null
                 || e.getValue().secondsLeft <= 0 || !KEYS.contains(e.getKey()));
@@ -242,11 +302,24 @@ public final class Rounds {
     public synchronized Result autoHappy(LocalDateTime utc, int online, long seconds) {
         HappyHour h = settings.happyHour();
         Kind kind = settings.kind("happy");
-        java.time.LocalDate night = h.night(utc);
-        if (kind == null || !kind.enabled() || night == null || night.toString().equals(state.happyNight)
-                || running("happy") || online < h.minPlayers() || online > h.maxPlayers()) {
+        Window open = null;
+        java.time.LocalDate night = null;
+        for (int i = 0; i < h.windows().size() && open == null; i++) {
+            Window w = h.windows().get(i);
+            java.time.LocalDate n = w.night(utc);
+            if (n != null && !ranOn(w, i, n)) {
+                open = w;
+                night = n;
+            }
+        }
+        if (kind == null || !kind.enabled() || open == null || running("happy")
+                || online < h.minPlayers() || online > h.maxPlayers()) {
             quietSeconds = 0;
             return null;
+        }
+        if (!open.key().equals(quietWindow)) {
+            quietSeconds = 0;
+            quietWindow = open.key();
         }
         quietSeconds += Math.max(0, seconds);
         if (quietSeconds < h.quietMinutes() * 60L) return null;
@@ -254,9 +327,22 @@ public final class Rounds {
         Result r = start("happy", SERVER);
         if (r.started()) {
             state.happyNight = night.toString();
+            state.happyNights.put(open.key(), night.toString());
+            // A window taken out of the config is forgotten.
+            state.happyNights.keySet().removeIf(k -> h.windows().stream().noneMatch(w -> w.key().equals(k)));
             dirty.run();
         }
         return r;
+    }
+
+    /**
+     * Whether a window already ran on this night. A state saved before windows were named has only
+     * {@code happyNight}: that counts for the first window, so an upgrade never gives a second round that night.
+     */
+    private boolean ranOn(Window w, int index, java.time.LocalDate night) {
+        String n = night.toString();
+        if (state.happyNights.isEmpty()) return index == 0 && n.equals(state.happyNight);
+        return n.equals(state.happyNights.get(w.key()));
     }
 
     /** A copy of the running rounds, in the order they were bought. */
