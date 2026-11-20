@@ -2671,6 +2671,7 @@
   "book.discord.notify_on": "Send me Discord DMs",
   "book.discord.notify_off": "Stop Discord DMs",
   "discord.notify_off_book": "Discord DMs off. /requests still works there.",
+  "discord.happyhour.ping": "{role} 🍺 Happy Hour is on! {effect} for the next {left}. 🔔 Change your pings: <id:customize>",
   "discord.whatson.title": "What's On at The Lost Realm",
   "discord.whatson.online": "**{count} online now**",
   "discord.whatson.online_one": "**1 online now**",

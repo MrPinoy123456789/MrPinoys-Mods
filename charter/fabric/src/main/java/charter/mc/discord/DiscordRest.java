@@ -154,12 +154,12 @@ public final class DiscordRest {
 
     /** Posts a message to a channel (the duel stakes list). One wait on a 429, capped at 60 seconds, then one more try. */
     public CompletableFuture<Posted> postMessage(String channelId, JsonObject message, String reason) {
-        return withBody("POST", "/channels/" + channelId.strip() + "/messages", message, reason, true);
+        return withBody("POST", "/channels/" + channelId.strip() + "/messages", message, reason, true, true);
     }
 
     /** Edits a message the bot posted. A 404 means it was deleted; the caller posts a new one. */
     public CompletableFuture<Posted> editMessage(String channelId, String messageId, JsonObject message, String reason) {
-        return withBody("PATCH", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), message, reason, true);
+        return withBody("PATCH", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), message, reason, true, true);
     }
 
     /** A read that logs nothing: the status (0 when nothing arrived), the body when it read, and why it failed. */
@@ -236,7 +236,16 @@ public final class DiscordRest {
         }).exceptionally(e -> new Posted(0, null, String.valueOf(e.getMessage())));
     }
 
-    private CompletableFuture<Posted> withBody(String method, String path, JsonObject body, String reason, boolean mayRetry) {
+    /**
+     * Posts a message to a channel and logs nothing: a refusal comes back with its status and Discord's words in
+     * {@code detail}, for the caller to say once (the Happy Hour ping).
+     */
+    public CompletableFuture<Posted> postMessageQuietly(String channelId, JsonObject message, String reason) {
+        return withBody("POST", "/channels/" + channelId.strip() + "/messages", message, reason, true, false);
+    }
+
+    private CompletableFuture<Posted> withBody(String method, String path, JsonObject body, String reason, boolean mayRetry,
+                                               boolean loud) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(API + path))
                 .timeout(Duration.ofSeconds(15))
                 .header("User-Agent", USER_AGENT)
@@ -250,11 +259,11 @@ public final class DiscordRest {
             if (status == 429 && mayRetry) {
                 long waitMillis = Math.min(60_000L, retryAfterMillis(response.body()));
                 return CompletableFuture.supplyAsync(() -> null, CompletableFuture.delayedExecutor(waitMillis, TimeUnit.MILLISECONDS))
-                        .thenCompose(x -> withBody(method, path, body, reason, false));
+                        .thenCompose(x -> withBody(method, path, body, reason, false, loud));
             }
             if (status / 100 != 2) {
-                warn.accept("Discord " + method + " " + redact(path) + " answered " + status + ": " + clip(response.body()));
-                return CompletableFuture.completedFuture(new Posted(status, null));
+                if (loud) warn.accept("Discord " + method + " " + redact(path) + " answered " + status + ": " + clip(response.body()));
+                return CompletableFuture.completedFuture(new Posted(status, null, clip(response.body())));
             }
             String id = null;
             try {
@@ -265,8 +274,8 @@ public final class DiscordRest {
             }
             return CompletableFuture.completedFuture(new Posted(status, id));
         }).exceptionally(e -> {
-            warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
-            return new Posted(0, null);
+            if (loud) warn.accept("Discord " + method + " " + redact(path) + " failed: " + e.getMessage());
+            return new Posted(0, null, String.valueOf(e.getMessage()));
         });
     }
 

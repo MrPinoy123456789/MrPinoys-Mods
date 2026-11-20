@@ -90,6 +90,7 @@ public final class DiscordBridge {
             if (tickCount % 72_000 == 0 && roles != null) roles.forget();
             if (tickCount % 600 == 0) sweepRoles();
             if (rest != null) WhatsOn.tick(s, tickCount, rest, config);
+            if (rest != null) HappyHourPing.tick(s, tickCount, rest, config);
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter").then(Commands.literal("discord")
@@ -163,6 +164,7 @@ public final class DiscordBridge {
         gate.load(linksDir, CharterMod.LOG::warn);
         rest = new DiscordRest(token, CharterMod.LOG::warn);
         WhatsOn.start(linksDir);
+        HappyHourPing.start(linksDir);
         if (!config.roleMode().equals("off")) {
             RoleMap map = RoleMap.readOrCreate(configDir, CharterMod.LOG::info, CharterMod.LOG::warn);
             if (map != null) {
@@ -259,6 +261,14 @@ public final class DiscordBridge {
         if (!java.util.Objects.equals(old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId)) changed.add(line("whatsOnJoinChannelId", old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId));
         if (old.whatsOn != fresh.whatsOn || !java.util.Objects.equals(old.whatsOnChannelId, fresh.whatsOnChannelId)
                 || !java.util.Objects.equals(old.whatsOnJoinChannelId, fresh.whatsOnJoinChannelId)) WhatsOn.retrySoon();
+        if (old.happyHourPing != fresh.happyHourPing) changed.add(line("happyHourPing", old.happyHourPing, fresh.happyHourPing));
+        if (!java.util.Objects.equals(old.happyHourPingRoleId, fresh.happyHourPingRoleId)) changed.add(line("happyHourPingRoleId", old.happyHourPingRoleId, fresh.happyHourPingRoleId));
+        if (!java.util.Objects.equals(old.happyHourPingChannelId, fresh.happyHourPingChannelId)) changed.add(line("happyHourPingChannelId", old.happyHourPingChannelId, fresh.happyHourPingChannelId));
+        if (old.happyHourPing != fresh.happyHourPing || !java.util.Objects.equals(old.happyHourPingRoleId, fresh.happyHourPingRoleId)
+                || !java.util.Objects.equals(old.happyHourPingChannelId, fresh.happyHourPingChannelId)) HappyHourPing.retrySoon();
+        old.happyHourPing = fresh.happyHourPing;
+        old.happyHourPingRoleId = fresh.happyHourPingRoleId;
+        old.happyHourPingChannelId = fresh.happyHourPingChannelId;
         old.whatsOn = fresh.whatsOn;
         old.whatsOnChannelId = fresh.whatsOnChannelId;
         old.whatsOnJoinChannelId = fresh.whatsOnJoinChannelId;
@@ -325,6 +335,7 @@ public final class DiscordBridge {
         if (gateway != null) gateway.stop();
         saveLinks();
         WhatsOn.stop();
+        HappyHourPing.stop();
         gateway = null;
         rest = null;
         interactions = null;

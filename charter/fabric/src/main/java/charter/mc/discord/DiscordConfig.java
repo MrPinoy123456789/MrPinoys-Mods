@@ -113,6 +113,16 @@ public final class DiscordConfig {
     public String whatsOnChannelId = "";
     /** The channel the card's "How to join" button opens (its id), such as #welcome. Blank: no such button. */
     public String whatsOnJoinChannelId = "";
+    /**
+     * One short post when a Happy Hour round starts, pinging only {@link #happyHourPingRoleId} (the opt-in Happy Hour
+     * role) in {@link #happyHourPingChannelId}. Off by default; read when used, so {@code /charter admin reload} turns it
+     * on or off at once.
+     */
+    public boolean happyHourPing = false;
+    /** The Discord role the Happy Hour post pings (its id). Blank: no post. */
+    public String happyHourPingRoleId = "";
+    /** The channel for the Happy Hour post (its id). Blank: no post. */
+    public String happyHourPingChannelId = "";
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
 
@@ -149,6 +159,12 @@ public final class DiscordConfig {
         }
         if (whatsOnJoinChannelId != null && !whatsOnJoinChannelId.isBlank() && !whatsOnJoinChannelId.strip().matches("\\d{5,25}")) {
             out.add("whatsOnJoinChannelId must be the channel's numeric id, was " + whatsOnJoinChannelId);
+        }
+        if (happyHourPingRoleId != null && !happyHourPingRoleId.isBlank() && !happyHourPingRoleId.strip().matches("\\d{5,25}")) {
+            out.add("happyHourPingRoleId must be the role's numeric id, was " + happyHourPingRoleId);
+        }
+        if (happyHourPingChannelId != null && !happyHourPingChannelId.isBlank() && !happyHourPingChannelId.strip().matches("\\d{5,25}")) {
+            out.add("happyHourPingChannelId must be the channel's numeric id, was " + happyHourPingChannelId);
         }
         if (guildId != null && !guildId.isBlank() && !guildId.strip().matches("\\d{5,25}")) {
             out.add("guildId must be the server's numeric id (Developer Mode, right click the server, Copy Server ID), was " + guildId);
