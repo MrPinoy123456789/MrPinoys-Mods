@@ -99,23 +99,37 @@ final class WhatsOnCard {
      */
     static Long happyHourOpens(String settingsJson, long nowMillis) {
         if (settingsJson == null || settingsJson.isBlank()) return null;
-        int from = 18;
+        // Currency 2026-11-20 takes happyHour.windows [{fromHour, toHour}]; the next of them to open is shown.
+        List<Integer> froms = new ArrayList<>();
         try {
             JsonObject s = JsonParser.parseString(settingsJson).getAsJsonObject();
             if (s.has("rounds")) for (JsonElement e : s.getAsJsonArray("rounds")) {
                 JsonObject o = e.getAsJsonObject();
                 if (o.has("key") && o.get("key").getAsString().equals("happy") && o.has("enabled") && !o.get("enabled").getAsBoolean()) return null;
             }
-            if (s.has("happyHour") && s.getAsJsonObject("happyHour").has("fromHour")) {
-                from = Math.floorMod(s.getAsJsonObject("happyHour").get("fromHour").getAsInt(), 24);
+            JsonObject h = s.has("happyHour") ? s.getAsJsonObject("happyHour") : new JsonObject();
+            if (h.has("windows")) {
+                for (JsonElement e : h.getAsJsonArray("windows")) {
+                    JsonObject w = e.getAsJsonObject();
+                    int from = Math.floorMod(w.has("fromHour") ? w.get("fromHour").getAsInt() : 18, 24);
+                    int to = Math.floorMod(w.has("toHour") ? w.get("toHour").getAsInt() : 23, 24);
+                    if (from != to) froms.add(from); // equal hours never open in Currency
+                }
+            } else {
+                froms.add(h.has("fromHour") ? Math.floorMod(h.get("fromHour").getAsInt(), 24) : 18);
             }
         } catch (RuntimeException unreadable) {
             return null;
         }
         java.time.ZonedDateTime now = Instant.ofEpochMilli(nowMillis).atZone(java.time.ZoneOffset.UTC);
-        java.time.ZonedDateTime at = now.toLocalDate().atTime(from, 0).atZone(java.time.ZoneOffset.UTC);
-        if (!at.isAfter(now)) at = at.plusDays(1);
-        return at.toInstant().toEpochMilli();
+        Long next = null;
+        for (int from : froms) {
+            java.time.ZonedDateTime at = now.toLocalDate().atTime(from, 0).atZone(java.time.ZoneOffset.UTC);
+            if (!at.isAfter(now)) at = at.plusDays(1);
+            long ms = at.toInstant().toEpochMilli();
+            if (next == null || ms < next) next = ms;
+        }
+        return next;
     }
 
     // ---- Wild Dungeons' daily Hollow bonus ----
