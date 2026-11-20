@@ -98,4 +98,52 @@ public final class HelmetTrimGameTest {
         }
         helper.succeed();
     }
+
+    /**
+     * The shader fix (owner, 2026-11-20: "build the shader fix"): a Fae wearing a trimmed iron helmet is sent their own
+     * helmet slot copy without the trim, so a client that draws the trim layer black shows the helmet untrimmed. The
+     * copy keeps the look's model, the mark (a creative client cannot keep it), its name, lore and enchantments. Everyone
+     * else is still served the trimmed copy, and the real helmet keeps its trim (trim bonuses read that one).
+     */
+    @GameTest(maxTicks = 80)
+    @SuppressWarnings("removal")
+    public void theWearerSeesTheirOwnLookedHelmetWithoutItsTrim(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var wearer = helper.makeMockServerPlayerInLevel();
+        wearer.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var at = helper.absoluteVec(new net.minecraft.world.phys.Vec3(2.5, 2, 2.5));
+        wearer.snapTo(at.x, at.y, at.z, 0f, 0f);
+        TestPerms.grant(wearer, "race:faeloria");
+        var trim = new ArmorTrim(level.registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL).getOrThrow(TrimMaterials.GOLD),
+                level.registryAccess().lookupOrThrow(Registries.TRIM_PATTERN).getOrThrow(TrimPatterns.SILENCE));
+        var helmet = new ItemStack(Items.IRON_HELMET);
+        helmet.set(DataComponents.TRIM, trim);
+        helmet.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Runic Helm"));
+        helmet.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                List.of(net.minecraft.network.chat.Component.literal("Gold trim: a bonus line"))));
+        helmet.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION), 4);
+        wearer.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, helmet);
+        helper.runAfterDelay(30, () -> {
+            var served = foundry.mc.WornDisplays.headItemFor(wearer.getUUID());
+            helper.assertTrue(served != null && trim.equals(served.get(DataComponents.TRIM))
+                    && String.valueOf(served.get(DataComponents.ITEM_MODEL)).equals("kingdoms:antler_circlet_on_iron"),
+                    "other players are not served the trimmed antlers on iron: " + served);
+            helper.assertTrue(foundry.mc.WornDisplays.showsOwnHelmet(wearer.getUUID()), "the wearer is not shown their own head look");
+            var own = foundry.mc.WornDisplays.ownHeadSentTo(wearer.getUUID());
+            helper.assertTrue(own != null && !own.has(DataComponents.TRIM), "the wearer's own copy still carries the trim: " + own);
+            helper.assertTrue(String.valueOf(own.get(DataComponents.ITEM_MODEL)).equals("kingdoms:antler_circlet_on_iron")
+                    && foundry.mc.HeadVisual.isMarked(own), "the wearer's own copy lost its look or its mark: " + own);
+            helper.assertTrue(java.util.Objects.equals(own.get(DataComponents.LORE), helmet.get(DataComponents.LORE))
+                    && java.util.Objects.equals(own.get(DataComponents.CUSTOM_NAME), helmet.get(DataComponents.CUSTOM_NAME))
+                    && java.util.Objects.equals(own.get(DataComponents.ENCHANTMENTS), helmet.get(DataComponents.ENCHANTMENTS)),
+                    "the wearer's own copy lost its name, lore or enchantments: " + own);
+            var real = wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+            helper.assertTrue(trim.equals(real.get(DataComponents.TRIM)) && !foundry.mc.HeadVisual.isMarked(real),
+                    "the real helmet changed: " + real);
+            var plain = new ItemStack(Items.IRON_HELMET);
+            helper.assertTrue(foundry.mc.WornDisplays.ownView(plain) == plain, "an untrimmed head item is copied for nothing");
+            helper.succeed();
+        });
+    }
 }

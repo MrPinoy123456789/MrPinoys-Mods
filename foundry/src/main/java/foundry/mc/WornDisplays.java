@@ -385,6 +385,7 @@ public final class WornDisplays {
             BODY.keySet().removeIf(id -> !online.contains(id));
             BODY_TICK.keySet().removeIf(id -> !online.contains(id));
             OWN_HELMET.removeIf(id -> !online.contains(id));
+            LAST_OWN_HEAD.keySet().removeIf(id -> !online.contains(id));
         }
         if (SHOWN.isEmpty()) return;
         for (Shown shown : new ArrayList<>(SHOWN.values())) {
@@ -407,6 +408,7 @@ public final class WornDisplays {
         BODY.clear();
         BODY_TICK.clear();
         OWN_HELMET.clear();
+        LAST_OWN_HEAD.clear();
         fileStamp = Long.MIN_VALUE;
     }
 
@@ -568,6 +570,28 @@ public final class WornDisplays {
         return s.parts.stream().filter(Part::headMode).map(part -> part.holder.headStack()).findFirst().orElse(null);
     }
 
+    /**
+     * What the wearer's own client is shown in their helmet slot: the served head item without its armour trim (owner,
+     * 2026-11-20: "build the shader fix"). On Blu_Blitz's screen a trimmed helmet under a race look drew his own head
+     * black ("the non trimmed helms work fine"), likely his shader pack drawing the trim overlay layer; everyone else
+     * saw it right. So the wearer sees their own helmet untrimmed and every other player still sees the trim. It is a
+     * copy of the served item, still marked (CreativeSlotGuard refuses it if a creative client sends it back), with its
+     * name, lore and enchantments; the real helmet on the server keeps its trim, so trim bonuses still count.
+     */
+    public static ItemStack ownView(ItemStack served) {
+        if (served == null || !served.has(DataComponents.TRIM)) return served;
+        ItemStack copy = served.copy();
+        copy.remove(DataComponents.TRIM);
+        return copy;
+    }
+
+    /** Test hook: the head slot item last sent to this player's own client, or null. */
+    public static ItemStack ownHeadSentTo(UUID player) {
+        return LAST_OWN_HEAD.get(player);
+    }
+
+    private static final java.util.Map<UUID, ItemStack> LAST_OWN_HEAD = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** True while this player's own client is shown their head slot trinket as a helmet (for tests and checks). */
     public static boolean showsOwnHelmet(UUID player) {
         return OWN_HELMET.contains(player);
@@ -590,7 +614,7 @@ public final class WornDisplays {
         boolean want = head != null && !head.place.hideFromWearer() && player.isAlive()
                 && !foundry.core.Floodgate.isBedrock(id);
         if (want) {
-            if (OWN_HELMET.add(id) || now % 40 == 0) sendOwnSlot(player, HEAD_SLOT, head.holder.headStack());
+            if (OWN_HELMET.add(id) || now % 40 == 0) sendOwnSlot(player, HEAD_SLOT, ownView(head.holder.headStack()));
         } else if (OWN_HELMET.remove(id)) {
             sendOwnSlot(player, HEAD_SLOT, player.inventoryMenu.getSlot(HEAD_SLOT).getItem().copy());
         }
@@ -598,6 +622,7 @@ public final class WornDisplays {
 
     /** Tells only this player's client what is in one slot of their own inventory screen. */
     private static void sendOwnSlot(ServerPlayer player, int slot, ItemStack stack) {
+        if (slot == HEAD_SLOT) LAST_OWN_HEAD.put(player.getUUID(), stack);
         if (player.connection == null) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(
                 player.inventoryMenu.containerId, player.inventoryMenu.getStateId(), slot, stack));
