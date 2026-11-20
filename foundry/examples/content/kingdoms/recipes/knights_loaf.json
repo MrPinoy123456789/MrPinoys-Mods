@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:knights_loaf",
+  "type": "shapeless",
+  "unlock_permission": "race:aurelia",
+  "ingredients": [
+    "minecraft:gold_ingot",
+    "minecraft:bread",
+    "minecraft:bread",
+    "minecraft:golden_carrot",
+    "minecraft:glistering_melon_slice"
+  ],
+  "result": "kingdoms:knights_loaf",
+  "count": 2
+}

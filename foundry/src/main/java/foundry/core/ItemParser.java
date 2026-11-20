@@ -206,10 +206,33 @@ public final class ItemParser {
                     "Add \"worn_slots\": [\"head/face\"], or use a base such as minecraft:iron_helmet, so the item can be worn."));
         }
 
+        ItemDef.Consume consume = null;
+        if (o.has("consume")) {
+            if (!o.get("consume").isJsonObject()) {
+                problems.add(Problem.error(source, "consume", "consume must be an object.",
+                        "Use {\"seconds\": 1.6, \"nutrition\": 8, \"saturation\": 12.8}."));
+            } else {
+                JsonObject c = o.getAsJsonObject("consume");
+                double seconds = decimalField(c, "seconds", 1.6, 0.05, 30, source, problems);
+                int nutrition = intField(c, "nutrition", 0, source, problems);
+                double saturation = decimalField(c, "saturation", 0, 0, 40, source, problems);
+                if (nutrition < 0 || nutrition > 20) {
+                    problems.add(Problem.error(source, "consume", "nutrition must be 0 to 20.", "A steak is 8."));
+                }
+                Ident returns = identField(c, "returns", false, source, problems);
+                consume = new ItemDef.Consume(seconds, boolField(c, "drink", source, problems), nutrition, saturation,
+                        boolField(c, "always", source, problems), returns);
+            }
+        }
+        if (consume == null && mechanics.stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_CONSUME)) {
+            problems.add(Problem.error(source, "mechanics", "An on_consume mechanic needs a consume field.",
+                    "Add \"consume\": {\"seconds\": 1.6, \"nutrition\": 8, \"saturation\": 12.8}."));
+        }
+
         if (problems.stream().anyMatch(Problem::blocking)) return new Result(null, problems);
         return new Result(new ItemDef(version, id, name, List.copyOf(lore), base, model, texture, stack, durability, glint, rarity, attackDamage, attackSpeed,
                 requirePermission, lockedMessage, keepOnDeath, handheld, List.copyOf(mechanics), List.copyOf(wornSlots), glider, wornModel,
-                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool, List.copyOf(enchantments), gear),
+                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool, List.copyOf(enchantments), gear, consume),
                 problems);
     }
 

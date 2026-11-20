@@ -1270,6 +1270,10 @@ public final class CoreSuite {
         Process run = new ProcessBuilder(python, "tools/gen_weapons.py", "--check").redirectErrorStream(true).start();
         String output = new String(run.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         check(run.waitFor() == 0, "the committed weapon content matches tools/gen_weapons.py: " + output.trim());
+        // the race crafts of 2026-11-20 (buff food, elixirs, sea charms) come from their own generator
+        Process crafts = new ProcessBuilder(python, "tools/gen_race_crafts.py", "--check").redirectErrorStream(true).start();
+        String craftsOut = new String(crafts.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        check(crafts.waitFor() == 0, "the committed race crafts match tools/gen_race_crafts.py: " + craftsOut.trim());
     }
 
     /**

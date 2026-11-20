@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:smiths_pasty",
+  "display_name": "Smith's Pasty",
+  "lore": [
+    "Tools and armour wear a quarter slower for 20m.",
+    "One buff food at a time.",
+    "Human made.",
+    "Craft (Humans): an iron ingot, 2 wheat, a cooked porkchop, a coal. Makes 2."
+  ],
+  "base_item": "minecraft:pumpkin_pie",
+  "texture": "kingdoms:item/smiths_pasty",
+  "stack_size": 64,
+  "rarity": "uncommon",
+  "consume": {
+    "seconds": 1.6,
+    "nutrition": 8,
+    "saturation": 9.6
+  },
+  "mechanics": [
+    {
+      "trigger": "on_consume",
+      "actions": [
+        {
+          "type": "buff_food",
+          "name": "smiths_pasty",
+          "label": "Smith's Pasty",
+          "seconds": 1200,
+          "wear": 0.25
+        }
+      ]
+    }
+  ]
+}

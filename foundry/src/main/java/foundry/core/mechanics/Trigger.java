@@ -40,7 +40,9 @@ public enum Trigger {
      * melee_hit condition asks for a blow). {@code target "hit"} is the attacker. A passive: never shown on the ability
      * line (the Thornglaive's Briar Ward, owner 2026-11-14).
      */
-    ON_HURT("on_hurt");
+    ON_HURT("on_hurt"),
+    /** The item was eaten or drunk to the end (an item with a consume field). No hit, no cooldown of its own. */
+    ON_CONSUME("on_consume");
 
     public final String id;
 

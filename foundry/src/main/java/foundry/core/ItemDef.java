@@ -42,7 +42,28 @@ public record ItemDef(
         List<String> enchantableAs,
         Tool tool,
         List<String> enchantments,
-        Gear gear) {
+        Gear gear,
+        Consume consume) {
+
+    /**
+     * Eaten or drunk (the race crafts, owner 2026-11-20): {@code seconds} to finish, a drink or an eat, and when
+     * {@code nutrition} is above 0 it is food with that much {@code saturation} (absolute, as vanilla's). {@code always}
+     * lets it be had on a full stomach. {@code returns} is what is left in the hand (a glass bottle), or null. Its
+     * on_consume mechanics run when it is finished.
+     */
+    public record Consume(double seconds, boolean drink, int nutrition, double saturation, boolean always, Ident returns) {}
+
+    /** As the full record, with nothing to eat or drink. */
+    public ItemDef(int schemaVersion, Ident id, String displayName, List<String> lore, Ident baseItem, Ident model, Ident texture,
+                   int stackSize, int durability, boolean glint, String rarity, double attackDamage, double attackSpeed,
+                   String requirePermission, String lockedMessage, boolean keepOnDeath, boolean handheld,
+                   List<foundry.core.mechanics.MechanicDef> mechanics, List<String> wornSlots, boolean glider, Ident wornModel,
+                   Ident replacedBy, Ident heldModel, int enchantability, List<String> enchantableAs, Tool tool,
+                   List<String> enchantments, Gear gear) {
+        this(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint, rarity, attackDamage,
+                attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, mechanics, wornSlots, glider, wornModel,
+                replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear, null);
+    }
 
     /**
      * Gear of its own material (Runesteel, owner 2026-11-17): on an armour base, the piece's armour, toughness,
@@ -138,7 +159,7 @@ public record ItemDef(
     public ItemDef withMechanics(List<foundry.core.mechanics.MechanicDef> replacement) {
         return new ItemDef(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint,
                 rarity, attackDamage, attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, replacement,
-                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear);
+                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear, consume);
     }
 
     /** True when the item is locked to holders of a permission node. */

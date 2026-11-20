@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:trail_rations",
+  "display_name": "Trail Rations",
+  "lore": [
+    "Hunger drains a quarter slower for 20m.",
+    "One buff food at a time.",
+    "Human made.",
+    "Craft (Humans): 2 bread, 2 cooked beef, a golden carrot, a honey bottle. Makes 4."
+  ],
+  "base_item": "minecraft:bread",
+  "texture": "kingdoms:item/trail_rations",
+  "stack_size": 64,
+  "rarity": "uncommon",
+  "consume": {
+    "seconds": 1.6,
+    "nutrition": 8,
+    "saturation": 12.8
+  },
+  "mechanics": [
+    {
+      "trigger": "on_consume",
+      "actions": [
+        {
+          "type": "buff_food",
+          "name": "trail_rations",
+          "label": "Trail Rations",
+          "seconds": 1200,
+          "hunger": 0.75
+        }
+      ]
+    }
+  ]
+}

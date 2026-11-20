@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Writes the race crafts of 2026-11-20 as Foundry content: items, recipes and 16 by 16 icons.
+
+Each race has a craft only it can make (unlock_permission race:<kingdom>) that anyone can use and trade (owner,
+2026-11-20: "The humans will get buff food", "The fae will get their own exclusive but tradeable elixirs", "Do Sea
+charms", then "all nine, keep the loaf, off hand"). Numbers and reasons are in the reports to the master session.
+
+    python tools/gen_race_crafts.py            rewrite the content and icons
+    python tools/gen_race_crafts.py --check    compare the JSON with the committed content (exit 1 on drift)
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTENT = os.path.join(HERE, "..", "examples", "content", "kingdoms")
+TEXTURES = os.path.join(HERE, "..", "examples", "assets", "kingdoms", "textures", "item")
+NS = "kingdoms"
+
+
+def food_item(key, name, base, lore, nutrition, saturation, seconds, buff):
+    return dict(key=key, name=name, base=base, lore=lore, stack=64,
+                consume={"seconds": 1.6, "nutrition": nutrition, "saturation": saturation},
+                mechanics=[{"trigger": "on_consume", "actions": [dict({"type": "buff_food", "name": key, "label": name,
+                                                                       "seconds": seconds}, **buff)]}])
+
+
+# ---- Humans (race:aurelia): buff food. One buff food at a time; a second kind replaces the first. ----
+HUMAN = [
+    dict(food_item("trail_rations", "Trail Rations", "minecraft:bread",
+                   ["Hunger drains a quarter slower for 20m.", "One buff food at a time.", "Human made."],
+                   8, 12.8, 1200, {"hunger": 0.75}),
+         recipe=(["minecraft:bread", "minecraft:bread", "minecraft:cooked_beef", "minecraft:cooked_beef",
+                  "minecraft:golden_carrot", "minecraft:honey_bottle"], 4,
+                 "2 bread, 2 cooked beef, a golden carrot, a honey bottle")),
+    dict(food_item("smiths_pasty", "Smith's Pasty", "minecraft:pumpkin_pie",
+                   ["Tools and armour wear a quarter slower for 20m.", "One buff food at a time.", "Human made."],
+                   8, 9.6, 1200, {"wear": 0.25}),
+         recipe=(["minecraft:iron_ingot", "minecraft:wheat", "minecraft:wheat", "minecraft:cooked_porkchop",
+                  "minecraft:coal"], 2, "an iron ingot, 2 wheat, a cooked porkchop, a coal")),
+    dict(food_item("knights_loaf", "Knight's Loaf", "minecraft:bread",
+                   ["+1 heart for 10m.", "One buff food at a time.", "Human made."],
+                   6, 10.0, 600, {"health": 2}),
+         recipe=(["minecraft:gold_ingot", "minecraft:bread", "minecraft:bread", "minecraft:golden_carrot",
+                  "minecraft:glistering_melon_slice"], 2, "a gold ingot, 2 bread, a golden carrot, a glistering melon slice")),
+]
+
+RACES = [("aurelia", "Humans", HUMAN)]
+
+COLLECTED = None
+
+
+def write(path, data):
+    if COLLECTED is not None:
+        COLLECTED[os.path.normpath(path)] = data
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf8", newline="\n") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+
+def main():
+    n = 0
+    for race, people, products in RACES:
+        for w in products:
+            key = w["key"]
+            item_id = f"{NS}:{key}"
+            items, count, text = w["recipe"]
+            craft = f"Craft ({people}): {text}." + (f" Makes {count}." if count > 1 else "")
+            item = {"schema_version": 1, "id": item_id, "display_name": w["name"], "lore": w["lore"] + [craft],
+                    "base_item": w["base"], "texture": f"{NS}:item/{key}", "stack_size": w["stack"], "rarity": "uncommon"}
+            if w.get("durability"):
+                item["durability"] = w["durability"]
+            if w.get("consume"):
+                item["consume"] = w["consume"]
+            item["mechanics"] = w["mechanics"]
+            write(os.path.join(CONTENT, "items", key + ".json"), item)
+            recipe = {"schema_version": 1, "id": item_id, "type": "shapeless", "unlock_permission": "race:" + race,
+                      "ingredients": items, "result": item_id}
+            if count > 1:
+                recipe["count"] = count
+            write(os.path.join(CONTENT, "recipes", key + ".json"), recipe)
+            n += 1
+    if COLLECTED is None:
+        icons()
+    print(f"wrote {n} race crafts")
+
+
+# ---- icons: small pixel art, drawn here so they can be redrawn ----
+def icons():
+    from PIL import Image
+    for name, draw in ICONS.items():
+        img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        draw(img.load())
+        os.makedirs(TEXTURES, exist_ok=True)
+        img.save(os.path.join(TEXTURES, name + ".png"))
+
+
+def rect(d, x0, y0, x1, y1, c):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            d[x, y] = c
+
+
+def ellipse(d, cx, cy, rx, ry, c, rim=None):
+    for y in range(16):
+        for x in range(16):
+            v = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2
+            if v <= 1:
+                d[x, y] = rim if rim and v > 0.62 else c
+
+
+def trail_rations(d):
+    # a cloth bundle tied with string, a strip of jerky on top
+    ellipse(d, 8, 10, 6.5, 4.5, (196, 168, 120, 255), (120, 96, 60, 255))
+    rect(d, 7, 5, 8, 14, (230, 220, 200, 255))
+    rect(d, 2, 9, 13, 9, (230, 220, 200, 255))
+    rect(d, 5, 3, 10, 5, (140, 70, 40, 255))
+    rect(d, 5, 3, 10, 3, (170, 95, 55, 255))
+
+
+def smiths_pasty(d):
+    # a half moon pasty with a crimped edge
+    for y in range(16):
+        for x in range(16):
+            v = ((x + 0.5 - 8) / 7) ** 2 + ((y + 0.5 - 12) / 7) ** 2
+            if v <= 1 and y < 12:
+                d[x, y] = (214, 160, 80, 255) if v < 0.7 else (160, 105, 45, 255)
+    rect(d, 1, 11, 14, 12, (150, 98, 40, 255))
+    for x in range(2, 14, 2):
+        d[x, 11] = (226, 186, 110, 255)
+    d[6, 7] = d[9, 8] = (110, 70, 30, 255)
+
+
+def knights_loaf(d):
+    # a long loaf with a gold band
+    ellipse(d, 8, 9, 7, 4, (200, 140, 60, 255), (130, 80, 30, 255))
+    for x in (5, 8, 11):
+        d[x, 7] = d[x - 1, 8] = (235, 190, 110, 255)
+    rect(d, 7, 6, 8, 12, (250, 210, 60, 255))
+    d[7, 6] = d[8, 12] = (200, 150, 30, 255)
+
+
+ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_loaf": knights_loaf}
+
+
+def check():
+    global COLLECTED
+    COLLECTED = {}
+    main()
+    drift = []
+    for path, data in sorted(COLLECTED.items()):
+        try:
+            with open(path, encoding="utf8") as f:
+                committed = json.load(f)
+        except (OSError, ValueError):
+            drift.append(path + " (missing or unreadable)")
+            continue
+        if committed != data:
+            drift.append(path)
+    return drift
+
+
+if __name__ == "__main__":
+    if "--check" in sys.argv:
+        bad = check()
+        for path in bad:
+            print("drift: " + path)
+        print("gen_race_crafts: " + ("in sync" if not bad else str(len(bad)) + " file(s) differ"))
+        sys.exit(1 if bad else 0)
+    main()

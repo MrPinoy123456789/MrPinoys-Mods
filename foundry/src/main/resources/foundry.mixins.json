@@ -41,6 +41,8 @@
     "PortalShapeWater",
     "PveEffects",
     "ElusiveEffects",
+    "FoodBuffHunger",
+    "FoodBuffWear",
     "SafeArrows",
     "SafeProjectiles",
     "SpearGlideCap",

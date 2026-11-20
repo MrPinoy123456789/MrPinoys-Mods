@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:smiths_pasty",
+  "type": "shapeless",
+  "unlock_permission": "race:aurelia",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:wheat",
+    "minecraft:wheat",
+    "minecraft:cooked_porkchop",
+    "minecraft:coal"
+  ],
+  "result": "kingdoms:smiths_pasty",
+  "count": 2
+}

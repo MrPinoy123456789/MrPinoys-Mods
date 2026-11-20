@@ -178,6 +178,11 @@ public final class MechanicTypes {
         action("consume_item", Param.id("item"), Param.integer("count", false, 1, 64));
         // The bola (on_bolt_hit): a player it hurt has their wings shut for seconds (no glide, wingbeat, wing dash or
         // double jump, an elytra too), then cannot have them shut again for immune seconds; struck targets only.
+        // Buff food (on_consume): one buff food at a time, this one in place of any before it, for seconds. hunger scales
+        // each bit of hunger (0.75 drains a quarter slower), wear is the chance each point of tool or armour wear is
+        // skipped, health is extra max health (2 is a heart). name keeps kinds apart; label is shown to the player.
+        action("buff_food", Param.name("name"), Param.text("label"), Param.integer("seconds", true, 1, 7200),
+                Param.decimal("hunger", false, 0.1, 1), Param.decimal("wear", false, 0, 0.9), Param.decimal("health", false, 0, 10));
         action("shut_wings", Param.integer("seconds", true, 1, 30), Param.integer("immune", false, 0, 60), Param.target());
         // A named on or off state of this item for the acting player (a loaded gun, a steadied aim); see condition flag.
         // Forgotten when they log out or die.

@@ -206,6 +206,20 @@ def creative_category(item):
     return "items"
 
 
+def components(item):
+    """Geyser's item components: the stack size, and for something eaten or drunk (consume) the eat or drink and its food,
+    so a Bedrock player can start eating it at all (the race crafts, 2026-11-20)."""
+    out = {"minecraft:max_stack_size": int(item.get("stack_size", 64))}
+    c = item.get("consume")
+    if c:
+        out["minecraft:consumable"] = {"consume_seconds": c.get("seconds", 1.6),
+                                       "animation": "drink" if c.get("drink") else "eat"}
+        if c.get("nutrition", 0) > 0 or c.get("always"):
+            out["minecraft:food"] = {"nutrition": c.get("nutrition", 0), "saturation": c.get("saturation", 0),
+                                     "can_always_eat": bool(c.get("always"))}
+    return out
+
+
 def main():
     mappings = {}
     pack_textures = {}
@@ -236,7 +250,7 @@ def main():
                 # custom item docs); without one the item is left out of the creative inventory and the book.
                 "creative_category": creative_category(item),
             },
-            "components": {"minecraft:max_stack_size": int(item.get("stack_size", 64))},
+            "components": components(item),
         })
     for skin in SKINS:
         ident = skin["model"]

@@ -1191,6 +1191,56 @@
         }
       }
     ],
+    "minecraft:bread": [
+      {
+        "type": "definition",
+        "model": "kingdoms:knights_loaf",
+        "bedrock_identifier": "kingdoms:knights_loaf",
+        "display_name": "Knight's Loaf",
+        "bedrock_options": {
+          "icon": "kingdoms:knights_loaf",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 64,
+          "minecraft:consumable": {
+            "consume_seconds": 1.6,
+            "animation": "eat"
+          },
+          "minecraft:food": {
+            "nutrition": 6,
+            "saturation": 10.0,
+            "can_always_eat": false
+          }
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:trail_rations",
+        "bedrock_identifier": "kingdoms:trail_rations",
+        "display_name": "Trail Rations",
+        "bedrock_options": {
+          "icon": "kingdoms:trail_rations",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 64,
+          "minecraft:consumable": {
+            "consume_seconds": 1.6,
+            "animation": "eat"
+          },
+          "minecraft:food": {
+            "nutrition": 8,
+            "saturation": 12.8,
+            "can_always_eat": false
+          }
+        }
+      }
+    ],
     "minecraft:prismarine_shard": [
       {
         "type": "definition",
@@ -1395,6 +1445,32 @@
         },
         "components": {
           "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:pumpkin_pie": [
+      {
+        "type": "definition",
+        "model": "kingdoms:smiths_pasty",
+        "bedrock_identifier": "kingdoms:smiths_pasty",
+        "display_name": "Smith's Pasty",
+        "bedrock_options": {
+          "icon": "kingdoms:smiths_pasty",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 64,
+          "minecraft:consumable": {
+            "consume_seconds": 1.6,
+            "animation": "eat"
+          },
+          "minecraft:food": {
+            "nutrition": 8,
+            "saturation": 9.6,
+            "can_always_eat": false
+          }
         }
       }
     ],

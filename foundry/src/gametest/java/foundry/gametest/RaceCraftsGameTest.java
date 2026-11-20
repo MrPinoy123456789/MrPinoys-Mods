@@ -1,0 +1,123 @@
+package foundry.gametest;
+
+import foundry.mc.FoodBuffs;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The race crafts of 2026-11-20 (tools/gen_race_crafts.py): each race crafts its own, anyone uses it.
+ * Humans: buff food, one at a time (Trail Rations: hunger a quarter slower; Smith's Pasty: wear a quarter slower;
+ * Knight's Loaf: a heart).
+ */
+public final class RaceCraftsGameTest {
+    static Item item(String id) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.parse(id));
+    }
+
+    @SuppressWarnings("removal")
+    static ServerPlayer player(GameTestHelper helper, double x, double z) {
+        var p = helper.makeMockServerPlayerInLevel();
+        p.setGameMode(GameType.SURVIVAL);
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        var at = helper.absoluteVec(new Vec3(x, 2, z));
+        p.snapTo(at.x, at.y, at.z, 0f, 0f);
+        return p;
+    }
+
+    /** Eats (or drinks) one of the held stack to the end, as a finished use does. */
+    static ItemStack consume(GameTestHelper helper, ServerPlayer p, String id) {
+        var stack = new ItemStack(item(id), 2);
+        p.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        return stack.getItem().finishUsingItem(stack, helper.getLevel(), p);
+    }
+
+    private static float exhaustion(ServerPlayer p) {
+        try {
+            var f = net.minecraft.world.food.FoodData.class.getDeclaredField("exhaustionLevel");
+            f.setAccessible(true);
+            return f.getFloat(p.getFoodData());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void setExhaustion(ServerPlayer p, float value) {
+        try {
+            var f = net.minecraft.world.food.FoodData.class.getDeclaredField("exhaustionLevel");
+            f.setAccessible(true);
+            f.setFloat(p.getFoodData(), value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Trail Rations feed 8 and make hunger count three quarters; a Knight's Loaf eaten after replaces that buff with a
+     * heart; one of each is used up. Each is a Human recipe.
+     */
+    @GameTest(maxTicks = 20)
+    public void buffFoodFeedsAndOneBuffReplacesTheLast(GameTestHelper helper) {
+        var p = player(helper, 1.5, 1.5);
+        p.getFoodData().setFoodLevel(4);
+        var left = consume(helper, p, "kingdoms:trail_rations");
+        helper.assertValueEqual(left.getCount(), 1, "one Trail Rations used up");
+        helper.assertValueEqual(p.getFoodData().getFoodLevel(), 12, "Trail Rations did not feed 8");
+        var buff = FoodBuffs.of(p);
+        helper.assertTrue(buff != null && buff.name().equals("trail_rations"), "no Trail Rations buff: " + buff);
+        setExhaustion(p, 0f);
+        p.causeFoodExhaustion(1.0f);
+        helper.assertTrue(Math.abs(exhaustion(p) - 0.75f) < 1e-4, "hunger did not drain a quarter slower: " + exhaustion(p));
+        helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.MAX_HEALTH) - 20) < 1e-6, "Trail Rations changed max health");
+        consume(helper, p, "kingdoms:knights_loaf");
+        buff = FoodBuffs.of(p);
+        helper.assertTrue(buff != null && buff.name().equals("knights_loaf"), "the loaf did not replace the rations: " + buff);
+        helper.assertTrue(Math.abs(p.getAttributeValue(Attributes.MAX_HEALTH) - 22) < 1e-6,
+                "the loaf did not add a heart: " + p.getAttributeValue(Attributes.MAX_HEALTH));
+        setExhaustion(p, 0f);
+        p.causeFoodExhaustion(1.0f);
+        helper.assertTrue(Math.abs(exhaustion(p) - 1f) < 1e-4, "the rations' slow hunger outlived the loaf");
+        for (String key : new String[] {"trail_rations", "smiths_pasty", "knights_loaf"}) {
+            helper.assertValueEqual(foundry.mc.RecipeUnlocks.nodeFor(Identifier.parse("kingdoms:" + key)), "race:aurelia",
+                    key + " is not a Human recipe");
+        }
+        helper.succeed();
+    }
+
+    /** Smith's Pasty: about a quarter of 400 points of wear on a pickaxe are skipped. */
+    @GameTest(maxTicks = 20)
+    public void smithsPastySkipsAQuarterOfTheWear(GameTestHelper helper) {
+        var p = player(helper, 3.5, 1.5);
+        consume(helper, p, "kingdoms:smiths_pasty");
+        helper.assertTrue(Math.abs(FoodBuffs.wearSkip(p) - 0.25) < 1e-9, "no Smith's Pasty buff");
+        var pick = new ItemStack(Items.DIAMOND_PICKAXE);
+        for (int i = 0; i < 400; i++) pick.hurtAndBreak(1, helper.getLevel(), p, item -> {});
+        int worn = pick.getDamageValue();
+        helper.assertTrue(worn >= 260 && worn <= 340, "400 points wore " + worn + ", want about 300");
+        helper.succeed();
+    }
+
+    /** The loaf's heart goes when its time runs out, and health over the new most is cut back. */
+    @GameTest(maxTicks = 80)
+    public void theLoafsHeartGoesWhenItEnds(GameTestHelper helper) {
+        var p = player(helper, 5.5, 1.5);
+        FoodBuffs.feed(p, "knights_loaf", "Knight's Loaf", 30, 1, 0, 2);
+        p.setHealth(22f);
+        helper.assertTrue(Math.abs(p.getMaxHealth() - 22) < 1e-6, "no heart while it lasts");
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(FoodBuffs.of(p) == null, "the buff outlasted its time");
+            helper.assertTrue(Math.abs(p.getMaxHealth() - 20) < 1e-6 && p.getHealth() <= 20f,
+                    "the heart stayed: max " + p.getMaxHealth() + ", health " + p.getHealth());
+            helper.succeed();
+        });
+    }
+}

@@ -265,6 +265,26 @@ final class FoundryItem extends SimplePolymerItem {
         return mechanics().stream().anyMatch(MechanicDef::charged);
     }
 
+    private static <T> void copy(net.minecraft.core.component.DataComponentType<T> type, ItemStack from, ItemStack to) {
+        T value = from.get(type);
+        if (value != null) to.set(type, value);
+        else to.remove(type);
+    }
+
+    /**
+     * Eaten or drunk to the end (an item with a consume field, the race crafts of 2026-11-20): vanilla feeds and uses it
+     * up, then its on_consume mechanics run for the player.
+     */
+    @Override
+    public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
+        var own = def();
+        ItemStack left = super.finishUsingItem(stack, level, entity);
+        if (own != null && own.consume() != null && entity instanceof ServerPlayer sp) {
+            MechanicHost.fire(Trigger.ON_CONSUME, contentId, mechanics(), sp, null);
+        }
+        return left;
+    }
+
     /** A held item has no end: the player decides when to let go. Items with no charged mechanic are untouched. */
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity entity) {
@@ -331,6 +351,14 @@ final class FoundryItem extends SimplePolymerItem {
         // charged ability recharges for the player this copy is for, it is left off, so their client draws no pose for a
         // press that cannot do anything (AbilityBar resends the inventory when it starts and when it is back).
         if (hasCharge() && drawFor(context)) out.set(net.minecraft.core.component.DataComponents.CONSUMABLE, CHARGE_LOOK);
+        // something to eat or drink: the client times and draws the same eat or drink the server runs
+        if (def != null && def.consume() != null) {
+            for (var type : java.util.List.<net.minecraft.core.component.DataComponentType<?>>of(
+                    net.minecraft.core.component.DataComponents.CONSUMABLE, net.minecraft.core.component.DataComponents.FOOD,
+                    net.minecraft.core.component.DataComponents.USE_REMAINDER)) {
+                copy(type, stack, out);
+            }
+        }
     }
 
     /**

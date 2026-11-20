@@ -590,6 +590,9 @@ public final class MechanicHost implements MechanicRunner.Host {
                 FairyFlight.lifted(player);
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "buff_food" -> FoodBuffs.feed(player, action.param("name", "food"), action.param("label", "Buff food"),
+                    action.intParam("seconds", 600) * 20, action.decimalParam("hunger", 1), action.decimalParam("wear", 0),
+                    action.decimalParam("health", 0));
             case "shut_wings" -> {
                 if (hit instanceof ServerPlayer flyer && hurt.contains(hit) && flyer != player
                         && !FairyEnchants.dodges(flyer, player, net.minecraft.network.chat.Component.literal("the bola"))) {

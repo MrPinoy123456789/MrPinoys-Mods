@@ -137,6 +137,14 @@ final class FoundryItems {
             }
             props.attributes(melee.build());
         }
+        if (def.consume() != null) props.component(DataComponents.CONSUMABLE, consumable(def.consume()));
+        if (def.consume() != null && def.consume().nutrition() > 0) {
+            props.component(DataComponents.FOOD, new net.minecraft.world.food.FoodProperties(def.consume().nutrition(),
+                    (float) def.consume().saturation(), def.consume().always()));
+        }
+        if (def.consume() != null && def.consume().returns() != null) {
+            props.usingConvertsTo(BuiltInRegistries.ITEM.getValue(Identifier.parse(def.consume().returns().toString())));
+        }
         if (!def.lore().isEmpty()) {
             List<Component> lines = def.lore().stream().<Component>map(Component::literal).toList();
             props.component(DataComponents.LORE, new ItemLore(lines));
@@ -164,6 +172,12 @@ final class FoundryItems {
             "minecraft:copper_axe", -3.2f, "minecraft:iron_axe", -3.1f, "minecraft:golden_axe", -3.0f,
             "minecraft:diamond_axe", -3.0f, "minecraft:netherite_axe", -3.0f);
     /** Axe based items with no durability of their own: vanilla's axe gives them one, taken off in applyNames. */
+    /** An eat or a drink of so many seconds, with the matching sound and no effects of its own (on_consume does those). */
+    static net.minecraft.world.item.component.Consumable consumable(ItemDef.Consume c) {
+        var b = c.drink() ? net.minecraft.world.item.component.Consumables.defaultDrink() : net.minecraft.world.item.component.Consumables.defaultFood();
+        return b.consumeSeconds((float) c.seconds()).build();
+    }
+
     private static final java.util.Set<foundry.core.Ident> UNWORN = ConcurrentHashMap.newKeySet();
 
     /** Vanilla's Item.Properties.spear numbers for each spear (Items, 26.3). */

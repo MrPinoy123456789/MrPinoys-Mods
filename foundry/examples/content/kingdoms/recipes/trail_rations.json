@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:trail_rations",
+  "type": "shapeless",
+  "unlock_permission": "race:aurelia",
+  "ingredients": [
+    "minecraft:bread",
+    "minecraft:bread",
+    "minecraft:cooked_beef",
+    "minecraft:cooked_beef",
+    "minecraft:golden_carrot",
+    "minecraft:honey_bottle"
+  ],
+  "result": "kingdoms:trail_rations",
+  "count": 4
+}
