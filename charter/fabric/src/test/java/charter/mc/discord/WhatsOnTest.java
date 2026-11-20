@@ -76,6 +76,16 @@ public final class WhatsOnTest {
                 WhatsOnCard.happyHourOpens("{\"rounds\":[{\"key\":\"happy\",\"enabled\":false}]}", NOW) == null);
         check("whatson: no rounds.json shows no line", WhatsOnCard.happyHourOpens(null, NOW) == null
                 && WhatsOnCard.happyHourOpens("not json", NOW) == null);
+        // Two windows (Currency 2026-11-20): the next to open. At 21:06 that is 00:00, and at 12:00 it is 16:00.
+        String two = "{\"happyHour\":{\"windows\":[{\"fromHour\":16,\"toHour\":20},{\"fromHour\":0,\"toHour\":4}]}}";
+        Long midnight = WhatsOnCard.happyHourOpens(two, NOW);
+        check("whatson: with two windows, the next to open (00:00 tonight)",
+                midnight != null && (midnight / 1000) % 86_400 == 0 && midnight > NOW && midnight - NOW < 3 * 3_600_000L);
+        long noon = (NOW / 86_400_000L) * 86_400_000L + 12 * 3_600_000L;
+        Long four = WhatsOnCard.happyHourOpens(two, noon);
+        check("whatson: with two windows, the next to open (16:00 today)", four != null && four - noon == 4 * 3_600_000L);
+        check("whatson: a windows list with none that opens shows no line",
+                WhatsOnCard.happyHourOpens("{\"happyHour\":{\"windows\":[]}}", NOW) == null);
         String text = WhatsOnCard.description(facts(0, List.of(), at, null, ""), "");
         check("whatson: a quiet card says when Happy Hour opens, in Discord's local time",
                 text.equals("**0 online now**\nHappy Hour: quiet evenings from <t:" + at / 1000 + ":t>"));
