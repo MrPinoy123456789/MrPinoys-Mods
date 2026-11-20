@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:oh_my_sharks",
+  "display_name": "Oh My Sharks",
+  "lore": [
+    "Off hand: a fin pops over a full chest.",
+    "Too many chests? You'll hear about it.",
+    "Merfolk made.",
+    "Craft (Merfolk): a string, 3 bone meal, a prismarine shard."
+  ],
+  "base_item": "minecraft:prismarine_shard",
+  "texture": "kingdoms:item/oh_my_sharks",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "mechanics": [
+    {
+      "trigger": "while_offhand",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "trinket",
+          "kind": "sharks"
+        }
+      ]
+    }
+  ]
+}

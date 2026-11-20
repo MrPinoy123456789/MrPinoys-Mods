@@ -884,11 +884,41 @@
       },
       {
         "type": "definition",
+        "model": "kingdoms:driftwood_charm",
+        "bedrock_identifier": "kingdoms:driftwood_charm",
+        "display_name": "Driftwood Charm",
+        "bedrock_options": {
+          "icon": "kingdoms:driftwood_charm",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
         "model": "kingdoms:pearl_charm",
         "bedrock_identifier": "kingdoms:pearl_charm",
         "display_name": "Pearl Charm",
         "bedrock_options": {
           "icon": "kingdoms:pearl_charm",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:sniffers_whistle",
+        "bedrock_identifier": "kingdoms:sniffers_whistle",
+        "display_name": "Sniffer's Whistle",
+        "bedrock_options": {
+          "icon": "kingdoms:sniffers_whistle",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
@@ -1000,6 +1030,21 @@
         "display_name": "Dusk Dorsal Fin",
         "bedrock_options": {
           "icon": "kingdoms:dorsal_fin_dusk",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:the_fih",
+        "bedrock_identifier": "kingdoms:the_fih",
+        "display_name": "The Fih",
+        "bedrock_options": {
+          "icon": "kingdoms:the_fih",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
@@ -1400,6 +1445,36 @@
         "display_name": "Dusk Fins",
         "bedrock_options": {
           "icon": "kingdoms:merfolk_fins_dusk",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:mermaids_comb",
+        "bedrock_identifier": "kingdoms:mermaids_comb",
+        "display_name": "Mermaid's Comb",
+        "bedrock_options": {
+          "icon": "kingdoms:mermaids_comb",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:oh_my_sharks",
+        "bedrock_identifier": "kingdoms:oh_my_sharks",
+        "display_name": "Oh My Sharks",
+        "bedrock_options": {
+          "icon": "kingdoms:oh_my_sharks",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"

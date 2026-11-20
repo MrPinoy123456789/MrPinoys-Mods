@@ -1,0 +1,215 @@
+package foundry.mc;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.animal.sniffer.Sniffer;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The Merfolk trinkets of 2026-11-20 (owner: "Make: driftwood charm / mermaids comb / ... / The Fih / Sniffer's Whistle
+ * / Oh My Sharks"): toys and small conveniences, no fighting use. An off hand trinket's while_offhand runs
+ * {@code trinket} once a second, which keeps its kind on for a moment; this class does the per tick part.
+ * <ul>
+ *   <li>driftwood: in water, not sneaking, the holder floats up to the surface and bobs there.</li>
+ *   <li>fih: jumping up out of water flops like a fish (a cod's flop and a splash).</li>
+ *   <li>sharks: opening a completely full chest pops a fin of bubbles over it; standing near ten or more chests says
+ *       "oh my sharks" on the action bar, at most every two minutes.</li>
+ * </ul>
+ * And two used by hand: sparkles (the Mermaid's Comb, a trail on another player for a few minutes, cosmetic, so it
+ * crosses the PvE line) and the Sniffer's Whistle (sniffers nearby walk to the player and dig again sooner).
+ */
+public final class Trinkets {
+    /** How long a trinket kind stays on after its last once a second run. */
+    static final int ON_TICKS = 30;
+    /** A whistled sniffer's wait to dig again is halved, never below this (two minutes; vanilla's is eight). */
+    static final long SNIFF_FLOOR = 2400;
+    static final int CHEST_RADIUS = 6;
+    static final int SHARKS_EVERY = 2400;
+
+    private static final Map<UUID, Map<String, Long>> ON = new HashMap<>();
+    private static final Map<UUID, Boolean> WAS_IN_WATER = new HashMap<>();
+    private static final Map<UUID, Long> LAST_FLOP = new HashMap<>();
+    private static final Map<UUID, Long> SHARKS_TOLD = new HashMap<>();
+    private static final Map<UUID, Integer> SHARKS_RUNS = new HashMap<>();
+    private static final Map<UUID, Long> SPARKLE_UNTIL = new HashMap<>();
+
+    private Trinkets() {}
+
+    private static long now(ServerPlayer p) {
+        return p.level().getServer().getTickCount();
+    }
+
+    /** The {@code trinket} action: keeps this kind on for the holder. */
+    static void mark(ServerPlayer player, String kind) {
+        ON.computeIfAbsent(player.getUUID(), k -> new HashMap<>()).put(kind, now(player) + ON_TICKS);
+        if (kind.equals("sharks") && SHARKS_RUNS.merge(player.getUUID(), 1, Integer::sum) % 30 == 1) sharksNear(player);
+    }
+
+    /** True while this kind is on for the player. */
+    public static boolean on(ServerPlayer player, String kind) {
+        var kinds = ON.get(player.getUUID());
+        Long until = kinds == null ? null : kinds.get(kind);
+        return until != null && now(player) < until;
+    }
+
+    static void register() {
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl) chestOpened(sp, sl, hit.getBlockPos());
+            return InteractionResult.PASS;
+        });
+    }
+
+    static void tick(MinecraftServer server) {
+        long now = server.getTickCount();
+        if (now % 4 == 0 && !SPARKLE_UNTIL.isEmpty()) sparkleTick(server, now);
+        if (ON.isEmpty()) return;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!ON.containsKey(p.getUUID()) || !p.isAlive() || p.isSpectator()) continue;
+            if (on(p, "driftwood")) float_(p);
+            if (on(p, "fih")) flop(p, now);
+        }
+    }
+
+    /** Driftwood: under the surface and not sneaking or riding, the holder rises gently and bobs at the top. */
+    private static void float_(ServerPlayer p) {
+        if (!p.isInWater() || p.isShiftKeyDown() || p.isPassenger() || p.getAbilities().flying) return;
+        if (!p.isUnderWater()) return;
+        Vec3 v = p.getDeltaMovement();
+        if (v.y >= 0.08) return;
+        p.setDeltaMovement(v.x, 0.1, v.z);
+        p.syncVelocity = true;
+    }
+
+    /** The Fih: out of the water going up, a cod's flop and a little splash. */
+    private static void flop(ServerPlayer p, long now) {
+        boolean in = p.isInWater();
+        Boolean was = WAS_IN_WATER.put(p.getUUID(), in);
+        if (was == null || !was || in || p.getDeltaMovement().y <= 0) return;
+        Long last = LAST_FLOP.get(p.getUUID());
+        if (last != null && now - last < 10) return;
+        LAST_FLOP.put(p.getUUID(), now);
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.COD_FLOP, SoundSource.PLAYERS, 0.7f, 1.2f);
+        p.level().sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 10, 0.3, 0.1, 0.3, 0.1);
+    }
+
+    /** The tick of this player's last flop, or null (for tests). */
+    public static Long lastFlop(UUID player) {
+        return LAST_FLOP.get(player);
+    }
+
+    /** Oh My Sharks: a full chest opened by a holder gets a fin of bubbles over it. True when it did (for tests). */
+    public static boolean chestOpened(ServerPlayer p, ServerLevel level, BlockPos pos) {
+        if (!on(p, "sharks")) return false;
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChestBlock chest)) return false;
+        Container box = ChestBlock.getContainer(chest, state, level, pos, true);
+        if (box == null || !full(box)) return false;
+        // a fin: a short rising column, leaning back at the top
+        for (int i = 0; i < 6; i++) {
+            level.sendParticles(ParticleTypes.BUBBLE_POP, pos.getX() + 0.5 - i * 0.04, pos.getY() + 1.1 + i * 0.12,
+                    pos.getZ() + 0.5, 2, 0.02, 0.02, 0.02, 0);
+        }
+        level.playSound(null, pos, SoundEvents.DOLPHIN_PLAY, SoundSource.PLAYERS, 0.6f, 1.3f);
+        return true;
+    }
+
+    private static boolean full(Container box) {
+        for (int i = 0; i < box.getContainerSize(); i++) {
+            var s = box.getItem(i);
+            if (s.isEmpty() || s.getCount() < s.getMaxStackSize()) return false;
+        }
+        return true;
+    }
+
+    /** Chests within six blocks of the player; at ten or more, "oh my sharks" at most every two minutes. */
+    public static int sharksNear(ServerPlayer p) {
+        var level = p.level();
+        BlockPos at = p.blockPosition();
+        int chests = 0;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-CHEST_RADIUS, -CHEST_RADIUS, -CHEST_RADIUS),
+                at.offset(CHEST_RADIUS, CHEST_RADIUS, CHEST_RADIUS))) {
+            if (level.isLoaded(q) && level.getBlockState(q).getBlock() instanceof ChestBlock) chests++;
+        }
+        long now = now(p);
+        Long told = SHARKS_TOLD.get(p.getUUID());
+        if (chests >= 10 && (told == null || now - told >= SHARKS_EVERY)) {
+            SHARKS_TOLD.put(p.getUUID(), now);
+            p.sendSystemMessage(Component.literal("oh my sharks").withStyle(ChatFormatting.AQUA), true);
+        }
+        return chests;
+    }
+
+    /** The Mermaid's Comb: sparkles trail this player for {@code ticks}, and they are told who gave them. */
+    static void sparkle(ServerPlayer giver, ServerPlayer target, int ticks) {
+        if (giver == target) return;
+        SPARKLE_UNTIL.put(target.getUUID(), now(target) + ticks);
+        target.sendSystemMessage(Component.literal("Sparkles from " + giver.getName().getString())
+                .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+        giver.sendSystemMessage(Component.literal("You gave " + target.getName().getString() + " sparkles")
+                .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+    }
+
+    /** True while sparkles trail this player. */
+    public static boolean sparkling(ServerPlayer p) {
+        Long until = SPARKLE_UNTIL.get(p.getUUID());
+        return until != null && now(p) < until;
+    }
+
+    private static void sparkleTick(MinecraftServer server, long now) {
+        SPARKLE_UNTIL.values().removeIf(until -> until <= now);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            Long until = SPARKLE_UNTIL.get(p.getUUID());
+            if (until == null || p.isInvisible() || p.isSpectator()) continue;
+            p.level().sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 0.3, p.getZ(), 2, 0.25, 0.3, 0.25, 0.01);
+        }
+    }
+
+    /**
+     * The Sniffer's Whistle: every sniffer within {@code radius} that is not leashed or riding walks to the player, and
+     * its wait to dig again is halved (never below two minutes). Returns how many came.
+     */
+    static int whistle(ServerPlayer p, double radius) {
+        var level = p.level();
+        int came = 0;
+        for (Sniffer s : level.getEntitiesOfClass(Sniffer.class, p.getBoundingBox().inflate(radius),
+                s -> s.isAlive() && !s.isLeashed() && !s.isPassenger() && s.distanceToSqr(p) <= radius * radius)) {
+            var brain = s.getBrain();
+            brain.setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(p, 1.0f, 2));
+            if (brain.hasMemoryValue(MemoryModuleType.SNIFF_COOLDOWN)) {
+                long left = brain.getTimeUntilExpiry(MemoryModuleType.SNIFF_COOLDOWN);
+                if (left > SNIFF_FLOOR) {
+                    brain.setMemoryWithExpiry(MemoryModuleType.SNIFF_COOLDOWN, net.minecraft.util.Unit.INSTANCE,
+                            Math.max(SNIFF_FLOOR, left / 2));
+                }
+            }
+            came++;
+        }
+        p.sendSystemMessage(Component.literal(came == 0 ? "No sniffers heard you" : came + (came == 1 ? " sniffer" : " sniffers") + " coming")
+                .withStyle(ChatFormatting.GREEN), true);
+        return came;
+    }
+
+    static void clear() {
+        ON.clear();
+        WAS_IN_WATER.clear();
+        LAST_FLOP.clear();
+        SHARKS_TOLD.clear();
+        SHARKS_RUNS.clear();
+        SPARKLE_UNTIL.clear();
+    }
+}

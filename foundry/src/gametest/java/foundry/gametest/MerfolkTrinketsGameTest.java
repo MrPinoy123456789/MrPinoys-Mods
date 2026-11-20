@@ -1,0 +1,141 @@
+package foundry.gametest;
+
+import foundry.mc.MechanicHost;
+import foundry.mc.Trinkets;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.animal.sniffer.Sniffer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The Merfolk trinkets of 2026-11-20 (tools/gen_race_crafts.py, foundry.mc.Trinkets): the Driftwood Charm floats its
+ * holder up in water unless they sneak; the Fih flops when its holder jumps out of water; Oh My Sharks pops a fin over a
+ * full chest and counts chests nearby; the Mermaid's Comb sparkles another player (a Shel'dorian too) and wears; the
+ * Sniffer's Whistle calls sniffers and halves their wait to dig, never below two minutes. All are Merfolk recipes.
+ */
+public final class MerfolkTrinketsGameTest {
+    private static ItemStack stack(String id) {
+        return new ItemStack(RaceCraftsGameTest.item(id));
+    }
+
+    private static void field(ServerPlayer p, String name, boolean value) {
+        try {
+            var f = net.minecraft.world.entity.Entity.class.getDeclaredField(name);
+            f.setAccessible(true);
+            f.setBoolean(p, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Driftwood: under water and not sneaking, the holder is pushed up; sneaking, they are left to sink. */
+    @GameTest(maxTicks = 60)
+    public void driftwoodFloatsUnlessYouSneak(GameTestHelper helper) {
+        var floater = RaceCraftsGameTest.player(helper, 1.5, 1.5);
+        var diver = RaceCraftsGameTest.player(helper, 3.5, 1.5);
+        floater.setItemInHand(InteractionHand.OFF_HAND, stack("kingdoms:driftwood_charm"));
+        diver.setItemInHand(InteractionHand.OFF_HAND, stack("kingdoms:driftwood_charm"));
+        diver.setShiftKeyDown(true);
+        helper.onEachTick(() -> {
+            for (var p : new ServerPlayer[] {floater, diver}) {
+                field(p, "wasTouchingWater", true);
+                field(p, "wasEyeInWater", true);
+                if (p.getDeltaMovement().y > 0.05) return;
+                p.setDeltaMovement(0, -0.05, 0);
+            }
+        });
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(Trinkets.on(floater, "driftwood"), "the Driftwood Charm is not on");
+            helper.assertTrue(floater.getDeltaMovement().y >= 0.09, "the holder did not float up: " + floater.getDeltaMovement());
+            helper.assertTrue(diver.getDeltaMovement().y < 0, "a sneaking holder was pushed up: " + diver.getDeltaMovement());
+            helper.succeed();
+        });
+    }
+
+    /** The Fih: going from in the water to out of it, moving up, flops once. */
+    @GameTest(maxTicks = 60)
+    public void theFihFlopsOutOfWater(GameTestHelper helper) {
+        var fish = RaceCraftsGameTest.player(helper, 5.5, 1.5);
+        fish.setItemInHand(InteractionHand.OFF_HAND, stack("kingdoms:the_fih"));
+        helper.runAfterDelay(22, () -> field(fish, "wasTouchingWater", true));
+        helper.runAfterDelay(24, () -> {
+            helper.assertTrue(Trinkets.lastFlop(fish.getUUID()) == null, "it flopped while still in the water");
+            field(fish, "wasTouchingWater", false);
+            fish.setDeltaMovement(0, 0.4, 0);
+        });
+        helper.runAfterDelay(27, () -> {
+            helper.assertTrue(Trinkets.lastFlop(fish.getUUID()) != null, "no flop on jumping out of the water");
+            helper.succeed();
+        });
+    }
+
+    /** Oh My Sharks: a full chest pops a fin, a half full one does not, and ten chests nearby are counted. */
+    @GameTest(maxTicks = 60)
+    public void ohMySharksSpotsAFullChest(GameTestHelper helper) {
+        var hoarder = RaceCraftsGameTest.player(helper, 1.5, 4.5);
+        hoarder.setItemInHand(InteractionHand.OFF_HAND, stack("kingdoms:oh_my_sharks"));
+        BlockPos full = new BlockPos(1, 2, 6), half = new BlockPos(3, 2, 6);
+        helper.setBlock(full, Blocks.CHEST);
+        helper.setBlock(half, Blocks.CHEST);
+        var fullBox = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(full, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
+        var halfBox = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(half, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
+        for (int i = 0; i < fullBox.getContainerSize(); i++) fullBox.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        halfBox.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        for (int i = 0; i < 8; i++) helper.setBlock(new BlockPos(i % 4 + 4, 2, 8 + i / 4 * 2), Blocks.CHEST);
+        helper.runAfterDelay(22, () -> {
+            var level = helper.getLevel();
+            helper.assertTrue(Trinkets.chestOpened(hoarder, level, helper.absolutePos(full)), "no fin over a full chest");
+            helper.assertFalse(Trinkets.chestOpened(hoarder, level, helper.absolutePos(half)), "a fin over a half full chest");
+            int near = Trinkets.sharksNear(hoarder);
+            helper.assertTrue(near >= 10, "ten chests nearby counted as " + near);
+            helper.succeed();
+        });
+    }
+
+    /** The Mermaid's Comb sparkles another player, a Shel'dorian across the PvE line too, and wears a point a use. */
+    @GameTest(maxTicks = 40)
+    public void theCombSparklesAFriendAndWears(GameTestHelper helper) {
+        var giver = RaceCraftsGameTest.player(helper, 1.5, 7.5);
+        var friend = RaceCraftsGameTest.player(helper, 3.5, 7.5);
+        var farmer = RaceCraftsGameTest.player(helper, 5.5, 7.5);
+        giver.setItemInHand(InteractionHand.MAIN_HAND, stack("kingdoms:mermaids_comb"));
+        foundry.mc.RaceTraitsRuntime.assign(farmer, PveGameTest.pveTrait());
+        MechanicHost.strike("comb", giver, friend);
+        MechanicHost.strike("comb", giver, farmer);
+        helper.assertTrue(Trinkets.sparkling(friend), "the friend has no sparkles");
+        helper.assertTrue(Trinkets.sparkling(farmer), "a Shel'dorian missed out on a harmless gift");
+        helper.assertFalse(Trinkets.sparkling(giver), "the giver sparkled themselves");
+        helper.assertValueEqual(giver.getMainHandItem().getDamageValue(), 2, "two uses did not wear the comb two points");
+        foundry.mc.RaceTraitsRuntime.assign(farmer, null);
+        helper.succeed();
+    }
+
+    /** The whistle: a sniffer 10 blocks off walks to the player, and its 8 minute wait to dig is halved to 4. */
+    @GameTest(maxTicks = 40)
+    public void theWhistleCallsSniffers(GameTestHelper helper) {
+        var farmer = RaceCraftsGameTest.player(helper, 1.5, 1.5);
+        farmer.setItemInHand(InteractionHand.MAIN_HAND, stack("kingdoms:sniffers_whistle"));
+        Sniffer sniffer = (Sniffer) helper.spawn(EntityTypes.SNIFFER, new Vec3(1.5, 2, 9.5));
+        sniffer.getBrain().setMemoryWithExpiry(MemoryModuleType.SNIFF_COOLDOWN, net.minecraft.util.Unit.INSTANCE, 9600L);
+        RaceCraftsGameTest.item("kingdoms:sniffers_whistle").use(helper.getLevel(), farmer, InteractionHand.MAIN_HAND);
+        var target = sniffer.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
+        helper.assertTrue(target.isPresent(), "the sniffer was not called");
+        long left = sniffer.getBrain().getTimeUntilExpiry(MemoryModuleType.SNIFF_COOLDOWN);
+        helper.assertTrue(left <= 4800 && left >= 2400, "its wait to dig is " + left + ", want halved to 4800");
+        helper.assertValueEqual(farmer.getMainHandItem().getDamageValue(), 1, "the whistle did not wear");
+        for (String key : new String[] {"driftwood_charm", "mermaids_comb", "the_fih", "sniffers_whistle", "oh_my_sharks"}) {
+            helper.assertValueEqual(foundry.mc.RecipeUnlocks.nodeFor(Identifier.parse("kingdoms:" + key)), "race:azurius",
+                    key + " is not a Merfolk recipe");
+        }
+        helper.succeed();
+    }
+}

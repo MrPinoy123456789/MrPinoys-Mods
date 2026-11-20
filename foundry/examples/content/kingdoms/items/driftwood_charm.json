@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:driftwood_charm",
+  "display_name": "Driftwood Charm",
+  "lore": [
+    "Off hand: you float up and bob at the surface.",
+    "Sneak to dive.",
+    "Wears out after an hour in water.",
+    "Merfolk made.",
+    "Craft (Merfolk): a stripped oak log, a kelp, a string."
+  ],
+  "base_item": "minecraft:nautilus_shell",
+  "texture": "kingdoms:item/driftwood_charm",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "durability": 360,
+  "mechanics": [
+    {
+      "trigger": "while_offhand",
+      "conditions": [],
+      "actions": [
+        {
+          "type": "trinket",
+          "kind": "driftwood"
+        }
+      ]
+    },
+    {
+      "trigger": "while_offhand",
+      "conditions": [
+        {
+          "type": "in_water_body",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "wear",
+          "amount": 1,
+          "every": 10
+        }
+      ]
+    }
+  ]
+}

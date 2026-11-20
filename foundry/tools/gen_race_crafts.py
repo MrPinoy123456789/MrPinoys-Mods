@@ -121,7 +121,53 @@ MERFOLK = [
                   "minecraft:kelp"], 1, "a nautilus shell, a rabbit's foot, a gold ingot, 2 kelp")),
 ]
 
-RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE), ("azurius", "Merfolk", MERFOLK)]
+def trinket(kind):
+    return {"type": "trinket", "kind": kind}
+
+
+def sound(name, volume=1.0, pitch=1.0):
+    return {"type": "play_sound", "sound": name, "volume": volume, "pitch": pitch}
+
+
+# ---- Merfolk trinkets (owner, 2026-11-20: "Make: driftwood charm / mermaids comb / ... / The Fih / Sniffer's Whistle
+# / Oh My Sharks"): toys and small conveniences, no fighting use (foundry.mc.Trinkets). Cheap on purpose. ----
+MERFOLK_TRINKETS = [
+    dict(charm("driftwood_charm", "Driftwood Charm", "minecraft:nautilus_shell",
+               ["Off hand: you float up and bob at the surface.", "Sneak to dive.", "Wears out after an hour in water.",
+                "Merfolk made."], 360,
+               [offhand([], [trinket("driftwood")]),
+                offhand([{"type": "in_water_body", "value": True}], [wear(10)])]),
+         recipe=(["minecraft:stripped_oak_log", "minecraft:kelp", "minecraft:string"], 1,
+                 "a stripped oak log, a kelp, a string")),
+    dict(charm("mermaids_comb", "Mermaid's Comb", "minecraft:prismarine_shard",
+               ["Right click a player: sparkles for 3m.", "A gift. Wears out after 64 uses.", "Merfolk made."], 64,
+               [{"name": "Comb", "trigger": "on_use", "cooldown_ticks": 100,
+                 "actions": [sound("minecraft:block.amethyst_block.chime", 1.0, 1.4),
+                             {"type": "launch_bolt", "tag": "comb", "range": 6, "speed": 2.0, "particle": "minecraft:end_rod",
+                              "radius": 0.6}]},
+                {"trigger": "on_bolt_hit", "tag": "comb",
+                 "actions": [{"type": "sparkle", "seconds": 180, "target": "hit"}, wear()]}]),
+         recipe=(["minecraft:prismarine_shard", "minecraft:prismarine_shard", "minecraft:gold_nugget"], 1,
+                 "2 prismarine shards, a gold nugget")),
+    dict(charm("the_fih", "The Fih", "minecraft:prismarine_crystals",
+               ["Off hand: flop like a fish", "when you jump out of water.", "im a fih so i swim", "Merfolk made."], 0,
+               [offhand([], [trinket("fih")])]),
+         recipe=(["minecraft:cod", "minecraft:kelp", "minecraft:string"], 1, "a raw cod, a kelp, a string")),
+    dict(charm("sniffers_whistle", "Sniffer's Whistle", "minecraft:nautilus_shell",
+               ["Right click: sniffers within 32 blocks come to you", "and dig again sooner.",
+                "Wears out after 64 whistles.", "Merfolk made."], 64,
+               [{"name": "Whistle", "trigger": "on_use", "cooldown_ticks": 600,
+                 "actions": [sound("minecraft:entity.sniffer.happy", 1.0, 1.3), {"type": "whistle", "radius": 32}, wear()]}]),
+         recipe=(["minecraft:bone", "minecraft:prismarine_shard", "minecraft:prismarine_shard", "minecraft:sea_pickle"], 1,
+                 "a bone, 2 prismarine shards, a sea pickle")),
+    dict(charm("oh_my_sharks", "Oh My Sharks", "minecraft:prismarine_shard",
+               ["Off hand: a fin pops over a full chest.", "Too many chests? You'll hear about it.", "Merfolk made."], 0,
+               [offhand([], [trinket("sharks")])]),
+         recipe=(["minecraft:string", "minecraft:bone_meal", "minecraft:bone_meal", "minecraft:bone_meal",
+                  "minecraft:prismarine_shard"], 1, "a string, 3 bone meal, a prismarine shard")),
+]
+
+RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE), ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS)]
 
 COLLECTED = None
 
@@ -231,12 +277,47 @@ def charm_icon(d, kind):
         ellipse(d, 8, 10, 5, 5, (60, 150, 140, 255), (30, 90, 90, 255))
         for x, y in ((5, 10), (6, 9), (7, 10), (8, 11), (9, 10), (10, 9), (11, 10)):
             d[x, y] = (170, 230, 220, 255)
+    elif kind == "driftwood":
+        rect(d, 4, 7, 11, 12, (170, 150, 120, 255))
+        rect(d, 4, 7, 11, 7, (200, 185, 160, 255))
+        rect(d, 4, 12, 11, 12, (120, 100, 75, 255))
+        d[6, 9] = d[9, 10] = d[7, 11] = (130, 110, 85, 255)
+    elif kind == "tooth":
+        for y in range(6, 14):
+            w = max(0, (13 - y) // 2)
+            rect(d, 8 - w, y, 8 + w, y, (240, 236, 220, 255))
+        d[8, 13] = (200, 195, 180, 255)
+        d[5, 6] = d[11, 6] = (120, 90, 60, 255)
     else:
         # a spiral conch shell
         ellipse(d, 8, 10.5, 5.5, 4.5, (235, 190, 160, 255), (170, 110, 90, 255))
         for x, y in ((8, 9), (9, 10), (8, 11), (7, 10), (7, 9), (10, 11)):
             d[x, y] = (200, 130, 110, 255)
         rect(d, 12, 11, 13, 12, (250, 220, 200, 255))
+
+
+def comb_icon(d):
+    rect(d, 2, 5, 13, 7, (60, 170, 160, 255))
+    rect(d, 2, 5, 13, 5, (140, 230, 220, 255))
+    for x in range(2, 14, 2):
+        rect(d, x, 8, x, 12, (50, 140, 135, 255))
+    d[7, 6] = d[8, 6] = (250, 220, 120, 255)
+
+
+def fih_icon(d):
+    ellipse(d, 7, 8, 5, 3, (240, 140, 60, 255), (170, 80, 30, 255))
+    for x, y in ((12, 6), (13, 5), (12, 10), (13, 11), (12, 7), (12, 9), (12, 8)):
+        d[x, y] = (200, 100, 40, 255)
+    d[4, 7] = (20, 20, 20, 255)
+    d[7, 4] = d[8, 4] = (200, 100, 40, 255)
+
+
+def whistle_icon(d):
+    rect(d, 3, 7, 11, 10, (190, 180, 150, 255))
+    rect(d, 3, 7, 11, 7, (225, 215, 190, 255))
+    rect(d, 11, 6, 13, 11, (140, 120, 90, 255))
+    d[6, 8] = d[6, 9] = (60, 50, 40, 255)
+    rect(d, 1, 8, 2, 9, (60, 160, 150, 255))
 
 
 def bottle(liquid, glow):
@@ -258,7 +339,9 @@ ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_
          "delvers_draught": bottle((220, 160, 40, 255), (255, 240, 170, 255)),
          "bloomwake": bottle((90, 190, 90, 255), (230, 255, 200, 255)),
          "pearl_charm": lambda d: charm_icon(d, "pearl"), "tide_charm": lambda d: charm_icon(d, "tide"),
-         "conch_charm": lambda d: charm_icon(d, "conch")}
+         "conch_charm": lambda d: charm_icon(d, "conch"),
+         "driftwood_charm": lambda d: charm_icon(d, "driftwood"), "mermaids_comb": comb_icon,
+         "the_fih": fih_icon, "sniffers_whistle": whistle_icon, "oh_my_sharks": lambda d: charm_icon(d, "tooth")}
 
 
 def check():

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:mermaids_comb",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:gold_nugget"
+  ],
+  "result": "kingdoms:mermaids_comb"
+}

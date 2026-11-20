@@ -203,6 +203,7 @@ public final class FoundryMod implements ModInitializer {
         MadeBy.register();
         Bonuses.register();
         FoodBuffs.register();
+        Trinkets.register();
         Parry.register();
         ShieldBreak.register();
         Pve.register();
@@ -256,6 +257,7 @@ public final class FoundryMod implements ModInitializer {
             RaceTraitsRuntime.tick(server);
             FairyFlight.tick(server);
             FoodBuffs.tick(server);
+            Trinkets.tick(server);
             GliderView.tick(server);
             ElytraSmash.tick(server);
             ElytraRaces.tick(server);
@@ -303,6 +305,7 @@ public final class FoundryMod implements ModInitializer {
             FairyEnchants.clear();
             FoodBuffs.clear();
             Charms.clear();
+            Trinkets.clear();
             ElytraSmash.clear();
             ElytraRaces.clear();
             RocketBan.clear();

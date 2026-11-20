@@ -427,7 +427,7 @@ public final class MechanicHost implements MechanicRunner.Host {
     }
 
     /** The steps that only show or sound, and so may still play on a player across the PvE line. */
-    private static final java.util.Set<String> COSMETIC = java.util.Set.of("play_sound", "particle_shape", "spawn_particles");
+    private static final java.util.Set<String> COSMETIC = java.util.Set.of("play_sound", "particle_shape", "spawn_particles", "sparkle");
     /** The steps that work on the entity struck whatever their target says, so the PvE line is checked against it. */
     private static final java.util.Set<String> ON_STRUCK = java.util.Set.of("combo", "crack_armour", "mark", "mark_pull", "bleed", "fairy_fire",
             "steal", "remove_effect", "shut_wings");
@@ -594,6 +594,11 @@ public final class MechanicHost implements MechanicRunner.Host {
                 FairyFlight.lifted(player);
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "trinket" -> Trinkets.mark(player, action.param("kind", ""));
+            case "sparkle" -> {
+                if (hit instanceof ServerPlayer friend) Trinkets.sparkle(player, friend, action.intParam("seconds", 180) * 20);
+            }
+            case "whistle" -> Trinkets.whistle(player, action.decimalParam("radius", 32));
             case "wear" -> Charms.wear(player, contentId, action.intParam("amount", 1), action.intParam("every", 1));
             case "buff_food" -> FoodBuffs.feed(player, action.param("name", "food"), action.param("label", "Buff food"),
                     action.intParam("seconds", 600) * 20, action.decimalParam("hunger", 1), action.decimalParam("wear", 0),

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:sniffers_whistle",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:bone",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:sea_pickle"
+  ],
+  "result": "kingdoms:sniffers_whistle"
+}

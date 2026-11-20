@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:the_fih",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:cod",
+    "minecraft:kelp",
+    "minecraft:string"
+  ],
+  "result": "kingdoms:the_fih"
+}

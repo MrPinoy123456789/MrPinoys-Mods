@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:driftwood_charm",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:stripped_oak_log",
+    "minecraft:kelp",
+    "minecraft:string"
+  ],
+  "result": "kingdoms:driftwood_charm"
+}

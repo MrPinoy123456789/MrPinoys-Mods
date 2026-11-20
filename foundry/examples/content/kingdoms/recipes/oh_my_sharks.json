@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:oh_my_sharks",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:string",
+    "minecraft:bone_meal",
+    "minecraft:bone_meal",
+    "minecraft:bone_meal",
+    "minecraft:prismarine_shard"
+  ],
+  "result": "kingdoms:oh_my_sharks"
+}

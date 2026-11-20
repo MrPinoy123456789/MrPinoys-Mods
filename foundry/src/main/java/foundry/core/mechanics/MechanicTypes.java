@@ -183,6 +183,11 @@ public final class MechanicTypes {
         // skipped, health is extra max health (2 is a heart). name keeps kinds apart; label is shown to the player.
         // Wears this item (in the off hand, else the main hand) amount points, once every every runs of the mechanic (a
         // charm wears one point every 10 seconds of use). A worn out item breaks as a tool does.
+        // The Merfolk trinkets (foundry.mc.Trinkets): trinket keeps an off hand toy's kind on (driftwood, fih, sharks);
+        // sparkle trails the player struck with sparkles for seconds (cosmetic); whistle calls sniffers within radius.
+        action("trinket", Param.name("kind"));
+        action("sparkle", Param.integer("seconds", true, 5, 900), Param.target());
+        action("whistle", Param.decimal("radius", true, 4, 48));
         action("wear", Param.integer("amount", false, 1, 10), Param.integer("every", false, 1, 600));
         action("buff_food", Param.name("name"), Param.text("label"), Param.integer("seconds", true, 1, 7200),
                 Param.decimal("hunger", false, 0.1, 1), Param.decimal("wear", false, 0, 0.9), Param.decimal("health", false, 0, 10));

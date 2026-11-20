@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:mermaids_comb",
+  "display_name": "Mermaid's Comb",
+  "lore": [
+    "Right click a player: sparkles for 3m.",
+    "A gift. Wears out after 64 uses.",
+    "Merfolk made.",
+    "Craft (Merfolk): 2 prismarine shards, a gold nugget."
+  ],
+  "base_item": "minecraft:prismarine_shard",
+  "texture": "kingdoms:item/mermaids_comb",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "durability": 64,
+  "mechanics": [
+    {
+      "name": "Comb",
+      "trigger": "on_use",
+      "cooldown_ticks": 100,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.amethyst_block.chime",
+          "volume": 1.0,
+          "pitch": 1.4
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "comb",
+          "range": 6,
+          "speed": 2.0,
+          "particle": "minecraft:end_rod",
+          "radius": 0.6
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "comb",
+      "actions": [
+        {
+          "type": "sparkle",
+          "seconds": 180,
+          "target": "hit"
+        },
+        {
+          "type": "wear",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}
