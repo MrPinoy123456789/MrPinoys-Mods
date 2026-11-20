@@ -86,6 +86,7 @@
       "charter.gametest.KeepModesGameTest",
       "charter.gametest.BuildAreaGameTest",
       "charter.gametest.BuildAreaWandGameTest",
+      "charter.gametest.AreaPvpGameTest",
       "charter.gametest.ReloadGameTest",
       "charter.gametest.KingdomExplosionsGameTest",
       "charter.gametest.PadGameTest",

@@ -568,8 +568,10 @@ public final class JuggernautWorld {
         if (AdminGodmode.protectedPlayer(host)) return Text.get("juggernaut.admin.godmode", "name", host.getGameProfile().name());
         // Kills on claimed land or in spawn are refused, so the round needs wild ground.
         if (Protection.claimed(level, at)) return Text.get("juggernaut.admin.claimed");
-        // A build area keeps the spawn rules (no PvP, no damage), so nobody could take the title there.
-        if (charter.mc.land.BuildAreas.at(level, at) != null) return Text.get("juggernaut.admin.build_area");
+        // A build area keeps the spawn rules (no PvP, no damage), so nobody could take the title there, unless staff
+        // turned its PvP on (owner, 2026-11-19, the war arena).
+        var area = charter.mc.land.BuildAreas.at(level, at);
+        if (area != null && !area.pvp) return Text.get("juggernaut.admin.build_area");
         return null;
     }
 

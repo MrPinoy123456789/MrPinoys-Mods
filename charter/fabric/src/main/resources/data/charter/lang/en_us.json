@@ -526,6 +526,12 @@
   "area.builder_missing": "{player} isn't on the {name} whitelist.",
   "area.no_player": "No player called {name}.",
   "area.not_saved": "Not saved. It lasts until a restart; see the server log.",
+  "area.row_pvp": ", PvP on",
+  "area.pvp_on": "{name}: PvP on. Players can fight here.",
+  "area.pvp_off": "{name}: PvP off.",
+  "area.now_pvp_on": "PvP is on in {name}. Fight at your own risk.",
+  "area.now_pvp_off": "PvP is off in {name}.",
+  "entry.area_pvp": "{name} · PvP on",
   "areawand.item.name": "Area Wand: {name}",
   "areawand.item.lore": "Hold it to see the chunk. Right click to add or take out.",
   "areawand.given": "{name} wand in your inventory.",
@@ -3008,5 +3014,5 @@
   "juggernaut.admin.status": "Juggernaut at {x}, {y}, {z}: {bar}. Board: {board}",
   "juggernaut.admin.status_none": "No Juggernaut round is running.",
   "juggernaut.hold": "The Juggernaut stays in the arena",
-  "juggernaut.admin.build_area": "Build areas have no PvP, so nobody could take the title. Start it outside one."
+  "juggernaut.admin.build_area": "PvP is off in this build area, so nobody could take the title. Turn it on with /charter admin area pvp <name> on, or start outside it."
 }

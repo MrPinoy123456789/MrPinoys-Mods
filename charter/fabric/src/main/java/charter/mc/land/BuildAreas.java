@@ -63,6 +63,11 @@ public final class BuildAreas {
         public boolean build = true;
         /** Only the players on {@link #builders} build (operators always do). */
         public boolean whitelist = false;
+        /**
+         * Players may fight each other here, as in the wild (owner, 2026-11-19, for the war arena: "PvP is allowed ...
+         * have this toggleable in game"). Off by default. Every other spawn rule stays; see {@link SpawnRules#fightHere}.
+         */
+        public boolean pvp = false;
         /** The whitelist, by UUID, with the name last seen for listing. */
         public Map<String, String> builders = new LinkedHashMap<>();
         public List<Spot> chunks = new ArrayList<>();
@@ -119,6 +124,9 @@ public final class BuildAreas {
                                 .then(Commands.literal("build").then(name()
                                         .then(Commands.literal("on").executes(c -> build(c, true)))
                                         .then(Commands.literal("off").executes(c -> build(c, false)))))
+                                .then(Commands.literal("pvp").then(name()
+                                        .then(Commands.literal("on").executes(c -> pvp(c, true)))
+                                        .then(Commands.literal("off").executes(c -> pvp(c, false)))))
                                 .then(Commands.literal("whitelist").then(name().executes(BuildAreas::builders)
                                         .then(Commands.literal("on").executes(c -> whitelist(c, true)))
                                         .then(Commands.literal("off").executes(c -> whitelist(c, false)))
@@ -362,9 +370,10 @@ public final class BuildAreas {
 
     /** The one line an area reads as in the list. */
     public static String row(Area a) {
-        return Text.get("area.row", "name", a.name, "chunks", a.chunks.size(),
+        String row = Text.get("area.row", "name", a.name, "chunks", a.chunks.size(),
                 "build", Text.get(a.build ? "area.word_on" : "area.word_off"),
                 "whitelist", Text.get(a.whitelist ? "area.word_on" : "area.word_off"), "builders", a.builders.size());
+        return a.pvp ? row + Text.get("area.row_pvp") : row;
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {
@@ -449,6 +458,22 @@ public final class BuildAreas {
         return ok(ctx, Text.get(on ? "area.build_on" : "area.build_off", "name", area.name), changed);
     }
 
+    /** PvP on or off for one area; the whole server is told when it flips. */
+    private static int pvp(CommandContext<CommandSourceStack> ctx, boolean on) {
+        if (!CharterServer.running()) return 0;
+        Area area = area(ctx);
+        if (area == null) return fail(ctx, unknown(ctx));
+        boolean changed = area.pvp != on;
+        area.pvp = on;
+        int result = ok(ctx, Text.get(on ? "area.pvp_on" : "area.pvp_off", "name", area.name), changed);
+        if (changed) {
+            ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
+                    Text.get(on ? "area.now_pvp_on" : "area.now_pvp_off", "name", area.name))
+                    .withStyle(net.minecraft.ChatFormatting.GOLD), false);
+        }
+        return result;
+    }
+
     private static int whitelist(CommandContext<CommandSourceStack> ctx, boolean on) {
         if (!CharterServer.running()) return 0;
         Area area = area(ctx);
@@ -490,11 +515,12 @@ public final class BuildAreas {
 
     /** For the action bar on entry: the area's name and whether building is open, crew only or closed. */
     static String entryKey(Area area) {
+        if (area.pvp) return "entry.area_pvp";
         if (!area.build) return "entry.area_closed";
         return area.whitelist ? "entry.area_crew" : "entry.area_open";
     }
 
     static String state(Area area) {
-        return area.name + ":" + (area.build ? 1 : 0) + (area.whitelist ? 1 : 0);
+        return area.name + ":" + (area.build ? 1 : 0) + (area.whitelist ? 1 : 0) + (area.pvp ? 1 : 0);
     }
 }

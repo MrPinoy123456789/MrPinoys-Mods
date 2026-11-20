@@ -237,6 +237,23 @@ public final class SpawnRules {
         return live() == null || !BuildAreas.any() ? null : BuildAreas.at(chunk);
     }
 
+    /** The build area under this entity when its PvP switch is on (with the spawn rules on), else null. */
+    public static BuildAreas.Area pvpArea(Entity entity) {
+        if (entity == null) return null;
+        BuildAreas.Area area = areaAt(entity.level(), entity.blockPosition());
+        return area != null && area.pvp ? area : null;
+    }
+
+    /**
+     * Whether these two fight as in the wild: both stand in one build area with PvP on. Only the fighting rules ask
+     * (hits, projectiles, harmful effects, wind charges and other blasts on players); blocks, mobs, fire, pearls, hunger
+     * and keeping gear on death stay as in spawn.
+     */
+    public static boolean fightHere(Entity a, Entity b) {
+        BuildAreas.Area area = pvpArea(a);
+        return area != null && b != null && a.level() == b.level() && pvpArea(b) == area;
+    }
+
     /**
      * Free to build, break and use blocks here: exempt, or a builder in a build area. Only the building rules ask this;
      * fighting, projectiles and the rest stay as in spawn for builders.
@@ -429,6 +446,7 @@ public final class SpawnRules {
         SpawnRuleSet r = live();
         if (r == null || !(player instanceof ServerPlayer)) return null;
         if (!(inSpawn(target) || inSpawn(player)) || isOp(player)) return null;
+        if (target instanceof Player && fightHere(player, target)) return null;
         // A member in their own keep during build viewing deals with its mobs and things as usual; never with players.
         if (!(target instanceof Player) && viewingMember(player, target.level(), target.blockPosition())) return null;
         boolean refused;
@@ -444,6 +462,8 @@ public final class SpawnRules {
         if (r == null || !(player instanceof ServerPlayer) || !inSpawn(player) || exempt(player, player.level(), player.blockPosition())) return null;
         // In a duel's fight the two use their bows, potions and wind charges on each other (owner, 2026-11-15).
         if (charter.mc.duel.Duels.armed(player)) return null;
+        // In a build area with PvP on, bows, potions, wind charges and the rest are fair (owner, 2026-11-19).
+        if (pvpArea(player) != null) return null;
         ItemStack stack = player.getItemInHand(hand);
         Item item = stack.getItem();
         if (item instanceof FireworkRocketItem) return r.spawnAllowElytraBoost ? null : InteractionResult.FAIL;
@@ -472,6 +492,12 @@ public final class SpawnRules {
         if (r == null) return true;
         boolean victimInside = inSpawn(entity);
         Player attacker = playerBehind(source.getEntity());
+        // A player in a build area with PvP on is hurt as in the wild, by a player in the same area or by the fight's own
+        // burn, poison or fall; a fall into the void is still a rescue.
+        if (entity instanceof Player && pvpArea(entity) != null && !source.is(DamageTypes.FELL_OUT_OF_WORLD)
+                && (attacker == null || fightHere(attacker, entity))) {
+            return true;
+        }
         boolean attackerInside = attacker != null && inSpawn(attacker);
         if (!victimInside && !attackerInside) return true;
         SpawnPolicy.Cause cause = source.is(DamageTypes.FELL_OUT_OF_WORLD) ? SpawnPolicy.Cause.VOID
@@ -547,6 +573,7 @@ public final class SpawnRules {
         if (effect.getEffect().value().getCategory() != MobEffectCategory.HARMFUL) return false;
         if (!inSpawn(target)) return false;
         Player behind = playerBehind(source);
+        if (behind != null && fightHere(behind, target)) return false;
         return behind == null || !isOp(behind);
     }
 
@@ -641,6 +668,7 @@ public final class SpawnRules {
         // A duellist's wind charge pushes the two of them; nobody else's does.
         if (charter.mc.duel.Duels.duelPush(entity, source)) return false;
         Player behind = source == null ? null : playerBehind(source);
+        if (entity instanceof Player && behind != null && fightHere(behind, entity)) return false;
         return behind == null || !isOp(behind);
     }
 
