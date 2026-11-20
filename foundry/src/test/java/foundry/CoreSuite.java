@@ -2198,6 +2198,26 @@ public final class CoreSuite {
         check(PackFiles.generate(swordSet).equals(java.util.Map.of("t/items/sword.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"t:item/held/s\"}}\n")),
                 "a modelled non-shield is unchanged, got " + PackFiles.generate(swordSet));
 
+        // Trimmable armour with a flat icon of its own (Runesteel, owner 2026-11-19): the icon shows every vanilla trim.
+        String helmJson = GOOD.replace("t:sword", "t:helm").replace("minecraft:diamond_sword", "minecraft:netherite_helmet")
+                .replace("\"durability\": 500", "\"durability\": 407, \"texture\": \"t:item/helm\", "
+                        + "\"enchantable\": {\"value\": 15, \"as\": [\"minecraft:head_armor\", \"minecraft:trimmable_armor\"]}");
+        var helm = ItemParser.parse("h.json", helmJson);
+        var helmSet = Validator.validate(java.util.List.of(new Validator.Sourced("h.json", helm.def())), java.util.List.of(), i -> true,
+                p -> true, p -> "{}", java.util.List.of());
+        var helmFiles = PackFiles.generate(helmSet);
+        check(PackFiles.trimPiece(helm.def()).equals("helmet"), "a trimmable helmet base is a helmet piece");
+        check(helmFiles.size() == 2 + PackFiles.TRIM_MATERIALS.size(), "one model per trim material, got " + helmFiles.keySet());
+        var helmItem = com.google.gson.JsonParser.parseString(helmFiles.get("t/items/helm.json")).getAsJsonObject().getAsJsonObject("model");
+        check(helmItem.get("type").getAsString().equals("minecraft:select") && helmItem.get("property").getAsString().equals("minecraft:trim_material")
+                && helmItem.getAsJsonArray("cases").size() == 11 && helmItem.getAsJsonObject("fallback").get("model").getAsString().equals("t:item/helm"),
+                "the icon picks a model by trim material, the plain one without, got " + helmItem);
+        var quartz = com.google.gson.JsonParser.parseString(helmFiles.get("t/models/item/helm_quartz_trim.json")).getAsJsonObject().getAsJsonObject("textures");
+        check(quartz.get("layer0").getAsString().equals("t:item/helm") && quartz.get("layer1").getAsString().equals("minecraft:trims/items/helmet_trim_quartz"),
+                "a trimmed icon is the item's own texture with vanilla's trim overlay, got " + quartz);
+        var untrimmable = ItemParser.parse("u.json", helmJson.replace(", \"minecraft:trimmable_armor\"", ""));
+        check(PackFiles.trimPiece(untrimmable.def()) == null, "armour that takes no trim gets no trim icons");
+
         // A hand-written model must have every non-vanilla texture it names on disk.
         String modelDef = GOOD.replace("t:sword", "t:staff").replace("\"stack_size\": 1, \"durability\": 500",
                 "\"model\": \"t:item/staff\"");
