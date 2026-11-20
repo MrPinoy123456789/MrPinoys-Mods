@@ -100,6 +100,26 @@ public final class RecipeFiles {
             JsonObject result = new JsonObject();
             result.addProperty("id", r.result().toString());
             if (r.count() != 1) result.addProperty("count", r.count());
+            if (r.storedEnchantment() != null || !r.resultLore().isEmpty()) {
+                JsonObject components = new JsonObject();
+                if (r.storedEnchantment() != null) {
+                    JsonObject stored = new JsonObject();
+                    stored.addProperty(r.storedEnchantment().id().toString(), r.storedEnchantment().level());
+                    components.add("minecraft:stored_enchantments", stored);
+                }
+                if (!r.resultLore().isEmpty()) {
+                    JsonArray lore = new JsonArray();
+                    for (String line : r.resultLore()) {
+                        JsonObject text = new JsonObject();
+                        text.addProperty("text", line);
+                        text.addProperty("color", "gray");
+                        text.addProperty("italic", false);
+                        lore.add(text);
+                    }
+                    components.add("minecraft:lore", lore);
+                }
+                result.add("components", components);
+            }
             o.add("result", result);
             out.put(recipePath(r.id()), o + "\n");
             // Without an advancement the recipe works but never shows in the recipe book or raises "New recipe". A recipe

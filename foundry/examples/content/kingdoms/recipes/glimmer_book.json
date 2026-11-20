@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:glimmer_book",
+  "type": "shapeless",
+  "unlock_permission": "race:everdelle",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:emerald",
+    "minecraft:amethyst_shard",
+    "minecraft:amethyst_shard",
+    "minecraft:amethyst_shard",
+    "minecraft:amethyst_shard",
+    "minecraft:redstone_block",
+    "minecraft:glowstone"
+  ],
+  "result": "minecraft:enchanted_book",
+  "stored_enchantment": {
+    "id": "foundry:glimmer",
+    "level": 1
+  },
+  "result_lore": [
+    "Pickaxe: 15% per level to double",
+    "redstone, lapis, glowstone and amethyst.",
+    "Fairy made."
+  ]
+}

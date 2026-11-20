@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:elusive_book",
+  "type": "shapeless",
+  "unlock_permission": "race:everdelle",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:emerald",
+    "minecraft:emerald",
+    "minecraft:rabbit_foot",
+    "minecraft:phantom_membrane",
+    "minecraft:gunpowder",
+    "minecraft:gunpowder",
+    "minecraft:gunpowder",
+    "minecraft:gunpowder"
+  ],
+  "result": "minecraft:enchanted_book",
+  "stored_enchantment": {
+    "id": "foundry:elusive",
+    "level": 1
+  },
+  "result_lore": [
+    "Armour: 3% per level, each piece,",
+    "to shrug off a debuff.",
+    "Fairy made."
+  ]
+}

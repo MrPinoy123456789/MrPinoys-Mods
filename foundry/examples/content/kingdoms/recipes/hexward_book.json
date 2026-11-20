@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:hexward_book",
+  "type": "shapeless",
+  "unlock_permission": "race:everdelle",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:emerald",
+    "minecraft:emerald",
+    "minecraft:glowstone",
+    "minecraft:glowstone"
+  ],
+  "result": "minecraft:enchanted_book",
+  "stored_enchantment": {
+    "id": "foundry:hexward",
+    "level": 1
+  },
+  "result_lore": [
+    "Armour: 5% less weapon magic per level, each piece.",
+    "Up to 60% with Runesteel.",
+    "Fairy made."
+  ]
+}

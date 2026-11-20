@@ -70,14 +70,16 @@ final class Bonuses {
     }
 
     private static void blockBroken(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state, BlockEntity blockEntity) {
-        if (defs.isEmpty() || creative(player)) return;
+        if (creative(player)) return;
         ItemStack tool = player.getMainHandItem();
         if (enchantLevel(level, tool, Enchantments.SILK_TOUCH) > 0) return;
         int toolLevel = enchantLevel(level, tool, Enchantments.FORTUNE);
+        boolean raceRolled = false;
         for (BonusDef def : defs.values()) {
             if (def.kind() != BonusDef.Kind.FORTUNE || !holds(player, def) || !matchesBlock(def, state)) continue;
             int gain = BonusMath.gain(toolLevel, def.level(), def.cap());
             if (gain <= 0) continue;
+            raceRolled = true;
             // The extra roll counts from the unenchanted drop, so the tool's own Fortune never compounds with the bonus.
             for (ItemStack drop : Block.getDrops(state, level, pos, blockEntity, player, unenchanted(tool))) {
                 if (!allowed(def, drop)) continue;
@@ -85,6 +87,8 @@ final class Bonuses {
                 if (extra > 0) Block.popResource(level, pos, drop.copyWithCount(extra));
             }
         }
+        // Glimmer (FairyEnchants): its own roll, but never a second extra roll where a race bonus already rolled
+        FairyEnchants.glimmer(level, player, pos, state, blockEntity, tool, unenchanted(tool), raceRolled);
     }
 
     private static void mobKilled(ServerLevel level, ServerPlayer player, LivingEntity mob, DamageSource source) {

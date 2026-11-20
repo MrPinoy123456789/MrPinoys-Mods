@@ -22,7 +22,20 @@ public record RecipeDef(
         int count,
         String group,
         String unlockPermission,
-        boolean keepEnchantments) {
+        boolean keepEnchantments,
+        StoredEnchantment storedEnchantment,
+        List<String> resultLore) {
+
+    /**
+     * A book result (the Fairy enchantments, owner 2026-11-20): the result (an enchanted book) carries this enchantment
+     * at this level, so it goes on gear at an anvil or the Forge.
+     */
+    public record StoredEnchantment(Ident id, int level) {}
+
+    public RecipeDef(int schemaVersion, Ident id, String type, List<String> pattern, Map<String, String> key,
+            List<String> ingredients, Ident result, int count, String group, String unlockPermission, boolean keepEnchantments) {
+        this(schemaVersion, id, type, pattern, key, ingredients, result, count, group, unlockPermission, keepEnchantments, null, List.of());
+    }
 
     public RecipeDef(int schemaVersion, Ident id, String type, List<String> pattern, Map<String, String> key,
             List<String> ingredients, Ident result, int count, String group, String unlockPermission) {

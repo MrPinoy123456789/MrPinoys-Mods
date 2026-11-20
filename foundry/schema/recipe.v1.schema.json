@@ -37,6 +37,20 @@
       "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$",
       "description": "Optional permission node (for example race:azrak). Players holding it get the recipe in their recipe book; nobody else is shown it. No ingredient pickup unlock is generated."
     },
+    "stored_enchantment": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_.-]+:[a-z0-9_./-]+$" },
+        "level": { "type": "integer", "minimum": 1, "maximum": 10, "default": 1 }
+      },
+      "description": "Optional. The result (an enchanted book) carries this enchantment at this level."
+    },
+    "result_lore": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional. Gray lore lines on the result."
+    },
     "keep_enchantments": {
       "type": "boolean",
       "description": "Optional. When true, the result keeps the enchantments on the ingredients that it can take, and their prior anvil work. Others, and a custom name, are not kept."

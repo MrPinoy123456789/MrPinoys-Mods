@@ -53,6 +53,23 @@ public final class RecipeParser {
         boolean keepEnchantments = o.has("keep_enchantments") && o.get("keep_enchantments").isJsonPrimitive()
                 && o.get("keep_enchantments").getAsBoolean();
         Ident result = identField(o, "result", source, problems);
+        RecipeDef.StoredEnchantment stored = null;
+        if (o.has("stored_enchantment")) {
+            JsonElement se = o.get("stored_enchantment");
+            Ident enchant = se.isJsonObject() && se.getAsJsonObject().has("id")
+                    ? Ident.parse(se.getAsJsonObject().get("id").getAsString()) : null;
+            int level = se.isJsonObject() && se.getAsJsonObject().has("level") ? se.getAsJsonObject().get("level").getAsInt() : 1;
+            if (enchant == null || level < 1 || level > 10) {
+                problems.add(Problem.error(source, "stored_enchantment", "stored_enchantment needs an id and a level 1 to 10.",
+                        "Use {\"id\": \"foundry:hexward\", \"level\": 1}."));
+            } else {
+                stored = new RecipeDef.StoredEnchantment(enchant, level);
+            }
+        }
+        List<String> resultLore = new ArrayList<>();
+        if (o.has("result_lore") && o.get("result_lore").isJsonArray()) {
+            for (JsonElement line : o.getAsJsonArray("result_lore")) resultLore.add(line.getAsString());
+        }
         int count = intField(o, "count", 1, source, problems);
         if (count < 1 || count > 99) {
             problems.add(Problem.error(source, "count", "count must be 1 to 99.", "Use a value in that range."));
@@ -69,7 +86,8 @@ public final class RecipeParser {
 
         if (problems.stream().anyMatch(Problem::blocking)) return new Result(null, problems);
         return new Result(new RecipeDef(version, id, type, List.copyOf(pattern), Map.copyOf(key),
-                List.copyOf(ingredients), result, count, group, unlockPermission, keepEnchantments), problems);
+                List.copyOf(ingredients), result, count, group, unlockPermission, keepEnchantments, stored,
+                List.copyOf(resultLore)), problems);
     }
 
     private static void shaped(JsonObject o, List<String> pattern, Map<String, String> key,

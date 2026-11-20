@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:redstone_ores",
+    "#minecraft:lapis_ores",
+    "minecraft:glowstone",
+    "minecraft:amethyst_cluster"
+  ]
+}

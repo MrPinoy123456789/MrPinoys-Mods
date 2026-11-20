@@ -80,6 +80,14 @@ public final class ForgeRules {
     static ItemStack resultOf(RecipeHolder<CraftingRecipe> holder) {
         var def = FoundryMod.loaded().recipes().get(foundry.core.Ident.parse(holder.id().identifier().toString()));
         if (def == null) return new ItemStack(Items.BARRIER);
+        if (def.storedEnchantment() != null || !def.resultLore().isEmpty()) {
+            // a book result's picture is the real book, read from the recipe itself
+            try {
+                return holder.value().assemble(CraftingInput.EMPTY);
+            } catch (RuntimeException e) {
+                // a recipe that cannot assemble from nothing falls back to the plain item
+            }
+        }
         var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.parse(def.result().toString()));
         return new ItemStack(item, Math.max(1, def.count()));
     }

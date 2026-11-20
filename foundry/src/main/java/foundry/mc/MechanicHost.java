@@ -520,7 +520,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                 boolean physical = Boolean.parseBoolean(action.param("physical", "false"));
                 float through = physical ? (float) (amount * action.decimalParam("pierce", 0)) : 0f;
                 // magic ignores armour; Runesteel shrugs off a share of it (PierceGuard)
-                float landed = physical ? amount - through : PierceGuard.blunt(target, amount - through);
+                float landed = physical ? amount - through : PierceGuard.bluntMagic(target, amount - through);
                 if (target.hurtServer(level, physical
                         ? level.damageSources().playerAttack(player) : level.damageSources().indirectMagic(player, player), landed)) {
                     hurt.add(target);
@@ -591,7 +591,8 @@ public final class MechanicHost implements MechanicRunner.Host {
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
             case "shut_wings" -> {
-                if (hit instanceof ServerPlayer flyer && hurt.contains(hit) && flyer != player) {
+                if (hit instanceof ServerPlayer flyer && hurt.contains(hit) && flyer != player
+                        && !FairyEnchants.dodges(flyer, player, net.minecraft.network.chat.Component.literal("the bola"))) {
                     Bola.shutWings(flyer, action.intParam("seconds", 5) * 20, action.intParam("immune", 8) * 20);
                 }
             }
@@ -604,7 +605,8 @@ public final class MechanicHost implements MechanicRunner.Host {
                     Boolean.parseBoolean(action.param("value", "true")));
             case "shockwave" -> shockwave(level, action);
             case "mark" -> {
-                if (hit != null && hurt.contains(hit) && ArmsRuntime.mark(player, hit, action)) bloomed.add(action.param("name", "thorn"));
+                if (hit != null && hurt.contains(hit) && !FairyEnchants.dodges(hit, player, net.minecraft.network.chat.Component.literal("a thorn mark"))
+                        && ArmsRuntime.mark(player, hit, action)) bloomed.add(action.param("name", "thorn"));
             }
             case "reveal" -> {
                 player.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);
@@ -618,7 +620,8 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "summon_ally" -> StoneAlly.call(player, action.intParam("seconds", 60) * 20, action.decimalParam("leash", 32));
             case "crack_armour" -> {
                 // only a full strength blow cracks (the Runesteel Warhammer)
-                if (hit != null && hurt.contains(hit) && hit != player && Combo.fullNow(player)) {
+                if (hit != null && hurt.contains(hit) && hit != player && Combo.fullNow(player)
+                        && !FairyEnchants.dodges(hit, player, net.minecraft.network.chat.Component.literal("Crack"))) {
                     Crack.add(hit, action.decimalParam("share", 0.05), action.intParam("max_stacks", 3), action.intParam("ticks", 80));
                 }
             }
@@ -629,13 +632,13 @@ public final class MechanicHost implements MechanicRunner.Host {
             }
             case "pull" -> TidePull.pull(player, contentId, action.decimalParam("stop", 2));
             case "bleed" -> {
-                if (hit != null && hurt.contains(hit)) {
+                if (hit != null && hurt.contains(hit) && !FairyEnchants.dodges(hit, player, net.minecraft.network.chat.Component.literal("Bleed"))) {
                     Bleed.cut(player, hit, action.decimalParam("per_stack", 0.5), action.intParam("seconds", 4),
                             action.intParam("max_stacks", 3), colour(action, 0xB0101A));
                 }
             }
             case "fairy_fire" -> {
-                if (hit != null && hurt.contains(hit)) {
+                if (hit != null && hurt.contains(hit) && !FairyEnchants.dodges(hit, player, net.minecraft.network.chat.Component.literal("Fairy Fire"))) {
                     FairyFire.light(hit, action.intParam("ticks", 60), action.decimalParam("armour", 0.5), colour(action, 0xF59AC4));
                 }
             }
@@ -756,7 +759,7 @@ public final class MechanicHost implements MechanicRunner.Host {
     }
 
     private void harm(ServerLevel level, LivingEntity e, float amount) {
-        if (e.hurtServer(level, level.damageSources().indirectMagic(player, player), PierceGuard.blunt(e, amount))) hurt.add(e);
+        if (e.hurtServer(level, level.damageSources().indirectMagic(player, player), PierceGuard.bluntMagic(e, amount))) hurt.add(e);
     }
 
     /**

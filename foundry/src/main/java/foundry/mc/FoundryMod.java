@@ -298,6 +298,7 @@ public final class FoundryMod implements ModInitializer {
             RaceTraitsRuntime.clear();
             FairyFlight.clear();
             Bola.clear();
+            FairyEnchants.clear();
             ElytraSmash.clear();
             ElytraRaces.clear();
             RocketBan.clear();

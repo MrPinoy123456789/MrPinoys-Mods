@@ -34,6 +34,20 @@ public final class PierceGuard {
         return Math.max(0, Math.min(1, share));
     }
 
+    /**
+     * The wearer's share of Foundry weapon magic: Runesteel's share plus Hexward's (FairyEnchants), held at 0.6. The
+     * through part of a pierce, Breach, Crack and Fairy Fire read {@link #of} alone.
+     */
+    public static double magic(LivingEntity wearer) {
+        return Math.max(0, Math.min(FairyEnchants.MAGIC_CAP, of(wearer) + FairyEnchants.hexward(wearer)));
+    }
+
+    /** Weapon magic (the magic part of a blow or a bolt, a chain, a ward's thorns), after the wearer's magic share. */
+    public static float bluntMagic(LivingEntity target, float amount) {
+        double share = magic(target);
+        return share <= 0 ? amount : (float) (amount * (1 - share));
+    }
+
     /** Damage that would ignore armour, after the wearer's share is shrugged off. */
     public static float blunt(LivingEntity target, float amount) {
         double share = of(target);
