@@ -66,7 +66,7 @@ public final class JuggernautGameTest {
                         .noneMatch(m -> m.id().getPath().startsWith("juggernaut")), "Block reach changed");
                 helper.assertTrue(JuggernautWorld.shownRed(anna.getUUID()) && !JuggernautWorld.shownRed(host.getUUID()), "The new Juggernaut is not shown red");
                 var redTeam = charter.mc.season.JuggernautWorld.redTeam(kit.server, anna);
-                helper.assertTrue(redTeam.getColor() == net.minecraft.ChatFormatting.RED && redTeam.getPlayers().contains(anna.getScoreboardName()),
+                helper.assertTrue(redTeam.getColor().orElse(null) == net.minecraft.world.scores.TeamColor.RED && redTeam.getPlayers().contains(anna.getScoreboardName()),
                         "The red team is not red or misses the Juggernaut");
                 var real = kit.server.getScoreboard().getPlayersTeam(anna.getScoreboardName());
                 helper.assertTrue(real == null || real.getPlayerPrefix().equals(redTeam.getPlayerPrefix()), "The red team dropped the kingdom tag");

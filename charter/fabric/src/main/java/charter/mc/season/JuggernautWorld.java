@@ -478,7 +478,7 @@ public final class JuggernautWorld {
             team.setSeeFriendlyInvisibles(real.canSeeFriendlyInvisibles());
             team.setAllowFriendlyFire(real.isAllowFriendlyFire());
         }
-        team.setColor(ChatFormatting.RED);
+        team.setColor(java.util.Optional.of(net.minecraft.world.scores.TeamColor.RED));
         team.getPlayers().add(p.getScoreboardName());
         return team;
     }
