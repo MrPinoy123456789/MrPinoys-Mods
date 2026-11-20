@@ -176,6 +176,9 @@ public final class MechanicTypes {
         // Takes count of an item from the acting player's inventory (a creative player gives nothing). When they do not
         // have it, the rest of this power's actions are skipped: a load with no gunpowder loads nothing.
         action("consume_item", Param.id("item"), Param.integer("count", false, 1, 64));
+        // The bola (on_bolt_hit): a player it hurt has their wings shut for seconds (no glide, wingbeat, wing dash or
+        // double jump, an elytra too), then cannot have them shut again for immune seconds; struck targets only.
+        action("shut_wings", Param.integer("seconds", true, 1, 30), Param.integer("immune", false, 0, 60), Param.target());
         // A named on or off state of this item for the acting player (a loaded gun, a steadied aim); see condition flag.
         // Forgotten when they log out or die.
         action("set_flag", Param.name("flag"), Param.bool("value"));

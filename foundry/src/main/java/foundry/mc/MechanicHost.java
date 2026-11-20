@@ -426,7 +426,7 @@ public final class MechanicHost implements MechanicRunner.Host {
     private static final java.util.Set<String> COSMETIC = java.util.Set.of("play_sound", "particle_shape", "spawn_particles");
     /** The steps that work on the entity struck whatever their target says, so the PvE line is checked against it. */
     private static final java.util.Set<String> ON_STRUCK = java.util.Set.of("combo", "crack_armour", "mark", "mark_pull", "bleed", "fairy_fire",
-            "steal", "remove_effect");
+            "steal", "remove_effect", "shut_wings");
 
     /** The entity a step acts on: the hit entity for {@code target "hit"}, the acting player otherwise. */
     private LivingEntity targetOf(Step step) {
@@ -590,6 +590,11 @@ public final class MechanicHost implements MechanicRunner.Host {
                 FairyFlight.lifted(player);
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "shut_wings" -> {
+                if (hit instanceof ServerPlayer flyer && hurt.contains(hit) && flyer != player) {
+                    Bola.shutWings(flyer, action.intParam("seconds", 5) * 20, action.intParam("immune", 8) * 20);
+                }
+            }
             case "consume_item" -> {
                 if (!ArmsRuntime.consume(player, ArmsRuntime.itemOf(action.param("item", "minecraft:air")), action.intParam("count", 1))) {
                     halted = true;

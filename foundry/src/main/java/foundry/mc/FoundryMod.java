@@ -297,6 +297,7 @@ public final class FoundryMod implements ModInitializer {
             WallScrabble.clear();
             RaceTraitsRuntime.clear();
             FairyFlight.clear();
+            Bola.clear();
             ElytraSmash.clear();
             ElytraRaces.clear();
             RocketBan.clear();

@@ -86,6 +86,7 @@ public final class FairyFlight {
      * a jump crit or a hop never takes off. Only the start of a glide asks; a glide under way is never stopped here.
      */
     public static boolean mayOpen(ServerPlayer player) {
+        if (Bola.shut(player)) return false;
         RaceTraits.Flight f = RaceTraitsRuntime.of(player.getUUID()).flight();
         if (f == null || f.armTicks() <= 0) return true;
         WingFlight state = STATE.get(player.getUUID());

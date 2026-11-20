@@ -93,16 +93,20 @@ public final class DoubleJump {
             Integer cooldown = COOLDOWN.get(player.getUUID());
             if (cooldown == null) continue;
             var input = player.getLastClientInput();
+            // wings shut by a bola: no wing dash and no double jump until they open
+            boolean shut = Bola.shut(player);
+            boolean jump = input.jump() && !shut;
             boolean grounded = player.onGround() || player.isInWater() || player.isInLava() || player.isPassenger()
                     || player.getAbilities().flying || player.isFallFlying() || player.onClimbable() || !player.isAlive()
                     || player.isSpectator();
             RaceTraits.Dash dash = RaceTraitsRuntime.of(player.getUUID()).dashOrDefault();
             if (dash.charges() > 0) {
-                dashTick(player, dash, input.jump(), input.shift(), grounded, now);
+                dashTick(player, dash, jump, input.shift(), grounded, now);
+                if (shut) slowFall(player, false);
                 continue;
             }
             AirJump state = STATE.computeIfAbsent(player.getUUID(), id -> new AirJump());
-            if (state.tick(input.jump(), grounded, now, cooldown)) {
+            if (state.tick(jump, grounded, now, cooldown)) {
                 hop(player, AirJump.push(player.getYRot(), input.forward(), input.backward(), input.left(), input.right(),
                         RaceTraitsRuntime.of(player.getUUID()).jumpDrift()));
                 learn(player.getUUID());

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:bola",
+  "display_name": "Bola",
+  "lore": [
+    "Right click: throw, 20 blocks. Used up.",
+    "A hit: wings shut for 5s, slowed for 3s.",
+    "Stops elytras, wingbeats and wing dashes.",
+    "Then 8s before wings can shut again.",
+    "Craft: a cobweb, 2 iron ingots and 2 string. At a crafting table."
+  ],
+  "base_item": "minecraft:iron_nugget",
+  "texture": "kingdoms:item/bola",
+  "stack_size": 16,
+  "rarity": "common",
+  "mechanics": [
+    {
+      "name": "Bola",
+      "trigger": "on_use",
+      "cooldown_ticks": 20,
+      "actions": [
+        {
+          "type": "consume_item",
+          "item": "kingdoms:bola",
+          "count": 1
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.witch.throw",
+          "volume": 1.0,
+          "pitch": 1.3
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "bola",
+          "range": 20,
+          "speed": 1.5,
+          "particle": "minecraft:crit",
+          "radius": 0.6,
+          "model": "kingdoms:bola",
+          "model_scale": 0.5,
+          "spin": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "bola",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 1,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 60,
+          "amplifier": 1,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "shut_wings",
+          "seconds": 5,
+          "immune": 8,
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.chain.place",
+          "volume": 1.0,
+          "pitch": 1.4
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 10,
+          "radius": 0.6,
+          "particle": "minecraft:crit",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

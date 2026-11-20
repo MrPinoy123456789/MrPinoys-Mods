@@ -520,10 +520,42 @@ def war_drum():
     )
 
 
+def bola():
+    """The bola (owner, 2026-11-20: "build the bola but as a consumable, it also slows", then "all defaults"): for any
+    race, thrown and used up, so a stack costs what it does. A hit that lands (a raised shield stops it, it counts armour)
+    shuts a flyer's wings for 5s, with 8s after in which they cannot be shut again, and slows for 3s; a mob is only
+    slowed. It never lands on a Shel'dorian (the PvE line)."""
+    return dict(
+        key="bola", name="Bola", base="minecraft:iron_nugget", rarity="common", stack=16, handheld=False,
+        texture="kingdoms:item/bola",
+        lore=["Right click: throw, 20 blocks. Used up.",
+              "A hit: wings shut for 5s, slowed for 3s.",
+              "Stops elytras, wingbeats and wing dashes.",
+              "Then 8s before wings can shut again."],
+        mechanics=[
+            {"name": "Bola", "trigger": "on_use", "cooldown_ticks": 20,
+             "actions": [{"type": "consume_item", "item": "kingdoms:bola", "count": 1},
+                         sound("minecraft:entity.witch.throw", 1.0, 1.3),
+                         bolt("bola", 20, 1.5, "minecraft:crit", radius=0.6, model="kingdoms:bola", model_scale=0.5,
+                              spin=True)]},
+            # physical, so a raised shield stops it all; the hit window is cleared so a bola always counts
+            hit("bola", [damage(1, ignore_hit_delay=True, physical=True),
+                         only_hurt(effect("minecraft:slowness", 60, 1, "hit")),
+                         {"type": "shut_wings", "seconds": 5, "immune": 8, "target": "hit"},
+                         sound("minecraft:block.chain.place", 1.0, 1.4),
+                         shape("burst", 10, 0.6, "hit", particle="minecraft:crit")]),
+        ],
+        recipe=(["minecraft:cobweb", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:string", "minecraft:string"],
+                "a cobweb, 2 iron ingots and 2 string"),
+    )
+
+
 # The doc's suggested order: no new engine first, then the two small actions, then the rest.
 ARMS = [windbreak, trackers_sling, gutting_knife, guardbreaker, brace_pike, stoneward, tide_net, climbing_hook, war_drum,
         # the race arms of 2026-11-09, second wave
-        tidebreaker, glimmerlance, arquebus, quake_maul, thornglaive, sticky_shiv]
+        tidebreaker, glimmerlance, arquebus, quake_maul, thornglaive, sticky_shiv,
+        # the flyer counter of 2026-11-20
+        bola]
 
 COLLECTED = None
 
@@ -555,11 +587,13 @@ def main():
         item_id = f"{NS}:{key}"
         item = {"schema_version": 1, "id": item_id, "display_name": w["name"], "lore": w["lore"] + [craft_line(w)],
                 "base_item": w["base"]}
-        if key in LOOKS or key in DRAWN:
+        if w.get("texture"):
+            item["texture"] = w["texture"]
+        elif key in LOOKS or key in DRAWN:
             item["model"] = f"{NS}:item/held/{key}"
         if key in LOOKS:
             write(os.path.join(MODELS, key + ".json"), {"parent": LOOKS[key]})
-        item["stack_size"] = 1
+        item["stack_size"] = w.get("stack", 1)
         if w.get("durability"):
             item["durability"] = w["durability"]
         item["rarity"] = w["rarity"]
@@ -571,7 +605,8 @@ def main():
             item["enchantable"] = {"value": value, "as": tags}
         if w.get("enchantments"):
             item["enchantments"] = w["enchantments"]
-        item["handheld"] = True
+        if w.get("handheld", True):
+            item["handheld"] = True
         if w.get("race"):
             node, people = w["race"]
             item["require_permission"] = "race:" + node
