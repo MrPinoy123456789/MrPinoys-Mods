@@ -107,6 +107,43 @@ public final class RunesteelGameTest {
         helper.succeed();
     }
 
+    /**
+     * Live, 2026-11-19: a Fabric API client was kicked two seconds after each join, failing to decode set_equipment for a
+     * player in Runesteel. Runesteel's REPAIRABLE names Foundry's own tag (foundry:repairs/kingdoms/runesteel_ingot),
+     * which the client does not hold. No item a client is sent may name it: not the Runesteel pieces, not armoured wings
+     * made from a Runesteel chestplate (a plain elytra); the server's own items still mend with the ingot.
+     */
+    @GameTest(maxTicks = 20)
+    public void noClientIsSentFoundrysRepairTag(GameTestHelper helper) {
+        var p = player(helper, 1.5, 1.5, "race:azrak");
+        java.util.function.Function<ItemStack, ItemStack> toClient = stack -> net.fabricmc.fabric.api.networking.v1.context.PacketContext
+                .supplyWithContext(p.connection, () -> eu.pb4.polymer.core.api.item.PolymerItemUtils.getPolymerItemStack(stack,
+                        net.fabricmc.fabric.api.networking.v1.context.PacketContext.get(), p.registryAccess()));
+        var ingot = new ItemStack(item("kingdoms:runesteel_ingot"));
+        var stacks = new java.util.ArrayList<ItemStack>();
+        for (String piece : List.of("helmet", "chestplate", "leggings", "boots", "sword", "axe")) {
+            stacks.add(new ItemStack(item("kingdoms:runesteel_" + piece)));
+        }
+        var wings = foundry.mc.WingArmour.armoured(helper.getLevel().registryAccess(), new ItemStack(item("kingdoms:runesteel_chestplate")));
+        helper.assertTrue(wings.is(Items.ELYTRA) && foundry.mc.ClientSafeStacks.serverOnlyRepair(wings),
+                "armoured wings from a Runesteel chestplate no longer carry its repair tag, so this test checks nothing: " + wings);
+        stacks.add(wings);
+        for (ItemStack stack : stacks) {
+            helper.assertTrue(foundry.mc.ClientSafeStacks.serverOnlyRepair(stack) && stack.isValidRepairItem(ingot),
+                    stack + " does not mend with the ingot on the server");
+            var sent = toClient.apply(stack);
+            var repairable = sent.get(DataComponents.REPAIRABLE);
+            helper.assertTrue(repairable == null || repairable.items().unwrapKey().map(t -> !t.location().getNamespace().equals("foundry")).orElse(true),
+                    stack + " is sent to the client naming Foundry's repair tag: " + repairable);
+        }
+        var sentWings = toClient.apply(wings);
+        helper.assertTrue(sentWings.has(DataComponents.GLIDER) && sentWings.has(DataComponents.EQUIPPABLE),
+                "the wings sent to the client lost their glider or their worn slot: " + sentWings);
+        var plainElytra = toClient.apply(new ItemStack(Items.ELYTRA));
+        helper.assertTrue(plainElytra.has(DataComponents.REPAIRABLE), "a plain elytra lost its vanilla repair (phantom membrane)");
+        helper.succeed();
+    }
+
     private static CraftingInput grid(ItemStack... stacks) {
         return CraftingInput.of(3, 3, java.util.Arrays.asList(java.util.stream.Stream.concat(java.util.Arrays.stream(stacks),
                 java.util.stream.Stream.generate(() -> ItemStack.EMPTY)).limit(9).toArray(ItemStack[]::new)));
