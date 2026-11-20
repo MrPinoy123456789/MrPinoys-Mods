@@ -265,6 +265,21 @@ final class FoundryItem extends SimplePolymerItem {
         return mechanics().stream().anyMatch(MechanicDef::charged);
     }
 
+    /**
+     * A Foundry item that holds items (the Singing Shell's discs) and is destroyed as a dropped item (lava, fire, cactus)
+     * spills them where it was, as a shulker box does.
+     */
+    @Override
+    public void onDestroyed(net.minecraft.world.entity.item.ItemEntity entity) {
+        var contents = entity.getItem().get(net.minecraft.core.component.DataComponents.CONTAINER);
+        if (contents != null) {
+            entity.getItem().set(net.minecraft.core.component.DataComponents.CONTAINER,
+                    net.minecraft.world.item.component.ItemContainerContents.EMPTY);
+            net.minecraft.world.item.ItemUtils.onContainerDestroyed(entity, contents.nonEmptyItemCopyStream());
+        }
+        super.onDestroyed(entity);
+    }
+
     private static <T> void copy(net.minecraft.core.component.DataComponentType<T> type, ItemStack from, ItemStack to) {
         T value = from.get(type);
         if (value != null) to.set(type, value);

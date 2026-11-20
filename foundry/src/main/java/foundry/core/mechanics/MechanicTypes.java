@@ -186,6 +186,10 @@ public final class MechanicTypes {
         // The Merfolk trinkets (foundry.mc.Trinkets): trinket keeps an off hand toy's kind on (driftwood, fih, sharks);
         // sparkle trails the player struck with sparkles for seconds (cosmetic); whistle calls sniffers within radius.
         action("trinket", Param.name("kind"));
+        // The Singing Shell (foundry.mc.SingingShell): shell_disc puts the other hand's music disc in, or takes the last
+        // one out into an empty other hand; shell_play plays a random disc from it (again: skips to another).
+        action("shell_disc");
+        action("shell_play");
         action("sparkle", Param.integer("seconds", true, 5, 900), Param.target());
         action("whistle", Param.decimal("radius", true, 4, 48));
         action("wear", Param.integer("amount", false, 1, 10), Param.integer("every", false, 1, 600));

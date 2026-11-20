@@ -167,7 +167,24 @@ MERFOLK_TRINKETS = [
                   "minecraft:prismarine_shard"], 1, "a string, 3 bone meal, a prismarine shard")),
 ]
 
-RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE), ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS)]
+# The Singing Shell (owner, 2026-11-20: "singing shell all defaults", "range 24"): holds music discs and plays a random one
+# (foundry.mc.SingingShell). The wait between plays is the play's cooldown.
+SINGING_SHELL = [
+    dict(charm("singing_shell", "Singing Shell", "minecraft:nautilus_shell",
+               ["Right click: play a random disc.", "Again: skip to another.",
+                "Sneak + right click: add the disc in your other hand,", "or take the last one out with it empty.",
+                "Holds 16 discs. Heard 24 blocks off.", "Merfolk made."], 0,
+               [{"trigger": "on_use", "conditions": [{"type": "is_sneaking", "value": True}],
+                 "actions": [{"type": "shell_disc"}]},
+                {"name": "Sing", "trigger": "on_use", "cooldown_ticks": 60,
+                 "conditions": [{"type": "is_sneaking", "value": False}], "actions": [{"type": "shell_play"}]}]),
+         recipe=(["minecraft:nautilus_shell", "minecraft:prismarine_shard", "minecraft:prismarine_shard",
+                  "minecraft:note_block", "minecraft:amethyst_shard"], 1,
+                 "a nautilus shell, 2 prismarine shards, a note block, an amethyst shard")),
+]
+
+RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE),
+         ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS + SINGING_SHELL)]
 
 COLLECTED = None
 
@@ -277,6 +294,18 @@ def charm_icon(d, kind):
         ellipse(d, 8, 10, 5, 5, (60, 150, 140, 255), (30, 90, 90, 255))
         for x, y in ((5, 10), (6, 9), (7, 10), (8, 11), (9, 10), (10, 9), (11, 10)):
             d[x, y] = (170, 230, 220, 255)
+    elif kind == "singing":
+        for x, y in ((5, 1), (6, 2), (7, 3), (8, 3), (9, 2), (10, 1), (7, 4), (8, 4)):
+            d[x, y] = (0, 0, 0, 0)
+        ellipse(d, 7, 10, 6, 4.5, (245, 200, 205, 255), (180, 110, 120, 255))
+        for x, y in ((6, 9), (7, 10), (6, 11), (5, 10), (8, 11), (9, 10)):
+            d[x, y] = (210, 140, 150, 255)
+        rect(d, 12, 9, 14, 11, (255, 235, 220, 255))
+        rect(d, 11, 2, 11, 5, (60, 140, 200, 255))
+        rect(d, 10, 5, 11, 6, (60, 140, 200, 255))
+        rect(d, 14, 1, 14, 4, (60, 140, 200, 255))
+        rect(d, 13, 4, 14, 5, (60, 140, 200, 255))
+        rect(d, 11, 1, 14, 1, (60, 140, 200, 255))
     elif kind == "driftwood":
         rect(d, 4, 7, 11, 12, (170, 150, 120, 255))
         rect(d, 4, 7, 11, 7, (200, 185, 160, 255))
@@ -341,7 +370,7 @@ ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_
          "pearl_charm": lambda d: charm_icon(d, "pearl"), "tide_charm": lambda d: charm_icon(d, "tide"),
          "conch_charm": lambda d: charm_icon(d, "conch"),
          "driftwood_charm": lambda d: charm_icon(d, "driftwood"), "mermaids_comb": comb_icon,
-         "the_fih": fih_icon, "sniffers_whistle": whistle_icon, "oh_my_sharks": lambda d: charm_icon(d, "tooth")}
+         "singing_shell": lambda d: charm_icon(d, "singing"), "the_fih": fih_icon, "sniffers_whistle": whistle_icon, "oh_my_sharks": lambda d: charm_icon(d, "tooth")}
 
 
 def check():

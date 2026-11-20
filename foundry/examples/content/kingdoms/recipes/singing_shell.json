@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:singing_shell",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:note_block",
+    "minecraft:amethyst_shard"
+  ],
+  "result": "kingdoms:singing_shell"
+}

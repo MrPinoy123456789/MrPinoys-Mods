@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:singing_shell",
+  "display_name": "Singing Shell",
+  "lore": [
+    "Right click: play a random disc.",
+    "Again: skip to another.",
+    "Sneak + right click: add the disc in your other hand,",
+    "or take the last one out with it empty.",
+    "Holds 16 discs. Heard 24 blocks off.",
+    "Merfolk made.",
+    "Craft (Merfolk): a nautilus shell, 2 prismarine shards, a note block, an amethyst shard."
+  ],
+  "base_item": "minecraft:nautilus_shell",
+  "texture": "kingdoms:item/singing_shell",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "mechanics": [
+    {
+      "trigger": "on_use",
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "shell_disc"
+        }
+      ]
+    },
+    {
+      "name": "Sing",
+      "trigger": "on_use",
+      "cooldown_ticks": 60,
+      "conditions": [
+        {
+          "type": "is_sneaking",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "shell_play"
+        }
+      ]
+    }
+  ]
+}

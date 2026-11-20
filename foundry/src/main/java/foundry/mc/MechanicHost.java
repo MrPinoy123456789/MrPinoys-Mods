@@ -594,6 +594,8 @@ public final class MechanicHost implements MechanicRunner.Host {
                 FairyFlight.lifted(player);
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "shell_disc" -> SingingShell.swapDisc(player, contentId);
+            case "shell_play" -> SingingShell.play(player, contentId);
             case "trinket" -> Trinkets.mark(player, action.param("kind", ""));
             case "sparkle" -> {
                 if (hit instanceof ServerPlayer friend) Trinkets.sparkle(player, friend, action.intParam("seconds", 180) * 20);

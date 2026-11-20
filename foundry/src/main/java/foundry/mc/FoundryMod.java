@@ -258,6 +258,7 @@ public final class FoundryMod implements ModInitializer {
             FairyFlight.tick(server);
             FoodBuffs.tick(server);
             Trinkets.tick(server);
+            SingingShell.tick(server);
             GliderView.tick(server);
             ElytraSmash.tick(server);
             ElytraRaces.tick(server);
@@ -306,6 +307,7 @@ public final class FoundryMod implements ModInitializer {
             FoodBuffs.clear();
             Charms.clear();
             Trinkets.clear();
+            SingingShell.clear();
             ElytraSmash.clear();
             ElytraRaces.clear();
             RocketBan.clear();
@@ -325,7 +327,7 @@ public final class FoundryMod implements ModInitializer {
             BedrockLooks.clear();
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                { Charging.forget(handler.getPlayer().getUUID()); UseGuard.forget(handler.getPlayer().getUUID()); Parry.forget(handler.getPlayer().getUUID()); HurtClock.forget(handler.getPlayer().getUUID()); Quickdraw.forget(handler.getPlayer().getUUID()); AbilityBar.forget(handler.getPlayer().getUUID()); Wings.forget(handler.getPlayer().getUUID());
+                { SingingShell.left(handler.getPlayer()); Charging.forget(handler.getPlayer().getUUID()); UseGuard.forget(handler.getPlayer().getUUID()); Parry.forget(handler.getPlayer().getUUID()); HurtClock.forget(handler.getPlayer().getUUID()); Quickdraw.forget(handler.getPlayer().getUUID()); AbilityBar.forget(handler.getPlayer().getUUID()); Wings.forget(handler.getPlayer().getUUID());
                   DoubleJump.forget(handler.getPlayer().getUUID()); SwimDash.forget(handler.getPlayer().getUUID()); HumanSlide.forget(handler.getPlayer().getUUID()); WallScrabble.forget(handler.getPlayer().getUUID());
                   BedrockLooks.forget(handler.getPlayer().getUUID());
                   RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); Pve.forget(handler.getPlayer().getUUID()); StoneAlly.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID()); GliderView.forget(handler.getPlayer().getUUID());
