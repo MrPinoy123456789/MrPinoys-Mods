@@ -66,10 +66,46 @@ public final class OathbladeGameTest {
         blow(player, zombie, 1f);
         helper.assertValueEqual(Combo.count(player, id), 3, "the third");
         float lost = before - zombie.getHealth();
-        helper.assertTrue(lost >= 8.9f && lost <= 9.1f, "the third adds 9 to the blade's 6, for 15; it added " + lost);
+        // the bonus counts armour since 2026-11-20 (owner: "have none of it ignore armour"): the husk's own 2 armour takes a little
+        helper.assertTrue(lost >= 8.8f && lost <= 8.9f, "the third adds 9 to the blade's 6 (less the husk's 2 armour); it added " + lost);
         blow(player, zombie, 1f);
         helper.assertValueEqual(Combo.count(player, id), 1, "then it starts again at 1");
         helper.succeed();
+    }
+
+    /**
+     * None of the Oathblade's damage ignores armour (owner, 2026-11-20: "have none of it ignore armour"): against a husk
+     * in full netherite the third hit's bonus is what vanilla's armour rule leaves of 9, about 1.8, not the full 9 it
+     * dealt as magic before; on all three ranks the bonus is a physical blow.
+     */
+    @GameTest(maxTicks = 60)
+    public void theThirdHitsBonusCountsArmour(GameTestHelper helper) {
+        String id = "kingdoms:aurelia_oathblade_3";
+        var player = human(helper, id, 1.5, 1.5);
+        Mob zombie = still(helper, 1.5, 3);
+        zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.NETHERITE_HELMET));
+        zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE));
+        zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.NETHERITE_LEGGINGS));
+        zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(net.minecraft.world.item.Items.NETHERITE_BOOTS));
+        // a mob takes on worn armour's points on its next tick
+        helper.runAfterDelay(2, () -> {
+            float before = zombie.getHealth();
+            for (int i = 0; i < 3; i++) blow(player, zombie, 1f);
+            float lost = before - zombie.getHealth();
+            float expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(zombie, 9f,
+                    zombie.level().damageSources().playerAttack(player), (float) zombie.getArmorValue(),
+                    (float) zombie.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+            helper.assertTrue(zombie.getArmorValue() >= 20 && Math.abs(lost - expected) < 0.05f && lost < 3f,
+                    "in full netherite (armour " + zombie.getArmorValue() + ") the bonus should be " + expected + " after armour, it took " + lost);
+            helper.succeed();
+        });
+        for (int rank = 1; rank <= 3; rank++) {
+            var def = foundry.mc.FoundryMod.loaded().items().get(foundry.core.Ident.parse("kingdoms:aurelia_oathblade_" + rank));
+            boolean allPhysical = def.mechanics().stream().flatMap(m -> m.actions().stream())
+                    .filter(a -> a.type().equals("damage")).allMatch(a -> Boolean.parseBoolean(a.param("physical", "false"))
+                            && a.decimalParam("pierce", 0) == 0);
+            helper.assertTrue(allPhysical, "Oathblade " + rank + " has damage that ignores armour");
+        }
     }
 
     @GameTest(maxTicks = 60)
@@ -80,7 +116,7 @@ public final class OathbladeGameTest {
         float before = zombie.getHealth();
         for (int i = 0; i < 3; i++) blow(player, zombie, 1f);
         float lost = before - zombie.getHealth();
-        helper.assertTrue(lost >= 5.9f && lost <= 6.1f, "rank I's third adds 6 to its 5, for 11; it added " + lost);
+        helper.assertTrue(lost >= 5.85f && lost <= 5.95f, "rank I's third adds 6 to its 5 (less the husk's 2 armour); it added " + lost);
         helper.succeed();
     }
 

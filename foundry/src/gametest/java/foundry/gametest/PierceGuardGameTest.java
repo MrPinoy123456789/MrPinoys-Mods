@@ -109,7 +109,8 @@ public final class PierceGuardGameTest {
 
     /**
      * Every Foundry source that gets round armour, against 1 and 4 pieces: the Guardbreaker's 1.5, the wet Tide Trident's
-     * 3, the Oathblade III's third hit (9), the War Pick's 2 on hit, and the Arquebus's through half (5 of 10).
+     * 3, the War Pick's 2 on hit, and the Arquebus's through half (5 of 10). The Oathblade's third hit counts armour since
+     * 2026-11-20 (owner: "have none of it ignore armour"), so it is no longer here.
      */
     @GameTest(maxTicks = 40)
     public void foundryPiercingIsShruggedOff(GameTestHelper helper) {
@@ -122,13 +123,6 @@ public final class PierceGuardGameTest {
         var cases = List.of(
                 new Case("the Guardbreaker", 1.5f, t -> blow(gb, t)),
                 new Case("the wet Tide Trident", 3f, t -> blow(tide, t)),
-                // a fresh blade for each target: many blows in one tick would pass the runner's 20 a second
-                new Case("the Oathblade III's third hit", 9f, t -> {
-                    var o = player(helper, 3.5, 1.5, "kingdoms:aurelia_oathblade_3", "race:aurelia");
-                    blow(o, t);
-                    blow(o, t);
-                    blow(o, t);
-                }),
                 new Case("the War Pick", 2f, t -> blow(pick, t)),
                 new Case("the Arquebus's through half", 5f, t -> {
                     t.damageCooldownTime = 0;

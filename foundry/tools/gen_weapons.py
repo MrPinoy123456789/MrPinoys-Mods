@@ -205,7 +205,7 @@ def aurelia(t):
              "actions": [sound("minecraft:entity.player.attack.sweep", 0.8, 1.3),
                          shape("arc", 14, 1.6, colour=silver, size=0.9)]},
             {"trigger": "on_hit_entity", "conditions": step(3),
-             "actions": [damage(third - blow, ignore_hit_delay=True),
+             "actions": [damage(third - blow, ignore_hit_delay=True, physical=True),  # counts armour (owner, 2026-11-20)
                          sound("minecraft:entity.player.attack.strong", 1.0, 1.0),
                          sound("minecraft:block.note_block.bell", 1.0, 1.5),
                          shape("arc", 22, 1.8, colour=steel, size=1.1)]},
