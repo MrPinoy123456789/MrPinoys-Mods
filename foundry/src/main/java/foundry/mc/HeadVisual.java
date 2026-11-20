@@ -17,7 +17,7 @@ import net.minecraft.world.item.equipment.Equippable;
  * trinket itself is served. With a vanilla helmet on, a copy of that helmet is served with its equipment asset removed
  * and its item model set to "the trinket on that helmet" (for example {@code kingdoms:antler_circlet_on_iron}, made by
  * tools/gen_trinket_models.py from the vanilla helmet texture), so the helmet still shows, dye and enchantment glint
- * included, with the trinket on it. Foundry's own sets (Runesteel) work the same way, listed in {@link #OWN_MATERIALS}. Armour trims do not show on the combined model. A head item that is not a vanilla
+ * included, with the trinket on it. Foundry's own sets (Runesteel) work the same way, listed in {@link #OWN_MATERIALS}. A trim shows on it too (the client item picks a trim overlay, 2026-11-19). A head item that is not a vanilla
  * helmet (a pumpkin, a skull, a modded hat), or a material with no combined model, gives null and the trinket falls back
  * to a display.
  *

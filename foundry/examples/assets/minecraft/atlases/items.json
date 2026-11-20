@@ -39,6 +39,48 @@
     {
       "type": "minecraft:single",
       "resource": "kingdoms:entity/equipment/humanoid/runesteel"
+    },
+    {
+      "type": "minecraft:paletted_permutations",
+      "palette_key": "minecraft:trim_base",
+      "permutations": {
+        "amethyst": "minecraft:trim/amethyst",
+        "copper": "minecraft:trim/copper",
+        "copper_darker": "minecraft:trim/copper_darker",
+        "diamond": "minecraft:trim/diamond",
+        "diamond_darker": "minecraft:trim/diamond_darker",
+        "emerald": "minecraft:trim/emerald",
+        "gold": "minecraft:trim/gold",
+        "gold_darker": "minecraft:trim/gold_darker",
+        "iron": "minecraft:trim/iron",
+        "iron_darker": "minecraft:trim/iron_darker",
+        "lapis": "minecraft:trim/lapis",
+        "netherite": "minecraft:trim/netherite",
+        "netherite_darker": "minecraft:trim/netherite_darker",
+        "quartz": "minecraft:trim/quartz",
+        "redstone": "minecraft:trim/redstone",
+        "resin": "minecraft:trim/resin"
+      },
+      "textures": [
+        "minecraft:trims/entity/humanoid/bolt",
+        "minecraft:trims/entity/humanoid/coast",
+        "minecraft:trims/entity/humanoid/dune",
+        "minecraft:trims/entity/humanoid/eye",
+        "minecraft:trims/entity/humanoid/flow",
+        "minecraft:trims/entity/humanoid/host",
+        "minecraft:trims/entity/humanoid/raiser",
+        "minecraft:trims/entity/humanoid/rib",
+        "minecraft:trims/entity/humanoid/sentry",
+        "minecraft:trims/entity/humanoid/shaper",
+        "minecraft:trims/entity/humanoid/silence",
+        "minecraft:trims/entity/humanoid/snout",
+        "minecraft:trims/entity/humanoid/spire",
+        "minecraft:trims/entity/humanoid/tide",
+        "minecraft:trims/entity/humanoid/vex",
+        "minecraft:trims/entity/humanoid/ward",
+        "minecraft:trims/entity/humanoid/wayfinder",
+        "minecraft:trims/entity/humanoid/wild"
+      ]
     }
   ]
 }

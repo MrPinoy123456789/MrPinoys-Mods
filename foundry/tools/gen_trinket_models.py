@@ -1436,6 +1436,65 @@ def write_halves(wings):
     print(wings, "split into left and right halves")
 
 
+# Armour trims on a helmet that wears a look (owner, 2026-11-19: "fix helmet trims"). The combined copy HeadVisual serves
+# keeps the helmet's TRIM, so its client item adds, by that trim, an overlay shell drawn with vanilla's own trim texture
+# for the pattern in the material's colours. Those textures are made in the items atlas from vanilla's grey pattern and
+# palette (the paletted_permutations source below), as vanilla makes them for the armour trims atlas.
+TRIM_PATTERNS = ["bolt", "coast", "dune", "eye", "flow", "host", "raiser", "rib", "sentry", "shaper", "silence", "snout",
+                 "spire", "tide", "vex", "ward", "wayfinder", "wild"]
+TRIM_MATERIALS = ["quartz", "iron", "netherite", "redstone", "copper", "gold", "emerald", "diamond", "lapis", "amethyst",
+                  "resin"]
+# a trim of the helmet's own metal is drawn darker, as vanilla does (iron on iron, gold on gold, and so on)
+TRIM_DARKER = {"iron", "gold", "diamond", "netherite", "copper"}
+TRIM_SHELL_GROW = 0.04   # a hair outside the shell (and the leather overlay at 0.02), so they never flicker
+
+
+def trim_suffix(material, helmet):
+    return material + "_darker" if material in TRIM_DARKER and material == helmet else material
+
+
+def trim_overlay_name(pattern, suffix):
+    return f"kingdoms:item/worn/helmet_trim/{pattern}_{suffix}"
+
+
+def write_trim_overlays():
+    """One overlay shell per pattern and colour (dark ones too), shared by every look and helmet."""
+    folder = os.path.join(MODELS, "helmet_trim")
+    os.makedirs(folder, exist_ok=True)
+    suffixes = TRIM_MATERIALS + sorted(m + "_darker" for m in TRIM_DARKER)
+    for pattern in TRIM_PATTERNS:
+        for suffix in suffixes:
+            texture = f"minecraft:trims/entity/humanoid/{pattern}_{suffix}"
+            model = {"textures": {"0": texture, "particle": texture},
+                     "elements": [helmet_shell("#0", False, grow=TRIM_SHELL_GROW)], "display": DISPLAY}
+            with open(os.path.join(folder, f"{pattern}_{suffix}.json"), "w", encoding="utf8", newline="\n") as f:
+                json.dump(model, f, separators=(",", ":"))
+                f.write("\n")
+    return len(TRIM_PATTERNS) * len(suffixes)
+
+
+def trim_atlas_source():
+    """Vanilla's humanoid trim patterns in every trim colour, made into the items atlas so item models can draw them."""
+    permutations = {m: f"minecraft:trim/{m}" for m in TRIM_MATERIALS}
+    permutations.update({m + "_darker": f"minecraft:trim/{m}_darker" for m in TRIM_DARKER})
+    return {"type": "minecraft:paletted_permutations", "palette_key": "minecraft:trim_base",
+            "permutations": dict(sorted(permutations.items())),
+            "textures": [f"minecraft:trims/entity/humanoid/{p}" for p in TRIM_PATTERNS]}
+
+
+def with_trims(model, helmet):
+    """A helmet look's client model with the helmet's trim drawn over it, picked by the TRIM component."""
+    cases = []
+    for pattern in TRIM_PATTERNS:
+        for material in TRIM_MATERIALS:
+            cases.append({"when": {"material": f"minecraft:{material}", "pattern": f"minecraft:{pattern}"},
+                          "model": {"type": "minecraft:model",
+                                    "model": trim_overlay_name(pattern, trim_suffix(material, helmet))}})
+    return {"type": "minecraft:composite", "models": [model, {
+        "type": "minecraft:select", "property": "minecraft:component", "component": "minecraft:trim",
+        "cases": cases, "fallback": {"type": "minecraft:empty"}}]}
+
+
 def write_helmets(head_items):
     """For each head item (name to its baked elements), one "on a helmet" model per material and its client item."""
     os.makedirs(HELMETS, exist_ok=True)
@@ -1446,14 +1505,17 @@ def write_helmets(head_items):
         sources.append({"type": "minecraft:single", "resource": shell_texture(mat)})
         if mat == "leather":
             sources.append({"type": "minecraft:single", "resource": "minecraft:entity/equipment/humanoid/leather_overlay"})
+    sources.append(trim_atlas_source())
     for head, head_elements in head_items.items():
         for mat in HELMET_MATERIALS:
             write_helmet(head, head_elements, mat)
+    overlays = write_trim_overlays()
     os.makedirs(os.path.dirname(ATLAS), exist_ok=True)
     with open(ATLAS, "w", encoding="utf8", newline="\n") as f:
         json.dump({"sources": sources}, f, indent=2)
         f.write("\n")
-    print(", ".join(head_items), "on", len(HELMET_MATERIALS), "helmet materials, atlas sources", len(sources))
+    print(", ".join(head_items), "on", len(HELMET_MATERIALS), "helmet materials, atlas sources", len(sources),
+          "trim overlays", overlays)
 
 
 def write_helmet(head, head_elements, mat):
@@ -1506,8 +1568,10 @@ def write_helmet(head, head_elements, mat):
     item = {"model": {"type": "minecraft:model", "model": f"kingdoms:item/worn/{name}"}}
     if mat == "leather":
         item["model"]["tints"] = [{"type": "minecraft:dye", "default": -6265536}]
+    item = {"model": with_trims(item["model"], mat)}
     with open(os.path.join(HELMETS, name + ".json"), "w", encoding="utf8", newline="\n") as f:
-        json.dump(item, f, indent=2)
+        # compact: the trim cases make it long, and nobody edits it by hand
+        json.dump(item, f, separators=(",", ":"))
         f.write("\n")
 
 
