@@ -48,6 +48,7 @@ public final class CharterServer {
         ServerTickEvents.END_SERVER_TICK.register(CharterServer::tick);
         RaceCombatPassives.register();
         LocatorBar.register();
+        LocateMarker.register();
         FriendlyFire.register();
         charter.mc.land.PortalSafeZone.register();
         charter.mc.combat.CombatLog.register();

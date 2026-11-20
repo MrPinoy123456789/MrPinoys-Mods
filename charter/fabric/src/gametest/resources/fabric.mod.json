@@ -21,6 +21,7 @@
       "charter.gametest.ClaimWandGameTest",
       "charter.gametest.AdminGodmodeGameTest",
       "charter.gametest.LocatorBarGameTest",
+      "charter.gametest.LocateMarkerGameTest",
       "charter.gametest.FriendlyFireGameTest",
       "charter.gametest.CarryGuardGameTest",
       "charter.gametest.NexusMoveGameTest",
