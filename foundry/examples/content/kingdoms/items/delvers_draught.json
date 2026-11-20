@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:delvers_draught",
+  "display_name": "Delver's Draught",
+  "lore": [
+    "Haste I for 10m.",
+    "Fae made.",
+    "Craft (Fae): a glass bottle, a pitcher plant, 2 gold ingots, a glowstone block."
+  ],
+  "base_item": "minecraft:honey_bottle",
+  "texture": "kingdoms:item/delvers_draught",
+  "stack_size": 4,
+  "rarity": "uncommon",
+  "consume": {
+    "seconds": 2.0,
+    "drink": true,
+    "always": true,
+    "returns": "minecraft:glass_bottle"
+  },
+  "mechanics": [
+    {
+      "trigger": "on_consume",
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:haste",
+          "duration": 12000,
+          "amplifier": 0
+        }
+      ]
+    }
+  ]
+}

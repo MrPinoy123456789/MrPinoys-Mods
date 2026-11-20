@@ -666,6 +666,80 @@
         }
       }
     ],
+    "minecraft:honey_bottle": [
+      {
+        "type": "definition",
+        "model": "kingdoms:bloomwake",
+        "bedrock_identifier": "kingdoms:bloomwake",
+        "display_name": "Bloomwake",
+        "bedrock_options": {
+          "icon": "kingdoms:bloomwake",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 4,
+          "minecraft:consumable": {
+            "consume_seconds": 2.0,
+            "animation": "drink"
+          },
+          "minecraft:food": {
+            "nutrition": 0,
+            "saturation": 0,
+            "can_always_eat": true
+          }
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:delvers_draught",
+        "bedrock_identifier": "kingdoms:delvers_draught",
+        "display_name": "Delver's Draught",
+        "bedrock_options": {
+          "icon": "kingdoms:delvers_draught",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 4,
+          "minecraft:consumable": {
+            "consume_seconds": 2.0,
+            "animation": "drink"
+          },
+          "minecraft:food": {
+            "nutrition": 0,
+            "saturation": 0,
+            "can_always_eat": true
+          }
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:elixir_of_the_long_night",
+        "bedrock_identifier": "kingdoms:elixir_of_the_long_night",
+        "display_name": "Elixir of the Long Night",
+        "bedrock_options": {
+          "icon": "kingdoms:elixir_of_the_long_night",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 4,
+          "minecraft:consumable": {
+            "consume_seconds": 2.0,
+            "animation": "drink"
+          },
+          "minecraft:food": {
+            "nutrition": 0,
+            "saturation": 0,
+            "can_always_eat": true
+          }
+        }
+      }
+    ],
     "minecraft:iron_nugget": [
       {
         "type": "definition",

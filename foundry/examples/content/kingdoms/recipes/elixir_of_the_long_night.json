@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:elixir_of_the_long_night",
+  "type": "shapeless",
+  "unlock_permission": "race:faeloria",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "minecraft:torchflower",
+    "minecraft:glow_berries",
+    "minecraft:glow_berries",
+    "minecraft:glowstone"
+  ],
+  "result": "kingdoms:elixir_of_the_long_night"
+}

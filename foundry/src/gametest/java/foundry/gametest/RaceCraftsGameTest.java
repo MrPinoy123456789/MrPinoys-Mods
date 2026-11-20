@@ -120,4 +120,40 @@ public final class RaceCraftsGameTest {
             helper.succeed();
         });
     }
+
+    /**
+     * Fae elixirs: drunk on a full stomach, the bottle comes back. The Long Night gives 20m of Night Vision and clears
+     * Darkness and Blindness; Delver's Draught 10m of Haste; Bloomwake 10m of Hero of the Village. Each is a Fae recipe.
+     */
+    @GameTest(maxTicks = 20)
+    public void elixirsGiveWhatABrewingStandCannot(GameTestHelper helper) {
+        var p = player(helper, 7.5, 1.5);
+        p.getFoodData().setFoodLevel(20);
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DARKNESS, 200));
+        p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 200));
+        var night = new ItemStack(item("kingdoms:elixir_of_the_long_night"));
+        var drink = night.get(net.minecraft.core.component.DataComponents.CONSUMABLE);
+        helper.assertTrue(drink != null && drink.animation() == net.minecraft.world.item.ItemUseAnimation.DRINK,
+                "the elixir is not drunk: " + drink);
+        helper.assertTrue(night.get(net.minecraft.core.component.DataComponents.FOOD) == null,
+                "an elixir should not be food (it is drunk on a full stomach)");
+        var remainder = night.get(net.minecraft.core.component.DataComponents.USE_REMAINDER);
+        helper.assertTrue(remainder != null && remainder.convertInto().is(Items.GLASS_BOTTLE), "the bottle does not come back");
+        consume(helper, p, "kingdoms:elixir_of_the_long_night");
+        var nv = p.getEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+        helper.assertTrue(nv != null && nv.getDuration() > 23900, "no 20m Night Vision: " + nv);
+        helper.assertFalse(p.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS) || p.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS),
+                "Darkness or Blindness stayed");
+        consume(helper, p, "kingdoms:delvers_draught");
+        var haste = p.getEffect(net.minecraft.world.effect.MobEffects.HASTE);
+        helper.assertTrue(haste != null && haste.getAmplifier() == 0 && haste.getDuration() > 11900, "no 10m Haste I: " + haste);
+        consume(helper, p, "kingdoms:bloomwake");
+        var hero = p.getEffect(net.minecraft.world.effect.MobEffects.HERO_OF_THE_VILLAGE);
+        helper.assertTrue(hero != null && hero.getDuration() > 11900, "no 10m Hero of the Village: " + hero);
+        for (String key : new String[] {"elixir_of_the_long_night", "delvers_draught", "bloomwake"}) {
+            helper.assertValueEqual(foundry.mc.RecipeUnlocks.nodeFor(Identifier.parse("kingdoms:" + key)), "race:faeloria",
+                    key + " is not a Fae recipe");
+        }
+        helper.succeed();
+    }
 }

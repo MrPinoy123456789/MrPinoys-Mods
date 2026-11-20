@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:elixir_of_the_long_night",
+  "display_name": "Elixir of the Long Night",
+  "lore": [
+    "Night Vision for 20m.",
+    "Clears Darkness and Blindness.",
+    "Fae made.",
+    "Craft (Fae): a glass bottle, a torchflower, 2 glow berries, a glowstone block."
+  ],
+  "base_item": "minecraft:honey_bottle",
+  "texture": "kingdoms:item/elixir_of_the_long_night",
+  "stack_size": 4,
+  "rarity": "uncommon",
+  "consume": {
+    "seconds": 2.0,
+    "drink": true,
+    "always": true,
+    "returns": "minecraft:glass_bottle"
+  },
+  "mechanics": [
+    {
+      "trigger": "on_consume",
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:night_vision",
+          "duration": 24000,
+          "amplifier": 0
+        },
+        {
+          "type": "remove_effect",
+          "effect": "minecraft:darkness",
+          "target": "self"
+        },
+        {
+          "type": "remove_effect",
+          "effect": "minecraft:blindness",
+          "target": "self"
+        }
+      ]
+    }
+  ]
+}

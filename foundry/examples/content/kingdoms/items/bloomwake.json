@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:bloomwake",
+  "display_name": "Bloomwake",
+  "lore": [
+    "Hero of the Village for 10m:",
+    "villagers trade cheaper.",
+    "Fae made.",
+    "Craft (Fae): a glass bottle, an emerald, a chorus flower, 2 cocoa beans."
+  ],
+  "base_item": "minecraft:honey_bottle",
+  "texture": "kingdoms:item/bloomwake",
+  "stack_size": 4,
+  "rarity": "uncommon",
+  "consume": {
+    "seconds": 2.0,
+    "drink": true,
+    "always": true,
+    "returns": "minecraft:glass_bottle"
+  },
+  "mechanics": [
+    {
+      "trigger": "on_consume",
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:hero_of_the_village",
+          "duration": 12000,
+          "amplifier": 0
+        }
+      ]
+    }
+  ]
+}

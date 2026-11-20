@@ -45,7 +45,40 @@ HUMAN = [
                   "minecraft:glistering_melon_slice"], 2, "a gold ingot, 2 bread, a golden carrot, a glistering melon slice")),
 ]
 
-RACES = [("aurelia", "Humans", HUMAN)]
+def elixir(key, name, lore, actions):
+    return dict(key=key, name=name, base="minecraft:honey_bottle", lore=lore, stack=4,
+                consume={"seconds": 2.0, "drink": True, "always": True, "returns": "minecraft:glass_bottle"},
+                mechanics=[{"trigger": "on_consume", "actions": actions}])
+
+
+def effect(name, ticks):
+    return {"type": "apply_effect", "effect": name, "duration": ticks, "amplifier": 0}
+
+
+def clear(name):
+    return {"type": "remove_effect", "effect": name, "target": "self"}
+
+
+# ---- Fae (race:faeloria): elixirs. Drunk on a full stomach too; the bottle comes back. A second of the same kind
+# starts its time over (vanilla keeps the longer). What a brewing stand cannot make: Haste, Hero of the Village, and
+# Night Vision past 8 minutes. ----
+FAE = [
+    dict(elixir("elixir_of_the_long_night", "Elixir of the Long Night",
+                ["Night Vision for 20m.", "Clears Darkness and Blindness.", "Fae made."],
+                [effect("minecraft:night_vision", 24000), clear("minecraft:darkness"), clear("minecraft:blindness")]),
+         recipe=(["minecraft:glass_bottle", "minecraft:torchflower", "minecraft:glow_berries", "minecraft:glow_berries",
+                  "minecraft:glowstone"], 1, "a glass bottle, a torchflower, 2 glow berries, a glowstone block")),
+    dict(elixir("delvers_draught", "Delver's Draught", ["Haste I for 10m.", "Fae made."],
+                [effect("minecraft:haste", 12000)]),
+         recipe=(["minecraft:glass_bottle", "minecraft:pitcher_plant", "minecraft:gold_ingot", "minecraft:gold_ingot",
+                  "minecraft:glowstone"], 1, "a glass bottle, a pitcher plant, 2 gold ingots, a glowstone block")),
+    dict(elixir("bloomwake", "Bloomwake", ["Hero of the Village for 10m:", "villagers trade cheaper.", "Fae made."],
+                [effect("minecraft:hero_of_the_village", 12000)]),
+         recipe=(["minecraft:glass_bottle", "minecraft:emerald", "minecraft:chorus_flower", "minecraft:cocoa_beans",
+                  "minecraft:cocoa_beans"], 1, "a glass bottle, an emerald, a chorus flower, 2 cocoa beans")),
+]
+
+RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE)]
 
 COLLECTED = None
 
@@ -142,7 +175,24 @@ def knights_loaf(d):
     d[7, 6] = d[8, 12] = (200, 150, 30, 255)
 
 
-ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_loaf": knights_loaf}
+def bottle(liquid, glow):
+    """A round flask with a cork, filled with one colour and a light fleck."""
+    def draw(d):
+        glass, rim = (220, 235, 245, 140), (90, 110, 130, 255)
+        ellipse(d, 8, 10.5, 5.5, 5, glass, rim)
+        ellipse(d, 8, 11.2, 4.4, 3.8, liquid)
+        rect(d, 6, 2, 9, 5, glass)
+        rect(d, 6, 2, 6, 5, rim)
+        rect(d, 9, 2, 9, 5, rim)
+        rect(d, 6, 1, 9, 2, (150, 105, 60, 255))
+        d[6, 10] = d[7, 9] = glow
+    return draw
+
+
+ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_loaf": knights_loaf,
+         "elixir_of_the_long_night": bottle((60, 50, 140, 255), (200, 220, 255, 255)),
+         "delvers_draught": bottle((220, 160, 40, 255), (255, 240, 170, 255)),
+         "bloomwake": bottle((90, 190, 90, 255), (230, 255, 200, 255))}
 
 
 def check():
