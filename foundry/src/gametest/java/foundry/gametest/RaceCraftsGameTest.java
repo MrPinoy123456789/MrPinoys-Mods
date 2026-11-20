@@ -156,4 +156,74 @@ public final class RaceCraftsGameTest {
         }
         helper.succeed();
     }
+
+    private static void wet(ServerPlayer p, boolean eyes) {
+        try {
+            var touching = net.minecraft.world.entity.Entity.class.getDeclaredField("wasTouchingWater");
+            touching.setAccessible(true);
+            touching.setBoolean(p, true);
+            if (eyes) {
+                var eye = net.minecraft.world.entity.Entity.class.getDeclaredField("wasEyeInWater");
+                eye.setAccessible(true);
+                eye.setBoolean(p, true);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Sea charms work from the off hand only: the Pearl Charm gives Water Breathing with the eyes under water, the Tide
+     * Charm Dolphin's Grace in water and wears a point every 10 seconds of it; the same charm in the main hand does
+     * nothing. Each is a Merfolk recipe.
+     */
+    @GameTest(maxTicks = 260)
+    public void seaCharmsWorkFromTheOffHandAndWearOut(GameTestHelper helper) {
+        var diver = player(helper, 1.5, 4.5);
+        var swimmer = player(helper, 3.5, 4.5);
+        var wrong = player(helper, 5.5, 4.5);
+        diver.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(item("kingdoms:pearl_charm")));
+        swimmer.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(item("kingdoms:tide_charm")));
+        wrong.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item("kingdoms:tide_charm")));
+        helper.onEachTick(() -> {
+            wet(diver, true);
+            wet(swimmer, false);
+            wet(wrong, false);
+        });
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(diver.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING), "the Pearl Charm gave no Water Breathing");
+            helper.assertTrue(swimmer.hasEffect(net.minecraft.world.effect.MobEffects.DOLPHINS_GRACE), "the Tide Charm gave no Dolphin's Grace");
+            helper.assertFalse(wrong.hasEffect(net.minecraft.world.effect.MobEffects.DOLPHINS_GRACE), "a charm in the main hand worked");
+        });
+        helper.runAfterDelay(225, () -> {
+            int worn = swimmer.getOffhandItem().getDamageValue();
+            helper.assertTrue(worn == 1, "10 seconds in water wore the Tide Charm " + worn + " points, want 1");
+            helper.assertValueEqual(swimmer.getOffhandItem().getMaxDamage(), 360, "the Tide Charm should last 360 points");
+            for (String key : new String[] {"pearl_charm", "tide_charm", "conch_charm"}) {
+                helper.assertValueEqual(foundry.mc.RecipeUnlocks.nodeFor(Identifier.parse("kingdoms:" + key)), "race:azurius",
+                        key + " is not a Merfolk recipe");
+            }
+            helper.succeed();
+        });
+    }
+
+    /** The Conch Charm gives Luck while a fishing rod is in the main hand, and wears one point per catch. */
+    @GameTest(maxTicks = 80)
+    public void theConchCharmLucksAndWearsPerCatch(GameTestHelper helper) {
+        var fisher = player(helper, 7.5, 4.5);
+        fisher.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(item("kingdoms:conch_charm")));
+        fisher.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FISHING_ROD));
+        helper.runAfterDelay(25, () -> {
+            var luck = fisher.getEffect(net.minecraft.world.effect.MobEffects.LUCK);
+            helper.assertTrue(luck != null && luck.getAmplifier() == 0, "no +1 Luck with a rod: " + luck);
+            helper.assertValueEqual(fisher.getOffhandItem().getDamageValue(), 0, "the charm wore without a catch");
+            fisher.awardStat(net.minecraft.stats.Stats.FISH_CAUGHT);
+            fisher.awardStat(net.minecraft.stats.Stats.FISH_CAUGHT);
+        });
+        helper.runAfterDelay(50, () -> {
+            helper.assertValueEqual(fisher.getOffhandItem().getDamageValue(), 2, "two catches did not wear the charm two points");
+            helper.assertValueEqual(fisher.getOffhandItem().getMaxDamage(), 256, "the Conch Charm should last 256 catches");
+            helper.succeed();
+        });
+    }
 }

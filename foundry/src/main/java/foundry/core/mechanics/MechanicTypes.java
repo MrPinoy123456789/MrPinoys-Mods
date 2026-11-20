@@ -181,6 +181,9 @@ public final class MechanicTypes {
         // Buff food (on_consume): one buff food at a time, this one in place of any before it, for seconds. hunger scales
         // each bit of hunger (0.75 drains a quarter slower), wear is the chance each point of tool or armour wear is
         // skipped, health is extra max health (2 is a heart). name keeps kinds apart; label is shown to the player.
+        // Wears this item (in the off hand, else the main hand) amount points, once every every runs of the mechanic (a
+        // charm wears one point every 10 seconds of use). A worn out item breaks as a tool does.
+        action("wear", Param.integer("amount", false, 1, 10), Param.integer("every", false, 1, 600));
         action("buff_food", Param.name("name"), Param.text("label"), Param.integer("seconds", true, 1, 7200),
                 Param.decimal("hunger", false, 0.1, 1), Param.decimal("wear", false, 0, 0.9), Param.decimal("health", false, 0, 10));
         action("shut_wings", Param.integer("seconds", true, 1, 30), Param.integer("immune", false, 0, 60), Param.target());
@@ -276,6 +279,12 @@ public final class MechanicTypes {
         condition("recharging", Param.name("mechanic"), Param.bool("value"));
         // The player is at least 4 blocks below the surface (the Axe of Dwarven Lords' sight in the dark).
         condition("underground", Param.bool("value"));
+        // the player's eyes are under water (not rain)
+        condition("submerged", Param.bool("value"));
+        // the player stands or swims in water (not rain)
+        condition("in_water_body", Param.bool("value"));
+        // the item in the player's main hand is this one (a fishing rod for the Conch Charm)
+        condition("main_hand", Param.id("item"), Param.bool("value"));
     }
 
     private static void action(String name, Param... p) {

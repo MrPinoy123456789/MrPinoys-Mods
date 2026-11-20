@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:tide_charm",
+  "display_name": "Tide Charm",
+  "lore": [
+    "Off hand: Dolphin's Grace in water.",
+    "Wears out after an hour in water.",
+    "Merfolk made.",
+    "Craft (Merfolk): a nautilus shell, 4 prismarine shards, 2 sea pickles."
+  ],
+  "base_item": "minecraft:prismarine_crystals",
+  "texture": "kingdoms:item/tide_charm",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "durability": 360,
+  "mechanics": [
+    {
+      "trigger": "while_offhand",
+      "conditions": [
+        {
+          "type": "in_water_body",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:dolphins_grace",
+          "duration": 220,
+          "amplifier": 0
+        },
+        {
+          "type": "wear",
+          "amount": 1,
+          "every": 10
+        }
+      ]
+    }
+  ]
+}

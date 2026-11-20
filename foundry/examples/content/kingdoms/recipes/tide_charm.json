@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:tide_charm",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:sea_pickle",
+    "minecraft:sea_pickle"
+  ],
+  "result": "kingdoms:tide_charm"
+}

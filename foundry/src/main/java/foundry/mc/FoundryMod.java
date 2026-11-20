@@ -302,6 +302,7 @@ public final class FoundryMod implements ModInitializer {
             Bola.clear();
             FairyEnchants.clear();
             FoodBuffs.clear();
+            Charms.clear();
             ElytraSmash.clear();
             ElytraRaces.clear();
             RocketBan.clear();

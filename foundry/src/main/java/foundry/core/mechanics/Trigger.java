@@ -42,7 +42,11 @@ public enum Trigger {
      */
     ON_HURT("on_hurt"),
     /** The item was eaten or drunk to the end (an item with a consume field). No hit, no cooldown of its own. */
-    ON_CONSUME("on_consume");
+    ON_CONSUME("on_consume"),
+    /** Once a second while the item is in the off hand (the sea charms); no hit and no cooldown of its own. */
+    WHILE_OFFHAND("while_offhand"),
+    /** The holder caught something fishing, with this item in the off hand (the Conch Charm); once per catch. */
+    ON_FISH("on_fish");
 
     public final String id;
 

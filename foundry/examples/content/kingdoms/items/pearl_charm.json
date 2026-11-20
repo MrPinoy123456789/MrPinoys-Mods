@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:pearl_charm",
+  "display_name": "Pearl Charm",
+  "lore": [
+    "Off hand: breathe underwater.",
+    "Wears out after an hour underwater.",
+    "Merfolk made.",
+    "Craft (Merfolk): a nautilus shell, 2 prismarine shards, 2 prismarine crystals, an ender pearl."
+  ],
+  "base_item": "minecraft:nautilus_shell",
+  "texture": "kingdoms:item/pearl_charm",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "durability": 360,
+  "mechanics": [
+    {
+      "trigger": "while_offhand",
+      "conditions": [
+        {
+          "type": "submerged",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:water_breathing",
+          "duration": 220,
+          "amplifier": 0
+        },
+        {
+          "type": "wear",
+          "amount": 1,
+          "every": 10
+        }
+      ]
+    }
+  ]
+}

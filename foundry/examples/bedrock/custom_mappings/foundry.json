@@ -866,6 +866,53 @@
         }
       }
     ],
+    "minecraft:nautilus_shell": [
+      {
+        "type": "definition",
+        "model": "kingdoms:conch_charm",
+        "bedrock_identifier": "kingdoms:conch_charm",
+        "display_name": "Conch Charm",
+        "bedrock_options": {
+          "icon": "kingdoms:conch_charm",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:pearl_charm",
+        "bedrock_identifier": "kingdoms:pearl_charm",
+        "display_name": "Pearl Charm",
+        "bedrock_options": {
+          "icon": "kingdoms:pearl_charm",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:tidal_gills",
+        "bedrock_identifier": "kingdoms:tidal_gills",
+        "display_name": "Tidal Gills",
+        "bedrock_options": {
+          "icon": "kingdoms:tidal_gills",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
     "minecraft:copper_nugget": [
       {
         "type": "definition",
@@ -953,6 +1000,21 @@
         "display_name": "Dusk Dorsal Fin",
         "bedrock_options": {
           "icon": "kingdoms:dorsal_fin_dusk",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:tide_charm",
+        "bedrock_identifier": "kingdoms:tide_charm",
+        "display_name": "Tide Charm",
+        "bedrock_options": {
+          "icon": "kingdoms:tide_charm",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
@@ -1559,23 +1621,6 @@
           "display_handheld": true,
           "allow_offhand": true,
           "creative_category": "equipment"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      }
-    ],
-    "minecraft:nautilus_shell": [
-      {
-        "type": "definition",
-        "model": "kingdoms:tidal_gills",
-        "bedrock_identifier": "kingdoms:tidal_gills",
-        "display_name": "Tidal Gills",
-        "bedrock_options": {
-          "icon": "kingdoms:tidal_gills",
-          "display_handheld": false,
-          "allow_offhand": true,
-          "creative_category": "items"
         },
         "components": {
           "minecraft:max_stack_size": 1

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:conch_charm",
+  "display_name": "Conch Charm",
+  "lore": [
+    "Off hand, with a fishing rod: +1 Luck.",
+    "Better catches, like Luck of the Sea.",
+    "Wears out after 256 catches.",
+    "Merfolk made.",
+    "Craft (Merfolk): a nautilus shell, a rabbit's foot, a gold ingot, 2 kelp."
+  ],
+  "base_item": "minecraft:nautilus_shell",
+  "texture": "kingdoms:item/conch_charm",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "durability": 256,
+  "mechanics": [
+    {
+      "trigger": "while_offhand",
+      "conditions": [
+        {
+          "type": "main_hand",
+          "item": "minecraft:fishing_rod",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:luck",
+          "duration": 60,
+          "amplifier": 0
+        }
+      ]
+    },
+    {
+      "trigger": "on_fish",
+      "actions": [
+        {
+          "type": "wear",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

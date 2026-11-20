@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:pearl_charm",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_crystals",
+    "minecraft:prismarine_crystals",
+    "minecraft:ender_pearl"
+  ],
+  "result": "kingdoms:pearl_charm"
+}

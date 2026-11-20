@@ -78,7 +78,50 @@ FAE = [
                   "minecraft:cocoa_beans"], 1, "a glass bottle, an emerald, a chorus flower, 2 cocoa beans")),
 ]
 
-RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE)]
+def charm(key, name, base, lore, durability, mechanics):
+    return dict(key=key, name=name, base=base, lore=lore, stack=1, durability=durability, mechanics=mechanics)
+
+
+def offhand(conditions, actions):
+    return {"trigger": "while_offhand", "conditions": conditions, "actions": actions}
+
+
+def wear(every=1):
+    a = {"type": "wear", "amount": 1}
+    if every > 1:
+        a["every"] = every
+    return a
+
+
+# ---- Merfolk (race:azurius): sea charms, worn in the off hand (so one at a time, and no shield or totem with one).
+# Each wears out only while its effect works, and cannot be mended or enchanted. The effect is renewed every second
+# for 11 seconds, so its icon never blinks. ----
+MERFOLK = [
+    dict(charm("pearl_charm", "Pearl Charm", "minecraft:nautilus_shell",
+               ["Off hand: breathe underwater.", "Wears out after an hour underwater.", "Merfolk made."], 360,
+               [offhand([{"type": "submerged", "value": True}],
+                        [effect("minecraft:water_breathing", 220), wear(10)])]),
+         recipe=(["minecraft:nautilus_shell", "minecraft:prismarine_shard", "minecraft:prismarine_shard",
+                  "minecraft:prismarine_crystals", "minecraft:prismarine_crystals", "minecraft:ender_pearl"], 1,
+                 "a nautilus shell, 2 prismarine shards, 2 prismarine crystals, an ender pearl")),
+    dict(charm("tide_charm", "Tide Charm", "minecraft:prismarine_crystals",
+               ["Off hand: Dolphin's Grace in water.", "Wears out after an hour in water.", "Merfolk made."], 360,
+               [offhand([{"type": "in_water_body", "value": True}],
+                        [effect("minecraft:dolphins_grace", 220), wear(10)])]),
+         recipe=(["minecraft:nautilus_shell", "minecraft:prismarine_shard", "minecraft:prismarine_shard",
+                  "minecraft:prismarine_shard", "minecraft:prismarine_shard", "minecraft:sea_pickle",
+                  "minecraft:sea_pickle"], 1, "a nautilus shell, 4 prismarine shards, 2 sea pickles")),
+    dict(charm("conch_charm", "Conch Charm", "minecraft:nautilus_shell",
+               ["Off hand, with a fishing rod: +1 Luck.", "Better catches, like Luck of the Sea.",
+                "Wears out after 256 catches.", "Merfolk made."], 256,
+               [offhand([{"type": "main_hand", "item": "minecraft:fishing_rod", "value": True}],
+                        [effect("minecraft:luck", 60)]),
+                {"trigger": "on_fish", "actions": [wear()]}]),
+         recipe=(["minecraft:nautilus_shell", "minecraft:rabbit_foot", "minecraft:gold_ingot", "minecraft:kelp",
+                  "minecraft:kelp"], 1, "a nautilus shell, a rabbit's foot, a gold ingot, 2 kelp")),
+]
+
+RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE), ("azurius", "Merfolk", MERFOLK)]
 
 COLLECTED = None
 
@@ -175,6 +218,27 @@ def knights_loaf(d):
     d[7, 6] = d[8, 12] = (200, 150, 30, 255)
 
 
+def charm_icon(d, kind):
+    """A cord loop from the top with a charm hanging on it."""
+    cord = (120, 90, 60, 255)
+    for x, y in ((5, 1), (6, 2), (7, 3), (8, 3), (9, 2), (10, 1), (7, 4), (8, 4)):
+        d[x, y] = cord
+    if kind == "pearl":
+        ellipse(d, 8, 10, 4.5, 4.5, (235, 235, 245, 255), (150, 150, 175, 255))
+        d[6, 8] = d[7, 8] = (255, 255, 255, 255)
+        d[9, 12] = (200, 190, 220, 255)
+    elif kind == "tide":
+        ellipse(d, 8, 10, 5, 5, (60, 150, 140, 255), (30, 90, 90, 255))
+        for x, y in ((5, 10), (6, 9), (7, 10), (8, 11), (9, 10), (10, 9), (11, 10)):
+            d[x, y] = (170, 230, 220, 255)
+    else:
+        # a spiral conch shell
+        ellipse(d, 8, 10.5, 5.5, 4.5, (235, 190, 160, 255), (170, 110, 90, 255))
+        for x, y in ((8, 9), (9, 10), (8, 11), (7, 10), (7, 9), (10, 11)):
+            d[x, y] = (200, 130, 110, 255)
+        rect(d, 12, 11, 13, 12, (250, 220, 200, 255))
+
+
 def bottle(liquid, glow):
     """A round flask with a cork, filled with one colour and a light fleck."""
     def draw(d):
@@ -192,7 +256,9 @@ def bottle(liquid, glow):
 ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_loaf": knights_loaf,
          "elixir_of_the_long_night": bottle((60, 50, 140, 255), (200, 220, 255, 255)),
          "delvers_draught": bottle((220, 160, 40, 255), (255, 240, 170, 255)),
-         "bloomwake": bottle((90, 190, 90, 255), (230, 255, 200, 255))}
+         "bloomwake": bottle((90, 190, 90, 255), (230, 255, 200, 255)),
+         "pearl_charm": lambda d: charm_icon(d, "pearl"), "tide_charm": lambda d: charm_icon(d, "tide"),
+         "conch_charm": lambda d: charm_icon(d, "conch")}
 
 
 def check():

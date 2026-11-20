@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:conch_charm",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "minecraft:rabbit_foot",
+    "minecraft:gold_ingot",
+    "minecraft:kelp",
+    "minecraft:kelp"
+  ],
+  "result": "kingdoms:conch_charm"
+}

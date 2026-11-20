@@ -272,6 +272,10 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "pull_ready" -> TidePull.ready(player, contentId) == Boolean.parseBoolean(condition.param("value", "true"));
             case "recharging" -> recharging(condition.param("mechanic", "")) == Boolean.parseBoolean(condition.param("value", "true"));
             case "underground" -> underground(player) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "submerged" -> player.isUnderWater() == Boolean.parseBoolean(condition.param("value", "true"));
+            case "in_water_body" -> player.isInWater() == Boolean.parseBoolean(condition.param("value", "true"));
+            case "main_hand" -> BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString()
+                    .equals(condition.param("item", "")) == Boolean.parseBoolean(condition.param("value", "true"));
             case "hidden" -> (player.isInvisible() || player.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY)
                     || DoubleJump.dashedWithin(player, condition.intParam("dash_ticks", 20))
                     || FairyFlight.flappedWithin(player, condition.intParam("dash_ticks", 20)))
@@ -590,6 +594,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                 FairyFlight.lifted(player);
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "wear" -> Charms.wear(player, contentId, action.intParam("amount", 1), action.intParam("every", 1));
             case "buff_food" -> FoodBuffs.feed(player, action.param("name", "food"), action.param("label", "Buff food"),
                     action.intParam("seconds", 600) * 20, action.decimalParam("hunger", 1), action.decimalParam("wear", 0),
                     action.decimalParam("health", 0));

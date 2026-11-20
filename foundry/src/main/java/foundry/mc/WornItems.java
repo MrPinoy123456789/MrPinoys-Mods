@@ -45,6 +45,15 @@ final class WornItems {
                     && held.def().mechanics().stream().anyMatch(m -> m.trigger() == Trigger.WHILE_HELD)) {
                 held.fire(Trigger.WHILE_HELD, player, null);
             }
+            // while_offhand: the item in the off hand (the sea charms), on the same pulse; on_fish for each catch since
+            if (!player.isSpectator() && player.getOffhandItem().getItem() instanceof FoundryItem charm && charm.def() != null) {
+                if (charm.def().mechanics().stream().anyMatch(m -> m.trigger() == Trigger.WHILE_OFFHAND)) {
+                    charm.fire(Trigger.WHILE_OFFHAND, player, null);
+                }
+                for (int i = Charms.newCatches(player); i > 0; i--) charm.fire(Trigger.ON_FISH, player, null);
+            } else {
+                Charms.newCatches(player);
+            }
             for (ItemStack stack : of(player)) {
                 if (stack.getItem() instanceof FoundryItem item && item.def() != null && item.def().worn()) {
                     item.fire(Trigger.WHILE_WORN, player, null);
