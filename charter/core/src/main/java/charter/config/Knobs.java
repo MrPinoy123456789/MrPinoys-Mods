@@ -686,6 +686,18 @@ public final class Knobs {
     public double hillFlagBreakSeconds = 3;
     /** Blocks from the flag within which players see the hill's bar. */
     public int hillAreaBlocks = 96;
+
+    // ---- Juggernaut (charter.season.juggernaut.Juggernaut; owner, 2026-11-19) ----
+    /** Minutes a Juggernaut round runs to the bell once the host is first killed, when staff give none. */
+    public int juggernautMinutes = 20;
+    /** Most minutes of overtime after the bell; at the end most time wins. */
+    public int juggernautOvertimeMinutes = 10;
+    /** Blocks from the start spot: only kills inside pass the title, and the Juggernaut scores only inside. */
+    public int juggernautAreaBlocks = 64;
+    /** Max health added to the Juggernaut (20 is ten more hearts). */
+    public double juggernautExtraHealth = 20;
+    /** Melee damage added to the Juggernaut, as a share (0.5 is half again). */
+    public double juggernautDamageBonus = 0.5;
     /** Chunks from an outpost's flag chunk to its plot edge: 1 makes a 3 by 3 plot. */
     public int seasonPlotRadius = 1;
     /** Days a season runs; it ends at the daily count on or after this. */
@@ -1048,6 +1060,10 @@ public final class Knobs {
         if (warMemberDays < 0) out.add("warMemberDays cannot be negative.");
         if (outpostAssaultNoticeAwayMinutes < 0 || outpostAssaultHomeDefenders < 0 || outpostHornsPerDay < 0 || seasonEffortPointsCap < 0) {
             out.add("the away notice, home defenders, horns a day and the effort cap cannot be negative.");
+        }
+        if (juggernautMinutes < 1 || juggernautOvertimeMinutes < 0 || juggernautAreaBlocks < 1
+                || !(juggernautExtraHealth >= 0) || juggernautExtraHealth > 1000 || !(juggernautDamageBonus >= 0) || juggernautDamageBonus > 10) {
+            out.add("juggernaut minutes and area must be at least 1; overtime, extra health (to 1000) and damage bonus (to 10) not negative.");
         }
         if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
             out.add("hill minutes and blocks must be at least 1, overtime and hold seconds not negative.");

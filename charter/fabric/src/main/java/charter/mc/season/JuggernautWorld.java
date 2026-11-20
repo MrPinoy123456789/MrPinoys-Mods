@@ -1,0 +1,600 @@
+package charter.mc.season;
+
+import charter.id.PlayerId;
+import charter.mc.AdminGodmode;
+import charter.mc.CharterMod;
+import charter.mc.CharterRuntime;
+import charter.mc.CharterServer;
+import charter.mc.FriendlyFire;
+import charter.mc.Text;
+import charter.mc.cmd.Chat;
+import charter.mc.land.Protection;
+import charter.season.juggernaut.Juggernaut;
+import charter.season.juggernaut.JuggernautBook;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Juggernaut in the world (rules in {@link Juggernaut}; owner, 2026-11-19). Staff start a round where they stand with a
+ * host. The Juggernaut has more health and melee damage, glows, trails flames and shows on the locator bar; everyone in
+ * the area sees a boss bar with the clock and the leaders. A kill of or by the Juggernaut in the area is always a plain
+ * kill, never a capture down, and drops gear as any death does. The end is told to the whole server and the log.
+ *
+ * <pre>
+ *   /charter admin juggernaut start &lt;host&gt; [minutes]
+ *   /charter admin juggernaut stop
+ *   /charter admin juggernaut status
+ * </pre>
+ */
+public final class JuggernautWorld {
+
+    public static final Identifier HEALTH = Identifier.fromNamespaceAndPath("charter", "juggernaut_health");
+    public static final Identifier DAMAGE = Identifier.fromNamespaceAndPath("charter", "juggernaut_damage");
+
+    private static final int EVERY_TICKS = 20;
+    private static int ticks;
+    private static ServerBossEvent bar;
+    /** Players we made glow, so only they are put back. */
+    private static final Set<UUID> GLOWING = new HashSet<>();
+    /** Players sent the Juggernaut's locator bar marker, and its id for this round. */
+    private static final Set<UUID> MARKED = new HashSet<>();
+    private static UUID markerId;
+    /** Gold, the event colour on the locator bar, as the hill uses. */
+    static final int MARKER_COLOUR = 0xFFAA00;
+    /** The round whose last minute was told (its clock start). */
+    private static long minuteToldFor = -1;
+    /** For tests: the last cue's title key. */
+    private static String lastCue = "";
+
+    private JuggernautWorld() {
+    }
+
+    private static CharterRuntime rt() {
+        return CharterServer.runtime();
+    }
+
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!CharterServer.running()) return;
+            hold(server);
+            if (++ticks % EVERY_TICKS == 0) tend(server);
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            CharterRuntime rt = rt();
+            if (rt == null) return;
+            long down = Juggernaut.resume(rt.state.season.juggernaut, rt.clock.now());
+            if (down > 0) {
+                rt.state.season.touched();
+                CharterMod.LOG.info("Juggernaut paused for {} s of downtime; it picks up where it left off", down / 1000);
+            }
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            MARKED.remove(handler.player.getUUID());
+            // A glow saved with the player from an old round, or a crash: the next pass gives it back to the Juggernaut.
+            if (CharterServer.running() && !holds(handler.player)) strip(handler.player, true);
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> left(server, handler.player));
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((old, fresh, alive) -> MARKED.remove(fresh.getUUID()));
+        net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register((player, from, to) -> MARKED.remove(player.getUUID()));
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof ServerPlayer dead && CharterServer.running()) died(dead.level().getServer(), dead, source);
+        });
+    }
+
+    // ---- questions ----
+
+    /** Whether this player holds the title in a running round. */
+    public static boolean holds(ServerPlayer player) {
+        CharterRuntime rt = rt();
+        if (rt == null) return false;
+        JuggernautBook j = rt.state.season.juggernaut;
+        return j.running && j.holder != null && j.holder.value().equals(player.getUUID());
+    }
+
+    /** Whether this player stands inside the round's area. */
+    static boolean inArea(CharterRuntime rt, JuggernautBook j, ServerPlayer p) {
+        if (!Protection.dimension(p.level()).equals(j.dimension)) return false;
+        double r = rt.knobs.juggernautAreaBlocks;
+        return p.distanceToSqr(j.x + 0.5, j.y, j.z + 0.5) <= r * r;
+    }
+
+    /**
+     * A blow that would down {@code victim} in the area of a running round, struck by or at the Juggernaut (or anyone
+     * while the title is open): a plain kill instead, so the title passes. Asked by Capture before any down.
+     */
+    public static boolean plainKill(ServerPlayer attacker, ServerPlayer victim) {
+        CharterRuntime rt = rt();
+        if (rt == null || attacker == null || victim == null) return false;
+        JuggernautBook j = rt.state.season.juggernaut;
+        if (!j.running || j.winner != null || !inArea(rt, j, victim)) return false;
+        return j.holder == null || holds(attacker) || holds(victim);
+    }
+
+    private static ServerPlayer online(MinecraftServer server, PlayerId id) {
+        return id == null || server == null ? null : server.getPlayerList().getPlayer(id.value());
+    }
+
+    // ---- the arena's edge (owner, 2026-11-19: "juggernaut can't leave the arena") ----
+
+    /** Where the Juggernaut last stood inside the area, to put them back if they step, fly, pearl or port out. */
+    private static net.minecraft.world.phys.Vec3 lastInside;
+    private static UUID lastInsideOf;
+
+    /** Every tick: a Juggernaut outside the area is put back where they last stood inside, as a keep gate turns strangers back. */
+    public static void hold(MinecraftServer server) {
+        CharterRuntime rt = rt();
+        if (rt == null) return;
+        JuggernautBook j = rt.state.season.juggernaut;
+        ServerPlayer p = j.running ? online(server, j.holder) : null;
+        if (p == null || !p.isAlive()) return;
+        if (!p.getUUID().equals(lastInsideOf)) {
+            lastInside = null;
+            lastInsideOf = p.getUUID();
+        }
+        if (inArea(rt, j, p)) {
+            lastInside = p.position();
+            return;
+        }
+        ServerLevel level = HillWorld.level(server, dimensionBook(j.dimension));
+        if (level == null) return;
+        net.minecraft.world.phys.Vec3 back = lastInside;
+        if (back == null) {
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, j.x, j.z);
+            back = new net.minecraft.world.phys.Vec3(j.x + 0.5, top, j.z + 0.5);
+        }
+        p.stopRiding();
+        p.teleportTo(level, back.x, back.y, back.z, Set.of(), p.getYRot(), p.getXRot(), true);
+        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        charter.mc.book.Cues.actionBar(p, Text.get("juggernaut.hold"), ChatFormatting.RED);
+    }
+
+    private static charter.season.hill.HillBook dimensionBook(String dimension) {
+        charter.season.hill.HillBook b = new charter.season.hill.HillBook();
+        b.dimension = dimension;
+        return b;
+    }
+
+    // ---- deaths and leaves ----
+
+    /** A player died: the player behind the blow, or the last to hurt them, is the killer. */
+    public static void died(MinecraftServer server, ServerPlayer dead, DamageSource source) {
+        CharterRuntime rt = rt();
+        JuggernautBook j = rt.state.season.juggernaut;
+        if (!j.running) return;
+        ServerPlayer killer = FriendlyFire.playerBehind(source.getEntity()) instanceof ServerPlayer sp ? sp : null;
+        if (killer == null && dead.getKillCredit() instanceof ServerPlayer credit) killer = credit;
+        if (killer == dead) killer = null;
+        boolean hostHere = online(server, j.host) != null;
+        PlayerId before = j.holder;
+        Juggernaut.Took took = Juggernaut.died(j, rt.clock.now(), new PlayerId(dead.getUUID()),
+                killer == null ? null : new PlayerId(killer.getUUID()), inArea(rt, j, dead), hostHere);
+        rt.state.season.touched();
+        told(server, rt, j, took, before);
+    }
+
+    /** A player left. The Juggernaut leaving hands the title back. Not while the server stops: the round pauses then. */
+    public static void left(MinecraftServer server, ServerPlayer player) {
+        if (!CharterServer.running() || server == null || !server.isRunning()) return;
+        strip(player);
+        CharterRuntime rt = rt();
+        JuggernautBook j = rt.state.season.juggernaut;
+        if (!j.running) return;
+        boolean hostHere = online(server, j.host) != null && !j.host.value().equals(player.getUUID());
+        PlayerId before = j.holder;
+        Juggernaut.Took took = Juggernaut.left(j, rt.clock.now(), new PlayerId(player.getUUID()), hostHere);
+        rt.state.season.touched();
+        told(server, rt, j, took, before);
+    }
+
+    /** The title moved: the new Juggernaut is healed and buffed at once, and everyone in the round is told. */
+    private static void told(MinecraftServer server, CharterRuntime rt, JuggernautBook j, Juggernaut.Took took, PlayerId before) {
+        if (took == Juggernaut.Took.NONE) return;
+        ServerPlayer now = online(server, j.holder);
+        if (now != null) {
+            dressAll(server, rt, j);
+            // A host on the death screen is not brought back: they come back dressed at the next pass after respawning.
+            if (!now.isDeadOrDying()) now.setHealth(now.getMaxHealth());
+        }
+        String name = j.holder == null ? "" : rt.describe.player(j.holder);
+        String old = before == null ? "" : rt.describe.player(before);
+        List<ServerPlayer> who = audience(server, rt, j, false);
+        switch (took) {
+            case FIRST -> {
+                broadcast(server, Text.get("juggernaut.first", "name", name, "host", old, "minutes", j.minutes), ChatFormatting.GOLD);
+                HillWorld.cue(who, "juggernaut.cue.taken_title", Text.get("juggernaut.cue.first_sub", "name", name), ChatFormatting.GOLD, "item.goat_horn.sound.0", 1.0f);
+                lastCue = "juggernaut.cue.taken_title";
+            }
+            case TAKEN -> {
+                area(server, rt, j, Text.get("juggernaut.taken", "name", name), ChatFormatting.GOLD);
+                HillWorld.cue(who, "juggernaut.cue.taken_title", before == null ? Text.get("juggernaut.cue.open_taken_sub", "name", name)
+                        : Text.get("juggernaut.cue.taken_sub", "name", name, "old", old), ChatFormatting.GOLD, "block.note_block.pling", 1.4f);
+                lastCue = "juggernaut.cue.taken_title";
+            }
+            case BACK_TO_HOST -> {
+                area(server, rt, j, Text.get("juggernaut.back", "host", name), ChatFormatting.YELLOW);
+                HillWorld.cue(who, "juggernaut.cue.back_title", Text.get("juggernaut.cue.back_sub", "host", name), ChatFormatting.YELLOW, "block.note_block.bass", 0.8f);
+                lastCue = "juggernaut.cue.back_title";
+            }
+            case OPEN -> {
+                area(server, rt, j, Text.get("juggernaut.open"), ChatFormatting.YELLOW);
+                HillWorld.cue(who, "juggernaut.cue.open_title", Text.get("juggernaut.cue.open_sub"), ChatFormatting.YELLOW, "block.note_block.bass", 0.8f);
+                lastCue = "juggernaut.cue.open_title";
+            }
+            default -> {
+            }
+        }
+        if (now != null) {
+            HillWorld.cue(List.of(now), "juggernaut.cue.you_title", Text.get("juggernaut.cue.you_sub"), ChatFormatting.GOLD, "entity.ravager.roar", 1.0f);
+        }
+        CharterMod.LOG.info("Juggernaut: {} ({} from {})", took, name, old);
+    }
+
+    // ---- the clock ----
+
+    public static void tend(MinecraftServer server) {
+        CharterRuntime rt = rt();
+        if (rt == null) return;
+        JuggernautBook j = rt.state.season.juggernaut;
+        if (!j.running) {
+            cleanUp(server);
+            return;
+        }
+        long now = rt.clock.now();
+        ServerPlayer holder = online(server, j.holder);
+        PlayerId before = j.holder;
+        List<String> said = Juggernaut.pass(j, rt.knobs, now, holder != null && inArea(rt, j, holder), holder != null, online(server, j.host) != null);
+        rt.state.season.touched();
+        for (String what : said) {
+            switch (what) {
+                case "back" -> told(server, rt, j, Juggernaut.Took.BACK_TO_HOST, before);
+                case "open" -> told(server, rt, j, Juggernaut.Took.OPEN, before);
+                default -> tell(server, rt, j, what);
+            }
+        }
+        holder = online(server, j.holder);
+        if (j.running && !j.waiting && !j.overtime && j.bellAt - now <= 60_000 && minuteToldFor != j.clockAt) {
+            minuteToldFor = j.clockAt;
+            PlayerId leader = Juggernaut.leader(j);
+            HillWorld.cue(audience(server, rt, j, false), "hill.cue.minute_title", leader == null ? Text.get("juggernaut.cue.minute_none")
+                    : Text.get("juggernaut.cue.minute_sub", "name", rt.describe.player(leader)), ChatFormatting.YELLOW, "block.note_block.xylophone", 1.2f);
+        }
+        if (!j.running) {
+            announceEnd(server, rt, j);
+            cleanUp(server);
+            return;
+        }
+        dressAll(server, rt, j);
+        if (holder != null && holder.level() instanceof ServerLevel level) {
+            // A column of flames over the Juggernaut's head: seen on Java and Bedrock alike, where glowing is not.
+            level.sendParticles(ParticleTypes.FLAME, holder.getX(), holder.getY() + holder.getBbHeight() + 0.6, holder.getZ(), 12, 0.15, 0.5, 0.15, 0.01);
+        }
+        drawBar(server, rt, j);
+        mark(server, rt, j);
+    }
+
+    private static void tell(MinecraftServer server, CharterRuntime rt, JuggernautBook j, String what) {
+        if (!"bell".equals(what) || j.winner != null) return;
+        PlayerId leader = Juggernaut.leader(j);
+        if (leader == null) {
+            area(server, rt, j, Text.get("juggernaut.overtime_none"), ChatFormatting.RED);
+            HillWorld.cue(audience(server, rt, j, true), "hill.cue.overtime_title", Text.get("juggernaut.cue.overtime_first"), ChatFormatting.RED,
+                    "item.goat_horn.sound.0", 1.0f);
+        } else {
+            area(server, rt, j, Text.get("juggernaut.overtime", "name", rt.describe.player(leader)), ChatFormatting.RED);
+            HillWorld.cue(audience(server, rt, j, false), "hill.cue.overtime_title",
+                    Text.get("juggernaut.cue.overtime_sub", "name", rt.describe.player(leader)), ChatFormatting.RED, "item.goat_horn.sound.0", 1.0f);
+        }
+        lastCue = "hill.cue.overtime_title";
+    }
+
+    private static void announceEnd(MinecraftServer server, CharterRuntime rt, JuggernautBook j) {
+        String board = boardLine(rt, j);
+        String line = j.winner == null ? Text.get("juggernaut.end_none", "board", board)
+                : Text.get("juggernaut.end", "name", rt.describe.player(j.winner), "board", board);
+        CharterMod.LOG.info("Juggernaut ended ({}): {}", j.endedBy, line);
+        broadcast(server, line, ChatFormatting.GOLD);
+        List<ServerPlayer> who = audience(server, rt, j, false);
+        ServerPlayer winner = online(server, j.winner);
+        if (winner != null) {
+            who.remove(winner);
+            HillWorld.cue(List.of(winner), "hill.cue.won_title", Text.get("juggernaut.cue.won_sub"), ChatFormatting.GOLD, "ui.toast.challenge_complete", 1.0f);
+        }
+        if (j.winner != null) {
+            HillWorld.cue(who, "juggernaut.cue.decided_title", Text.get("juggernaut.cue.decided_sub", "name", rt.describe.player(j.winner)),
+                    ChatFormatting.YELLOW, "block.bell.resonate", 1.0f);
+            lastCue = "juggernaut.cue.decided_title";
+        } else {
+            HillWorld.cue(who, "juggernaut.cue.over_title", Text.get("stopped".equals(j.endedBy) ? "hill.cue.stopped_sub" : "hill.cue.over_sub"),
+                    ChatFormatting.GRAY, "block.beacon.deactivate", 1.0f);
+            lastCue = "juggernaut.cue.over_title";
+        }
+    }
+
+    /** "Anna 6:12, Bram 2:40", top five, or the nobody line. */
+    static String boardLine(CharterRuntime rt, JuggernautBook j) {
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<PlayerId, Long> e : Juggernaut.board(j)) {
+            if (parts.size() == 5) break;
+            parts.add(rt.describe.player(e.getKey()) + " " + Juggernaut.clock(e.getValue()));
+        }
+        return parts.isEmpty() ? Text.get("juggernaut.nobody") : String.join(", ", parts);
+    }
+
+    private static void broadcast(MinecraftServer server, String line, ChatFormatting colour) {
+        server.getPlayerList().broadcastSystemMessage(Component.literal(line).withStyle(colour), false);
+    }
+
+    /** A line to everyone in the area. */
+    private static void area(MinecraftServer server, CharterRuntime rt, JuggernautBook j, String line, ChatFormatting colour) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (inArea(rt, j, p)) p.sendSystemMessage(Component.literal(line).withStyle(colour));
+        }
+    }
+
+    /** Who hears a moment: everyone in the area, the Juggernaut and everyone on the board; with {@code world}, the whole world. */
+    static List<ServerPlayer> audience(MinecraftServer server, CharterRuntime rt, JuggernautBook j, boolean world) {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            PlayerId id = new PlayerId(p.getUUID());
+            boolean here = Protection.dimension(p.level()).equals(j.dimension);
+            if ((world && here) || inArea(rt, j, p) || id.equals(j.holder) || j.time.containsKey(id)) out.add(p);
+        }
+        return out;
+    }
+
+    // ---- the Juggernaut's body ----
+
+    /** The holder gets the health, damage and glow; anyone else who has them loses them. */
+    static void dressAll(MinecraftServer server, CharterRuntime rt, JuggernautBook j) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (j.running && j.holder != null && j.holder.value().equals(p.getUUID())) dress(rt, p);
+            else strip(p);
+        }
+    }
+
+    static void dress(CharterRuntime rt, ServerPlayer p) {
+        AttributeInstance health = p.getAttribute(Attributes.MAX_HEALTH);
+        if (health != null) health.addOrUpdateTransientModifier(new AttributeModifier(HEALTH, rt.knobs.juggernautExtraHealth, AttributeModifier.Operation.ADD_VALUE));
+        AttributeInstance damage = p.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (damage != null) damage.addOrUpdateTransientModifier(new AttributeModifier(DAMAGE, rt.knobs.juggernautDamageBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        if (!p.hasGlowingTag()) p.setGlowingTag(true);
+        GLOWING.add(p.getUUID());
+    }
+
+    static void strip(ServerPlayer p) {
+        strip(p, false);
+    }
+
+    /**
+     * Takes the buff and the glow off. {@code anyGlow} also clears a glow this server did not give this run: one saved
+     * with the player when the server stopped while they held the title.
+     */
+    static void strip(ServerPlayer p, boolean anyGlow) {
+        AttributeInstance health = p.getAttribute(Attributes.MAX_HEALTH);
+        if (health != null && health.getModifier(HEALTH) != null) {
+            health.removeModifier(HEALTH);
+            if (p.getHealth() > p.getMaxHealth()) p.setHealth(p.getMaxHealth());
+        }
+        AttributeInstance damage = p.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (damage != null && damage.getModifier(DAMAGE) != null) damage.removeModifier(DAMAGE);
+        if ((GLOWING.remove(p.getUUID()) || anyGlow) && p.hasGlowingTag()) p.setGlowingTag(false);
+    }
+
+    private static void cleanUp(MinecraftServer server) {
+        if (bar != null) {
+            bar.removeAllPlayers();
+            bar = null;
+        }
+        unmarkAll(server);
+        if (!GLOWING.isEmpty()) {
+            for (UUID id : List.copyOf(GLOWING)) {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p != null) strip(p);
+                GLOWING.remove(id);
+            }
+        }
+    }
+
+    // ---- the bar ----
+
+    /** A player's name on the bar, clipped so the whole line fits a Bedrock screen. */
+    static String short_(CharterRuntime rt, PlayerId id) {
+        String n = rt.describe.player(id);
+        return n.length() <= HillWorld.BAR_NAME ? n : n.substring(0, HillWorld.BAR_NAME);
+    }
+
+    /**
+     * The bar's words: "Kill Mossbeard to start" while waiting, then "12:41 | Jugg: Anna | Anna 1:56, Bram 0:40", and in
+     * overtime "OVERTIME 4:32 | Jugg: Bram | Anna leads 1:56". Plain text so Bedrock reads it.
+     */
+    public static String barText(CharterRuntime rt, JuggernautBook j, long now) {
+        if (j.waiting) return Text.get("juggernaut.bar.waiting", "name", short_(rt, j.host));
+        String who = j.holder == null ? Text.get("juggernaut.bar.open") : Text.get("juggernaut.bar.holds", "name", short_(rt, j.holder));
+        if (j.overtime) {
+            PlayerId leader = Juggernaut.leader(j);
+            String out = Text.get("hill.bar.overtime", "time", Juggernaut.clock(j.capAt - now)) + " | " + who;
+            if (leader == null) return out;
+            return out + " | " + Text.get("juggernaut.bar.leads", "name", short_(rt, leader), "time", Juggernaut.clock(j.time.getOrDefault(leader, 0L)));
+        }
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<PlayerId, Long> e : Juggernaut.board(j)) {
+            if (parts.size() == 2) break;
+            parts.add(short_(rt, e.getKey()) + " " + Juggernaut.clock(e.getValue()));
+        }
+        String out = Juggernaut.clock(j.bellAt - now) + " | " + who;
+        return parts.isEmpty() ? out : out + " | " + String.join(", ", parts);
+    }
+
+    private static void drawBar(MinecraftServer server, CharterRuntime rt, JuggernautBook j) {
+        long now = rt.clock.now();
+        if (bar == null) bar = new ServerBossEvent(UUID.randomUUID(), Component.literal(""), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.PROGRESS);
+        bar.setName(Component.literal(barText(rt, j, now)));
+        bar.setColor(j.overtime ? BossEvent.BossBarColor.RED : j.waiting ? BossEvent.BossBarColor.WHITE : BossEvent.BossBarColor.YELLOW);
+        long length = j.waiting ? 1 : j.overtime ? j.capAt - j.bellAt : j.bellAt - j.clockAt;
+        long left = j.waiting ? 1 : j.overtime ? j.capAt - now : j.bellAt - now;
+        bar.setProgress(length <= 0 ? 0f : (float) Math.max(0, Math.min(1, left / (double) length)));
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            boolean sees = inArea(rt, j, p) || new PlayerId(p.getUUID()).equals(j.holder);
+            if (sees) bar.addPlayer(p);
+            else bar.removePlayer(p);
+        }
+    }
+
+    /** For tests: the bar, or null when no round runs. */
+    public static ServerBossEvent bar() {
+        return bar;
+    }
+
+    // ---- the locator bar ----
+
+    /** A gold marker on the locator bar of everyone in the round's world, where the Juggernaut is (the spot while open). */
+    static void mark(MinecraftServer server, CharterRuntime rt, JuggernautBook j) {
+        if (markerId == null) markerId = UUID.nameUUIDFromBytes(("charter-juggernaut-" + j.startedAt).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var icon = new net.minecraft.world.waypoints.Waypoint.Icon();
+        icon.color = java.util.Optional.of(MARKER_COLOUR);
+        ServerPlayer holder = online(server, j.holder);
+        boolean onHolder = holder != null && Protection.dimension(holder.level()).equals(j.dimension);
+        var at = onHolder ? new net.minecraft.core.Vec3i(holder.getBlockX(), holder.getBlockY(), holder.getBlockZ())
+                : new net.minecraft.core.Vec3i(j.x, j.y, j.z);
+        Set<UUID> here = new HashSet<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!Protection.dimension(p.level()).equals(j.dimension) || p == holder) continue;
+            here.add(p.getUUID());
+            if (MARKED.add(p.getUUID())) {
+                p.connection.send(net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket.addWaypointPosition(markerId, icon, at));
+            } else {
+                p.connection.send(net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket.updateWaypointPosition(markerId, icon, at));
+            }
+        }
+        for (UUID id : List.copyOf(MARKED)) {
+            if (here.contains(id)) continue;
+            MARKED.remove(id);
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) p.connection.send(net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket.removeWaypoint(markerId));
+        }
+    }
+
+    static void unmarkAll(MinecraftServer server) {
+        if (markerId != null) {
+            for (UUID id : MARKED) {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p != null) p.connection.send(net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket.removeWaypoint(markerId));
+            }
+        }
+        MARKED.clear();
+        markerId = null;
+    }
+
+    /** For tests: whether this player has the Juggernaut on their locator bar. */
+    public static boolean marked(ServerPlayer p) {
+        return MARKED.contains(p.getUUID());
+    }
+
+    /** For tests: the last cue's title key. */
+    public static String lastCue() {
+        return lastCue;
+    }
+
+    // ---- staff commands ----
+
+    public static LiteralArgumentBuilder<CommandSourceStack> admin() {
+        return Commands.literal("juggernaut")
+                .executes(JuggernautWorld::status)
+                .then(Commands.literal("status").executes(JuggernautWorld::status))
+                .then(Commands.literal("stop").executes(JuggernautWorld::stop))
+                .then(Commands.literal("start")
+                        .then(Commands.argument("host", EntityArgument.player())
+                                .executes(ctx -> start(ctx, 0))
+                                .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 600))
+                                        .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes"))))));
+    }
+
+    private static int start(CommandContext<CommandSourceStack> ctx, int minutes) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        CharterRuntime rt = rt();
+        ServerPlayer host = EntityArgument.getPlayer(ctx, "host");
+        ServerLevel level = ctx.getSource().getLevel();
+        BlockPos at = BlockPos.containing(ctx.getSource().getPosition());
+        String refused = startRefusal(rt, host, level, at);
+        if (refused != null) return fail(ctx, refused);
+        var problem = Juggernaut.start(rt.state.season.juggernaut, rt.knobs, rt.clock.now(), new PlayerId(host.getUUID()),
+                Protection.dimension(level), at.getX(), at.getY(), at.getZ(), minutes);
+        if (problem != null) return fail(ctx, Chat.reason(problem));
+        rt.state.season.touched();
+        MinecraftServer server = ctx.getSource().getServer();
+        unmarkAll(server);
+        JuggernautBook j = rt.state.season.juggernaut;
+        tend(server);
+        String name = rt.describe.player(j.host);
+        broadcast(server, Text.get("juggernaut.started", "host", name, "x", at.getX(), "z", at.getZ()), ChatFormatting.GOLD);
+        HillWorld.cue(audience(server, rt, j, true), "juggernaut.cue.start_title", Text.get("juggernaut.cue.start_sub", "host", name),
+                ChatFormatting.GOLD, "item.goat_horn.sound.1", 1.0f);
+        lastCue = "juggernaut.cue.start_title";
+        CharterMod.LOG.info("Juggernaut started at {} {} {} {} with host {} for {} minutes", j.dimension, j.x, j.y, j.z, name, j.minutes);
+        return 1;
+    }
+
+    /** Why a round may not start here with this host, or null. */
+    public static String startRefusal(CharterRuntime rt, ServerPlayer host, ServerLevel level, BlockPos at) {
+        if (Juggernaut.running(rt.state.season.juggernaut)) return Chat.reason(Juggernaut.RUNNING);
+        // The host must be killable (owner, 2026-11-19).
+        if (AdminGodmode.protectedPlayer(host)) return Text.get("juggernaut.admin.godmode", "name", host.getGameProfile().name());
+        // Kills on claimed land or in spawn are refused, so the round needs wild ground.
+        if (Protection.claimed(level, at)) return Text.get("juggernaut.admin.claimed");
+        // A build area keeps the spawn rules (no PvP, no damage), so nobody could take the title there.
+        if (charter.mc.land.BuildAreas.at(level, at) != null) return Text.get("juggernaut.admin.build_area");
+        return null;
+    }
+
+    private static int stop(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        JuggernautBook j = rt.state.season.juggernaut;
+        if (!j.running) return fail(ctx, Chat.reason(Juggernaut.NOT_RUNNING));
+        Juggernaut.stop(j, rt.clock.now());
+        rt.state.season.touched();
+        announceEnd(ctx.getSource().getServer(), rt, j);
+        tend(ctx.getSource().getServer());
+        return 1;
+    }
+
+    private static int status(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        JuggernautBook j = rt.state.season.juggernaut;
+        String line = j.running ? Text.get("juggernaut.admin.status", "x", j.x, "y", j.y, "z", j.z, "bar", barText(rt, j, rt.clock.now()),
+                "board", boardLine(rt, j)) : Text.get("juggernaut.admin.status_none");
+        ctx.getSource().sendSuccess(() -> Component.literal(line).withStyle(ChatFormatting.YELLOW), false);
+        return 1;
+    }
+
+    private static int fail(CommandContext<CommandSourceStack> ctx, String line) {
+        ctx.getSource().sendFailure(Component.literal(line));
+        return 0;
+    }
+}

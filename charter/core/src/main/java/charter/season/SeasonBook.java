@@ -319,6 +319,8 @@ public final class SeasonBook {
 
     /** King of the Hill: one flag, its own clock, apart from the season ({@link charter.season.hill.Hill}). */
     public charter.season.hill.HillBook hill = new charter.season.hill.HillBook();
+    /** Juggernaut: one title passed by kills, its own clock, apart from the season ({@link charter.season.juggernaut.Juggernaut}). */
+    public charter.season.juggernaut.JuggernautBook juggernaut = new charter.season.juggernaut.JuggernautBook();
 
     /** Horns each kingdom has blown since the last daily count ({@code outpostHornsPerDay}). */
     public final Map<OrgId, Integer> hornsToday = new LinkedHashMap<>();

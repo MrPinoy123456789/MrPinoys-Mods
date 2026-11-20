@@ -303,6 +303,8 @@ public final class Capture {
 
     private static OrgId sideFor(ServerPlayer attacker, ServerPlayer victim, String[] why) {
         if (!on(victim.getUUID())) return no(why, "off");
+        // A Juggernaut round's kills are plain kills, so the title passes (owner, 2026-11-19).
+        if (charter.mc.season.JuggernautWorld.plainKill(attacker, victim)) return no(why, "juggernaut");
         OrgId staff = attacker == victim ? null : staffSide(attacker);
         if (staff != null) return staffFor(attacker, victim, staff, why);
         if (attacker == victim || !playing(attacker) || !playing(victim)) return no(why, "mode");

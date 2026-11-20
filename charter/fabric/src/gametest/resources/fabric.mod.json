@@ -68,6 +68,7 @@
       "charter.gametest.ThroneGameTest",
       "charter.gametest.RosterGameTest",
       "charter.gametest.HillGameTest",
+      "charter.gametest.JuggernautGameTest",
       "charter.gametest.FreezeGameTest",
       "charter.gametest.LordGroupGameTest",
       "charter.gametest.BannerGameTest",
