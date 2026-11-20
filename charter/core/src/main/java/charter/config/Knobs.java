@@ -696,6 +696,10 @@ public final class Knobs {
     public double juggernautExtraHealth = 20;
     /** Melee damage added to the Juggernaut, as a share (0.5 is half again). */
     public double juggernautDamageBonus = 0.5;
+    /** Size added to the Juggernaut, as a share of their size (0.25 is a quarter bigger), on top of a race's own size. */
+    public double juggernautScale = 0.25;
+    /** Reach on players and mobs added to the Juggernaut, as a share (0.2 is a fifth more), for the bigger body. Block reach stays. */
+    public double juggernautReachBonus = 0.2;
     /** Chunks from an outpost's flag chunk to its plot edge: 1 makes a 3 by 3 plot. */
     public int seasonPlotRadius = 1;
     /** Days a season runs; it ends at the daily count on or after this. */
@@ -1060,8 +1064,9 @@ public final class Knobs {
             out.add("the away notice, home defenders, horns a day and the effort cap cannot be negative.");
         }
         if (juggernautMinutes < 1 || juggernautOvertimeMinutes < 0
-                || !(juggernautExtraHealth >= 0) || juggernautExtraHealth > 1000 || !(juggernautDamageBonus >= 0) || juggernautDamageBonus > 10) {
-            out.add("juggernaut minutes must be at least 1; overtime, extra health (to 1000) and damage bonus (to 10) not negative.");
+                || !(juggernautExtraHealth >= 0) || juggernautExtraHealth > 1000 || !(juggernautDamageBonus >= 0) || juggernautDamageBonus > 10
+                || !(juggernautScale >= 0) || juggernautScale > 2 || !(juggernautReachBonus >= 0) || juggernautReachBonus > 2) {
+            out.add("juggernaut minutes must be at least 1; overtime, extra health (to 1000) and damage bonus (to 10), scale and reach (to 2) not negative.");
         }
         if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
             out.add("hill minutes and blocks must be at least 1, overtime and hold seconds not negative.");

@@ -57,6 +57,20 @@ public final class JuggernautGameTest {
                 helper.assertTrue(damage.getModifier(JuggernautWorld.DAMAGE) != null && damage.getModifier(JuggernautWorld.DAMAGE).amount() == 0.5,
                         "The new Juggernaut has no damage bonus");
                 helper.assertTrue(anna.hasGlowingTag(), "The new Juggernaut does not glow");
+                // Owner, 2026-11-20: a quarter bigger, a fifth more reach, and red on every client.
+                helper.assertTrue(Math.abs(anna.getScale() - 1.25f) < 0.001f, "The new Juggernaut is not a quarter bigger: " + anna.getScale());
+                var reach = anna.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
+                helper.assertTrue(reach.getModifier(JuggernautWorld.REACH) != null && reach.getModifier(JuggernautWorld.REACH).amount() == 0.2,
+                        "The new Juggernaut has no extra reach");
+                helper.assertTrue(anna.getAttribute(Attributes.BLOCK_INTERACTION_RANGE).getModifiers().stream()
+                        .noneMatch(m -> m.id().getPath().startsWith("juggernaut")), "Block reach changed");
+                helper.assertTrue(JuggernautWorld.shownRed(anna.getUUID()) && !JuggernautWorld.shownRed(host.getUUID()), "The new Juggernaut is not shown red");
+                var redTeam = charter.mc.season.JuggernautWorld.redTeam(kit.server, anna);
+                helper.assertTrue(redTeam.getColor() == net.minecraft.ChatFormatting.RED && redTeam.getPlayers().contains(anna.getScoreboardName()),
+                        "The red team is not red or misses the Juggernaut");
+                var real = kit.server.getScoreboard().getPlayersTeam(anna.getScoreboardName());
+                helper.assertTrue(real == null || real.getPlayerPrefix().equals(redTeam.getPlayerPrefix()), "The red team dropped the kingdom tag");
+                helper.assertTrue(Math.abs(host.getScale() - 1f) < 0.001f, "The old Juggernaut kept the size: " + host.getScale());
                 helper.assertTrue(host.getAttribute(Attributes.MAX_HEALTH).getModifier(JuggernautWorld.HEALTH) == null && !host.hasGlowingTag(),
                         "The host kept the buff");
                 JuggernautWorld.tend(kit.server);
@@ -86,6 +100,9 @@ public final class JuggernautGameTest {
                 helper.assertTrue(j.running && !j.waiting, "The clock stopped");
                 helper.assertTrue(anna.getAttribute(Attributes.MAX_HEALTH).getModifier(JuggernautWorld.HEALTH) == null && !anna.hasGlowingTag(),
                         "The old Juggernaut kept the buff");
+                helper.assertTrue(Math.abs(anna.getScale() - 1f) < 0.001f && anna.getAttribute(Attributes.ENTITY_INTERACTION_RANGE).getModifier(JuggernautWorld.REACH) == null,
+                        "The old Juggernaut kept the size or reach: " + anna.getScale());
+                helper.assertTrue(!JuggernautWorld.shownRed(anna.getUUID()), "The old Juggernaut is still shown red");
 
                 Juggernaut.stop(j, rt.clock.now());
                 JuggernautWorld.tend(kit.server);
@@ -93,6 +110,7 @@ public final class JuggernautGameTest {
                 helper.assertTrue(!JuggernautWorld.marked(anna), "The marker stayed after the round");
                 helper.assertTrue(host.getAttribute(Attributes.MAX_HEALTH).getModifier(JuggernautWorld.HEALTH) == null && !host.hasGlowingTag(),
                         "The buff stayed after the round");
+                helper.assertTrue(!JuggernautWorld.shownRed(host.getUUID()) && Math.abs(host.getScale() - 1f) < 0.001f, "The red or the size stayed after the round");
             } finally {
                 if (j.running) Juggernaut.stop(j, rt.clock.now());
                 JuggernautWorld.tend(kit.server);

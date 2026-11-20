@@ -58,6 +58,10 @@ public final class JuggernautWorld {
 
     public static final Identifier HEALTH = Identifier.fromNamespaceAndPath("charter", "juggernaut_health");
     public static final Identifier DAMAGE = Identifier.fromNamespaceAndPath("charter", "juggernaut_damage");
+    public static final Identifier SCALE = Identifier.fromNamespaceAndPath("charter", "juggernaut_scale");
+    public static final Identifier REACH = Identifier.fromNamespaceAndPath("charter", "juggernaut_reach");
+    /** The team every client is told the Juggernaut is on, so the glow is red; it never exists on the server. */
+    static final String RED_TEAM = "cj_juggernaut";
 
     private static final int EVERY_TICKS = 20;
     private static int ticks;
@@ -67,8 +71,8 @@ public final class JuggernautWorld {
     /** Players sent the Juggernaut's locator bar marker, and its id for this round. */
     private static final Set<UUID> MARKED = new HashSet<>();
     private static UUID markerId;
-    /** Gold, the event colour on the locator bar, as the hill uses. */
-    static final int MARKER_COLOUR = 0xFFAA00;
+    /** Red on the locator bar, to match the glow (owner, 2026-11-20). */
+    static final int MARKER_COLOUR = 0xFF5555;
     /** The round whose last minute was told (its clock start). */
     private static long minuteToldFor = -1;
     /** For tests: the last cue's title key. */
@@ -98,6 +102,7 @@ public final class JuggernautWorld {
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             MARKED.remove(handler.player.getUUID());
+            RED_SEEN.remove(handler.player.getUUID());
             // A glow saved with the player from an old round, or a crash: the next pass gives it back to the Juggernaut.
             if (CharterServer.running() && !holds(handler.player)) strip(handler.player, true);
         });
@@ -423,8 +428,82 @@ public final class JuggernautWorld {
         if (health != null) health.addOrUpdateTransientModifier(new AttributeModifier(HEALTH, rt.knobs.juggernautExtraHealth, AttributeModifier.Operation.ADD_VALUE));
         AttributeInstance damage = p.getAttribute(Attributes.ATTACK_DAMAGE);
         if (damage != null) damage.addOrUpdateTransientModifier(new AttributeModifier(DAMAGE, rt.knobs.juggernautDamageBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        // Bigger (owner, 2026-11-20: "increase in size by 25%"), on top of a race's own size, with more reach to match.
+        AttributeInstance scale = p.getAttribute(Attributes.SCALE);
+        if (scale != null) scale.addOrUpdateTransientModifier(new AttributeModifier(SCALE, rt.knobs.juggernautScale, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        AttributeInstance reach = p.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
+        if (reach != null) reach.addOrUpdateTransientModifier(new AttributeModifier(REACH, rt.knobs.juggernautReachBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         if (!p.hasGlowingTag()) p.setGlowingTag(true);
         GLOWING.add(p.getUUID());
+        red(p);
+    }
+
+    // ---- the red glow (owner, 2026-11-20: "they should glow red") ----
+
+    /** The player shown on the red team now, and the viewers whose client has that team. */
+    private static UUID redOf;
+    private static final Set<UUID> RED_SEEN = new HashSet<>();
+
+    /**
+     * A glow takes the colour of the player's team on each client, and the kingdom tag is a team. So every client is
+     * told the Juggernaut is on a team of their own, red, carrying the same prefix and suffix as their kingdom team, so
+     * the tag over the head and in the tab list stays. Only packets: the server's teams never change, and taking the
+     * title away puts each client back on the real team.
+     */
+    static void red(ServerPlayer p) {
+        MinecraftServer server = CharterServer.server();
+        if (server == null) return;
+        if (redOf != null && !redOf.equals(p.getUUID())) unred(server);
+        redOf = p.getUUID();
+        net.minecraft.world.scores.PlayerTeam team = redTeam(server, p);
+        var add = net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(team, true);
+        var join = net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.createPlayerPacket(team, p.getScoreboardName(),
+                net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.Action.ADD);
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            // A client with the team already gets the name again, in case a tag change moved it back meanwhile.
+            viewer.connection.send(RED_SEEN.add(viewer.getUUID()) ? add : join);
+        }
+    }
+
+    /** The red team as a client sees it: the player's kingdom team copied, in red. */
+    public static net.minecraft.world.scores.PlayerTeam redTeam(MinecraftServer server, ServerPlayer p) {
+        net.minecraft.world.scores.PlayerTeam team = new net.minecraft.world.scores.PlayerTeam(new net.minecraft.world.scores.Scoreboard(), RED_TEAM);
+        net.minecraft.world.scores.PlayerTeam real = server.getScoreboard().getPlayersTeam(p.getScoreboardName());
+        if (real != null) {
+            team.setPlayerPrefix(real.getPlayerPrefix());
+            team.setPlayerSuffix(real.getPlayerSuffix());
+            team.setNameTagVisibility(real.getNameTagVisibility());
+            team.setCollisionRule(real.getCollisionRule());
+            team.setDeathMessageVisibility(real.getDeathMessageVisibility());
+            team.setSeeFriendlyInvisibles(real.canSeeFriendlyInvisibles());
+            team.setAllowFriendlyFire(real.isAllowFriendlyFire());
+        }
+        team.setColor(ChatFormatting.RED);
+        team.getPlayers().add(p.getScoreboardName());
+        return team;
+    }
+
+    /** Takes the red team off every client and puts the old Juggernaut back on their real team there. */
+    static void unred(MinecraftServer server) {
+        if (redOf == null) return;
+        ServerPlayer old = server.getPlayerList().getPlayer(redOf);
+        var gone = net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.createRemovePacket(
+                new net.minecraft.world.scores.PlayerTeam(new net.minecraft.world.scores.Scoreboard(), RED_TEAM));
+        net.minecraft.world.scores.PlayerTeam real = old == null ? null : server.getScoreboard().getPlayersTeam(old.getScoreboardName());
+        var back = real == null ? null : net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.createPlayerPacket(real,
+                old.getScoreboardName(), net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.Action.ADD);
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            if (!RED_SEEN.contains(viewer.getUUID())) continue;
+            viewer.connection.send(gone);
+            if (back != null) viewer.connection.send(back);
+        }
+        RED_SEEN.clear();
+        redOf = null;
+    }
+
+    /** For tests: whether this player is shown on the red team. */
+    public static boolean shownRed(UUID player) {
+        return player.equals(redOf);
     }
 
     static void strip(ServerPlayer p) {
@@ -443,7 +522,12 @@ public final class JuggernautWorld {
         }
         AttributeInstance damage = p.getAttribute(Attributes.ATTACK_DAMAGE);
         if (damage != null && damage.getModifier(DAMAGE) != null) damage.removeModifier(DAMAGE);
+        AttributeInstance scale = p.getAttribute(Attributes.SCALE);
+        if (scale != null && scale.getModifier(SCALE) != null) scale.removeModifier(SCALE);
+        AttributeInstance reach = p.getAttribute(Attributes.ENTITY_INTERACTION_RANGE);
+        if (reach != null && reach.getModifier(REACH) != null) reach.removeModifier(REACH);
         if ((GLOWING.remove(p.getUUID()) || anyGlow) && p.hasGlowingTag()) p.setGlowingTag(false);
+        if (p.getUUID().equals(redOf) && CharterServer.server() != null) unred(CharterServer.server());
     }
 
     private static void cleanUp(MinecraftServer server) {
@@ -452,6 +536,7 @@ public final class JuggernautWorld {
             bar = null;
         }
         unmarkAll(server);
+        unred(server);
         if (!GLOWING.isEmpty()) {
             for (UUID id : List.copyOf(GLOWING)) {
                 ServerPlayer p = server.getPlayerList().getPlayer(id);
