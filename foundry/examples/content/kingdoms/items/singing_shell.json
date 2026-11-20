@@ -3,10 +3,13 @@
   "id": "kingdoms:singing_shell",
   "display_name": "Singing Shell",
   "lore": [
-    "Right click: play a random disc.",
+    "Right click the air: play a random disc.",
     "Again: skip to another.",
     "Sneak + right click: add the disc in your other hand,",
     "or take the last one out with it empty.",
+    "Right click a block: set it down to play there.",
+    "Set down: click with a disc to add it;",
+    "sneak with empty hands to take one out.",
     "Holds 16 discs. Heard 24 blocks off.",
     "Merfolk made.",
     "Craft (Merfolk): a nautilus shell, 2 prismarine shards, a note block, an amethyst shard."

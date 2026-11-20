@@ -41,6 +41,12 @@ public final class SingingShell {
     public record Playing(Identifier sound, String contentId, long until) {}
 
     private static final Map<UUID, Playing> PLAYING = new HashMap<>();
+    /** The tick each player last set a shell down: the right click a client sends after a block click plays nothing. */
+    private static final Map<UUID, Long> PLACED = new HashMap<>();
+
+    static void placedNow(ServerPlayer p) {
+        PLACED.put(p.getUUID(), (long) p.level().getServer().getTickCount());
+    }
 
     private SingingShell() {}
 
@@ -117,6 +123,8 @@ public final class SingingShell {
     public static void play(ServerPlayer p, String contentId) {
         InteractionHand hand = shellHand(p, contentId);
         if (hand == null) return;
+        Long placed = PLACED.get(p.getUUID());
+        if (placed != null && placed == p.level().getServer().getTickCount()) return;
         List<ItemStack> discs = discs(p.getItemInHand(hand));
         stop(p);
         if (discs.isEmpty()) {
@@ -186,5 +194,6 @@ public final class SingingShell {
 
     static void clear() {
         PLAYING.clear();
+        PLACED.clear();
     }
 }

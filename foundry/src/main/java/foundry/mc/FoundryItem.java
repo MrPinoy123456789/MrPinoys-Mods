@@ -77,6 +77,9 @@ final class FoundryItem extends SimplePolymerItem {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getPlayer() instanceof ServerPlayer sp) Swings.suppress(sp);
+        // the Merfolk trinkets that become blocks (the Singing Shell set down)
+        InteractionResult placed = MerfolkBlocks.useOn(contentId, context);
+        if (placed != null) return placed;
         var furniture = Furniture.forItem(ident);
         // A click on a chest, a door or a lectern belongs to the block. It reaches the item only when the block let it
         // through (a sneak, a lectern with no book): then the weapon does what vanilla does, and no power fires. Noted,

@@ -95,4 +95,52 @@ public final class SingingShellGameTest {
         helper.assertValueEqual(discs, 3, "a burnt shell spilled the wrong number of discs");
         helper.succeed();
     }
+
+    /**
+     * Set down: a right click on the floor with the shell places it with its discs (used up in survival); a right click on
+     * it plays; a disc in hand goes in; sneaking with empty hands takes the last out; breaking it gives the shell back
+     * with its discs inside.
+     */
+    @GameTest(maxTicks = 40)
+    public void aPlacedShellPlaysLikeAJukebox(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var p = RaceCraftsGameTest.player(helper, 5.5, 1.5);
+        var s = shell();
+        SingingShell.store(s, new ArrayList<>(List.of(new ItemStack(Items.MUSIC_DISC_CAT), new ItemStack(Items.MUSIC_DISC_13))), List.of());
+        p.setItemInHand(InteractionHand.MAIN_HAND, s);
+        helper.setBlock(new net.minecraft.core.BlockPos(5, 1, 4), net.minecraft.world.level.block.Blocks.STONE);
+        helper.setBlock(new net.minecraft.core.BlockPos(5, 2, 4), net.minecraft.world.level.block.Blocks.AIR);
+        var floor = helper.absolutePos(new net.minecraft.core.BlockPos(5, 1, 4));
+        var at = floor.above();
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5, 0),
+                net.minecraft.core.Direction.UP, floor, false);
+        p.gameMode.useItemOn(p, level, p.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        helper.assertTrue(level.getBlockState(at).is(foundry.mc.MerfolkBlocks.SHELL_BLOCK), "the shell was not set down: " + level.getBlockState(at));
+        helper.assertTrue(p.getMainHandItem().isEmpty(), "the shell was not used up");
+        var be = (foundry.mc.MerfolkBlocks.PlacedShellEntity) level.getBlockEntity(at);
+        helper.assertValueEqual(be.discs.size(), 2, "the placed shell lost its discs");
+        var onShell = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at),
+                net.minecraft.core.Direction.UP, at, false);
+        p.gameMode.useItemOn(p, level, p.getMainHandItem(), InteractionHand.MAIN_HAND, onShell);
+        helper.assertTrue(foundry.mc.MerfolkBlocks.playingAt(level, at), "a right click on the placed shell did not play");
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.MUSIC_DISC_PIGSTEP));
+        p.gameMode.useItemOn(p, level, p.getMainHandItem(), InteractionHand.MAIN_HAND, onShell);
+        helper.assertValueEqual(be.discs.size(), 3, "a disc in hand did not go in");
+        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        p.setShiftKeyDown(true);
+        p.gameMode.useItemOn(p, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, onShell);
+        helper.assertTrue(p.getMainHandItem().is(Items.MUSIC_DISC_PIGSTEP), "sneaking did not take the last disc out: " + p.getMainHandItem());
+        helper.assertValueEqual(be.discs.size(), 2, "the disc taken out is still in");
+        level.destroyBlock(at, true);
+        int shells = 0, inside = 0;
+        for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2))) {
+            if (e.getItem().is(RaceCraftsGameTest.item(ID))) {
+                shells++;
+                inside = SingingShell.discs(e.getItem()).size();
+            }
+        }
+        helper.assertTrue(shells == 1 && inside == 2, "breaking it gave " + shells + " shells with " + inside + " discs");
+        helper.assertFalse(foundry.mc.MerfolkBlocks.playingAt(level, at), "the tune played on after it broke");
+        helper.succeed();
+    }
 }

@@ -167,13 +167,15 @@ MERFOLK_TRINKETS = [
                   "minecraft:prismarine_shard"], 1, "a string, 3 bone meal, a prismarine shard")),
 ]
 
-# The Singing Shell (owner, 2026-11-20: "singing shell all defaults", "range 24"): holds music discs and plays a random one
-# (foundry.mc.SingingShell). The wait between plays is the play's cooldown.
+# The Singing Shell (owner, 2026-11-20: "singing shell all defaults", "range 24", "also make it placeable to be used as a
+# jukebox as well"): holds music discs and plays a random one (foundry.mc.SingingShell), held or set down
+# (foundry.mc.MerfolkBlocks). The wait between plays is the play's cooldown.
 SINGING_SHELL = [
     dict(charm("singing_shell", "Singing Shell", "minecraft:nautilus_shell",
-               ["Right click: play a random disc.", "Again: skip to another.",
+               ["Right click the air: play a random disc.", "Again: skip to another.",
                 "Sneak + right click: add the disc in your other hand,", "or take the last one out with it empty.",
-                "Holds 16 discs. Heard 24 blocks off.", "Merfolk made."], 0,
+                "Right click a block: set it down to play there.", "Set down: click with a disc to add it;",
+                "sneak with empty hands to take one out.", "Holds 16 discs. Heard 24 blocks off.", "Merfolk made."], 0,
                [{"trigger": "on_use", "conditions": [{"type": "is_sneaking", "value": True}],
                  "actions": [{"type": "shell_disc"}]},
                 {"name": "Sing", "trigger": "on_use", "cooldown_ticks": 60,

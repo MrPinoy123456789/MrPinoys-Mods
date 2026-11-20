@@ -220,6 +220,7 @@ public final class FoundryMod implements ModInitializer {
         CinderWarden.register();
         Hints.register();
         Stations.register();
+        MerfolkBlocks.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> BedrockBlocks.check(
                 net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("Geyser-Fabric").resolve("custom_mappings")));
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
@@ -308,6 +309,7 @@ public final class FoundryMod implements ModInitializer {
             Charms.clear();
             Trinkets.clear();
             SingingShell.clear();
+            MerfolkBlocks.clear();
             ElytraSmash.clear();
             ElytraRaces.clear();
             RocketBan.clear();
