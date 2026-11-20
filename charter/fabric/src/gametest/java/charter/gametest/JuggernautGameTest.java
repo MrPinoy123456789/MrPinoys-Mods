@@ -64,13 +64,21 @@ public final class JuggernautGameTest {
                 helper.assertTrue(bar.contains(" | Jugg: "), "The bar does not show the Juggernaut: " + bar);
                 helper.assertTrue(bar.length() <= 66, "The bar is too long for Bedrock: " + bar.length() + " " + bar);
 
-                // The Juggernaut cannot leave the arena: stepped out, they are put back where they last stood inside.
+                // The Juggernaut can't cross onto new land (owner, 2026-11-20): from the wild onto a keep, they are put back.
                 JuggernautWorld.hold(kit.server);
-                anna.teleportTo(spot.getX() + 0.5 + rt.knobs.juggernautAreaBlocks + 20, spot.getY(), spot.getZ() + 0.5);
+                helper.assertTrue(String.valueOf(JuggernautWorld.heldTo(anna.getUUID())).endsWith("|wild"),
+                        "The new Juggernaut is not held to the wild: " + JuggernautWorld.heldTo(anna.getUUID()));
+                net.minecraft.world.phys.Vec3 before = anna.position();
+                BlockPos keep = kit.nexusPos();
+                anna.teleportTo(keep.getX() + 2.5, keep.getY(), keep.getZ() + 0.5);
                 JuggernautWorld.hold(kit.server);
-                helper.assertTrue(anna.distanceToSqr(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5) < 9,
-                        "The Juggernaut left the arena: " + anna.position());
-                helper.assertTrue(new PlayerId(anna.getUUID()).equals(j.holder), "Stepping out cost the title");
+                helper.assertTrue(anna.position().distanceToSqr(before) < 1, "The Juggernaut walked onto a keep: " + anna.position());
+                helper.assertTrue(new PlayerId(anna.getUUID()).equals(j.holder), "Crossing onto a keep cost the title");
+                // Far off in the wild is the same land: no circle any more.
+                anna.teleportTo(spot.getX() - 20.5, spot.getY(), spot.getZ() + 0.5);
+                JuggernautWorld.hold(kit.server);
+                helper.assertTrue(Math.abs(anna.getX() - (spot.getX() - 20.5)) < 0.01, "The Juggernaut was held to a circle in the wild");
+                anna.teleportTo(before.x, before.y, before.z);
 
                 // Lava with nobody behind it: back to the host, the clock still running.
                 anna.hurtServer(kit.level, kit.level.damageSources().lava(), 1000f);

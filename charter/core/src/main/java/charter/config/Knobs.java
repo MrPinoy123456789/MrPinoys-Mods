@@ -692,8 +692,6 @@ public final class Knobs {
     public int juggernautMinutes = 20;
     /** Most minutes of overtime after the bell; at the end most time wins. */
     public int juggernautOvertimeMinutes = 10;
-    /** Blocks from the start spot: only kills inside pass the title, and the Juggernaut scores only inside. */
-    public int juggernautAreaBlocks = 64;
     /** Max health added to the Juggernaut (20 is ten more hearts). */
     public double juggernautExtraHealth = 20;
     /** Melee damage added to the Juggernaut, as a share (0.5 is half again). */
@@ -1061,9 +1059,9 @@ public final class Knobs {
         if (outpostAssaultNoticeAwayMinutes < 0 || outpostAssaultHomeDefenders < 0 || outpostHornsPerDay < 0 || seasonEffortPointsCap < 0) {
             out.add("the away notice, home defenders, horns a day and the effort cap cannot be negative.");
         }
-        if (juggernautMinutes < 1 || juggernautOvertimeMinutes < 0 || juggernautAreaBlocks < 1
+        if (juggernautMinutes < 1 || juggernautOvertimeMinutes < 0
                 || !(juggernautExtraHealth >= 0) || juggernautExtraHealth > 1000 || !(juggernautDamageBonus >= 0) || juggernautDamageBonus > 10) {
-            out.add("juggernaut minutes and area must be at least 1; overtime, extra health (to 1000) and damage bonus (to 10) not negative.");
+            out.add("juggernaut minutes must be at least 1; overtime, extra health (to 1000) and damage bonus (to 10) not negative.");
         }
         if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
             out.add("hill minutes and blocks must be at least 1, overtime and hold seconds not negative.");

@@ -119,16 +119,17 @@ public final class JuggernautWorld {
         return j.running && j.holder != null && j.holder.value().equals(player.getUUID());
     }
 
-    /** Whether this player stands inside the round's area. */
+    /**
+     * Whether this player is in the round's world. There is no circle (owner, 2026-11-20: "no need for a bounded area,
+     * just let them run around"): kills count and the Juggernaut scores anywhere in the world the round started in.
+     */
     static boolean inArea(CharterRuntime rt, JuggernautBook j, ServerPlayer p) {
-        if (!Protection.dimension(p.level()).equals(j.dimension)) return false;
-        double r = rt.knobs.juggernautAreaBlocks;
-        return p.distanceToSqr(j.x + 0.5, j.y, j.z + 0.5) <= r * r;
+        return Protection.dimension(p.level()).equals(j.dimension);
     }
 
     /**
-     * A blow that would down {@code victim} in the area of a running round, struck by or at the Juggernaut (or anyone
-     * while the title is open): a plain kill instead, so the title passes. Asked by Capture before any down.
+     * A blow that would down {@code victim} in a running round, struck by or at the Juggernaut (or anyone while the
+     * title is open): a plain kill instead, so the title passes. Asked by Capture before any down.
      */
     public static boolean plainKill(ServerPlayer attacker, ServerPlayer victim) {
         CharterRuntime rt = rt();
@@ -142,38 +143,74 @@ public final class JuggernautWorld {
         return id == null || server == null ? null : server.getPlayerList().getPlayer(id.value());
     }
 
-    // ---- the arena's edge (owner, 2026-11-19: "juggernaut can't leave the arena") ----
+    // ---- the Juggernaut's land (owner, 2026-11-20: "the juggernaut just can't enter a new zone") ----
 
-    /** Where the Juggernaut last stood inside the area, to put them back if they step, fly, pearl or port out. */
-    private static net.minecraft.world.phys.Vec3 lastInside;
-    private static UUID lastInsideOf;
+    /** The land a player is held to, and where they last stood on it. Kept for the round; the host's for the whole round. */
+    private static final java.util.Map<UUID, String> ZONE = new java.util.HashMap<>();
+    private static final java.util.Map<UUID, net.minecraft.world.phys.Vec3> LAST = new java.util.HashMap<>();
 
-    /** Every tick: a Juggernaut outside the area is put back where they last stood inside, as a keep gate turns strangers back. */
+    /**
+     * The land a player stands on: the world, then a build area by name, a kingdom's land (any claim, spawn included, by
+     * the kingdom that holds it) or the wild. Flying over a claim is being on it, as claims cover the whole column.
+     */
+    public static String zoneOf(ServerPlayer p) {
+        CharterRuntime rt = rt();
+        String dim = Protection.dimension(p.level());
+        BlockPos pos = p.blockPosition();
+        var area = charter.mc.land.BuildAreas.at(p.level(), pos);
+        if (area != null) return dim + "|area:" + area.name;
+        var claim = Protection.claimAt(p.level(), pos);
+        if (claim != null) {
+            var holder = Protection.holderOf(rt, claim);
+            return dim + "|land:" + (holder == null ? claim.owner : holder);
+        }
+        return dim + "|wild";
+    }
+
+    /** A new Juggernaut is held to the land they are on when they are first seen holding the title. The host keeps theirs. */
+    static void newHolder(JuggernautBook j) {
+        if (j.holder == null || j.holder.equals(j.host)) return;
+        ZONE.remove(j.holder.value());
+        LAST.remove(j.holder.value());
+    }
+
+    /**
+     * Every tick: a Juggernaut who steps, flies, pearls, rides, ports or is teleported onto other land (a claim from the
+     * wild, out of a build area, another world) is put back where they last stood on their own land, as a keep gate
+     * turns strangers back.
+     */
     public static void hold(MinecraftServer server) {
         CharterRuntime rt = rt();
         if (rt == null) return;
         JuggernautBook j = rt.state.season.juggernaut;
-        ServerPlayer p = j.running ? online(server, j.holder) : null;
-        if (p == null || !p.isAlive()) return;
-        if (!p.getUUID().equals(lastInsideOf)) {
-            lastInside = null;
-            lastInsideOf = p.getUUID();
-        }
-        if (inArea(rt, j, p)) {
-            lastInside = p.position();
+        if (!j.running) {
+            if (!ZONE.isEmpty() || !LAST.isEmpty()) {
+                ZONE.clear();
+                LAST.clear();
+            }
             return;
         }
-        ServerLevel level = HillWorld.level(server, dimensionBook(j.dimension));
-        if (level == null) return;
-        net.minecraft.world.phys.Vec3 back = lastInside;
-        if (back == null) {
-            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, j.x, j.z);
-            back = new net.minecraft.world.phys.Vec3(j.x + 0.5, top, j.z + 0.5);
+        ServerPlayer p = online(server, j.holder);
+        if (p == null || !p.isAlive()) return;
+        UUID id = p.getUUID();
+        String here = zoneOf(p);
+        String own = ZONE.putIfAbsent(id, here);
+        if (own == null || own.equals(here)) {
+            LAST.put(id, p.position());
+            return;
         }
+        net.minecraft.world.phys.Vec3 back = LAST.get(id);
+        ServerLevel level = HillWorld.level(server, dimensionBook(own.substring(0, own.indexOf('|'))));
+        if (back == null || level == null) return;
         p.stopRiding();
         p.teleportTo(level, back.x, back.y, back.z, Set.of(), p.getYRot(), p.getXRot(), true);
         p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         charter.mc.book.Cues.actionBar(p, Text.get("juggernaut.hold"), ChatFormatting.RED);
+    }
+
+    /** For tests: the land this player is held to, or null. */
+    public static String heldTo(UUID player) {
+        return ZONE.get(player);
     }
 
     private static charter.season.hill.HillBook dimensionBook(String dimension) {
@@ -217,6 +254,7 @@ public final class JuggernautWorld {
     /** The title moved: the new Juggernaut is healed and buffed at once, and everyone in the round is told. */
     private static void told(MinecraftServer server, CharterRuntime rt, JuggernautBook j, Juggernaut.Took took, PlayerId before) {
         if (took == Juggernaut.Took.NONE) return;
+        newHolder(j);
         ServerPlayer now = online(server, j.holder);
         if (now != null) {
             dressAll(server, rt, j);
@@ -432,25 +470,22 @@ public final class JuggernautWorld {
     }
 
     /**
-     * The bar's words: "Kill Mossbeard to start" while waiting, then "12:41 | Jugg: Anna | Anna 1:56, Bram 0:40", and in
-     * overtime "OVERTIME 4:32 | Jugg: Bram | Anna leads 1:56". Plain text so Bedrock reads it.
+     * The bar's words, with where the Juggernaut is now (owner, 2026-11-20: no fixed area, so Bedrock players, who have
+     * no locator bar, read the way here): "Kill Mossbeard at 120 -340" while waiting, then
+     * "12:41 | Jugg: Anna at 120 -340 | Anna 1:56", and in overtime "OVERTIME 4:32 | Jugg: Bram at 88 -310 | Anna 1:56".
+     * Only the leader is listed, to keep the line on a Bedrock screen. Plain text so Bedrock reads it.
      */
     public static String barText(CharterRuntime rt, JuggernautBook j, long now) {
-        if (j.waiting) return Text.get("juggernaut.bar.waiting", "name", short_(rt, j.host));
-        String who = j.holder == null ? Text.get("juggernaut.bar.open") : Text.get("juggernaut.bar.holds", "name", short_(rt, j.holder));
-        if (j.overtime) {
-            PlayerId leader = Juggernaut.leader(j);
-            String out = Text.get("hill.bar.overtime", "time", Juggernaut.clock(j.capAt - now)) + " | " + who;
-            if (leader == null) return out;
-            return out + " | " + Text.get("juggernaut.bar.leads", "name", short_(rt, leader), "time", Juggernaut.clock(j.time.getOrDefault(leader, 0L)));
-        }
-        List<String> parts = new ArrayList<>();
-        for (Map.Entry<PlayerId, Long> e : Juggernaut.board(j)) {
-            if (parts.size() == 2) break;
-            parts.add(short_(rt, e.getKey()) + " " + Juggernaut.clock(e.getValue()));
-        }
-        String out = Juggernaut.clock(j.bellAt - now) + " | " + who;
-        return parts.isEmpty() ? out : out + " | " + String.join(", ", parts);
+        ServerPlayer at = online(CharterServer.server(), j.holder);
+        String x = at == null ? "?" : Integer.toString(at.getBlockX());
+        String z = at == null ? "?" : Integer.toString(at.getBlockZ());
+        if (j.waiting) return Text.get("juggernaut.bar.waiting", "name", short_(rt, j.host), "x", x, "z", z);
+        String who = j.holder == null ? Text.get("juggernaut.bar.open") : Text.get("juggernaut.bar.holds", "name", short_(rt, j.holder), "x", x, "z", z);
+        String clock = j.overtime ? Text.get("hill.bar.overtime", "time", Juggernaut.clock(j.capAt - now)) : Juggernaut.clock(j.bellAt - now);
+        PlayerId leader = Juggernaut.leader(j);
+        String out = clock + " | " + who;
+        if (leader == null) return out;
+        return out + " | " + short_(rt, leader) + " " + Juggernaut.clock(j.time.getOrDefault(leader, 0L));
     }
 
     private static void drawBar(MinecraftServer server, CharterRuntime rt, JuggernautBook j) {
