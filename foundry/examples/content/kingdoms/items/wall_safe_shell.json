@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:wall_safe_shell",
+  "display_name": "Wall Safe Shell",
+  "lore": [
+    "Sneak + right click a single chest:",
+    "it looks like the block behind it, to everyone.",
+    "It still opens, for whoever may open chests there.",
+    "Sneak + right click it empty handed: a chest again.",
+    "Merfolk made.",
+    "Craft (Merfolk): a nautilus shell, 2 prismarine shards, an iron ingot."
+  ],
+  "base_item": "minecraft:nautilus_shell",
+  "texture": "kingdoms:item/wall_safe_shell",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "mechanics": []
+}

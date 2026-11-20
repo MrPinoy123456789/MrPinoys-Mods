@@ -97,6 +97,7 @@ public final class MerfolkBlocks {
         SHELL_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, shellId,
                 new BlockEntityType<>(PlacedShellEntity::new, java.util.Set.of(SHELL_BLOCK)));
         PolymerBlockUtils.registerBlockEntity(SHELL_ENTITY);
+        WallSafe.register();
     }
 
     /**
@@ -106,6 +107,7 @@ public final class MerfolkBlocks {
     static InteractionResult useOn(String contentId, UseOnContext ctx) {
         if (!(ctx.getPlayer() instanceof ServerPlayer p) || !(ctx.getLevel() instanceof ServerLevel level)) return null;
         if (SHELL_ITEM.equals(contentId) && !p.isShiftKeyDown()) return placeShell(p, level, ctx);
+        if (WallSafe.SAFE_ITEM.equals(contentId) && p.isShiftKeyDown()) return WallSafe.hideChest(p, level, ctx);
         return null;
     }
 

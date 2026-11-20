@@ -260,6 +260,7 @@ public final class FoundryMod implements ModInitializer {
             FoodBuffs.tick(server);
             Trinkets.tick(server);
             SingingShell.tick(server);
+            WallSafe.tick(server);
             GliderView.tick(server);
             ElytraSmash.tick(server);
             ElytraRaces.tick(server);

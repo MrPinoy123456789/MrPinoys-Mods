@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:wall_safe_shell",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:iron_ingot"
+  ],
+  "result": "kingdoms:wall_safe_shell"
+}

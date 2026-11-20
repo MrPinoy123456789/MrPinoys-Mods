@@ -185,8 +185,19 @@ SINGING_SHELL = [
                  "a nautilus shell, 2 prismarine shards, a note block, an amethyst shard")),
 ]
 
+# The Wall Safe Shell (owner, 2026-11-20: "make it look like the concealed block for everyone then"): a chest becomes a
+# safe shown to everyone as the block behind it (foundry.mc.WallSafe).
+WALL_SAFE = [
+    dict(charm("wall_safe_shell", "Wall Safe Shell", "minecraft:nautilus_shell",
+               ["Sneak + right click a single chest:", "it looks like the block behind it, to everyone.",
+                "It still opens, for whoever may open chests there.",
+                "Sneak + right click it empty handed: a chest again.", "Merfolk made."], 0, []),
+         recipe=(["minecraft:nautilus_shell", "minecraft:prismarine_shard", "minecraft:prismarine_shard",
+                  "minecraft:iron_ingot"], 1, "a nautilus shell, 2 prismarine shards, an iron ingot")),
+]
+
 RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE),
-         ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS + SINGING_SHELL)]
+         ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS + SINGING_SHELL + WALL_SAFE)]
 
 COLLECTED = None
 
@@ -327,6 +338,16 @@ def charm_icon(d, kind):
         rect(d, 12, 11, 13, 12, (250, 220, 200, 255))
 
 
+def safe_icon(d):
+    """A stone brick with a scallop shell set in it."""
+    rect(d, 1, 3, 14, 13, (130, 130, 130, 255))
+    rect(d, 1, 3, 14, 3, (165, 165, 165, 255))
+    rect(d, 1, 8, 14, 8, (95, 95, 95, 255))
+    rect(d, 7, 3, 7, 8, (95, 95, 95, 255))
+    ellipse(d, 8, 10, 3.5, 3, (240, 200, 190, 255), (180, 120, 110, 255))
+    d[8, 9] = d[7, 10] = d[9, 10] = (200, 150, 140, 255)
+
+
 def comb_icon(d):
     rect(d, 2, 5, 13, 7, (60, 170, 160, 255))
     rect(d, 2, 5, 13, 5, (140, 230, 220, 255))
@@ -372,7 +393,7 @@ ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_
          "pearl_charm": lambda d: charm_icon(d, "pearl"), "tide_charm": lambda d: charm_icon(d, "tide"),
          "conch_charm": lambda d: charm_icon(d, "conch"),
          "driftwood_charm": lambda d: charm_icon(d, "driftwood"), "mermaids_comb": comb_icon,
-         "singing_shell": lambda d: charm_icon(d, "singing"), "the_fih": fih_icon, "sniffers_whistle": whistle_icon, "oh_my_sharks": lambda d: charm_icon(d, "tooth")}
+         "singing_shell": lambda d: charm_icon(d, "singing"), "wall_safe_shell": safe_icon, "the_fih": fih_icon, "sniffers_whistle": whistle_icon, "oh_my_sharks": lambda d: charm_icon(d, "tooth")}
 
 
 def check():
