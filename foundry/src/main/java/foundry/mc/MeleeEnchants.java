@@ -72,6 +72,61 @@ public final class MeleeEnchants {
         ItemStack held = player.getMainHandItem();
         int lvl = level(held, LUNGE, player.registryAccess());
         if (lvl <= 0) return false;
+        return push(player, now, lvl);
+    }
+
+    /**
+     * The Thornglaive's own lunge (owner, 2026-11-20: "Sprint and swing: lunge forward", then "Built-in, no book"): a full
+     * strength swing while sprinting, at a mob or at the air, throws the wielder forward as Lunge I does, with Lunge's
+     * hunger, food and water rules and its wait. It no longer takes a Lunge book.
+     */
+    static final Set<String> SPRINT_LUNGE = Set.of("kingdoms:thornglaive");
+    /** A swing at least this full counts (about what a crit or a sweep needs). */
+    static final float FULL_SWING = 0.9f;
+    /** Each glaive holder's swing meter and sprint at the end of the last tick: a swing at the air resets the meter first. */
+    private static final Map<UUID, float[]> BEFORE = new HashMap<>();
+
+    private static boolean sprintLunges(ItemStack stack) {
+        return stack.getItem() instanceof FoundryItem f && SPRINT_LUNGE.contains(f.contentId());
+    }
+
+    /** Notes the swing meter and sprint of a glaive holder, after this tick's swings were looked at. */
+    static void remember(ServerPlayer player) {
+        if (sprintLunges(player.getMainHandItem())) {
+            BEFORE.put(player.getUUID(), new float[] {player.getAttackStrengthScale(0.5f), player.isSprinting() ? 1f : 0f});
+        } else {
+            BEFORE.remove(player.getUUID());
+        }
+    }
+
+    /**
+     * A swing with the glaive: {@code hit} for a blow at a mob (read now, before the blow resets the meter), else a
+     * swing at the air (read from the end of the last tick). True when it lunged. Public for tests.
+     */
+    public static boolean sprintLunge(ServerPlayer player, long now, boolean hit) {
+        if (!sprintLunges(player.getMainHandItem())) return false;
+        float scale;
+        boolean sprinting;
+        if (hit) {
+            scale = player.getAttackStrengthScale(0.5f);
+            sprinting = player.isSprinting();
+        } else {
+            float[] was = BEFORE.get(player.getUUID());
+            if (was == null) return false;
+            scale = was[0];
+            sprinting = was[1] > 0;
+        }
+        if (!sprinting || scale < FULL_SWING) return false;
+        return push(player, now, 1);
+    }
+
+    /** For tests: notes the meter and sprint now, as the end of a tick would. */
+    public static void rememberForTest(ServerPlayer player) {
+        remember(player);
+    }
+
+    /** Throws the player forward along the ground at {@code lvl} levels of Lunge, if Lunge's rules allow. */
+    private static boolean push(ServerPlayer player, long now, int lvl) {
         if (player.isPassenger() || player.isFallFlying() || player.isInWater() || player.isSpectator()) return false;
         boolean creative = player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.CREATIVE;
         if (!creative && player.getFoodData().getFoodLevel() < 7) return false;
@@ -96,5 +151,6 @@ public final class MeleeEnchants {
 
     static void clear() {
         LUNGE_READY.clear();
+        BEFORE.clear();
     }
 }

@@ -419,14 +419,16 @@ def thornglaive():
         damage=6, speed=1.8, enchantable=(14, SWORD_TAGS), race=("faeloria", "Fae of Faeloria"),
         # bow, crossbow and spear enchantments by id (owner, 2026-11-11), not by their tags: no Power or Multishot.
         # Foundry makes each work on a blade (MeleeEnchants): Punch knocks further, Piercing cuts through armour, Lunge jabs
-        enchantments=["minecraft:piercing", "minecraft:punch", "minecraft:lunge"],
+        # Lunge is built in since 2026-11-20 (owner: "Sprint and swing: lunge forward", then "Built-in, no book")
+        enchantments=["minecraft:piercing", "minecraft:punch"],
         lore=["Each hit leaves a thorn in them for 6s. The third blooms:",
               "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
               "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
               "  It ends your invisibility. Once every 8s.",
               "Briar Ward: once a blow lands on you, more blows in 2s",
               "  thorn back 3 each. Then 16s before it rises again.",
-              "Takes Punch, Piercing and Lunge."],
+              "Sprint and swing: lunge forward.",
+              "Takes Punch and Piercing."],
         mechanics=[
             # the ambush first, so its thorn and the blow's own make two
             {"name": "Ambush", "trigger": "on_hit_entity", "cooldown_ticks": 160,

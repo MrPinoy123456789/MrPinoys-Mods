@@ -153,7 +153,8 @@ public final class RaceArmsGameTest {
         var glaive = new ItemStack(item("kingdoms:thornglaive"));
         helper.assertTrue(level(helper, anvil(helper, glaive.copy(), Enchantments.PIERCING, 4), Enchantments.PIERCING) == 4, "no Piercing IV on the glaive");
         helper.assertTrue(level(helper, anvil(helper, glaive.copy(), Enchantments.PUNCH, 2), Enchantments.PUNCH) == 2, "no Punch II on the glaive");
-        helper.assertTrue(level(helper, anvil(helper, glaive.copy(), Enchantments.LUNGE, 3), Enchantments.LUNGE) == 3, "no Lunge III on the glaive");
+        // Lunge is built in since 2026-11-20 (a sprinting full swing), so a Lunge book no longer goes on
+        helper.assertTrue(anvil(helper, glaive.copy(), Enchantments.LUNGE, 3).isEmpty(), "the glaive took a Lunge book");
         helper.assertTrue(anvil(helper, glaive.copy(), Enchantments.POWER, 5).isEmpty(), "the glaive took Power");
         helper.assertTrue(anvil(helper, glaive.copy(), Enchantments.MULTISHOT, 1).isEmpty(), "the glaive took Multishot");
         var breaker = new ItemStack(item("kingdoms:tidebreaker"));
@@ -169,7 +170,6 @@ public final class RaceArmsGameTest {
         var glaive = p.getMainHandItem();
         enchant(helper, glaive, Enchantments.PUNCH, 2);
         enchant(helper, glaive, Enchantments.PIERCING, 4);
-        enchant(helper, glaive, Enchantments.LUNGE, 3);
         Mob target = still(helper, EntityTypes.ZOMBIE, 1.5, 2, 3.5);
         target.setDeltaMovement(Vec3.ZERO);
         foundry.mc.MeleeEnchants.punch(p, glaive, target);
@@ -180,7 +180,11 @@ public final class RaceArmsGameTest {
         // a plain glaive pierces nothing
         helper.assertTrue(Math.abs(foundry.mc.ArmourPierce.adjust(helper.getLevel(), new ItemStack(item("kingdoms:thornglaive")), 1.0f) - 1.0f) < 1e-4,
                 "a plain glaive pierced");
-        // Lunge III: 0.458 a level along the look, flat, then not again until the attack cooldown is back
+        // Lunge III, by book on the Tidebreaker (the glaive's own lunge is built in): 0.458 a level along the look, flat,
+        // then not again until the attack cooldown is back
+        var breaker = new ItemStack(item("kingdoms:tidebreaker"));
+        enchant(helper, breaker, Enchantments.LUNGE, 3);
+        p.setItemInHand(InteractionHand.MAIN_HAND, breaker);
         p.setYRot(0f);
         p.setXRot(0f);
         p.setDeltaMovement(Vec3.ZERO);
@@ -1320,5 +1324,48 @@ public final class RaceArmsGameTest {
             helper.assertTrue(slam.getAsBoolean(), "a pause after it was ready took the ability away");
             helper.succeed();
         });
+    }
+
+    /**
+     * The Thornglaive's built-in lunge (owner, 2026-11-20: "Sprint and swing: lunge forward", "Built-in, no book"): a full
+     * sprinting swing, at a mob or at the air, throws the wielder forward as Lunge I (0.458, flat); not without the sprint,
+     * not on a half swing, not on under 7 food, and not with a plain sword.
+     */
+    @GameTest(maxTicks = 20)
+    public void theGlaiveLungesOnASprintingFullSwing(GameTestHelper helper) {
+        var p = player(helper, 1.5, 2, 1.5, "kingdoms:thornglaive");
+        long now = helper.getLevel().getServer().getTickCount();
+        p.setYRot(0f);
+        p.setXRot(0f);
+        p.getFoodData().setFoodLevel(20);
+        ready(p);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.setSprinting(false);
+        foundry.mc.MeleeEnchants.readyForTest(p);
+        helper.assertFalse(foundry.mc.MeleeEnchants.sprintLunge(p, now, true), "it lunged without a sprint");
+        p.setSprinting(true);
+        helper.assertTrue(foundry.mc.MeleeEnchants.sprintLunge(p, now, true), "a sprinting full blow did not lunge");
+        var v = p.getDeltaMovement();
+        helper.assertTrue(Math.abs(Math.hypot(v.x, v.z) - 0.458) < 1e-3 && Math.abs(v.y) < 1e-6, "not a Lunge I push: " + v);
+        // at the air: read from the end of the last tick, since the swing has already reset the meter
+        p.setDeltaMovement(Vec3.ZERO);
+        foundry.mc.MeleeEnchants.readyForTest(p);
+        foundry.mc.MeleeEnchants.rememberForTest(p);
+        p.resetAttackStrengthTicker();
+        helper.assertTrue(foundry.mc.MeleeEnchants.sprintLunge(p, now + 40, false), "a sprinting full swing at the air did not lunge");
+        // a half swing does not
+        foundry.mc.MeleeEnchants.readyForTest(p);
+        helper.assertFalse(foundry.mc.MeleeEnchants.sprintLunge(p, now + 80, true), "a half swing lunged");
+        // hungry: no
+        ready(p);
+        p.getFoodData().setFoodLevel(6);
+        foundry.mc.MeleeEnchants.readyForTest(p);
+        helper.assertFalse(foundry.mc.MeleeEnchants.sprintLunge(p, now + 120, true), "it lunged on 6 food");
+        // a plain sword: no
+        p.getFoodData().setFoodLevel(20);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+        foundry.mc.MeleeEnchants.readyForTest(p);
+        helper.assertFalse(foundry.mc.MeleeEnchants.sprintLunge(p, now + 160, true), "a plain sword lunged");
+        helper.succeed();
     }
 }

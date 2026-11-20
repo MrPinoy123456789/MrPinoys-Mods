@@ -9,7 +9,8 @@
     "  It ends your invisibility. Once every 8s.",
     "Briar Ward: once a blow lands on you, more blows in 2s",
     "  thorn back 3 each. Then 16s before it rises again.",
-    "Takes Punch, Piercing and Lunge.",
+    "Sprint and swing: lunge forward.",
+    "Takes Punch and Piercing.",
     "Craft: netherite sword, 2 berries, vine, amethyst block. At a crafting table."
   ],
   "base_item": "minecraft:iron_sword",
@@ -30,8 +31,7 @@
   },
   "enchantments": [
     "minecraft:piercing",
-    "minecraft:punch",
-    "minecraft:lunge"
+    "minecraft:punch"
   ],
   "handheld": true,
   "require_permission": "race:faeloria",

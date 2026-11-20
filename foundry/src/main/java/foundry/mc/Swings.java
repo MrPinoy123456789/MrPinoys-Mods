@@ -31,6 +31,8 @@ public final class Swings {
             if (player instanceof ServerPlayer sp) {
                 // the swing meter as the blow begins, before Player.attack resets it (the Oathblade's combo)
                 Combo.attacking(sp);
+                // the Thornglaive's sprint lunge on a blow, read before the blow resets the meter and the sprint
+                MeleeEnchants.sprintLunge(sp, sp.level().getServer().getTickCount(), true);
                 attacked(sp);
             }
             return InteractionResult.PASS;
@@ -68,6 +70,7 @@ public final class Swings {
 
     static void tick(MinecraftServer server) {
         server.getPlayerList().getPlayers().forEach(p -> observe(p, server.getTickCount()));
+        server.getPlayerList().getPlayers().forEach(MeleeEnchants::remember);
         WAS_SWINGING.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         SUPPRESSED_AT.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
     }
@@ -83,7 +86,7 @@ public final class Swings {
         Tidewater.swung(player);
         Combo.swung(player);
         // Lunge taken by id (the Thornglaive, the Tidebreaker): a left click throws the wielder forward, as a spear's jab
-        MeleeEnchants.lunge(player, now);
+        if (!MeleeEnchants.sprintLunge(player, now, false)) MeleeEnchants.lunge(player, now);
         if (player.getMainHandItem().getItem() instanceof FoundryItem item) item.fire(Trigger.ON_SWING, player, null);
     }
 }
