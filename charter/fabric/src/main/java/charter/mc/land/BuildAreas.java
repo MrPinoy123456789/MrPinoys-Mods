@@ -68,6 +68,8 @@ public final class BuildAreas {
          * have this toggleable in game"). Off by default. Every other spawn rule stays; see {@link SpawnRules#fightHere}.
          */
         public boolean pvp = false;
+        /** A death here drops gear as in the wild (owner, 2026-11-19: "default is keep inventory but have a toggle"). */
+        public boolean drops = false;
         /** The whitelist, by UUID, with the name last seen for listing. */
         public Map<String, String> builders = new LinkedHashMap<>();
         public List<Spot> chunks = new ArrayList<>();
@@ -127,6 +129,9 @@ public final class BuildAreas {
                                 .then(Commands.literal("pvp").then(name()
                                         .then(Commands.literal("on").executes(c -> pvp(c, true)))
                                         .then(Commands.literal("off").executes(c -> pvp(c, false)))))
+                                .then(Commands.literal("drops").then(name()
+                                        .then(Commands.literal("on").executes(c -> drops(c, true)))
+                                        .then(Commands.literal("off").executes(c -> drops(c, false)))))
                                 .then(Commands.literal("whitelist").then(name().executes(BuildAreas::builders)
                                         .then(Commands.literal("on").executes(c -> whitelist(c, true)))
                                         .then(Commands.literal("off").executes(c -> whitelist(c, false)))
@@ -373,7 +378,8 @@ public final class BuildAreas {
         String row = Text.get("area.row", "name", a.name, "chunks", a.chunks.size(),
                 "build", Text.get(a.build ? "area.word_on" : "area.word_off"),
                 "whitelist", Text.get(a.whitelist ? "area.word_on" : "area.word_off"), "builders", a.builders.size());
-        return a.pvp ? row + Text.get("area.row_pvp") : row;
+        if (a.pvp) row += Text.get("area.row_pvp");
+        return a.drops ? row + Text.get("area.row_drops") : row;
     }
 
     private static int list(CommandContext<CommandSourceStack> ctx) {
@@ -472,6 +478,16 @@ public final class BuildAreas {
                     .withStyle(net.minecraft.ChatFormatting.GOLD), false);
         }
         return result;
+    }
+
+    /** Whether a death in this area drops gear; off keeps it, as in spawn. */
+    private static int drops(CommandContext<CommandSourceStack> ctx, boolean on) {
+        if (!CharterServer.running()) return 0;
+        Area area = area(ctx);
+        if (area == null) return fail(ctx, unknown(ctx));
+        boolean changed = area.drops != on;
+        area.drops = on;
+        return ok(ctx, Text.get(on ? "area.drops_on" : "area.drops_off", "name", area.name), changed);
     }
 
     private static int whitelist(CommandContext<CommandSourceStack> ctx, boolean on) {

@@ -560,7 +560,10 @@ public final class SpawnRules {
     /** Behind the LivingEntity mixin: a player who dies in spawn drops nothing, and keeps it all on respawn. */
     public static boolean keepsDeathLoot(Entity entity) {
         SpawnRuleSet r = live();
-        return r != null && r.spawnKeepInventory && entity instanceof ServerPlayer && inSpawn(entity);
+        if (r == null || !r.spawnKeepInventory || !(entity instanceof ServerPlayer) || !inSpawn(entity)) return false;
+        // A build area can be set to drop gear on death (the war arena).
+        BuildAreas.Area area = areaAt(entity.level(), entity.blockPosition());
+        return area == null || !area.drops;
     }
 
     /** Behind the LivingEntity mixin: a harmful effect from someone (a potion, a tipped arrow) on a player in spawn. */

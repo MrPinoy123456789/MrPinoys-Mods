@@ -95,11 +95,18 @@ public final class AreaPvpGameTest {
             helper.assertTrue(BuildAreas.row(area).endsWith(Text.get("area.row_pvp")), "The list does not say PvP: " + BuildAreas.row(area));
             helper.assertTrue(JuggernautWorld.startRefusal(kit.rt, a, kit.level, inside) == null, "Juggernaut refused an area with PvP on");
 
+            // Gear is kept on death by default; the drops switch makes it fall as in the wild.
+            helper.assertTrue(SpawnRules.keepsDeathLoot(c), "Gear was not kept in the area by default");
+            area.drops = true;
+            helper.assertTrue(!SpawnRules.keepsDeathLoot(c) && BuildAreas.row(area).endsWith(Text.get("area.row_drops")),
+                    "Gear was kept with drops on");
+
             // Saved and read back.
             BuildAreas.save(kit.server);
             BuildAreas.load(kit.server);
             area = BuildAreas.named(name).orElse(null);
-            helper.assertTrue(area != null && area.pvp, "PvP was not read back from the file");
+            helper.assertTrue(area != null && area.pvp && area.drops, "PvP and drops were not read back from the file");
+            area.drops = false;
 
             // Off again: safe again.
             area.pvp = false;
