@@ -196,8 +196,8 @@ WALL_SAFE = [
                   "minecraft:iron_ingot"], 1, "a nautilus shell, 2 prismarine shards, an iron ingot")),
 ]
 
-# Message in a Bottle (owner, 2026-11-20: "finish these"): a short note to a stranger (foundry.mc.Bottles). The server's
-# chat filter checks it before it seals; nothing seals while no filter is hooked up.
+# Message in a Bottle (owner, 2026-11-20: "finish these"): a short note to a stranger (foundry.mc.Bottles). ChatGuard
+# checks it before it seals; without ChatGuard nothing seals.
 MESSAGE_BOTTLE = [
     dict(key="message_bottle", name="Message in a Bottle", base="minecraft:paper", stack=16,
          lore=["Sneak + right click with a Book and Quill", "in your other hand: seal page 1 inside.",

@@ -33,7 +33,8 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>Seal: sneak and right click an empty bottle with a Book and Quill in the off hand. Page 1 goes in, as plain
  *       text with links taken out, cut to {@value #MAX_CHARS} characters, and only if the server's chat filter
- *       ({@link #filter}) allows it. Nothing seals while no filter is hooked up. Each seal is logged with its writer.</li>
+ *       (ChatGuard, {@link #chatGuard}) allows it. Without ChatGuard, or if its check fails, nothing seals. Each seal is
+ *       logged with its writer.</li>
  *   <li>Read: right click a sealed bottle. The note shows to the reader alone, unsigned.</li>
  *   <li>Throw: sneak and right click a sealed bottle. Once it touches water it sinks and joins the sea, and 10 to 30
  *       minutes later washes up at a random online player who is neither its writer nor its thrower. One bottle at
@@ -51,10 +52,12 @@ public final class Bottles {
     static final long MAX_TRIP_MS = 30 * 60_000L;
 
     /**
-     * The server's chat filter: true when a note may be sent. Null until hooked up, and then nothing seals ("ChatGuard
-     * check or it does not ship"). A test sets its own.
+     * A test's own filter in place of ChatGuard: true when a note may be sent. Null in play, where ChatGuard decides.
      */
     public static Predicate<String> filter;
+    /** ChatGuard's {@code allowed(String)}, looked up once; null when ChatGuard is not installed. */
+    private static java.lang.reflect.Method guard;
+    private static boolean guardLooked;
     /** False in tests, so the sea is not written into the example config. */
     public static boolean persist = true;
 
@@ -121,6 +124,29 @@ public final class Bottles {
         return s.length() > MAX_CHARS ? s.substring(0, MAX_CHARS).trim() : s;
     }
 
+    /**
+     * The server's chat filter on a note (ChatGuard 292d90e9 on, chatguard.api.ChatGuardApi.allowed, reached by
+     * reflection so Foundry needs no dependency). True or false as ChatGuard says; null when ChatGuard is not installed
+     * or the call fails, and then nothing seals ("ChatGuard check or it does not ship").
+     */
+    static Boolean chatGuard(String text) {
+        if (!guardLooked) {
+            guardLooked = true;
+            try {
+                guard = Class.forName("chatguard.api.ChatGuardApi").getMethod("allowed", String.class);
+            } catch (ReflectiveOperationException | LinkageError e) {
+                guard = null;
+            }
+        }
+        if (guard == null) return null;
+        try {
+            return (Boolean) guard.invoke(null, text);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            FoundryMod.LOG.warn("Foundry: ChatGuard could not check a bottle note: {}", e.toString());
+            return null;
+        }
+    }
+
     private static String pageOne(ItemStack book) {
         var writable = book.get(DataComponents.WRITABLE_BOOK_CONTENT);
         if (writable != null && !writable.pages().isEmpty()) return writable.pages().get(0).raw();
@@ -155,11 +181,12 @@ public final class Bottles {
             tell(p, "Hold a Book and Quill with something on page 1 in your other hand.");
             return;
         }
-        if (filter == null) {
+        Boolean ok = filter != null ? Boolean.valueOf(filter.test(text)) : chatGuard(text);
+        if (ok == null) {
             tell(p, "Notes can't be sealed right now.");
             return;
         }
-        if (!filter.test(text)) {
+        if (!ok) {
             tell(p, "That note can't be sent.");
             return;
         }
