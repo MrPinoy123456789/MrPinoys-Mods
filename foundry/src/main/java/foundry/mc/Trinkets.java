@@ -180,14 +180,57 @@ public final class Trinkets {
     }
 
     /**
-     * The Sniffer's Whistle: every sniffer within {@code radius} that is not leashed or riding walks to the player, and
-     * its wait to dig again is halved (never below two minutes). Returns how many came.
+     * The kingdom holding the chunk a block is in (dimension id, block position), from Charter's public land map
+     * (charter.api.CharterAreas.areaAt, the map the Cinder Warden reads) by reflection; empty on wild land or without
+     * Charter. A test may replace it.
+     */
+    public static java.util.function.BiFunction<String, net.minecraft.core.BlockPos, java.util.Optional<String>> landOf = Trinkets::charterLand;
+    private static java.lang.reflect.Method areaAt;
+    private static java.lang.reflect.Method areaKingdom;
+    private static boolean charterMissing;
+    /** Stands for "Charter could not answer": the sniffer is left where it is. */
+    private static final java.util.Optional<String> UNKNOWN = java.util.Optional.of("?unknown");
+
+    private static java.util.Optional<String> charterLand(String dimension, net.minecraft.core.BlockPos pos) {
+        if (charterMissing) return java.util.Optional.empty();
+        try {
+            if (areaAt == null) {
+                areaAt = Class.forName("charter.api.CharterAreas").getMethod("areaAt", String.class, int.class, int.class);
+                areaKingdom = Class.forName("charter.api.Area").getMethod("kingdom");
+            }
+            var area = (java.util.Optional<?>) areaAt.invoke(null, dimension, pos.getX() >> 4, pos.getZ() >> 4);
+            if (area.isEmpty()) return java.util.Optional.empty();
+            return java.util.Optional.of((String) areaKingdom.invoke(area.get()));
+        } catch (ClassNotFoundException | NoSuchMethodException e) {
+            charterMissing = true;
+            return java.util.Optional.empty();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            FoundryMod.LOG.warn("Foundry: could not read Charter's land map ({}); the whistle calls no sniffer off held land.", e.toString());
+            return UNKNOWN;
+        }
+    }
+
+    /**
+     * True when the whistle may call this sniffer (review L3, 2026-11-21): it stands on wild land or on the whistler's
+     * own kingdom's land. A sniffer on another kingdom's land, or on any held land for a whistler in no kingdom, stays.
+     */
+    public static boolean mayCall(ServerPlayer p, Sniffer s) {
+        var held = landOf.apply(s.level().dimension().identifier().toString(), s.blockPosition());
+        if (held.isEmpty()) return true;
+        if (held == UNKNOWN) return false;
+        return foundry.core.mechanics.Combat.sameKingdom(MechanicHost.kingdomOf.apply(p), held);
+    }
+
+    /**
+     * The Sniffer's Whistle: every sniffer within {@code radius} that is not leashed or riding, and stands on wild land
+     * or the whistler's own kingdom's land ({@link #mayCall}), walks to the player, and its wait to dig again is halved
+     * (never below two minutes). Returns how many came.
      */
     static int whistle(ServerPlayer p, double radius) {
         var level = p.level();
         int came = 0;
         for (Sniffer s : level.getEntitiesOfClass(Sniffer.class, p.getBoundingBox().inflate(radius),
-                s -> s.isAlive() && !s.isLeashed() && !s.isPassenger() && s.distanceToSqr(p) <= radius * radius)) {
+                s -> s.isAlive() && !s.isLeashed() && !s.isPassenger() && s.distanceToSqr(p) <= radius * radius && mayCall(p, s))) {
             var brain = s.getBrain();
             brain.setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(p, 1.0f, 2));
             if (brain.hasMemoryValue(MemoryModuleType.SNIFF_COOLDOWN)) {

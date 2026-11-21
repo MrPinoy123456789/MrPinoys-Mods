@@ -143,4 +143,38 @@ public final class MerfolkTrinketsGameTest {
         }
         helper.succeed();
     }
+
+    /**
+     * Review L3 (2026-11-21): a sniffer on another kingdom's land stays put and keeps its wait; on the whistler's own
+     * kingdom's land, or on wild land, it comes. Charter's land map and kingdoms are stood in for here.
+     */
+    @GameTest(maxTicks = 40)
+    public void theWhistleLeavesAnotherKingdomsSniffer(GameTestHelper helper) {
+        var farmer = RaceCraftsGameTest.player(helper, 1.5, 4.5);
+        farmer.setItemInHand(InteractionHand.MAIN_HAND, stack("kingdoms:sniffers_whistle"));
+        Sniffer sniffer = (Sniffer) helper.spawn(EntityTypes.SNIFFER, new Vec3(4.5, 2, 4.5));
+        var land = Trinkets.landOf;
+        var kingdom = MechanicHost.kingdomOf;
+        helper.runAfterDelay(2, () -> {
+            try {
+                Trinkets.landOf = (dim, pos) -> java.util.Optional.of("Faeloria");
+                MechanicHost.kingdomOf = p -> java.util.Optional.of("Azurius");
+                var whistle = RaceCraftsGameTest.item("kingdoms:sniffers_whistle");
+                whistle.use(helper.getLevel(), farmer, InteractionHand.MAIN_HAND);
+                helper.assertTrue(sniffer.getBrain().getMemory(MemoryModuleType.WALK_TARGET).isEmpty(),
+                        "a sniffer on another kingdom's land was called");
+                MechanicHost.kingdomOf = p -> java.util.Optional.empty();
+                helper.assertFalse(Trinkets.mayCall(farmer, sniffer), "a whistler in no kingdom may call a sniffer off held land");
+                MechanicHost.kingdomOf = p -> java.util.Optional.of("Faeloria");
+                helper.assertTrue(Trinkets.mayCall(farmer, sniffer), "a sniffer on the whistler's own kingdom's land may not be called");
+                Trinkets.landOf = (dim, pos) -> java.util.Optional.empty();
+                MechanicHost.kingdomOf = p -> java.util.Optional.of("Azurius");
+                helper.assertTrue(Trinkets.mayCall(farmer, sniffer), "a sniffer on wild land may not be called");
+            } finally {
+                Trinkets.landOf = land;
+                MechanicHost.kingdomOf = kingdom;
+            }
+            helper.succeed();
+        });
+    }
 }
