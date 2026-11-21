@@ -185,7 +185,6 @@ public final class Hints {
                 double fall = player.fallDistance;
                 if (fall >= FALL && !player.isFallFlying() && !ground) show(player, HintBook.GLIDE, now, busy);
             }
-            if (trait.slide() != null && w.sprint >= SPRINT_TICKS) show(player, HintBook.SLIDE, now, busy);
             if (SwimDash.cooldownOf(id) > 0 && w.under >= UNDER_TICKS) show(player, HintBook.SWIM_DASH, now, busy);
             ItemStack hand = player.getMainHandItem();
             ItemDef def = Gate.defOf(hand);

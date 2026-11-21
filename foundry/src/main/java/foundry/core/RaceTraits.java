@@ -182,9 +182,8 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * ticks.
      */
     /**
-     * The Human slide (see {@link CrouchSlide}): sprinting on the ground, a fresh press of sneak throws them forward the way they
-     * run at {@code speed} blocks per tick (the ground's friction stops it within about 6 blocks at 2.55), then not again for
-     * {@code cooldown} ticks.
+     * The Human crouch slide, removed for everyone (owner, 2026-11-21: "remove the human crouch dash"). Kept only so the
+     * trait's shape stays: no race has one, and a "slide" block in race_traits.json is read past and gives nothing.
      */
     public record Slide(double speed, int cooldown) {
         public static final Slide DEFAULT = new Slide(2.55, 40);
@@ -289,7 +288,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         r.put("race:azrak", new Trait(new Stride(0.15, Ground.UNDERGROUND), null, 0, 0,
                 new Sense("Ore sense", ORES, 8, 40, 0xE0B040), 0, null, null, null, null, false, 1, 0.5));
         r.put("race:aurelia", new Trait(null, new Mount(0.2, 0.1), 0, 0,
-                new Sense("Treasure sense", TREASURE, 8, 40, 0xC9CED8), 0.1, null, null, Slide.DEFAULT));
+                new Sense("Treasure sense", TREASURE, 8, 40, 0xC9CED8), 0.1, null, null, null));
         // the Fae fly as the Fairies do since 2026-11-11 (owner: "Give the Fae the fairy's flight instead"); the shipped
         // race_traits.json carries both races' live numbers, these defaults only stand in when it is missing
         // 3 beats, as live had before the 2026-11-11 balance pass; the owner brought them back the same day
@@ -509,16 +508,9 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                     Math.max(0, Math.min(1.5, up)), Math.max(0, Math.min(1.5, forward)), Math.max(0.1, Math.min(3, max)),
                     Math.max(1, Math.min(64, ceiling)), Math.max(0, hitDrop));
         }
+        // the Human crouch slide is gone (owner, 2026-11-21: "remove the human crouch dash"): an old slide block is read
+        // past and gives nothing
         Slide slide = null;
-        if (o.has("slide")) {
-            JsonObject sl = o.getAsJsonObject("slide");
-            double speed = sl.has("speed") ? sl.get("speed").getAsDouble() : Slide.DEFAULT.speed();
-            int cooldown = sl.has("cooldown") ? sl.get("cooldown").getAsInt() : Slide.DEFAULT.cooldown();
-            if (speed <= 0 || speed > 3 || cooldown < 10) {
-                problems.add(where + " slide: speed above 0 up to 3, cooldown 10 ticks or more");
-            }
-            slide = new Slide(Math.max(0.1, Math.min(3, speed)), Math.max(10, cooldown));
-        }
         Scrabble scrabble = null;
         if (o.has("scrabble")) {
             JsonObject sc = o.getAsJsonObject("scrabble");

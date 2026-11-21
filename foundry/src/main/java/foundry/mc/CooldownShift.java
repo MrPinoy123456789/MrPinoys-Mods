@@ -32,7 +32,6 @@ public final class CooldownShift {
         DoubleJump.shift(player, from, ticks);
         FairyFlight.shift(player, from, ticks);
         SwimDash.shift(player, from, ticks);
-        HumanSlide.shift(player, from, ticks);
         WallScrabble.shift(player, from, ticks);
     }
 }

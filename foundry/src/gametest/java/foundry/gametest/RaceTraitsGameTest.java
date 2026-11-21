@@ -113,24 +113,29 @@ public class RaceTraitsGameTest {
         helper.succeed();
     }
 
-    /** A Human's crouch slide throws them forward the way they face, along the ground; only the Humans have it. */
+    /**
+     * The Human crouch slide is gone (owner, 2026-11-21: "remove the human crouch dash"): no race slides, and a Human who
+     * sneaks while sprinting on the ground is not thrown forward.
+     */
     @GameTest(maxTicks = 40)
-    public void humansSlideForwardAndNobodyElseDoes(GameTestHelper helper) {
+    public void nobodySlides(GameTestHelper helper) {
         ServerPlayer human = player(helper, 2.5, 2, 2.5);
-        var slide = trait("race:aurelia").slide();
-        helper.assertTrue(slide != null && slide.speed() > 1 && slide.cooldown() >= 40, "The Humans have no slide: " + slide);
-        for (String other : java.util.List.of("race:azrak", "race:faeloria", "race:azurius", "race:everdelle", "race:mossbeard_s_muddle")) {
-            helper.assertTrue(trait(other).slide() == null, other + " can slide");
+        for (String race : java.util.List.of("race:aurelia", "race:azrak", "race:faeloria", "race:azurius", "race:everdelle",
+                "race:mossbeard_s_muddle", "race:goblin", "race:shel_dorian")) {
+            helper.assertTrue(trait(race).slide() == null, race + " can slide");
         }
-        helper.assertTrue(RaceTraits.parse("{\"race:aurelia\":{\"slide\":{}}}").traits().of("race:aurelia").slide().equals(RaceTraits.Slide.DEFAULT),
-                "an empty slide block should take the defaults");
         human.setYRot(90f);
-        human.setDeltaMovement(0, -0.08, 0);
-        foundry.mc.HumanSlide.slide(human, slide);
-        var v = human.getDeltaMovement();
-        helper.assertTrue(Math.abs(v.x + slide.speed()) < 1e-6 && Math.abs(v.z) < 1e-6 && v.y == 0,
-                "Facing west the slide should push along the ground to -x: " + v);
-        helper.succeed();
+        human.setSprinting(true);
+        FairyBalanceGameTest.keys(human, false, false);
+        helper.runAfterDelay(2, () -> {
+            human.setDeltaMovement(0, 0, 0);
+            FairyBalanceGameTest.keys(human, false, true);
+        });
+        helper.runAfterDelay(4, () -> {
+            var v = human.getDeltaMovement();
+            helper.assertTrue(Math.abs(v.x) < 0.5, "a sprinting Human's sneak threw them forward: " + v);
+            helper.succeed();
+        });
     }
 
     /** The folk of Mossbeard's Muddle walk faster on living ground (grass) and not on stone. */

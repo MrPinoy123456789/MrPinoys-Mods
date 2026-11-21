@@ -34,6 +34,7 @@ public final class HintBook {
     public static final String GLIDE = "crouch_fly";
     public static final String SENSE = "sense";
     public static final String SWIM_DASH = "swim_dash";
+    /** The Human slide's old id (the slide is gone since 2026-11-21); kept so old marks in saved books read as before. */
     public static final String SLIDE = "slide";
     /** A new id since 2026-11-17 (the combo replaced the parry), so players who learned the parry line see this one. */
     public static final String OATHBLADE = "oathblade_combo";
@@ -47,7 +48,6 @@ public final class HintBook {
     public static final Map<String, String> LINES = Map.of(
             GLIDE, "Crouch, then jump twice to fly.",
             SWIM_DASH, "Sprint underwater to dash. You breathe fine down here.",
-            SLIDE, "Sneak while sprinting to slide.",
             OATHBLADE, "Hits in a row build a combo. Hold right click to dash.",
             FIRST_BLADE, "Your first blade: the Primer shows the shape.",
             RANK_TWO, "It is wearing out. Rank 2 is crafted from this one.");
@@ -61,7 +61,7 @@ public final class HintBook {
     }
 
     /** The hint ids that are movement: learning any of them fills the Primer's stride page. */
-    public static final java.util.Set<String> MOVEMENT = java.util.Set.of(GLIDE, SWIM_DASH, SLIDE);
+    public static final java.util.Set<String> MOVEMENT = java.util.Set.of(GLIDE, SWIM_DASH);
 
     public record Mark(boolean learned, int shown) {
         public static final Mark NONE = new Mark(false, 0);

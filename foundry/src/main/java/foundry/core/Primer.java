@@ -50,7 +50,7 @@ public final class Primer {
                 "Underground you walk faster. That is all, and it is enough.", true,
                 "Never diamond, never ancient debris.", PROMISE));
         r.put("race:aurelia", new Race("race:aurelia", "Humans", "Aurelia", "",
-                "Sneak while sprinting to slide. A short wait between slides. Horses go faster under you.", false,
+                "Horses go faster under you.", true,
                 "Never a chest somebody placed.", PROMISE));
         r.put("race:faeloria", new Race("race:faeloria", "Fae", "Faeloria", "",
                 "Crouch, then jump twice to fly. Jump again in the air to beat your wings.",

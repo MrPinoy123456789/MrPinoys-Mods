@@ -97,18 +97,18 @@ public class HintsGameTest {
         helper.succeed();
     }
 
-    /** A Human who slides has learned the slide: the hint never shows, and the Primer's stride page is written. */
+    /** A Merfolk who swim dashes has learned it: the hint never shows, and the Primer's stride page is written. */
     @GameTest(maxTicks = 40)
     public void doingTheThingWritesThePageAndSilencesTheHint(GameTestHelper helper) {
-        ServerPlayer human = player(helper, "race:aurelia", 2.5, 2, 2.5);
+        ServerPlayer human = player(helper, "race:azurius", 2.5, 2, 2.5);
         tick(human);
-        helper.assertTrue(pages(primer(human)).get(1).endsWith(Primer.UNWRITTEN), "a Human's stride waits for the slide");
-        foundry.mc.HumanSlide.slide(human, RaceTraits.defaults().of("race:aurelia").slide());
-        helper.assertTrue(Hints.learned(human.getUUID(), HintBook.SLIDE), "the slide is learned by sliding");
+        helper.assertTrue(pages(primer(human)).get(1).endsWith(Primer.UNWRITTEN), "a Merfolk's stride waits for the swim dash");
+        foundry.mc.SwimDash.dash(human);
+        helper.assertTrue(Hints.learned(human.getUUID(), HintBook.SWIM_DASH), "the swim dash is learned by dashing");
         helper.assertTrue(Hints.learned(human.getUUID(), HintBook.STRIDE), "and the stride page is earned");
-        helper.assertTrue(pages(primer(human)).get(1).contains("Sneak while sprinting to slide"),
+        helper.assertTrue(pages(primer(human)).get(1).contains("Sprint underwater"),
                 "the Primer in hand is rewritten: " + pages(primer(human)).get(1));
-        helper.assertTrue(!Hints.book(human.getUUID()).show(HintBook.SLIDE, now(helper) + 5000, false), "a learned hint never shows");
+        helper.assertTrue(!Hints.book(human.getUUID()).show(HintBook.SWIM_DASH, now(helper) + 5000, false), "a learned hint never shows");
         helper.succeed();
     }
 
@@ -180,12 +180,12 @@ public class HintsGameTest {
     /** The operator's reset forgets every mark and rewrites the Primer blank, so a first hour can be replayed. */
     @GameTest(maxTicks = 40)
     public void resetForgetsTheMarksAndBlanksThePrimer(GameTestHelper helper) {
-        ServerPlayer human = player(helper, "race:aurelia", 2.5, 2, 2.5);
+        ServerPlayer human = player(helper, "race:azurius", 2.5, 2, 2.5);
         tick(human);
-        foundry.mc.HumanSlide.slide(human, RaceTraits.defaults().of("race:aurelia").slide());
-        helper.assertTrue(pages(primer(human)).get(1).contains("slide"), "the stride page was written");
-        Hints.reset(human, HintBook.SLIDE);
-        helper.assertTrue(!Hints.learned(human.getUUID(), HintBook.SLIDE) && Hints.learned(human.getUUID(), HintBook.STRIDE),
+        foundry.mc.SwimDash.dash(human);
+        helper.assertTrue(pages(primer(human)).get(1).contains("dash"), "the stride page was written");
+        Hints.reset(human, HintBook.SWIM_DASH);
+        helper.assertTrue(!Hints.learned(human.getUUID(), HintBook.SWIM_DASH) && Hints.learned(human.getUUID(), HintBook.STRIDE),
                 "one hint forgotten, the rest kept");
         Hints.reset(human, null);
         helper.assertTrue(Hints.book(human.getUUID()).isEmpty(), "every mark forgotten");
@@ -199,7 +199,7 @@ public class HintsGameTest {
      */
     @GameTest(maxTicks = 40)
     public void withPrimersOffANewPlayerGetsTheGuideLineOnceAndNoBook(GameTestHelper helper) {
-        ServerPlayer human = player(helper, "race:aurelia", 2.5, 2, 2.5);
+        ServerPlayer human = player(helper, "race:azurius", 2.5, 2, 2.5);
         Hints.overrideForTest(human.getUUID(), null);
         helper.assertFalse(Hints.primersOn(human), "Primers are off with no primer_switch.json");
         tick(human);
@@ -208,7 +208,7 @@ public class HintsGameTest {
         helper.assertFalse(Hints.learned(human.getUUID(), HintBook.PRIMER_GIVEN), "the hand over is not marked, so turning Primers on later still gives one");
         helper.assertTrue(Hints.learned(human.getUUID(), Hints.GUIDE_TOLD), "the races page was sent, once");
         helper.assertTrue(Hints.guideLine().getString().endsWith("https://kof-guide.pages.dev/races/"), "the line ends with the link");
-        foundry.mc.HumanSlide.slide(human, RaceTraits.defaults().of("race:aurelia").slide());
+        foundry.mc.SwimDash.dash(human);
         helper.assertTrue(Hints.learned(human.getUUID(), HintBook.STRIDE), "a page is still earned by doing");
         helper.assertTrue(primer(human).isEmpty(), "and still no book appears");
         helper.succeed();
@@ -224,22 +224,22 @@ public class HintsGameTest {
         helper.setBlock(lectern, Blocks.LECTERN);
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(lectern);
-        helper.assertTrue(LecternBlock.tryPlaceBook(null, level, at, level.getBlockState(at), Hints.lecternBook("race:aurelia")),
+        helper.assertTrue(LecternBlock.tryPlaceBook(null, level, at, level.getBlockState(at), Hints.lecternBook("race:azurius")),
                 "the lectern book should go on the lectern");
-        ServerPlayer human = player(helper, "race:aurelia", 2.5, 2, 2.5);
+        ServerPlayer human = player(helper, "race:azurius", 2.5, 2, 2.5);
         tick(human);
         ItemStack old = primer(human).copy();
         helper.assertTrue(!old.isEmpty(), "with Primers on, one was handed over");
         Hints.overrideForTest(human.getUUID(), false);
-        foundry.mc.HumanSlide.slide(human, RaceTraits.defaults().of("race:aurelia").slide());
+        foundry.mc.SwimDash.dash(human);
         helper.assertTrue(ItemStack.matches(primer(human), old), "the old book is not rewritten while Primers are off");
         human.getInventory().clearContent();
         var hit = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false);
         var result = UseBlockCallback.EVENT.invoker().interact(human, level, InteractionHand.MAIN_HAND, hit);
         helper.assertTrue(result.consumesAction() && primer(human).isEmpty(), "the lectern hands no book back: " + result);
         Hints.overrideForTest(human.getUUID(), true);
-        Hints.give(human, "race:aurelia");
-        helper.assertTrue(pages(primer(human)).get(1).contains("Sneak while sprinting to slide"),
+        Hints.give(human, "race:azurius");
+        helper.assertTrue(pages(primer(human)).get(1).contains("Sprint underwater"),
                 "back on, the page earned while off is written: " + pages(primer(human)));
         helper.succeed();
     }

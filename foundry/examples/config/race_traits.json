@@ -36,10 +36,6 @@
     }
   },
   "race:aurelia": {
-    "slide": {
-      "speed": 2.55,
-      "cooldown": 40
-    },
     "mount": {
       "speed": 0.2,
       "jump": 0.1
