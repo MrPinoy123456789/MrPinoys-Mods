@@ -93,12 +93,14 @@ public final class DoubleJump {
             Integer cooldown = COOLDOWN.get(player.getUUID());
             if (cooldown == null) continue;
             var input = player.getLastClientInput();
-            // wings shut by a bola: no wing dash and no double jump until they open
-            boolean shut = Bola.shut(player);
+            // wings shut by a bola, or held shut while this player is the Juggernaut: no wing dash and no double jump
+            boolean juggernaut = Juggernaut.grounded(player);
+            boolean shut = Bola.shut(player) || juggernaut;
             boolean jump = input.jump() && !shut;
             boolean grounded = player.onGround() || player.isInWater() || player.isInLava() || player.isPassenger()
                     || player.getAbilities().flying || player.isFallFlying() || player.onClimbable() || !player.isAlive()
                     || player.isSpectator();
+            if (juggernaut && input.jump() && !grounded) Juggernaut.tell(player, now);
             RaceTraits.Dash dash = RaceTraitsRuntime.of(player.getUUID()).dashOrDefault();
             if (dash.charges() > 0) {
                 dashTick(player, dash, jump, input.shift(), grounded, now);
@@ -301,6 +303,7 @@ public final class DoubleJump {
     }
 
     static void clear() {
+        Juggernaut.clear();
         LAST_BURST.clear();
         COOLDOWN.clear();
         STATE.clear();

@@ -69,6 +69,13 @@ public final class FairyFlight {
             boolean onGround = player.onGround() && !player.isInWater();
             if (onGround || player.isInWater()) landed(player);
             if (player.isInWater()) state.disarm();
+            if (Juggernaut.grounded(player)) {
+                // the Juggernaut fights on foot: the wings never arm or beat (refills carry on as if the jump was let go)
+                state.disarm();
+                if (input.jump() && !onGround && !player.isInWater()) Juggernaut.tell(player, now);
+                state.tick(false, false, onGround, player.isFallFlying(), now, f);
+                continue;
+            }
             boolean pressed = input.jump() && !state.jumpHeld();
             if (state.tick(input.jump(), input.shift(), onGround, player.isFallFlying(), now, f) == WingFlight.Act.BEAT) {
                 beat(player, f, state.charges());
@@ -86,7 +93,7 @@ public final class FairyFlight {
      * a jump crit or a hop never takes off. Only the start of a glide asks; a glide under way is never stopped here.
      */
     public static boolean mayOpen(ServerPlayer player) {
-        if (Bola.shut(player)) return false;
+        if (Bola.shut(player) || Juggernaut.grounded(player)) return false;
         RaceTraits.Flight f = RaceTraitsRuntime.of(player.getUUID()).flight();
         if (f == null || f.armTicks() <= 0) return true;
         WingFlight state = STATE.get(player.getUUID());
