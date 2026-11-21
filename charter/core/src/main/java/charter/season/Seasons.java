@@ -1069,6 +1069,22 @@ public final class Seasons {
         }
     }
 
+    /**
+     * Staff take the title away (owner, 2026-11-20: "remove/ invalidate the Champion next to everdelle. we were just
+     * testing"): no kingdom is champion and nobody carries the title, as after a season with no winner. Nothing else in
+     * the season changes. Returns the kingdom that held it, or null when none did.
+     */
+    public static OrgId clearChampion(CharterState state) {
+        SeasonBook book = state.season;
+        OrgId was = book.champion;
+        if (was == null && book.champions.isEmpty()) return null;
+        book.champion = null;
+        book.championSeason = 0;
+        book.champions.clear();
+        book.touched();
+        return was;
+    }
+
     /** Whether this player carries the season title: a member of the last winner when it won, and still one of it. */
     public static boolean champion(CharterState state, PlayerId player) {
         SeasonBook book = state.season;

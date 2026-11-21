@@ -2535,6 +2535,8 @@
   "admin.season.banner.nobody": "nobody yet",
   "admin.season.banner.cleared": "The champion's banner is down and has no spot.",
   "admin.season.banner.player": "Stand where the banner goes and run it again.",
+  "admin.champion.cleared": "Champion cleared. {kingdom} no longer carries the title.",
+  "admin.champion.none": "No kingdom carries the Champion title.",
   "admin.season.spot.removed": "Spot {id} removed.",
   "admin.season.spot.missing": "No spot {id}.",
   "admin.season.spot.line": "{id}: {name} at {x}, {z}{standing}",

@@ -99,6 +99,24 @@ public final class SeasonCommands {
         return CharterServer.runtime();
     }
 
+    /** {@code /charter admin champion clear}: nobody carries the Champion title, and the champion's banner comes down. */
+    public static LiteralArgumentBuilder<CommandSourceStack> champion() {
+        return Commands.literal("champion").then(Commands.literal("clear").executes(SeasonCommands::championClear));
+    }
+
+    private static int championClear(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        OrgId was = Seasons.clearChampion(rt.state);
+        if (was == null) return fail(ctx, Text.get("admin.champion.none"));
+        rt.state.season.touched();
+        var server = ctx.getSource().getServer();
+        // The banner at spawn and the tags follow at once rather than on their next pass.
+        SeasonWorld.championBanner(server, rt);
+        charter.mc.Tags.apply(server, rt);
+        CharterMod.LOG.info("Champion title cleared by staff: {} no longer carries it", rt.describe.org(was));
+        return ok(ctx, Text.get("admin.champion.cleared", "kingdom", rt.describe.org(was)));
+    }
+
     private static int fail(CommandContext<CommandSourceStack> ctx, String text) {
         ctx.getSource().sendFailure(Chat.bad(text));
         return 0;
