@@ -28,6 +28,12 @@ public final class CommandGate {
             charter.mc.moderation.Freeze.remind(player);
             return true;
         }
+        // The Juggernaut stands and fights (owner, 2026-11-21): no /rtp, /home, /spawn or /tpa of any mod.
+        if (charter.mc.season.JuggernautWorld.escape(command) && charter.mc.season.JuggernautWorld.holds(player)) {
+            charter.mc.season.JuggernautWorld.stand(player);
+            player.sendSystemMessage(Component.literal(Text.get("juggernaut.stand")).withStyle(ChatFormatting.RED));
+            return true;
+        }
         if (CommandRule.allowed(command)) return false;
         // A raider is held to /charter too, until the raid ends: no /bank, no /tpa, no /home of another mod.
         if (charter.mc.raid.RaidWorld.raiding(player)) {

@@ -22,6 +22,12 @@ public abstract class SpawnEnderpearlMixin {
             ci.cancel();
             return;
         }
+        // The Juggernaut stands and fights (owner, 2026-11-21): their pearl moves nobody.
+        if (charter.mc.season.JuggernautWorld.refusesPearl(self.getOwner())) {
+            self.discard();
+            ci.cancel();
+            return;
+        }
         if (SpawnRules.refusesPearl(self, self.getOwner(), hit.getLocation())) {
             self.discard();
             ci.cancel();

@@ -214,6 +214,7 @@ public final class Teleports {
         if (!CharterServer.running()) return Text.get("teleport.not_running");
         CharterRuntime rt = CharterServer.runtime();
         if (PENDING.containsKey(player.getUUID())) return Text.get("teleport.already_waiting");
+        if (charter.mc.season.JuggernautWorld.holds(player)) return Text.get("juggernaut.stand");
         if (charter.mc.combat.Capture.holdsTeleport(player)) return Text.get("teleport.captive");
         if (charter.mc.combat.CombatLog.tagged(player)) return Text.get("teleport.in_combat");
         if (charter.mc.duel.Duels.inDuel(player)) return Text.get("teleport.in_duel");
@@ -237,6 +238,8 @@ public final class Teleports {
     /** Takes the player there now: the destination is read again, food is taken, the cooldown starts. */
     private static String finish(ServerPlayer player, Kind kind) {
         CharterRuntime rt = CharterServer.runtime();
+        // Took the title during the wait: the trip is off.
+        if (charter.mc.season.JuggernautWorld.holds(player)) return Text.get("juggernaut.stand");
         Object found = destination(player, kind, false);
         if (found instanceof Refusal refusal) return refusal.text();
         Dest dest = (Dest) found;

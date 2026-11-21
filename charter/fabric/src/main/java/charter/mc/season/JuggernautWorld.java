@@ -112,6 +112,17 @@ public final class JuggernautWorld {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer dead && CharterServer.running()) died(dead.level().getServer(), dead, source);
         });
+        // No pearl or chorus fruit for the Juggernaut: the throw or the bite is refused and the item kept.
+        net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (!(player instanceof ServerPlayer sp) || !CharterServer.running() || !holds(sp)) return net.minecraft.world.InteractionResult.PASS;
+            var stack = sp.getItemInHand(hand);
+            if (!stack.is(net.minecraft.world.item.Items.ENDER_PEARL) && !stack.is(net.minecraft.world.item.Items.CHORUS_FRUIT)) {
+                return net.minecraft.world.InteractionResult.PASS;
+            }
+            stand(sp);
+            sp.inventoryMenu.sendAllDataToRemote();
+            return net.minecraft.world.InteractionResult.FAIL;
+        });
     }
 
     // ---- questions ----
@@ -142,6 +153,70 @@ public final class JuggernautWorld {
         JuggernautBook j = rt.state.season.juggernaut;
         if (!j.running || j.winner != null || !inArea(rt, j, victim)) return false;
         return j.holder == null || holds(attacker) || holds(victim);
+    }
+
+    // ---- no running away (owner, 2026-11-21: "The juggernaut as it sounds should be fighting not running") ----
+
+    /**
+     * Whether this entity is the Juggernaut, so it may not glide: elytra and race wings alike (the LivingEntity glide
+     * mixin asks). Cheap for everyone else, as it is asked every tick.
+     */
+    public static boolean mayNotGlide(LivingEntity entity) {
+        return entity instanceof ServerPlayer p && CharterServer.running() && holds(p);
+    }
+
+    /**
+     * Every tick for the Juggernaut: off any ride (boat, cart, horse, ghast, anything) and out of a glide. Returns whether
+     * anything stopped. A pearl thrown before taking the title moves nobody when it lands ({@link #refusesPearl}).
+     */
+    public static boolean standAndFight(ServerPlayer p) {
+        boolean stopped = false;
+        if (p.isPassenger()) {
+            p.stopRiding();
+            stopped = true;
+        }
+        if (p.isFallFlying()) {
+            p.stopFallFlying();
+            stopped = true;
+        }
+        if (stopped) stand(p);
+        return stopped;
+    }
+
+    /**
+     * A landing pearl of the Juggernaut's (thrown before the title came, or fired from a stasis chamber) is lost and moves
+     * nobody. Asked by the pearl's hit mixin; pearls waiting in a chamber are left alone until they land.
+     */
+    public static boolean refusesPearl(net.minecraft.world.entity.Entity owner) {
+        if (!(owner instanceof ServerPlayer p) || !CharterServer.running() || !holds(p)) return false;
+        stand(p);
+        return true;
+    }
+
+    /**
+     * The tag the Juggernaut carries while they hold the title, for other mods: Foundry's wings, wing dash and leap can
+     * skip a player with it. Taken off with the rest of the dress.
+     */
+    public static final String TAG = "charter.juggernaut";
+
+    /** The one line a refused escape shows. */
+    public static void stand(ServerPlayer p) {
+        charter.mc.book.Cues.actionBar(p, Text.get("juggernaut.stand"), ChatFormatting.RED);
+    }
+
+    /** A teleport the player asks for themselves, by any mod's command, refused for the Juggernaut. */
+    private static final Set<String> ESCAPES = Set.of("rtp", "rtpback", "randomtp", "wild", "back", "spawn", "hub", "home", "homes",
+            "keep", "outpost", "tpa", "tpahere", "tpask", "warp", "warps");
+
+    /** Whether this typed command is a way out, by its first word. */
+    public static boolean escape(String command) {
+        String text = command.strip();
+        if (text.startsWith("/")) text = text.substring(1);
+        int space = text.indexOf(' ');
+        String root = (space < 0 ? text : text.substring(0, space)).toLowerCase(java.util.Locale.ROOT);
+        // A mod's own name in front, as in fastrtp:rtp, is the same command.
+        int colon = root.indexOf(':');
+        return ESCAPES.contains(colon < 0 ? root : root.substring(colon + 1));
     }
 
     private static ServerPlayer online(MinecraftServer server, PlayerId id) {
@@ -197,6 +272,7 @@ public final class JuggernautWorld {
         }
         ServerPlayer p = online(server, j.holder);
         if (p == null || !p.isAlive()) return;
+        standAndFight(p);
         UUID id = p.getUUID();
         String here = zoneOf(p);
         String own = ZONE.putIfAbsent(id, here);
@@ -424,6 +500,7 @@ public final class JuggernautWorld {
     }
 
     static void dress(CharterRuntime rt, ServerPlayer p) {
+        p.addTag(TAG);
         AttributeInstance health = p.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) health.addOrUpdateTransientModifier(new AttributeModifier(HEALTH, rt.knobs.juggernautExtraHealth, AttributeModifier.Operation.ADD_VALUE));
         AttributeInstance damage = p.getAttribute(Attributes.ATTACK_DAMAGE);
@@ -515,6 +592,7 @@ public final class JuggernautWorld {
      * with the player when the server stopped while they held the title.
      */
     static void strip(ServerPlayer p, boolean anyGlow) {
+        p.removeTag(TAG);
         AttributeInstance health = p.getAttribute(Attributes.MAX_HEALTH);
         if (health != null && health.getModifier(HEALTH) != null) {
             health.removeModifier(HEALTH);

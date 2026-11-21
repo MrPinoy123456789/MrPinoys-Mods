@@ -3023,5 +3023,6 @@
   "juggernaut.admin.status": "Juggernaut at {x}, {y}, {z}: {bar}. Board: {board}",
   "juggernaut.admin.status_none": "No Juggernaut round is running.",
   "juggernaut.hold": "The Juggernaut can't cross onto new land",
+  "juggernaut.stand": "The Juggernaut stands and fights",
   "juggernaut.admin.build_area": "PvP is off in this build area, so nobody could take the title. Turn it on with /charter admin area pvp <name> on, or start outside it."
 }

@@ -53,7 +53,8 @@
     "ShieldWitherSkullMixin",
     "ShieldZombieMixin",
     "ShieldPhantomSpawnerMixin",
-    "RaidMenuMixin"
+    "RaidMenuMixin",
+    "JuggernautGlideMixin"
   ],
   "injectors": {
     "defaultRequire": 1

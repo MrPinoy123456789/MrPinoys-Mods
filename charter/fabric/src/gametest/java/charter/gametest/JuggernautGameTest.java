@@ -27,6 +27,7 @@ public final class JuggernautGameTest {
             helper.assertTrue(!j.running, "A Juggernaut round is already running in the test world");
             ServerPlayer host = kit.faction("JugHost");
             ServerPlayer anna = kit.faction("JugAnna");
+            ServerPlayer bob = kit.faction("JugBob");
             kit.keep(anna);
             // A mock player takes no hit until its client says it has loaded (as in BattleGameTest).
             host.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
@@ -94,6 +95,8 @@ public final class JuggernautGameTest {
                 helper.assertTrue(Math.abs(anna.getX() - (spot.getX() - 20.5)) < 0.01, "The Juggernaut was held to a circle in the wild");
                 anna.teleportTo(before.x, before.y, before.z);
 
+                standAndFight(helper, kit, anna, bob);
+
                 // Lava with nobody behind it: back to the host, the clock still running.
                 anna.hurtServer(kit.level, kit.level.damageSources().lava(), 1000f);
                 helper.assertTrue(new PlayerId(host.getUUID()).equals(j.holder), "A death with no killer did not go back to the host: " + j.holder);
@@ -103,6 +106,7 @@ public final class JuggernautGameTest {
                 helper.assertTrue(Math.abs(anna.getScale() - 1f) < 0.001f && anna.getAttribute(Attributes.ENTITY_INTERACTION_RANGE).getModifier(JuggernautWorld.REACH) == null,
                         "The old Juggernaut kept the size or reach: " + anna.getScale());
                 helper.assertTrue(!JuggernautWorld.shownRed(anna.getUUID()), "The old Juggernaut is still shown red");
+                helper.assertTrue(!anna.entityTags().contains(JuggernautWorld.TAG), "The old Juggernaut kept the tag");
 
                 Juggernaut.stop(j, rt.clock.now());
                 JuggernautWorld.tend(kit.server);
@@ -118,5 +122,93 @@ public final class JuggernautGameTest {
             }
         }
         helper.succeed();
+    }
+
+    /**
+     * Owner, 2026-11-21: "The juggernaut as it sounds should be fighting not running". The Juggernaut (anna) can't glide,
+     * pearl, eat chorus fruit, ride or teleport by command; bob, another fighter in the round, still can.
+     */
+    private static void standAndFight(GameTestHelper helper, LandKit kit, ServerPlayer anna, ServerPlayer bob) {
+        net.minecraft.world.phys.Vec3 home = anna.position();
+        bob.teleportTo(home.x + 3, home.y, home.z);
+        for (ServerPlayer p : java.util.List.of(anna, bob)) {
+            p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        }
+
+        // Gliding: an elytra on, in the air.
+        for (ServerPlayer p : java.util.List.of(anna, bob)) {
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA));
+            p.teleportTo(p.getX(), p.getY() + 10, p.getZ());
+            p.setOnGround(false);
+        }
+        helper.assertTrue(!anna.tryToStartFallFlying() && !anna.isFallFlying(), "The Juggernaut started a glide");
+        helper.assertTrue(bob.tryToStartFallFlying() && bob.isFallFlying(), "Another fighter could not glide");
+        anna.startFallFlying();
+        helper.assertTrue(JuggernautWorld.standAndFight(anna) && !anna.isFallFlying(), "A glide the Juggernaut was in did not stop");
+        anna.startFallFlying();
+        JuggernautWorld.hold(kit.server);
+        helper.assertTrue(!anna.isFallFlying(), "The tick did not stop the Juggernaut's glide");
+        helper.assertTrue(bob.isFallFlying(), "Another fighter's glide stopped");
+        for (ServerPlayer p : java.util.List.of(anna, bob)) {
+            p.stopFallFlying();
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY);
+        }
+        anna.teleportTo(home.x, home.y, home.z);
+        bob.teleportTo(home.x + 3, home.y, home.z);
+
+        // Pearls and chorus fruit: refused and kept for the Juggernaut, thrown by the other.
+        for (var item : java.util.List.of(net.minecraft.world.item.Items.ENDER_PEARL, net.minecraft.world.item.Items.CHORUS_FRUIT)) {
+            anna.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item, 4));
+            var result = anna.gameMode.useItem(anna, kit.level, anna.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+            helper.assertTrue(result == net.minecraft.world.InteractionResult.FAIL && anna.getMainHandItem().getCount() == 4 && !anna.isUsingItem(),
+                    "The Juggernaut used " + item + ": " + result);
+        }
+        bob.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 4));
+        bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(bob.getMainHandItem().getCount() == 3, "Another fighter could not throw a pearl");
+        for (var pearl : java.util.List.copyOf(bob.getEnderPearls())) pearl.discard();
+        // A pearl already in the air when the title came: it lands and moves nobody. A pearl in the air is left alone
+        // until then (stasis chambers stay as they are).
+        var thrown = new net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl(kit.level, anna,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL));
+        thrown.setPos(home.x + 6, home.y + 1.5, home.z);
+        thrown.setDeltaMovement(0, -1.5, 0);
+        kit.level.addFreshEntity(thrown);
+        JuggernautWorld.hold(kit.server);
+        helper.assertTrue(!thrown.isRemoved(), "A Juggernaut's pearl in the air was taken before it landed");
+        for (int i = 0; i < 10 && !thrown.isRemoved(); i++) thrown.tick();
+        helper.assertTrue(thrown.isRemoved(), "The test pearl never landed");
+        helper.assertTrue(anna.position().distanceToSqr(home) < 0.01, "The Juggernaut's pearl moved them: " + anna.position());
+        helper.assertTrue(!JuggernautWorld.refusesPearl(bob), "Another fighter's pearl is refused");
+        anna.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+        bob.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+
+        // Rides: off the boat for the Juggernaut, still aboard for the other.
+        var annaBoat = net.minecraft.world.entity.EntityTypes.OAK_BOAT.create(kit.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        var bobBoat = net.minecraft.world.entity.EntityTypes.OAK_BOAT.create(kit.level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        annaBoat.setPos(home.x, home.y, home.z);
+        bobBoat.setPos(home.x + 3, home.y, home.z);
+        kit.level.addFreshEntity(annaBoat);
+        kit.level.addFreshEntity(bobBoat);
+        helper.assertTrue(anna.startRiding(annaBoat, true, false) && bob.startRiding(bobBoat, true, false), "The test could not seat the riders");
+        JuggernautWorld.hold(kit.server);
+        helper.assertTrue(!anna.isPassenger(), "The Juggernaut stayed in a boat");
+        helper.assertTrue(bob.isPassenger(), "Another fighter was put off a boat");
+        bob.stopRiding();
+        annaBoat.discard();
+        bobBoat.discard();
+        anna.teleportTo(home.x, home.y, home.z);
+
+        // Teleport commands: refused for the Juggernaut by any mod's name, free for the other; Charter's own trips too.
+        helper.assertTrue(anna.entityTags().contains(JuggernautWorld.TAG) && !bob.entityTags().contains(JuggernautWorld.TAG), "The Juggernaut tag is on the wrong player");
+        for (String typed : java.util.List.of("rtp", "/rtp", "fastrtp:rtp", "rtpback", "home", "spawn", "hub", "tpa JugBob", "tpahere JugBob", "back")) {
+            helper.assertTrue(charter.mc.justice.CommandGate.blocked(anna.createCommandSourceStack(), typed), "The Juggernaut ran /" + typed);
+            helper.assertTrue(!charter.mc.justice.CommandGate.blocked(bob.createCommandSourceStack(), typed), "Another fighter was refused /" + typed);
+        }
+        helper.assertTrue(!charter.mc.justice.CommandGate.blocked(anna.createCommandSourceStack(), "msg JugBob hi"), "The Juggernaut can't chat");
+        helper.assertTrue("The Juggernaut stands and fights".equals(charter.mc.cmd.Teleports.start(anna, charter.mc.cmd.Teleports.Kind.SPAWN)),
+                "Charter's /spawn took the Juggernaut");
+        helper.assertTrue("The Juggernaut stands and fights".equals(charter.mc.cmd.Teleports.start(anna, charter.mc.cmd.Teleports.Kind.TPA)),
+                "An accepted /tpahere took the Juggernaut");
     }
 }
