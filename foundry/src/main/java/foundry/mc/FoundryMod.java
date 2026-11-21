@@ -262,6 +262,7 @@ public final class FoundryMod implements ModInitializer {
             SingingShell.tick(server);
             WallSafe.tick(server);
             Guards.tick(server);
+            Bottles.tick(server);
             GliderView.tick(server);
             ElytraSmash.tick(server);
             ElytraRaces.tick(server);
@@ -313,6 +314,7 @@ public final class FoundryMod implements ModInitializer {
             SingingShell.clear();
             MerfolkBlocks.clear();
             Guards.clear();
+            Bottles.clear();
             ElytraSmash.clear();
             ElytraRaces.clear();
             RocketBan.clear();

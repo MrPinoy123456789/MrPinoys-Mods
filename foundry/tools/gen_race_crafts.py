@@ -196,8 +196,19 @@ WALL_SAFE = [
                   "minecraft:iron_ingot"], 1, "a nautilus shell, 2 prismarine shards, an iron ingot")),
 ]
 
+# Message in a Bottle (owner, 2026-11-20: "finish these"): a short note to a stranger (foundry.mc.Bottles). The server's
+# chat filter checks it before it seals; nothing seals while no filter is hooked up.
+MESSAGE_BOTTLE = [
+    dict(key="message_bottle", name="Message in a Bottle", base="minecraft:paper", stack=16,
+         lore=["Sneak + right click with a Book and Quill", "in your other hand: seal page 1 inside.",
+               "Then sneak + right click to throw it out to sea.", "It washes up for someone else to read.",
+               "Merfolk made."],
+         mechanics=[{"trigger": "on_use", "actions": [{"type": "bottle"}]}],
+         recipe=(["minecraft:glass_bottle", "minecraft:kelp", "minecraft:string"], 2, "a glass bottle, a kelp, a string")),
+]
+
 RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE),
-         ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS + SINGING_SHELL + WALL_SAFE)]
+         ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS + SINGING_SHELL + WALL_SAFE + MESSAGE_BOTTLE)]
 
 COLLECTED = None
 
@@ -338,6 +349,19 @@ def charm_icon(d, kind):
         rect(d, 12, 11, 13, 12, (250, 220, 200, 255))
 
 
+def message_icon(d):
+    """A corked bottle lying on its side with a rolled note inside."""
+    glass, rim = (205, 230, 235, 150), (90, 120, 130, 255)
+    ellipse(d, 7, 9, 5.5, 3.5, glass, rim)
+    rect(d, 12, 8, 14, 10, glass)
+    rect(d, 12, 7, 14, 7, rim)
+    rect(d, 12, 11, 14, 11, rim)
+    rect(d, 15, 8, 15, 10, (150, 105, 60, 255))
+    rect(d, 4, 8, 9, 10, (240, 228, 196, 255))
+    rect(d, 4, 8, 9, 8, (210, 195, 160, 255))
+    d[6, 9] = d[8, 9] = (150, 130, 100, 255)
+
+
 def safe_icon(d):
     """A stone brick with a scallop shell set in it."""
     rect(d, 1, 3, 14, 13, (130, 130, 130, 255))
@@ -393,7 +417,7 @@ ICONS = {"trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_
          "pearl_charm": lambda d: charm_icon(d, "pearl"), "tide_charm": lambda d: charm_icon(d, "tide"),
          "conch_charm": lambda d: charm_icon(d, "conch"),
          "driftwood_charm": lambda d: charm_icon(d, "driftwood"), "mermaids_comb": comb_icon,
-         "singing_shell": lambda d: charm_icon(d, "singing"), "wall_safe_shell": safe_icon, "the_fih": fih_icon, "sniffers_whistle": whistle_icon, "oh_my_sharks": lambda d: charm_icon(d, "tooth")}
+         "singing_shell": lambda d: charm_icon(d, "singing"), "wall_safe_shell": safe_icon, "message_bottle": message_icon, "the_fih": fih_icon, "sniffers_whistle": whistle_icon, "oh_my_sharks": lambda d: charm_icon(d, "tooth")}
 
 
 def check():

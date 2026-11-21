@@ -121,6 +121,7 @@ final class FoundryCommands {
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(ctx -> worn(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("reload").executes(ctx -> reload(ctx.getSource())))
+                        .then(Commands.literal("bottle").then(Commands.literal("who").executes(ctx -> Bottles.who(ctx.getSource()))))
                         .then(Commands.literal("hints")
                                 .then(Commands.literal("reset")
                                         .then(Commands.argument("player", EntityArgument.player())

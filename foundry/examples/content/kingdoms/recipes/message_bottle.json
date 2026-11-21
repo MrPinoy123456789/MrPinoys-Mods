@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:message_bottle",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:glass_bottle",
+    "minecraft:kelp",
+    "minecraft:string"
+  ],
+  "result": "kingdoms:message_bottle",
+  "count": 2
+}

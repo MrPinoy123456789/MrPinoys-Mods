@@ -189,6 +189,8 @@ public final class MechanicTypes {
         // The Singing Shell (foundry.mc.SingingShell): shell_disc puts the other hand's music disc in, or takes the last
         // one out into an empty other hand; shell_play plays a random disc from it (again: skips to another).
         action("shell_disc");
+        // Message in a Bottle (foundry.mc.Bottles): seal a note, read it, or throw it out to sea
+        action("bottle");
         action("shell_play");
         action("sparkle", Param.integer("seconds", true, 5, 900), Param.target());
         action("whistle", Param.decimal("radius", true, 4, 48));

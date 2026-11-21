@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:message_bottle",
+  "display_name": "Message in a Bottle",
+  "lore": [
+    "Sneak + right click with a Book and Quill",
+    "in your other hand: seal page 1 inside.",
+    "Then sneak + right click to throw it out to sea.",
+    "It washes up for someone else to read.",
+    "Merfolk made.",
+    "Craft (Merfolk): a glass bottle, a kelp, a string. Makes 2."
+  ],
+  "base_item": "minecraft:paper",
+  "texture": "kingdoms:item/message_bottle",
+  "stack_size": 16,
+  "rarity": "uncommon",
+  "mechanics": [
+    {
+      "trigger": "on_use",
+      "actions": [
+        {
+          "type": "bottle"
+        }
+      ]
+    }
+  ]
+}
