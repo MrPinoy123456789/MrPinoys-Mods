@@ -70,6 +70,7 @@
       "charter.gametest.RosterGameTest",
       "charter.gametest.HillGameTest",
       "charter.gametest.JuggernautGameTest",
+      "charter.gametest.ItemLandingGameTest",
       "charter.gametest.FreezeGameTest",
       "charter.gametest.LordGroupGameTest",
       "charter.gametest.BannerGameTest",

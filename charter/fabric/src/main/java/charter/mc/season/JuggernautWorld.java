@@ -112,17 +112,23 @@ public final class JuggernautWorld {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer dead && CharterServer.running()) died(dead.level().getServer(), dead, source);
         });
-        // No pearl or chorus fruit for the Juggernaut: the throw or the bite is refused and the item kept.
+        // No pearl, chorus fruit, wind charge or Riptide trident for the Juggernaut: refused and the item kept. A plain
+        // trident still throws; that is fighting.
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer sp) || !CharterServer.running() || !holds(sp)) return net.minecraft.world.InteractionResult.PASS;
-            var stack = sp.getItemInHand(hand);
-            if (!stack.is(net.minecraft.world.item.Items.ENDER_PEARL) && !stack.is(net.minecraft.world.item.Items.CHORUS_FRUIT)) {
-                return net.minecraft.world.InteractionResult.PASS;
-            }
+            if (!escapeItem(sp, sp.getItemInHand(hand))) return net.minecraft.world.InteractionResult.PASS;
             stand(sp);
             sp.inventoryMenu.sendAllDataToRemote();
             return net.minecraft.world.InteractionResult.FAIL;
         });
+    }
+
+    /** An item that carries its user away: a pearl, chorus fruit, a wind charge, a trident with Riptide. */
+    public static boolean escapeItem(ServerPlayer p, net.minecraft.world.item.ItemStack stack) {
+        if (stack.is(net.minecraft.world.item.Items.ENDER_PEARL) || stack.is(net.minecraft.world.item.Items.CHORUS_FRUIT)
+                || stack.is(net.minecraft.world.item.Items.WIND_CHARGE)) return true;
+        return stack.getItem() instanceof net.minecraft.world.item.TridentItem
+                && net.minecraft.world.item.enchantment.EnchantmentHelper.getTridentSpinAttackStrength(stack, p) > 0;
     }
 
     // ---- questions ----

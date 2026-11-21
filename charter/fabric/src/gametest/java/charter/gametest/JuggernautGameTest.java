@@ -128,6 +128,17 @@ public final class JuggernautGameTest {
      * Owner, 2026-11-21: "The juggernaut as it sounds should be fighting not running". The Juggernaut (anna) can't glide,
      * pearl, eat chorus fruit, ride or teleport by command; bob, another fighter in the round, still can.
      */
+    /** Marks a mock player as standing in water, the flag the game sets each tick, so a Riptide trident may spin. */
+    private static void wet(ServerPlayer p, boolean wet) {
+        try {
+            var field = net.minecraft.world.entity.Entity.class.getDeclaredField("wasTouchingWater");
+            field.setAccessible(true);
+            field.setBoolean(p, wet);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not mark a mock player wet", e);
+        }
+    }
+
     private static void standAndFight(GameTestHelper helper, LandKit kit, ServerPlayer anna, ServerPlayer bob) {
         net.minecraft.world.phys.Vec3 home = anna.position();
         bob.teleportTo(home.x + 3, home.y, home.z);
@@ -167,6 +178,38 @@ public final class JuggernautGameTest {
         bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
         helper.assertTrue(bob.getMainHandItem().getCount() == 3, "Another fighter could not throw a pearl");
         for (var pearl : java.util.List.copyOf(bob.getEnderPearls())) pearl.discard();
+        // Wind charges: refused and kept for the Juggernaut, thrown by the other.
+        anna.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE, 4));
+        var charged = anna.gameMode.useItem(anna, kit.level, anna.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(charged == net.minecraft.world.InteractionResult.FAIL && anna.getMainHandItem().getCount() == 4,
+                "The Juggernaut threw a wind charge: " + charged);
+        bob.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE, 4));
+        bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(bob.getMainHandItem().getCount() == 3, "Another fighter could not throw a wind charge");
+        // A Riptide trident, both standing wet (vanilla refuses a dry riptide by itself, which would prove nothing):
+        // refused for the Juggernaut, charged by the other. A plain trident still throws for the Juggernaut.
+        var riptide = kit.level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.RIPTIDE);
+        wet(anna, true);
+        wet(bob, true);
+        for (ServerPlayer p : java.util.List.of(anna, bob)) {
+            var trident = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TRIDENT);
+            trident.enchant(riptide, 3);
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, trident);
+        }
+        helper.assertTrue(anna.isInWaterOrRain() && bob.isInWaterOrRain(), "The test players are not wet");
+        var spun = anna.gameMode.useItem(anna, kit.level, anna.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(spun == net.minecraft.world.InteractionResult.FAIL && !anna.isUsingItem() && anna.getMainHandItem().is(net.minecraft.world.item.Items.TRIDENT),
+                "The Juggernaut charged a Riptide trident: " + spun);
+        bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(bob.isUsingItem(), "Another fighter could not charge a Riptide trident");
+        bob.stopUsingItem();
+        anna.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TRIDENT));
+        anna.gameMode.useItem(anna, kit.level, anna.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(anna.isUsingItem(), "The Juggernaut could not ready a plain trident");
+        anna.stopUsingItem();
+        wet(anna, false);
+        wet(bob, false);
         // A pearl already in the air when the title came: it lands and moves nobody. A pearl in the air is left alone
         // until then (stasis chambers stay as they are).
         var thrown = new net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl(kit.level, anna,

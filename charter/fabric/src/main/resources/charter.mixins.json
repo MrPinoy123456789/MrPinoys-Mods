@@ -54,7 +54,9 @@
     "ShieldZombieMixin",
     "ShieldPhantomSpawnerMixin",
     "RaidMenuMixin",
-    "JuggernautGlideMixin"
+    "JuggernautGlideMixin",
+    "ItemLandingUseMixin",
+    "ItemLandingSetBlockMixin"
   ],
   "injectors": {
     "defaultRequire": 1
