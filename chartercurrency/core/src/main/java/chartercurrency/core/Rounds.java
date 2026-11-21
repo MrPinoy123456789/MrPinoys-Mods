@@ -195,7 +195,8 @@ public final class Rounds {
         public Map<String, String> happyNights = new LinkedHashMap<>();
     }
 
-    public enum Status { STARTED, RUNNING, UNKNOWN, OFF }
+    /** COVERED: Happy Hour is on and already gives this round, so buying it would add nothing. */
+    public enum Status { STARTED, RUNNING, UNKNOWN, OFF, COVERED }
 
     /** {@code secondsLeft} is the round's time left: all of it when started, what remains when refused as running. */
     public record Result(Status status, Kind kind, long secondsLeft) {
@@ -238,6 +239,11 @@ public final class Rounds {
         Running now = state.running.get(key);
         if (now != null && now.secondsLeft > 0) return new Result(Status.RUNNING, kind, now.secondsLeft);
         if (!kind.enabled()) return new Result(Status.OFF, kind, 0);
+        // Review L4 (owner, 2026-11-21: "fix all five"): effects never stack, so a round in the running Happy Hour's
+        // mix is refused, and the shop refunds it. Its secondsLeft is Happy Hour's.
+        if (!"happy".equals(key) && settings.happyHour().mix().contains(key) && running("happy")) {
+            return new Result(Status.COVERED, kind, left("happy"));
+        }
         Running r = new Running();
         r.buyer = buyer;
         r.secondsTotal = kind.minutes() * 60L;

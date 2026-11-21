@@ -2063,11 +2063,15 @@ public final class EconomyTest {
         check("happy hour: the mix is on, the rest is not", r.active("miner") && r.active("scholar")
                 && r.active("harvest") && !r.active("looter") && !r.running("miner"));
         r.tick(1000);
-        r.start("scholar", "Kri");
-        check("happy hour: a bought round of the same effect does not stack, it runs on after",
-                r.activeLeft("scholar") == 1800 && r.activeLeft("miner") == 800);
+        Rounds.Result covered = r.start("scholar", "Kri");
+        check("happy hour: a round in the mix is refused while it runs, with Happy Hour's time left",
+                covered.status() == Rounds.Status.COVERED && covered.secondsLeft() == 800 && !r.running("scholar")
+                        && r.activeLeft("scholar") == 800);
+        check("happy hour: a round not in the mix still buys", r.start("looter", "Kri").started());
         r.tick(800);
-        check("happy hour: ends with its time", !r.running("happy") && !r.active("miner") && r.active("scholar"));
+        check("happy hour: ends with its time", !r.running("happy") && !r.active("miner") && !r.active("scholar"));
+        check("happy hour: the same round buys once it ends", r.start("scholar", "Kri").started()
+                && r.activeLeft("scholar") == 1800);
         check("happy hour: once a night", r.autoHappy(seven.plusHours(1), 3, 600) == null
                 && r.autoHappy(seven.plusHours(1), 3, 600) == null);
         Rounds next = new Rounds(null, Rounds.Settings.defaults(), () -> { });

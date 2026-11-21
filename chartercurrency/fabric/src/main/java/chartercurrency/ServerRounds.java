@@ -359,6 +359,11 @@ final class ServerRounds {
                         + Rounds.clock(r.secondsLeft()) + " left."));
                 return 0;
             }
+            case COVERED -> {
+                if (who != null) who.sendSystemMessage(Messages.bad("Happy Hour already has that on. Try again in "
+                        + Rounds.clock(r.secondsLeft()) + "."));
+                return 0;
+            }
             case UNKNOWN, OFF -> {
                 if (who != null) who.sendSystemMessage(Messages.bad("That round is closed right now."));
                 return 0;

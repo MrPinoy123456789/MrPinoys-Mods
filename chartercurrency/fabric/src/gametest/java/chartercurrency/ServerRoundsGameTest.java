@@ -326,6 +326,27 @@ public final class ServerRoundsGameTest {
                             && Services.current.economy.getBalance(p.getUUID(), valor) == had - 50,
                     "A second Lumos through the shop was not refunded in full");
 
+            // Review L4: during Happy Hour a round in its mix is refused and refunded; one not in the mix still buys,
+            // and the mix round buys again once Happy Hour ends.
+            r.rounds.start("happy", Rounds.SERVER);
+            chartercurrency.core.ShopEntry minerListing = chartercurrency.core.ShopEntry.command("gametest_round_miner",
+                    java.util.Map.of(valor, 50L), "Server Rounds", true, new chartercurrency.core.ShopEntry.Details(
+                            "chartercurrency round start miner %player%", "Haste for everyone, 30 min.",
+                            null, null, 0, 0));
+            helper.assertTrue(ShopPurchase.attempt(Services.current.economy, Services.current.log, p, minerListing, true)
+                            .status() == chartercurrency.core.Shop.PurchaseStatus.COMMAND_FAILED
+                            && !r.rounds.running("miner")
+                            && Services.current.economy.getBalance(p.getUUID(), valor) == had - 50,
+                    "A mix round bought during Happy Hour started or was charged");
+            helper.assertTrue(r.buy(server, "looter", name) == 1, "A round outside the mix did not buy during Happy Hour");
+            r.rounds.stop("happy");
+            helper.assertTrue(ShopPurchase.attempt(Services.current.economy, Services.current.log, p, minerListing, true).ok()
+                            && r.rounds.running("miner")
+                            && Services.current.economy.getBalance(p.getUUID(), valor) == had - 100,
+                    "The mix round did not buy after Happy Hour ended");
+            r.rounds.stop("miner");
+            r.rounds.stop("looter");
+
             // Staff stop, and the round can be bought again.
             helper.assertTrue(r.rounds.stop("lantern") && r.buy(server, "lantern", name) == 1,
                     "A stopped round could not be bought again");
