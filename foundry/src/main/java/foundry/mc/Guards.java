@@ -156,6 +156,13 @@ public final class Guards {
                 }
             }
         }
+        // magic passes vanilla's block as it does any shield's; a magic guard (the staff) cuts MAGIC and INDIRECT_MAGIC
+        // here, raised or toggled, and nothing else that a shield lets through (review L2, 2026-11-21: fall, drowning)
+        if (guard.magic() && (source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC)) && damage - blocked > 0) {
+            ItemStack held = p.isUsingItem() && p.isBlocking() ? p.getUseItem() : toggled(p) ? p.getMainHandItem() : ItemStack.EMPTY;
+            BlocksAttacks own = guardOf(held) != null ? held.get(DataComponents.BLOCKS_ATTACKS) : null;
+            if (own != null) blocked += own.resolveBlockedDamage(source, damage - blocked, angle);
+        }
         // the off hand shield blocks too while the guard is held, on its own rules
         ItemStack shield = p.getOffhandItem();
         BlocksAttacks shieldBlock = shield.get(DataComponents.BLOCKS_ATTACKS);

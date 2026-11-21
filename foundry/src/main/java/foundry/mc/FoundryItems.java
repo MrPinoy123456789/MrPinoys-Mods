@@ -146,8 +146,9 @@ final class FoundryItems {
                     List.of(new net.minecraft.world.item.component.BlocksAttacks.DamageReduction(g.allRound() ? 180f : 90f,
                             java.util.Optional.empty(), 0f, (float) g.cut())),
                     new net.minecraft.world.item.component.BlocksAttacks.ItemDamageFunction(1000f, 0f, 0f),
-                    g.magic() ? java.util.Optional.empty()
-                            : java.util.Optional.of(context.getOrThrow(net.minecraft.tags.DamageTypeTags.BYPASSES_SHIELD)),
+                    // a shield's exceptions always (fall, drowning, fire, starving and the rest pass); a magic guard
+                    // cuts MAGIC and INDIRECT_MAGIC itself in foundry.mc.Guards (review L2, 2026-11-21)
+                    java.util.Optional.of(context.getOrThrow(net.minecraft.tags.DamageTypeTags.BYPASSES_SHIELD)),
                     java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BLOCK),
                     java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK)));
         }

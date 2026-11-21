@@ -57,6 +57,37 @@ public final class ThornGuardGameTest {
             helper.assertTrue(Math.abs(before - behind.getHealth() - 2f) < 0.05f, "the attacker was not pricked for 2: " + (before - behind.getHealth()));
             float magic = hit(helper, p, level.damageSources().magic(), 9f);
             helper.assertTrue(Math.abs(magic - 6.03f) < 0.05f, "the staff guard should cut magic too, took " + magic);
+            float potion = hit(helper, p, level.damageSources().indirectMagic(behind, behind), 9f);
+            helper.assertTrue(Math.abs(potion - 6.03f) < 0.05f, "the staff guard should cut indirect magic too, took " + potion);
+            unsoftened(helper, p);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Review L2 (2026-11-21): a raised or toggled staff guard keeps a shield's exceptions. A fall, drowning, starving,
+     * fire, wither and the void pass in full.
+     */
+    private static void unsoftened(GameTestHelper helper, ServerPlayer p) {
+        var s = helper.getLevel().damageSources();
+        var kinds = new net.minecraft.world.damagesource.DamageSource[] {s.fall(), s.drown(), s.starve(), s.onFire(), s.wither(),
+                s.inWall(), s.freeze()};
+        String[] names = {"a fall", "drowning", "starving", "burning", "wither", "suffocation", "freezing"};
+        for (int i = 0; i < kinds.length; i++) {
+            float lost = hit(helper, p, kinds[i], 6f);
+            helper.assertTrue(Math.abs(lost - 6f) < 0.05f, "the staff guard softened " + names[i] + ": took " + lost + " of 6");
+        }
+    }
+
+    /** A raised staff guard and a 10 block fall (mock players do not move, so the fall's damage is dealt as vanilla would). */
+    @GameTest(maxTicks = 100)
+    public void aRaisedStaffDoesNotSoftenAFall(GameTestHelper helper) {
+        var p = fae(helper, 13.5, "kingdoms:faeloria_staff_1");
+        helper.runAfterDelay(70, () -> {
+            p.startUsingItem(InteractionHand.MAIN_HAND);
+            helper.assertTrue(p.isBlocking(), "the staff is not raised as a guard");
+            float lost = hit(helper, p, helper.getLevel().damageSources().fall(), 7f);
+            helper.assertTrue(Math.abs(lost - 7f) < 0.05f, "the raised staff softened a 10 block fall: took " + lost + " of 7");
             helper.succeed();
         });
     }
@@ -114,6 +145,9 @@ public final class ThornGuardGameTest {
             helper.assertTrue(p.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS), "a toggled guard does not slow");
             float lost = hit(helper, p, level.damageSources().mobAttack(behind), 9f);
             helper.assertTrue(Math.abs(lost - 6.03f) < 0.05f, "the toggled staff guard should leave 6 of 9, took " + lost);
+            float magic = hit(helper, p, level.damageSources().magic(), 9f);
+            helper.assertTrue(Math.abs(magic - 6.03f) < 0.05f, "the toggled staff guard should cut magic, took " + magic);
+            unsoftened(helper, p);
             Guards.toggle(p, "kingdoms:faeloria_staff_1");
             helper.assertFalse(Guards.toggled(p), "a second tap did not drop the guard");
             Guards.toggle(p, "kingdoms:faeloria_staff_1");

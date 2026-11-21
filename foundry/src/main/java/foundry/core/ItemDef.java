@@ -49,8 +49,8 @@ public record ItemDef(
     /**
      * A held guard on right click, on vanilla's own shield rules (the Fae Thorn Guard, owner 2026-11-20: "thorn guard is
      * just a "guard" state like holding up a shield, it also stack with holding a shield"). While held it takes
-     * {@code cut} (0 to 1) of each hit, in front only (a shield's 90 degrees) or {@code allRound}; magic passes unless
-     * {@code magic}; an axe knocks it down when {@code axe}; and each melee blow taken pricks the attacker for
+     * {@code cut} (0 to 1) of each hit, in front only (a shield's 90 degrees) or {@code allRound}; a shield's exceptions
+     * (fall, drowning, fire and the rest) always pass, and magic (MAGIC, INDIRECT_MAGIC) passes unless {@code magic}; an axe knocks it down when {@code axe}; and each melee blow taken pricks the attacker for
      * {@code prick} magic damage. An off hand shield blocks too while it is held (foundry.mc.Guards).
      */
     public record Guard(double cut, boolean allRound, boolean magic, boolean axe, double prick) {}
