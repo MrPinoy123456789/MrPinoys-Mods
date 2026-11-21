@@ -11,7 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
  * Charter's Juggernaut mode puts the scoreboard tag {@link #TAG} on the player who holds the title and refuses their
  * glide itself. Foundry only reads the tag (no dependency on Charter) and shuts the rest of the wings while it is on: no
  * wing dash or double jump (DoubleJump.tick), no wingbeat and no arming (FairyFlight.tick), and no glide the server would
- * open ({@link FairyFlight#mayOpen}). Other race movement is untouched.
+ * open ({@link FairyFlight#mayOpen}). Since review S1 (2026-11-21) no Merfolk swim dash (SwimDash.dash), no Oathblade
+ * Quickdraw (Quickdraw.onFoot and strike: the dash is the cut) and no Thornglaive or Lunge push (MeleeEnchants.push; the
+ * swing still lands). Goblin scrabble and the Snaghook are untouched.
  */
 public final class Juggernaut {
     public static final String TAG = "charter.juggernaut";

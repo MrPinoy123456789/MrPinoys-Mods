@@ -136,4 +136,52 @@ public final class JuggernautGameTest {
             helper.succeed();
         });
     }
+
+    /**
+     * Review S1 (2026-11-21): a tagged player gets no Merfolk swim dash, no Oathblade Quickdraw (the draw never starts,
+     * so no recharge is spent) and no Thornglaive lunge; an untagged one beside them gets each.
+     */
+    @GameTest(maxTicks = 40)
+    public void aJuggernautGetsNoSwimDashQuickdrawOrLunge(GameTestHelper helper) {
+        var swimmer = RaceArmsGameTest.player(helper, 1.5, 2, 4.5, null);
+        var free = RaceArmsGameTest.player(helper, 3.5, 2, 4.5, null);
+        swimmer.addTag(Juggernaut.TAG);
+        foundry.mc.SwimDash.dash(swimmer);
+        foundry.mc.SwimDash.dash(free);
+        helper.assertTrue(free.getDeltaMovement().length() > 1, "the free swim dash threw nobody, so the test proves nothing");
+        helper.assertTrue(swimmer.getDeltaMovement().length() < 0.2, "a Juggernaut swim dashed: " + swimmer.getDeltaMovement());
+
+        var jugBlade = RaceArmsGameTest.player(helper, 5.5, 2, 4.5, "kingdoms:aurelia_oathblade_1");
+        var freeBlade = RaceArmsGameTest.player(helper, 7.5, 2, 4.5, "kingdoms:aurelia_oathblade_1");
+        TestPerms.grant(jugBlade, "race:aurelia");
+        TestPerms.grant(freeBlade, "race:aurelia");
+        jugBlade.addTag(Juggernaut.TAG);
+
+        var jugGlaive = RaceArmsGameTest.player(helper, 1.5, 2, 7.5, "kingdoms:thornglaive");
+        var freeGlaive = RaceArmsGameTest.player(helper, 3.5, 2, 7.5, "kingdoms:thornglaive");
+        jugGlaive.addTag(Juggernaut.TAG);
+        helper.runAfterDelay(8, () -> {
+            var blade = RaceCraftsGameTest.item("kingdoms:aurelia_oathblade_1");
+            blade.use(helper.getLevel(), jugBlade, net.minecraft.world.InteractionHand.MAIN_HAND);
+            blade.use(helper.getLevel(), freeBlade, net.minecraft.world.InteractionHand.MAIN_HAND);
+            helper.assertTrue(foundry.mc.Charging.holding(freeBlade.getUUID()), "the free Quickdraw draw did not start, so the test proves nothing");
+            helper.assertFalse(foundry.mc.Charging.holding(jugBlade.getUUID()), "a Juggernaut started a Quickdraw draw");
+
+            long now = helper.getLevel().getServer().getTickCount();
+            for (var p : new ServerPlayer[] {jugGlaive, freeGlaive}) {
+                p.setYRot(0f);
+                p.setXRot(0f);
+                p.getFoodData().setFoodLevel(20);
+                RaceArmsGameTest.ready(p);
+                p.setDeltaMovement(Vec3.ZERO);
+                p.setSprinting(true);
+                foundry.mc.MeleeEnchants.readyForTest(p);
+            }
+            helper.assertTrue(foundry.mc.MeleeEnchants.sprintLunge(freeGlaive, now, true), "the free glaive did not lunge, so the test proves nothing");
+            helper.assertFalse(foundry.mc.MeleeEnchants.sprintLunge(jugGlaive, now, true), "a Juggernaut lunged");
+            helper.assertTrue(jugGlaive.getDeltaMovement().length() < 1e-6, "a Juggernaut was pushed: " + jugGlaive.getDeltaMovement());
+            for (var p : new ServerPlayer[] {swimmer, jugBlade, jugGlaive}) p.removeTag(Juggernaut.TAG);
+            helper.succeed();
+        });
+    }
 }

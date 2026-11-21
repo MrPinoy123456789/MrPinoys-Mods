@@ -49,11 +49,17 @@ public final class Quickdraw {
 
     /** True when the player can dash: not riding anything and not in water (rain is fine). */
     static boolean onFoot(ServerPlayer player) {
-        return !player.isPassenger() && !player.isInWater() && !player.isInLava();
+        return !player.isPassenger() && !player.isInWater() && !player.isInLava() && !Juggernaut.grounded(player);
     }
 
     /** Starts one dash at {@code charge} (0 to 1). Returns how far it is planned to go, in blocks. */
     public static double strike(ServerPlayer player, Step action, double charge) {
+        if (Juggernaut.grounded(player)) {
+            // the dash is the cut, so the Juggernaut gets neither (review S1, 2026-11-21); the on_foot condition
+            // usually stops it first, so no recharge is spent
+            Juggernaut.tell(player, player.level().getServer().getTickCount());
+            return 0;
+        }
         if (!onFoot(player) || !(player.level() instanceof ServerLevel level)) {
             player.sendSystemMessage(Component.literal("No room to draw here"), true);
             return 0;

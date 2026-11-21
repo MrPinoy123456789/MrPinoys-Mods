@@ -66,6 +66,11 @@ public final class SwimDash {
 
     /** Throws the player the way they look and tells their client, with bubbles and a splash; public so a test can drive it. */
     public static void dash(ServerPlayer player) {
+        // the Juggernaut fights on foot (review S1, 2026-11-21)
+        if (Juggernaut.grounded(player)) {
+            Juggernaut.tell(player, player.level().getServer().getTickCount());
+            return;
+        }
         Hints.learn(player, foundry.core.HintBook.SWIM_DASH);
         Vec3 look = player.getLookAngle();
         player.setDeltaMovement(look.scale(SPEED));

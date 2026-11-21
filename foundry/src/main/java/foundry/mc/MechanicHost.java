@@ -250,7 +250,10 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "is_sneaking" -> player.isShiftKeyDown() == Boolean.parseBoolean(condition.param("value", "true"));
             // in water or out in the rain: the Merfolk's weapon is stronger wet
             case "in_water" -> player.isInWaterOrRain() == Boolean.parseBoolean(condition.param("value", "true"));
-            case "on_foot" -> Quickdraw.onFoot(player) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "on_foot" -> {
+                if (Juggernaut.grounded(player)) Juggernaut.tell(player, nowTick());
+                yield Quickdraw.onFoot(player) == Boolean.parseBoolean(condition.param("value", "true"));
+            }
             case "health_below" -> (player.getHealth() < condition.decimalParam("fraction", 0.5) * player.getMaxHealth())
                     == Boolean.parseBoolean(condition.param("value", "true"));
             case "hurt_within" -> foundry.core.mechanics.Combat.hurtWithin(HurtClock.last(player), nowTick(),

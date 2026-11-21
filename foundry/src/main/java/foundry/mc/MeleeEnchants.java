@@ -127,6 +127,8 @@ public final class MeleeEnchants {
 
     /** Throws the player forward along the ground at {@code lvl} levels of Lunge, if Lunge's rules allow. */
     private static boolean push(ServerPlayer player, long now, int lvl) {
+        // the Juggernaut fights on foot (review S1, 2026-11-21): no lunge, the swing itself lands as usual
+        if (Juggernaut.grounded(player)) return false;
         if (player.isPassenger() || player.isFallFlying() || player.isInWater() || player.isSpectator()) return false;
         boolean creative = player.gameMode.getGameModeForPlayer() == net.minecraft.world.level.GameType.CREATIVE;
         if (!creative && player.getFoodData().getFoodLevel() < 7) return false;
