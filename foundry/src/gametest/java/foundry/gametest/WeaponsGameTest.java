@@ -49,7 +49,8 @@ public final class WeaponsGameTest {
     private static final java.util.Map<String, String> NODES = java.util.Map.of(
             "kingdoms:azrak_pick", "race:azrak", "kingdoms:aurelia_oathblade", "race:aurelia",
             "kingdoms:azurius_trident", "race:azurius", "kingdoms:faeloria_staff", "race:faeloria",
-            "kingdoms:everdelle_wand", "race:everdelle", "kingdoms:goblin_snaghook", "race:goblin");
+            "kingdoms:everdelle_wand", "race:everdelle", "kingdoms:goblin_snaghook", "race:goblin",
+            "kingdoms:quake_maul", "race:azrak");
 
     @SuppressWarnings("removal")
     private static ServerPlayer outsider(GameTestHelper helper, String id) {
@@ -378,10 +379,12 @@ public final class WeaponsGameTest {
         helper.succeed();
     }
 
+    // The charge engine is tested on the Quake Maul's Slam (a 1s hold, no early release) since Glamour was cut from the
+    // staff (2026-11-20, the Thorn Guard): a fired Slam shows on the ability line.
     @GameTest(maxTicks = 120)
     public void aChargedRightClickStartsAHoldAndFiresOnlyWhenReleasedLateEnough(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
-        var staff = item("kingdoms:faeloria_staff_1");
+        var player = holder(helper, "kingdoms:quake_maul");
+        var staff = item("kingdoms:quake_maul");
         // a hold starts only once the client has been sent a copy it can draw (Charging.poses)
         helper.runAfterDelay(DRAW_SETTLES, () -> chargedHold(helper, player, staff));
     }
@@ -392,17 +395,17 @@ public final class WeaponsGameTest {
     /** A hold shows its charge on the action bar, says Ready when full, and the meter goes when the hold is let go. */
     @GameTest(maxTicks = 120)
     public void aChargeShowsAMeterThatSaysReadyAndClearsOnRelease(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
-        var staff = item("kingdoms:faeloria_staff_1");
+        var player = holder(helper, "kingdoms:quake_maul");
+        var staff = item("kingdoms:quake_maul");
         helper.runAfterDelay(DRAW_SETTLES, () -> {
             staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
             helper.assertTrue(player.isUsingItem(), "the right click starts a hold");
-            helper.assertTrue("Glamour □□□□□".equals(foundry.mc.Charging.meterShown(player.getUUID())), "the meter starts empty: " + foundry.mc.Charging.meterShown(player.getUUID()));
-            helper.runAfterDelay(5, () -> {
+            helper.assertTrue("Slam □□□□□".equals(foundry.mc.Charging.meterShown(player.getUUID())), "the meter starts empty: " + foundry.mc.Charging.meterShown(player.getUUID()));
+            helper.runAfterDelay(9, () -> {
                 String mid = foundry.mc.Charging.meterShown(player.getUUID());
-                helper.assertTrue(mid != null && mid.startsWith("Glamour ■") && mid.contains("□"), "the meter fills: " + mid);
-                helper.runAfterDelay(8, () -> {
-                    helper.assertTrue("Glamour Ready".equals(foundry.mc.Charging.meterShown(player.getUUID())), "a full charge says Ready: " + foundry.mc.Charging.meterShown(player.getUUID()));
+                helper.assertTrue(mid != null && mid.startsWith("Slam ■") && mid.contains("□"), "the meter fills: " + mid);
+                helper.runAfterDelay(14, () -> {
+                    helper.assertTrue("Slam Ready".equals(foundry.mc.Charging.meterShown(player.getUUID())), "a full charge says Ready: " + foundry.mc.Charging.meterShown(player.getUUID()));
                     staff.releaseUsing(player.getMainHandItem(), helper.getLevel(), player, 0);
                     player.stopUsingItem();
                     helper.assertTrue(foundry.mc.Charging.meterShown(player.getUUID()) == null, "letting go clears the meter: " + foundry.mc.Charging.meterShown(player.getUUID()));
@@ -415,8 +418,8 @@ public final class WeaponsGameTest {
     /** A hold dropped without a release (the item left the hand) takes its meter with it. */
     @GameTest(maxTicks = 60)
     public void aCancelledChargeClearsItsMeter(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
-        var staff = item("kingdoms:faeloria_staff_1");
+        var player = holder(helper, "kingdoms:quake_maul");
+        var staff = item("kingdoms:quake_maul");
         helper.runAfterDelay(DRAW_SETTLES, () -> {
             staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
             helper.assertTrue(foundry.mc.Charging.meterShown(player.getUUID()) != null, "the hold shows a meter");
@@ -432,15 +435,15 @@ public final class WeaponsGameTest {
     /** A Bedrock tap casts, and the cast shows the same meter while it counts down. */
     @GameTest(maxTicks = 120)
     public void aBedrockCastShowsTheChargeMeter(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
+        var player = holder(helper, "kingdoms:quake_maul");
         foundry.core.Floodgate.treatAsBedrock(player.getUUID(), true);
-        item("kingdoms:faeloria_staff_1").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        item("kingdoms:quake_maul").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(foundry.mc.Charging.casting(player.getUUID()), "the tap casts");
-        helper.assertTrue("Glamour □□□□□".equals(foundry.mc.Charging.meterShown(player.getUUID())), "the cast shows the meter at once: " + foundry.mc.Charging.meterShown(player.getUUID()));
-        helper.runAfterDelay(5, () -> {
+        helper.assertTrue("Slam □□□□□".equals(foundry.mc.Charging.meterShown(player.getUUID())), "the cast shows the meter at once: " + foundry.mc.Charging.meterShown(player.getUUID()));
+        helper.runAfterDelay(9, () -> {
             String mid = foundry.mc.Charging.meterShown(player.getUUID());
-            helper.assertTrue(mid != null && mid.startsWith("Glamour ■"), "the cast's meter fills: " + mid);
-            helper.runAfterDelay(8, () -> {
+            helper.assertTrue(mid != null && mid.startsWith("Slam ■"), "the cast's meter fills: " + mid);
+            helper.runAfterDelay(14, () -> {
                 helper.assertTrue(!foundry.mc.Charging.casting(player.getUUID()), "the cast has fired");
                 helper.assertTrue(foundry.mc.Charging.readyShowing(player.getUUID(), now(player)), "and says Ready for a moment");
                 helper.assertTrue(foundry.mc.Charging.meterShown(player.getUUID()) == null, "and its meter is done: " + foundry.mc.Charging.meterShown(player.getUUID()));
@@ -453,19 +456,19 @@ public final class WeaponsGameTest {
     private static void chargedHold(GameTestHelper helper, ServerPlayer player, Item staff) {
         var used = staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(player.isUsingItem(), "right click starts a hold, like drawing a bow");
-        helper.assertTrue(used != null && !player.hasEffect(MobEffects.INVISIBILITY), "nothing fires while holding");
+        helper.assertTrue(used != null && !fired(player), "nothing fires while holding");
         // Letting go at once cancels it.
         staff.releaseUsing(player.getMainHandItem(), helper.getLevel(), player, 0);
-        helper.assertFalse(player.hasEffect(MobEffects.INVISIBILITY), "releasing early fires nothing");
+        helper.assertFalse(fired(player), "releasing early fires nothing");
         player.stopUsingItem();
 
         staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-        helper.runAfterDelay(12, () -> {
+        helper.runAfterDelay(22, () -> {
             staff.releaseUsing(player.getMainHandItem(), helper.getLevel(), player, 0);
-            helper.assertTrue(player.hasEffect(MobEffects.INVISIBILITY), "released after half a second it casts Glamour");
+            helper.assertTrue(fired(player), "released after a second it slams");
             player.stopUsingItem();
-            helper.assertTrue(foundry.mc.AbilityBar.tracking(player.getUUID()), "the ability line tracks Glamour's recharge");
-            helper.assertTrue(foundry.mc.AbilityBar.poseHidden(player), "while it recharges the staff draws no pose");
+            helper.assertTrue(foundry.mc.AbilityBar.tracking(player.getUUID()), "the ability line tracks the Slam's recharge");
+            helper.assertTrue(foundry.mc.AbilityBar.poseHidden(player), "while it recharges the maul draws no pose");
             // The recharge now blocks a new hold.
             staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
             helper.assertTrue(!player.isUsingItem(), "on cooldown a right click starts no hold");
@@ -473,26 +476,29 @@ public final class WeaponsGameTest {
         });
     }
 
+    /** True once a charged power has fired: the ability line tracks its recharge. */
+    private static boolean fired(ServerPlayer player) {
+        return foundry.mc.AbilityBar.tracking(player.getUUID());
+    }
+
     /**
      * A Bedrock client never says it let go of an item Bedrock does not see as usable, so a hold would never end. A
-     * Bedrock tap casts instead: nothing at once, no hold, and Glamour comes by itself after the same half second.
+     * Bedrock tap casts instead: nothing at once, no hold, and the power comes by itself after the same half second.
      */
     @GameTest(maxTicks = 120)
-    public void aBedrockTapCastsGlamourByItselfAfterTheChargeTime(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
+    public void aBedrockTapCastsByItselfAfterTheChargeTime(GameTestHelper helper) {
+        var player = holder(helper, "kingdoms:quake_maul");
         foundry.core.Floodgate.treatAsBedrock(player.getUUID(), true);
-        var staff = item("kingdoms:faeloria_staff_1");
+        var staff = item("kingdoms:quake_maul");
         staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.assertTrue(!player.isUsingItem(), "a Bedrock tap starts no hold");
-        helper.assertFalse(player.hasEffect(MobEffects.INVISIBILITY), "nothing fires at once");
+        helper.assertFalse(fired(player), "nothing fires at once");
         staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.runAfterDelay(30, () -> {
-            helper.assertTrue(player.hasEffect(MobEffects.INVISIBILITY), "the cast fired");
-            player.removeAllEffects();
-            player.setInvisible(false);
+            helper.assertTrue(fired(player), "the cast fired");
             staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-            helper.runAfterDelay(30, () -> {
-                helper.assertFalse(player.hasEffect(MobEffects.INVISIBILITY), "on cooldown a tap casts nothing");
+            helper.runAfterDelay(1, () -> {
+                helper.assertFalse(foundry.mc.Charging.casting(player.getUUID()), "on cooldown a tap casts nothing");
                 foundry.core.Floodgate.treatAsBedrock(player.getUUID(), false);
                 helper.succeed();
             });
@@ -502,9 +508,9 @@ public final class WeaponsGameTest {
     /** Geyser turns a Bedrock right click aimed at a block into a block click only; the staff must still cast, once. */
     @GameTest(maxTicks = 120)
     public void aBedrockClickOnTheGroundStillCastsAndOnlyOnce(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
+        var player = holder(helper, "kingdoms:quake_maul");
         foundry.core.Floodgate.treatAsBedrock(player.getUUID(), true);
-        var staff = item("kingdoms:faeloria_staff_1");
+        var staff = item("kingdoms:quake_maul");
         var below = helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
         var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(below),
                 net.minecraft.core.Direction.UP, below, false);
@@ -512,7 +518,7 @@ public final class WeaponsGameTest {
         helper.assertTrue(result.consumesAction(), "a click on the ground with the staff is taken as a cast: " + result);
         staff.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         helper.runAfterDelay(30, () -> {
-            helper.assertTrue(player.hasEffect(MobEffects.INVISIBILITY), "the cast fired");
+            helper.assertTrue(fired(player), "the cast fired");
             helper.assertFalse(foundry.mc.Charging.casting(player.getUUID()), "and no second cast is waiting");
             foundry.core.Floodgate.treatAsBedrock(player.getUUID(), false);
             helper.succeed();
@@ -573,140 +579,15 @@ public final class WeaponsGameTest {
     /** A cast fizzles when the staff leaves the hand before it fires, as a drawn bow does. */
     @GameTest(maxTicks = 120)
     public void aBedrockCastFizzlesWhenTheStaffLeavesTheHand(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
+        var player = holder(helper, "kingdoms:quake_maul");
         foundry.core.Floodgate.treatAsBedrock(player.getUUID(), true);
-        item("kingdoms:faeloria_staff_1").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        item("kingdoms:quake_maul").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         helper.runAfterDelay(30, () -> {
-            helper.assertFalse(player.hasEffect(MobEffects.INVISIBILITY), "the cast fizzled");
+            helper.assertFalse(fired(player), "the cast fizzled");
             foundry.core.Floodgate.treatAsBedrock(player.getUUID(), false);
             helper.succeed();
         });
-    }
-
-    /** Glamour is the staff's only right click since 2026-11-14 (owner: "glamour is right click brief charge up"): sneaking or not, a hold. */
-    @GameTest(maxTicks = 60)
-    public void aSneakingRightClickOnTheStaffHoldsForGlamourToo(GameTestHelper helper) {
-        var player = holder(helper, "kingdoms:faeloria_staff_1");
-        player.setShiftKeyDown(true);
-        helper.runAfterDelay(DRAW_SETTLES, () -> {
-            item("kingdoms:faeloria_staff_1").use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-            helper.assertTrue(player.isUsingItem(), "sneaking starts the same hold");
-            helper.assertFalse(player.hasEffect(MobEffects.INVISIBILITY), "Glamour waits for the half second");
-            player.stopUsingItem();
-            helper.succeed();
-        });
-    }
-
-    /**
-     * Glamour hides everything (owner, 2026-11-11, "armour and weapon still show"): other players are sent empty gear for
-     * all six slots, the race looks vanish, and the caster keeps their real gear and their own view. Hitting a player ends
-     * it; taking a hit does not; milk does.
-     */
-    @GameTest(maxTicks = 40)
-    public void glamourHidesAllSixSlotsAndBreaksOnAPlayerHit(GameTestHelper helper) {
-        var fae = holder(helper, "kingdoms:faeloria_staff_1");
-        TestPerms.grant(fae, "race:faeloria");
-        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
-        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
-        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS));
-        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(net.minecraft.world.item.Items.IRON_BOOTS));
-        fae.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(net.minecraft.world.item.Items.SHIELD));
-        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Glamour", fae), "Glamour did not run");
-        helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "Glamour did not cloak");
-        var sent = foundry.mc.ArmourCloak.equipment(fae, true);
-        helper.assertValueEqual(sent.size(), 6, "slots sent");
-        helper.assertTrue(sent.stream().allMatch(p -> p.getSecond().isEmpty()), "a slot still shows to others: " + sent);
-        helper.assertTrue(sent.stream().map(com.mojang.datafixers.util.Pair::getFirst).toList().containsAll(java.util.List.of(
-                net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.entity.EquipmentSlot.OFFHAND)), "the hands are not hidden");
-        helper.assertTrue(fae.getMainHandItem().is(item("kingdoms:faeloria_staff_1")) && fae.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD)
-                && fae.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(net.minecraft.world.item.Items.IRON_HELMET),
-                "the caster's real gear changed");
-        var real = foundry.mc.ArmourCloak.equipment(fae, false);
-        helper.assertTrue(real.stream().filter(p -> !p.getSecond().isEmpty()).count() == 6, "the real gear sent back is not all six: " + real);
-        helper.runAfterDelay(2, () -> {
-            helper.assertTrue(fae.isInvisible(), "the caster is not invisible");
-            var look = foundry.core.WornPlacement.defaults().find("kingdoms:antler_circlet", "head/hat");
-            if (look.isPresent()) {
-                var m = foundry.mc.WornDisplays.transformFor(fae, look.get());
-                helper.assertTrue(m.getScale(new org.joml.Vector3f()).length() < 1e-6, "the antlers still show while invisible");
-            }
-            // taking a player's hit does not break it; dealing one does
-            var foe = holder(helper, "kingdoms:faeloria_staff_1");
-            var level = helper.getLevel();
-            foundry.mc.CombatFlight.hurt(fae, level.damageSources().playerAttack(foe));
-            helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae) && fae.hasEffect(MobEffects.INVISIBILITY), "taking a hit broke the Glamour");
-            foundry.mc.CombatFlight.hurt(foe, level.damageSources().playerAttack(fae));
-            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "hitting a player did not break the Glamour");
-            helper.assertFalse(fae.hasEffect(MobEffects.INVISIBILITY) || fae.isInvisible(), "the Glamoured Fae stayed invisible after a hit");
-            // cast again, then milk: the cloak ends on the next tick
-            fae.setShiftKeyDown(true);
-            foundry.mc.ArmourCloak.hide(fae, 200);
-            fae.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 200));
-            fae.removeAllEffects();
-            fae.setInvisible(false);
-        });
-        helper.runAfterDelay(6, () -> {
-            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "the cloak outlasted the milk");
-            // a short cloak ends with its time
-            fae.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 200));
-            foundry.mc.ArmourCloak.hide(fae, 5);
-        });
-        helper.runAfterDelay(9, () -> helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "the cloak ended early"));
-        helper.runAfterDelay(16, () -> {
-            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "the cloak outlasted its time");
-            helper.succeed();
-        });
-    }
-
-    /**
-     * No flicker (owner, 2026-11-11, "the helm keep flickering due to the racial appearance"): while a Fae with the
-     * antlers over a helmet is Glamoured, over more than two 2 s refresh cycles nothing sends their gear or the head look
-     * to anyone; once the Glamour ends (milk), the head look is sent again.
-     */
-    @GameTest(maxTicks = 200)
-    public void aCloakedPlayersHeadLookSendsNothingOverSeveralRefreshes(GameTestHelper helper) {
-        var fae = holder(helper, "kingdoms:faeloria_staff_1");
-        TestPerms.grant(fae, "race:faeloria");
-        fae.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        fae.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        int[] before = new int[1];
-        helper.runAfterDelay(30, () -> {
-            helper.assertValueEqual(foundry.mc.WornDisplays.modeOf(fae.getUUID(), 0), "head_slot", "the antlers ride the head slot");
-            helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Glamour", fae), "Glamour did not run");
-            helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "Glamour did not cloak");
-            foundry.mc.ArmourCloak.resetLeaks(fae.getUUID());
-            before[0] = foundry.mc.WornDisplays.headSends(fae.getUUID());
-        });
-        helper.runAfterDelay(30 + 100, () -> {
-            helper.assertTrue(foundry.mc.ArmourCloak.hidden(fae), "the Glamour ended early");
-            helper.assertValueEqual(foundry.mc.WornDisplays.headSends(fae.getUUID()), before[0], "head look refreshes while cloaked");
-            helper.assertValueEqual(foundry.mc.WornDisplays.headLeaks(fae.getUUID()), 0, "head looks sent while cloaked");
-            helper.assertValueEqual(foundry.mc.ArmourCloak.leaks(fae.getUUID()), 0, "real gear sent while cloaked");
-            fae.removeAllEffects();
-            fae.setInvisible(false);
-        });
-        helper.runAfterDelay(30 + 103, () -> {
-            helper.assertFalse(foundry.mc.ArmourCloak.hidden(fae), "the Glamour outlasted the milk");
-            helper.assertTrue(foundry.mc.WornDisplays.headSends(fae.getUUID()) > before[0], "the head look was not sent back");
-            helper.succeed();
-        });
-    }
-
-    /**
-     * The invisibility our weapons give cloaks the player (the Glamour; the Shiv's Smoke Bomb was cut, owner 2026-11-14);
-     * a potion's is vanilla's.
-     */
-    @GameTest(maxTicks = 20)
-    public void aWeaponsInvisibilityCloaksAndAPotionsDoesNot(GameTestHelper helper) {
-        var fae = holder(helper, "kingdoms:faeloria_staff_1");
-        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Glamour", fae), "Glamour did not run");
-        helper.assertTrue(fae.hasEffect(MobEffects.INVISIBILITY) && foundry.mc.ArmourCloak.hidden(fae), "the Glamour did not cloak");
-        // a potion's invisibility is vanilla's: no cloak
-        var drinker = holder(helper, "kingdoms:faeloria_staff_1");
-        drinker.addEffect(new net.minecraft.world.effect.MobEffectInstance(MobEffects.INVISIBILITY, 200));
-        helper.assertFalse(foundry.mc.ArmourCloak.hidden(drinker), "a potion's invisibility cloaked");
-        helper.succeed();
     }
 
     /** How far a full draw arrow flies at its best angle from eye height: vanilla's 3 a tick, 1% drag and 0.05 drop a tick. */

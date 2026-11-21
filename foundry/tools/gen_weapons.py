@@ -284,8 +284,9 @@ def faeloria(t):
     # was 40, 50, 60; a rooted player cannot be rooted again by a Fae root for 5s after (RootGuard)
     root = [60, 75, 90][t]
     burst_poison = [150, 180, 210][t]  # was 100, 120, 140
-    glam = [160, 200, 240][t]
-    glam_cd = [1200, 1100, 1000][t]
+    # Glamour cut 2026-11-20 for the Thorn Guard (docs/CUT_ABILITIES.md): a third off every hit while held, all round and
+    # magic too, and a prick on melee attackers (owner: "thorn guard is just a "guard" state like holding up a shield")
+    prick = [2, 2.5, 3][t]
     leaf = "#7CD35A"
     # the staff never touches its own kingdom: its bolts fly through the Fae and the burst passes them by
     own = "race:faeloria"
@@ -298,8 +299,10 @@ def faeloria(t):
         key="faeloria_staff", name="Briarthorn Staff", base="minecraft:blaze_rod", damage=0, speed=0,
         lore=["Left click: Bramble Burst, a bolt that bursts where it lands.",
               f"  Every enemy within {reach:g} blocks takes {burst} damage, {secs(burst_poison)}s of poison and is rooted for {secs(root)}s. The Fae are spared.",
-              f"Hold right click 0.5s and let go: Glamour, unseen (gear too) and swift for {secs(glam)}s.",
-              f"  Hitting a player ends it. {secs(glam_cd)}s recharge."],
+              "Hold right click: Thorn Guard, like a raised shield.",
+              f"  A third off every hit, magic too. Melee attackers take {prick:g}.",
+              "  Stacks with a shield in your off hand."],
+        guard={"cut": 0.33, "all_round": True, "magic": True, "axe": False, "prick": prick},
         mechanics=[
             {"name": "Bramble Burst", "trigger": "on_swing", "cooldown_ticks": burst_cd,
              "actions": [sound("minecraft:entity.evoker.cast_spell", 1.0, 1.3),
@@ -315,10 +318,6 @@ def faeloria(t):
                             shape("ring", 40, reach, "impact", colour="#3F7D33", size=1.4),
                             shape("ring", 24, reach * 0.5, "impact", particle="minecraft:composter"),
                             shape("burst", 30, 1.2, "impact", particle="minecraft:spore_blossom_air")]),
-            use("Glamour", glam_cd, [sound("minecraft:entity.illusioner.mirror_move", 1.0, 1.2),
-                                     effect("minecraft:invisibility", glam), {"type": "hide_armour", "duration": glam},
-                                     effect("minecraft:speed", glam, 0),
-                                     shape("burst", 30, 1.0, particle="minecraft:witch")], charge=10),
         ],
         upgrade=[None,
                  ["minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:ender_pearl"],
@@ -518,6 +517,8 @@ def main():
             item["require_permission"] = "race:" + node
             item["locked_message"] = "Only the " + people + " can wield this."
             item["keep_on_death"] = True
+            if w.get("guard"):
+                item["guard"] = w["guard"]
             item["mechanics"] = spare_bystanders(w["mechanics"])
             write(os.path.join(ROOT, ns, "items", path + ".json"), item)
             count += 1

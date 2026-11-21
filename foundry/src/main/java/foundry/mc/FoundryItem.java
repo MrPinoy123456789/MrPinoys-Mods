@@ -171,6 +171,11 @@ final class FoundryItem extends SimplePolymerItem {
             // Right click makes the server swing the arm; that swing is not a left click.
             Swings.suppress(sp);
             boolean bedrock = foundry.core.Floodgate.isBedrock(sp.getUUID());
+            // a held guard on Bedrock is a toggle: Geyser cannot be counted on to hold a custom item up (Guards)
+            if (bedrock && own != null && own.guard() != null && Gate.allowed(sp, own)) {
+                Guards.toggle(sp, contentId);
+                return InteractionResult.SUCCESS;
+            }
             if (bedrock) {
                 Long at = USED_ON.remove(sp.getUUID());
                 if (at != null && at == sp.level().getServer().getTickCount()) return InteractionResult.CONSUME;
@@ -369,6 +374,8 @@ final class FoundryItem extends SimplePolymerItem {
         // charged ability recharges for the player this copy is for, it is left off, so their client draws no pose for a
         // press that cannot do anything (AbilityBar resends the inventory when it starts and when it is back).
         if (hasCharge() && drawFor(context)) out.set(net.minecraft.core.component.DataComponents.CONSUMABLE, CHARGE_LOOK);
+        // a held guard: the client raises it as a shield and slows as the server expects
+        if (def != null && def.guard() != null) copy(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS, stack, out);
         // something to eat or drink: the client times and draws the same eat or drink the server runs
         if (def != null && def.consume() != null) {
             for (var type : java.util.List.<net.minecraft.core.component.DataComponentType<?>>of(

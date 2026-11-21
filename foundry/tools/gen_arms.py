@@ -425,8 +425,9 @@ def thornglaive():
               "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
               "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
               "  It ends your invisibility. Once every 8s.",
-              "Briar Ward: once a blow lands on you, more blows in 2s",
-              "  thorn back 3 each. Then 16s before it rises again.",
+              "Hold right click: Thorn Guard, a light shield.",
+              "  Half of a hit from the front. Melee attackers take 3.",
+              "  Stacks with a shield. An axe knocks both down.",
               "Sprint and swing: lunge forward.",
               "Takes Punch and Piercing."],
         mechanics=[
@@ -442,14 +443,12 @@ def thornglaive():
                          dict(only_hurt(effect("minecraft:slowness", 30, 3, "hit")), root_guard=100),
                          sound("minecraft:block.azalea_leaves.break", 1.0, 0.6),
                          shape("burst", 20, 0.8, "hit", colour=green)]},
-            # a passive (owner, 2026-11-14: "ward passive", ruled A): the first melee blow that lands starts it; 2s up,
-            # then 16s down, so the recharge counts from the rise
-            {"name": "Briar Ward", "trigger": "on_hurt", "cooldown_ticks": 360,
-             "conditions": [{"type": "melee_hit", "value": True}],
-             "actions": [{"type": "thorns", "window": 40, "amount": 3},
-                         sound("minecraft:block.sweet_berry_bush.place", 1.0, 0.8),
-                         shape("ring", 20, 1.0, colour=green)]},
+            # Briar Ward cut 2026-11-20 for the held Thorn Guard (docs/CUT_ABILITIES.md)
         ],
+        # the Thorn Guard on shield rules (owner, 2026-11-20: "swoop in and then proceed to using typical sword and shield
+        # Minecraft combats, just with the augments to attacking and defending"): half a frontal hit, magic passes, an
+        # axe knocks it down, and melee attackers are pricked for 3
+        guard={"cut": 0.5, "all_round": False, "magic": False, "axe": True, "prick": 3},
         # a diamond sword for the blade, berries and a vine for the thorns, amethyst for the Fae's shine
         recipe=(["minecraft:netherite_sword", "minecraft:sweet_berries", "minecraft:sweet_berries", "minecraft:vine",
                  "minecraft:amethyst_block"],
@@ -618,6 +617,8 @@ def main():
             node, message = w["lock"]
             item["require_permission"] = node
             item["locked_message"] = message
+        if w.get("guard"):
+            item["guard"] = w["guard"]
         item["mechanics"] = spare_bystanders(w["mechanics"])
         write(os.path.join(CONTENT, "items", key + ".json"), item)
         recipe = {"schema_version": 1, "id": item_id, "type": "shapeless"}

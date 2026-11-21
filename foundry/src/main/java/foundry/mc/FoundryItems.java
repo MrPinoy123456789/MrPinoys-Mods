@@ -138,6 +138,19 @@ final class FoundryItems {
             props.attributes(melee.build());
         }
         if (def.consume() != null) props.component(DataComponents.CONSUMABLE, consumable(def.consume()));
+        if (def.guard() != null) {
+            // a held guard on vanilla's own shield rules: raised with right click, slowed as a shield, no item wear
+            var g = def.guard();
+            props.delayedComponent(DataComponents.BLOCKS_ATTACKS, context -> new net.minecraft.world.item.component.BlocksAttacks(
+                    0f, g.axe() ? 1f : 0f,
+                    List.of(new net.minecraft.world.item.component.BlocksAttacks.DamageReduction(g.allRound() ? 180f : 90f,
+                            java.util.Optional.empty(), 0f, (float) g.cut())),
+                    new net.minecraft.world.item.component.BlocksAttacks.ItemDamageFunction(1000f, 0f, 0f),
+                    g.magic() ? java.util.Optional.empty()
+                            : java.util.Optional.of(context.getOrThrow(net.minecraft.tags.DamageTypeTags.BYPASSES_SHIELD)),
+                    java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BLOCK),
+                    java.util.Optional.of(net.minecraft.sounds.SoundEvents.SHIELD_BREAK)));
+        }
         if (def.consume() != null && def.consume().nutrition() > 0) {
             props.component(DataComponents.FOOD, new net.minecraft.world.food.FoodProperties(def.consume().nutrition(),
                     (float) def.consume().saturation(), def.consume().always()));

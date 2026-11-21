@@ -43,7 +43,29 @@ public record ItemDef(
         Tool tool,
         List<String> enchantments,
         Gear gear,
-        Consume consume) {
+        Consume consume,
+        Guard guard) {
+
+    /**
+     * A held guard on right click, on vanilla's own shield rules (the Fae Thorn Guard, owner 2026-11-20: "thorn guard is
+     * just a "guard" state like holding up a shield, it also stack with holding a shield"). While held it takes
+     * {@code cut} (0 to 1) of each hit, in front only (a shield's 90 degrees) or {@code allRound}; magic passes unless
+     * {@code magic}; an axe knocks it down when {@code axe}; and each melee blow taken pricks the attacker for
+     * {@code prick} magic damage. An off hand shield blocks too while it is held (foundry.mc.Guards).
+     */
+    public record Guard(double cut, boolean allRound, boolean magic, boolean axe, double prick) {}
+
+    /** As the full record, with no guard. */
+    public ItemDef(int schemaVersion, Ident id, String displayName, List<String> lore, Ident baseItem, Ident model, Ident texture,
+                   int stackSize, int durability, boolean glint, String rarity, double attackDamage, double attackSpeed,
+                   String requirePermission, String lockedMessage, boolean keepOnDeath, boolean handheld,
+                   List<foundry.core.mechanics.MechanicDef> mechanics, List<String> wornSlots, boolean glider, Ident wornModel,
+                   Ident replacedBy, Ident heldModel, int enchantability, List<String> enchantableAs, Tool tool,
+                   List<String> enchantments, Gear gear, Consume consume) {
+        this(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint, rarity, attackDamage,
+                attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, mechanics, wornSlots, glider, wornModel,
+                replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear, consume, null);
+    }
 
     /**
      * Eaten or drunk (the race crafts, owner 2026-11-20): {@code seconds} to finish, a drink or an eat, and when
@@ -62,7 +84,7 @@ public record ItemDef(
                    List<String> enchantments, Gear gear) {
         this(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint, rarity, attackDamage,
                 attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, mechanics, wornSlots, glider, wornModel,
-                replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear, null);
+                replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear, null, null);
     }
 
     /**
@@ -159,7 +181,7 @@ public record ItemDef(
     public ItemDef withMechanics(List<foundry.core.mechanics.MechanicDef> replacement) {
         return new ItemDef(schemaVersion, id, displayName, lore, baseItem, model, texture, stackSize, durability, glint,
                 rarity, attackDamage, attackSpeed, requirePermission, lockedMessage, keepOnDeath, handheld, replacement,
-                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear, consume);
+                wornSlots, glider, wornModel, replacedBy, heldModel, enchantability, enchantableAs, tool, enchantments, gear, consume, guard);
     }
 
     /** True when the item is locked to holders of a permission node. */

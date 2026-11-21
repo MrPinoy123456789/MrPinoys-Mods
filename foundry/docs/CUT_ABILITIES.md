@@ -2724,6 +2724,98 @@ Hold right click 0.5s and let go: Pocket Sand! It lands 4 blocks out.
   }
 ]
 ```
+## Glamour
+
+**From:** Briarthorn Staff (Fae). **Cut:** owner, 2026-11-20: the staff's right click is the held Thorn Guard ("thorn
+guard is just a "guard" state like holding up a shield"). **Did:** hold right click 0.5s and let go: invisible, gear
+too, and Speed I; hitting a player ends it.
+
+**Numbers:** rank I, II, III: 8s, 10s, 12s; 60s, 55s, 50s recharge.
+
+`faeloria_staff_3.json` mechanic before the cut:
+
+```json
+{
+  "name": "Glamour",
+  "trigger": "on_use",
+  "cooldown_ticks": 1000,
+  "actions": [
+    {
+      "type": "play_sound",
+      "sound": "minecraft:entity.illusioner.mirror_move",
+      "volume": 1.0,
+      "pitch": 1.2
+    },
+    {
+      "type": "apply_effect",
+      "effect": "minecraft:invisibility",
+      "duration": 240,
+      "amplifier": 0
+    },
+    {
+      "type": "hide_armour",
+      "duration": 240
+    },
+    {
+      "type": "apply_effect",
+      "effect": "minecraft:speed",
+      "duration": 240,
+      "amplifier": 0
+    },
+    {
+      "type": "particle_shape",
+      "shape": "burst",
+      "count": 30,
+      "radius": 1.0,
+      "particle": "minecraft:witch"
+    }
+  ],
+  "charge_ticks": 10
+}
+```
+
+## Briar Ward (the passive form)
+
+**From:** Thornglaive (Fae). **Cut:** owner, 2026-11-20: replaced by the held Thorn Guard, which pricks melee attackers
+while held. **Did:** once a melee blow landed on the wielder, more blows in the next 2s each thorned the attacker for 3
+magic; then 16s before it rose again.
+
+`thornglaive.json` mechanic before the cut:
+
+```json
+{
+  "name": "Briar Ward",
+  "trigger": "on_hurt",
+  "cooldown_ticks": 360,
+  "conditions": [
+    {
+      "type": "melee_hit",
+      "value": true
+    }
+  ],
+  "actions": [
+    {
+      "type": "thorns",
+      "window": 40,
+      "amount": 3
+    },
+    {
+      "type": "play_sound",
+      "sound": "minecraft:block.sweet_berry_bush.place",
+      "volume": 1.0,
+      "pitch": 0.8
+    },
+    {
+      "type": "particle_shape",
+      "shape": "ring",
+      "count": 20,
+      "radius": 1.0,
+      "colour": "#3E8E3A"
+    }
+  ]
+}
+```
+
 ## Inputs that changed (the power stays)
 
 | Power | Weapon | Was | Now |
@@ -2761,5 +2853,7 @@ After Ram and Pocket Sand went (2026-11-17), also unused: `minecraft:entity.rava
 - `kin_nearby` condition (MechanicHost.kinNearby): Crown's Call.
 - `damage` params `far_from` and `far_amount`, `GunEnchants.POWER_REACH_PER_LEVEL`: the shot's falloff.
 - The `aimed` flag (content only, via `set_flag` and `flag`): Steady Aim.
-- Still used elsewhere: `parry` and `on_parry` (Brace Pike), `thorns` (Briar Ward, now on on_hurt),
-  `same_kingdom` (War Drum), `hide_armour` and invisibility (Glamour), `levitation` and `knockback` areas.
+- Still used elsewhere: `parry` and `on_parry` (Brace Pike), `same_kingdom` (War Drum), `levitation` and
+  `knockback` areas.
+- Since 2026-11-20 (Glamour and Briar Ward cut): `thorns` and `on_hurt` have no live item; `hide_armour` and the
+  staff's invisibility are unused (ArmourCloak still hides gear for an invisibility potion).

@@ -224,6 +224,18 @@ public final class ItemParser {
                         boolField(c, "always", source, problems), returns);
             }
         }
+        ItemDef.Guard guard = null;
+        if (o.has("guard")) {
+            if (!o.get("guard").isJsonObject()) {
+                problems.add(Problem.error(source, "guard", "guard must be an object.",
+                        "Use {\"cut\": 0.5, \"prick\": 3}."));
+            } else {
+                JsonObject g = o.getAsJsonObject("guard");
+                guard = new ItemDef.Guard(decimalField(g, "cut", 0.5, 0, 1, source, problems), boolField(g, "all_round", source, problems),
+                        boolField(g, "magic", source, problems), boolField(g, "axe", source, problems),
+                        decimalField(g, "prick", 0, 0, 20, source, problems));
+            }
+        }
         if (consume == null && mechanics.stream().anyMatch(m -> m.trigger() == foundry.core.mechanics.Trigger.ON_CONSUME)) {
             problems.add(Problem.error(source, "mechanics", "An on_consume mechanic needs a consume field.",
                     "Add \"consume\": {\"seconds\": 1.6, \"nutrition\": 8, \"saturation\": 12.8}."));
@@ -232,7 +244,7 @@ public final class ItemParser {
         if (problems.stream().anyMatch(Problem::blocking)) return new Result(null, problems);
         return new Result(new ItemDef(version, id, name, List.copyOf(lore), base, model, texture, stack, durability, glint, rarity, attackDamage, attackSpeed,
                 requirePermission, lockedMessage, keepOnDeath, handheld, List.copyOf(mechanics), List.copyOf(wornSlots), glider, wornModel,
-                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool, List.copyOf(enchantments), gear, consume),
+                replacedBy, heldModel, enchantability, List.copyOf(enchantableAs), tool, List.copyOf(enchantments), gear, consume, guard),
                 problems);
     }
 

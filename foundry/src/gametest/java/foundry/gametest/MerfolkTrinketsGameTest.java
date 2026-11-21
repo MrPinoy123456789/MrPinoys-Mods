@@ -119,12 +119,17 @@ public final class MerfolkTrinketsGameTest {
         helper.succeed();
     }
 
-    /** The whistle: a sniffer 10 blocks off walks to the player, and its 8 minute wait to dig is halved to 4. */
+    /** The whistle: a sniffer a few blocks off walks to the player, and its 8 minute wait to dig is halved to 4. */
     @GameTest(maxTicks = 40)
     public void theWhistleCallsSniffers(GameTestHelper helper) {
         var farmer = RaceCraftsGameTest.player(helper, 1.5, 1.5);
         farmer.setItemInHand(InteractionHand.MAIN_HAND, stack("kingdoms:sniffers_whistle"));
-        Sniffer sniffer = (Sniffer) helper.spawn(EntityTypes.SNIFFER, new Vec3(1.5, 2, 9.5));
+        // close by and a moment later, so the sniffer is in an entity section the search can see (CLAUDE.md)
+        Sniffer sniffer = (Sniffer) helper.spawn(EntityTypes.SNIFFER, new Vec3(4.5, 2, 1.5));
+        helper.runAfterDelay(2, () -> whistled(helper, farmer, sniffer));
+    }
+
+    private static void whistled(GameTestHelper helper, net.minecraft.server.level.ServerPlayer farmer, Sniffer sniffer) {
         sniffer.getBrain().setMemoryWithExpiry(MemoryModuleType.SNIFF_COOLDOWN, net.minecraft.util.Unit.INSTANCE, 9600L);
         RaceCraftsGameTest.item("kingdoms:sniffers_whistle").use(helper.getLevel(), farmer, InteractionHand.MAIN_HAND);
         var target = sniffer.getBrain().getMemory(MemoryModuleType.WALK_TARGET);

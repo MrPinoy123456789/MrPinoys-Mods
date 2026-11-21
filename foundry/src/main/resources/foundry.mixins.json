@@ -43,6 +43,7 @@
     "ElusiveEffects",
     "FoodBuffHunger",
     "FoodBuffWear",
+    "GuardBlocking",
     "SafeArrows",
     "SafeProjectiles",
     "SpearGlideCap",

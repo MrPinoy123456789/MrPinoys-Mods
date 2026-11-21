@@ -284,8 +284,8 @@ public final class UseGuardGameTest {
         helper.setBlock(stone, Blocks.STONE);
         for (boolean bedrock : new boolean[] {false, true}) {
             String who = bedrock ? "Bedrock" : "Java";
-            ServerPlayer atChest = player(helper, bedrock, STAFF);
-            TestPerms.grant(atChest, "race:faeloria");
+            ServerPlayer atChest = player(helper, bedrock, "kingdoms:quake_maul");
+            TestPerms.grant(atChest, "race:azrak");
             atChest.setShiftKeyDown(true);
             BlockHitResult hit = aimAt(helper, atChest, chest);
             if (bedrock) bedrockTap(helper, atChest, hit);
@@ -293,8 +293,8 @@ public final class UseGuardGameTest {
             strayUse(helper, atChest);
             helper.assertTrue(!atChest.isUsingItem() && !Charging.casting(atChest.getUUID()), who + ": no hold or cast starts at a chest");
 
-            ServerPlayer atStone = player(helper, bedrock, STAFF);
-            TestPerms.grant(atStone, "race:faeloria");
+            ServerPlayer atStone = player(helper, bedrock, "kingdoms:quake_maul");
+            TestPerms.grant(atStone, "race:azrak");
             hit = aimAt(helper, atStone, stone);
             if (bedrock) bedrockTap(helper, atStone, hit);
             else javaClick(helper, atStone, hit);

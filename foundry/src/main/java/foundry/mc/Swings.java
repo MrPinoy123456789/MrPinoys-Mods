@@ -31,6 +31,7 @@ public final class Swings {
             if (player instanceof ServerPlayer sp) {
                 // the swing meter as the blow begins, before Player.attack resets it (the Oathblade's combo)
                 Combo.attacking(sp);
+                Guards.drop(sp);
                 // the Thornglaive's sprint lunge on a blow, read before the blow resets the meter and the sprint
                 MeleeEnchants.sprintLunge(sp, sp.level().getServer().getTickCount(), true);
                 attacked(sp);
@@ -82,6 +83,8 @@ public final class Swings {
         WAS_SWINGING.put(player.getUUID(), swinging);
         if (!swinging || before) return;
         if (now - SUPPRESSED_AT.getOrDefault(player.getUUID(), Long.MIN_VALUE / 2) <= WINDOW) return;
+        // a swing drops a Bedrock player's toggled guard
+        Guards.drop(player);
         // a swing at nothing spends the Tidebreaker's momentum, as a blow does, and a full one breaks a combo
         Tidewater.swung(player);
         Combo.swung(player);

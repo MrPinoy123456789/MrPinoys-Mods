@@ -5,8 +5,9 @@
   "lore": [
     "Left click: Bramble Burst, a bolt that bursts where it lands.",
     "  Every enemy within 3 blocks takes 6 damage, 7.5s of poison and is rooted for 3s. The Fae are spared.",
-    "Hold right click 0.5s and let go: Glamour, unseen (gear too) and swift for 8s.",
-    "  Hitting a player ends it. 60s recharge.",
+    "Hold right click: Thorn Guard, like a raised shield.",
+    "  A third off every hit, magic too. Melee attackers take 2.",
+    "  Stacks with a shield in your off hand.",
     "Craft: a stick, an iron ingot, a vine and sweet berries. Fits the 2 by 2 grid.",
     "Upgrade: 3 amethyst shards and an ender pearl, crafted with this at a crafting table."
   ],
@@ -26,6 +27,13 @@
   "require_permission": "race:faeloria",
   "locked_message": "Only the Fae of Faeloria can wield this.",
   "keep_on_death": true,
+  "guard": {
+    "cut": 0.33,
+    "all_round": true,
+    "magic": true,
+    "axe": false,
+    "prick": 2
+  },
   "mechanics": [
     {
       "name": "Bramble Burst",
@@ -143,43 +151,6 @@
           "target": "impact"
         }
       ]
-    },
-    {
-      "name": "Glamour",
-      "trigger": "on_use",
-      "cooldown_ticks": 1200,
-      "actions": [
-        {
-          "type": "play_sound",
-          "sound": "minecraft:entity.illusioner.mirror_move",
-          "volume": 1.0,
-          "pitch": 1.2
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:invisibility",
-          "duration": 160,
-          "amplifier": 0
-        },
-        {
-          "type": "hide_armour",
-          "duration": 160
-        },
-        {
-          "type": "apply_effect",
-          "effect": "minecraft:speed",
-          "duration": 160,
-          "amplifier": 0
-        },
-        {
-          "type": "particle_shape",
-          "shape": "burst",
-          "count": 30,
-          "radius": 1.0,
-          "particle": "minecraft:witch"
-        }
-      ],
-      "charge_ticks": 10
     }
   ]
 }

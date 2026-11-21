@@ -7,8 +7,9 @@
     "  4 damage, poison 3s, rooted 1.5s. Once in 6s on each.",
     "Strike unseen, or just after a wingbeat: 4 more and two thorns.",
     "  It ends your invisibility. Once every 8s.",
-    "Briar Ward: once a blow lands on you, more blows in 2s",
-    "  thorn back 3 each. Then 16s before it rises again.",
+    "Hold right click: Thorn Guard, a light shield.",
+    "  Half of a hit from the front. Melee attackers take 3.",
+    "  Stacks with a shield. An axe knocks both down.",
     "Sprint and swing: lunge forward.",
     "Takes Punch and Piercing.",
     "Craft: netherite sword, 2 berries, vine, amethyst block. At a crafting table."
@@ -37,6 +38,13 @@
   "require_permission": "race:faeloria",
   "locked_message": "Only the Fae of Faeloria can wield this.",
   "keep_on_death": true,
+  "guard": {
+    "cut": 0.5,
+    "all_round": false,
+    "magic": false,
+    "axe": true,
+    "prick": 3
+  },
   "mechanics": [
     {
       "name": "Ambush",
@@ -141,37 +149,6 @@
           "radius": 0.8,
           "colour": "#3E8E3A",
           "target": "hit"
-        }
-      ]
-    },
-    {
-      "name": "Briar Ward",
-      "trigger": "on_hurt",
-      "cooldown_ticks": 360,
-      "conditions": [
-        {
-          "type": "melee_hit",
-          "value": true
-        }
-      ],
-      "actions": [
-        {
-          "type": "thorns",
-          "window": 40,
-          "amount": 3
-        },
-        {
-          "type": "play_sound",
-          "sound": "minecraft:block.sweet_berry_bush.place",
-          "volume": 1.0,
-          "pitch": 0.8
-        },
-        {
-          "type": "particle_shape",
-          "shape": "ring",
-          "count": 20,
-          "radius": 1.0,
-          "colour": "#3E8E3A"
         }
       ]
     }
