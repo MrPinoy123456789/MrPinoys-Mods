@@ -183,4 +183,73 @@ public final class SingingShellGameTest {
         }
         helper.succeed();
     }
+
+    /** Shells and discs a player holds plus those lying loose near {@code at}: {shells, discs}. */
+    private static int[] count(GameTestHelper helper, net.minecraft.server.level.ServerPlayer p, net.minecraft.core.BlockPos at) {
+        int shells = 0, discs = 0;
+        List<ItemStack> all = new ArrayList<>();
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) all.add(p.getInventory().getItem(i));
+        for (ItemEntity e : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(3))) all.add(e.getItem());
+        for (ItemStack st : all) {
+            if (st.is(RaceCraftsGameTest.item(ID))) {
+                shells += st.getCount();
+                discs += SingingShell.discs(st).size();
+            } else if (st.has(net.minecraft.core.component.DataComponents.JUKEBOX_PLAYABLE)) {
+                discs += st.getCount();
+            }
+        }
+        if (helper.getLevel().getBlockEntity(at) instanceof foundry.mc.MerfolkBlocks.PlacedShellEntity be) {
+            shells++;
+            discs += be.discs.size();
+        }
+        return new int[] {shells, discs};
+    }
+
+    private static net.minecraft.core.BlockPos setDown(GameTestHelper helper, net.minecraft.server.level.ServerPlayer p, int x) {
+        helper.setBlock(new net.minecraft.core.BlockPos(x, 1, 8), net.minecraft.world.level.block.Blocks.STONE);
+        helper.setBlock(new net.minecraft.core.BlockPos(x, 2, 8), net.minecraft.world.level.block.Blocks.AIR);
+        var floor = helper.absolutePos(new net.minecraft.core.BlockPos(x, 1, 8));
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, 0.5, 0),
+                net.minecraft.core.Direction.UP, floor, false);
+        p.gameMode.useItemOn(p, helper.getLevel(), p.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        return floor.above();
+    }
+
+    /**
+     * Live report (owner, 2026-11-22: "when I place them, they dupe"). Survival: setting a shell down and breaking it by
+     * hand leaves one shell and its two discs, never more. Creative keeps the shell in hand when it is set down (vanilla's
+     * rule), so a creative break drops nothing, and a survival break of a shell set down in creative gives back its discs
+     * but no second shell.
+     */
+    @GameTest(maxTicks = 40)
+    public void settingAShellDownAndBreakingItNeverMakesTwo(GameTestHelper helper) {
+        var survivor = RaceCraftsGameTest.player(helper, 1.5, 7.5);
+        var s = shell();
+        SingingShell.store(s, new ArrayList<>(List.of(new ItemStack(Items.MUSIC_DISC_CAT), new ItemStack(Items.MUSIC_DISC_13))), List.of());
+        survivor.setItemInHand(InteractionHand.MAIN_HAND, s);
+        var at = setDown(helper, survivor, 1);
+        helper.assertTrue(helper.getLevel().getBlockState(at).is(foundry.mc.MerfolkBlocks.SHELL_BLOCK), "the survival shell was not set down");
+        int[] placed = count(helper, survivor, at);
+        helper.assertTrue(placed[0] == 1 && placed[1] == 2, "after setting down: " + placed[0] + " shells, " + placed[1] + " discs");
+        survivor.gameMode.destroyBlock(at);
+        int[] broken = count(helper, survivor, at);
+        helper.assertTrue(broken[0] == 1 && broken[1] == 2, "after a survival break: " + broken[0] + " shells, " + broken[1] + " discs");
+
+        var builder = RaceCraftsGameTest.player(helper, 6.5, 7.5);
+        builder.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        var c = shell();
+        SingingShell.store(c, new ArrayList<>(List.of(new ItemStack(Items.MUSIC_DISC_CAT), new ItemStack(Items.MUSIC_DISC_13))), List.of());
+        builder.setItemInHand(InteractionHand.MAIN_HAND, c);
+        var cat = setDown(helper, builder, 6);
+        helper.assertTrue(builder.getMainHandItem().is(RaceCraftsGameTest.item(ID)), "creative used the shell up");
+        builder.gameMode.destroyBlock(cat);
+        int[] creative = count(helper, builder, cat);
+        helper.assertTrue(creative[0] == 1 && creative[1] == 2, "after a creative break: " + creative[0] + " shells, " + creative[1] + " discs");
+        var again = setDown(helper, builder, 6);
+        builder.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        builder.gameMode.destroyBlock(again);
+        int[] mixed = count(helper, builder, again);
+        helper.assertTrue(mixed[0] == 1, "a creative set down broken in survival gave a second shell: " + mixed[0]);
+        helper.succeed();
+    }
 }

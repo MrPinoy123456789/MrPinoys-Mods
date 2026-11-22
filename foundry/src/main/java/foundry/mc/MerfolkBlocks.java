@@ -97,6 +97,11 @@ public final class MerfolkBlocks {
         SHELL_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, shellId,
                 new BlockEntityType<>(PlacedShellEntity::new, java.util.Set.of(SHELL_BLOCK)));
         PolymerBlockUtils.registerBlockEntity(SHELL_ENTITY);
+        // a creative player's break drops nothing, as for any block (owner, 2026-11-22: "when I place them, they dupe")
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
+            if (be instanceof PlacedShellEntity shell && player.hasInfiniteMaterials()) shell.creativeBreak = true;
+            return true;
+        });
         WallSafe.register();
     }
 
@@ -128,6 +133,8 @@ public final class MerfolkBlocks {
         if (level.getBlockEntity(pos) instanceof PlacedShellEntity be) {
             be.discs.clear();
             be.discs.addAll(SingingShell.discs(stack));
+            // creative keeps the shell in hand, so the placed one was free: breaking it gives no second shell back
+            be.free = p.hasInfiniteMaterials();
             be.setChanged();
         }
         level.playSound(null, pos, SoundEvents.CORAL_BLOCK_PLACE, SoundSource.BLOCKS, 1f, 1.2f);
@@ -271,6 +278,10 @@ public final class MerfolkBlocks {
     /** A placed shell's discs. It is a container to Charter (so claims guard it as a chest) but offers hoppers no slot. */
     public static final class PlacedShellEntity extends BlockEntity implements WorldlyContainer {
         public final List<ItemStack> discs = new ArrayList<>();
+        /** Set down by a creative player, whose shell stayed in hand: no shell comes back when it breaks. */
+        public boolean free;
+        /** Being broken by a creative player now: nothing drops. */
+        boolean creativeBreak;
 
         public PlacedShellEntity(BlockPos pos, BlockState state) {
             super(SHELL_ENTITY, pos, state);
@@ -281,23 +292,35 @@ public final class MerfolkBlocks {
             super.loadAdditional(in);
             discs.clear();
             in.read("discs", ItemContainerContents.CODEC).ifPresent(c -> c.nonEmptyItemCopyStream().forEach(discs::add));
+            free = in.getString("free").isPresent();
         }
 
         @Override
         protected void saveAdditional(ValueOutput out) {
             super.saveAdditional(out);
             out.store("discs", ItemContainerContents.CODEC, ItemContainerContents.fromItems(discs));
+            if (free) out.putString("free", "creative");
         }
 
-        /** Broken (by hand, an explosion or a command): the shell comes back with its discs, and its tune stops. */
+        /**
+         * Broken (by hand, an explosion or a command): the shell comes back with its discs, and its tune stops. A creative
+         * player's break drops nothing, as for any block; a shell set down in creative (free) gives back its discs but no
+         * shell, since the one placed never left the hand.
+         */
         @Override
         public void preRemoveSideEffects(BlockPos pos, BlockState state) {
             if (level instanceof ServerLevel sl) {
                 stopAt(sl, pos);
-                var shell = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(SHELL_ITEM)));
-                var def = FoundryMod.loaded().items().get(foundry.core.Ident.parse(SHELL_ITEM));
-                SingingShell.store(shell, new ArrayList<>(discs), def == null ? List.of() : def.lore());
-                Containers.dropItemStack(sl, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, shell);
+                if (creativeBreak) {
+                    // nothing
+                } else if (free) {
+                    for (ItemStack d : discs) Containers.dropItemStack(sl, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, d);
+                } else {
+                    var shell = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(SHELL_ITEM)));
+                    var def = FoundryMod.loaded().items().get(foundry.core.Ident.parse(SHELL_ITEM));
+                    SingingShell.store(shell, new ArrayList<>(discs), def == null ? List.of() : def.lore());
+                    Containers.dropItemStack(sl, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, shell);
+                }
                 discs.clear();
             }
             super.preRemoveSideEffects(pos, state);
