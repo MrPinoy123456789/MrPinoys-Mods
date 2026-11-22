@@ -360,6 +360,8 @@ public final class Teleports {
                 String from = Protection.dimension(player.level());
                 if (from.startsWith(Knobs.NO_TELEPORT_NAMESPACE) || !rt.knobs.teleportDimensions.contains(from)) return no("teleport.other_dimension");
                 if (cheap) return new Dest(level, player.getX(), player.getY(), player.getZ(), null);
+                // Stamped before anyone is in it: whoever goes in now left after the stamp.
+                charter.mc.Frontier.born(player.level().getServer(), rt);
                 BlockPos at = charter.mc.Frontier.randomSpot(level, rt.knobs.frontierRadius, player.getRandom());
                 if (at == null) return no("frontier.no_spot");
                 return new Dest(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, null);

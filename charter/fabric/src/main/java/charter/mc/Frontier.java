@@ -5,6 +5,7 @@ import charter.mc.land.Protection;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,7 +25,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
+import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The Frontier (owner, 2026-11-21): a second overworld, {@code frontierDimension}, that staff reset every two weeks by
@@ -49,10 +52,15 @@ public final class Frontier {
     private Frontier() {
     }
 
+    /** Players who joined standing in a reset Frontier, sent to spawn at the end of the tick. */
+    private static final Set<UUID> SEND_HOME = new LinkedHashSet<>();
+
     public static void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             if (CharterServer.running()) born(server, CharterServer.runtime());
         });
+        ServerTickEvents.END_SERVER_TICK.register(Frontier::sendHome);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SEND_HOME.clear());
     }
 
     /** The Frontier's level, or null when there is none (the knob is empty or no such dimension loaded). */
@@ -128,17 +136,42 @@ public final class Frontier {
     }
 
     /**
-     * On join, before the last time seen moves: a player standing in the Frontier who left before it was reset goes to
-     * the overworld spawn. True when they were moved.
+     * On join, before the last time seen moves: a player standing in the Frontier who left before it was reset is sent
+     * to the overworld spawn at the end of this tick. True when they will be.
+     *
+     * <p>Not at once: Fabric's join event runs inside {@code PlayerList.placeNewPlayer} before the player is added to
+     * their level, and a change of world there leaves the player half in two levels (live, 2026-11-22: the next change
+     * of world threw in {@code DistanceManager.removePlayer} and only a restart cleared it).
+     *
+     * <p>Only an existing stamp counts. A Frontier with no stamp yet is new to Charter, not reset (the knob was just set
+     * by a reload), so it is stamped now and nobody is moved.
      */
     public static boolean joined(ServerPlayer player, CharterRuntime rt) {
         if (!rt.knobs.frontier(Protection.dimension(player.level()))) return false;
+        MinecraftServer server = player.level().getServer();
+        ServerLevel level = level(server, rt);
+        if (level == null) return false;
+        long born = level.getDataStorage().computeIfAbsent(Stamp.TYPE).born;
+        if (born == 0) {
+            born(server, rt);
+            return false;
+        }
         long lastSeen = rt.state.knownPlayer(new PlayerId(player.getUUID())).map(p -> p.lastSeen).orElse(0L);
-        long born = born(player.level().getServer(), rt);
-        if (born == 0 || lastSeen >= born) return false;
-        toSpawn(player);
-        player.sendSystemMessage(Component.literal(Text.get("frontier.reset")).withStyle(ChatFormatting.GOLD));
+        if (lastSeen >= born) return false;
+        SEND_HOME.add(player.getUUID());
         return true;
+    }
+
+    /** End of tick: the players {@link #joined} picked, now placed in their level, go to spawn. */
+    public static void sendHome(MinecraftServer server) {
+        if (SEND_HOME.isEmpty()) return;
+        for (UUID id : java.util.List.copyOf(SEND_HOME)) {
+            SEND_HOME.remove(id);
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null || player.isRemoved() || !in(player)) continue;
+            toSpawn(player);
+            player.sendSystemMessage(Component.literal(Text.get("frontier.reset")).withStyle(ChatFormatting.GOLD));
+        }
     }
 
     /** The overworld spawn, on the ground. */

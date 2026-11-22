@@ -59,6 +59,7 @@ public final class FrontierGameTest {
         OrgId admin = null;
         ServerPlayer buyer = null;
         ServerPlayer other = null;
+        java.util.List<ServerPlayer> ours = new java.util.ArrayList<>();
         try {
             ServerLevel frontier = kit.server.getLevel(KEY);
             helper.assertTrue(frontier != null, "The End did not load");
@@ -105,6 +106,7 @@ public final class FrontierGameTest {
             knobs.combatTagSeconds = tagWas;
             helper.assertTrue(Text.get("teleport.in_combat").equals(Teleports.start(a, Teleports.Kind.FRONTIER)), "/frontier went in combat");
             CombatLog.untag(a);
+            ours.add(a);
             String trip = Teleports.start(a, Teleports.Kind.FRONTIER);
             helper.assertTrue(trip == null && a.level() == frontier, "/frontier did not go in: " + trip);
             var border = frontier.getWorldBorder();
@@ -123,6 +125,7 @@ public final class FrontierGameTest {
 
             // No captures there: a down is a plain kill.
             ServerPlayer b = kit.outsider();
+            ours.add(b);
             into(b, frontier, (int) a.getX() + 2, (int) a.getZ());
             Capture.scope(a.getUUID(), b.getUUID());
             helper.assertTrue("frontier".equals(Capture.whyNot(b, a)), "A capture could happen in the Frontier: " + Capture.whyNot(b, a));
@@ -150,23 +153,34 @@ public final class FrontierGameTest {
             helper.assertTrue(!LocateMarker.has(buyer.getUUID()), "A marker into the old Frontier stayed");
             helper.assertTrue(LocateMarker.has(other.getUUID()), "A marker in another dimension was dropped");
 
-            // Left before the reset: back at spawn. Left after it: stays put.
+            // Left before the reset: back at spawn, at the end of the tick, not inside the join. Left after it: stays put.
             ServerPlayer gone = kit.outsider();
+            ours.add(gone);
             into(gone, frontier, 20, 20);
             kit.rt.state.player(new PlayerId(gone.getUUID())).lastSeen = born - 60_000;
-            helper.assertTrue(Frontier.joined(gone, kit.rt) && gone.level() == kit.server.overworld(),
-                    "A player who left before the reset stayed in the new Frontier");
+            helper.assertTrue(Frontier.joined(gone, kit.rt) && gone.level() == frontier,
+                    "The join moved a player itself, or did not pick them to go home");
+            Frontier.sendHome(kit.server);
+            helper.assertTrue(gone.level() == kit.server.overworld(), "A player who left before the reset stayed in the new Frontier");
             ServerPlayer stayed = kit.outsider();
+            ours.add(stayed);
             into(stayed, frontier, 24, 20);
             kit.rt.state.player(new PlayerId(stayed.getUUID())).lastSeen = born + 60_000;
             helper.assertTrue(!Frontier.joined(stayed, kit.rt) && stayed.level() == frontier,
                     "A player who left after the reset was moved");
+            // A Frontier with no stamp is new to Charter (switched on by a reload), not reset: stamped, nobody moved.
+            Frontier.forgetStamp(kit.server, kit.rt);
+            kit.rt.state.player(new PlayerId(stayed.getUUID())).lastSeen = 1;
+            helper.assertTrue(!Frontier.joined(stayed, kit.rt) && Frontier.born(kit.server, kit.rt) > 0,
+                    "A Frontier new to Charter sent a player home, or was not stamped");
+            Frontier.sendHome(kit.server);
+            helper.assertTrue(stayed.level() == frontier, "A player in a Frontier new to Charter was moved");
             helper.assertTrue(Protection.dimension(stayed.level()).equals(DIMENSION), "The test dimension id changed");
             helper.succeed();
         } finally {
             // Nobody stays in the End: a player there keeps its chunks and the dragon fight loaded for the rest of the run.
-            ServerLevel end = kit.server.getLevel(KEY);
-            if (end != null) for (ServerPlayer p : java.util.List.copyOf(end.players())) kit.server.getPlayerList().remove(p);
+            // Only ours: the join test below may have a player there across ticks.
+            for (ServerPlayer p : ours) if (p.level().dimension() == KEY && !p.isRemoved()) kit.server.getPlayerList().remove(p);
             if (admin != null) kit.rt.state.org(admin).ifPresent(o -> o.adminKingdom = false);
             BuildAreas.named(areaName).ifPresent(BuildAreas::delete);
             if (other != null) LocateMarker.dropIn(kit.server, "charter-gametest:elsewhere");
@@ -177,5 +191,73 @@ public final class FrontierGameTest {
             knobs.teleportCooldownSeconds = cooldown;
             kit.close();
         }
+    }
+
+    /**
+     * Live, 2026-11-22: the join moved a player out of a reset Frontier from inside {@code placeNewPlayer}, before the
+     * player was in a level, and their next change of world threw. This joins a player through the real path, standing
+     * in the Frontier from their saved data, then changes world twice.
+     */
+    @GameTest(maxTicks = 100)
+    public void aJoinSentHomeCanChangeWorldAgain(GameTestHelper helper) {
+        charter.mc.CharterRuntime rt = charter.mc.CharterServer.runtime();
+        var knobs = rt.knobs;
+        String frontierWas = knobs.frontierDimension;
+        var server = helper.getLevel().getServer();
+        ServerLevel frontier = server.getLevel(KEY);
+        helper.assertTrue(frontier != null, "The End did not load");
+        knobs.frontierDimension = DIMENSION;
+        ServerPlayer[] joined = new ServerPlayer[1];
+        Runnable done = () -> {
+            if (joined[0] != null && !joined[0].isRemoved()) server.getPlayerList().remove(joined[0]);
+            knobs.frontierDimension = frontierWas;
+        };
+        try {
+            long born = Frontier.born(server, rt);
+            helper.assertTrue(born > 0, "The Frontier was not stamped");
+            // Logged out in the Frontier before it was reset.
+            ServerPlayer first = helper.makeMockServerPlayerInLevel();
+            com.mojang.authlib.GameProfile profile = first.getGameProfile();
+            into(first, frontier, 36, 36);
+            server.getPlayerList().remove(first);
+            rt.state.player(new PlayerId(profile.id())).lastSeen = born - 60_000;
+
+            // Back, through placeNewPlayer, as a real login is: the login builds the player in their saved level, at their spot.
+            ServerPlayer back = new ServerPlayer(server, frontier, profile, net.minecraft.server.level.ClientInformation.createDefault()) {
+                @Override
+                public net.minecraft.world.level.GameType gameMode() {
+                    return net.minecraft.world.level.GameType.SURVIVAL;
+                }
+            };
+            back.setPos(first.getX(), first.getY(), first.getZ());
+            var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+            new io.netty.channel.embedded.EmbeddedChannel(connection);
+            server.getPlayerList().placeNewPlayer(connection, back,
+                    net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
+            joined[0] = back;
+            helper.assertTrue(back.level() == frontier && frontier.players().contains(back),
+                    "The player did not join in the Frontier: " + back.level().dimension());
+        } catch (RuntimeException | AssertionError e) {
+            done.run();
+            throw e;
+        }
+        helper.runAfterDelay(3, () -> {
+            try {
+                ServerPlayer back = joined[0];
+                ServerLevel overworld = server.overworld();
+                helper.assertTrue(back.level() == overworld && overworld.players().contains(back) && !frontier.players().contains(back),
+                        "The player was not sent home, or is in two levels: " + back.level().dimension());
+                ServerLevel nether = server.getLevel(Level.NETHER);
+                nether.getChunk(0, 0);
+                back.teleportTo(nether, 0.5, 80, 0.5, Set.of(), 0, 0, true);
+                helper.assertTrue(back.level() == nether && nether.players().contains(back) && !overworld.players().contains(back),
+                        "The next change of world failed");
+                back.teleportTo(overworld, 0.5, 100, 0.5, Set.of(), 0, 0, true);
+                helper.assertTrue(back.level() == overworld && overworld.players().contains(back), "The change of world back failed");
+                helper.succeed();
+            } finally {
+                done.run();
+            }
+        });
     }
 }

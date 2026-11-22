@@ -133,6 +133,8 @@ public final class ReloadCommands {
         changed.addAll(d.changed());
         restart.addAll(d.restart());
         charter.mc.land.SpawnRules.refresh();
+        // A Frontier switched on here is stamped now, so the first join there does not read it as reset.
+        if (CharterServer.running() && CharterServer.runtime().knobs == live) charter.mc.Frontier.born(CharterServer.server(), CharterServer.runtime());
 
         List<String> lines = new ArrayList<>();
         lines.add(changed.isEmpty() ? Text.get("admin.reload.none") : Text.get("admin.reload.done", "count", changed.size()));
