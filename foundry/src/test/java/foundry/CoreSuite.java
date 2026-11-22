@@ -1114,6 +1114,13 @@ public final class CoreSuite {
                     return null;
                 }
             });
+            // no recipe makes more than its item stacks to: the recipe book cannot send one, and every player who knows it is
+            // kicked on join (Message in a Bottle, 2026-11-22)
+            for (var r : set.recipes().values()) {
+                var made = set.items().get(r.result());
+                check(made == null || r.count() <= made.stackSize(),
+                        r.id() + " makes " + r.count() + " but " + r.result() + " stacks to " + (made == null ? "?" : made.stackSize()));
+            }
             var tags = foundry.core.PackFiles.itemTags(set);
             String melee = tags.get("data/minecraft/tags/item/enchantable/melee_weapon.json");
             String magic = tags.get("data/foundry/tags/item/enchantable/magic.json");
