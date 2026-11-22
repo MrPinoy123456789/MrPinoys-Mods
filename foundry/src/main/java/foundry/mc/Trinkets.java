@@ -169,13 +169,32 @@ public final class Trinkets {
         ServerLevel level = p.level();
         BlockPos at = p.blockPosition();
         java.util.Set<BlockPos> found = new java.util.HashSet<>();
-        for (BlockPos q : BlockPos.betweenClosed(at.offset(-CHEST_RADIUS, -CHEST_RADIUS, -CHEST_RADIUS),
-                at.offset(CHEST_RADIUS, CHEST_RADIUS, CHEST_RADIUS))) {
-            if (!level.isLoaded(q)) continue;
-            var state = level.getBlockState(q);
-            if (!(state.getBlock() instanceof ChestBlock chest)) continue;
-            Container box = ChestBlock.getContainer(chest, state, level, q, true);
-            if (box != null && full(box)) found.add(q.immutable());
+        // the chests in the loaded chunks around, by their block entities (no block by block scan)
+        for (int cx = (at.getX() - CHEST_RADIUS) >> 4; cx <= (at.getX() + CHEST_RADIUS) >> 4; cx++) {
+            for (int cz = (at.getZ() - CHEST_RADIUS) >> 4; cz <= (at.getZ() + CHEST_RADIUS) >> 4; cz++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (var be : chunk.getBlockEntities().values()) {
+                    BlockPos q = be.getBlockPos();
+                    if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chestBe)
+                            || Math.abs(q.getX() - at.getX()) > CHEST_RADIUS || Math.abs(q.getY() - at.getY()) > CHEST_RADIUS
+                            || Math.abs(q.getZ() - at.getZ()) > CHEST_RADIUS) continue;
+                    var state = be.getBlockState();
+                    if (!(state.getBlock() instanceof ChestBlock chest)) continue;
+                    var type = state.getValue(ChestBlock.TYPE);
+                    // a double chest is one chest: its fin stands on one half only
+                    if (type == net.minecraft.world.level.block.state.properties.ChestType.RIGHT) continue;
+                    // never read a chest whose loot is still to be rolled: reading a slot rolls it, with no player (a
+                    // structure or supply chest would be filled by someone walking past)
+                    if (chestBe.getLootTable() != null) continue;
+                    if (type != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
+                            && level.getBlockEntity(q.relative(ChestBlock.getConnectedDirection(state)))
+                                    instanceof net.minecraft.world.level.block.entity.ChestBlockEntity other
+                            && other.getLootTable() != null) continue;
+                    Container box = ChestBlock.getContainer(chest, state, level, q, true);
+                    if (box != null && full(box)) found.add(q.immutable());
+                }
+            }
         }
         java.util.Set<BlockPos> before = FINS.getOrDefault(p.getUUID(), java.util.Set.of());
         for (BlockPos q : found) {

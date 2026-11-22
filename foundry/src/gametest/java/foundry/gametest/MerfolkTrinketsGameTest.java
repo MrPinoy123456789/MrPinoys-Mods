@@ -94,12 +94,19 @@ public final class MerfolkTrinketsGameTest {
         for (int i = 0; i < fullBox.getContainerSize(); i++) fullBox.setItem(i, new ItemStack(Items.COBBLESTONE, 3));
         for (int i = 1; i < halfBox.getContainerSize(); i++) halfBox.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         for (int i = 0; i < 8; i++) helper.setBlock(new BlockPos(i % 4 + 4, 2, 8 + i / 4 * 2), Blocks.CHEST);
+        // a chest whose loot is still to be rolled (a structure chest): never read, so never filled by a passer by
+        BlockPos loot = new BlockPos(1, 2, 2);
+        helper.setBlock(loot, Blocks.CHEST);
+        var lootBox = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(loot, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
+        lootBox.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON, 1L);
         // live bug (owner, 2026-11-22: "the oh my sharks fin thing doesn't work"): the fin shows on its own, once a
         // second, with no chest opened (it used to pop behind the chest screen)
         helper.runAfterDelay(45, () -> {
             var shown = Trinkets.finsShownTo(hoarder);
             helper.assertTrue(shown.contains(helper.absolutePos(full)), "no fin over a full chest by itself: " + shown);
             helper.assertFalse(shown.contains(helper.absolutePos(half)), "a fin over a chest with an empty slot");
+            helper.assertTrue(lootBox.getLootTable() != null, "a passing holder rolled a structure chest's loot");
+            helper.assertFalse(shown.contains(helper.absolutePos(loot)), "a fin over a chest whose loot is not rolled yet");
             int near = Trinkets.sharksNear(hoarder);
             helper.assertTrue(near >= 10, "ten chests nearby counted as " + near);
             helper.succeed();
@@ -166,10 +173,8 @@ public final class MerfolkTrinketsGameTest {
             try {
                 Trinkets.landOf = (dim, pos) -> java.util.Optional.of("Faeloria");
                 MechanicHost.kingdomOf = p -> java.util.Optional.of("Azurius");
-                var whistle = RaceCraftsGameTest.item("kingdoms:sniffers_whistle");
-                whistle.use(helper.getLevel(), farmer, InteractionHand.MAIN_HAND);
-                helper.assertTrue(sniffer.getBrain().getMemory(MemoryModuleType.WALK_TARGET).isEmpty(),
-                        "a sniffer on another kingdom's land was called");
+                // asked directly: another test's whistle, within 32 blocks, could call this sniffer too
+                helper.assertFalse(Trinkets.mayCall(farmer, sniffer), "a sniffer on another kingdom's land may be called");
                 MechanicHost.kingdomOf = p -> java.util.Optional.empty();
                 helper.assertFalse(Trinkets.mayCall(farmer, sniffer), "a whistler in no kingdom may call a sniffer off held land");
                 MechanicHost.kingdomOf = p -> java.util.Optional.of("Faeloria");
