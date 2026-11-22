@@ -150,6 +150,7 @@ public final class EconomyCommands {
         source.sendSuccess(Messages::blank, false);
         for (Currency currency : currencies.all()) {
             long balance = economy.getBalance(player.getUUID(), currency);
+            if (balance == 0 && !CurrencyRegistry.shownAtZero(currency)) continue;
             source.sendSuccess(() -> Messages.balanceLine(currency, balance), false);
 
             if (settings.showRankOnBalance && settings.leaderboardsEnabled && balance > 0) {
@@ -200,6 +201,7 @@ public final class EconomyCommands {
         source.sendSuccess(Messages::blank, false);
         for (Currency currency : currencies.all()) {
             long balance = economy.getBalance(player.getUUID(), currency);
+            if (balance == 0 && !CurrencyRegistry.shownAtZero(currency)) continue;
             source.sendSuccess(() -> Messages.balanceLine(currency, balance), false);
         }
         long carried = carriedMarks(player);
@@ -512,7 +514,9 @@ public final class EconomyCommands {
                     StringArgumentType.getString(ctx, wordArg));
             if (word.isEmpty()) return 0;
             if (!word.get().currency().payable()) {
-                source.sendFailure(Messages.bad(VALOR_NOT_PAYABLE));
+                source.sendFailure(Messages.bad(CurrencyRegistry.isCasino(word.get().currency())
+                        ? "Chips cannot be paid to other players. Cash them at the cage."
+                        : VALOR_NOT_PAYABLE));
                 return 0;
             }
             per = word.get().denomination();
@@ -598,6 +602,7 @@ public final class EconomyCommands {
         source.sendSuccess(Messages::rule, false);
         boolean anything = false;
         for (Currency currency : currencies.all()) {
+            if (!CurrencyRegistry.ranked(currency)) continue;
             List<LeaderboardService.Rank> rows = leaderboard.top(currency, 3);
             if (rows.isEmpty()) continue;
             anything = true;
@@ -608,7 +613,7 @@ public final class EconomyCommands {
         if (!anything) {
             source.sendSuccess(() -> Messages.body("Nobody has banked anything yet."), false);
         }
-        source.sendSuccess(() -> Messages.body("/baltop <coin|valor> for the full list, "
+        source.sendSuccess(() -> Messages.body("/baltop <coin|valor|chips> for the full list, "
                 + "/baltop me for your rank"), false);
         source.sendSuccess(Messages::rule, false);
         return 1;
@@ -619,6 +624,10 @@ public final class EconomyCommands {
         Optional<Currency> maybeCurrency = resolveCurrency(ctx);
         if (maybeCurrency.isEmpty()) return 0;
         Currency currency = maybeCurrency.get();
+        if (!CurrencyRegistry.ranked(currency)) {
+            source.sendFailure(Messages.bad(currency.displayName() + " have no leaderboard."));
+            return 0;
+        }
         UUID viewer = viewerOf(source);
 
         int offset = (page - 1) * PER_PAGE;
@@ -657,7 +666,9 @@ public final class EconomyCommands {
         source.sendSuccess(() -> Messages.title("YOUR RANK"), false);
         source.sendSuccess(Messages::blank, false);
         for (Currency currency : currencies.all()) {
+            if (!CurrencyRegistry.ranked(currency)) continue;
             long balance = economy.getBalance(viewer, currency);
+            if (balance == 0 && !CurrencyRegistry.shownAtZero(currency)) continue;
             int rank = leaderboard.rankOf(viewer, currency);
             source.sendSuccess(() -> Messages.body(currency.displayName()), false);
             source.sendSuccess(() -> Messages.body("  Rank: ")

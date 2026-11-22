@@ -1,6 +1,7 @@
 package chartercurrency;
 
 import chartercurrency.core.Analytics;
+import chartercurrency.core.Casino;
 import chartercurrency.core.CurrencyRegistry;
 import chartercurrency.core.ExternalCharge;
 import chartercurrency.core.TxResult;
@@ -114,6 +115,91 @@ public final class EconomyApi {
                         .put("reason", reason));
         s.flushMoney.run();
         return result;
+    }
+
+    // ---- the casino (owner, 2026-11-22) -------------------------------------
+
+    /** A player's Chips, or their Play chips when {@code play}. 0 if Charter Currency is absent. */
+    public static long casinoBalance(UUID player, boolean play) {
+        EconomyService service = economy;
+        if (service == null) return 0;
+        return service.getBalance(player, play ? CurrencyRegistry.PLAY_CHIPS : CurrencyRegistry.CHIPS);
+    }
+
+    /**
+     * The cage: buys Chips with banked coin at one Sovereign each. Logged and flushed. A failure changes nothing:
+     * INSUFFICIENT_FUNDS means the bank is short.
+     */
+    public static TxResult casinoBuy(UUID player, String playerName, long chips) {
+        EconomyService service = economy;
+        Services s = Services.current;
+        if (service == null || s == null) return new TxResult(TxStatus.INVALID_AMOUNT, null, chips, 0, 0);
+        TxResult result = Casino.buy(service, s.coin(), player, chips);
+        if (!result.ok()) return result;
+        String name = nameOf(s, player, playerName);
+        long marks = Casino.marksFor(chips);
+        s.log.tx(name + " bought " + chips + " Chips for " + marks + " Marks at the cage",
+                Analytics.Event.of(Analytics.CASINO_BUY).player(player, name)
+                        .currency(Analytics.COIN).amount(marks).put("chips", chips));
+        s.flushMoney.run();
+        return result;
+    }
+
+    /** The cage: cashes Chips back into banked coin at one Sovereign each. Play chips are never cashed. */
+    public static TxResult casinoCash(UUID player, String playerName, long chips) {
+        EconomyService service = economy;
+        Services s = Services.current;
+        if (service == null || s == null) return new TxResult(TxStatus.INVALID_AMOUNT, null, chips, 0, 0);
+        TxResult result = Casino.cash(service, s.coin(), player, chips);
+        if (!result.ok()) return result;
+        String name = nameOf(s, player, playerName);
+        long marks = Casino.marksFor(chips);
+        s.log.tx(name + " cashed " + chips + " Chips for " + marks + " Marks at the cage",
+                Analytics.Event.of(Analytics.CASINO_CASH).player(player, name)
+                        .currency(Analytics.COIN).amount(marks).put("chips", chips));
+        s.flushMoney.run();
+        return result;
+    }
+
+    /**
+     * Takes a bet for another mod: whole from Play chips when the player holds enough, else whole from Chips.
+     * Returns the currency id it came from ({@code playchips} or {@code chips}), or null when the player cannot
+     * cover it. Logged and flushed.
+     */
+    public static String casinoStake(UUID player, String playerName, long chips, String reason) {
+        EconomyService service = economy;
+        Services s = Services.current;
+        if (service == null || s == null) return null;
+        Casino.Bet bet = Casino.stake(service, player, chips);
+        if (bet == null) return null;
+        s.log.tx(nameOf(s, player, playerName) + " bet " + chips + " " + bet.currency().displayName()
+                + " on " + reason);
+        s.flushMoney.run();
+        return bet.currency().id();
+    }
+
+    /**
+     * Pays a settled bet for another mod. {@code gross} is the whole return (0 for a loss, the stake for a push).
+     * A bet in Play chips gets up to its stake back in Play chips and the rest in Chips. Logged and flushed.
+     */
+    public static boolean casinoSettle(UUID player, String playerName, String stakeCurrencyId, long stake,
+                                       long gross, String reason) {
+        EconomyService service = economy;
+        Services s = Services.current;
+        if (service == null || s == null || stake <= 0) return false;
+        Casino.Bet bet = new Casino.Bet(CurrencyRegistry.PLAY_CHIPS.id().equals(stakeCurrencyId)
+                ? CurrencyRegistry.PLAY_CHIPS : CurrencyRegistry.CHIPS, stake);
+        if (gross <= 0) return true;
+        boolean ok = Casino.settle(service, player, bet, gross);
+        Casino.Payout p = Casino.split(bet, gross);
+        s.log.tx(nameOf(s, player, playerName) + " was paid " + p.chips() + " Chips"
+                + (p.playBack() > 0 ? " and " + p.playBack() + " Play chips back" : "") + " on " + reason);
+        s.flushMoney.run();
+        return ok;
+    }
+
+    private static String nameOf(Services s, UUID player, String playerName) {
+        return playerName == null || playerName.isBlank() ? s.names.nameOf(player) : playerName;
     }
 
     /** The same, naming the player from the name cache. */

@@ -35,6 +35,23 @@ public final class CurrencyRegistry {
             false, false, List.of());
 
     /**
+     * Casino chips (owner, 2026-11-22): bought and cashed at the cage at one Gold Sovereign each, never paid
+     * between players or taken out as items. Fixed in code, as the coin marker is, so no config edit can make
+     * them payable or change what they are worth.
+     */
+    public static final Currency CHIPS = new Currency(
+            "chips", "Chips", "Chip", "Chips", null, Set.of("chips", "chip"),
+            false, false, List.of());
+
+    /**
+     * Play chips: they can be bet but never cashed. A losing bet loses them; a winning bet keeps them and pays the
+     * win in {@link #CHIPS}, as a real casino's non-negotiable chips. They have no leaderboard.
+     */
+    public static final Currency PLAY_CHIPS = new Currency(
+            "playchips", "Play chips", "Play chip", "Play chips", null, Set.of("playchips", "playchip"),
+            false, false, List.of());
+
+    /**
      * What a typed word means: a currency, and a denomination when the word names a
      * coin ({@code crowns}) rather than the currency as a whole ({@code coin}).
      */
@@ -48,7 +65,29 @@ public final class CurrencyRegistry {
         CurrencyRegistry registry = new CurrencyRegistry();
         registry.register(COIN);
         registry.register(VALOR);
+        registry.registerCasino();
         return registry;
+    }
+
+    /** Adds the two chip currencies. They are always registered, whatever currencies.json says. */
+    public void registerCasino() {
+        if (!byId.containsKey(CHIPS.id())) register(CHIPS);
+        if (!byId.containsKey(PLAY_CHIPS.id())) register(PLAY_CHIPS);
+    }
+
+    /** Whether a balance line for this currency is worth showing at zero. Chips show only once a player has some. */
+    public static boolean shownAtZero(Currency currency) {
+        return !isCasino(currency);
+    }
+
+    /** True for {@link #CHIPS} and {@link #PLAY_CHIPS}. */
+    public static boolean isCasino(Currency currency) {
+        return currency != null && (currency.id().equals(CHIPS.id()) || currency.id().equals(PLAY_CHIPS.id()));
+    }
+
+    /** True for a currency with a leaderboard: every one but {@link #PLAY_CHIPS}. */
+    public static boolean ranked(Currency currency) {
+        return currency != null && !currency.id().equals(PLAY_CHIPS.id());
     }
 
     /**

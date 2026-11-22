@@ -108,4 +108,49 @@ public final class EarnAndChargeGameTest {
                     "transactions.log has no line for the external credit");
         });
     }
+
+    @GameTest(maxTicks = 200)
+    public void theCageAndACasinoBetMoveChipsAndLogThem(GameTestHelper helper) {
+        Services s = Services.current;
+        Currency coin = s.coin();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID id = player.getUUID();
+        s.economy.deposit(id, coin, 64 * 12);
+
+        helper.assertTrue(EconomyApi.casinoBuy(id, "Dealer", 10).ok()
+                && s.economy.getBalance(id, coin) == 64 * 2 && EconomyApi.casinoBalance(id, false) == 10,
+                "Buying 10 Chips did not take 10 Sovereigns");
+        helper.assertTrue(!EconomyApi.casinoBuy(id, "Dealer", 3).ok() && EconomyApi.casinoBalance(id, false) == 10,
+                "A buy the bank could not cover changed the balances");
+        helper.assertTrue("chips".equals(EconomyApi.casinoStake(id, "Dealer", 4, "casino_slots")),
+                "A bet with no Play chips did not come from Chips");
+        helper.assertTrue(EconomyApi.casinoSettle(id, "Dealer", "chips", 4, 12, "casino_slots")
+                && EconomyApi.casinoBalance(id, false) == 18, "A won bet did not pay its 12 Chips");
+        s.economy.deposit(id, chartercurrency.core.CurrencyRegistry.PLAY_CHIPS, 5);
+        helper.assertTrue("playchips".equals(EconomyApi.casinoStake(id, "Dealer", 5, "casino_slots")),
+                "A bet did not come from Play chips first");
+        helper.assertTrue(EconomyApi.casinoSettle(id, "Dealer", "playchips", 5, 15, "casino_slots")
+                && EconomyApi.casinoBalance(id, true) == 5 && EconomyApi.casinoBalance(id, false) == 28,
+                "A won Play chip bet did not keep its 5 Play chips and pay 10 Chips");
+        helper.assertTrue(EconomyApi.casinoStake(id, "Dealer", 99, "casino_slots") == null,
+                "A bet neither balance covers was taken");
+        helper.assertTrue(EconomyApi.casinoCash(id, "Dealer", 28).ok() && EconomyApi.casinoBalance(id, false) == 0
+                && s.economy.getBalance(id, coin) == 64 * 30, "Cashing 28 Chips did not bank 28 Sovereigns");
+
+        Path log = FabricLoader.getInstance().getConfigDir().resolve("chartercurrency").resolve("transactions.log");
+        helper.succeedWhen(() -> {
+            String text;
+            try {
+                text = Files.exists(log) ? Files.readString(log) : "";
+            } catch (java.io.IOException e) {
+                text = "";
+            }
+            helper.assertTrue(text.contains("[Economy] Dealer bought 10 Chips for 640 Marks at the cage"),
+                    "transactions.log has no line for the buy");
+            helper.assertTrue(text.contains("[Economy] Dealer cashed 28 Chips for 1792 Marks at the cage"),
+                    "transactions.log has no line for the cash");
+            helper.assertTrue(text.contains("[Economy] Dealer was paid 10 Chips and 5 Play chips back on casino_slots"),
+                    "transactions.log has no line for the Play chip win");
+        });
+    }
 }

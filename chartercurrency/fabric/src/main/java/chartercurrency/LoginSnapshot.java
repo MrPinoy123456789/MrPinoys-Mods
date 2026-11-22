@@ -103,6 +103,7 @@ public final class LoginSnapshot {
         List<Component> lines = new ArrayList<>();
 
         for (Currency currency : currencies.all()) {
+            if (!CurrencyRegistry.ranked(currency)) continue;
             List<LeaderboardService.Rank> rows = leaderboard.top(currency, limit);
             if (rows.isEmpty()) continue;
 

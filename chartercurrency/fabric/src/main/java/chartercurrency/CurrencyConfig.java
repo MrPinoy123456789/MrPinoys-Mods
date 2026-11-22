@@ -48,6 +48,7 @@ final class CurrencyConfig {
             CurrencyRegistry registry = new CurrencyRegistry();
             registry.register(parseCoin(root.getAsJsonObject("coin")));
             registry.register(parseValor(root.getAsJsonObject("valor")));
+            registry.registerCasino();
             return registry;
         } catch (Exception e) {
             CharterCurrencyMod.LOG.warn("currencies.json could not be read; using the defaults", e);

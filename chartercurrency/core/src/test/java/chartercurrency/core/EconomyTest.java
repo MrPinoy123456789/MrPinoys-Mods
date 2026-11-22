@@ -105,6 +105,7 @@ public final class EconomyTest {
         dungeonIncome();
         playerTextInSovereigns();
         typedAmounts();
+        casino();
 
         System.out.println();
         for (String f : failures) System.out.println("FAIL  " + f);
@@ -764,8 +765,10 @@ public final class EconomyTest {
                         && e.getBalance(ALEX, COIN) == 500);
 
         CurrencyRegistry shipped = CurrencyRegistry.defaults();
-        check("shipped registry is coin then valor",
-                shipped.all().size() == 2 && shipped.all().iterator().next().equals(COIN));
+        check("shipped registry is coin, valor, chips, play chips",
+                shipped.all().size() == 4 && shipped.all().iterator().next().equals(COIN)
+                        && shipped.byId("chips").orElseThrow().equals(CurrencyRegistry.CHIPS)
+                        && shipped.byId("playchips").orElseThrow().equals(CurrencyRegistry.PLAY_CHIPS));
         check("valor resolves with no denomination",
                 shipped.resolveWord("valor").orElseThrow().denomination() == null);
     }
@@ -2793,6 +2796,71 @@ public final class EconomyTest {
                 literals(statements("x.send(\"You paid 5 Marks.\");").get(0)).stream().anyMatch(l -> unit.matcher(l).find()));
         check("the scan skips comments", statements("// 5 Marks\n/* 2 Crowns */ int a = 1;").stream()
                 .flatMap(s -> literals(s).stream()).noneMatch(l -> unit.matcher(l).find()));
+    }
+
+    // ---- the casino ---------------------------------------------------------
+
+    private static void casino() {
+        section("Casino chips");
+        Currency coin = CurrencyRegistry.COIN;
+        Currency chips = CurrencyRegistry.CHIPS;
+        Currency play = CurrencyRegistry.PLAY_CHIPS;
+        EconomyService e = new CharterCurrency(AccountStore.inMemory());
+        UUID p = UUID.fromString("00000000-0000-0000-0000-00000000ca51");
+        UUID q = UUID.fromString("00000000-0000-0000-0000-00000000ca52");
+
+        check("a chip costs one Sovereign", Casino.MARKS_PER_CHIP == 64 && Casino.marksFor(10) == 640);
+        check("no chips for nothing or less", Casino.marksFor(0) == -1 && Casino.marksFor(-5) == -1);
+        check("an overflowing buy is refused", Casino.marksFor(Long.MAX_VALUE) == -1);
+        check("chips cannot be paid or withdrawn", !chips.payable() && !chips.withdrawable()
+                && !play.payable() && !play.withdrawable());
+        check("chips rank, play chips do not", CurrencyRegistry.ranked(chips) && !CurrencyRegistry.ranked(play)
+                && CurrencyRegistry.ranked(coin));
+        check("chips show only once held", !CurrencyRegistry.shownAtZero(chips) && CurrencyRegistry.shownAtZero(coin));
+        CurrencyRegistry twice = CurrencyRegistry.defaults();
+        twice.registerCasino();
+        check("registering the casino twice is harmless", twice.all().size() == 4);
+
+        e.deposit(p, coin, 64 * 30);
+        check("buying 10 chips takes 10 Sovereigns", Casino.buy(e, coin, p, 10).ok()
+                && e.getBalance(p, coin) == 64 * 20 && e.getBalance(p, chips) == 10);
+        check("a buy the bank cannot cover changes nothing",
+                Casino.buy(e, coin, p, 21).status() == TxStatus.INSUFFICIENT_FUNDS
+                        && e.getBalance(p, coin) == 64 * 20 && e.getBalance(p, chips) == 10);
+        check("cashing 4 chips pays 4 Sovereigns", Casino.cash(e, coin, p, 4).ok()
+                && e.getBalance(p, coin) == 64 * 24 && e.getBalance(p, chips) == 6);
+        check("cashing more chips than held changes nothing",
+                !Casino.cash(e, coin, p, 7).ok() && e.getBalance(p, chips) == 6 && e.getBalance(p, coin) == 64 * 24);
+        check("chips cannot be transferred",
+                e.transfer(p, q, chips, 1).status() == TxStatus.NOT_PAYABLE && e.getBalance(p, chips) == 6);
+
+        Casino.Bet bet = Casino.stake(e, p, 5);
+        check("a bet with no play chips comes from chips", bet != null && !bet.play()
+                && e.getBalance(p, chips) == 1);
+        check("a lost chip bet pays nothing", Casino.split(bet, 0).total() == 0);
+        check("a won chip bet pays the whole return in chips", Casino.settle(e, p, bet, 10)
+                && e.getBalance(p, chips) == 11);
+        check("a bet bigger than both balances is refused", Casino.stake(e, p, 12) == null
+                && e.getBalance(p, chips) == 11);
+
+        e.deposit(p, play, 20);
+        Casino.Bet free = Casino.stake(e, p, 10);
+        check("a bet comes from play chips first", free != null && free.play()
+                && e.getBalance(p, play) == 10 && e.getBalance(p, chips) == 11);
+        Casino.Payout win = Casino.split(free, 25);
+        check("a won play bet keeps its play chips and pays the win in chips",
+                win.playBack() == 10 && win.chips() == 15);
+        check("a push on play chips gives the play chips back", Casino.split(free, 10).playBack() == 10
+                && Casino.split(free, 10).chips() == 0);
+        check("a part return on play chips stays play chips", Casino.split(free, 4).playBack() == 4
+                && Casino.split(free, 4).chips() == 0);
+        check("settling the play win moves both balances", Casino.settle(e, p, free, 25)
+                && e.getBalance(p, play) == 20 && e.getBalance(p, chips) == 26);
+        check("play chips can never be cashed", !Casino.cash(e, coin, q, 1).ok()
+                && e.getBalance(q, coin) == 0);
+        Casino.Bet mixed = Casino.stake(e, p, 21);
+        check("a bet play chips cannot cover whole comes whole from chips", mixed != null && !mixed.play()
+                && e.getBalance(p, play) == 20 && e.getBalance(p, chips) == 5);
     }
 
     /** The code cut at semicolons, with comments removed and string literals kept whole. */

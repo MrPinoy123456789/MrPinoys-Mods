@@ -202,7 +202,9 @@ final class AnalyticsRecorder {
                 s.book.stat(MintService.STAT_MINTED, onDay, 1),
                 s.book.stat(MintService.STAT_TAX_PAID, onDay, 1),
                 s.book.stat(MintService.STAT_TAX_DESTROYED, onDay, 1),
-                valorInAccounts, valorBySource, kingdoms);
+                valorInAccounts, valorBySource, kingdoms,
+                s.economy.totalSupply(chartercurrency.core.CurrencyRegistry.CHIPS),
+                s.economy.totalSupply(chartercurrency.core.CurrencyRegistry.PLAY_CHIPS));
         offer(() -> {
             Analytics.DayFlows flows = readFlows(dir.resolve(Analytics.eventFile(date)));
             append(dir.resolve(Analytics.SNAPSHOT_FILE), Analytics.snapshot(input, flows));

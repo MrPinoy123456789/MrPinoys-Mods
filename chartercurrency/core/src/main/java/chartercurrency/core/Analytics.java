@@ -62,6 +62,10 @@ public final class Analytics {
     public static final String EXTERNAL_CHARGE = "external_charge";
     /** Coin another mod put in a player's bank (a Fortune Ticket's Sovereigns). */
     public static final String EXTERNAL_CREDIT = "external_credit";
+    /** Coin a player turned into Chips at the cage: {@code amount} is the Marks taken, {@code chips} the Chips. */
+    public static final String CASINO_BUY = "casino_buy";
+    /** Chips a player cashed at the cage: {@code amount} is the Marks paid, {@code chips} the Chips. */
+    public static final String CASINO_CASH = "casino_cash";
     /** Coin paid straight to a player's bank as earned income, with its {@code source} (a dungeon clear). */
     public static final String INCOME = "income";
 
@@ -218,6 +222,12 @@ public final class Analytics {
                                 ? Long.MAX_VALUE : strikeThenPayMarks + Math.max(0, amount);
                     }
                 }
+                case CASINO_BUY -> {
+                    if (coin) bump(destroyed, "casino", amount);
+                }
+                case CASINO_CASH -> {
+                    if (coin) bump(created, "casino", amount);
+                }
                 case CHARTER_CHARGE -> {
                     if (coin) bump(destroyed, "charter", amount);
                 }
@@ -324,7 +334,17 @@ public final class Analytics {
                                 long carriedOnline, int onlinePlayers, List<Holding> holdings,
                                 long minted, long taxCollected, long taxDestroyed,
                                 long valorInAccounts, Map<String, Long> valorBySource,
-                                List<KingdomRow> kingdoms) {}
+                                List<KingdomRow> kingdoms, long chips, long playChips) {
+
+        /** Without the casino balances, for callers from before the casino. */
+        public SnapshotInput(long ts, LocalDate day, String reason, long banked, long treasuries,
+                             long carriedOnline, int onlinePlayers, List<Holding> holdings,
+                             long minted, long taxCollected, long taxDestroyed,
+                             long valorInAccounts, Map<String, Long> valorBySource, List<KingdomRow> kingdoms) {
+            this(ts, day, reason, banked, treasuries, carriedOnline, onlinePlayers, holdings, minted, taxCollected,
+                    taxDestroyed, valorInAccounts, valorBySource, kingdoms, 0, 0);
+        }
+    }
 
     /** The snapshot line. {@code flows} is the day's event lines added up, or empty when there were none. */
     public static String snapshot(SnapshotInput in, DayFlows flows) {
@@ -342,6 +362,15 @@ public final class Analytics {
                 + " coin carried by offline players, and coin in chests, is not counted");
         coin.put("counted", saturatingSum(in.banked(), in.treasuries(), in.carriedOnline()));
         out.put("coin", coin);
+
+        // Chips are coin handed in at the cage (one Sovereign each), so the economy owner can still count every
+        // Sovereign: coin counted plus chips times 64 Marks.
+        Map<String, Object> casino = new LinkedHashMap<>();
+        casino.put("chips", in.chips());
+        casino.put("chipsAsMarks", in.chips() > Long.MAX_VALUE / Casino.MARKS_PER_CHIP
+                ? Long.MAX_VALUE : in.chips() * Casino.MARKS_PER_CHIP);
+        casino.put("playChips", in.playChips());
+        out.put("casino", casino);
 
         Map<String, Long> created = new TreeMap<>(flows.created);
         if (in.minted() > 0) created.put("mint", in.minted());

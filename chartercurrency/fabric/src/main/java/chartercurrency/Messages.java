@@ -34,6 +34,8 @@ public final class Messages {
         return switch (currency.id()) {
             case "coin" -> ChatFormatting.GOLD;
             case "valor" -> ChatFormatting.LIGHT_PURPLE;
+            case "chips" -> ChatFormatting.GREEN;
+            case "playchips" -> ChatFormatting.AQUA;
             default -> ChatFormatting.WHITE;
         };
     }
