@@ -209,7 +209,9 @@ MESSAGE_BOTTLE = [
          lore=["Right click: write a line.", "Drop it in water to send it off.",
                "Found one? Add your line and send it on.", "Merfolk made."],
          mechanics=[{"trigger": "on_use", "actions": [{"type": "bottle"}]}],
-         recipe=(["minecraft:glass_bottle", "minecraft:kelp", "minecraft:string"], 2, "a glass bottle, a kelp, a string")),
+         # makes 1: it stacks to 1, and a recipe making more than a stack cannot be sent in the recipe book (it kicked
+         # Merfolk players on join, 2026-11-22)
+         recipe=(["minecraft:glass_bottle", "minecraft:kelp", "minecraft:string"], 1, "a glass bottle, a kelp, a string")),
 ]
 
 # The Lucky Horseshoe (owner, 2026-11-22: "an item that summons a mount that they immediately ride and disappears when
@@ -246,6 +248,9 @@ def main():
             key = w["key"]
             item_id = f"{NS}:{key}"
             items, count, text = w["recipe"]
+            # a recipe that makes more than one stack holds cannot be sent in the recipe book: players who know it are
+            # kicked on join (Message in a Bottle, 2026-11-22)
+            assert count <= w["stack"], f"{key} makes {count} but stacks to {w['stack']}"
             craft = f"Craft ({people}): {text}." + (f" Makes {count}." if count > 1 else "")
             item = {"schema_version": 1, "id": item_id, "display_name": w["name"], "lore": w["lore"] + [craft],
                     "base_item": w["base"], "texture": f"{NS}:item/{key}", "stack_size": w["stack"], "rarity": "uncommon"}

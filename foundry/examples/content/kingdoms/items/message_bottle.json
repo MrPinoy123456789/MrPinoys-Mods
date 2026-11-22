@@ -7,7 +7,7 @@
     "Drop it in water to send it off.",
     "Found one? Add your line and send it on.",
     "Merfolk made.",
-    "Craft (Merfolk): a glass bottle, a kelp, a string. Makes 2."
+    "Craft (Merfolk): a glass bottle, a kelp, a string."
   ],
   "base_item": "minecraft:writable_book",
   "texture": "kingdoms:item/message_bottle",

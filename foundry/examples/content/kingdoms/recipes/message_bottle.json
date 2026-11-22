@@ -8,6 +8,5 @@
     "minecraft:kelp",
     "minecraft:string"
   ],
-  "result": "kingdoms:message_bottle",
-  "count": 2
+  "result": "kingdoms:message_bottle"
 }
