@@ -12,6 +12,7 @@ public final class KnobsTest {
         defaultsMatchTheDesign();
         unusableValuesAreNamed();
         teleportsCrossOnlyListedDimensions();
+        frontierIsOneWay();
     }
 
     static void defaultsMatchTheDesign() {
@@ -42,6 +43,34 @@ public final class KnobsTest {
         d.duelBlueStart = new int[] {40, 90, 204};
         check("knobs: a duel start at the pit's top, with no room above it, is refused",
                 d.problems().stream().anyMatch(p -> p.startsWith("duelBlueStart")));
+    }
+
+    /** The Frontier (owner, 2026-11-21): any journey leaves it for a listed dimension, none ends there. */
+    static void frontierIsOneWay() {
+        Knobs k = new Knobs();
+        var list = k.teleportDimensions;
+        String world = "minecraft:overworld";
+        String frontier = "lostrealm:frontier";
+        check("frontier: off by default", !k.frontier(frontier) && !k.frontier(""));
+        check("frontier: off means the old rule", !Knobs.teleportAllowed(list, "", frontier, world)
+                && Knobs.teleportAllowed(list, "", world, "minecraft:the_nether"));
+        check("frontier: out to the overworld", Knobs.teleportAllowed(list, frontier, frontier, world));
+        check("frontier: out to the nether", Knobs.teleportAllowed(list, frontier, frontier, "minecraft:the_nether"));
+        check("frontier: never in", !Knobs.teleportAllowed(list, frontier, world, frontier));
+        check("frontier: not within it", !Knobs.teleportAllowed(list, frontier, frontier, frontier));
+        check("frontier: listing it does not open the way in",
+                !Knobs.teleportAllowed(java.util.List.of(world, frontier), frontier, world, frontier));
+        check("frontier: never out into a dungeon", !Knobs.teleportAllowed(list, frontier, frontier, "pocketdungeons:void"));
+        check("frontier: not out to an unlisted dimension", !Knobs.teleportAllowed(list, frontier, frontier, "wayfarers:deep"));
+        check("frontier: other trips keep the old rule", Knobs.teleportAllowed(list, frontier, world, "minecraft:the_end"));
+        k.frontierDimension = frontier;
+        check("frontier: named", k.frontier(frontier) && !k.frontier(world));
+        check("frontier: the radius is sane", k.problems().isEmpty());
+        k.frontierRadius = 10;
+        check("frontier: a tiny radius is a problem", k.problems().stream().anyMatch(p -> p.contains("frontierRadius")));
+        k.frontierRadius = 3000;
+        k.frontierDimension = world;
+        check("frontier: never the overworld", k.problems().stream().anyMatch(p -> p.contains("frontierDimension")));
     }
 
     static void teleportsCrossOnlyListedDimensions() {

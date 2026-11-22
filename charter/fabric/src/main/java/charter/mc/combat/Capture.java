@@ -305,6 +305,8 @@ public final class Capture {
         if (!on(victim.getUUID())) return no(why, "off");
         // A Juggernaut round's kills are plain kills, so the title passes (owner, 2026-11-19).
         if (charter.mc.season.JuggernautWorld.plainKill(attacker, victim)) return no(why, "juggernaut");
+        // No cell is in reach of the Frontier, so a down there is a plain kill (owner, 2026-11-21).
+        if (charter.mc.Frontier.in(victim)) return no(why, "frontier");
         OrgId staff = attacker == victim ? null : staffSide(attacker);
         if (staff != null) return staffFor(attacker, victim, staff, why);
         if (attacker == victim || !playing(attacker) || !playing(victim)) return no(why, "mode");

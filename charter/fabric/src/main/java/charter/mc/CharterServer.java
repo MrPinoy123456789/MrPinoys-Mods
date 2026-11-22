@@ -49,6 +49,8 @@ public final class CharterServer {
         RaceCombatPassives.register();
         LocatorBar.register();
         LocateMarker.register();
+        // After the markers: a fresh Frontier drops the ones that pointed into the old one.
+        Frontier.register();
         FriendlyFire.register();
         charter.mc.land.PortalSafeZone.register();
         charter.mc.combat.CombatLog.register();
@@ -166,6 +168,8 @@ public final class CharterServer {
     private static void join(ServerPlayer player) {
         if (runtime == null) return;
         PlayerId id = new PlayerId(player.getUUID());
+        // Before the touch: the last time seen is when they left, which says whether the Frontier reset since.
+        Frontier.joined(player, runtime);
         runtime.state.touch(id, player.getPlainTextName(), runtime.clock.now());
         var waiting = runtime.mail.take(id);
         if (!waiting.isEmpty()) {

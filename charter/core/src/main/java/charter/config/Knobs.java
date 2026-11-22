@@ -200,6 +200,20 @@ public final class Knobs {
      * between them; anywhere else (another mod's dimension) cannot be left or reached this way.
      */
     public List<String> teleportDimensions = new ArrayList<>(List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"));
+    /**
+     * The Frontier (owner, 2026-11-21): a second overworld that resets every two weeks, PvP on as in the wild. Its
+     * dimension id, such as {@code lostrealm:frontier}; empty means there is none and everything behaves as before. Only
+     * {@code /frontier} goes in; every other journey may leave it for a dimension on {@link #teleportDimensions}. No
+     * land, build area, capture or portal there.
+     */
+    public String frontierDimension = "";
+    /** How far from the Frontier's centre {@code /frontier} lands a player, in blocks; its world border caps it too. */
+    public int frontierRadius = 3000;
+
+    /** Whether this dimension id is the Frontier. */
+    public boolean frontier(String dimension) {
+        return frontierDimension != null && !frontierDimension.isBlank() && frontierDimension.equals(dimension);
+    }
     /** Food taken from an outpost's supply by each /outpost. */
     public int outpostTeleportFood = 1;
     /** Members a sub-faction needs before it may place an outpost. */
@@ -989,6 +1003,17 @@ public final class Knobs {
     }
 
     /**
+     * As {@link #teleportAllowed(List, String, String)}, with the Frontier: no journey ends there (only {@code /frontier}
+     * goes in, by its own path), and any journey may leave it for a listed dimension.
+     */
+    public static boolean teleportAllowed(List<String> dimensions, String frontier, String from, String to) {
+        boolean on = frontier != null && !frontier.isBlank();
+        if (on && frontier.equals(to)) return false;
+        if (on && frontier.equals(from)) return dimensions != null && to != null && !to.startsWith(NO_TELEPORT_NAMESPACE) && dimensions.contains(to);
+        return teleportAllowed(dimensions, from, to);
+    }
+
+    /**
      * Problems that would make the rules misbehave, one plain sentence each. An
      * empty list means the knobs are usable. The fabric side logs these and falls
      * back to defaults rather than running with a broken value.
@@ -998,6 +1023,8 @@ public final class Knobs {
         if (!(timeScale > 0)) out.add("timeScale must be above 0.");
         if (claimDimensions == null || claimDimensions.isEmpty()) out.add("claimDimensions must name at least one dimension.");
         if (teleportDimensions == null || teleportDimensions.isEmpty()) out.add("teleportDimensions must name at least one dimension.");
+        if (frontierRadius < 64) out.add("frontierRadius must be at least 64.");
+        if (frontier("minecraft:overworld")) out.add("frontierDimension cannot be the overworld.");
         if (minMouthsPerKeep < 1) out.add("minMouthsPerKeep must be at least 1.");
         if (!(storageLimitHours > 0)) out.add("storageLimitHours must be above 0.");
         if (!(drainPerMouthPerHour > 0)) out.add("drainPerMouthPerHour must be above 0.");

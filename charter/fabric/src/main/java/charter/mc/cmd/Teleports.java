@@ -52,7 +52,7 @@ import java.util.UUID;
 public final class Teleports {
 
     /** {@code TPA} is a player's accepted /tpa or /tpahere: its own commands start it ({@link TpaCommands}). */
-    public enum Kind { HOME, KEEP, OUTPOST, SPAWN, HUB, TPA }
+    public enum Kind { HOME, KEEP, OUTPOST, SPAWN, HUB, FRONTIER, TPA }
 
     /**
      * A journey waiting to start. {@code bar} is the boss bar that fills over the warm-up; it goes when the wait ends.
@@ -220,7 +220,8 @@ public final class Teleports {
         if (charter.mc.duel.Duels.inDuel(player)) return Text.get("teleport.in_duel");
         long wait = READY_AT.getOrDefault(player.getUUID(), 0L) - rt.clock.now();
         if (wait > 0) return Text.get("teleport.cooldown", "seconds", (wait + 999) / 1000);
-        Object found = destination(player, kind, false);
+        // The Frontier's spot is found on arrival, so the wait checks only that the trip may happen.
+        Object found = destination(player, kind, kind == Kind.FRONTIER);
         if (found instanceof Refusal refusal) return refusal.text();
         if (rt.knobs.teleportWarmupSeconds <= 0) return finish(player, kind);
         int total = rt.knobs.teleportWarmupSeconds * 20;
@@ -297,6 +298,7 @@ public final class Teleports {
         if (destination(player, kind, true) instanceof Refusal refusal) {
             boolean never = switch (kind) {
                 case HUB -> refusal.key().equals("teleport.no_hub");
+                case FRONTIER -> refusal.key().equals("frontier.closed");
                 case KEEP -> refusal.key().equals("teleport.no_org") || refusal.key().equals("teleport.no_keep");
                 case OUTPOST -> refusal.key().equals("teleport.no_org") || refusal.key().equals("teleport.no_outpost")
                         || refusal.key().equals("teleport.no_season_outpost");
@@ -320,13 +322,13 @@ public final class Teleports {
                 var data = respawn.respawnData();
                 ServerLevel level = levelOf(player, data.dimension().identifier().toString());
                 if (level == null) return no("teleport.no_bed");
-                if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+                if (travel(rt, player, level) instanceof String why) return no(why);
                 if (!(cheap && !level.isLoaded(data.pos())) && !level.getBlockState(data.pos()).is(BlockTags.BEDS)) return no("teleport.no_bed");
                 return new Dest(level, data.pos().getX() + 0.5, data.pos().getY() + 0.6, data.pos().getZ() + 0.5, null);
             }
             case SPAWN -> {
                 ServerLevel level = player.level().getServer().overworld();
-                if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+                if (travel(rt, player, level) instanceof String why) return no(why);
                 BlockPos at = level.getRespawnData().pos();
                 if (cheap) return new Dest(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, null);
                 level.getChunk(at.getX() >> 4, at.getZ() >> 4);
@@ -346,10 +348,21 @@ public final class Teleports {
                 ServerPlayer anchor = to == null ? null : player.level().getServer().getPlayerList().getPlayer(to);
                 if (anchor == null || anchor.isDeadOrDying()) return no("tpa.gone");
                 if (!(anchor.level() instanceof ServerLevel level)) return no("tpa.gone");
-                if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+                if (travel(rt, player, level) instanceof String why) return no(why);
                 if (TpaCommands.held(rt, anchor)) return no("tpa.prisoner_other");
                 if (TpaCommands.enemyLand(rt, player, level, anchor.blockPosition())) return no("tpa.enemy_land");
                 return new Dest(level, anchor.getX(), anchor.getY(), anchor.getZ(), null);
+            }
+            case FRONTIER -> {
+                ServerLevel level = charter.mc.Frontier.level(player.level().getServer(), rt);
+                if (level == null) return no("frontier.closed");
+                if (level == player.level()) return no("frontier.already");
+                String from = Protection.dimension(player.level());
+                if (from.startsWith(Knobs.NO_TELEPORT_NAMESPACE) || !rt.knobs.teleportDimensions.contains(from)) return no("teleport.other_dimension");
+                if (cheap) return new Dest(level, player.getX(), player.getY(), player.getZ(), null);
+                BlockPos at = charter.mc.Frontier.randomSpot(level, rt.knobs.frontierRadius, player.getRandom());
+                if (at == null) return no("frontier.no_spot");
+                return new Dest(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, null);
             }
             case KEEP -> {
                 MemberRecord member = rt.state.membership(new charter.id.PlayerId(player.getUUID())).orElse(null);
@@ -395,7 +408,7 @@ public final class Teleports {
         String dimension = book.spot(best.spot).map(p -> p.chunk.dimension()).orElse(null);
         ServerLevel level = dimension == null ? null : levelOf(player, dimension);
         if (level == null) return no("teleport.nowhere");
-        if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+        if (travel(rt, player, level) instanceof String why) return no(why);
         if (!cheap) level.getChunk(best.flagX >> 4, best.flagZ >> 4);
         // Beside the flag on its stone pad, not on the banner.
         return new Dest(level, best.flagX + 2.5, best.flagY, best.flagZ + 0.5, null);
@@ -408,7 +421,7 @@ public final class Teleports {
         if (fixture == null) return no("teleport.nowhere");
         ServerLevel level = levelOf(player, fixture.dimension());
         if (level == null) return no("teleport.nowhere");
-        if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+        if (travel(rt, player, level) instanceof String why) return no(why);
         if (!cheap) level.getChunk(fixture.x() >> 4, fixture.z() >> 4);
         return new Dest(level, fixture.x() + 0.5, fixture.y() + 1.0, fixture.z() + 0.5, outpost);
     }
@@ -421,7 +434,7 @@ public final class Teleports {
         CharterRuntime rt = CharterServer.runtime();
         ServerLevel level = levelOf(player, keep.center.dimension());
         if (level == null) return no("teleport.nowhere");
-        if (!canTravel(rt, player, level)) return no("teleport.other_dimension");
+        if (travel(rt, player, level) instanceof String why) return no(why);
         int x = keep.center.x() * 16 + 8;
         int z = keep.center.z() * 16 + 8;
         if (cheap) return new Dest(level, x + 0.5, player.getY(), z + 0.5, null, "nexus_lift.arrive_middle");
@@ -430,9 +443,15 @@ public final class Teleports {
         return new Dest(level, x + 0.5, y, z + 0.5, null, "nexus_lift.arrive_middle");
     }
 
-    /** Whether this player may leave the level they are in for that one. Read before any chunk there is loaded. */
-    private static boolean canTravel(CharterRuntime rt, ServerPlayer player, ServerLevel to) {
-        return Knobs.teleportAllowed(rt.knobs.teleportDimensions, Protection.dimension(player.level()), Protection.dimension(to));
+    /**
+     * Why this player may not leave the level they are in for that one, or null when they may. Read before any chunk
+     * there is loaded. Only {@code /frontier} goes into the Frontier, by its own case.
+     */
+    private static String travel(CharterRuntime rt, ServerPlayer player, ServerLevel to) {
+        String from = Protection.dimension(player.level());
+        String dest = Protection.dimension(to);
+        if (Knobs.teleportAllowed(rt.knobs.teleportDimensions, rt.knobs.frontierDimension, from, dest)) return null;
+        return rt.knobs.frontier(dest) ? "frontier.only_way_in" : "teleport.other_dimension";
     }
 
     private static ServerLevel levelOf(ServerPlayer player, String dimension) {

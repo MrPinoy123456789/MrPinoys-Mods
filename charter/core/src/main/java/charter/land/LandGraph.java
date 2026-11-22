@@ -182,7 +182,7 @@ public final class LandGraph {
     }
 
     public boolean dimensionAllowed(ChunkKey chunk) {
-        return knobs.claimDimensions.contains(chunk.dimension());
+        return knobs.claimDimensions.contains(chunk.dimension()) && !knobs.frontier(chunk.dimension());
     }
 
     /** The faction an organization belongs to: the root of its tree. */
@@ -386,6 +386,8 @@ public final class LandGraph {
     public Optional<Reason> claimProblem(OrgId owner, ChunkKey chunk, long wallNow) {
         // A build area is nobody's land, an admin kingdom's included.
         if (buildArea.test(chunk)) return Optional.of(LandReasons.BUILD_AREA);
+        // The Frontier resets every two weeks: nobody's land, an admin kingdom's included (owner, 2026-11-21).
+        if (knobs.frontier(chunk.dimension())) return Optional.of(LandReasons.WRONG_DIMENSION);
         // An admin kingdom claims any chunk anywhere, any dimension, "even owned land": no edge, range or cap (owner,
         // 2026-11-14). It only needs a keep or an outpost to hang the land on. Another kingdom's chunk passes to it,
         // except the chunks that make up a keep or outpost, or hold a cell, which would leave that kingdom broken.

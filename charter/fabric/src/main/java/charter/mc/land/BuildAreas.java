@@ -222,6 +222,8 @@ public final class BuildAreas {
         Area held = at(chunk);
         if (held == area) return true;
         if (held != null || rt.state.claimAt(chunk).isPresent()) return false;
+        // The Frontier resets every two weeks: an area there would outlive its chunks (owner, 2026-11-21).
+        if (rt.knobs.frontier(chunk.dimension())) return false;
         area.chunks.add(new Spot(chunk));
         INDEX.computeIfAbsent(chunk.dimension(), d -> new Long2ObjectOpenHashMap<>()).put(ClaimIndex.pack(chunk.x(), chunk.z()), area);
         SpawnRules.refresh();
@@ -234,7 +236,7 @@ public final class BuildAreas {
      */
     public static boolean move(CharterRuntime rt, Area area, ChunkKey chunk) {
         Area held = at(chunk);
-        if (held == null || held == area || rt.state.claimAt(chunk).isPresent()) return false;
+        if (held == null || held == area || rt.state.claimAt(chunk).isPresent() || rt.knobs.frontier(chunk.dimension())) return false;
         held.chunks.removeIf(s -> s.key().equals(chunk));
         area.chunks.add(new Spot(chunk));
         reindex();
@@ -425,6 +427,7 @@ public final class BuildAreas {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         CharterRuntime rt = CharterServer.runtime();
         String dimension = Protection.dimension(player.level());
+        if (rt.knobs.frontier(dimension)) return fail(ctx, Text.get("area.frontier"));
         int cx = player.chunkPosition().x();
         int cz = player.chunkPosition().z();
         int before = area.chunks.size();

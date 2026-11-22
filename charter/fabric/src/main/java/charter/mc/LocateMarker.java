@@ -143,6 +143,21 @@ public final class LocateMarker {
         if (changed) save(server);
     }
 
+    /** Drops every marker in this dimension (a fresh Frontier: what they pointed at is gone). How many went. */
+    public static int dropIn(MinecraftServer server, String dimension) {
+        int dropped = 0;
+        for (var it = saved.places.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (!dimension.equals(e.getValue().dimension)) continue;
+            ServerPlayer b = online(server, e.getKey());
+            if (b != null && SHOWN.remove(e.getKey())) b.connection.send(ClientboundTrackedWaypointPacket.removeWaypoint(e.getValue().marker));
+            it.remove();
+            dropped++;
+        }
+        if (dropped > 0) save(server);
+        return dropped;
+    }
+
     // ---- tests ----
 
     /** For tests: whether this player has a marker, and whether it shows. */

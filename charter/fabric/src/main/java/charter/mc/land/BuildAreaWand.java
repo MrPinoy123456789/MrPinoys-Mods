@@ -128,6 +128,7 @@ public final class BuildAreaWand {
     static Look look(CharterRuntime rt, String areaName, ChunkKey chunk) {
         BuildAreas.Area area = BuildAreas.named(areaName).orElse(null);
         if (area == null) return new Look(Colour.RED, Text.get("areawand.gone", "name", areaName), false, false, false);
+        if (rt.knobs.frontier(chunk.dimension())) return new Look(Colour.RED, Text.get("area.frontier"), false, false, false);
         BuildAreas.Area held = BuildAreas.at(chunk);
         if (held == area) return new Look(Colour.YELLOW, Text.get("areawand.remove_ok", "name", area.name), false, true, false);
         if (held != null) return new Look(Colour.ORANGE, Text.get("areawand.other_area", "name", held.name), false, false, true);
