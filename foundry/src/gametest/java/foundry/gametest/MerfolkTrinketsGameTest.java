@@ -158,6 +158,8 @@ public final class MerfolkTrinketsGameTest {
         var farmer = RaceCraftsGameTest.player(helper, 1.5, 4.5);
         farmer.setItemInHand(InteractionHand.MAIN_HAND, stack("kingdoms:sniffers_whistle"));
         Sniffer sniffer = (Sniffer) helper.spawn(EntityTypes.SNIFFER, new Vec3(4.5, 2, 4.5));
+        // no wandering of its own, so only a whistle can give it somewhere to walk
+        sniffer.setNoAi(true);
         var land = Trinkets.landOf;
         var kingdom = MechanicHost.kingdomOf;
         helper.runAfterDelay(2, () -> {
