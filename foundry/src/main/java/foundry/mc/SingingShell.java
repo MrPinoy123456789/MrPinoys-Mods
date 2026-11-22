@@ -37,8 +37,37 @@ public final class SingingShell {
     public static final int CAPACITY = 16;
     public static final int RANGE = 24;
 
-    /** What one holder is playing: the sound, which shell item, and when it ends. */
-    public record Playing(Identifier sound, String contentId, long until) {}
+    /** What one holder is playing: the sound, which shell item, when it ends, and who was in earshot when it began. */
+    public record Playing(Identifier sound, String contentId, long until, java.util.Set<UUID> heard) {}
+
+    /** How a packet reaches a player; a test may listen in. */
+    public static java.util.function.BiConsumer<ServerPlayer, net.minecraft.network.protocol.Packet<?>> sender =
+            (p, packet) -> p.connection.send(packet);
+
+    /** Everyone in this level close enough to {@code at} to be sent a tune that starts there now. */
+    static java.util.Set<UUID> inEarshot(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 at) {
+        java.util.Set<UUID> out = new java.util.HashSet<>();
+        double reach = RANGE + 8;
+        for (ServerPlayer near : level.players()) if (near.distanceToSqr(at) <= reach * reach) out.add(near.getUUID());
+        return out;
+    }
+
+    /**
+     * Stops a tune: for everyone who was in earshot when it began, wherever they are now (on Bedrock a tune stays where it
+     * started, so a listener left behind still hears it; live bug, owner 2026-11-22: "the songs don't stop when a new one
+     * is played"), and for anyone near {@code at} now. Each is reached through the player list, so the stop goes down the
+     * connection the client is really on.
+     */
+    static void sendStop(MinecraftServer server, Identifier sound, java.util.Set<UUID> heard, net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.phys.Vec3 at) {
+        var packet = new ClientboundStopSoundPacket(sound, SoundSource.RECORDS);
+        java.util.Set<UUID> to = new java.util.LinkedHashSet<>(heard);
+        to.addAll(inEarshot(level, at));
+        for (UUID id : to) {
+            ServerPlayer listener = server.getPlayerList().getPlayer(id);
+            if (listener != null) sender.accept(listener, packet);
+        }
+    }
 
     private static final Map<UUID, Playing> PLAYING = new HashMap<>();
     /** The tick each player last set a shell down: the right click a client sends after a block click plays nothing. */
@@ -138,7 +167,9 @@ public final class SingingShell {
         // a volume of 1.5 is heard about 24 blocks off (16 a point of volume past 1)
         p.level().playSeededSound(null, p, sound, SoundSource.RECORDS, RANGE / 16f, 1f, p.getRandom().nextLong());
         long now = p.level().getServer().getTickCount();
-        PLAYING.put(p.getUUID(), new Playing(sound.value().location(), contentId, now + song.value().lengthInTicks()));
+        var heard = inEarshot(p.level(), p.position());
+        heard.add(p.getUUID());
+        PLAYING.put(p.getUUID(), new Playing(sound.value().location(), contentId, now + song.value().lengthInTicks(), heard));
         p.sendSystemMessage(Component.literal("Now playing: ").append(song.value().description())
                 .withStyle(ChatFormatting.AQUA), true);
     }
@@ -152,11 +183,9 @@ public final class SingingShell {
     static void stop(ServerPlayer p) {
         Playing was = PLAYING.remove(p.getUUID());
         if (was == null) return;
-        var packet = new ClientboundStopSoundPacket(was.sound(), SoundSource.RECORDS);
-        double reach = RANGE + 8;
-        for (ServerPlayer near : p.level().players()) {
-            if (near.distanceToSqr(p) <= reach * reach) near.connection.send(packet);
-        }
+        java.util.Set<UUID> to = new java.util.HashSet<>(was.heard());
+        to.add(p.getUUID());
+        sendStop(p.level().getServer(), was.sound(), to, p.level(), p.position());
     }
 
     static void tick(MinecraftServer server) {

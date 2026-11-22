@@ -143,4 +143,44 @@ public final class SingingShellGameTest {
         helper.assertFalse(foundry.mc.MerfolkBlocks.playingAt(level, at), "the tune played on after it broke");
         helper.succeed();
     }
+
+    /**
+     * Live bug (owner, 2026-11-22: "the songs don't stop when a new one is played"): a new song stops the old one for
+     * everyone who was sent it, the holder, a listener beside them and a listener who has since walked 40 blocks off (on
+     * Bedrock the old song stays where it began, so that listener still hears it).
+     */
+    @GameTest(maxTicks = 20)
+    public void aNewSongStopsTheOldOneForEveryListener(GameTestHelper helper) {
+        var holder = RaceCraftsGameTest.player(helper, 5.5, 1.5);
+        var beside = RaceCraftsGameTest.player(helper, 7.5, 1.5);
+        var walker = RaceCraftsGameTest.player(helper, 6.5, 3.5);
+        var s = shell();
+        SingingShell.store(s, new ArrayList<>(List.of(new ItemStack(Items.MUSIC_DISC_CAT), new ItemStack(Items.MUSIC_DISC_13))), List.of());
+        holder.setItemInHand(InteractionHand.MAIN_HAND, s);
+        var stops = new java.util.ArrayList<java.util.Map.Entry<java.util.UUID, Identifier>>();
+        var before = SingingShell.sender;
+        try {
+            SingingShell.sender = (to, packet) -> {
+                if (packet instanceof net.minecraft.network.protocol.game.ClientboundStopSoundPacket stop) {
+                    stops.add(java.util.Map.entry(to.getUUID(), stop.getName()));
+                }
+            };
+            SingingShell.play(holder, ID);
+            var first = SingingShell.playing(holder.getUUID());
+            helper.assertTrue(first != null, "nothing played");
+            helper.assertTrue(stops.isEmpty(), "a first song sent a stop");
+            var at = walker.position();
+            walker.snapTo(at.x + 40, at.y, at.z, 0f, 0f);
+            SingingShell.play(holder, ID);
+            helper.assertTrue(SingingShell.playing(holder.getUUID()) != null && SingingShell.playing(holder.getUUID()) != first,
+                    "the second song did not start");
+            for (var who : new net.minecraft.server.level.ServerPlayer[] {holder, beside, walker}) {
+                helper.assertTrue(stops.contains(java.util.Map.entry(who.getUUID(), first.sound())),
+                        who.getGameProfile().name() + " was not sent a stop for the first song: " + stops);
+            }
+        } finally {
+            SingingShell.sender = before;
+        }
+        helper.succeed();
+    }
 }

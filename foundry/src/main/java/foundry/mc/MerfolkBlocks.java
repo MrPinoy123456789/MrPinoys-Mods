@@ -137,7 +137,7 @@ public final class MerfolkBlocks {
     }
 
     /** What a placed shell is playing: the sound, and when it ends. Keyed by dimension and position. */
-    private record Tune(Identifier sound, long until, long started) {}
+    private record Tune(Identifier sound, long until, long started, java.util.Set<java.util.UUID> heard) {}
 
     private static final Map<String, Tune> TUNES = new HashMap<>();
 
@@ -169,18 +169,16 @@ public final class MerfolkBlocks {
         var sound = song.value().soundEvent();
         level.playSeededSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.RECORDS,
                 SingingShell.RANGE / 16f, 1f, level.getRandom().nextLong());
-        TUNES.put(key(level, pos), new Tune(sound.value().location(), now + song.value().lengthInTicks(), now));
+        var at = net.minecraft.world.phys.Vec3.atCenterOf(pos);
+        TUNES.put(key(level, pos), new Tune(sound.value().location(), now + song.value().lengthInTicks(), now,
+                SingingShell.inEarshot(level, at)));
         by.sendSystemMessage(Component.literal("Now playing: ").append(song.value().description()).withStyle(ChatFormatting.AQUA), true);
     }
 
     static void stopAt(ServerLevel level, BlockPos pos) {
         Tune t = TUNES.remove(key(level, pos));
         if (t == null) return;
-        var packet = new ClientboundStopSoundPacket(t.sound(), SoundSource.RECORDS);
-        double reach = SingingShell.RANGE + 8;
-        for (ServerPlayer near : level.players()) {
-            if (near.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= reach * reach) near.connection.send(packet);
-        }
+        SingingShell.sendStop(level.getServer(), t.sound(), t.heard(), level, net.minecraft.world.phys.Vec3.atCenterOf(pos));
     }
 
     public static final class PlacedShellBlock extends Block implements PolymerBlock, BlockWithElementHolder, EntityBlock {
@@ -243,6 +241,8 @@ public final class MerfolkBlocks {
                 return InteractionResult.SUCCESS;
             }
             playAt(sl, pos, sp, be.discs);
+            // one click, one tune: a held shell's play that arrives with this block click (Bedrock can send both) waits
+            SingingShell.placedNow(sp);
             return InteractionResult.SUCCESS;
         }
 
