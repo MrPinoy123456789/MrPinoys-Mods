@@ -151,10 +151,12 @@ MERFOLK_TRINKETS = [
                  "2 prismarine shards, a gold nugget")),
     dict(charm("the_fih", "The Fih", "minecraft:prismarine_crystals",
                ["Off hand: flop like a fish", "when you jump out of water.", "Hit with it: a fish slap", "that spins them round. 5s.",
-                "im a fih so i swim", "Merfolk made."], 0,
+                "Takes Seasick.", "im a fih so i swim", "Merfolk made."], 0,
                [offhand([], [trinket("fih")]),
                 {"name": "Fish Slap", "trigger": "on_hit_entity", "cooldown_ticks": 100,
                  "actions": [{"type": "fish_slap", "target": "hit"}]}]),
+         # the Seasick book (owner, 2026-11-22: "build both, merfolk craft it"): taken at an anvil by id
+         enchantments=["foundry:seasick"],
          recipe=(["minecraft:cod", "minecraft:kelp", "minecraft:string"], 1, "a raw cod, a kelp, a string")),
     dict(charm("sniffers_whistle", "Sniffer's Whistle", "minecraft:nautilus_shell",
                ["Right click: sniffers within 32 blocks come to you", "and dig again sooner.",
@@ -251,6 +253,8 @@ def main():
                 item["durability"] = w["durability"]
             if w.get("consume"):
                 item["consume"] = w["consume"]
+            if w.get("enchantments"):
+                item["enchantments"] = w["enchantments"]
             if w.get("require"):
                 item["require_permission"] = w["require"]
                 item["locked_message"] = w["locked"]

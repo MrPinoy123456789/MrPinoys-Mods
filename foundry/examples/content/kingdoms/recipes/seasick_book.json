@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:seasick_book",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:book",
+    "minecraft:pufferfish",
+    "minecraft:kelp",
+    "minecraft:kelp",
+    "minecraft:sea_pickle"
+  ],
+  "result": "minecraft:enchanted_book",
+  "stored_enchantment": {
+    "id": "foundry:seasick",
+    "level": 1
+  },
+  "result_lore": [
+    "The Fih: a fish slap leaves them",
+    "seasick for 4 seconds.",
+    "Merfolk made."
+  ]
+}

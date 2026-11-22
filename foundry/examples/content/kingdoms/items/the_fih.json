@@ -7,6 +7,7 @@
     "when you jump out of water.",
     "Hit with it: a fish slap",
     "that spins them round. 5s.",
+    "Takes Seasick.",
     "im a fih so i swim",
     "Merfolk made.",
     "Craft (Merfolk): a raw cod, a kelp, a string."
@@ -15,6 +16,9 @@
   "texture": "kingdoms:item/the_fih",
   "stack_size": 1,
   "rarity": "uncommon",
+  "enchantments": [
+    "foundry:seasick"
+  ],
   "mechanics": [
     {
       "trigger": "while_offhand",

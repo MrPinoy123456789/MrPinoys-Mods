@@ -115,6 +115,12 @@ public final class Trinkets {
      * struck is spun round to face the other way. A player's own client is turned (a teleport with a relative place and
      * motion, so nothing jumps); a mob is turned where it stands. No extra damage: the blow is the item's own.
      */
+    /** The Seasick enchantment (a Merfolk book for the Fih) and how long its nausea lasts: 4 seconds. */
+    public static final net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> SEASICK =
+            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT,
+                    net.minecraft.resources.Identifier.parse("foundry:seasick"));
+    public static final int SEASICK_TICKS = 80;
+
     public static void fishSlap(ServerPlayer by, LivingEntity t) {
         float yaw = net.minecraft.util.Mth.wrapDegrees(t.getYRot() + 180f);
         if (t instanceof ServerPlayer sp) {
@@ -133,6 +139,14 @@ public final class Trinkets {
         level.playSound(null, t.getX(), t.getY(), t.getZ(), SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 0.8f, 1.4f);
         level.sendParticles(ParticleTypes.SPLASH, t.getX(), t.getY() + t.getBbHeight() * 0.7, t.getZ(), 24, 0.3, 0.2, 0.3, 0.2);
         level.sendParticles(ParticleTypes.BUBBLE_POP, t.getX(), t.getY() + t.getBbHeight() * 0.8, t.getZ(), 8, 0.3, 0.2, 0.3, 0.05);
+        // Seasick on the Fih (owner, 2026-11-22: "build both, merfolk craft it"): a few seconds of nausea
+        var seasick = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .get(SEASICK);
+        if (seasick.isPresent()
+                && net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(seasick.get(), by.getMainHandItem()) > 0) {
+            t.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NAUSEA,
+                    SEASICK_TICKS, 0), by);
+        }
         by.sendSystemMessage(Component.literal("Fish slap!").withStyle(ChatFormatting.AQUA), true);
         if (t instanceof ServerPlayer sp) sp.sendSystemMessage(Component.literal("You got fish slapped").withStyle(ChatFormatting.AQUA), true);
     }

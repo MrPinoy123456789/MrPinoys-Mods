@@ -206,10 +206,35 @@ public final class MerfolkTrinketsGameTest {
             RaceArmsGameTest.ready(slapper);
             slapper.attack(husk);
             helper.assertTrue(husk.getYRot() == after, "a second slap inside 5 seconds spun it again");
+            helper.assertFalse(husk.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA), "a plain Fih made it seasick");
             victim.setYRot(30f);
             Trinkets.fishSlap(slapper, victim);
             helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(victim.getYRot() - 210f)) < 1f,
                     "the slapped player was not spun round: " + victim.getYRot());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Seasick (owner, 2026-11-22: "build both, merfolk craft it"): a Merfolk book the Fih takes at an anvil; its fish
+     * slap leaves the one struck with 4 seconds of nausea. The book is a Merfolk recipe.
+     */
+    @GameTest(maxTicks = 40)
+    public void aSeasickFihSlapLeavesThemDizzy(GameTestHelper helper) {
+        var fih = RaceArmsGameTest.anvil(helper, stack("kingdoms:the_fih"), Trinkets.SEASICK, 1);
+        helper.assertFalse(fih.isEmpty(), "the Fih did not take Seasick at an anvil");
+        var slapper = RaceCraftsGameTest.player(helper, 1.5, 10.5);
+        slapper.setItemInHand(InteractionHand.MAIN_HAND, fih);
+        var husk = (net.minecraft.world.entity.Mob) helper.spawn(EntityTypes.HUSK, new Vec3(1.5, 2, 12.5));
+        husk.setNoAi(true);
+        helper.assertValueEqual(foundry.mc.RecipeUnlocks.nodeFor(Identifier.parse("kingdoms:seasick_book")), "race:azurius",
+                "the Seasick book is not a Merfolk recipe");
+        helper.runAfterDelay(5, () -> {
+            RaceArmsGameTest.ready(slapper);
+            slapper.attack(husk);
+            var sick = husk.getEffect(net.minecraft.world.effect.MobEffects.NAUSEA);
+            helper.assertTrue(sick != null && sick.getDuration() <= Trinkets.SEASICK_TICKS && sick.getDuration() > 60,
+                    "the slapped mob is not seasick for 4 seconds: " + sick);
             helper.succeed();
         });
     }

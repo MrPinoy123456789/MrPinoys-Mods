@@ -1,0 +1,21 @@
+{
+  "anvil_cost": 2,
+  "description": {
+    "text": "Seasick"
+  },
+  "effects": {},
+  "max_cost": {
+    "base": 50,
+    "per_level_above_first": 20
+  },
+  "max_level": 1,
+  "min_cost": {
+    "base": 20,
+    "per_level_above_first": 20
+  },
+  "slots": [
+    "mainhand"
+  ],
+  "supported_items": "#foundry:seasick",
+  "weight": 1
+}
