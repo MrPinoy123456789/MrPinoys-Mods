@@ -14,6 +14,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.sniffer.Sniffer;
@@ -107,6 +108,34 @@ public final class Trinkets {
         LAST_FLOP.put(p.getUUID(), now);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.COD_FLOP, SoundSource.PLAYERS, 0.7f, 1.2f);
         p.level().sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 10, 0.3, 0.1, 0.3, 0.1);
+    }
+
+    /**
+     * The Fih's fish slap (owner, 2026-11-22: "fih needs to be more derpy/ quirky/ interesting, not just a sound effect",
+     * then "Fish slap, also turns the target 180 degrees (with a 5 second cooldown)"): a wet slap, a splash, and the one
+     * struck is spun round to face the other way. A player's own client is turned (a teleport with a relative place and
+     * motion, so nothing jumps); a mob is turned where it stands. No extra damage: the blow is the item's own.
+     */
+    public static void fishSlap(ServerPlayer by, LivingEntity t) {
+        float yaw = net.minecraft.util.Mth.wrapDegrees(t.getYRot() + 180f);
+        if (t instanceof ServerPlayer sp) {
+            var rel = java.util.EnumSet.of(net.minecraft.world.entity.Relative.X, net.minecraft.world.entity.Relative.Y,
+                    net.minecraft.world.entity.Relative.Z, net.minecraft.world.entity.Relative.X_ROT,
+                    net.minecraft.world.entity.Relative.DELTA_X, net.minecraft.world.entity.Relative.DELTA_Y,
+                    net.minecraft.world.entity.Relative.DELTA_Z);
+            sp.teleportTo(sp.level(), 0, 0, 0, rel, yaw, 0f, false);
+        } else {
+            t.setYRot(yaw);
+            t.setYHeadRot(yaw);
+            t.setYBodyRot(yaw);
+        }
+        var level = (net.minecraft.server.level.ServerLevel) t.level();
+        level.playSound(null, t.getX(), t.getY(), t.getZ(), SoundEvents.COD_FLOP, SoundSource.PLAYERS, 1.6f, 0.7f);
+        level.playSound(null, t.getX(), t.getY(), t.getZ(), SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 0.8f, 1.4f);
+        level.sendParticles(ParticleTypes.SPLASH, t.getX(), t.getY() + t.getBbHeight() * 0.7, t.getZ(), 24, 0.3, 0.2, 0.3, 0.2);
+        level.sendParticles(ParticleTypes.BUBBLE_POP, t.getX(), t.getY() + t.getBbHeight() * 0.8, t.getZ(), 8, 0.3, 0.2, 0.3, 0.05);
+        by.sendSystemMessage(Component.literal("Fish slap!").withStyle(ChatFormatting.AQUA), true);
+        if (t instanceof ServerPlayer sp) sp.sendSystemMessage(Component.literal("You got fish slapped").withStyle(ChatFormatting.AQUA), true);
     }
 
     /** The tick of this player's last flop, or null (for tests). */

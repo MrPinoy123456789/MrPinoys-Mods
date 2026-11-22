@@ -179,4 +179,35 @@ public final class MerfolkTrinketsGameTest {
             helper.succeed();
         });
     }
+
+    /**
+     * The fish slap (owner, 2026-11-22: "Fish slap, also turns the target 180 degrees (with a 5 second cooldown)"): a
+     * blow with The Fih spins a mob round; a second blow inside 5 seconds does not; a player is spun round too.
+     */
+    @GameTest(maxTicks = 60)
+    public void theFihSlapSpinsThemRound(GameTestHelper helper) {
+        var slapper = RaceCraftsGameTest.player(helper, 1.5, 10.5);
+        slapper.setItemInHand(InteractionHand.MAIN_HAND, stack("kingdoms:the_fih"));
+        var husk = (net.minecraft.world.entity.Mob) helper.spawn(EntityTypes.HUSK, new Vec3(1.5, 2, 12.5));
+        husk.setNoAi(true);
+        var victim = RaceCraftsGameTest.player(helper, 5.5, 10.5);
+        helper.runAfterDelay(5, () -> {
+            husk.setYRot(0f);
+            husk.setYHeadRot(0f);
+            RaceArmsGameTest.ready(slapper);
+            slapper.attack(husk);
+            helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(husk.getYRot() - 180f)) < 1f,
+                    "the slapped mob was not spun round: " + husk.getYRot());
+            float after = husk.getYRot();
+            husk.damageCooldownTime = 0;
+            RaceArmsGameTest.ready(slapper);
+            slapper.attack(husk);
+            helper.assertTrue(husk.getYRot() == after, "a second slap inside 5 seconds spun it again");
+            victim.setYRot(30f);
+            Trinkets.fishSlap(slapper, victim);
+            helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(victim.getYRot() - 210f)) < 1f,
+                    "the slapped player was not spun round: " + victim.getYRot());
+            helper.succeed();
+        });
+    }
 }

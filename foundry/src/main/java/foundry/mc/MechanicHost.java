@@ -605,6 +605,10 @@ public final class MechanicHost implements MechanicRunner.Host {
                 if (hit instanceof ServerPlayer friend) Trinkets.sparkle(player, friend, action.intParam("seconds", 180) * 20);
             }
             case "whistle" -> Trinkets.whistle(player, action.decimalParam("radius", 32));
+            // only on a blow that landed, and only on someone the slapper could push now (spawn, a duel pit)
+            case "fish_slap" -> {
+                if (target != player && hurt.contains(target) && mayAffect(target)) Trinkets.fishSlap(player, target);
+            }
             case "wear" -> Charms.wear(player, contentId, action.intParam("amount", 1), action.intParam("every", 1));
             case "buff_food" -> FoodBuffs.feed(player, action.param("name", "food"), action.param("label", "Buff food"),
                     action.intParam("seconds", 600) * 20, action.decimalParam("hunger", 1), action.decimalParam("wear", 0),

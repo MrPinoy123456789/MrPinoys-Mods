@@ -5,6 +5,8 @@
   "lore": [
     "Off hand: flop like a fish",
     "when you jump out of water.",
+    "Hit with it: a fish slap",
+    "that spins them round. 5s.",
     "im a fih so i swim",
     "Merfolk made.",
     "Craft (Merfolk): a raw cod, a kelp, a string."
@@ -21,6 +23,17 @@
         {
           "type": "trinket",
           "kind": "fih"
+        }
+      ]
+    },
+    {
+      "name": "Fish Slap",
+      "trigger": "on_hit_entity",
+      "cooldown_ticks": 100,
+      "actions": [
+        {
+          "type": "fish_slap",
+          "target": "hit"
         }
       ]
     }
