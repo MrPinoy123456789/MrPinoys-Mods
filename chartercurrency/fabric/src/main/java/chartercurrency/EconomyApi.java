@@ -179,8 +179,8 @@ public final class EconomyApi {
     }
 
     /**
-     * Pays a settled bet for another mod. {@code gross} is the whole return (0 for a loss, the stake for a push).
-     * A bet in Play chips gets up to its stake back in Play chips and the rest in Chips. Logged and flushed.
+     * Pays a settled bet for another mod. {@code gross} is the whole return (0 for a loss, the stake for a push),
+     * always in Chips, whichever chips paid the bet. Logged and flushed.
      */
     public static boolean casinoSettle(UUID player, String playerName, String stakeCurrencyId, long stake,
                                        long gross, String reason) {
@@ -192,8 +192,20 @@ public final class EconomyApi {
         if (gross <= 0) return true;
         boolean ok = Casino.settle(service, player, bet, gross);
         Casino.Payout p = Casino.split(bet, gross);
-        s.log.tx(nameOf(s, player, playerName) + " was paid " + p.chips() + " Chips"
-                + (p.playBack() > 0 ? " and " + p.playBack() + " Play chips back" : "") + " on " + reason);
+        s.log.tx(nameOf(s, player, playerName) + " was paid " + p.chips() + " Chips on " + reason);
+        s.flushMoney.run();
+        return ok;
+    }
+
+    /** Gives an unfinished bet back in the chips that paid it ({@code chips} or {@code playchips}). Logged and flushed. */
+    public static boolean casinoRefund(UUID player, String playerName, String stakeCurrencyId, long stake, String reason) {
+        EconomyService service = economy;
+        Services s = Services.current;
+        if (service == null || s == null || stake <= 0) return false;
+        Casino.Bet bet = new Casino.Bet(CurrencyRegistry.PLAY_CHIPS.id().equals(stakeCurrencyId)
+                ? CurrencyRegistry.PLAY_CHIPS : CurrencyRegistry.CHIPS, stake);
+        boolean ok = Casino.refund(service, player, bet);
+        s.log.tx(nameOf(s, player, playerName) + " got " + stake + " " + bet.currency().displayName() + " back on " + reason);
         s.flushMoney.run();
         return ok;
     }

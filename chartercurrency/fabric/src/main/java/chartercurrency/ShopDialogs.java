@@ -279,6 +279,8 @@ public final class ShopDialogs {
         // a price denominated in something new is the same edit as changing the one it
         // already has, and a compound price is two of them filled in at once.
         for (Currency currency : currencies.all()) {
+            // The casino's chips are no shop price until the chip shop is designed (review, 2026-11-22).
+            if (chartercurrency.core.CurrencyRegistry.isCasino(currency)) continue;
             long amount = entry.price().getOrDefault(currency, 0L);
             inputs.add(new Input(IN_PRICE + currency.id(), new TextInput(
                     DialogKit.WIDE,
@@ -353,6 +355,8 @@ public final class ShopDialogs {
 
         Map<Currency, Long> price = new LinkedHashMap<>();
         for (Currency currency : currencies.all()) {
+            // The casino's chips are no shop price until the chip shop is designed (review, 2026-11-22).
+            if (chartercurrency.core.CurrencyRegistry.isCasino(currency)) continue;
             String raw = tag.getStringOr(IN_PRICE + currency.id(), "").replace(",", "").trim();
             if (raw.isEmpty()) continue;
             long amount;

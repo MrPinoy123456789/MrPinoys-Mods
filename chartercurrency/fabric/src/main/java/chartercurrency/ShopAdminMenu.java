@@ -402,6 +402,8 @@ final class ShopAdminMenu {
      */
     private void drawPrices(SimpleGui gui, ShopEntry entry, int page) {
         List<Currency> all = new ArrayList<>(currencies.all());
+        // The casino's chips are no shop price until the chip shop is designed (review, 2026-11-22).
+        all.removeIf(chartercurrency.core.CurrencyRegistry::isCasino);
         int shown = Math.min(all.size(), 9);
 
         for (int i = 0; i < shown; i++) {

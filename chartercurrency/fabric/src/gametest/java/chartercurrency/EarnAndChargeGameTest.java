@@ -130,12 +130,17 @@ public final class EarnAndChargeGameTest {
         helper.assertTrue("playchips".equals(EconomyApi.casinoStake(id, "Dealer", 5, "casino_slots")),
                 "A bet did not come from Play chips first");
         helper.assertTrue(EconomyApi.casinoSettle(id, "Dealer", "playchips", 5, 15, "casino_slots")
-                && EconomyApi.casinoBalance(id, true) == 5 && EconomyApi.casinoBalance(id, false) == 28,
-                "A won Play chip bet did not keep its 5 Play chips and pay 10 Chips");
+                && EconomyApi.casinoBalance(id, true) == 0 && EconomyApi.casinoBalance(id, false) == 33,
+                "A won Play chip bet did not pay its 15 Chips");
+        s.economy.deposit(id, chartercurrency.core.CurrencyRegistry.PLAY_CHIPS, 4);
+        helper.assertTrue("playchips".equals(EconomyApi.casinoStake(id, "Dealer", 4, "casino_blackjack"))
+                && EconomyApi.casinoRefund(id, "Dealer", "playchips", 4, "casino_blackjack_refund")
+                && EconomyApi.casinoBalance(id, true) == 4 && EconomyApi.casinoBalance(id, false) == 33,
+                "A refund did not give the Play chips back as Play chips");
         helper.assertTrue(EconomyApi.casinoStake(id, "Dealer", 99, "casino_slots") == null,
                 "A bet neither balance covers was taken");
-        helper.assertTrue(EconomyApi.casinoCash(id, "Dealer", 28).ok() && EconomyApi.casinoBalance(id, false) == 0
-                && s.economy.getBalance(id, coin) == 64 * 30, "Cashing 28 Chips did not bank 28 Sovereigns");
+        helper.assertTrue(EconomyApi.casinoCash(id, "Dealer", 33).ok() && EconomyApi.casinoBalance(id, false) == 0
+                && s.economy.getBalance(id, coin) == 64 * 35, "Cashing 33 Chips did not bank 33 Sovereigns");
 
         Path log = FabricLoader.getInstance().getConfigDir().resolve("chartercurrency").resolve("transactions.log");
         helper.succeedWhen(() -> {
@@ -147,9 +152,9 @@ public final class EarnAndChargeGameTest {
             }
             helper.assertTrue(text.contains("[Economy] Dealer bought 10 Chips for 640 Marks at the cage"),
                     "transactions.log has no line for the buy");
-            helper.assertTrue(text.contains("[Economy] Dealer cashed 28 Chips for 1792 Marks at the cage"),
+            helper.assertTrue(text.contains("[Economy] Dealer cashed 33 Chips for 2112 Marks at the cage"),
                     "transactions.log has no line for the cash");
-            helper.assertTrue(text.contains("[Economy] Dealer was paid 10 Chips and 5 Play chips back on casino_slots"),
+            helper.assertTrue(text.contains("[Economy] Dealer was paid 15 Chips on casino_slots"),
                     "transactions.log has no line for the Play chip win");
         });
     }

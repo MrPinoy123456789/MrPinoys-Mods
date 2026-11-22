@@ -2848,19 +2848,19 @@ public final class EconomyTest {
         check("a bet comes from play chips first", free != null && free.play()
                 && e.getBalance(p, play) == 10 && e.getBalance(p, chips) == 11);
         Casino.Payout win = Casino.split(free, 25);
-        check("a won play bet keeps its play chips and pays the win in chips",
-                win.playBack() == 10 && win.chips() == 15);
-        check("a push on play chips gives the play chips back", Casino.split(free, 10).playBack() == 10
-                && Casino.split(free, 10).chips() == 0);
-        check("a part return on play chips stays play chips", Casino.split(free, 4).playBack() == 4
-                && Casino.split(free, 4).chips() == 0);
-        check("settling the play win moves both balances", Casino.settle(e, p, free, 25)
-                && e.getBalance(p, play) == 20 && e.getBalance(p, chips) == 26);
+        check("a won play bet is spent and the whole return comes in chips (owner: just currency that can only bet)",
+                win.playBack() == 0 && win.chips() == 25);
+        check("a push on play chips comes back as chips", Casino.split(free, 10).playBack() == 0
+                && Casino.split(free, 10).chips() == 10);
+        check("settling the play win pays chips only", Casino.settle(e, p, free, 25)
+                && e.getBalance(p, play) == 10 && e.getBalance(p, chips) == 36);
+        check("a refund gives play chips back as play chips", Casino.refund(e, p, free)
+                && e.getBalance(p, play) == 20 && e.getBalance(p, chips) == 36);
         check("play chips can never be cashed", !Casino.cash(e, coin, q, 1).ok()
                 && e.getBalance(q, coin) == 0);
         Casino.Bet mixed = Casino.stake(e, p, 21);
         check("a bet play chips cannot cover whole comes whole from chips", mixed != null && !mixed.play()
-                && e.getBalance(p, play) == 20 && e.getBalance(p, chips) == 5);
+                && e.getBalance(p, play) == 20 && e.getBalance(p, chips) == 15);
     }
 
     /** The code cut at semicolons, with comments removed and string literals kept whole. */

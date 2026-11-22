@@ -8,8 +8,9 @@ import java.util.UUID;
  * <ul>
  *   <li>The cage sells and buys {@link CurrencyRegistry#CHIPS} at one Gold Sovereign (64 Marks) each, both ways.</li>
  *   <li>A bet is taken whole from Play chips when the player holds enough, otherwise whole from Chips.</li>
- *   <li>A bet in Chips is paid back in Chips. A bet in Play chips gets back up to its stake in Play chips, and
- *       anything won above the stake in Chips: a real casino's non-negotiable chip, kept until it loses.</li>
+ *   <li>Play chips bet exactly as Chips do, but can never be cashed (owner, 2026-11-22: "the play chip is just
+ *       currency that can only be used to bet"). A bet is spent whichever it came from, and whatever it returns,
+ *       a win or a push, is paid in Chips.</li>
  * </ul>
  *
  * <p>Every step that moves two balances undoes the first if the second fails, so a buy or a cash either happens
@@ -81,12 +82,15 @@ public final class Casino {
         return null;
     }
 
-    /** How a gross return splits for a bet. A gross of 0 is a loss. */
+    /** What a bet returns: always Chips, whichever chips paid it. A gross of 0 is a loss. */
     public static Payout split(Bet bet, long gross) {
-        long g = Math.max(0, gross);
-        if (!bet.play()) return new Payout(0, g);
-        long back = Math.min(g, bet.chips());
-        return new Payout(back, g - back);
+        return new Payout(0, Math.max(0, gross));
+    }
+
+    /** Gives a bet back in the chips that paid it, for a hand that could not be finished. */
+    public static boolean refund(EconomyService economy, UUID player, Bet bet) {
+        if (bet.chips() <= 0) return true;
+        return economy.deposit(player, bet.currency(), bet.chips()).ok();
     }
 
     /** Pays a settled bet. False only if a deposit was refused (an overflowing balance). */

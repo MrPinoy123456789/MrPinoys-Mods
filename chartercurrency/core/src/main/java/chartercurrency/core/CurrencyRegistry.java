@@ -44,8 +44,8 @@ public final class CurrencyRegistry {
             false, false, List.of());
 
     /**
-     * Play chips: they can be bet but never cashed. A losing bet loses them; a winning bet keeps them and pays the
-     * win in {@link #CHIPS}, as a real casino's non-negotiable chips. They have no leaderboard.
+     * Play chips: they bet exactly as Chips do but can never be cashed. A bet spends them, and whatever it returns
+     * is paid in {@link #CHIPS}. They have no leaderboard.
      */
     public static final Currency PLAY_CHIPS = new Currency(
             "playchips", "Play chips", "Play chip", "Play chips", null, Set.of("playchips", "playchip"),
