@@ -41,8 +41,27 @@ What happens today:
   does the area wand. Staff could make a build area in the Frontier, and its rules (no PvP, no mobs hurt, the sealed
   border) would apply to chunks that no longer exist after a reset. Fix: refuse it, with the line "Build areas can't
   go in the Frontier."
-- **Wild lodestones are not Charter's.** The Wild mod places them, and `WildTopUp` only ever uses `server.overworld()`
-  (`pocketdungeons/.../WildTopUp.java:71`). None appear in the Frontier. Its owner is the dungeons owner.
+- **Wild sites are wanted there.** Owner, 2026-11-21: "yes, wild sites in other overworld is fine". That covers
+  lodestones, Hollows and sea sites. The Wild mod places them, and today `WildTopUp` uses only `server.overworld()`
+  (`pocketdungeons/.../WildTopUp.java:71`); the Dungeons session is changing that.
+
+  What Charter holds about a wild site:
+  - **Land map:** nothing. Wild doesn't feed `MapMarkers` or `CharterAreas`, so no map entry goes stale.
+  - **Protection:** nothing. A lodestone's guard is Wild's own. Charter protects only claims and build areas, and
+    neither can exist in the Frontier.
+  - **Claims:** Wild reads Charter's `areas.json` through `ClaimSource`, which counts only overworld entries
+    (`pocketdungeons/.../ClaimSource.java:13`). In the Frontier, Wild sees no claims. That is correct, because none
+    can be there once the two gaps above are closed. If the Dungeons session teaches `ClaimSource` the Frontier, it
+    reads the same file and finds nothing.
+  - **Locator bar:** the one piece Charter keeps. Wild's locator items run `charter admin locate pos`, and Charter
+    saves that marker with its dimension in `locate_markers.json` (`fabric/.../LocateMarker.java:36` to `:60`). The
+    marker counts down only while the buyer is online. A buyer who goes offline before a reset would come back to a
+    marker pointing at a site the reset wiped.
+    **Fix:** when Charter finds a fresh Frontier (the born at stamp in e), it drops every saved marker in that
+    dimension. It's one loop in the same place, with no new knob. Whether a dropped locator is refunded is Wild's
+    call.
+  - **Wild's own trips** (into a Hollow, back to spawn) use Wild's code, not Charter's teleports, so the one way rule
+    in b doesn't touch them.
 
 ### b. Homes, /spawn, /tpa, /keep, /outpost and saved positions
 
@@ -220,7 +239,7 @@ All of it sits behind `frontierDimension` (default `""`, which means off). With 
    - The one way rule in `canTravel` (b).
    - The `frontier.*` lines, `teleport.bar.frontier` and `teleport.done.frontier`.
 4. **Reset at join:** the born at `SavedData` on the Frontier level, and the check in `CharterServer.join` before
-   `touch` (e).
+   `touch` (e). When Charter writes a fresh stamp, it also drops the saved locator markers in the Frontier (a).
 5. **Portals:** a mixin on `NetherPortalBlock` and `EndPortalBlock` `getPortalDestination`, HEAD, null in the
    Frontier (f, if pick 6).
 6. **Captures:** `Capture` refuses a down in the Frontier the same way it refuses one in spawn, so the hit is a plain
@@ -236,7 +255,8 @@ data pack dimension (`charter_test:frontier`, flat generator) in the gametest re
 - `/frontier` is refused for the Juggernaut, in combat, while held and on cooldown;
 - `/spawn` from the Frontier works. /home to a bed in the Frontier is refused. /tpa to a player in the Frontier is
   refused (pick 3);
-- a join with `lastSeen` before the stamp lands at spawn; one after stays put; a fresh level writes its stamp;
+- a join with `lastSeen` before the stamp lands at spawn; one after stays put; a fresh level writes its stamp and
+  drops the Frontier's locator markers, while an overworld marker stays;
 - the portal destination is null in the Frontier and normal in the overworld;
 - a down in the Frontier is a plain kill (pick 4);
 - with `frontierDimension` empty, everything above behaves as today.
