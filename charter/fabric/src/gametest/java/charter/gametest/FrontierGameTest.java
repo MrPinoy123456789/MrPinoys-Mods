@@ -17,9 +17,7 @@ import charter.mc.land.Protection;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,16 +32,19 @@ import java.util.Set;
 /**
  * The Frontier (owner, 2026-11-21): a second overworld that resets every two weeks, PvP on as in the wild. Only
  * /frontier goes in, to a random safe spot; any trip leaves; no land, build area, capture or portal there; a player
- * who left before a reset comes back at spawn, and locator markers into the old copy are dropped. The test dimension is
- * {@code charter-gametest:frontier}, a flat overworld from the gametest data.
+ * who left before a reset comes back at spawn, and locator markers into the old copy are dropped. The gametest server
+ * makes only the vanilla dimensions (a data pack dimension never loads there), so the End stands in for the Frontier:
+ * no other gametest goes there.
  */
 public final class FrontierGameTest {
 
-    static final String DIMENSION = "charter-gametest:frontier";
-    static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("charter-gametest", "frontier"));
+    static final String DIMENSION = "minecraft:the_end";
+    static final ResourceKey<Level> KEY = Level.END;
 
     private static void into(ServerPlayer player, ServerLevel frontier, int x, int z) {
-        player.teleportTo(frontier, x + 0.5, -60, z + 0.5, Set.of(), 0, 0, true);
+        frontier.getChunk(x >> 4, z >> 4);
+        int y = frontier.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        player.teleportTo(frontier, x + 0.5, y, z + 0.5, Set.of(), 0, 0, true);
     }
 
     @GameTest(maxTicks = 200)
@@ -60,7 +61,7 @@ public final class FrontierGameTest {
         ServerPlayer other = null;
         try {
             ServerLevel frontier = kit.server.getLevel(KEY);
-            helper.assertTrue(frontier != null, "The test Frontier dimension did not load");
+            helper.assertTrue(frontier != null, "The End did not load");
 
             // Off: nothing changes. The Frontier is just another unlisted dimension.
             knobs.frontierDimension = "";
@@ -98,7 +99,10 @@ public final class FrontierGameTest {
 
             // /frontier: in, on dry ground inside the radius, PvP on. Not twice, not in combat.
             ServerPlayer a = kit.outsider();
+            int tagWas = knobs.combatTagSeconds;
+            knobs.combatTagSeconds = 15;
             CombatLog.tag(a);
+            knobs.combatTagSeconds = tagWas;
             helper.assertTrue(Text.get("teleport.in_combat").equals(Teleports.start(a, Teleports.Kind.FRONTIER)), "/frontier went in combat");
             CombatLog.untag(a);
             String trip = Teleports.start(a, Teleports.Kind.FRONTIER);
@@ -138,7 +142,7 @@ public final class FrontierGameTest {
             // A fresh copy: a new stamp, and its locator markers dropped; a marker elsewhere stays.
             buyer = kit.outsider();
             other = kit.outsider();
-            helper.assertTrue(LocateMarker.start(kit.server, buyer, DIMENSION, 10, -60, 10, 30, 0, "Hollow") == null, "No Frontier marker");
+            helper.assertTrue(LocateMarker.start(kit.server, buyer, DIMENSION, 10, 64, 10, 30, 0, "Hollow") == null, "No Frontier marker");
             helper.assertTrue(LocateMarker.start(kit.server, other, "charter-gametest:elsewhere", 10, 64, 10, 30, 0, "Hollow") == null, "No other marker");
             Frontier.forgetStamp(kit.server, kit.rt);
             long born = Frontier.born(kit.server, kit.rt);
@@ -160,6 +164,9 @@ public final class FrontierGameTest {
             helper.assertTrue(Protection.dimension(stayed.level()).equals(DIMENSION), "The test dimension id changed");
             helper.succeed();
         } finally {
+            // Nobody stays in the End: a player there keeps its chunks and the dragon fight loaded for the rest of the run.
+            ServerLevel end = kit.server.getLevel(KEY);
+            if (end != null) for (ServerPlayer p : java.util.List.copyOf(end.players())) kit.server.getPlayerList().remove(p);
             if (admin != null) kit.rt.state.org(admin).ifPresent(o -> o.adminKingdom = false);
             BuildAreas.named(areaName).ifPresent(BuildAreas::delete);
             if (other != null) LocateMarker.dropIn(kit.server, "charter-gametest:elsewhere");
