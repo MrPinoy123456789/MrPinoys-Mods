@@ -347,6 +347,9 @@ final class FoundryItem extends SimplePolymerItem {
     public void modifyBasePolymerItemStack(ItemStack out, ItemStack stack, PacketContext context, HolderLookup.Provider lookup) {
         super.modifyBasePolymerItemStack(out, stack, context, lookup);
         var def = FoundryMod.loaded().items().get(ident);
+        // a writable item (the Message in a Bottle): the client opens its own writing screen from its copy
+        var writable = stack.get(net.minecraft.core.component.DataComponents.WRITABLE_BOOK_CONTENT);
+        if (writable != null) out.set(net.minecraft.core.component.DataComponents.WRITABLE_BOOK_CONTENT, writable);
         if (def != null && def.hasMeleeStats()) {
             var attributes = stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
             if (attributes != null) out.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, attributes);

@@ -138,6 +138,10 @@ final class FoundryItems {
             props.attributes(melee.build());
         }
         if (def.consume() != null) props.component(DataComponents.CONSUMABLE, consumable(def.consume()));
+        // built on the Book and Quill (the Message in a Bottle): the game's own writing screen opens and saves onto it
+        if ("minecraft:writable_book".equals(String.valueOf(def.baseItem()))) {
+            props.component(DataComponents.WRITABLE_BOOK_CONTENT, net.minecraft.world.item.component.WritableBookContent.EMPTY);
+        }
         if (def.guard() != null) {
             // a held guard on vanilla's own shield rules: raised with right click, slowed as a shield, no item wear
             var g = def.guard();

@@ -227,6 +227,11 @@ def main():
     for item in items():
         ident = item["id"]
         ns, path = ident.split(":")
+        # built on the Book and Quill (the Message in a Bottle): Bedrock must see a real one to open its writing screen,
+        # so it gets no custom item, only the plain book with the item's name
+        if item.get("base_item") == "minecraft:writable_book":
+            print("leaving", ident, "as a plain Book and Quill for Bedrock")
+            continue
         source = texture_file(item)
         if not os.path.isfile(source):
             print("skipping", ident, "(no texture file)")

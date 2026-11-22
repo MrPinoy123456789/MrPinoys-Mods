@@ -15,45 +15,48 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.server.network.Filterable;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.component.WritableBookContent;
 
 /**
- * Message in a Bottle (the Merfolk trinket, owner 2026-11-20: "finish these"). A short note goes to a stranger:
+ * Message in a Bottle (the Merfolk trinket; redesigned 2026-11-22, owner: "just right click to write into the bottle and
+ * drop it in the water to send it off. other players should be able to add it to the chain"). The bottle is built on the
+ * Book and Quill, so the game's own writing screen opens, on Java and on Bedrock, with no client mod.
  * <ul>
- *   <li>Seal: sneak and right click an empty bottle with a Book and Quill in the off hand. Page 1 goes in, as plain
- *       text with links taken out, cut to {@value #MAX_CHARS} characters, and only if the server's chat filter
- *       (ChatGuard, {@link #chatGuard}) allows it. Without ChatGuard, or if its check fails, nothing seals. Each seal is
- *       logged with its writer.</li>
- *   <li>Read: right click a sealed bottle. The note shows to the reader alone, unsigned.</li>
- *   <li>Throw: sneak and right click a sealed bottle. Once it touches water it sinks and joins the sea, and 10 to 30
- *       minutes later washes up at a random online player who is neither its writer nor its thrower. One bottle at
- *       sea per player, and {@value #SEND_WAIT_MINUTES} minutes between sends. With nobody else online it waits at sea,
- *       kept over restarts in config/foundry/bottles.json; at most {@value #MAX_AT_SEA}, past that the oldest sinks.</li>
- *   <li>Staff: /foundry bottle who, holding a sealed bottle, names its writer.</li>
+ *   <li>Write: right click and type a line on page 1. When the screen is saved the line is made plain text with links
+ *       taken out, cut to {@value #MAX_CHARS} characters, and kept only if the server's chat filter (ChatGuard,
+ *       {@link #chatGuard}) allows it (BottleWriting mixin, {@link #written}). The "Sign" button does nothing.</li>
+ *   <li>Send: drop it in water. It sinks, joins the sea, and 10 to 30 minutes later washes up at a random online player
+ *       who wrote none of it and did not send it. Dropped on land it is just a dropped item.</li>
+ *   <li>The chain: whoever finds a bottle reads its lines (right click, and on the tooltip) and can add a line of their
+ *       own before sending it on, up to {@value #MAX_LINES} lines. Readers see the lines unsigned; each line keeps its
+ *       writer for staff (/foundry bottle who).</li>
+ *   <li>Kept from before (owner: "keep limits"): one bottle at sea per player, {@value #SEND_WAIT_MINUTES} minutes
+ *       between sends, {@value #MAX_CHARS} characters a line, at most {@value #MAX_AT_SEA} at sea (the oldest sinks).
+ *       The sea is kept over restarts in config/foundry/bottles.json. Bottles sealed or at sea before the redesign read
+ *       and arrive as a chain of one line.</li>
  * </ul>
  */
 public final class Bottles {
     public static final String ITEM = "kingdoms:message_bottle";
     public static final int MAX_CHARS = 120;
+    /** The longest a chain grows (added with the chain, 2026-11-22), so a bottle cannot grow forever. */
+    public static final int MAX_LINES = 8;
     public static final int MAX_AT_SEA = 50;
     static final int SEND_WAIT_MINUTES = 10;
     static final long MIN_TRIP_MS = 10 * 60_000L;
     static final long MAX_TRIP_MS = 30 * 60_000L;
 
-    /**
-     * A test's own filter in place of ChatGuard: true when a note may be sent. Null in play, where ChatGuard decides.
-     */
+    /** A test's own filter in place of ChatGuard: true when a line may be written. Null in play, where ChatGuard decides. */
     public static Predicate<String> filter;
     /** ChatGuard's {@code allowed(String)}, looked up once; null when ChatGuard is not installed. */
     private static java.lang.reflect.Method guard;
@@ -61,13 +64,18 @@ public final class Bottles {
     /** False in tests, so the sea is not written into the example config. */
     public static boolean persist = true;
 
-    /** A bottle at sea: its note, who wrote it, who threw it, and when it washes up (epoch ms). */
-    public record AtSea(String text, UUID writer, String writerName, UUID thrower, long due) {}
+    /** One line of a chain: what it says, and who wrote it. */
+    public record Line(String text, UUID writer, String writerName) {}
+
+    /** A bottle at sea: its lines, who sent it, and when it washes up (epoch ms). */
+    public record AtSea(List<Line> chain, UUID thrower, long due) {}
 
     private static final List<AtSea> SEA = new ArrayList<>();
     private static final Map<UUID, Long> LAST_SEND = new HashMap<>();
-    /** Thrown bottles still floating as items, and who threw them. */
-    private static final Map<UUID, UUID> THROWN = new HashMap<>();
+    /** Dropped bottles with something in them, watched until they touch water, and who dropped each. */
+    private static final Map<UUID, UUID> DROPPED = new HashMap<>();
+    /** A bottle washing up is nobody's drop: it lands as an item to be found, never sent on by itself. */
+    private static UUID arriving;
     private static boolean loaded;
     /** A test can move the clock (ms added to now). */
     static long clockShift;
@@ -78,43 +86,104 @@ public final class Bottles {
         return System.currentTimeMillis() + clockShift;
     }
 
-    // ---- the note on the item ----
+    static void register() {
+        // a bottle with something in it, dropped by a player, is watched until it touches water or is picked up
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof ItemEntity item && isBottle(item.getItem()) && !item.getUUID().equals(arriving)
+                    && (!chain(item.getItem()).isEmpty() || !draft(item.getItem()).isEmpty())) {
+                // the thrower, when the game kept one (it does not for every kind of drop), else the player it fell from
+                var by = item.getOwner() instanceof ServerPlayer owner ? owner : level.getNearestPlayer(item, 4);
+                if (by instanceof ServerPlayer p && !p.isSpectator()) DROPPED.put(item.getUUID(), p.getUUID());
+            }
+        });
+    }
 
-    /** The note in a sealed bottle, or null for an empty one. */
+    // ---- the lines on the item ----
+
+    /** True for a Message in a Bottle. */
+    public static boolean isBottle(ItemStack stack) {
+        return stack.getItem() instanceof FoundryItem f && ITEM.equals(f.contentId());
+    }
+
+    private static CompoundTag data(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+    }
+
+    /** The lines already in a bottle, oldest first. A bottle sealed before the chain reads as one line. */
+    public static List<Line> chain(ItemStack stack) {
+        CompoundTag tag = data(stack);
+        List<Line> out = new ArrayList<>();
+        tag.getList("foundry_bottle_chain").ifPresent(list -> {
+            for (int i = 0; i < list.size(); i++) {
+                list.getCompound(i).ifPresent(c -> c.getString("text").ifPresent(text -> out.add(new Line(text,
+                        c.getString("writer").map(UUID::fromString).orElse(new UUID(0, 0)), c.getString("name").orElse("?")))));
+            }
+        });
+        if (out.isEmpty()) {
+            tag.getString("foundry_bottle_text").ifPresent(text -> out.add(new Line(text,
+                    tag.getString("foundry_bottle_writer").map(UUID::fromString).orElse(new UUID(0, 0)),
+                    tag.getString("foundry_bottle_name").orElse("?"))));
+        }
+        return out;
+    }
+
+    /** The line written on page 1 and not yet sent, or empty. */
+    public static String draft(ItemStack stack) {
+        var book = stack.get(DataComponents.WRITABLE_BOOK_CONTENT);
+        if (book == null || book.pages().isEmpty()) return "";
+        return book.pages().get(0).raw();
+    }
+
+    /** The whole note as one text, for tests and for the old single note callers. */
     public static String note(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        return tag.getString("foundry_bottle_text").orElse(null);
+        List<Line> lines = chain(stack);
+        if (lines.isEmpty()) return null;
+        return String.join(" / ", lines.stream().map(Line::text).toList());
     }
 
-    /** The writer of a sealed bottle, or null. */
+    /** The writer of the first line, or null (for tests). */
     public static UUID writer(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        return tag.getString("foundry_bottle_writer").map(UUID::fromString).orElse(null);
+        List<Line> lines = chain(stack);
+        return lines.isEmpty() ? null : lines.get(0).writer();
     }
 
-    static String writerName(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        return tag.getString("foundry_bottle_name").orElse("?");
+    /** Writes the chain (and who wrote the draft) onto the item, with its tooltip. */
+    static void store(ItemStack stack, List<Line> lines, UUID draftBy, String draftName) {
+        CompoundTag tag = data(stack);
+        tag.remove("foundry_bottle_text");
+        tag.remove("foundry_bottle_writer");
+        tag.remove("foundry_bottle_name");
+        ListTag list = new ListTag();
+        for (Line l : lines) {
+            CompoundTag c = new CompoundTag();
+            c.putString("text", l.text());
+            c.putString("writer", l.writer().toString());
+            c.putString("name", l.writerName());
+            list.add(c);
+        }
+        tag.put("foundry_bottle_chain", list);
+        if (draftBy != null) {
+            tag.putString("foundry_bottle_draft_by", draftBy.toString());
+            tag.putString("foundry_bottle_draft_name", draftName);
+        }
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        List<Component> lore = new ArrayList<>();
+        for (Line l : lines) lore.add(Component.literal("\"" + l.text() + "\"").withStyle(ChatFormatting.GRAY));
+        lore.add(Component.literal(lines.size() >= MAX_LINES ? "Full. Drop it in water to send it on."
+                : "Right click: add a line. Drop it in water to send.").withStyle(ChatFormatting.DARK_AQUA));
+        stack.set(DataComponents.LORE, new ItemLore(lore));
     }
 
-    /** A sealed bottle holding this note. */
-    static ItemStack sealed(String text, UUID writer, String writerName) {
+    /** A bottle holding these lines and no draft (one washing up). */
+    static ItemStack sealed(List<Line> lines) {
         ItemStack stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
                 net.minecraft.resources.Identifier.parse(ITEM)));
-        CompoundTag tag = new CompoundTag();
-        tag.putString("foundry_bottle_text", text);
-        tag.putString("foundry_bottle_writer", writer.toString());
-        tag.putString("foundry_bottle_name", writerName);
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        stack.set(DataComponents.ITEM_NAME, Component.literal("Sealed Bottle"));
-        stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("A note is sealed inside.").withStyle(ChatFormatting.GRAY),
-                Component.literal("Right click: read it.").withStyle(ChatFormatting.GRAY),
-                Component.literal("Sneak + right click: throw it out to sea.").withStyle(ChatFormatting.GRAY))));
+        stack.set(DataComponents.WRITABLE_BOOK_CONTENT, WritableBookContent.EMPTY);
+        store(stack, lines, null, null);
         return stack;
     }
 
-    /** Page 1 of a book as a note: plain text, links out, spaces folded, at most {@value #MAX_CHARS} characters. */
+    /** A line as written: plain text, links out, spaces folded, at most {@value #MAX_CHARS} characters. */
     public static String clean(String page) {
         if (page == null) return "";
         String s = page.replaceAll("(?i)\\b(?:https?://|www\\.)\\S*", "")
@@ -125,9 +194,9 @@ public final class Bottles {
     }
 
     /**
-     * The server's chat filter on a note (ChatGuard 292d90e9 on, chatguard.api.ChatGuardApi.allowed, reached by
+     * The server's chat filter on a line (ChatGuard 292d90e9 on, chatguard.api.ChatGuardApi.allowed, reached by
      * reflection so Foundry needs no dependency). True or false as ChatGuard says; null when ChatGuard is not installed
-     * or the call fails, and then nothing seals ("ChatGuard check or it does not ship").
+     * or the call fails, and then nothing is kept.
      */
     static Boolean chatGuard(String text) {
         if (!guardLooked) {
@@ -142,83 +211,54 @@ public final class Bottles {
         try {
             return (Boolean) guard.invoke(null, text);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            FoundryMod.LOG.warn("Foundry: ChatGuard could not check a bottle note: {}", e.toString());
+            FoundryMod.LOG.warn("Foundry: ChatGuard could not check a bottle line: {}", e.toString());
             return null;
         }
     }
 
-    private static String pageOne(ItemStack book) {
-        var writable = book.get(DataComponents.WRITABLE_BOOK_CONTENT);
-        if (writable != null && !writable.pages().isEmpty()) return writable.pages().get(0).raw();
-        var written = book.get(DataComponents.WRITTEN_BOOK_CONTENT);
-        if (written != null && !written.pages().isEmpty()) return written.pages().get(0).raw().getString();
-        return null;
-    }
+    // ---- writing ----
 
-    // ---- the item's right click ----
-
-    /** The bottle's right click (its on_use "bottle" action): seal, read or throw. Public for tests. */
-    public static void use(ServerPlayer p) {
-        InteractionHand hand = p.getMainHandItem().getItem() instanceof FoundryItem f && ITEM.equals(f.contentId())
-                ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
-        ItemStack bottle = p.getItemInHand(hand);
-        String text = note(bottle);
-        if (text == null) {
-            if (p.isShiftKeyDown()) seal(p, hand, bottle);
-            else tell(p, "Sneak + right click with a Book and Quill in your other hand to write a note.");
-        } else if (p.isShiftKeyDown()) {
-            toss(p, hand, bottle);
-        } else {
-            p.sendSystemMessage(Component.literal("A note from the sea: ").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
-        }
-    }
-
-    private static void seal(ServerPlayer p, InteractionHand hand, ItemStack bottle) {
-        ItemStack book = p.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
-        String text = clean(pageOne(book));
+    /**
+     * The writing screen was saved on a bottle (the BottleWriting mixin, after the game wrote page 1 onto it): the line
+     * is cleaned and filtered, kept as the draft with its writer, or wiped. Public for tests.
+     */
+    public static void written(ServerPlayer p, ItemStack bottle) {
+        if (!isBottle(bottle)) return;
+        List<Line> lines = chain(bottle);
+        String text = clean(draft(bottle));
         if (text.isEmpty()) {
-            tell(p, "Hold a Book and Quill with something on page 1 in your other hand.");
+            setDraft(bottle, "");
+            return;
+        }
+        if (lines.size() >= MAX_LINES) {
+            setDraft(bottle, "");
+            tell(p, "This bottle is full. Drop it in water to send it on.");
             return;
         }
         Boolean ok = filter != null ? Boolean.valueOf(filter.test(text)) : chatGuard(text);
-        if (ok == null) {
-            tell(p, "Notes can't be sealed right now.");
+        if (ok == null || !ok) {
+            setDraft(bottle, "");
+            tell(p, ok == null ? "Bottles can't be written right now." : "That can't be sent.");
             return;
         }
-        if (!ok) {
-            tell(p, "That note can't be sent.");
-            return;
-        }
-        ItemStack note = sealed(text, p.getUUID(), p.getName().getString());
-        bottle.shrink(1);
-        if (bottle.isEmpty()) p.setItemInHand(hand, note);
-        else p.getInventory().placeItemBackInInventory(note, net.minecraft.util.Prediction.SERVER_ONLY);
-        FoundryMod.LOG.info("Foundry: bottle sealed by {} ({}): {}", p.getName().getString(), p.getUUID(), text);
-        tell(p, "Sealed. Sneak + right click to throw it out to sea.");
+        setDraft(bottle, text);
+        store(bottle, lines, p.getUUID(), p.getName().getString());
+        FoundryMod.LOG.info("Foundry: bottle line by {} ({}): {}", p.getName().getString(), p.getUUID(), text);
+        tell(p, "Written. Drop it in water to send it off.");
     }
 
-    private static void toss(ServerPlayer p, InteractionHand hand, ItemStack bottle) {
-        load(p.level().getServer());
-        long now = now();
-        Long last = LAST_SEND.get(p.getUUID());
-        if (last != null && now - last < SEND_WAIT_MINUTES * 60_000L) {
-            long mins = (SEND_WAIT_MINUTES * 60_000L - (now - last) + 59_999) / 60_000;
-            tell(p, "Your last bottle only just left. Try again in " + mins + "m.");
-            return;
-        }
-        if (SEA.stream().anyMatch(b -> b.thrower().equals(p.getUUID())) || THROWN.containsValue(p.getUUID())) {
-            tell(p, "You already have a bottle out at sea.");
-            return;
-        }
-        ItemStack thrown = bottle.split(1);
-        Vec3 look = p.getLookAngle();
-        ItemEntity e = new ItemEntity(p.level(), p.getX(), p.getEyeY() - 0.3, p.getZ(), thrown,
-                look.x * 0.6, look.y * 0.6 + 0.2, look.z * 0.6);
-        e.setPickUpDelay(40);
-        p.level().addFreshEntity(e);
-        THROWN.put(e.getUUID(), p.getUUID());
-        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SPLASH_POTION_THROW, SoundSource.PLAYERS, 0.6f, 1.2f);
+    private static void setDraft(ItemStack bottle, String text) {
+        bottle.set(DataComponents.WRITABLE_BOOK_CONTENT, text.isEmpty() ? WritableBookContent.EMPTY
+                : new WritableBookContent(List.of(Filterable.passThrough(text))));
+    }
+
+    /** The bottle's right click (its on_use "bottle" action): the writing screen opens by itself; the lines show too. */
+    public static void use(ServerPlayer p) {
+        ItemStack bottle = isBottle(p.getMainHandItem()) ? p.getMainHandItem() : p.getOffhandItem();
+        List<Line> lines = chain(bottle);
+        if (lines.isEmpty()) return;
+        p.sendSystemMessage(Component.literal("A note from the sea:").withStyle(ChatFormatting.AQUA));
+        for (Line l : lines) p.sendSystemMessage(Component.literal("  " + l.text()).withStyle(ChatFormatting.WHITE));
     }
 
     // ---- the sea ----
@@ -231,9 +271,8 @@ public final class Bottles {
     static void tick(MinecraftServer server) {
         if (server.getTickCount() % 10 != 0) return;
         load(server);
-        // thrown bottles: one that touches water sinks and joins the sea; one picked up or gone is let go
-        if (!THROWN.isEmpty()) {
-            for (var it = THROWN.entrySet().iterator(); it.hasNext(); ) {
+        if (!DROPPED.isEmpty()) {
+            for (var it = DROPPED.entrySet().iterator(); it.hasNext(); ) {
                 var e = it.next();
                 ItemEntity item = null;
                 for (ServerLevel level : server.getAllLevels()) {
@@ -243,29 +282,57 @@ public final class Bottles {
                     it.remove();
                     continue;
                 }
-                if (item.isInWater()) {
-                    ItemStack stack = item.getItem();
-                    String text = note(stack);
-                    if (text != null) launch(text, writer(stack), writerName(stack), e.getValue(), item.level().getRandom().nextDouble());
-                    ((ServerLevel) item.level()).sendParticles(ParticleTypes.SPLASH, item.getX(), item.getY(), item.getZ(), 12, 0.3, 0.1, 0.3, 0.1);
-                    item.discard();
-                    it.remove();
-                }
+                if (!item.isInWater()) continue;
+                it.remove();
+                send(server, item, e.getValue());
             }
         }
         if (server.getTickCount() % 400 == 0) washUp(server);
     }
 
+    /** A dropped bottle touched water: within the limits it sinks and joins the sea; past them it just floats. */
+    private static void send(MinecraftServer server, ItemEntity item, UUID by) {
+        ServerPlayer sender = server.getPlayerList().getPlayer(by);
+        long now = now();
+        Long last = LAST_SEND.get(by);
+        if (last != null && now - last < SEND_WAIT_MINUTES * 60_000L) {
+            long mins = (SEND_WAIT_MINUTES * 60_000L - (now - last) + 59_999) / 60_000;
+            if (sender != null) tell(sender, "Your last bottle only just left. Try again in " + mins + "m.");
+            return;
+        }
+        if (SEA.stream().anyMatch(b -> b.thrower().equals(by))) {
+            if (sender != null) tell(sender, "You already have a bottle out at sea.");
+            return;
+        }
+        ItemStack stack = item.getItem();
+        List<Line> lines = new ArrayList<>(chain(stack));
+        String draft = clean(draft(stack));
+        CompoundTag tag = data(stack);
+        if (!draft.isEmpty() && lines.size() < MAX_LINES) {
+            UUID writer = tag.getString("foundry_bottle_draft_by").map(UUID::fromString).orElse(by);
+            lines.add(new Line(draft, writer, tag.getString("foundry_bottle_draft_name").orElse("?")));
+        }
+        if (lines.isEmpty()) return;
+        launch(lines, by, item.level().getRandom().nextDouble());
+        ((ServerLevel) item.level()).sendParticles(ParticleTypes.SPLASH, item.getX(), item.getY(), item.getZ(), 12, 0.3, 0.1, 0.3, 0.1);
+        item.discard();
+    }
+
     /** A bottle sinks: it joins the sea, due 10 to 30 minutes from now ({@code roll} 0 to 1). */
-    static void launch(String text, UUID writer, String writerName, UUID thrower, double roll) {
-        SEA.add(new AtSea(text, writer, writerName, thrower, now() + MIN_TRIP_MS + (long) (roll * (MAX_TRIP_MS - MIN_TRIP_MS))));
+    static void launch(List<Line> lines, UUID thrower, double roll) {
+        SEA.add(new AtSea(List.copyOf(lines), thrower, now() + MIN_TRIP_MS + (long) (roll * (MAX_TRIP_MS - MIN_TRIP_MS))));
         while (SEA.size() > MAX_AT_SEA) SEA.remove(0);
         LAST_SEND.put(thrower, now());
         save();
     }
 
-    /** Bottles that are due wash up at a random online player who neither wrote nor threw them. Public for tests. */
+    /** Bottles that are due wash up at a random online player who wrote none of it and did not send it. Public for tests. */
     public static void washUp(MinecraftServer server) {
+        washUp(server, null);
+    }
+
+    /** As {@link #washUp(MinecraftServer)}, but only to {@code only} when given (tests: other tests' players are online too). */
+    public static void washUp(MinecraftServer server, ServerPlayer only) {
         long now = now();
         boolean changed = false;
         for (var it = SEA.iterator(); it.hasNext(); ) {
@@ -273,13 +340,15 @@ public final class Bottles {
             if (b.due() > now) continue;
             List<ServerPlayer> who = new ArrayList<>();
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                if (!p.getUUID().equals(b.writer()) && !p.getUUID().equals(b.thrower()) && p.isAlive() && !p.isSpectator()) who.add(p);
+                boolean wrote = b.chain().stream().anyMatch(l -> l.writer().equals(p.getUUID()));
+                if (!wrote && !p.getUUID().equals(b.thrower()) && p.isAlive() && !p.isSpectator() && (only == null || p == only)) who.add(p);
             }
             if (who.isEmpty()) continue;
             ServerPlayer finder = who.get(server.overworld().getRandom().nextInt(who.size()));
-            ItemEntity e = new ItemEntity(finder.level(), finder.getX(), finder.getY() + 0.5, finder.getZ(),
-                    sealed(b.text(), b.writer(), b.writerName()));
+            ItemEntity e = new ItemEntity(finder.level(), finder.getX(), finder.getY() + 0.5, finder.getZ(), sealed(b.chain()));
+            arriving = e.getUUID();
             finder.level().addFreshEntity(e);
+            arriving = null;
             finder.sendSystemMessage(Component.literal("A bottle washed up near you.").withStyle(ChatFormatting.AQUA));
             it.remove();
             changed = true;
@@ -289,17 +358,24 @@ public final class Bottles {
 
     // ---- staff ----
 
-    /** /foundry bottle who: the writer of the sealed bottle in the staff member's hand. */
+    /** /foundry bottle who: each line of the bottle in the staff member's hand, with its writer. */
     static int who(net.minecraft.commands.CommandSourceStack source) {
         if (!(source.getEntity() instanceof ServerPlayer p)) return 0;
         ItemStack stack = p.getMainHandItem();
-        UUID writer = writer(stack);
-        if (writer == null) {
-            source.sendFailure(Component.literal("Hold a sealed bottle."));
+        List<Line> lines = chain(stack);
+        if (lines.isEmpty()) {
+            source.sendFailure(Component.literal("Hold a bottle with a note in it."));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Written by " + writerName(stack) + " (" + writer + "): " + note(stack)), false);
-        return 1;
+        for (Line l : lines) {
+            source.sendSuccess(() -> Component.literal(l.writerName() + " (" + l.writer() + "): " + l.text()), false);
+        }
+        String draft = draft(stack);
+        if (!draft.isEmpty()) {
+            String by = data(stack).getString("foundry_bottle_draft_name").orElse("?");
+            source.sendSuccess(() -> Component.literal("Not sent yet, by " + by + ": " + draft), false);
+        }
+        return lines.size();
     }
 
     // ---- saving ----
@@ -314,15 +390,31 @@ public final class Bottles {
         if (!persist) return;
         try {
             Path f = file();
-            if (!Files.isRegularFile(f)) return;
-            for (var el : JsonParser.parseString(Files.readString(f)).getAsJsonObject().getAsJsonArray("sea")) {
-                JsonObject o = el.getAsJsonObject();
-                SEA.add(new AtSea(o.get("text").getAsString(), UUID.fromString(o.get("writer").getAsString()),
-                        o.get("writerName").getAsString(), UUID.fromString(o.get("thrower").getAsString()), o.get("due").getAsLong()));
-            }
+            if (Files.isRegularFile(f)) SEA.addAll(parseSea(Files.readString(f)));
         } catch (Exception e) {
             FoundryMod.LOG.warn("Foundry: could not read bottles.json: {}", e.toString());
         }
+    }
+
+    /** The sea from bottles.json; a bottle saved before the chain (text, writer, writerName) is a chain of one. */
+    public static List<AtSea> parseSea(String json) {
+        List<AtSea> out = new ArrayList<>();
+        for (var el : JsonParser.parseString(json).getAsJsonObject().getAsJsonArray("sea")) {
+            JsonObject o = el.getAsJsonObject();
+            List<Line> lines = new ArrayList<>();
+            if (o.has("chain")) {
+                for (var l : o.getAsJsonArray("chain")) {
+                    JsonObject c = l.getAsJsonObject();
+                    lines.add(new Line(c.get("text").getAsString(), UUID.fromString(c.get("writer").getAsString()),
+                            c.get("writerName").getAsString()));
+                }
+            } else {
+                lines.add(new Line(o.get("text").getAsString(), UUID.fromString(o.get("writer").getAsString()),
+                        o.get("writerName").getAsString()));
+            }
+            out.add(new AtSea(lines, UUID.fromString(o.get("thrower").getAsString()), o.get("due").getAsLong()));
+        }
+        return out;
     }
 
     private static void save() {
@@ -330,9 +422,15 @@ public final class Bottles {
         JsonArray sea = new JsonArray();
         for (AtSea b : SEA) {
             JsonObject o = new JsonObject();
-            o.addProperty("text", b.text());
-            o.addProperty("writer", b.writer().toString());
-            o.addProperty("writerName", b.writerName());
+            JsonArray chain = new JsonArray();
+            for (Line l : b.chain()) {
+                JsonObject c = new JsonObject();
+                c.addProperty("text", l.text());
+                c.addProperty("writer", l.writer().toString());
+                c.addProperty("writerName", l.writerName());
+                chain.add(c);
+            }
+            o.add("chain", chain);
             o.addProperty("thrower", b.thrower().toString());
             o.addProperty("due", b.due());
             sea.add(o);
@@ -350,11 +448,11 @@ public final class Bottles {
         p.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.AQUA), true);
     }
 
-    /** For tests: an empty sea, no sends and no thrown bottles. */
+    /** For tests: an empty sea, no sends and no dropped bottles. */
     public static void resetForTest() {
         SEA.clear();
         LAST_SEND.clear();
-        THROWN.clear();
+        DROPPED.clear();
         loaded = true;
         clockShift = 0;
     }
@@ -365,6 +463,6 @@ public final class Bottles {
     }
 
     static void clear() {
-        THROWN.clear();
+        DROPPED.clear();
     }
 }

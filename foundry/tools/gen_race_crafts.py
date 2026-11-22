@@ -205,10 +205,9 @@ WALL_SAFE = [
 # Message in a Bottle (owner, 2026-11-20: "finish these"): a short note to a stranger (foundry.mc.Bottles). ChatGuard
 # checks it before it seals; without ChatGuard nothing seals.
 MESSAGE_BOTTLE = [
-    dict(key="message_bottle", name="Message in a Bottle", base="minecraft:paper", stack=16,
-         lore=["Sneak + right click with a Book and Quill", "in your other hand: seal page 1 inside.",
-               "Then sneak + right click to throw it out to sea.", "It washes up for someone else to read.",
-               "Merfolk made."],
+    dict(key="message_bottle", name="Message in a Bottle", base="minecraft:writable_book", stack=1,
+         lore=["Right click: write a line.", "Drop it in water to send it off.",
+               "Found one? Add your line and send it on.", "Merfolk made."],
          mechanics=[{"trigger": "on_use", "actions": [{"type": "bottle"}]}],
          recipe=(["minecraft:glass_bottle", "minecraft:kelp", "minecraft:string"], 2, "a glass bottle, a kelp, a string")),
 ]
