@@ -99,7 +99,9 @@ public final class Trinkets {
     private static void flop(ServerPlayer p, long now) {
         boolean in = p.isInWater();
         Boolean was = WAS_IN_WATER.put(p.getUUID(), in);
-        if (was == null || !was || in || p.getDeltaMovement().y <= 0) return;
+        // the client's own motion: the server's copy of a player's velocity is not where they really go (live, owner
+        // 2026-11-22: "what does the_fih do? I don't hear anything")
+        if (was == null || !was || in || PlayerMotion.of(p).y <= 0) return;
         Long last = LAST_FLOP.get(p.getUUID());
         if (last != null && now - last < 10) return;
         LAST_FLOP.put(p.getUUID(), now);

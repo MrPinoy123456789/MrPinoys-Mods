@@ -70,7 +70,9 @@ public final class MerfolkTrinketsGameTest {
         helper.runAfterDelay(24, () -> {
             helper.assertTrue(Trinkets.lastFlop(fish.getUUID()) == null, "it flopped while still in the water");
             field(fish, "wasTouchingWater", false);
-            fish.setDeltaMovement(0, 0.4, 0);
+            // as a real client: the server's own velocity stays at rest, the client reports it is going up
+            fish.setDeltaMovement(0, -0.08, 0);
+            fish.setKnownMovement(new Vec3(0, 0.4, 0));
         });
         helper.runAfterDelay(27, () -> {
             helper.assertTrue(Trinkets.lastFlop(fish.getUUID()) != null, "no flop on jumping out of the water");
