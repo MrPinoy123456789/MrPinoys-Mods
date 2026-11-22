@@ -171,15 +171,15 @@ public final class MerfolkBlocks {
             return;
         }
         ItemStack disc = discs.get(level.getRandom().nextInt(discs.size()));
-        var song = JukeboxSong.fromStack(disc).orElse(null);
-        if (song == null) return;
-        var sound = song.value().soundEvent();
+        var pick = SingingShell.pick(disc);
+        if (pick == null) return;
+        var sound = pick.sound();
         level.playSeededSound(null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.RECORDS,
                 SingingShell.RANGE / 16f, 1f, level.getRandom().nextLong());
         var at = net.minecraft.world.phys.Vec3.atCenterOf(pos);
-        TUNES.put(key(level, pos), new Tune(sound.value().location(), now + song.value().lengthInTicks(), now,
+        TUNES.put(key(level, pos), new Tune(sound.value().location(), now + pick.ticks(), now,
                 SingingShell.inEarshot(level, at)));
-        by.sendSystemMessage(Component.literal("Now playing: ").append(song.value().description()).withStyle(ChatFormatting.AQUA), true);
+        by.sendSystemMessage(Component.literal("Now playing: ").append(pick.name()).withStyle(ChatFormatting.AQUA), true);
     }
 
     static void stopAt(ServerLevel level, BlockPos pos) {
@@ -222,7 +222,7 @@ public final class MerfolkBlocks {
         @Override
         protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                 InteractionHand hand, BlockHitResult hit) {
-            if (!stack.has(DataComponents.JUKEBOX_PLAYABLE)) return InteractionResult.TRY_WITH_EMPTY_HAND;
+            if (!SingingShell.playable(stack)) return InteractionResult.TRY_WITH_EMPTY_HAND;
             if (!(level.getBlockEntity(pos) instanceof PlacedShellEntity be) || !(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
             if (be.discs.size() >= SingingShell.CAPACITY) {
                 sp.sendSystemMessage(Component.literal("The shell is full (" + SingingShell.CAPACITY + ")").withStyle(ChatFormatting.AQUA), true);

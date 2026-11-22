@@ -90,6 +90,36 @@ public final class SingingShell {
         return s.getItem() instanceof FoundryItem f && contentId.equals(f.contentId());
     }
 
+    /**
+     * What one pick plays: the sound, how long it lasts, and its name. A disc plays its song; a mob head plays that mob's
+     * noise, as a note block does with the head on it (owner, 2026-11-22: "build both"), and lasts {@value #HEAD_TICKS}
+     * ticks. The shell's own wait between plays (3 seconds) keeps a shell of heads from firing nonstop.
+     */
+    public record Pick(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound, long ticks, Component name) {}
+
+    static final int HEAD_TICKS = 40;
+
+    /** True for what the shell holds: a music disc, or a mob head with a sound (never a player head). */
+    public static boolean playable(ItemStack s) {
+        return s.has(DataComponents.JUKEBOX_PLAYABLE) || headSound(s) != null;
+    }
+
+    /** A mob head's noise, the one a note block makes with it on top (its block's instrument); null otherwise. */
+    private static net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> headSound(ItemStack s) {
+        if (s.isEmpty() || s.is(net.minecraft.world.item.Items.PLAYER_HEAD)
+                || !(s.getItem() instanceof net.minecraft.world.item.BlockItem block)) return null;
+        var instrument = block.getBlock().defaultBlockState().instrument();
+        return instrument.worksAboveNoteBlock() && instrument.hasCustomSound() == false ? instrument.getSoundEvent() : null;
+    }
+
+    /** What this disc or head plays, or null. */
+    public static Pick pick(ItemStack disc) {
+        var song = JukeboxSong.fromStack(disc).orElse(null);
+        if (song != null) return new Pick(song.value().soundEvent(), song.value().lengthInTicks(), song.value().description());
+        var head = headSound(disc);
+        return head == null ? null : new Pick(head, HEAD_TICKS, disc.getHoverName());
+    }
+
     /** The discs in a shell, in the order they went in. */
     public static List<ItemStack> discs(ItemStack shell) {
         var c = shell.get(DataComponents.CONTAINER);
@@ -102,11 +132,10 @@ public final class SingingShell {
         shell.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(discs));
         List<Component> lines = new ArrayList<>();
         for (String l : baseLore) lines.add(Component.literal(l));
-        lines.add(Component.literal(discs.isEmpty() ? "Empty" : "Holds " + discs.size() + (discs.size() == 1 ? " disc" : " discs"))
-                .withStyle(ChatFormatting.AQUA));
+        lines.add(Component.literal(discs.isEmpty() ? "Empty" : "Holds " + discs.size()).withStyle(ChatFormatting.AQUA));
         for (ItemStack d : discs) {
-            JukeboxSong.fromStack(d).ifPresent(song -> lines.add(Component.literal("  ").append(song.value().description())
-                    .withStyle(ChatFormatting.GRAY)));
+            Pick pick = pick(d);
+            if (pick != null) lines.add(Component.literal("  ").append(pick.name()).withStyle(ChatFormatting.GRAY));
         }
         shell.set(DataComponents.LORE, new ItemLore(lines));
     }
@@ -135,8 +164,8 @@ public final class SingingShell {
             tell(p, "Took out " + name(last));
             return;
         }
-        if (!other.has(DataComponents.JUKEBOX_PLAYABLE)) {
-            tell(p, "Only music discs go in");
+        if (!playable(other)) {
+            tell(p, "Only music discs and mob heads go in");
             return;
         }
         if (discs.size() >= CAPACITY) {
@@ -161,16 +190,16 @@ public final class SingingShell {
             return;
         }
         ItemStack disc = discs.get(p.getRandom().nextInt(discs.size()));
-        var song = JukeboxSong.fromStack(disc).orElse(null);
-        if (song == null) return;
-        var sound = song.value().soundEvent();
+        Pick pick = pick(disc);
+        if (pick == null) return;
+        var sound = pick.sound();
         // a volume of 1.5 is heard about 24 blocks off (16 a point of volume past 1)
         p.level().playSeededSound(null, p, sound, SoundSource.RECORDS, RANGE / 16f, 1f, p.getRandom().nextLong());
         long now = p.level().getServer().getTickCount();
         var heard = inEarshot(p.level(), p.position());
         heard.add(p.getUUID());
-        PLAYING.put(p.getUUID(), new Playing(sound.value().location(), contentId, now + song.value().lengthInTicks(), heard));
-        p.sendSystemMessage(Component.literal("Now playing: ").append(song.value().description())
+        PLAYING.put(p.getUUID(), new Playing(sound.value().location(), contentId, now + pick.ticks(), heard));
+        p.sendSystemMessage(Component.literal("Now playing: ").append(pick.name())
                 .withStyle(ChatFormatting.AQUA), true);
     }
 
@@ -214,7 +243,8 @@ public final class SingingShell {
     }
 
     private static String name(ItemStack disc) {
-        return JukeboxSong.fromStack(disc).map(s -> s.value().description().getString()).orElse(disc.getHoverName().getString());
+        Pick pick = pick(disc);
+        return pick != null ? pick.name().getString() : disc.getHoverName().getString();
     }
 
     private static void tell(ServerPlayer p, String text) {

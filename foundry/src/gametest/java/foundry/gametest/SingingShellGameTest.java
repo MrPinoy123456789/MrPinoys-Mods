@@ -252,4 +252,36 @@ public final class SingingShellGameTest {
         helper.assertTrue(mixed[0] == 1, "a creative set down broken in survival gave a second shell: " + mixed[0]);
         helper.succeed();
     }
+
+    /**
+     * Mob heads (owner, 2026-11-22: "build both"): a zombie head goes in and plays the zombie's noise for two seconds,
+     * as a note block does; a player head is refused; the shell's 3 second wait still holds between plays.
+     */
+    @GameTest(maxTicks = 20)
+    public void aMobHeadPlaysItsNoiseAndAPlayerHeadStaysOut(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var p = RaceCraftsGameTest.player(helper, 1.5, 1.5);
+        p.setItemInHand(InteractionHand.MAIN_HAND, shell());
+        p.setShiftKeyDown(true);
+        p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.PLAYER_HEAD));
+        SingingShell.swapDisc(p, ID);
+        helper.assertValueEqual(SingingShell.discs(p.getMainHandItem()).size(), 0, "a player head went in");
+        p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ZOMBIE_HEAD));
+        SingingShell.swapDisc(p, ID);
+        helper.assertValueEqual(SingingShell.discs(p.getMainHandItem()).size(), 1, "a zombie head did not go in");
+        p.setShiftKeyDown(false);
+        RaceCraftsGameTest.item(ID).use(level, p, InteractionHand.MAIN_HAND);
+        var playing = SingingShell.playing(p.getUUID());
+        helper.assertTrue(playing != null && playing.sound().toString().equals("minecraft:block.note_block.imitate.zombie"),
+                "the zombie head did not play the zombie: " + playing);
+        long now = level.getServer().getTickCount();
+        helper.assertTrue(playing.until() - now <= 40, "a head plays longer than 2 seconds: " + (playing.until() - now));
+        // the 3 second wait between plays holds for heads too
+        RaceCraftsGameTest.item(ID).use(level, p, InteractionHand.MAIN_HAND);
+        helper.assertTrue(SingingShell.playing(p.getUUID()) == playing, "a second right click at once played again");
+        helper.assertTrue(SingingShell.playable(new ItemStack(Items.CREEPER_HEAD)) && SingingShell.playable(new ItemStack(Items.DRAGON_HEAD))
+                && SingingShell.playable(new ItemStack(Items.WITHER_SKELETON_SKULL)) && SingingShell.playable(new ItemStack(Items.PIGLIN_HEAD))
+                && SingingShell.playable(new ItemStack(Items.SKELETON_SKULL)), "a mob head with a sound is refused");
+        helper.succeed();
+    }
 }
