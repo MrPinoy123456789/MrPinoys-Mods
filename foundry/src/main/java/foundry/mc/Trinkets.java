@@ -28,8 +28,10 @@ import net.minecraft.world.phys.Vec3;
  * <ul>
  *   <li>driftwood: in water, not sneaking, the holder floats up to the surface and bobs there.</li>
  *   <li>fih: jumping up out of water flops like a fish (a cod's flop and a splash).</li>
- *   <li>sharks: opening a completely full chest pops a fin of bubbles over it; standing near ten or more chests says
- *       "oh my sharks" on the action bar, at most every two minutes.</li>
+ *   <li>sharks: every full chest within six blocks (no empty slot) shows its holder a fin, once a second, without
+ *       opening it (it used to pop on opening, behind the chest screen, so nobody saw it: live, owner 2026-11-22, "the oh
+ *       my sharks fin thing doesn't work"); standing near ten or more chests says "oh my sharks", at most every two
+ *       minutes.</li>
  * </ul>
  * And two used by hand: sparkles (the Mermaid's Comb, a trail on another player for a few minutes, cosmetic, so it
  * crosses the PvE line) and the Sniffer's Whistle (sniffers nearby walk to the player and dig again sooner).
@@ -69,10 +71,6 @@ public final class Trinkets {
     }
 
     static void register() {
-        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (player instanceof ServerPlayer sp && level instanceof ServerLevel sl) chestOpened(sp, sl, hit.getBlockPos());
-            return InteractionResult.PASS;
-        });
     }
 
     static void tick(MinecraftServer server) {
@@ -83,6 +81,7 @@ public final class Trinkets {
             if (!ON.containsKey(p.getUUID()) || !p.isAlive() || p.isSpectator()) continue;
             if (on(p, "driftwood")) float_(p);
             if (on(p, "fih")) flop(p, now);
+            if (now % 20 == 0 && on(p, "sharks")) fins(p);
         }
     }
 
@@ -143,27 +142,50 @@ public final class Trinkets {
         return LAST_FLOP.get(player);
     }
 
-    /** Oh My Sharks: a full chest opened by a holder gets a fin of bubbles over it. True when it did (for tests). */
-    public static boolean chestOpened(ServerPlayer p, ServerLevel level, BlockPos pos) {
-        if (!on(p, "sharks")) return false;
-        var state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof ChestBlock chest)) return false;
-        Container box = ChestBlock.getContainer(chest, state, level, pos, true);
-        if (box == null || !full(box)) return false;
-        // a fin: a short rising column, leaning back at the top
-        for (int i = 0; i < 6; i++) {
-            level.sendParticles(ParticleTypes.BUBBLE_POP, pos.getX() + 0.5 - i * 0.04, pos.getY() + 1.1 + i * 0.12,
-                    pos.getZ() + 0.5, 2, 0.02, 0.02, 0.02, 0);
+    /** The full chests each holder was last shown a fin over (for tests and for the splash on a new one). */
+    private static final Map<UUID, java.util.Set<BlockPos>> FINS = new HashMap<>();
+    private static final net.minecraft.core.particles.DustParticleOptions FIN =
+            new net.minecraft.core.particles.DustParticleOptions(0x5A6B7C, 1.4f);
+
+    /**
+     * Oh My Sharks, once a second: every full chest within six blocks shows its holder a fin, a grey triangle of dust
+     * standing over it, sent to the holder only. A chest newly spotted gets a little splash sound. Public for tests.
+     */
+    public static java.util.Set<BlockPos> fins(ServerPlayer p) {
+        ServerLevel level = p.level();
+        BlockPos at = p.blockPosition();
+        java.util.Set<BlockPos> found = new java.util.HashSet<>();
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-CHEST_RADIUS, -CHEST_RADIUS, -CHEST_RADIUS),
+                at.offset(CHEST_RADIUS, CHEST_RADIUS, CHEST_RADIUS))) {
+            if (!level.isLoaded(q)) continue;
+            var state = level.getBlockState(q);
+            if (!(state.getBlock() instanceof ChestBlock chest)) continue;
+            Container box = ChestBlock.getContainer(chest, state, level, q, true);
+            if (box != null && full(box)) found.add(q.immutable());
         }
-        level.playSound(null, pos, SoundEvents.DOLPHIN_PLAY, SoundSource.PLAYERS, 0.6f, 1.3f);
-        return true;
+        java.util.Set<BlockPos> before = FINS.getOrDefault(p.getUUID(), java.util.Set.of());
+        for (BlockPos q : found) {
+            // a fin: rows narrowing as they rise, leaning back, like a shark cutting the surface
+            for (int row = 0; row < 5; row++) {
+                for (int i = 0; i < 5 - row; i++) {
+                    double x = q.getX() + 0.3 + i * 0.1 + row * 0.07, y = q.getY() + 1.15 + row * 0.13;
+                    level.sendParticles(p, FIN, true, false, x, y, q.getZ() + 0.5, 1, 0, 0, 0, 0);
+                }
+            }
+            if (!before.contains(q)) AbilityBar.play(p, net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.DOLPHIN_PLAY), 0.7f, 1.3f);
+        }
+        FINS.put(p.getUUID(), found);
+        return found;
     }
 
+    /** The chests this holder was last shown a fin over (for tests). */
+    public static java.util.Set<BlockPos> finsShownTo(ServerPlayer p) {
+        return FINS.getOrDefault(p.getUUID(), java.util.Set.of());
+    }
+
+    /** A chest is full when no slot is empty, as a player sees it. */
     private static boolean full(Container box) {
-        for (int i = 0; i < box.getContainerSize(); i++) {
-            var s = box.getItem(i);
-            if (s.isEmpty() || s.getCount() < s.getMaxStackSize()) return false;
-        }
+        for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).isEmpty()) return false;
         return true;
     }
 
@@ -283,6 +305,7 @@ public final class Trinkets {
         WAS_IN_WATER.clear();
         LAST_FLOP.clear();
         SHARKS_TOLD.clear();
+        FINS.clear();
         SHARKS_RUNS.clear();
         SPARKLE_UNTIL.clear();
     }

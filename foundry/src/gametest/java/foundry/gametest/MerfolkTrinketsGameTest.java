@@ -90,13 +90,16 @@ public final class MerfolkTrinketsGameTest {
         helper.setBlock(half, Blocks.CHEST);
         var fullBox = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(full, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
         var halfBox = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getBlockEntity(half, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
-        for (int i = 0; i < fullBox.getContainerSize(); i++) fullBox.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
-        halfBox.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        // full as a player sees it: every slot used, stacks not topped up; the other has one empty slot
+        for (int i = 0; i < fullBox.getContainerSize(); i++) fullBox.setItem(i, new ItemStack(Items.COBBLESTONE, 3));
+        for (int i = 1; i < halfBox.getContainerSize(); i++) halfBox.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
         for (int i = 0; i < 8; i++) helper.setBlock(new BlockPos(i % 4 + 4, 2, 8 + i / 4 * 2), Blocks.CHEST);
-        helper.runAfterDelay(22, () -> {
-            var level = helper.getLevel();
-            helper.assertTrue(Trinkets.chestOpened(hoarder, level, helper.absolutePos(full)), "no fin over a full chest");
-            helper.assertFalse(Trinkets.chestOpened(hoarder, level, helper.absolutePos(half)), "a fin over a half full chest");
+        // live bug (owner, 2026-11-22: "the oh my sharks fin thing doesn't work"): the fin shows on its own, once a
+        // second, with no chest opened (it used to pop behind the chest screen)
+        helper.runAfterDelay(45, () -> {
+            var shown = Trinkets.finsShownTo(hoarder);
+            helper.assertTrue(shown.contains(helper.absolutePos(full)), "no fin over a full chest by itself: " + shown);
+            helper.assertFalse(shown.contains(helper.absolutePos(half)), "a fin over a chest with an empty slot");
             int near = Trinkets.sharksNear(hoarder);
             helper.assertTrue(near >= 10, "ten chests nearby counted as " + near);
             helper.succeed();

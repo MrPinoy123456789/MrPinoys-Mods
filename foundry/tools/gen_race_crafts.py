@@ -164,7 +164,7 @@ MERFOLK_TRINKETS = [
          recipe=(["minecraft:bone", "minecraft:prismarine_shard", "minecraft:prismarine_shard", "minecraft:sea_pickle"], 1,
                  "a bone, 2 prismarine shards, a sea pickle")),
     dict(charm("oh_my_sharks", "Oh My Sharks", "minecraft:prismarine_shard",
-               ["Off hand: a fin pops over a full chest.", "Too many chests? You'll hear about it.", "Merfolk made."], 0,
+               ["Off hand: full chests nearby show a fin.", "Too many chests? You'll hear about it.", "Merfolk made."], 0,
                [offhand([], [trinket("sharks")])]),
          recipe=(["minecraft:string", "minecraft:bone_meal", "minecraft:bone_meal", "minecraft:bone_meal",
                   "minecraft:prismarine_shard"], 1, "a string, 3 bone meal, a prismarine shard")),
