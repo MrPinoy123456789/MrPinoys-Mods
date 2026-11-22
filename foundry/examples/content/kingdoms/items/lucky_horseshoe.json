@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:lucky_horseshoe",
+  "display_name": "Lucky Horseshoe",
+  "lore": [
+    "Right click: a saddled horse,",
+    "and you're riding.",
+    "Get off and it's gone.",
+    "Humans only. 10s recharge.",
+    "Craft (Humans): a saddle, 3 iron ingots, a golden carrot."
+  ],
+  "base_item": "minecraft:iron_ingot",
+  "texture": "kingdoms:item/lucky_horseshoe",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "require_permission": "race:aurelia",
+  "locked_message": "Only the Humans of Aurelia can call a steed.",
+  "mechanics": [
+    {
+      "name": "Steed",
+      "trigger": "on_use",
+      "cooldown_ticks": 200,
+      "actions": [
+        {
+          "type": "summon_steed"
+        }
+      ]
+    }
+  ]
+}

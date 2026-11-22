@@ -193,6 +193,8 @@ public final class MechanicTypes {
         action("bottle");
         // The Fih's fish slap (foundry.mc.Trinkets.fishSlap): the one struck is spun round to face the other way
         action("fish_slap", Param.target());
+        // The Lucky Horseshoe (foundry.mc.Steeds): a saddled horse under the player, gone when they get off
+        action("summon_steed");
         action("shell_play");
         action("sparkle", Param.integer("seconds", true, 5, 900), Param.target());
         action("whistle", Param.decimal("radius", true, 4, 48));

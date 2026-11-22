@@ -210,7 +210,18 @@ MESSAGE_BOTTLE = [
          recipe=(["minecraft:glass_bottle", "minecraft:kelp", "minecraft:string"], 2, "a glass bottle, a kelp, a string")),
 ]
 
-RACES = [("aurelia", "Humans", HUMAN), ("faeloria", "Fae", FAE),
+# The Lucky Horseshoe (owner, 2026-11-22: "an item that summons a mount that they immediately ride and disappears when
+# they dismount", then "build it"): Humans make it and only Humans use it, like a race weapon (foundry.mc.Steeds).
+HUMAN_STEED = [
+    dict(key="lucky_horseshoe", name="Lucky Horseshoe", base="minecraft:iron_ingot", stack=1,
+         require="race:aurelia", locked="Only the Humans of Aurelia can call a steed.",
+         lore=["Right click: a saddled horse,", "and you're riding.", "Get off and it's gone.", "Humans only. 10s recharge."],
+         mechanics=[{"name": "Steed", "trigger": "on_use", "cooldown_ticks": 200, "actions": [{"type": "summon_steed"}]}],
+         recipe=(["minecraft:saddle", "minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:iron_ingot",
+                  "minecraft:golden_carrot"], 1, "a saddle, 3 iron ingots, a golden carrot")),
+]
+
+RACES = [("aurelia", "Humans", HUMAN + HUMAN_STEED), ("faeloria", "Fae", FAE),
          ("azurius", "Merfolk", MERFOLK + MERFOLK_TRINKETS + SINGING_SHELL + WALL_SAFE + MESSAGE_BOTTLE)]
 
 COLLECTED = None
@@ -240,6 +251,9 @@ def main():
                 item["durability"] = w["durability"]
             if w.get("consume"):
                 item["consume"] = w["consume"]
+            if w.get("require"):
+                item["require_permission"] = w["require"]
+                item["locked_message"] = w["locked"]
             item["mechanics"] = w["mechanics"]
             write(os.path.join(CONTENT, "items", key + ".json"), item)
             recipe = {"schema_version": 1, "id": item_id, "type": "shapeless", "unlock_permission": "race:" + race,

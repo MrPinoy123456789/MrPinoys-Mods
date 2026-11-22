@@ -640,6 +640,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                 if (hit != null && hurt.contains(hit)) Combo.step(player, contentId, action.intParam("window", 30), action.intParam("steps", 3),
                         Boolean.parseBoolean(action.param("hold", "false")));
             }
+            case "summon_steed" -> Steeds.summon(player);
             case "summon_ally" -> StoneAlly.call(player, action.intParam("seconds", 60) * 20, action.decimalParam("leash", 32));
             case "crack_armour" -> {
                 // only a full strength blow cracks (the Runesteel Warhammer)

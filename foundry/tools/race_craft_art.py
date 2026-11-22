@@ -401,6 +401,43 @@ def bola():
     return grid(rows, pal)
 
 
+def lucky_horseshoe():
+    """An iron horseshoe, open end up for luck, nail holes along it and one gold nail, lit from the top left."""
+    inside = set()
+    for y in range(16):
+        for x in range(16):
+            cx, cy = x + 0.5, y + 0.5
+            arm = cy < 8 and (1 <= x <= 5 or 10 <= x <= 14) and y >= 1
+            r = ((cx - 8) ** 2 + (cy - 8) ** 2) ** 0.5
+            bend = cy >= 8 and 2.4 <= r <= 7.2 and y <= 15
+            if arm or bend:
+                inside.add((x, y))
+    ramp = {"o": (34, 34, 42), "D": (88, 90, 100), "M": (138, 140, 148), "L": (190, 192, 198), "H": (236, 236, 238)}
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    rim = {(x, y) for (x, y) in inside
+           if any((x + dx, y + dy) not in inside for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)))}
+    body = inside - rim
+    for (x, y) in inside:
+        if (x, y) in rim:
+            c = "o"
+        elif (x - 1, y) not in body or (x, y - 1) not in body:
+            c = "L"
+        elif (x + 1, y) not in body or (x, y + 1) not in body:
+            c = "D"
+        else:
+            c = "M"
+        px[x, y] = (*ramp[c], 255)
+    # the top of each arm catches the light; nail holes down each side; one gold nail
+    for x in (2, 11):
+        px[x, 2] = (*ramp["H"], 255)
+    for x, y in [(3, 4), (12, 4), (3, 7), (12, 7), (4, 11), (11, 11)]:
+        px[x, y] = (*ramp["D"], 255)
+    px[8, 13] = (255, 214, 72, 255)
+    px[7, 13] = (196, 140, 24, 255)
+    return im
+
+
 ART = {
     "trail_rations": trail_rations, "smiths_pasty": smiths_pasty, "knights_loaf": knights_loaf,
     "elixir_of_the_long_night": lambda: elixir((52, 44, 168)),
@@ -410,6 +447,7 @@ ART = {
     "driftwood_charm": driftwood_charm, "mermaids_comb": mermaids_comb, "the_fih": the_fih,
     "sniffers_whistle": sniffers_whistle, "oh_my_sharks": oh_my_sharks, "singing_shell": singing_shell,
     "wall_safe_shell": wall_safe_shell, "message_bottle": message_bottle, "bola": bola,
+    "lucky_horseshoe": lucky_horseshoe,
 }
 
 
