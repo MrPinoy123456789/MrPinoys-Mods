@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:lucky_crown",
+  "display_name": "Lucky Crown",
+  "lore": [
+    "The slot machine's top prize."
+  ],
+  "base_item": "minecraft:paper",
+  "texture": "kingdoms:item/lucky_crown",
+  "stack_size": 64,
+  "rarity": "rare"
+}
