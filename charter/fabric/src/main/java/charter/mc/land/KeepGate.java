@@ -60,10 +60,6 @@ public final class KeepGate {
         LAST_LOOK.remove(player);
     }
 
-    public static void apply(MinecraftServer server, CharterRuntime rt) {
-        apply(server, rt, server.getTickCount());
-    }
-
     /** Looks at each player who moved a block since the last look, and at everyone else every {@link #STILL_TICKS}. */
     public static void apply(MinecraftServer server, CharterRuntime rt, long tick) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -104,6 +100,8 @@ public final class KeepGate {
             if (!covers(rt, ref)) LAST_OUTSIDE.put(player.getUUID(), new Spot(dimension, player.getX(), player.getY(), player.getZ()));
             return;
         }
+        // Off a keep, a prisoner in custody or a cell stays where the jail holds them, and a duellist stays in the pit.
+        if (!inKeep && (charter.mc.justice.Jail.held(new PlayerId(player.getUUID())) || charter.mc.duel.Duels.inDuel(player))) return;
         Spot back = LAST_OUTSIDE.get(player.getUUID());
         if (inKeep) {
             // A keep: as it always was.
@@ -118,7 +116,7 @@ public final class KeepGate {
                     && Math.hypot(back.x() - player.getX(), back.z() - player.getZ()) <= WALK_BLOCKS
                     && !shut(player, rt, dimension, (int) Math.floor(back.x()) >> 4, (int) Math.floor(back.z()) >> 4);
             if (walked) returnTo(player, back.x(), back.y(), back.z());
-            else nearestOutside(player, rt, dimension);
+            else nearestOutside(player, rt, dimension, rt.state.root(ref.owner()));
         }
         int left = COOLDOWN.getOrDefault(player.getUUID(), 0);
         if (left <= 0) {
@@ -131,10 +129,11 @@ public final class KeepGate {
     }
 
     /**
-     * Onto the ground of the nearest chunk this player may stand in, two blocks in from its edge facing them; the
-     * overworld spawn when there is none within {@link #SEARCH_CHUNKS}. Claims are hash lookups; only the chosen chunk loads.
+     * Onto the ground of the nearest chunk outside {@code kingdom}'s land (its keep too, open or not) that this player may
+     * stand in, two blocks in from its edge facing them; the overworld spawn when there is none within
+     * {@link #SEARCH_CHUNKS}. Claims are hash lookups; only the chosen chunk loads.
      */
-    static void nearestOutside(ServerPlayer player, CharterRuntime rt, String dimension) {
+    static void nearestOutside(ServerPlayer player, CharterRuntime rt, String dimension, OrgId kingdom) {
         int cx = player.chunkPosition().x();
         int cz = player.chunkPosition().z();
         double px = player.getX();
@@ -148,6 +147,8 @@ public final class KeepGate {
             for (int x = cx - ring; x <= cx + ring; x++) {
                 for (int z = cz - ring; z <= cz + ring; z++) {
                     if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) != ring) continue;
+                    var there = rt.claims.at(dimension, x, z);
+                    if (there != null && rt.state.root(there.owner()).equals(kingdom)) continue;
                     if (shut(player, rt, dimension, x, z)) continue;
                     double nx = Math.max(x * 16 + 2, Math.min(x * 16 + 13.5, px));
                     double nz = Math.max(z * 16 + 2, Math.min(z * 16 + 13.5, pz));

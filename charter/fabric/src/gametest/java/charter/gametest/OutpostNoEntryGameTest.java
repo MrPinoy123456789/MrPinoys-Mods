@@ -92,6 +92,14 @@ public final class OutpostNoEntryGameTest {
             helper.assertTrue(!onFarm(kit, land, arrived) && !KeepGate.covers(kit.rt, kit.rt.claims.at(land.dimension(), arrived.chunkPosition().x(), arrived.chunkPosition().z())),
                     "A player who logged in on farm land was not moved out: " + arrived.position());
             helper.assertTrue(Math.abs(arrived.getX() - (kit.border - 12)) <= 16 + 4, "The login was moved far away, not just outside: " + arrived.position());
+            // Off the kingdom's land altogether: never into its keep, even with the keep open.
+            ServerPlayer east = kit.outsider();
+            KeepGate.forget(east.getUUID());
+            east.teleportTo(kit.border - 1.5, kit.y, kit.zc);
+            KeepGate.check(east, kit.rt);
+            var landed = kit.rt.claims.at(land.dimension(), east.chunkPosition().x(), east.chunkPosition().z());
+            helper.assertTrue(landed == null || !kit.rt.state.root(landed.owner()).equals(land.kingdom()),
+                    "A player moved off farm land was put in the same kingdom's keep: " + east.position());
             ServerPlayer flown = kit.outsider();
             flown.teleportTo(kit.border - 120, kit.y, kit.zc);
             KeepGate.check(flown, kit.rt);
