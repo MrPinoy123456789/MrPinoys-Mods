@@ -718,16 +718,7 @@ public final class RaceArmsGameTest {
     private static ServerPlayer enchantedGunner(GameTestHelper helper, double x, double z, int powder, Object... levels) {
         var p = gunner(helper, x, z, powder);
         for (int i = 0; i < levels.length; i += 2) p.getMainHandItem().enchant(ench(helper, (String) levels[i]), (Integer) levels[i + 1]);
-        inForce(p);
         return p;
-    }
-
-    /**
-     * The item in hand is the one in force, as for a player who has held it a tick (a mock player never ticks). Without
-     * this, a Breach weapon enchanted in hand reads as a breach swap (BreachSwap) and gets no Breach.
-     */
-    private static void inForce(ServerPlayer p) {
-        ((foundry.mixin.LastEquipment) p).foundry$lastEquipment().put(EquipmentSlot.MAINHAND, p.getMainHandItem().copy());
     }
 
     /**
@@ -963,7 +954,6 @@ public final class RaceArmsGameTest {
         var breach = dwarf(helper, 3.5, 0.5);
         var dense = dwarf(helper, 6.5, 0.5);
         enchant(helper, breach.getMainHandItem(), Enchantments.BREACH, 4);
-        inForce(breach);
         enchant(helper, dense.getMainHandItem(), Enchantments.DENSITY, 2);
         enchant(helper, dense.getMainHandItem(), Enchantments.WIND_BURST, 1);
         Mob a = still(helper, EntityTypes.ZOMBIE, 0.5, 2, 4.5);

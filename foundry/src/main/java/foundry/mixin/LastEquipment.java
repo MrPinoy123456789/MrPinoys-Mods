@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
  * The items a living thing's attributes were last taken from. Vanilla only refreshes them each tick, so for the rest of
- * a tick in which a player swapped items, their attack still uses the old item's damage (GreatswordSwap).
+ * a tick in which a player swapped items, their attack still uses the old item's damage (WeaponSwap).
  */
 @Mixin(LivingEntity.class)
 public interface LastEquipment {

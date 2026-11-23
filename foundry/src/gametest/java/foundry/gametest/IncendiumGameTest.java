@@ -114,46 +114,61 @@ public final class IncendiumGameTest {
         });
     }
     /**
-     * A swing made in the same tick as a swap off the Greatsword of Sacrifice still deals its damage, so it still costs
-     * the wielder (2026-11-09): Foundry runs Incendium's drain for it. A hit with the Greatsword really in hand is left to
-     * Incendium, so Foundry never charges it twice.
+     * No attribute swapping with Incendium weapons (owner, 2026-11-23): a hit in the tick of a swap with an Incendium item
+     * on either side is cancelled, either way round; a real Witherblade hit lands, a swap with no Incendium item in it still
+     * hits, and a Breach mace swapped onto a sword's swing breaches as in vanilla.
      */
     @GameTest(maxTicks = 40)
-    public void aGreatswordSwapStillPaysThePrice(GameTestHelper helper) {
+    public void anIncendiumSwapHitIsCancelled(GameTestHelper helper) {
         var player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
         var at = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
         player.snapTo(at.x, at.y, at.z, 0f, 0f);
-        var first = still(helper, EntityTypes.ZOMBIE, 2.5, 1.5);
-        var second = still(helper, EntityTypes.ZOMBIE, 1.5, 2.5);
-        var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD);
+        var blade = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SWORD);
         var tag = new net.minecraft.nbt.CompoundTag();
         var inc = new net.minecraft.nbt.CompoundTag();
-        inc.putString("item", "greatsword_of_sacrifice");
+        inc.putString("item", "witherblade");
         tag.put("incendium", inc);
-        sword.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        blade.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+        var axe = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_AXE);
         var last = ((foundry.mixin.LastEquipment) player).foundry$lastEquipment();
+        Object[][] cases = {
+            {blade, sword, false, "the Witherblade in force, another sword in hand"},
+            {sword, blade, false, "another sword in force, the Witherblade in hand"},
+            {blade, blade, true, "the Witherblade really in force"},
+            {axe, sword, true, "a swap with no Incendium item"},
+        };
+        var zombies = new java.util.ArrayList<Mob>();
+        for (int i = 0; i < cases.length; i++) zombies.add(still(helper, EntityTypes.ZOMBIE, 2.5, 1.5 + i));
         helper.runAfterDelay(5, () -> {
-            // the Greatsword's attributes are in force, but a stick is in hand: the swap trick
+            for (int i = 0; i < cases.length; i++) {
+                var c = cases[i];
+                var z = zombies.get(i);
+                last.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, ((net.minecraft.world.item.ItemStack) c[0]).copy());
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ((net.minecraft.world.item.ItemStack) c[1]).copy());
+                // zombies burn in the test world's daylight, which leaves them briefly hit-proof: clear that first
+                z.clearFire();
+                z.damageCooldownTime = 0;
+                float before = z.getHealth();
+                player.attack(z);
+                boolean landed = z.getHealth() < before;
+                helper.assertTrue(landed == (Boolean) c[2], c[3] + (landed ? ": the hit landed" : ": the hit did nothing"));
+                z.discard();
+            }
+            // Breach is vanilla again: a Breach IV mace in hand breaches whatever was in force
+            var level = helper.getLevel();
+            var mace = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MACE);
+            mace.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.BREACH), 4);
             last.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.copy());
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK));
-            // zombies burn in the daylight of the test world, and a burn leaves them briefly hit-proof, which would eat this
-            // stick's blow; clear that first so the test is about the swap, not the sun
-            first.clearFire();
-            first.damageCooldownTime = 0;
-            player.attack(first);
-            helper.assertTrue(player.entityTags().contains("foundry_test_sacrificed"), "a swap off the Greatsword dodged its price");
-            player.removeTag("foundry_test_sacrificed");
-            // really holding it: Incendium's own advancement pays, so Foundry stays out
-            last.put(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword.copy());
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.copy());
-            second.clearFire();
-            second.damageCooldownTime = 0;
-            player.attack(second);
-            helper.assertFalse(player.entityTags().contains("foundry_test_sacrificed"), "Foundry charged a real Greatsword hit too");
-            first.discard();
-            second.discard();
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mace);
+            var target = still(helper, EntityTypes.ZOMBIE, 4.5, 1.5);
+            float cut = net.minecraft.world.item.enchantment.EnchantmentHelper.modifyArmorEffectiveness(level, player.getMainHandItem(), target,
+                    level.damageSources().playerAttack(player), 1f);
+            helper.assertTrue(Math.abs(cut - 0.4f) < 1e-4, "a Breach mace swap is vanilla again: " + cut);
+            target.discard();
             helper.succeed();
         });
     }
