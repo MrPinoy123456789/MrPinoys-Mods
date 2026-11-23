@@ -128,7 +128,9 @@ public final class CharterServer {
         if (ticks % Tags.EVERY_TICKS == 0) Tags.apply(s, runtime);
         if (ticks % LocatorBar.EVERY_TICKS == 0) LocatorBar.apply(s);
         if (ticks % NewcomerShield.EVERY_TICKS == 0) NewcomerShield.apply(s);
-        if (runtime.knobs.closedKeeps && ticks % charter.mc.land.KeepGate.EVERY_TICKS == 0) charter.mc.land.KeepGate.apply(s, runtime);
+        if ((runtime.knobs.closedKeeps || runtime.knobs.outpostNoEntry) && ticks % charter.mc.land.KeepGate.EVERY_TICKS == 0) {
+            charter.mc.land.KeepGate.apply(s, runtime, ticks);
+        }
         if (runtime.knobs.keepBorderGlow && ticks % charter.mc.land.KeepBorders.EVERY_TICKS == 0) charter.mc.land.KeepBorders.apply(s, runtime);
         if (ticks % 20 == 0) charter.mc.book.BookMod.policeAll(s);
         if (ticks % 100 == 50) charter.mc.book.BookMod.refreshAll(s);

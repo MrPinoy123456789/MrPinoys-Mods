@@ -23,6 +23,9 @@ public final class ShieldOffForGametests implements ModInitializer {
             knobs.keepClaims = true;
             // Written before the war roster (2026-11-12): members fight at once. RosterGameTest sets the 7 days itself.
             knobs.warMemberDays = 0;
+            // Written before outposts and farms were closed to outsiders (2026-11-23): mock players walk anywhere.
+            // OutpostNoEntryGameTest turns it on for its own cases.
+            knobs.outpostNoEntry = false;
         });
     }
 }

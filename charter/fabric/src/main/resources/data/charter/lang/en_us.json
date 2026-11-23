@@ -580,6 +580,7 @@
   "land.admin.grow_done": "Keeps grown: {grown}. Chunks laid down: {chunks}. Refused: {refused}. State saved.",
   "land.admin.keep_moved": "The keep of {name} now stands at {x}, {y}, {z}. The old Nexus is gone from {ox}, {oy}, {oz}.",
   "keep.closed": "This keep is closed to strangers.",
+  "land.members_only": "That's {kingdom} land. Members only.",
   "land.admin.mixed_on": "{name} now lets in every race; new members keep their own.",
   "land.admin.mixed_off": "Joining {name} makes people of its race again. Members already inside stay as they are.",
   "land.admin.claims_set": "{name} now has a bonus of {bonus} claims, so it may hold {cap} in all.",

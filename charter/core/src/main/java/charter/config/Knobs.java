@@ -345,6 +345,13 @@ public final class Knobs {
     /** Whether a keep turns away players who are not its members, not at war with it and not operators. */
     public boolean closedKeeps = false;
     /**
+     * Whether a player kingdom's outposts and its farm and road land turn away outsiders (owner, 2026-11-23). The same
+     * rule as {@link #closedKeeps} for who may enter: members, guests with a live pass, those at war with the kingdom,
+     * raiders on a raid of it, operators and admin kingdom members. Keeps follow {@link #closedKeeps} alone; admin and
+     * NPC kingdoms' land is never covered. Off: anyone walks onto that land, as before.
+     */
+    public boolean outpostNoEntry = true;
+    /**
      * Whether members of an admin kingdom (any rank) have the operator pass ({@code charter.bypass}) and may build, break
      * and use things on any kingdom's claims, so they can do admin work. Membership only, never standing on its land;
      * removal ends it at once. Off: only operators and permission holders have the pass, as before.

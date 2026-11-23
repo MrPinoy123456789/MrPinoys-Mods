@@ -174,6 +174,11 @@ public final class Frontier {
         }
     }
 
+    /** The overworld spawn, on the ground: for any part of Charter with nowhere better to put a player. */
+    public static void sendToSpawn(ServerPlayer player) {
+        toSpawn(player);
+    }
+
     /** The overworld spawn, on the ground. */
     static void toSpawn(ServerPlayer player) {
         ServerLevel overworld = player.level().getServer().overworld();
