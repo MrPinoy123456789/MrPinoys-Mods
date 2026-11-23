@@ -163,6 +163,32 @@ public final class PierceGuardGameTest {
         helper.succeed();
     }
 
+    /**
+     * No breach swapping (owner, 2026-11-23: "breach only"): a swing whose attributes are still a sword's, with a Breach
+     * mace swapped into the hand that tick, takes the target's armour in full; a real mace swing still breaches.
+     */
+    @GameTest(maxTicks = 20)
+    public void aBreachSwapGetsNoBreach(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var mace = new ItemStack(Items.MACE);
+        mace.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.BREACH), 4);
+        var attacker = helper.makeMockServerPlayerInLevel();
+        var target = wearer(helper, 3.5, 3.5, "netherite", 4);
+        var last = ((foundry.mixin.LastEquipment) attacker).foundry$lastEquipment();
+        attacker.setItemInHand(InteractionHand.MAIN_HAND, mace);
+        // mid swap: the sword's attributes are in force, the Breach mace is in hand
+        last.put(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
+        float swapped = EnchantmentHelper.modifyArmorEffectiveness(level, attacker.getMainHandItem(), target,
+                level.damageSources().playerAttack(attacker), 1f);
+        helper.assertTrue(Math.abs(swapped - 1f) < 1e-4, "a breach swap still cut armour: " + swapped);
+        // the mace really in force: Breach IV leaves netherite 0.4 of its armour
+        last.put(EquipmentSlot.MAINHAND, mace.copy());
+        float real = EnchantmentHelper.modifyArmorEffectiveness(level, attacker.getMainHandItem(), target,
+                level.damageSources().playerAttack(attacker), 1f);
+        helper.assertTrue(Math.abs(real - 0.4f) < 1e-4, "a real Breach mace hit stopped breaching: " + real);
+        helper.succeed();
+    }
+
     /** On a full set, Crack's 15% becomes 9% and Fairy Fire's half becomes 30%. */
     @GameTest(maxTicks = 20)
     public void crackAndFairyFireTakeLess(GameTestHelper helper) {
