@@ -107,8 +107,9 @@ HTTP and WebSocket clients. Code: `charter.mc.discord`; tests: `DiscordTest`.
    Two programs running on one token at once wipe each other's commands and both
    receive every interaction.
 2. Invite the bot to your Discord server with the `bot` and
-   `applications.commands` scopes (OAuth2, URL Generator). It needs no channel
-   permissions: it only answers its own commands and sends DMs.
+   `applications.commands` scopes (OAuth2, URL Generator). For commands and DMs it
+   needs no channel permissions. The What's On card, the Happy Hour post and the
+   kingdom tags need View Channel and Send Messages in their own channels.
 3. Edit `config/charter/discord.json` (written on first start, or copy `discord.example.json` there and fill it in):
 
    | Key | Default | What it does |
