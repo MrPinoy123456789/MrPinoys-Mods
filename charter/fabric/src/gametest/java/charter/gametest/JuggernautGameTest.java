@@ -178,11 +178,13 @@ public final class JuggernautGameTest {
         bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
         helper.assertTrue(bob.getMainHandItem().getCount() == 3, "Another fighter could not throw a pearl");
         for (var pearl : java.util.List.copyOf(bob.getEnderPearls())) pearl.discard();
-        // Wind charges: refused and kept for the Juggernaut, thrown by the other.
+        // Wind charges: thrown by the Juggernaut too (owner, 2026-11-23: "unblock wind charges"), and by the other.
         anna.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE, 4));
         var charged = anna.gameMode.useItem(anna, kit.level, anna.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
-        helper.assertTrue(charged == net.minecraft.world.InteractionResult.FAIL && anna.getMainHandItem().getCount() == 4,
-                "The Juggernaut threw a wind charge: " + charged);
+        helper.assertTrue(charged != net.minecraft.world.InteractionResult.FAIL && anna.getMainHandItem().getCount() == 3,
+                "The Juggernaut could not throw a wind charge: " + charged);
+        helper.assertTrue(!JuggernautWorld.escapeItem(anna,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE)), "A wind charge still counts as a way out");
         bob.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE, 4));
         bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
         helper.assertTrue(bob.getMainHandItem().getCount() == 3, "Another fighter could not throw a wind charge");
