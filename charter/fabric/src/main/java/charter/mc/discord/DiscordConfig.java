@@ -123,6 +123,17 @@ public final class DiscordConfig {
     public String happyHourPingRoleId = "";
     /** The channel for the Happy Hour post (its id). Blank: no post. */
     public String happyHourPingChannelId = "";
+    /**
+     * The Discord invite the link steps show players, such as {@code https://discord.gg/mDDWyQ9Mu8}. Shown as plain text
+     * too, since Bedrock players cannot click chat. Blank: the steps leave the invite out. Read when used.
+     */
+    public String inviteUrl = "";
+    /**
+     * The channel where Gord keeps the kingdom tags (its id): a header and one message per kingdom listing its members
+     * with race, rank and Discord mention, edited as they change and never pinging anyone. Gord only posts and edits
+     * its own messages there. Blank: off. Read when used.
+     */
+    public String tagsChannelId = "";
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
 
@@ -165,6 +176,12 @@ public final class DiscordConfig {
         }
         if (happyHourPingChannelId != null && !happyHourPingChannelId.isBlank() && !happyHourPingChannelId.strip().matches("\\d{5,25}")) {
             out.add("happyHourPingChannelId must be the channel's numeric id, was " + happyHourPingChannelId);
+        }
+        if (tagsChannelId != null && !tagsChannelId.isBlank() && !tagsChannelId.strip().matches("\\d{5,25}")) {
+            out.add("tagsChannelId must be the channel's numeric id, was " + tagsChannelId);
+        }
+        if (inviteUrl != null && !inviteUrl.isBlank() && !inviteUrl.strip().startsWith("https://")) {
+            out.add("inviteUrl must be a full invite link starting with https://, was " + inviteUrl);
         }
         if (guildId != null && !guildId.isBlank() && !guildId.strip().matches("\\d{5,25}")) {
             out.add("guildId must be the server's numeric id (Developer Mode, right click the server, Copy Server ID), was " + guildId);

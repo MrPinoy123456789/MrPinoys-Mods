@@ -20,6 +20,21 @@ public final class ActAs {
     private ActAs() {
     }
 
+    /**
+     * The link steps for a player refused for having no Discord link (their own code and the invite), or null when
+     * Discord is off. Set by the Discord bridge.
+     */
+    public static volatile java.util.function.Function<PlayerId, String> linkSteps = p -> null;
+
+    /** As {@link #refusal(Reason)}, for this player: a refusal for having no link shows them the steps to link. */
+    public static String refusal(Reason reason, PlayerId player) {
+        if (player != null && reason.key().equals(charter.org.OrgReasons.NOT_LINKED.key())) {
+            String steps = linkSteps.apply(player);
+            if (steps != null) return steps;
+        }
+        return refusal(reason);
+    }
+
     /** The sentence for a refusal: the server's own wording when it has one. */
     public static String refusal(Reason reason) {
         String key = "reason." + reason.key();
@@ -56,6 +71,6 @@ public final class ActAs {
                 return new Ran(Text.get("book.seats.proposed", "office", describe.office(office)), true);
             }
         }
-        return new Ran(refusal(reason), false);
+        return new Ran(refusal(reason, player), false);
     }
 }

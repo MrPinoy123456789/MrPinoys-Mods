@@ -40,6 +40,20 @@ final class HappyHourPing {
         boolean posted;
         /** Counts finished rounds, for the nonce. */
         int rounds;
+        /** The id of Gord's last Happy Hour post, deleted when the next round posts. Blank: none kept. */
+        String lastId = "";
+    }
+
+    /**
+     * A new round's post went through with this id: keep it, and hand back the previous post's id to delete (owner,
+     * 2026-11-23: "every time a new happy hour starts, it should delete the old message"). Null when there is none.
+     * Callers hold the class lock.
+     */
+    static String posted(Saved s, String newId) {
+        String old = s.lastId == null ? "" : s.lastId.strip();
+        s.posted = true;
+        s.lastId = newId == null ? "" : newId;
+        return old.isEmpty() || old.equals(s.lastId) ? null : old;
     }
 
     /** What to do after a look at Currency's files. */
@@ -145,10 +159,13 @@ final class HappyHourPing {
             return rest.postMessageQuietly(channel, body(step.line(), role, round), REASON).thenApply(answer -> {
                 // On the answering thread, so a stop mid post still keeps it.
                 if (answer.ok()) {
+                    String old;
                     synchronized (HappyHourPing.class) {
-                        s.posted = true;
+                        old = posted(s, answer.id());
                         save(s, f);
                     }
+                    // Only Gord's own last post, by its saved id. A delete that fails (gone already) is just forgotten.
+                    if (old != null) rest.deleteMessage(channel, old, REASON);
                 }
                 return answer;
             });
@@ -182,7 +199,10 @@ final class HappyHourPing {
         try {
             if (p != null && Files.exists(p)) {
                 Saved s = GSON.fromJson(Files.readString(p, StandardCharsets.UTF_8), Saved.class);
-                if (s != null) return s;
+                if (s != null) {
+                    if (s.lastId == null) s.lastId = "";
+                    return s;
+                }
             }
         } catch (Exception e) {
             CharterMod.LOG.warn("Could not read {} ({}); the Happy Hour ping starts fresh.", p, e.toString());

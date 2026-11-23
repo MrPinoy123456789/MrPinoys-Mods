@@ -23,6 +23,25 @@ public final class HappyHourPingTest {
         theLineIsTrue();
         pingsOnlyTheRole();
         aRestartDoesNotPostAgain();
+        aNewRoundDeletesTheOldPost();
+    }
+
+    private static void aNewRoundDeletesTheOldPost() throws Exception {
+        HappyHourPing.Saved s = new HappyHourPing.Saved();
+        check("happyping: the first post has nothing to delete", HappyHourPing.posted(s, "111") == null && s.lastId.equals("111") && s.posted);
+        s.posted = false;
+        check("happyping: the next round's post deletes the old one by its id", "111".equals(HappyHourPing.posted(s, "222"))
+                && s.lastId.equals("222"));
+        check("happyping: the same id is never deleted", HappyHourPing.posted(s, "222") == null);
+        Path dir = Files.createTempDirectory("happyping-id");
+        Path file = dir.resolve(HappyHourPing.FILE);
+        Files.writeString(file, "{\"posted\":false,\"rounds\":2}");
+        HappyHourPing.Saved old = HappyHourPing.load(file);
+        check("happyping: a file from before keeps no id, so the next post deletes nothing", old.lastId.isEmpty() && HappyHourPing.posted(old, "333") == null);
+        Files.writeString(file, "{\"posted\":false,\"rounds\":2,\"lastId\":\"444\"}");
+        HappyHourPing.start(dir);
+        HappyHourPing.stop();
+        check("happyping: the last post's id survives a restart", HappyHourPing.load(file).lastId.equals("444"));
     }
 
     private static void postsOnceARound() {
@@ -41,11 +60,10 @@ public final class HappyHourPingTest {
     private static void theLineIsTrue() {
         String line = HappyHourPing.decide(RUNNING, null, false, ROLE).line();
         check("happyping: the line names what Currency's Happy Hour gives and its time left",
-                line.equals("<@&" + ROLE + "> 🍺 Happy Hour is on! Haste, double XP, double crops for the next 30 min. "
-                        + "🔔 Change your pings: <id:customize>"));
+                line.equals("<@&" + ROLE + "> 🍺 Happy Hour! Haste, double XP, double crops for 30 min. Get pings: <id:customize>"));
         String renamed = HappyHourPing.decide(RUNNING,
                 "{\"rounds\":[{\"key\":\"happy\",\"name\":\"Happy Hour\",\"effect\":\"Haste and double XP\"}]}", false, ROLE).line();
-        check("happyping: rounds.json's own effect is used", renamed.contains("Haste and double XP for the next 30 min"));
+        check("happyping: rounds.json's own effect is used", renamed.contains("Haste and double XP for 30 min"));
         String t = charter.mc.Text.get("discord.happyhour.ping");
         check("happyping: the line is in the lang file", !t.startsWith("discord."));
         check("happyping: the line has no dash punctuation", !t.contains("—") && !t.contains("--"));

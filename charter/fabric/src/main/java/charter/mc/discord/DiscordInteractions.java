@@ -36,6 +36,14 @@ public final class DiscordInteractions {
         return this;
     }
 
+    /** The reply to a good /link, for the player just linked; run before the links are saved and rewards paid. */
+    private Function<PlayerId, String> linkedLine;
+
+    public DiscordInteractions withLinkedLine(Function<PlayerId, String> line) {
+        this.linkedLine = line;
+        return this;
+    }
+
     private final LinkBook links;
     private final Supplier<JoinDesk> desk;
     private final Function<PlayerId, String> names;
@@ -103,8 +111,9 @@ public final class DiscordInteractions {
         LinkBook.Result result = links.redeem(user, code, clock.now());
         return DiscordMessages.text(switch (result.kind()) {
             case LINKED -> {
+                String line = linkedLine != null ? linkedLine.apply(result.player()) : Text.get("discord.linked", "player", names.apply(result.player()));
                 linksChanged.run();
-                yield Text.get("discord.linked", "player", names.apply(result.player()));
+                yield line;
             }
             case EXPIRED -> Text.get("discord.link.expired");
             case NO_SUCH_CODE -> Text.get("discord.link.wrong");

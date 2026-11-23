@@ -155,6 +155,18 @@ public final class LinkBook {
         return code;
     }
 
+    /**
+     * The player's live code when it has at least half its life left, else a fresh one. The login steps and the join
+     * refusal both show a code; reusing it keeps the one a player already read working.
+     */
+    public String codeFor(PlayerId player, long now) {
+        for (var e : codes.entrySet()) {
+            Pending p = e.getValue();
+            if (p.player().equals(player) && p.expiresAt() - now >= codeLifetimeMillis / 2) return e.getKey();
+        }
+        return issue(player, now);
+    }
+
     /** The Discord account sends a code. A code works once. */
     public Result redeem(String discordUser, String typed, long now) {
         Wrong w = wrong.get(discordUser);

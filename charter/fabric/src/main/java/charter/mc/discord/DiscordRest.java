@@ -162,6 +162,15 @@ public final class DiscordRest {
         return withBody("PATCH", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), message, reason, true, true);
     }
 
+    /**
+     * Deletes a message the bot posted, by its id. The status Discord answered, 0 when nothing arrived; a 404 means it
+     * was gone already. Logs nothing: the caller decides whether a failure matters.
+     */
+    public CompletableFuture<Integer> deleteMessage(String channelId, String messageId, String reason) {
+        return raw("DELETE", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), true, false)
+                .thenApply(response -> response == null ? 0 : response.statusCode());
+    }
+
     /** A read that logs nothing: the status (0 when nothing arrived), the body when it read, and why it failed. */
     public record Read(int status, JsonElement body, String detail) {
         public boolean ok() {

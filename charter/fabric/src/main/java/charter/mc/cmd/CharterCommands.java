@@ -186,7 +186,7 @@ public final class CharterCommands {
         rt.state.touch(id(player), player.getPlainTextName(), rt.clock.now());
         Outcome outcome = rt.engine.run(new Actor.Player(id(player)), action);
         if (outcome instanceof Outcome.Refused(Reason reason)) {
-            player.sendSystemMessage(Chat.bad(Chat.reason(reason)));
+            player.sendSystemMessage(Chat.bad(charter.mc.ActAs.refusal(reason, id(player))));
             boolean voteCould = reason.key().equals(Reason.NEEDS_VOTE.key()) || reason.key().equals(Reason.RESERVED.key());
             if (voteCould) {
                 player.sendSystemMessage(Component.literal("  ").append(Chat.act(player, Text.get("link.propose"),

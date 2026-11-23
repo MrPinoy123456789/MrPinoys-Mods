@@ -91,6 +91,7 @@ public final class DiscordBridge {
             if (tickCount % 600 == 0) sweepRoles();
             if (rest != null) WhatsOn.tick(s, tickCount, rest, config);
             if (rest != null) HappyHourPing.tick(s, tickCount, rest, config);
+            if (rest != null) TagsChannel.tick(s, tickCount, rest, config, links);
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter").then(Commands.literal("discord")
@@ -165,6 +166,8 @@ public final class DiscordBridge {
         rest = new DiscordRest(token, CharterMod.LOG::warn);
         WhatsOn.start(linksDir);
         HappyHourPing.start(linksDir);
+        TagsChannel.start(linksDir);
+        charter.mc.ActAs.linkSteps = DiscordBridge::linkStepsFor;
         if (!config.roleMode().equals("off")) {
             RoleMap map = RoleMap.readOrCreate(configDir, CharterMod.LOG::info, CharterMod.LOG::warn);
             if (map != null) {
@@ -182,7 +185,8 @@ public final class DiscordBridge {
         }
         interactions = new DiscordInteractions(links, DiscordBridge::desk,
                 id -> CharterServer.running() ? CharterServer.runtime().describe.player(id) : Text.get("name.someone"),
-                System::currentTimeMillis, DiscordBridge::linksChanged).withExtras(DiscordBridge::bookPages);
+                System::currentTimeMillis, DiscordBridge::linksChanged).withExtras(DiscordBridge::bookPages)
+                .withLinkedLine(DiscordBridge::justLinked);
         startedAt = System.currentTimeMillis();
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
@@ -278,6 +282,13 @@ public final class DiscordBridge {
         old.linkRewardValor = fresh.linkRewardValor;
         old.linkRewardCommand = fresh.linkRewardCommand;
         old.staffRoleId = fresh.staffRoleId;
+        if (!java.util.Objects.equals(old.inviteUrl, fresh.inviteUrl)) changed.add(line("inviteUrl", old.inviteUrl, fresh.inviteUrl));
+        old.inviteUrl = fresh.inviteUrl;
+        if (!java.util.Objects.equals(old.tagsChannelId, fresh.tagsChannelId)) {
+            changed.add(line("tagsChannelId", old.tagsChannelId, fresh.tagsChannelId));
+            TagsChannel.retrySoon();
+        }
+        old.tagsChannelId = fresh.tagsChannelId;
         // Role sync: dry and on swap live, as /charter admin discord rolesync does; off to on or back is a restart.
         RoleSync r = roles;
         boolean resweep = false;
@@ -336,6 +347,8 @@ public final class DiscordBridge {
         saveLinks();
         WhatsOn.stop();
         HappyHourPing.stop();
+        TagsChannel.stop();
+        charter.mc.ActAs.linkSteps = p -> null;
         gateway = null;
         rest = null;
         interactions = null;
@@ -453,8 +466,68 @@ public final class DiscordBridge {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null || links == null || !CharterServer.running()) continue;
             if (links.discordOf(new PlayerId(p.getUUID())).isPresent()) payLinkReward(server, p);
+            else if (needsSteps(p)) p.sendSystemMessage(stepsLine(linkStepsFor(new PlayerId(p.getUUID()))));
             else if (config.linkTip) p.sendSystemMessage(linkTip(config.linkRewardValor));
         }
+    }
+
+    /**
+     * While joining needs a link: a player not linked, in no kingdom yet and not an admin is shown the steps at every
+     * login until they link (owner, 2026-11-23: "join, told to link, link, told how to join a kingdom").
+     */
+    private static boolean needsSteps(ServerPlayer p) {
+        if (!gateOn() || !CharterServer.running() || charter.mc.CharterPerms.admin(p)) return false;
+        PlayerId id = new PlayerId(p.getUUID());
+        return links.discordOf(id).isEmpty() && CharterServer.runtime().state.membership(id).isEmpty();
+    }
+
+    /**
+     * The two steps to link, with this player's code (their live one when it has time left, so the code they read at
+     * login still works at a refused join) and the invite. Null while joining needs no link or they are linked.
+     */
+    public static String linkStepsFor(PlayerId player) {
+        if (!gateOn() || links.discordOf(player).isPresent()) return null;
+        return steps(config.inviteUrl, links.codeFor(player, System.currentTimeMillis()));
+    }
+
+    /** The steps' words: the invite as plain text when there is one (Bedrock cannot click), and the code. */
+    public static String steps(String invite, String code) {
+        String url = invite == null ? "" : invite.strip();
+        return url.isEmpty() ? Text.get("discord.join.steps_no_invite", "code", code)
+                : Text.get("discord.join.steps", "invite", url, "code", code);
+    }
+
+    /** The steps in chat: gold, and a click opens the invite for Java players. */
+    static Component stepsLine(String line) {
+        String url = config.inviteUrl == null ? "" : config.inviteUrl.strip();
+        var c = Component.literal(line).withStyle(ChatFormatting.GOLD);
+        if (url.isEmpty()) return c;
+        try {
+            java.net.URI uri = java.net.URI.create(url);
+            return c.withStyle(s -> s.withClickEvent(new ClickEvent.OpenUrl(uri))
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("discord.join.hover")))));
+        } catch (IllegalArgumentException bad) {
+            return c;
+        }
+    }
+
+    /**
+     * A good /link, before the links are saved and any reward paid: the Discord reply, and the same next step in game
+     * when they are online and no reward message is coming (the reward's own line says it then).
+     */
+    private static String justLinked(PlayerId player) {
+        CharterRuntime rt = CharterServer.running() ? CharterServer.runtime() : null;
+        boolean member = rt != null && rt.state.membership(player).isPresent();
+        String name = rt == null ? Text.get("name.someone") : rt.describe.player(player);
+        MinecraftServer server = CharterServer.server();
+        ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player.value());
+        boolean rewardComing = config.linkRewardValor > 0 && config.linkRewardCommand != null && !config.linkRewardCommand.isBlank()
+                && links.owed(player);
+        if (online != null && !rewardComing) {
+            String game = member ? Text.get("discord.linked_member", "player", name) : Text.get("discord.linked.game");
+            online.sendSystemMessage(Component.literal(game).withStyle(ChatFormatting.GREEN));
+        }
+        return member ? Text.get("discord.linked_member", "player", name) : Text.get("discord.linked");
     }
 
     /**
@@ -502,7 +575,9 @@ public final class DiscordBridge {
         }
         links.paid(id);
         saveLinks();
-        player.sendSystemMessage(Component.literal(Text.get("discord.tip.thanks")).withStyle(ChatFormatting.GREEN));
+        boolean member = CharterServer.running() && CharterServer.runtime().state.membership(id).isPresent();
+        String thanks = member ? Text.get("discord.tip.thanks") : Text.get("discord.tip.thanks_join", "valor", config.linkRewardValor);
+        player.sendSystemMessage(Component.literal(thanks).withStyle(ChatFormatting.GREEN));
     }
 
     private static final java.util.Set<String> rewardWarned = new java.util.HashSet<>();
