@@ -39,6 +39,43 @@ public final class LinkToJoinTest {
         aBusyMinuteIsOneEdit();
         mentionsNeverPing();
         theBoardSurvivesARestart();
+        reviewFixes();
+    }
+
+    private static void reviewFixes() {
+        check("review: a lasting refusal of an edit forgets the slot, so the next look posts it again",
+                TagsChannel.afterEdit(403) == TagsChannel.After.FORGET && TagsChannel.afterEdit(400) == TagsChannel.After.FORGET
+                        && TagsChannel.afterEdit(404) == TagsChannel.After.FORGET);
+        check("review: a rate limit, Discord down or no answer waits instead", TagsChannel.afterEdit(429) == TagsChannel.After.PROBLEM
+                && TagsChannel.afterEdit(500) == TagsChannel.After.PROBLEM && TagsChannel.afterEdit(0) == TagsChannel.After.PROBLEM);
+        check("review: a good edit is sent", TagsChannel.afterEdit(200) == TagsChannel.After.SENT);
+        var mine = com.google.gson.JsonParser.parseString("{\"id\":\"9\",\"author\":{\"id\":\"555\"}}");
+        var theirs = com.google.gson.JsonParser.parseString("{\"id\":\"9\",\"author\":{\"id\":\"777\"}}");
+        check("review: Gord deletes a message it wrote", DiscordRest.writtenBy(mine, "555"));
+        check("review: and never one somebody else wrote", !DiscordRest.writtenBy(theirs, "555"));
+        check("review: with its own id unknown it deletes nothing", !DiscordRest.writtenBy(mine, "") && !DiscordRest.writtenBy(null, "555"));
+        String rank = TagsBoard.line(new TagsBoard.Member("Ann", "", "@everyone", ""));
+        check("review: a rank named @everyone does not look like a mention", !rank.contains("@everyone") && rank.contains("@\u200Beveryone"));
+        check("review: a pasted role mention in a name does not look like one", !TagsBoard.escape("<@&123>").contains("<@"));
+        check("review: Gord's own mention of a member still reads as one",
+                TagsBoard.line(new TagsBoard.Member("Ann", "", "", "123456789012345678")).endsWith("<@123456789012345678>"));
+        Path dir;
+        try {
+            dir = Files.createTempDirectory("tagsgen");
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+        TagsChannel.start(dir);
+        int gen = currentGeneration();
+        TagsChannel.start(dir);
+        check("review: a restart stops an older chain from sending or saving", !TagsChannel.current(gen) && TagsChannel.current(gen + 1));
+        TagsChannel.stop();
+        check("review: so does a stop", !TagsChannel.current(gen + 1));
+    }
+
+    private static int currentGeneration() {
+        for (int g = 0; g < 1_000_000; g++) if (TagsChannel.current(g)) return g;
+        throw new IllegalStateException("no generation");
     }
 
     private static void theSteps() {

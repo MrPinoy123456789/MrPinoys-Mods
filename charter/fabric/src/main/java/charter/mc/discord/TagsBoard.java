@@ -35,13 +35,18 @@ final class TagsBoard {
     private TagsBoard() {
     }
 
-    /** Discord markdown in a name shows as itself: {@code Steve_Mc} stays one word, not italics. */
+    /**
+     * Discord markdown in a name shows as itself: {@code Steve_Mc} stays one word, not italics. An {@code @} or {@code <}
+     * gets a zero width space after it, so a rank named {@code @everyone} or a pasted role mention does not even look
+     * like one (pings are blocked anyway).
+     */
     static String escape(String s) {
         if (s == null) return "";
         StringBuilder b = new StringBuilder(s.length());
         for (char c : s.toCharArray()) {
             if ("\\*_~`|>#[]()".indexOf(c) >= 0) b.append('\\');
             b.append(c);
+            if (c == '@' || c == '<') b.append('\u200B');
         }
         return b.toString();
     }

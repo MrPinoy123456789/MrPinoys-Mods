@@ -165,7 +165,7 @@ final class HappyHourPing {
                         save(s, f);
                     }
                     // Only Gord's own last post, by its saved id. A delete that fails (gone already) is just forgotten.
-                    if (old != null) rest.deleteMessage(channel, old, REASON);
+                    if (old != null) rest.deleteOwnMessage(channel, old, REASON);
                 }
                 return answer;
             });

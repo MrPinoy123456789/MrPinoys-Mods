@@ -523,6 +523,7 @@ public final class DiscordBridge {
         ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player.value());
         boolean rewardComing = config.linkRewardValor > 0 && config.linkRewardCommand != null && !config.linkRewardCommand.isBlank()
                 && links.owed(player);
+        if (online != null && rewardComing && !member) awaitingReward.add(player.value());
         if (online != null && !rewardComing) {
             String game = member ? Text.get("discord.linked_member", "player", name) : Text.get("discord.linked.game");
             online.sendSystemMessage(Component.literal(game).withStyle(ChatFormatting.GREEN));
@@ -571,8 +572,13 @@ public final class DiscordBridge {
         }
         if (result <= 0) {
             if (rewardWarned.add(command.split(" ")[0])) CharterMod.LOG.warn("Discord link reward command did nothing: {}", command);
+            // Just linked and the reward did not pay: the plain next step, so they still know what to do.
+            if (awaitingReward.remove(player.getUUID())) {
+                player.sendSystemMessage(Component.literal(Text.get("discord.linked.game")).withStyle(ChatFormatting.GREEN));
+            }
             return;
         }
+        awaitingReward.remove(player.getUUID());
         links.paid(id);
         saveLinks();
         boolean member = CharterServer.running() && CharterServer.runtime().state.membership(id).isPresent();
@@ -581,6 +587,8 @@ public final class DiscordBridge {
     }
 
     private static final java.util.Set<String> rewardWarned = new java.util.HashSet<>();
+    /** Players just linked, in no kingdom, whose next step rides on the reward's thanks. Server thread. */
+    private static final java.util.Set<java.util.UUID> awaitingReward = new java.util.HashSet<>();
 
     /** On the server thread: a mercenary blew a raid horn; message every linked member of the kingdom who has not muted Charter. */
     private static void toldOfRaid(charter.raid.RaidEvents.RaidStarted raid) {

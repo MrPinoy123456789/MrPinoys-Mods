@@ -162,6 +162,58 @@ public final class DiscordRest {
         return withBody("PATCH", "/channels/" + channelId.strip() + "/messages/" + messageId.strip(), message, reason, true, true);
     }
 
+    /** The bot's own user id, read once from Discord; blank until known. */
+    private volatile String selfId = "";
+
+    /** True when this message, as Discord sends it, was written by {@code selfId}. Never true with no id known. */
+    static boolean writtenBy(JsonElement message, String selfId) {
+        if (selfId == null || selfId.isBlank() || message == null || !message.isJsonObject()) return false;
+        JsonObject m = message.getAsJsonObject();
+        return m.has("author") && m.get("author").isJsonObject() && m.getAsJsonObject("author").has("id")
+                && selfId.equals(m.getAsJsonObject("author").get("id").getAsString());
+    }
+
+    /** Status {@link #deleteOwnMessage} gives for a message someone else wrote: it is left alone. */
+    public static final int NOT_OURS = -1;
+
+    /**
+     * Deletes a message only when the bot wrote it: reads the bot's id (once) and the message, and deletes only on a
+     * match. The ids come from Charter's own files, and the bot may be an administrator, so the author is checked
+     * every time. Answers the delete's status, 404 for a message already gone, {@link #NOT_OURS} for someone else's,
+     * or 0 when Discord could not be reached. Logs nothing.
+     */
+    public CompletableFuture<Integer> deleteOwnMessage(String channelId, String messageId, String reason) {
+        CompletableFuture<String> me = !selfId.isEmpty() ? CompletableFuture.completedFuture(selfId)
+                : raw("GET", "/users/@me", true, false).thenApply(r -> {
+                    if (r == null || r.statusCode() / 100 != 2) return "";
+                    try {
+                        JsonElement j = JsonParser.parseString(r.body());
+                        String id = j.isJsonObject() && j.getAsJsonObject().has("id") ? j.getAsJsonObject().get("id").getAsString() : "";
+                        if (!id.isEmpty()) selfId = id;
+                        return id;
+                    } catch (RuntimeException e) {
+                        return "";
+                    }
+                });
+        String path = "/channels/" + channelId.strip() + "/messages/" + messageId.strip();
+        return me.thenCompose(self -> {
+            if (self.isEmpty()) return CompletableFuture.completedFuture(0);
+            return raw("GET", path, true, false).thenCompose(r -> {
+                if (r == null) return CompletableFuture.completedFuture(0);
+                if (r.statusCode() == 404) return CompletableFuture.completedFuture(404);
+                if (r.statusCode() / 100 != 2) return CompletableFuture.completedFuture(r.statusCode());
+                JsonElement message;
+                try {
+                    message = JsonParser.parseString(r.body());
+                } catch (RuntimeException e) {
+                    return CompletableFuture.completedFuture(0);
+                }
+                if (!writtenBy(message, self)) return CompletableFuture.completedFuture(NOT_OURS);
+                return deleteMessage(channelId, messageId, reason);
+            });
+        });
+    }
+
     /**
      * Deletes a message the bot posted, by its id. The status Discord answered, 0 when nothing arrived; a 404 means it
      * was gone already. Logs nothing: the caller decides whether a failure matters.

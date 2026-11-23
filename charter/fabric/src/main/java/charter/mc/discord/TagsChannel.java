@@ -52,11 +52,31 @@ final class TagsChannel {
     private static boolean busy;
     private static long nextAt = REFRESH_TICKS;
     private static WhatsOn.Backoff backoff = new WhatsOn.Backoff("Kingdom tags");
+    /** Bumped by every start and stop: a chain from before only carries on while its generation is the current one. */
+    private static int generation;
 
     private TagsChannel() {
     }
 
+    /** What an edit's answer means for its slot. */
+    enum After { SENT, FORGET, PROBLEM }
+
+    /**
+     * An edit's answer: sent; forgotten, so the next look posts it again (the message is gone, or Discord refuses it for
+     * good, 403 or 400, which would freeze the board); or a problem worth waiting on (rate limit, Discord down, no answer).
+     */
+    static After afterEdit(int status) {
+        if (status / 100 == 2) return After.SENT;
+        if (status / 100 == 4 && status != 429) return After.FORGET;
+        return After.PROBLEM;
+    }
+
+    static synchronized boolean current(int gen) {
+        return gen == generation;
+    }
+
     static synchronized void start(Path charterDir) {
+        generation++;
         file = charterDir.resolve(FILE);
         saved = load(file);
         busy = false;
@@ -65,6 +85,7 @@ final class TagsChannel {
     }
 
     static synchronized void stop() {
+        generation++;
         save(saved, file);
         saved = null;
         file = null;
@@ -127,8 +148,10 @@ final class TagsChannel {
         nextAt = ticks + REFRESH_TICKS;
         Saved s = saved;
         Path f = file;
+        int gen;
         List<TagsBoard.Op> ops;
         synchronized (TagsChannel.class) {
+            gen = generation;
             if (!channel.equals(s.channelId)) {
                 // A new channel: the old messages stay where they were, a new set is posted here.
                 s.channelId = channel;
@@ -143,22 +166,28 @@ final class TagsChannel {
         if (ops.isEmpty()) return;
         busy = true;
         CompletableFuture<String> chain = CompletableFuture.completedFuture(null);
-        for (TagsBoard.Op op : ops) chain = chain.thenCompose(problem -> problem != null ? CompletableFuture.completedFuture(problem) : send(rest, channel, op, s, f));
+        for (TagsBoard.Op op : ops) {
+            chain = chain.thenCompose(problem -> problem != null ? CompletableFuture.completedFuture(problem)
+                    : !current(gen) ? CompletableFuture.completedFuture(STOPPED) : send(rest, channel, op, s, f, gen));
+        }
         chain.whenComplete((problem, error) -> server.execute(() -> {
+            if (!current(gen) || saved != s) return; // restarted in between: the new board owns busy
             busy = false;
-            if (saved != s) return;
             String why = error != null ? error.toString() : problem;
             if (why != null) nextAt = ticks + backoff.failed(why, CharterMod.LOG::warn);
             else backoff.ok(CharterMod.LOG::info);
         }));
     }
 
+    static final String STOPPED = "the board restarted";
+
     /** One call. Null when it went through (or the message was gone, which the next look posts again); else why not. */
-    private static CompletableFuture<String> send(DiscordRest rest, String channel, TagsBoard.Op op, Saved s, Path f) {
+    private static CompletableFuture<String> send(DiscordRest rest, String channel, TagsBoard.Op op, Saved s, Path f, int gen) {
         return switch (op.kind()) {
             case POST -> rest.postMessageQuietly(channel, body(op.content()), REASON).thenApply(answer -> {
                 if (!answer.ok() || answer.id() == null) return why(answer);
                 synchronized (TagsChannel.class) {
+                    if (gen != generation) return STOPPED;
                     s.ids.put(op.slot(), answer.id());
                     s.sent.put(op.slot(), op.content());
                     save(s, f);
@@ -167,20 +196,23 @@ final class TagsChannel {
             });
             case EDIT -> rest.editMessage(channel, op.messageId(), body(op.content()), REASON).thenApply(answer -> {
                 synchronized (TagsChannel.class) {
-                    if (answer.status() == 404) {
-                        forget(s, op);
-                    } else if (answer.ok()) {
-                        s.sent.put(op.slot(), op.content());
-                    } else {
-                        return why(answer);
+                    if (gen != generation) return STOPPED;
+                    switch (afterEdit(answer.status())) {
+                        case SENT -> s.sent.put(op.slot(), op.content());
+                        case FORGET -> forget(s, op);
+                        case PROBLEM -> {
+                            return why(answer);
+                        }
                     }
                     save(s, f);
                 }
                 return null;
             });
-            case DELETE -> rest.deleteMessage(channel, op.messageId(), REASON).thenApply(status -> {
+            case DELETE -> rest.deleteOwnMessage(channel, op.messageId(), REASON).thenApply(status -> {
                 synchronized (TagsChannel.class) {
-                    if (status / 100 != 2 && status != 404) return "delete answered " + status;
+                    if (gen != generation) return STOPPED;
+                    // Someone else's message (NOT_OURS) is left in the channel and simply forgotten.
+                    if (status / 100 != 2 && status != 404 && status != DiscordRest.NOT_OURS) return "delete answered " + status;
                     forget(s, op);
                     save(s, f);
                 }
