@@ -294,6 +294,11 @@ public final class TeleportGameTest {
             helper.assertTrue(Text.get("teleport.other_dimension.short").equals(Teleports.option(lord, Teleports.Kind.SPAWN).why()),
                     "The book did not grey spawn from a closed dimension");
 
+            // From a dungeon the refusal points the way out; every other dimension keeps the plain line. The gametest
+            // server has no dungeon dimension, so the line is read by the dimension id the refusal uses.
+            helper.assertTrue("No teleports in here. Use /dungeon exit or an Exit.".equals(Text.get(Teleports.otherDimension("pocketdungeons:instance_3"))),
+                    "A trip out of a dungeon did not point to /dungeon exit");
+            helper.assertTrue(closed.equals(Text.get(Teleports.otherDimension("minecraft:the_nether"))), "A closed dimension lost the plain line");
             bringBack(lord, kit);
             String same = Teleports.start(lord, Teleports.Kind.KEEP);
             helper.assertTrue(same == null, "A trip within a listed dimension was refused: " + same);

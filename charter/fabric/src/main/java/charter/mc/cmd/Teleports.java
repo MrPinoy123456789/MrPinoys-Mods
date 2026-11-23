@@ -358,7 +358,7 @@ public final class Teleports {
                 if (level == null) return no("frontier.closed");
                 if (level == player.level()) return no("frontier.already");
                 String from = Protection.dimension(player.level());
-                if (from.startsWith(Knobs.NO_TELEPORT_NAMESPACE) || !rt.knobs.teleportDimensions.contains(from)) return no("teleport.other_dimension");
+                if (from.startsWith(Knobs.NO_TELEPORT_NAMESPACE) || !rt.knobs.teleportDimensions.contains(from)) return no(otherDimension(from));
                 if (cheap) return new Dest(level, player.getX(), player.getY(), player.getZ(), null);
                 // Stamped before anyone is in it: whoever goes in now left after the stamp.
                 charter.mc.Frontier.born(player.level().getServer(), rt);
@@ -453,7 +453,12 @@ public final class Teleports {
         String from = Protection.dimension(player.level());
         String dest = Protection.dimension(to);
         if (Knobs.teleportAllowed(rt.knobs.teleportDimensions, rt.knobs.frontierDimension, from, dest)) return null;
-        return rt.knobs.frontier(dest) ? "frontier.only_way_in" : "teleport.other_dimension";
+        return rt.knobs.frontier(dest) ? "frontier.only_way_in" : otherDimension(from);
+    }
+
+    /** Why a trip from this dimension is refused: in a dungeon, the way out (owner, 2026-11-22); elsewhere, the plain line. */
+    public static String otherDimension(String from) {
+        return from != null && from.startsWith(Knobs.NO_TELEPORT_NAMESPACE) ? "teleport.in_dungeon" : "teleport.other_dimension";
     }
 
     private static ServerLevel levelOf(ServerPlayer player, String dimension) {
