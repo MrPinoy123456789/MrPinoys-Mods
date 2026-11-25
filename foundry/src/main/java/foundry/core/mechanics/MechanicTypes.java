@@ -173,6 +173,9 @@ public final class MechanicTypes {
         action("lift", Param.decimal("strength", true, 0.1, 2));
         // Gives a gliding Fairy back count wingbeats (never past their most).
         action("refund_wingbeat", Param.integer("count", false, 1, 3));
+        // the item's own mechanic number `mechanic` (0 is the first) recharges for `ticks` from now, if that is longer than
+        // what it has left (the Tide Net: 5s, 10s after a hit); on a bolt hit, only when the bolt struck something
+        action("set_cooldown", Param.integer("mechanic", true, 0, 31), Param.integer("ticks", true, 1, 72000));
         // Takes count of an item from the acting player's inventory (a creative player gives nothing). When they do not
         // have it, the rest of this power's actions are skipped: a load with no gunpowder loads nothing.
         action("consume_item", Param.id("item"), Param.integer("count", false, 1, 64));

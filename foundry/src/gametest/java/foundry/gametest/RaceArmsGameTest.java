@@ -223,6 +223,28 @@ public final class RaceArmsGameTest {
     }
 
     /**
+     * The Tide Net recharges in 5 seconds, 10 after a hit (owner, 2026-11-23: "reduce the tidenet cooldown to 5 seconds,
+     * but on hit have it 10 seconds"): a throw leaves 100 ticks; a net that strikes something sets 200 from the hit; one
+     * that bursts on a block is a miss and leaves the 100.
+     */
+    @GameTest(maxTicks = 20)
+    public void theTideNetRechargesLongerAfterAHit(GameTestHelper helper) {
+        var miss = player(helper, 1.5, 2, 1.5, "kingdoms:tide_net");
+        var hits = player(helper, 4.5, 2, 1.5, "kingdoms:tide_net");
+        TestPerms.grant(miss, "race:azurius");
+        TestPerms.grant(hits, "race:azurius");
+        Mob zombie = still(helper, EntityTypes.ZOMBIE, 4.5, 2, 7.5);
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Tide Net", miss), "the net was not thrown");
+        helper.assertTrue(foundry.mc.MechanicHost.fireNamed("Tide Net", hits), "the second net was not thrown");
+        helper.assertValueEqual(foundry.mc.MechanicHost.heldCooldownLeft(miss, 0), 100L, "a throw's recharge");
+        foundry.mc.MechanicHost.burst("net", miss, helper.absoluteVec(new Vec3(1.5, 3, 6.5)));
+        helper.assertValueEqual(foundry.mc.MechanicHost.heldCooldownLeft(miss, 0), 100L, "a miss's recharge");
+        foundry.mc.MechanicHost.strike("net", hits, zombie);
+        helper.assertValueEqual(foundry.mc.MechanicHost.heldCooldownLeft(hits, 0), 200L, "a hit's recharge");
+        helper.succeed();
+    }
+
+    /**
      * A bleed: a stack a blow, three at most, 0.5 a stack a second, and no knockback from a bite. The Oathblade's bleed
      * was cut (owner, 2026-11-14: "no bleed"); the bleed action stays for other content.
      */

@@ -3,7 +3,7 @@
   "id": "kingdoms:tide_net",
   "display_name": "Tide Net",
   "lore": [
-    "Right click: throw a net, 24 blocks. 14s recharge.",
+    "Right click: throw a net, 24 blocks. 5s recharge, 10s after a hit.",
     "A hit: 3 damage, pulls them to you, slowed hard for 2.5s,",
     "  and a flyer drops.",
     "Wet (in water or rain): it flies 32 blocks and slows for 3.5s.",
@@ -28,7 +28,7 @@
     {
       "name": "Tide Net",
       "trigger": "on_use",
-      "cooldown_ticks": 280,
+      "cooldown_ticks": 100,
       "actions": [
         {
           "type": "play_sound",
@@ -56,6 +56,11 @@
       "trigger": "on_bolt_hit",
       "tag": "net",
       "actions": [
+        {
+          "type": "set_cooldown",
+          "mechanic": 0,
+          "ticks": 200
+        },
         {
           "type": "damage",
           "amount": 3,

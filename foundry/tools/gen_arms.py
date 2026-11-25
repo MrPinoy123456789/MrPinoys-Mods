@@ -219,19 +219,21 @@ def tide_net():
     return dict(
         key="tide_net", name="Tide Net", base="minecraft:prismarine_shard", rarity="uncommon",
         enchantable=(12, MAGIC_TAGS), race=("azurius", "Merfolk of Azurius"),
-        lore=["Right click: throw a net, 24 blocks. 14s recharge.",
+        lore=["Right click: throw a net, 24 blocks. 5s recharge, 10s after a hit.",
               "A hit: 3 damage, pulls them to you, slowed hard for 2.5s,",
               "  and a flyer drops.",
               "Wet (in water or rain): it flies 32 blocks and slows for 3.5s.",
               "It passes Merfolk by."],
         mechanics=[
-            {"name": "Tide Net", "trigger": "on_use", "cooldown_ticks": 280,
+            # 5s recharge, 10s from the moment it strikes something (owner, 2026-11-23: "reduce the tidenet cooldown to 5
+            # seconds, but on hit have it 10 seconds"); a net that bursts on a block is a miss and keeps the 5s
+            {"name": "Tide Net", "trigger": "on_use", "cooldown_ticks": 100,
              "actions": [sound("minecraft:entity.fishing_bobber.throw", 1.0, 0.6),
                          spare(bolt("net", 24, 1.2, "minecraft:splash", radius=0.8, wet_range=32,
                                     model="minecraft:cobweb", model_scale=0.6, spin=True, colour=sea))]},
             # the pull (owner, 2026-11-11): a tenth of the distance a tick, 0.6 to 1.2, as a fishing rod reels;
             # only what the net hurt, so protected land refuses it, and a boss or heavy mob comes a quarter as far
-            hit("net", [damage(3), only_hurt(effect("minecraft:slow_falling", 20, 0, "hit")),
+            hit("net", [{"type": "set_cooldown", "mechanic": 0, "ticks": 200}, damage(3), only_hurt(effect("minecraft:slow_falling", 20, 0, "hit")),
                         {"type": "knockback", "strength": 0.6, "lift": 0.25, "target": "hit", "yank": True, "reel": 1.2,
                          "only_hurt": True},
                         sound("minecraft:entity.player.splash", 1.0, 1.2),

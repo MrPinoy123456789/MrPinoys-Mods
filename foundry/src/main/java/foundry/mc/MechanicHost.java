@@ -379,6 +379,18 @@ public final class MechanicHost implements MechanicRunner.Host {
         return fire(Trigger.ON_BOLT_HIT, tag, f.contentId(), f.def().mechanics(), player, hit, hit.position());
     }
 
+    /** For tests: a bolt with {@code tag} from the held item burst on a block at {@code at}, striking nobody. */
+    public static boolean burst(String tag, ServerPlayer player, Vec3 at) {
+        if (!(player.getMainHandItem().getItem() instanceof FoundryItem f) || f.def() == null) return false;
+        return fire(Trigger.ON_BOLT_HIT, tag, f.contentId(), f.def().mechanics(), player, null, at);
+    }
+
+    /** For tests: ticks until mechanic number {@code index} of the item in the player's main hand may run again. */
+    public static long heldCooldownLeft(ServerPlayer player, int index) {
+        if (!(player.getMainHandItem().getItem() instanceof FoundryItem f)) return 0;
+        return cooldownLeft(f.contentId(), index, player);
+    }
+
     /**
      * For tests: runs the mechanic called {@code name} of the Foundry item in the player's main hand, conditions and
      * recharge checked, at full charge (as a hold let go). False when it did not run or the player may not use the item.
@@ -597,6 +609,13 @@ public final class MechanicHost implements MechanicRunner.Host {
                 FairyFlight.lifted(player);
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "set_cooldown" -> {
+                // a bolt that burst on a block or fell short is a miss: the short recharge stands
+                if (impact != null && hit == null) return;
+                int mechanic = action.intParam("mechanic", 0);
+                long readyAt = RUNNER.extend(player.getStringUUID(), contentId, mechanic, nowTick() + action.intParam("ticks", 20));
+                AbilityBar.refunded(player, contentId, mechanic, readyAt);
+            }
             case "shell_disc" -> SingingShell.swapDisc(player, contentId);
             case "bottle" -> Bottles.use(player);
             case "shell_play" -> SingingShell.play(player, contentId);

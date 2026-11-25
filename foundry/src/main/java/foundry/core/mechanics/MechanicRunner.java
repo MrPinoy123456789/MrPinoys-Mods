@@ -54,6 +54,17 @@ public final class MechanicRunner {
     }
 
     /**
+     * Makes a mechanic recharge until {@code until} if that is later than it would be ready now (set_cooldown); never
+     * shortens a recharge. Returns the tick the mechanic is now ready at.
+     */
+    public long extend(String actor, String contentId, int mechanicIndex, long until) {
+        String key = actor + "|" + contentId + "|" + mechanicIndex;
+        long next = Math.max(until, readyAt.getOrDefault(key, 0L));
+        readyAt.put(key, next);
+        return next;
+    }
+
+    /**
      * Moves every recharge {@code actor} holds on after a pause that began at {@code from} and lasted {@code ticks}
      * (FoundryCooldowns.shift): one still running when the pause began keeps the time it had left.
      */
