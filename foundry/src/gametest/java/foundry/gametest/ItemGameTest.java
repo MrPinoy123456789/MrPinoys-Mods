@@ -45,6 +45,35 @@ public final class ItemGameTest {
         helper.succeed();
     }
 
+    /**
+     * A real hopper over a placed yellow shulker box: it feeds in dirt, but never the Treasure Shulk (ShulkerNoNesting),
+     * which would otherwise ride inside the box past every check on the box's own slots.
+     */
+    @GameTest(maxTicks = 60)
+    public void aHopperCannotFeedTheTreasureShulkIntoAShulkerBox(GameTestHelper helper) {
+        var box = new net.minecraft.core.BlockPos(1, 1, 1);
+        var hopper = box.above();
+        helper.setBlock(box, BuiltInRegistries.BLOCK.getValue(Identifier.parse("minecraft:yellow_shulker_box")));
+        helper.setBlock(hopper, net.minecraft.world.level.block.Blocks.HOPPER);
+        var treasure = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:treasure_shulk")));
+        var feeder = (net.minecraft.world.level.block.entity.HopperBlockEntity) helper.getBlockEntity(hopper, net.minecraft.world.level.block.entity.HopperBlockEntity.class);
+        feeder.setItem(0, treasure);
+        feeder.setItem(1, new ItemStack(Items.DIRT));
+        helper.runAfterDelay(40, () -> {
+            var shulker = (net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity) helper.getBlockEntity(box,
+                    net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity.class);
+            boolean dirtIn = false, treasureIn = false;
+            for (int i = 0; i < shulker.getContainerSize(); i++) {
+                dirtIn |= shulker.getItem(i).is(Items.DIRT);
+                treasureIn |= shulker.getItem(i).is(treasure.getItem());
+            }
+            helper.assertTrue(dirtIn, "the hopper did not feed the box at all");
+            helper.assertFalse(treasureIn, "a hopper fed the Treasure Shulk into a shulker box");
+            helper.assertTrue(feeder.getItem(0).is(treasure.getItem()), "the Treasure Shulk left the hopper");
+            helper.succeed();
+        });
+    }
+
     @GameTest
     public void textureItemIsRegisteredWithItsOwnClientModel(GameTestHelper helper) {
         var id = Identifier.parse("demo:glow_gem");

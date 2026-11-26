@@ -18,6 +18,8 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "src", "main", "resources", "assets", "minecraft", "textures", "entity", "shulker", "shulker_yellow.png")
+# the 16 by 16 block texture (break particles on Java; Bedrock's shulker_top_yellow, its inventory icon): the painted lid top
+TOP = os.path.join(HERE, "..", "src", "main", "resources", "assets", "minecraft", "textures", "block", "yellow_shulker_box.png")
 JAR = os.environ.get("MC_CLIENT_JAR") or os.path.join(os.path.expanduser("~"), ".gradle", "caches", "fabric-loom", "26.3",
                                                       "minecraft-client.jar")
 
@@ -65,7 +67,10 @@ def main():
             paint(x, y0 + 1, GOLD)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     img.save(OUT)
-    print("wrote", OUT)
+    os.makedirs(os.path.dirname(TOP), exist_ok=True)
+    x0, y0, w, h = LID_TOP
+    img.crop((x0, y0, x0 + w, y0 + h)).save(TOP)
+    print("wrote", OUT, "and", TOP)
 
 
 if __name__ == "__main__":

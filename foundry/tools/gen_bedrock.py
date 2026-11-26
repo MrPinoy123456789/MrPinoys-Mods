@@ -365,6 +365,8 @@ def main():
                          "shulker_yellow.png")
     with open(shulk, "rb") as f:
         files["textures/entity/shulker/shulker_yellow.png"] = f.read()
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(shulk))), "block", "yellow_shulker_box.png"), "rb") as f:
+        files["textures/blocks/shulker_top_yellow.png"] = f.read()
 
     os.makedirs(os.path.join(OUT, "custom_mappings"), exist_ok=True)
     blocks_file = os.path.join(OUT, "custom_mappings", "foundry_blocks.json")
