@@ -66,11 +66,18 @@ public final class Executions {
         record.executionTakesItems = takesItems;
     }
 
+    /** Owed because they were in a Juggernaut arena: runs the moment they are out of it, items taken or not. */
+    private static void oweAfterArena(PlayerId prisoner, boolean takesItems) {
+        owe(prisoner, takesItems);
+        CharterServer.runtime().state.player(prisoner).executionArena = true;
+    }
+
     /** An execution owed while they were frozen or away runs now, with the rule it was given. */
     public static void carryOutOwed(charter.org.PlayerRecord record) {
         boolean takes = record.executionTakesItems;
         record.executionOwed = false;
         record.executionTakesItems = false;
+        record.executionArena = false;
         carryOut(record.id, takes);
     }
 
@@ -89,9 +96,10 @@ public final class Executions {
         }
         if (!player.isAlive()) return;
         if (charter.mc.season.JuggernautWorld.inRunningArena(player)) {
-            // Nobody dies in a Juggernaut arena: owed, it runs at their next login.
-            owe(prisoner, takesItems);
-            charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are in the Juggernaut arena", player.getPlainTextName());
+            // Nobody dies in a Juggernaut arena: owed, it runs when they leave it or the round ends.
+            boolean already = CharterServer.runtime().state.knownPlayer(prisoner).map(r -> r.executionOwed).orElse(false);
+            oweAfterArena(prisoner, takesItems);
+            if (!already) charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are in the Juggernaut arena", player.getPlainTextName());
             return;
         }
         if (charter.mc.moderation.Freeze.frozen(player)) {
@@ -182,8 +190,14 @@ public final class Executions {
         CharterRuntime rt = CharterServer.runtime();
         // An owed execution that takes items (they logged out before it landed) runs as soon as they can be killed.
         var owed = rt.state.knownPlayer(new PlayerId(player.getUUID())).orElse(null);
-        if (owed != null && owed.executionOwed && owed.executionTakesItems && !charter.mc.moderation.Freeze.frozen(player)
+        boolean inArena = charter.mc.season.JuggernautWorld.inRunningArena(player);
+        // Owed while they play in a Juggernaut arena: nothing yet, not even the wait, which follows the execution.
+        if (owed != null && owed.executionOwed && inArena) return;
+        // Owed and now outside the arena (they left it, or the round ended): it runs, whatever it takes.
+        boolean afterArena = owed != null && owed.executionOwed && owed.executionArena;
+        if (owed != null && owed.executionOwed && (owed.executionTakesItems || afterArena) && !charter.mc.moderation.Freeze.frozen(player)
                 && !player.isInvulnerableTo(player.level(), player.level().damageSources().genericKill())) {
+            owed.executionArena = false;
             carryOutOwed(owed);
             if (!player.isAlive()) return;
         }

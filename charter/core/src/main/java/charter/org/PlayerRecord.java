@@ -43,6 +43,8 @@ public final class PlayerRecord {
     public boolean executionOwed;
     /** The owed execution takes what they carry (they were not of the executing kingdom). */
     public boolean executionTakesItems;
+    /** The owed execution waited because they were in a Juggernaut arena: it runs as soon as they are out of it. */
+    public boolean executionArena;
     /** Wall time the rules first saw this player; 0 until the first look after this field was added. */
     public long firstSeen;
     /** Wall time they last became a mercenary (a race and no kingdom); 0 while a member, or before anyone looked. */

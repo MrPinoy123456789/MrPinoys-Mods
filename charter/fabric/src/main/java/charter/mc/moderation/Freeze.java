@@ -340,6 +340,10 @@ public final class Freeze {
                 SPOT.remove(e.getKey());
                 p.resetFallDistance();
                 p.setDeltaMovement(Vec3.ZERO);
+                // Held in the air (over lava or a long drop): a few seconds of slow falling to come down, as an unfreeze.
+                if (!p.onGround() && !p.isInWater() && !p.isPassenger()) {
+                    p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 200, 0));
+                }
                 Cues.actionBar(p, Text.get(e.getValue().releasedKey()), ChatFormatting.GREEN);
                 // An execution that came due during the hold runs now (or waits again, in the arena).
                 PlayerRecord owed = CharterServer.runtime().state.knownPlayer(new PlayerId(p.getUUID())).orElse(null);

@@ -198,8 +198,11 @@ public final class JuggernautWorld {
         died(server, p, source);
         // Saved where it would happen again when the hold ends (lava, fire, the void, inside a block): onto the round's spot.
         if (unsafe(p)) {
-            p.stopRiding();
-            p.teleportTo(p.level(), j.x + 0.5, j.y, j.z + 0.5, Set.of(), p.getYRot(), p.getXRot(), true);
+            BlockPos to = roundSpot(server, rt, j);
+            if (to != null) {
+                p.stopRiding();
+                p.teleportTo(p.level(), to.getX() + 0.5, to.getY(), to.getZ() + 0.5, Set.of(), p.getYRot(), p.getXRot(), true);
+            }
         }
         p.setHealth(p.getMaxHealth());
         p.removeAllEffects();
@@ -441,13 +444,12 @@ public final class JuggernautWorld {
             // That spot is no longer in the area (staff moved or removed a chunk): a fresh one, on safe ground.
             back = null;
             ZONE.remove(id);
-            var named = charter.mc.land.BuildAreas.named(j.area).orElse(null);
-            BlockPos fresh = named == null ? null : safeSpot(level, named);
-            if (fresh == null) return;
-            j.x = fresh.getX();
-            j.y = fresh.getY();
-            j.z = fresh.getZ();
-            rt.state.season.touched();
+            BlockPos fresh = roundSpot(server, rt, j);
+            if (fresh == null) {
+                // No ground left to stand on in the area: the round ends rather than let the Juggernaut walk free.
+                stopArena(server, rt, j, "has no safe ground");
+                return;
+            }
         }
         if (back == null) back = new net.minecraft.world.phys.Vec3(j.x + 0.5, j.y, j.z + 0.5);
         p.stopRiding();
@@ -559,13 +561,8 @@ public final class JuggernautWorld {
             return;
         }
         if (areaGone(j, server)) {
-            // Staff deleted the arena, or left it no ground to stand on: the round ends rather than run with no rules.
-            CharterMod.LOG.info("Juggernaut: area {} is gone or has no safe ground; the round stops", j.area);
-            Juggernaut.stop(j, rt.clock.now());
-            rt.state.season.touched();
-            broadcast(server, Text.get("juggernaut.area_gone", "area", j.area), ChatFormatting.YELLOW);
-            announceEnd(server, rt, j);
-            cleanUp(server);
+            // Staff deleted the arena, or took its last chunk in this world: the round ends rather than run with no rules.
+            stopArena(server, rt, j, "is gone");
             return;
         }
         long now = rt.clock.now();
@@ -966,6 +963,36 @@ public final class JuggernautWorld {
         return null;
     }
 
+    /** Ends a round whose arena can no longer hold it, and says so. */
+    static void stopArena(MinecraftServer server, CharterRuntime rt, JuggernautBook j, String why) {
+        CharterMod.LOG.info("Juggernaut: area {} {}; the round stops", j.area, why);
+        Juggernaut.stop(j, rt.clock.now());
+        rt.state.season.touched();
+        broadcast(server, Text.get("juggernaut.area_gone", "area", j.area), ChatFormatting.YELLOW);
+        announceEnd(server, rt, j);
+        cleanUp(server);
+    }
+
+    /**
+     * The round's spot when it is still in its area, else fresh safe ground there, saved as the new spot. Null when the
+     * area is gone or has no safe ground.
+     */
+    static BlockPos roundSpot(MinecraftServer server, CharterRuntime rt, JuggernautBook j) {
+        ServerLevel level = HillWorld.level(server, dimensionBook(j.dimension));
+        if (level == null) return null;
+        BlockPos at = new BlockPos(j.x, j.y, j.z);
+        var here = charter.mc.land.BuildAreas.at(level, at);
+        if (here != null && here.name.equalsIgnoreCase(j.area)) return at;
+        var named = charter.mc.land.BuildAreas.named(j.area).orElse(null);
+        BlockPos fresh = named == null ? null : safeSpot(level, named);
+        if (fresh == null) return null;
+        j.x = fresh.getX();
+        j.y = fresh.getY();
+        j.z = fresh.getZ();
+        rt.state.season.touched();
+        return fresh;
+    }
+
     /** Whether a round's area no longer exists or has no chunk in the round's world. Never for a round with no area. */
     static boolean areaGone(JuggernautBook j, MinecraftServer server) {
         if (j.area == null || j.area.isBlank()) return false;
@@ -974,27 +1001,36 @@ public final class JuggernautWorld {
     }
 
     /**
-     * Safe ground in the area: in each chunk (middle first, then a few columns), the highest spot from the top of the
-     * column down where a player can stand (solid, dry ground, room for the head, no lava or fire), so a roof, the
-     * Nether's ceiling or the void is never the spot. Null when the area has none.
+     * Safe ground in the area, at ground level: in a few columns of each chunk, the first spot from the top down where a
+     * player can stand (solid, dry ground, room for the head, no lava or fire), then the lowest of those, so open ground
+     * wins over a building's roof beside it. In a world with a ceiling the scan starts below the roof's bedrock, never on
+     * it. Never the void. Null when the area has none.
      */
     public static BlockPos safeSpot(ServerLevel level, charter.mc.land.BuildAreas.Area area) {
         String dim = Protection.dimension(level);
         int[][] offsets = {{8, 8}, {4, 4}, {12, 12}, {4, 12}, {12, 4}, {2, 8}, {14, 8}, {8, 2}, {8, 14}};
+        BlockPos best = null;
         for (var c : area.chunks) {
             if (!c.dimension.equals(dim)) continue;
             level.getChunk(c.x, c.z);
             for (int[] o : offsets) {
                 int x = c.x * 16 + o[0];
                 int z = c.z * 16 + o[1];
-                int top = Math.min(level.getMaxY() - 2, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
-                // The Nether's ceiling: start under the roof's bedrock, not on it.
-                if (level.dimensionType().hasCeiling()) top = Math.min(top, level.getMinY() + level.getLogicalHeight() - 3);
-                for (int y = top; y > level.getMinY() + 1; y--) {
-                    BlockPos feet = new BlockPos(x, y, z);
-                    if (charter.mc.Frontier.standable(level, feet)) return feet;
-                }
+                BlockPos found = columnGround(level, x, z);
+                if (found != null && (best == null || found.getY() < best.getY())) best = found;
             }
+        }
+        return best;
+    }
+
+    /** The first standable spot from the top of this column down (under the ceiling's bedrock in the Nether), or null. */
+    static BlockPos columnGround(ServerLevel level, int x, int z) {
+        int top = Math.min(level.getMaxY() - 2, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+        // The Nether's bedrock roof fills the top five blocks of its logical height (123 to 127): start below it.
+        if (level.dimensionType().hasCeiling()) top = Math.min(top, level.getMinY() + level.getLogicalHeight() - 7);
+        for (int y = top; y > level.getMinY() + 1; y--) {
+            BlockPos feet = new BlockPos(x, y, z);
+            if (charter.mc.Frontier.standable(level, feet)) return feet;
         }
         return null;
     }

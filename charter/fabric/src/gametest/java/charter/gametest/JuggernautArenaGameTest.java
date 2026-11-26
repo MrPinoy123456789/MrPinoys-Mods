@@ -38,6 +38,33 @@ public final class JuggernautArenaGameTest {
         p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
     }
 
+    /** An arena left with no ground to stand on (its chunks moved to another world here) ends the round; the Juggernaut never walks free. */
+    @GameTest(maxTicks = 100)
+    public void anArenaWithNoGroundEndsTheRound(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        CharterRuntime rt = kit.rt;
+        JuggernautBook j = rt.state.season.juggernaut;
+        helper.assertTrue(!j.running, "A Juggernaut round is already running in the test world");
+        BuildAreas.Area area = BuildAreas.create("Bare" + Long.toString(System.nanoTime() & 0xFFFFFF, 36));
+        ServerPlayer host = kit.outsider();
+        try {
+            helper.assertTrue(BuildAreas.add(rt, area, new ChunkKey("minecraft:the_nether", 6000, 6000)), "The bare arena took no chunk");
+            area.pvp = true;
+            BlockPos spot = new BlockPos(kit.border - 12, kit.y, kit.zc);
+            helper.assertTrue(Juggernaut.start(j, rt.knobs, rt.clock.now(), new PlayerId(host.getUUID()), Protection.dimension(kit.level), area.name,
+                    spot.getX(), spot.getY(), spot.getZ(), 20) == null, "The round did not start");
+            JuggernautWorld.hold(kit.server);
+            helper.assertTrue(!j.running, "The round ran on with no ground in its arena");
+            helper.succeed();
+        } finally {
+            if (j.running) Juggernaut.stop(j, rt.clock.now());
+            JuggernautWorld.tend(kit.server);
+            rt.state.season.juggernaut = new JuggernautBook();
+            BuildAreas.delete(area);
+            kit.close();
+        }
+    }
+
     @GameTest(maxTicks = 100)
     public void theArenaHasOneTargetAndNoDeath(GameTestHelper helper) {
         LandKit kit = new LandKit(helper);
@@ -105,6 +132,29 @@ public final class JuggernautArenaGameTest {
             net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(host.connection, kit.server);
             helper.assertTrue(charter.mc.combat.CombatLog.bodyOf(host.getUUID()) == null, "Logging out during the hold left a combat body");
             helper.assertTrue(Freeze.heldFor(host), "Logging out ended the hold");
+            helper.assertTrue(!charter.mc.combat.CombatLog.leavesBody(host, true), "A frozen player would leave a combat body");
+            // A tag from a real fight outside is not excused by stepping into the arena to log out. A real survival login
+            // (the mock player always reads as creative, which never leaves a body).
+            com.mojang.authlib.GameProfile profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "arena-logger");
+            ServerPlayer logger = new ServerPlayer(kit.server, kit.level, profile, net.minecraft.server.level.ClientInformation.createDefault()) {
+                @Override
+                public net.minecraft.world.level.GameType gameMode() {
+                    return net.minecraft.world.level.GameType.SURVIVAL;
+                }
+            };
+            logger.setPos(kit.border - 5.5, kit.y, kit.zc + 0.5);
+            var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+            new io.netty.channel.embedded.EmbeddedChannel(connection);
+            kit.server.getPlayerList().placeNewPlayer(connection, logger, net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
+            try {
+                charter.mc.combat.CombatLog.tag(logger);
+                helper.assertTrue(JuggernautWorld.inRunningArena(logger), "The logger is not in the running arena: " + logger.position());
+                helper.assertTrue(charter.mc.combat.CombatLog.tagged(logger), "The logger's tag did not take");
+                helper.assertTrue(charter.mc.combat.CombatLog.leavesBody(logger, true), "A player tagged outside logged out free from inside the arena");
+            } finally {
+                charter.mc.combat.CombatLog.untag(logger);
+                kit.server.getPlayerList().remove(logger);
+            }
             // Back: the next tick holds them where they are, as a join does.
             Freeze.tend(kit.server);
 

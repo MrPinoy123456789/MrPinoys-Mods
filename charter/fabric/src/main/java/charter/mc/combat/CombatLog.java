@@ -241,13 +241,20 @@ public final class CombatLog {
         if (excusesDuelLeave(kicked, stopping || !server.isRunning(), System.nanoTime() - tickStart > LAG_NANOS)) EXCUSED.add(player.getUUID());
         if (!wasTagged || stopping || !server.isRunning() || kicked || !CharterServer.running()) return;
         if (System.nanoTime() - tickStart > LAG_NANOS) return;
-        if (!player.isAlive() || player.isSpectator() || player.isCreative()) return;
-        if (charter.mc.justice.Jail.held(new charter.id.PlayerId(player.getUUID()))) return;
-        // Frozen (staff, or a Juggernaut arena down) or in a running arena: nobody dies there, so no body either.
-        if (charter.mc.moderation.Freeze.frozen(player) || charter.mc.season.JuggernautWorld.inRunningArena(player)) return;
+        if (leavesBody(player, true)) spawnBody(player);
+    }
+
+    /**
+     * Whether a player logging out now, tagged or not as {@code wasTagged} says, leaves a combat body: alive, in survival,
+     * not held by the jail, not frozen (by staff, or a Juggernaut arena down) and not downed or carried. Standing in a
+     * Juggernaut arena does not excuse a tag: arena hits never tag, so a tag there came from a fight outside.
+     */
+    public static boolean leavesBody(ServerPlayer player, boolean wasTagged) {
+        if (!wasTagged || !player.isAlive() || player.isSpectator() || player.isCreative()) return false;
+        if (charter.mc.justice.Jail.held(new charter.id.PlayerId(player.getUUID()))) return false;
+        if (charter.mc.moderation.Freeze.frozen(player)) return false;
         // A downed or carried player is settled by the capture rule: the death, or the cell.
-        if (Capture.busy(player)) return;
-        spawnBody(player);
+        return !Capture.busy(player);
     }
 
     /** Whether a leave is excused in a duel (a draw, not a loss): a staff kick or the server stopping, never a lag spike. */
