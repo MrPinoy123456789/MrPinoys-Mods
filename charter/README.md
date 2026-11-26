@@ -137,6 +137,14 @@ HTTP and WebSocket clients. Code: `charter.mc.discord`; tests: `DiscordTest`.
 3. `/charter discord` shows whether you are linked; `/charter discord unlink` in
    game or `/unlink` in Discord undoes it.
 
+**Welcome**: with `welcomeChannelId` set, Gord posts a welcome there for each new Discord member, mentioning them
+(only that member can be pinged; bots get none). `welcomeMessage` is the text, with `{mention}`, `{invite}`, `{java}`
+and `{bedrock}` (from `javaAddress` and `bedrockAddress`, the latter as `host:port`); blank uses the built in one, and a
+line naming an address that is not set is left out. It needs the Server Members intent: Developer Portal, Bot,
+Privileged Gateway Intents, Server Members Intent on. Without it Discord refuses the connection (4014); Charter logs
+"Server Members Intent is off in the Developer Portal: welcomes disabled" and connects again without it, so nothing
+else stops. Turning the welcome on or off takes a restart; the text and a new channel id reload live.
+
 `/discord`, for anyone, shows the `inviteUrl` (a click opens it on Java; Bedrock
 reads it as text) and, for a player not linked yet, how to link.
 

@@ -232,7 +232,12 @@ public final class DiscordBridge {
             public void stopped(int code) {
                 connected = false;
             }
-        }, CharterMod.LOG::info, CharterMod.LOG::warn);
+
+            @Override
+            public void memberJoined(JsonObject member) {
+                Welcome.post(rest, config, member);
+            }
+        }, CharterMod.LOG::info, CharterMod.LOG::warn).withIntents(Welcome.on(config) ? DiscordGateway.GUILD_MEMBERS : 0);
         gateway.start();
         if (config.linkRequiredToJoin) {
             LinkBook book = links;
@@ -291,6 +296,14 @@ public final class DiscordBridge {
         old.javaAddress = fresh.javaAddress;
         if (!java.util.Objects.equals(old.bedrockAddress, fresh.bedrockAddress)) changed.add(line("bedrockAddress", old.bedrockAddress, fresh.bedrockAddress));
         old.bedrockAddress = fresh.bedrockAddress;
+        // The intent is asked for at connect: switching the welcome on or off waits for a restart, a new channel does not.
+        if (Welcome.on(old) != Welcome.on(fresh)) restart.add("welcomeChannelId");
+        else if (!java.util.Objects.equals(old.welcomeChannelId, fresh.welcomeChannelId)) {
+            changed.add(line("welcomeChannelId", old.welcomeChannelId, fresh.welcomeChannelId));
+            old.welcomeChannelId = fresh.welcomeChannelId;
+        }
+        if (!java.util.Objects.equals(old.welcomeMessage, fresh.welcomeMessage)) changed.add(line("welcomeMessage", old.welcomeMessage, fresh.welcomeMessage));
+        old.welcomeMessage = fresh.welcomeMessage;
         if (!java.util.Objects.equals(old.tagsChannelId, fresh.tagsChannelId)) {
             changed.add(line("tagsChannelId", old.tagsChannelId, fresh.tagsChannelId));
             TagsChannel.retrySoon();
@@ -547,14 +560,16 @@ public final class DiscordBridge {
         String b = bedrockAddress == null ? "" : bedrockAddress.strip();
         java.util.List<String> parts = new java.util.ArrayList<>();
         if (!j.isEmpty()) parts.add(Text.get("discord.address.java", "address", j));
-        if (!b.isEmpty()) {
-            int colon = b.lastIndexOf(':');
-            String port = colon > 0 ? b.substring(colon + 1) : "";
-            parts.add(colon > 0 && port.matches("\\d{1,5}")
-                    ? Text.get("discord.address.bedrock", "host", b.substring(0, colon), "port", port)
-                    : Text.get("discord.address.bedrock_plain", "address", b));
-        }
+        if (!b.isEmpty()) parts.add(Text.get("discord.address.bedrock", "address", bedrockShown(b)));
         return String.join(" · ", parts);
+    }
+
+    /** A Bedrock {@code host:port} as Bedrock asks for it, "host port 19814"; anything else as it is; blank stays blank. */
+    public static String bedrockShown(String bedrockAddress) {
+        String b = bedrockAddress == null ? "" : bedrockAddress.strip();
+        int colon = b.lastIndexOf(':');
+        String port = colon > 0 ? b.substring(colon + 1) : "";
+        return colon > 0 && port.matches("\\d{1,5}") ? Text.get("discord.address.host_port", "host", b.substring(0, colon), "port", port) : b;
     }
 
     /** A reply's words, then the address line under it when there is one. */

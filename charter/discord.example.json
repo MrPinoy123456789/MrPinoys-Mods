@@ -7,5 +7,7 @@
   "inviteUrl": "https://discord.gg/mDDWyQ9Mu8",
   "javaAddress": "",
   "bedrockAddress": "",
+  "welcomeChannelId": "",
+  "welcomeMessage": "",
   "tagsChannelId": ""
 }

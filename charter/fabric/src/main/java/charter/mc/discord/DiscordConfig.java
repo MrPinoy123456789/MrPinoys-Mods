@@ -139,6 +139,18 @@ public final class DiscordConfig {
      */
     public String bedrockAddress = "";
     /**
+     * The channel where Gord welcomes each new Discord member by mention (its id). Needs the Server Members intent on in
+     * the Developer Portal (Bot, Privileged Gateway Intents); without it the welcome is off and the rest keeps working.
+     * Blank: off. Turning it on or off waits for a restart; a new channel id is read when used.
+     */
+    public String welcomeChannelId = "";
+    /**
+     * The welcome's text, Discord markdown: {@code {mention}} is the new member, {@code {invite}}, {@code {java}} and
+     * {@code {bedrock}} come from the keys above. A line naming an address that is not set is left out. Blank: the
+     * built in text. Read when used.
+     */
+    public String welcomeMessage = "";
+    /**
      * The channel where Gord keeps the kingdom tags (its id): a header and one message per kingdom listing its members
      * with race, rank and Discord mention, edited as they change and never pinging anyone. Gord only posts and edits
      * its own messages there. Blank: off. Read when used.
@@ -189,6 +201,9 @@ public final class DiscordConfig {
         }
         if (tagsChannelId != null && !tagsChannelId.isBlank() && !tagsChannelId.strip().matches("\\d{5,25}")) {
             out.add("tagsChannelId must be the channel's numeric id, was " + tagsChannelId);
+        }
+        if (welcomeChannelId != null && !welcomeChannelId.isBlank() && !welcomeChannelId.strip().matches("\\d{5,25}")) {
+            out.add("welcomeChannelId must be the channel's numeric id, was " + welcomeChannelId);
         }
         if (inviteUrl != null && !inviteUrl.isBlank() && !inviteUrl.strip().startsWith("https://")) {
             out.add("inviteUrl must be a full invite link starting with https://, was " + inviteUrl);

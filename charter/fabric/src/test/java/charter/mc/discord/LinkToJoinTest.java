@@ -109,7 +109,7 @@ public final class LinkToJoinTest {
         check("invite: no invite set says so plainly", none.get(0).equals(Text.get("discord.invite.none")) && !none.get(0).contains("{invite}"));
         check("invite: a missing invite is no invite", DiscordBridge.inviteLines(null, null, null).equals(List.of(Text.get("discord.invite.none"))));
         for (String key : List.of("discord.invite.line", "discord.invite.none", "discord.invite.link_hint", "discord.address.java",
-                "discord.address.bedrock", "discord.address.bedrock_plain")) {
+                "discord.address.bedrock", "discord.address.host_port")) {
             String t = Text.get(key);
             check("invite: " + key + " is in the lang file", !t.equals(key));
             check("invite: " + key + " has no dash punctuation", !t.contains("\u2014") && !t.contains("--"));
