@@ -193,6 +193,11 @@ public final class JuggernautWorld {
         if (!j.running || j.area == null || j.area.isBlank() || !inArea(rt, j, p)) return false;
         MinecraftServer server = p.level().getServer();
         died(server, p, source);
+        // Saved where it would happen again when the hold ends (lava, fire, the void, mid air): onto the round's spot.
+        if (unsafe(p)) {
+            p.stopRiding();
+            p.teleportTo(p.level(), j.x + 0.5, j.y, j.z + 0.5, Set.of(), p.getYRot(), p.getXRot(), true);
+        }
         p.setHealth(p.getMaxHealth());
         p.removeAllEffects();
         p.clearFire();
@@ -202,9 +207,21 @@ public final class JuggernautWorld {
         p.resetFallDistance();
         p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         charter.mc.combat.CombatLog.untag(p);
+        // Still the Juggernaut (the host to a fall or a mob keeps it): healed, never frozen, or they would score untouchable.
+        if (holds(p)) return true;
         charter.mc.moderation.Freeze.holdFor(p, DOWN_MILLIS, "juggernaut.down", "juggernaut.up");
         p.sendSystemMessage(Component.literal(Text.get("juggernaut.down")).withStyle(ChatFormatting.RED));
         return true;
+    }
+
+    /** In lava or fire, below the world, or off the ground and out of water: a hold here would end in the same death. */
+    static boolean unsafe(ServerPlayer p) {
+        var level = p.level();
+        BlockPos feet = p.blockPosition();
+        boolean lava = p.isInLava() || level.getFluidState(feet).is(net.minecraft.tags.FluidTags.LAVA)
+                || level.getFluidState(feet.below()).is(net.minecraft.tags.FluidTags.LAVA)
+                || level.getBlockState(feet).is(net.minecraft.tags.BlockTags.FIRE);
+        return lava || p.getY() < level.getMinY() || (!p.onGround() && !p.isInWater() && !p.isPassenger());
     }
 
     /** An item that carries its user away: a pearl, chorus fruit, a wind charge, a trident with Riptide. */

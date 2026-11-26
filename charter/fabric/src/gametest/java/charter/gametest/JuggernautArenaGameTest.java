@@ -118,12 +118,40 @@ public final class JuggernautArenaGameTest {
             bob.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200, 0));
             helper.assertTrue(JuggernautWorld.standAndFight(bob) && !bob.hasEffect(MobEffects.LEVITATION), "The Juggernaut kept levitation");
             helper.assertTrue(!JuggernautWorld.windBurst(bob, new ItemStack(Items.IRON_SWORD)), "A sword counts as a Wind Burst mace");
+            ItemStack mace = new ItemStack(Items.MACE);
+            mace.enchant(kit.level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.WIND_BURST), 1);
+            bob.fallDistance = 3;
+            helper.assertTrue(JuggernautWorld.windBurst(bob, mace), "A falling Wind Burst smash is not caught");
+            helper.assertTrue(!JuggernautWorld.windBurst(bob, new ItemStack(Items.MACE)), "A plain mace smash counts as Wind Burst");
+            bob.resetFallDistance();
 
             // Kept in the area: out of it, the Juggernaut is put back inside.
             JuggernautWorld.hold(kit.server);
             bob.teleportTo(kit.border + 20.5, kit.y, kit.zc + 0.5);
             JuggernautWorld.hold(kit.server);
             helper.assertTrue(JuggernautWorld.inArea(rt, j, bob), "The Juggernaut left the area: " + bob.position());
+
+            // Lava: the Juggernaut (bob) dies there with nobody behind it. Saved out of the lava, frozen, the title back to the host.
+            BlockPos pool = bob.blockPosition();
+            kit.level.setBlockAndUpdate(pool, net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState());
+            try {
+                bob.hurtServer(kit.level, damage.lava(), 1000f);
+                helper.assertTrue(bob.isAlive() && !bob.blockPosition().equals(pool) && !kit.level.getFluidState(bob.blockPosition()).is(net.minecraft.tags.FluidTags.LAVA),
+                        "A player saved from lava was left in it: " + bob.position());
+                helper.assertTrue(JuggernautWorld.inArea(rt, j, bob), "A player saved from lava was put out of the area: " + bob.position());
+                helper.assertTrue(new PlayerId(host.getUUID()).equals(j.holder), "A Juggernaut death with nobody behind it did not go back to the host: " + j.holder);
+                Freeze.endHoldForTest(bob);
+                Freeze.tend(kit.server);
+                // The host, holding it again, dies to lava: keeps the title, healed, and is never frozen (no untouchable Juggernaut).
+                host.teleportTo(pool.getX() + 0.5, pool.getY(), pool.getZ() + 0.5);
+                host.hurtServer(kit.level, damage.lava(), 1000f);
+                helper.assertTrue(host.isAlive() && new PlayerId(host.getUUID()).equals(j.holder) && host.getHealth() == host.getMaxHealth(),
+                        "The host lost the title or came back hurt after lava: " + j.holder);
+                helper.assertTrue(!Freeze.heldFor(host), "A Juggernaut who kept the title was frozen");
+            } finally {
+                kit.level.setBlockAndUpdate(pool, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
 
             // Outside the area, the old rules: players hurt each other as usual.
             helper.assertTrue(JuggernautWorld.refusesHit(carl, damage.playerAttack(anna)) == false, "A hit outside the area was refused");
