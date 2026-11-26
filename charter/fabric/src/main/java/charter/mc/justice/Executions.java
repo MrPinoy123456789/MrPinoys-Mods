@@ -88,8 +88,14 @@ public final class Executions {
             return;
         }
         if (!player.isAlive()) return;
+        if (charter.mc.season.JuggernautWorld.inRunningArena(player)) {
+            // Nobody dies in a Juggernaut arena: owed, it runs at their next login.
+            owe(prisoner, takesItems);
+            charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are in the Juggernaut arena", player.getPlainTextName());
+            return;
+        }
         if (charter.mc.moderation.Freeze.frozen(player)) {
-            // Owed, not dropped: it runs when staff unfreeze them.
+            // Owed, not dropped: it runs when staff unfreeze them, or a short hold ends.
             owe(prisoner, takesItems);
             charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are frozen by staff", player.getPlainTextName());
             return;

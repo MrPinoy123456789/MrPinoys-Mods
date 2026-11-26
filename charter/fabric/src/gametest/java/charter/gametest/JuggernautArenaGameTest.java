@@ -51,7 +51,10 @@ public final class JuggernautArenaGameTest {
         ServerPlayer anna = kit.outsider();
         ServerPlayer bob = kit.outsider();
         ServerPlayer carl = kit.outsider();
+        int tagWas = rt.knobs.combatTagSeconds;
         try {
+            // Combat tags on, as live (15 s, longer than the hold): a save must not leave a tag to log out on.
+            rt.knobs.combatTagSeconds = 15;
             int ax = (kit.border >> 4) - 2;
             int az = kit.zc >> 4;
             helper.assertTrue(BuildAreas.add(rt, area, new ChunkKey(dimension, ax, az)) && BuildAreas.add(rt, area, new ChunkKey(dimension, ax + 1, az)),
@@ -64,6 +67,9 @@ public final class JuggernautArenaGameTest {
             area.pvp = true;
             helper.assertTrue(JuggernautWorld.startRefusal(rt, host, area) == null, "A round was refused in an area with PvP on");
             BlockPos spot = new BlockPos(kit.border - 12, kit.y, kit.zc);
+            BlockPos safe = JuggernautWorld.safeSpot(kit.level, area);
+            helper.assertTrue(safe != null && charter.mc.Frontier.standable(kit.level, safe) && BuildAreas.at(kit.level, safe) == area,
+                    "The arena's safe spot is not safe ground in it: " + safe);
             helper.assertTrue(Juggernaut.start(j, rt.knobs, rt.clock.now(), new PlayerId(host.getUUID()), dimension, area.name,
                     spot.getX(), spot.getY(), spot.getZ(), 20) == null, "The round did not start");
             host.teleportTo(spot.getX() + 1.5, spot.getY(), spot.getZ() + 0.5);
@@ -91,6 +97,16 @@ public final class JuggernautArenaGameTest {
             helper.assertTrue(kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(spot).inflate(8)).isEmpty(), "Something dropped at the death");
             helper.assertTrue(Freeze.heldFor(host) && Freeze.frozen(host), "The host was not frozen");
             helper.assertTrue(host.getMaxHealth() == 20f, "The old Juggernaut kept the health buff: " + host.getMaxHealth());
+            // The heal after the save fires AFTER_DAMAGE: still no combat tag on either side.
+            helper.assertTrue(!charter.mc.combat.CombatLog.tagged(host) && !charter.mc.combat.CombatLog.tagged(anna),
+                    "A save in the arena left a combat tag");
+            // Logging out during the hold leaves no combat body, and the hold is kept for when they are back.
+            charter.mc.combat.CombatLog.tag(host);
+            net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(host.connection, kit.server);
+            helper.assertTrue(charter.mc.combat.CombatLog.bodyOf(host.getUUID()) == null, "Logging out during the hold left a combat body");
+            helper.assertTrue(Freeze.heldFor(host), "Logging out ended the hold");
+            // Back: the next tick holds them where they are, as a join does.
+            Freeze.tend(kit.server);
 
             // Frozen: cannot be hit, cannot hit, cannot move.
             helper.assertTrue(!host.hurtServer(kit.level, damage.playerAttack(anna), 2f), "A frozen player was hit");
@@ -153,10 +169,27 @@ public final class JuggernautArenaGameTest {
                 kit.level.setBlockAndUpdate(pool, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             }
 
+            // A capture's finish in the arena is the save, not a death: bob stays, healed and held, the title untouched.
+            Freeze.endHoldForTest(bob);
+            Freeze.tend(kit.server);
+            charter.mc.combat.Capture.finish(bob, anna);
+            helper.assertTrue(bob.isAlive() && Freeze.heldFor(bob) && new PlayerId(host.getUUID()).equals(j.holder),
+                    "A capture's finish killed in the arena, or moved the title: " + j.holder);
+            // A frozen player takes nothing, by a pet or anything else: the host keeps it.
+            JuggernautWorld.died(kit.server, host, damage.playerAttack(bob));
+            helper.assertTrue(new PlayerId(host.getUUID()).equals(j.holder), "A frozen player took the title: " + j.holder);
+
             // Outside the area, the old rules: players hurt each other as usual.
             helper.assertTrue(JuggernautWorld.refusesHit(carl, damage.playerAttack(anna)) == false, "A hit outside the area was refused");
+
+            // Staff delete the arena mid round: the round ends rather than run with no rules.
+            BuildAreas.delete(area);
+            JuggernautWorld.tend(kit.server);
+            helper.assertTrue(!j.running, "The round kept running with its arena gone");
             helper.succeed();
         } finally {
+            rt.knobs.combatTagSeconds = tagWas;
+            for (ServerPlayer p : java.util.List.of(host, anna, bob, carl)) charter.mc.combat.CombatLog.untag(p);
             if (j.running) Juggernaut.stop(j, rt.clock.now());
             JuggernautWorld.tend(kit.server);
             rt.state.season.juggernaut = new JuggernautBook();

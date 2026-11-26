@@ -3058,5 +3058,7 @@
   "juggernaut.started_area": "Juggernaut in {area}! Kill {host} to start the clock.",
   "juggernaut.admin.no_area": "Pick a build area: /charter admin juggernaut start <host> <area> [minutes]",
   "juggernaut.admin.unknown_area": "No build area called {name}.",
-  "juggernaut.admin.build_area": "PvP is off in this build area, so nobody could take the title. Turn it on with /charter admin area pvp <name> on, or start outside it."
+  "juggernaut.admin.no_ground": "{name} has no safe ground to stand on.",
+  "juggernaut.area_gone": "The Juggernaut arena {area} is gone. The round is over.",
+  "juggernaut.admin.build_area": "PvP is off in this build area, so nobody could take the title. Turn it on with /charter admin area pvp <name> on."
 }

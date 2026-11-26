@@ -192,8 +192,11 @@ public final class JuggernautWorld {
         JuggernautBook j = rt.state.season.juggernaut;
         if (!j.running || j.area == null || j.area.isBlank() || !inArea(rt, j, p)) return false;
         MinecraftServer server = p.level().getServer();
+        // As any death: a lifted Nexus or lectern goes home.
+        charter.mc.land.NexusLift.downed(p);
+        charter.mc.land.LecternLift.downed(p);
         died(server, p, source);
-        // Saved where it would happen again when the hold ends (lava, fire, the void, mid air): onto the round's spot.
+        // Saved where it would happen again when the hold ends (lava, fire, the void, inside a block): onto the round's spot.
         if (unsafe(p)) {
             p.stopRiding();
             p.teleportTo(p.level(), j.x + 0.5, j.y, j.z + 0.5, Set.of(), p.getYRot(), p.getXRot(), true);
@@ -214,14 +217,25 @@ public final class JuggernautWorld {
         return true;
     }
 
-    /** In lava or fire, below the world, or off the ground and out of water: a hold here would end in the same death. */
+    /**
+     * In lava or fire, below the world or inside a block: a hold here would end in the same death. A player knocked into
+     * the air is held on the ground below them (Freeze), so mid air alone is not unsafe.
+     */
     static boolean unsafe(ServerPlayer p) {
         var level = p.level();
         BlockPos feet = p.blockPosition();
         boolean lava = p.isInLava() || level.getFluidState(feet).is(net.minecraft.tags.FluidTags.LAVA)
                 || level.getFluidState(feet.below()).is(net.minecraft.tags.FluidTags.LAVA)
                 || level.getBlockState(feet).is(net.minecraft.tags.BlockTags.FIRE);
-        return lava || p.getY() < level.getMinY() || (!p.onGround() && !p.isInWater() && !p.isPassenger());
+        return lava || p.getY() < level.getMinY() || p.isInWall();
+    }
+
+    /** Whether this player stands in a running round's arena: no death and no combat tag there. */
+    public static boolean inRunningArena(ServerPlayer p) {
+        if (p == null || !CharterServer.running()) return false;
+        CharterRuntime rt = rt();
+        JuggernautBook j = rt.state.season.juggernaut;
+        return j.running && j.area != null && !j.area.isBlank() && inArea(rt, j, p);
     }
 
     /** An item that carries its user away: a pearl, chorus fruit, a wind charge, a trident with Riptide. */
@@ -422,6 +436,19 @@ public final class JuggernautWorld {
         ServerLevel level = HillWorld.level(server, dimensionBook(j.dimension));
         if (level == null) return;
         net.minecraft.world.phys.Vec3 back = ZONE.containsKey(id) ? LAST.get(id) : null;
+        var area = charter.mc.land.BuildAreas.at(level, BlockPos.containing(back == null ? new net.minecraft.world.phys.Vec3(j.x, j.y, j.z) : back));
+        if (area == null || !area.name.equalsIgnoreCase(j.area)) {
+            // That spot is no longer in the area (staff moved or removed a chunk): a fresh one, on safe ground.
+            back = null;
+            ZONE.remove(id);
+            var named = charter.mc.land.BuildAreas.named(j.area).orElse(null);
+            BlockPos fresh = named == null ? null : safeSpot(level, named);
+            if (fresh == null) return;
+            j.x = fresh.getX();
+            j.y = fresh.getY();
+            j.z = fresh.getZ();
+            rt.state.season.touched();
+        }
         if (back == null) back = new net.minecraft.world.phys.Vec3(j.x + 0.5, j.y, j.z + 0.5);
         p.stopRiding();
         p.teleportTo(level, back.x, back.y, back.z, Set.of(), p.getYRot(), p.getXRot(), true);
@@ -451,6 +478,8 @@ public final class JuggernautWorld {
         ServerPlayer killer = FriendlyFire.playerBehind(source.getEntity()) instanceof ServerPlayer sp ? sp : null;
         if (killer == null && dead.getKillCredit() instanceof ServerPlayer credit) killer = credit;
         if (killer == dead) killer = null;
+        // A frozen player (a down in the arena, or staff's) takes no title, by their pet or anything else.
+        if (killer != null && charter.mc.moderation.Freeze.frozen(killer)) killer = null;
         boolean hostHere = online(server, j.host) != null;
         PlayerId before = j.holder;
         Juggernaut.Took took = Juggernaut.died(j, rt.clock.now(), new PlayerId(dead.getUUID()),
@@ -478,6 +507,8 @@ public final class JuggernautWorld {
         if (took == Juggernaut.Took.NONE) return;
         newHolder(j);
         ServerPlayer now = online(server, j.holder);
+        // The title handed to someone on a short hold (the host, back after a death with nobody behind it): they play now.
+        if (now != null) charter.mc.moderation.Freeze.endHold(now);
         if (now != null) {
             dressAll(server, rt, j);
             // A host on the death screen is not brought back: they come back dressed at the next pass after respawning.
@@ -524,6 +555,16 @@ public final class JuggernautWorld {
         if (rt == null) return;
         JuggernautBook j = rt.state.season.juggernaut;
         if (!j.running) {
+            cleanUp(server);
+            return;
+        }
+        if (areaGone(j, server)) {
+            // Staff deleted the arena, or left it no ground to stand on: the round ends rather than run with no rules.
+            CharterMod.LOG.info("Juggernaut: area {} is gone or has no safe ground; the round stops", j.area);
+            Juggernaut.stop(j, rt.clock.now());
+            rt.state.season.touched();
+            broadcast(server, Text.get("juggernaut.area_gone", "area", j.area), ChatFormatting.YELLOW);
+            announceEnd(server, rt, j);
             cleanUp(server);
             return;
         }
@@ -892,6 +933,7 @@ public final class JuggernautWorld {
         ServerLevel level = spotLevel(server0, area);
         if (level == null) return fail(ctx, Text.get("juggernaut.admin.unknown_area", "name", name));
         BlockPos at = spotIn(level, area, BlockPos.containing(ctx.getSource().getPosition()), ctx.getSource().getLevel());
+        if (at == null) return fail(ctx, Text.get("juggernaut.admin.no_ground", "name", area.name));
         var problem = Juggernaut.start(rt.state.season.juggernaut, rt.knobs, rt.clock.now(), new PlayerId(host.getUUID()),
                 Protection.dimension(level), area.name, at.getX(), at.getY(), at.getZ(), minutes);
         if (problem != null) return fail(ctx, Chat.reason(problem));
@@ -924,6 +966,39 @@ public final class JuggernautWorld {
         return null;
     }
 
+    /** Whether a round's area no longer exists or has no chunk in the round's world. Never for a round with no area. */
+    static boolean areaGone(JuggernautBook j, MinecraftServer server) {
+        if (j.area == null || j.area.isBlank()) return false;
+        var area = charter.mc.land.BuildAreas.named(j.area).orElse(null);
+        return area == null || area.chunks.stream().noneMatch(c -> c.dimension.equals(j.dimension));
+    }
+
+    /**
+     * Safe ground in the area: in each chunk (middle first, then a few columns), the highest spot from the top of the
+     * column down where a player can stand (solid, dry ground, room for the head, no lava or fire), so a roof, the
+     * Nether's ceiling or the void is never the spot. Null when the area has none.
+     */
+    public static BlockPos safeSpot(ServerLevel level, charter.mc.land.BuildAreas.Area area) {
+        String dim = Protection.dimension(level);
+        int[][] offsets = {{8, 8}, {4, 4}, {12, 12}, {4, 12}, {12, 4}, {2, 8}, {14, 8}, {8, 2}, {8, 14}};
+        for (var c : area.chunks) {
+            if (!c.dimension.equals(dim)) continue;
+            level.getChunk(c.x, c.z);
+            for (int[] o : offsets) {
+                int x = c.x * 16 + o[0];
+                int z = c.z * 16 + o[1];
+                int top = Math.min(level.getMaxY() - 2, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+                // The Nether's ceiling: start under the roof's bedrock, not on it.
+                if (level.dimensionType().hasCeiling()) top = Math.min(top, level.getMinY() + level.getLogicalHeight() - 3);
+                for (int y = top; y > level.getMinY() + 1; y--) {
+                    BlockPos feet = new BlockPos(x, y, z);
+                    if (charter.mc.Frontier.standable(level, feet)) return feet;
+                }
+            }
+        }
+        return null;
+    }
+
     /** The level the area lies in: its first chunk's world. */
     public static ServerLevel spotLevel(MinecraftServer server, charter.mc.land.BuildAreas.Area area) {
         if (area.chunks.isEmpty()) return null;
@@ -932,15 +1007,14 @@ public final class JuggernautWorld {
         return null;
     }
 
-    /** The round's spot: where staff stand when that is in the area, else the middle of its first chunk, on the ground. */
+    /**
+     * The round's spot: where staff stand when that is in the area and safe to stand on, else the first safe ground in
+     * the area ({@link #safeSpot}). Null when the area has none.
+     */
     public static BlockPos spotIn(ServerLevel level, charter.mc.land.BuildAreas.Area area, BlockPos staff, ServerLevel staffLevel) {
         var here = staffLevel == level ? charter.mc.land.BuildAreas.at(level, staff) : null;
-        if (here != null && here.name.equalsIgnoreCase(area.name)) return staff;
-        var first = area.chunks.get(0);
-        int x = first.x * 16 + 8;
-        int z = first.z * 16 + 8;
-        level.getChunk(first.x, first.z);
-        return new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+        if (here != null && here.name.equalsIgnoreCase(area.name) && charter.mc.Frontier.standable(level, staff)) return staff;
+        return safeSpot(level, area);
     }
 
     private static int stop(CommandContext<CommandSourceStack> ctx) {

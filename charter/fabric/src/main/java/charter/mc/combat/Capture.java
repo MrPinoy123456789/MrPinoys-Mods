@@ -530,7 +530,7 @@ public final class Capture {
     }
 
     /** A normal death, credited to {@code killer} when given. Runs every death rule (the book, a lifted Nexus) first. */
-    static void finish(ServerPlayer victim, ServerPlayer killer) {
+    public static void finish(ServerPlayer victim, ServerPlayer killer) {
         UUID id = victim.getUUID();
         Down down = DOWNED.remove(id);
         if (down != null) unseat(victim, down);
@@ -538,6 +538,8 @@ public final class Capture {
         if (carry != null) restoreMode(victim);
         if (!victim.isAlive() || !(victim.level() instanceof ServerLevel level)) return;
         DamageSource src = killer != null ? level.damageSources().playerAttack(killer) : level.damageSources().genericKill();
+        // In a running Juggernaut arena nobody dies: the save stands in for the death (title, heal, freeze), once.
+        if (charter.mc.season.JuggernautWorld.savesFromDeath(victim, src)) return;
         FINISHING.add(id);
         try {
             victim.setInvulnerableTime(0);

@@ -102,7 +102,7 @@ public final class Frontier {
     }
 
     /** Solid, dry ground below, and nothing in the way at the feet and head. */
-    static boolean standable(ServerLevel level, BlockPos feet) {
+    public static boolean standable(ServerLevel level, BlockPos feet) {
         if (feet.getY() <= level.getMinY() + 1 || feet.getY() + 1 >= level.getMaxY()) return false;
         BlockPos below = feet.below();
         BlockState ground = level.getBlockState(below);

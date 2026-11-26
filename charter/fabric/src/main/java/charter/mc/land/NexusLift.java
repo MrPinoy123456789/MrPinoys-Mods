@@ -75,6 +75,13 @@ public final class NexusLift {
     private NexusLift() {
     }
 
+    /** A carrier died, or was saved from death in a Juggernaut arena: what they lifted goes back where it stood. */
+    public static void downed(ServerPlayer player) {
+        if (!CharterServer.running()) return;
+        LiftBook.Lift lift = BOOK.byCarrier(player.getUUID());
+        if (lift != null) restore(player.level().getServer(), lift, "nexus_lift.back_death");
+    }
+
     public static void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             if (!CharterServer.running()) return;
@@ -93,10 +100,7 @@ public final class NexusLift {
             dir = null;
         });
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
-            if (entity instanceof ServerPlayer player && CharterServer.running()) {
-                LiftBook.Lift lift = BOOK.byCarrier(player.getUUID());
-                if (lift != null) restore(player.level().getServer(), lift, "nexus_lift.back_death");
-            }
+            if (entity instanceof ServerPlayer player) downed(player);
             return true;
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {

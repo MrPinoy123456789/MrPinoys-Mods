@@ -88,7 +88,7 @@ public final class Freeze {
     /**
      * A short hold Charter puts on itself, not staff's: a downed Juggernaut fighter frozen a few seconds before playing on
      * (owner, 2026-11-26: "you get frozen for 10 seconds"). The same rules as a staff freeze while it lasts, and the
-     * lines to show, but nothing is saved: it ends by its clock, a logout or a restart.
+     * lines to show, but nothing is saved: it ends by its clock (a logout and back within it is still held) or a restart.
      */
     private record Timed(long until, String remindKey, String releasedKey) {
     }
@@ -115,7 +115,7 @@ public final class Freeze {
         ServerTickEvents.END_SERVER_TICK.register(Freeze::tend);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> joined(handler.player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            TIMED.remove(handler.player.getUUID());
+            // A short hold is kept by its clock: logging out does not skip it.
             SPOT.remove(handler.player.getUUID());
             REMINDED.remove(handler.player.getUUID());
         });
@@ -310,6 +310,11 @@ public final class Freeze {
         remind(player);
     }
 
+    /** Ends a short hold now (a staff freeze stays). */
+    public static void endHold(ServerPlayer player) {
+        if (TIMED.remove(player.getUUID()) != null && !frozen(player)) SPOT.remove(player.getUUID());
+    }
+
     /** Whether this player is on a short hold now. */
     public static boolean heldFor(ServerPlayer player) {
         Timed t = TIMED.get(player.getUUID());
@@ -336,6 +341,9 @@ public final class Freeze {
                 p.resetFallDistance();
                 p.setDeltaMovement(Vec3.ZERO);
                 Cues.actionBar(p, Text.get(e.getValue().releasedKey()), ChatFormatting.GREEN);
+                // An execution that came due during the hold runs now (or waits again, in the arena).
+                PlayerRecord owed = CharterServer.runtime().state.knownPlayer(new PlayerId(p.getUUID())).orElse(null);
+                if (owed != null && owed.executionOwed) charter.mc.justice.Executions.carryOutOwed(owed);
             }
         }
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {

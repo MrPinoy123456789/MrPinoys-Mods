@@ -195,6 +195,10 @@ public final class CombatLog {
         if (!(attacker instanceof ServerPlayer hitter) || hitter == victim) return null;
         // A duel is not combat: its hits tag nobody, so logging out of one never leaves a body (audit 2026-11-15, 4).
         if (charter.mc.duel.Duels.duelPair(victim, source.getEntity())) return null;
+        // Nor is a Juggernaut arena, where nobody dies (a saved player's heal fires this event after the save), nor a
+        // hit on or by a frozen player: a body there would lose for real what the arena keeps.
+        if (charter.mc.moderation.Freeze.frozen(victim) || charter.mc.moderation.Freeze.frozen(hitter)) return null;
+        if (charter.mc.season.JuggernautWorld.inRunningArena(victim) || charter.mc.season.JuggernautWorld.inRunningArena(hitter)) return null;
         return hitter;
     }
 
@@ -239,6 +243,8 @@ public final class CombatLog {
         if (System.nanoTime() - tickStart > LAG_NANOS) return;
         if (!player.isAlive() || player.isSpectator() || player.isCreative()) return;
         if (charter.mc.justice.Jail.held(new charter.id.PlayerId(player.getUUID()))) return;
+        // Frozen (staff, or a Juggernaut arena down) or in a running arena: nobody dies there, so no body either.
+        if (charter.mc.moderation.Freeze.frozen(player) || charter.mc.season.JuggernautWorld.inRunningArena(player)) return;
         // A downed or carried player is settled by the capture rule: the death, or the cell.
         if (Capture.busy(player)) return;
         spawnBody(player);
