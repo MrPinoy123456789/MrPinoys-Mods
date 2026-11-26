@@ -60,12 +60,44 @@ public final class StandPages {
         if (decidesCut) buttons.add(BookDialogs.act(player, Text.get("book.stand.see_decides"), null, p -> MemberPages.freedoms(p, null)));
         BookButton money = MoneyPages.button(player, StandPages::page);
         if (money != null) buttons.add(money);
+        // A member who kept another race (a Goblin, a Shel'dorian, or in a kingdom open to every race) may take the
+        // kingdom's own (owner, 2026-11-26).
+        charter.org.actions.TakeKingdomRace.offered(rt.state, me).ifPresent(kingdom -> buttons.add(BookDialogs.act(player,
+                Text.get("book.take.button", "race", BookDialogs.clip(rt.state.raceLabel(kingdom), 14)), null, StandPages::takeRace)
+                .icon(BookIcons.FACTION)));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.stand.title"), BookDialogs.withNotice(notice, body), buttons,
                 BookDialogs.back(player, p -> {
                     // Back goes where the button was: Home, or More when Home had no room for it.
                     if (MemberPages.layout(p).standOnHome()) MemberPages.home(p, null);
                     else MorePages.page(p, null);
                 })));
+    }
+
+    /** Take the kingdom's race: it is for good, so it asks once and says what is lost. */
+    public static void takeRace(ServerPlayer player) {
+        if (!CharterServer.running()) return;
+        CharterRuntime rt = CharterServer.runtime();
+        PlayerId me = new PlayerId(player.getUUID());
+        Optional<Organization> kingdom = charter.org.actions.TakeKingdomRace.offered(rt.state, me).flatMap(rt.state::org);
+        if (kingdom.isEmpty()) {
+            page(player, null);
+            return;
+        }
+        Organization org = kingdom.get();
+        String race = org.raceLabel();
+        List<Component> body = new ArrayList<>();
+        body.add(BookDialogs.text(Text.get("book.take.confirm", "race", race, "org", org.name())));
+        NewcomerPages.traits(org).ifPresent(line -> body.add(BookDialogs.text(line)));
+        rt.state.raceOf(me).flatMap(rt.state::org).ifPresent(old -> {
+            String lose = Text.get("book.take.lose", "old", old.raceLabel());
+            String extra = "race.lose." + NewcomerPages.raceSlug(old.raceLabel());
+            body.add(BookDialogs.text(Text.has(extra) ? Text.get(extra) + " " + lose : lose));
+        });
+        BookButton yes = BookDialogs.act(player, Text.get("book.merc.verb", "race", BookDialogs.clip(race, 14)), null,
+                p -> BookRouter.run(p, new charter.org.actions.TakeKingdomRace(new PlayerId(p.getUUID())),
+                        line -> page(p, BookResult.of(line, Text.get("book.take.done", "race", race))))).icon(BookIcons.YES);
+        BookDialogs.show(player, BookDialogs.confirm(Text.get("book.take.title"), body, yes,
+                BookDialogs.back(player, p -> page(p, null))));
     }
 
     /** A gold heading, then the lines, cut to the section limit. */
