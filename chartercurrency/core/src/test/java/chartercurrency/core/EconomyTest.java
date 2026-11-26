@@ -2081,11 +2081,20 @@ public final class EconomyTest {
         b.add(java.util.Map.of("type", "admin_balance", "player", bob.toString(), "currency", "coin", "op", "add", "amount", 999L));
         b.add(java.util.Map.of("type", "shop_purchase", "player", ann.toString(), "currency", "valor", "amount", 40L,
                 "price", java.util.Map.of("valor", 40L)));
-        b.add(java.util.Map.of("type", "valor_pledge", "player", ann.toString(), "currency", "valor", "amount", 60L));
+        b.add(java.util.Map.of("type", "valor_pledge", "player", ann.toString(), "currency", "valor", "amount", 60L,
+                "via", "command"));
+        // A shop pledge has its shop_purchase line too: counted once, there.
+        b.add(java.util.Map.of("type", "shop_purchase", "player", ann.toString(), "currency", "valor", "amount", 100L,
+                "price", java.util.Map.of("valor", 100L)));
+        b.add(java.util.Map.of("type", "valor_pledge", "player", ann.toString(), "currency", "valor", "amount", 100L,
+                "via", "shop"));
         b.add(java.util.Map.of("type", "shop_refund", "player", ann.toString(), "price", java.util.Map.of("valor", 40L)));
         java.util.Map<UUID, Long> seeds = b.seeds(java.util.Map.of(bob, 100L, ann, 20L));
         check("lifetime valor backfill: earnings and admin adds of Valor, or balance plus spending, whichever is more",
-                seeds.get(bob) == 350L && seeds.get(ann) == 120L && b.lines == 7);
+                seeds.get(bob) == 350L && seeds.get(ann) == 220L && b.lines == 9);
+        UUID cam = UUID.randomUUID();
+        check("lifetime valor backfill: a pass that did not read cleanly raises but stays open",
+                life.seed(java.util.Map.of(cam, 10L), false) == 1 && life.of(cam) == 10 && !life.seeded());
         check("lifetime valor backfill: seeds raise, once", life.seed(java.util.Map.of(kri, 50L, bob, 350L)) == 1
                 && life.of(kri) == 125 && life.of(bob) == 350 && life.seeded()
                 && life.seed(java.util.Map.of(bob, 9000L)) == 0 && life.of(bob) == 350);

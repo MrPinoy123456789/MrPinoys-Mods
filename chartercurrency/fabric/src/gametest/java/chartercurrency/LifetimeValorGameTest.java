@@ -30,13 +30,36 @@ public final class LifetimeValorGameTest {
                         && TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE).equals(objective.getDisplayName().getStyle().getColor()),
                 "The objective is not a purple V: " + objective.getDisplayName());
 
-        UUID id = UUID.randomUUID();
-        String name = "LifeValGT";
-        s.names.see(id, name);
+        @SuppressWarnings("removal")
+        net.minecraft.server.level.ServerPlayer mock = helper.makeMockServerPlayerInLevel();
+        UUID id = mock.getUUID();
+        String name = mock.getScoreboardName();
+        long before = s.lifetimeValor.of(id);
         s.economy.deposit(id, s.valor(), 1240);
         s.economy.withdraw(id, s.valor(), 1000);
         s.economy.refund(id, java.util.Map.of(s.valor(), 200L));
-        helper.assertTrue(s.lifetimeValor.of(id) == 1240, "Spending or a refund changed lifetime Valor: " + s.lifetimeValor.of(id));
+        long total = s.lifetimeValor.of(id);
+        helper.assertTrue(total == before + 1240, "Spending or a refund changed lifetime Valor: " + total);
+        // Checked in one go on this tick: another test's mock player may share the name.
+        s.valorTag.show(id);
+        ReadOnlyScoreInfo info = board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective);
+        helper.assertTrue(info != null && info.value() == (int) total, "No score under the online player's name");
+        var shown = info.formatValue(objective.numberFormatOrDefault(null));
+        helper.assertTrue(shown.getString().equals(chartercurrency.core.Wallet.format(total))
+                        && TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE).equals(shown.getStyle().getColor()),
+                "The number is not " + total + " with commas in purple: " + shown);
+        s.valorTag.left(mock);
+        helper.assertTrue(board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective) == null,
+                "Leaving did not clear the score");
+
+        // An offline player holds no score, so nothing piles up in scoreboard.dat.
+        UUID away = UUID.randomUUID();
+        s.names.see(away, "LifeValAway");
+        s.economy.deposit(away, s.valor(), 50);
+        s.valorTag.show(away);
+        helper.assertTrue(s.lifetimeValor.of(away) == 50
+                        && board.getPlayerScoreInfo(ScoreHolder.forNameOnly("LifeValAway"), objective) == null,
+                "An offline player got a score");
 
         // The analytics history: a seed pass over a folder of event lines.
         Path dir = Files.createTempDirectory("cc-lifetime");
@@ -52,13 +75,10 @@ public final class LifetimeValorGameTest {
         helper.assertTrue(files == 2 && backfill.seeds(java.util.Map.of(old, 40L)).get(old) == 90L,
                 "History did not seed: " + files + " files, " + backfill.seeds(java.util.Map.of(old, 40L)));
 
-        helper.succeedWhen(() -> {
-            ReadOnlyScoreInfo info = board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective);
-            helper.assertTrue(info != null && info.value() == 1240, "No score under the name yet");
-            var shown = info.formatValue(objective.numberFormatOrDefault(null));
-            helper.assertTrue(shown.getString().equals("1,240")
-                            && TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE).equals(shown.getStyle().getColor()),
-                    "The number is not 1,240 in purple: " + shown);
-        });
+        Files.createDirectory(dir.resolve("events-2026-11-12.jsonl")); // a folder by that name cannot be read
+        chartercurrency.core.LifetimeValor.Backfill torn = new chartercurrency.core.LifetimeValor.Backfill();
+        LifetimeValorTag.read(dir, torn);
+        helper.assertTrue(torn.unreadable == 1, "An unreadable history file was not noticed");
+        helper.succeed();
     }
 }

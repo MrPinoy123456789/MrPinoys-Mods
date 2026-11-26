@@ -115,7 +115,12 @@ public final class CharterCurrency implements EconomyService {
             commit(player, currency, updated);
             ok = TxResult.ok(currency, amount, updated);
         }
-        depositListener.deposited(player, currency, amount);
+        try {
+            depositListener.deposited(player, currency, amount);
+        } catch (RuntimeException e) {
+            // A listener (lifetime Valor, its scoreboard) never undoes or breaks a deposit that went through.
+            System.err.println("chartercurrency: a deposit listener failed: " + e);
+        }
         return ok;
     }
 

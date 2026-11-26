@@ -38,6 +38,7 @@ final class Services {
     AnalyticsRecorder analytics;
     /** Every Valor paid in, per player (owner, 2026-11-26). */
     volatile chartercurrency.core.LifetimeValor lifetimeValor;
+    volatile LifetimeValorTag valorTag;
     /** The Banks; set once the mod has wired them, null before. */
     BankSites banks;
     BankStation station;

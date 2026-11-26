@@ -218,10 +218,17 @@ public final class CharterCurrencyMod implements ModInitializer {
         chartercurrency.core.LifetimeValor lifetime = new chartercurrency.core.LifetimeValor(book);
         services.lifetimeValor = lifetime;
         LifetimeValorTag valorTag = new LifetimeValorTag(services, lifetime);
+        services.valorTag = valorTag;
         lifetime.onChange((id, total) -> valorTag.changed(id));
         economy.onDeposit((id, currency, amount) -> {
-            if ("valor".equals(currency.id())) lifetime.earned(id, amount);
+            if (!"valor".equals(currency.id())) return;
+            try {
+                lifetime.earned(id, amount);
+            } catch (RuntimeException e) {
+                LOG.error("Lifetime Valor could not count {} Valor for {}", amount, id, e);
+            }
         });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> valorTag.left(handler.getPlayer()));
 
         EconomyService service = economy;
         EconomyApi.Holder.set(service, leaderboard, currencies, catalog);

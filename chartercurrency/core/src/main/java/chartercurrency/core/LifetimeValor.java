@@ -53,11 +53,17 @@ public final class LifetimeValor {
         return book.locked(f -> f.lifetimeValorSeeded);
     }
 
-    /**
-     * Seeds every player once, the first time this runs: each total becomes at least its seed. Later calls do
-     * nothing. Returns how many players were raised.
-     */
+    /** {@link #seed(Map, boolean)}, marking it done. */
     public int seed(Map<UUID, Long> seeds) {
+        return seed(seeds, true);
+    }
+
+    /**
+     * Seeds every player: each total becomes at least its seed. Once marked done, later calls do nothing; a pass
+     * over history that did not read cleanly is not marked, so the next start tries again (raising is safe to
+     * repeat). Returns how many players were raised.
+     */
+    public int seed(Map<UUID, Long> seeds, boolean done) {
         Map<UUID, Long> raised = new HashMap<>();
         synchronized (book.monitor()) {
             if (book.locked(f -> f.lifetimeValorSeeded)) return 0;
@@ -69,7 +75,7 @@ public final class LifetimeValor {
                     raised.put(e.getKey(), p.lifetimeValor);
                 }
             }
-            book.locked(f -> f.lifetimeValorSeeded = true);
+            if (done) book.locked(f -> f.lifetimeValorSeeded = true);
         }
         book.changed();
         raised.forEach(onChange);
@@ -86,6 +92,8 @@ public final class LifetimeValor {
         private final Map<UUID, Long> earned = new HashMap<>();
         private final Map<UUID, Long> spent = new HashMap<>();
         public long lines;
+        /** History files (or the folder) that could not be read: the seed is then not marked done. */
+        public int unreadable;
 
         /** One event line, parsed into plain maps, strings and numbers. */
         public void add(Map<String, Object> event) {
@@ -102,7 +110,10 @@ public final class LifetimeValor {
                 }
                 // Only a purchase that went through has this line; a refunded one has only shop_refund.
                 case Analytics.SHOP_PURCHASE -> spent.merge(id, valorIn(event.get("price")), Long::sum);
-                case Analytics.VALOR_PLEDGE -> spent.merge(id, num(event.get("amount")), Long::sum);
+                // A shop pledge (via "shop") is also a shop_purchase line, already counted there.
+                case Analytics.VALOR_PLEDGE -> {
+                    if (!"shop".equals(event.get("via"))) spent.merge(id, num(event.get("amount")), Long::sum);
+                }
                 default -> { }
             }
         }
