@@ -492,6 +492,7 @@ public final class Duels {
      * out of the pit loses the duel (audit 2026-11-15, 5).
      */
     public static boolean pullRefused(Entity hooked, ServerPlayer angler) {
+        if (Fights.pullRefused(hooked, angler)) return true;
         // A side held in setup is not reeled either: pulled 6 blocks from the gate, it would be given up (second audit, 11).
         if (!(hooked instanceof ServerPlayer v) || sideOf(v.getUUID()) == null) return false;
         if (phase == Phase.SETUP) return angler != v;
@@ -505,6 +506,7 @@ public final class Duels {
      * the spawn, friendly fire, portal zone, beef war and capture rules.
      */
     public static boolean duelHit(Entity victim, Entity cause) {
+        if (Fights.pairHit(victim, cause)) return true;
         if (phase != Phase.FIGHT || paused != null || !(victim instanceof ServerPlayer v)) return false;
         Player attacker = duellistBehind(cause);
         if (attacker == null || attacker == v) return false;
@@ -535,17 +537,20 @@ public final class Duels {
      */
     public static boolean duelDamage(Entity victim, DamageSource source) {
         if (duelHit(victim, source)) return true;
+        if (Fights.pairDamage(victim, source)) return true;
         return phase == Phase.FIGHT && source.getEntity() == null && victim instanceof ServerPlayer v && sideOf(v.getUUID()) != null
                 && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
     /** Whether this player is fighting a duel now and may use their bow, potions and the like in spawn. */
     public static boolean armed(Player player) {
+        if (Fights.armed(player)) return true;
         return phase == Phase.FIGHT && player instanceof ServerPlayer sp && sideOf(sp.getUUID()) != null && inPit(sp);
     }
 
     /** Whether an explosion's push on this entity is the duel's own: the opponent's wind charge, or the duellist's own. */
     public static boolean duelPush(Entity entity, Entity source) {
+        if (Fights.pairPush(entity, source)) return true;
         if (phase != Phase.FIGHT || !(entity instanceof ServerPlayer v) || sideOf(v.getUUID()) == null || source == null) return false;
         Player by = duellistBehind(source);
         if (by == null || sideOf(by.getUUID()) == null) return false;
@@ -577,6 +582,7 @@ public final class Duels {
 
     /** Whether an effect on this player is refused: in a duel, only the duellists themselves give each other effects. */
     public static boolean refusesEffect(net.minecraft.world.entity.LivingEntity target, Entity source) {
+        if (Fights.refusesEffect(target, source)) return true;
         if (phase == Phase.SETUP || source == null || !(target instanceof ServerPlayer v) || sideOf(v.getUUID()) == null) return false;
         Player by = FriendlyFire.playerBehind(source);
         if (by != null && sideOf(by.getUUID()) == null) return true;
@@ -1834,6 +1840,7 @@ public final class Duels {
 
     /** Whether this player holds a side of a duel being counted down or fought: no teleports, no trips. */
     public static boolean inDuel(ServerPlayer player) {
+        if (Fights.inFight(player)) return true;
         return phase != Phase.SETUP && player != null && sideOf(player.getUUID()) != null;
     }
 
