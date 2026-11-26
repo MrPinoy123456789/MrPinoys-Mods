@@ -29,6 +29,8 @@ public final class PlayerBook {
         public long kingdomSince;
         /** Shop listing key to how many this player bought this day and this week. */
         public Map<String, ShopCount> shop = new LinkedHashMap<>();
+        /** Every Valor paid in, never lowered ({@link LifetimeValor}). */
+        public long lifetimeValor;
 
         public Player() {}
     }
@@ -58,6 +60,8 @@ public final class PlayerBook {
         public Map<String, Player> players = new LinkedHashMap<>();
         /** Rolling daily totals, keyed {@code kind.dayNumber}. Pruned to a few weeks. */
         public Map<String, Long> stats = new TreeMap<>();
+        /** True once lifetime Valor was seeded from history, so it is done once. */
+        public boolean lifetimeValorSeeded;
     }
 
     private final File file;

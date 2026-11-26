@@ -68,6 +68,10 @@ final class PledgeCommands {
         ServerPlayer player = source.getPlayerOrException();
         long balance = s.economy.getBalance(player.getUUID(), s.valor());
         source.sendSuccess(() -> Messages.body("Valor: " + Wallet.format(balance)), false);
+        if (s.lifetimeValor != null) {
+            long life = s.lifetimeValor.of(player.getUUID());
+            source.sendSuccess(() -> Messages.body("Earned all time: " + Wallet.format(life) + " V"), false);
+        }
 
         String kingdom = s.kingdoms.manualActive() ? null
                 : kingdomOf(player.getUUID()).flatMap(k -> k).orElse(null);

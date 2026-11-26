@@ -213,6 +213,16 @@ public final class CharterCurrencyMod implements ModInitializer {
 
         loginSnapshot = new LoginSnapshot(leaderboard, currencies, names, settings);
 
+        // Lifetime Valor under every name (owner, 2026-11-26). Every Valor deposit counts; refunds, sets and
+        // removals go through other methods and do not.
+        chartercurrency.core.LifetimeValor lifetime = new chartercurrency.core.LifetimeValor(book);
+        services.lifetimeValor = lifetime;
+        LifetimeValorTag valorTag = new LifetimeValorTag(services, lifetime);
+        lifetime.onChange((id, total) -> valorTag.changed(id));
+        economy.onDeposit((id, currency, amount) -> {
+            if ("valor".equals(currency.id())) lifetime.earned(id, amount);
+        });
+
         EconomyService service = economy;
         EconomyApi.Holder.set(service, leaderboard, currencies, catalog);
 
@@ -252,6 +262,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             loginSnapshot.onJoin(player, known, server.getTickCount());
             services.orders.seen(player);
             services.rounds.joined(player);
+            valorTag.changed(player.getUUID());
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -277,6 +288,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         // can cost a few seconds of transactions; a clean stop costs nothing.
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             SaveAlarm.server = null;
+            valorTag.stopping();
             LOG.info("Flushing economy before shutdown");
             economy.shutdown();
             store.close();
@@ -313,6 +325,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             LOG.info("Charter Currency ready: {} shop entries, kingdoms from {}",
                     catalog.size(), kingdoms.activeName());
             analytics.started(server);
+            valorTag.started(server);
             // The shop is loaded now, so a turn-in the shop undersells can be named.
             services.turnIns.reload(server);
         });

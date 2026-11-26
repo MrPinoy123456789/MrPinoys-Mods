@@ -30,6 +30,17 @@ public final class CharterCurrency implements EconomyService {
     private final Map<UUID, Map<String, Long>> accounts = new HashMap<>();
     private final AccountStore store;
     private final Object lock = new Object();
+    /** Told of every deposit that went through: player, currency, amount. Not refunds, sets or transfers. */
+    private volatile DepositListener depositListener = (p, c, a) -> { };
+
+    /** Hears every deposit, outside the lock. */
+    public interface DepositListener {
+        void deposited(UUID player, Currency currency, long amount);
+    }
+
+    public void onDeposit(DepositListener listener) {
+        this.depositListener = listener == null ? (p, c, a) -> { } : listener;
+    }
 
     public CharterCurrency(AccountStore store) {
         this.store = store;
@@ -93,6 +104,7 @@ public final class CharterCurrency implements EconomyService {
     public TxResult deposit(UUID player, Currency currency, long amount) {
         if (player == null) return TxResult.fail(TxStatus.INVALID_AMOUNT, currency, amount, 0L);
         if (currency == null) return TxResult.fail(TxStatus.UNKNOWN_CURRENCY, null, amount, 0L);
+        TxResult ok;
         synchronized (lock) {
             long current = getBalance(player, currency);
             if (amount <= 0) return TxResult.fail(TxStatus.INVALID_AMOUNT, currency, amount, current);
@@ -101,8 +113,10 @@ public final class CharterCurrency implements EconomyService {
             }
             long updated = current + amount;
             commit(player, currency, updated);
-            return TxResult.ok(currency, amount, updated);
+            ok = TxResult.ok(currency, amount, updated);
         }
+        depositListener.deposited(player, currency, amount);
+        return ok;
     }
 
     @Override

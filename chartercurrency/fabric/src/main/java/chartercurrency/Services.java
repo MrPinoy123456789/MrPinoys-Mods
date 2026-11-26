@@ -36,6 +36,8 @@ final class Services {
     Pledge pledge;
     /** Analytics lines and snapshots; set once the mod has wired it, null before. */
     AnalyticsRecorder analytics;
+    /** Every Valor paid in, per player (owner, 2026-11-26). */
+    volatile chartercurrency.core.LifetimeValor lifetimeValor;
     /** The Banks; set once the mod has wired them, null before. */
     BankSites banks;
     BankStation station;

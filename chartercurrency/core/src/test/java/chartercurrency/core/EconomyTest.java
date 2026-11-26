@@ -102,6 +102,7 @@ public final class EconomyTest {
         spawnBuyer();
         serverRounds();
         happyHour();
+        lifetimeValor();
         dungeonIncome();
         playerTextInSovereigns();
         typedAmounts();
@@ -2049,6 +2050,46 @@ public final class EconomyTest {
                 book.stat(PlayerBook.incomeStat("dungeon"), 100, 1) == 28160
                         && book.stat(PlayerBook.incomeStat("dungeon"), 100, 7) == 28224);
         check("the sources with income are listed", book.incomeSources().equals(new java.util.TreeSet<>(List.of("dungeon"))));
+    }
+
+    private static void lifetimeValor() {
+        PlayerBook book = new PlayerBook();
+        LifetimeValor life = new LifetimeValor(book);
+        CharterCurrency eco = new CharterCurrency(AccountStore.inMemory());
+        Currency valor = CurrencyRegistry.VALOR;
+        Currency coin = CurrencyRegistry.defaults().coin();
+        java.util.List<Long> heard = new java.util.ArrayList<>();
+        life.onChange((id, total) -> heard.add(total));
+        eco.onDeposit((id, c, a) -> { if ("valor".equals(c.id())) life.earned(id, a); });
+        UUID kri = UUID.randomUUID();
+        eco.deposit(kri, valor, 100);
+        eco.deposit(kri, coin, 6400);
+        check("lifetime valor: a Valor deposit counts, coin does not", life.of(kri) == 100 && heard.equals(List.of(100L)));
+        eco.charge(kri, java.util.Map.of(valor, 40L));
+        eco.refund(kri, java.util.Map.of(valor, 40L));
+        eco.withdraw(kri, valor, 30);
+        eco.set(kri, valor, 500);
+        check("lifetime valor: spending, a refund, a removal and a set do not change it", life.of(kri) == 100);
+        eco.deposit(kri, valor, 25);
+        check("lifetime valor: the next earning adds on", life.of(kri) == 125 && heard.equals(List.of(100L, 125L)));
+        UUID bob = UUID.randomUUID();
+        UUID ann = UUID.randomUUID();
+        LifetimeValor.Backfill b = new LifetimeValor.Backfill();
+        b.add(java.util.Map.of("type", "valor_earn", "player", bob.toString(), "currency", "valor", "amount", 300L));
+        b.add(java.util.Map.of("type", "admin_balance", "player", bob.toString(), "currency", "valor", "op", "add", "amount", 50L));
+        b.add(java.util.Map.of("type", "admin_balance", "player", bob.toString(), "currency", "valor", "op", "remove", "amount", 999L));
+        b.add(java.util.Map.of("type", "admin_balance", "player", bob.toString(), "currency", "coin", "op", "add", "amount", 999L));
+        b.add(java.util.Map.of("type", "shop_purchase", "player", ann.toString(), "currency", "valor", "amount", 40L,
+                "price", java.util.Map.of("valor", 40L)));
+        b.add(java.util.Map.of("type", "valor_pledge", "player", ann.toString(), "currency", "valor", "amount", 60L));
+        b.add(java.util.Map.of("type", "shop_refund", "player", ann.toString(), "price", java.util.Map.of("valor", 40L)));
+        java.util.Map<UUID, Long> seeds = b.seeds(java.util.Map.of(bob, 100L, ann, 20L));
+        check("lifetime valor backfill: earnings and admin adds of Valor, or balance plus spending, whichever is more",
+                seeds.get(bob) == 350L && seeds.get(ann) == 120L && b.lines == 7);
+        check("lifetime valor backfill: seeds raise, once", life.seed(java.util.Map.of(kri, 50L, bob, 350L)) == 1
+                && life.of(kri) == 125 && life.of(bob) == 350 && life.seeded()
+                && life.seed(java.util.Map.of(bob, 9000L)) == 0 && life.of(bob) == 350);
+        check("lifetime valor: kept in the player's record", book.locked(f -> f.players.get(bob.toString()).lifetimeValor) == 350L);
     }
 
     private static void happyHour() {
