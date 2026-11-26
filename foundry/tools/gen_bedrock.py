@@ -360,6 +360,11 @@ def main():
                 entry["state_overrides"][props.rstrip("]")] = override
 
     files.update(realm_paintings())
+    # every yellow shulker box is the Treasure Shulk (tools/gen_treasure_shulk.py); Bedrock's shulker uses the same layout
+    shulk = os.path.join(HERE, "..", "src", "main", "resources", "assets", "minecraft", "textures", "entity", "shulker",
+                         "shulker_yellow.png")
+    with open(shulk, "rb") as f:
+        files["textures/entity/shulker/shulker_yellow.png"] = f.read()
 
     os.makedirs(os.path.join(OUT, "custom_mappings"), exist_ok=True)
     blocks_file = os.path.join(OUT, "custom_mappings", "foundry_blocks.json")

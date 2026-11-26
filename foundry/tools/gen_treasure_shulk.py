@@ -1,7 +1,12 @@
-"""The Treasure Shulk's icon (owner, 2026-11-26, Expeditions note 13: "a treasure chest and shulker box combined"): a
-yellow shulker box seen from the front and a little above, bound like a treasure chest (bronze corner straps and a big
-gold latch), its lid lifted a crack on the shulker's seam with gold glinting inside. 16 by 16, drawn here pixel by pixel
-in the shulker's own yellows (read from the game's shulker_yellow texture).
+"""The yellow shulker box made into the Treasure Shulk (owner, 2026-11-26: "just change the yellow shulker and reserve it
+for this mod"): Wild Dungeons Expeditions' locked reward box is a yellow shulker box, so every yellow shulker box now looks
+like a treasure chest (Expeditions note 13: "a treasure chest and shulker box combined"). The look only: players can
+still dye a shulker box yellow (owner's choice, 2026-11-26).
+
+The game's own yellow shulker texture, painted over: bronze corner straps down every side of the lid and the base and a
+bronze frame on the lid's top, a gold latch with a keyhole on each side of the lid, gold studs along the lid's rim. Only
+pixels that are already drawn are painted, so the shape is unchanged. Written for Java (the jar's resource pack) and for
+Bedrock (the same file in foundry_bedrock.mcpack, which uses the same layout).
 
 Run from the foundry folder: python tools/gen_treasure_shulk.py, then python tools/gen_bedrock.py.
 """
@@ -12,60 +17,52 @@ import zipfile
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "examples", "assets", "kingdoms", "textures", "item", "treasure_shulk.png")
+OUT = os.path.join(HERE, "..", "src", "main", "resources", "assets", "minecraft", "textures", "entity", "shulker", "shulker_yellow.png")
 JAR = os.environ.get("MC_CLIENT_JAR") or os.path.join(os.path.expanduser("~"), ".gradle", "caches", "fabric-loom", "26.3",
                                                       "minecraft-client.jar")
 
+BRONZE, BRONZE_DARK = (128, 80, 22, 255), (92, 56, 14, 255)
+GOLD, GOLD_LIGHT, OUTLINE = (255, 214, 72, 255), (255, 244, 170, 255), (58, 36, 14, 255)
 
-def palette():
-    """Light, mid and dark yellow from the shulker's shell, falling back to fixed values without the jar."""
-    try:
-        im = Image.open(io.BytesIO(zipfile.ZipFile(JAR).read("assets/minecraft/textures/entity/shulker/shulker_yellow.png")))
-        px = sorted({im.convert("RGB").getpixel((x, y)) for x in range(0, 24) for y in range(0, 12)}, key=sum)
-        return px[-2], px[len(px) // 2], px[len(px) // 6]
-    except (OSError, KeyError):
-        return (248, 208, 64), (222, 172, 32), (160, 112, 20)
+# the 64 by 64 shulker layout: the lid's top face, the lid's four sides, the base's four sides
+LID_TOP = (16, 0, 16, 16)
+LID_SIDES = [(x, 16, 16, 12) for x in (0, 16, 32, 48)]
+BASE_SIDES = [(x, 44, 16, 8) for x in (0, 16, 32, 48)]
 
 
 def main():
-    light, mid, dark = palette()
-    outline = (58, 36, 14)
-    seam = (40, 22, 40)
-    gold, gold_light, gold_dark = (255, 214, 72), (255, 244, 170), (176, 124, 24)
-    rows = [
-        # 0123456789abcdef
-        "................",
-        "...oooooooooo...",
-        "..oLLLLLLLLLLo..",   # the lid's top, lit
-        ".oLLLLLLLLLLLLo.",
-        ".oGMMMMMMMMMMGo.",   # lid front, bronze straps at the corners
-        ".oGMMMMMMMMMMGo.",
-        ".oGMMMoKKoMMMGo.",   # the latch's top, outlined
-        ".oDDDDoKKoDDDDo.",   # lid rim
-        ".oS*S*oKKo*S*So.",   # the shulker's seam, gold glinting inside
-        ".oGMMMoKKoMMMGo.",
-        ".oGMMMokkoMMMGo.",   # latch keyhole
-        ".oGMMMMooMMMMGo.",
-        ".oGDDDDDDDDDDGo.",
-        ".oGDDDDDDDDDDGo.",
-        "..oooooooooooo..",
-        "................",
-    ]
-    bronze = (128, 80, 22)
-    colours = {"o": outline, "L": light, "M": mid, "D": dark, "S": seam, "*": gold_light, "G": bronze, "K": gold_light,
-               "k": outline}
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    for y, row in enumerate(rows):
-        for x, c in enumerate(row):
-            if c in colours:
-                img.putpixel((x, y), (*colours[c], 255))
-    # a shine on the lid and the latch, and the straps catching the light at the top
-    for x, y in [(4, 2), (5, 2), (3, 3)]:
-        img.putpixel((x, y), (255, 236, 150, 255))
-    for x, y in [(8, 6), (8, 7), (8, 8), (8, 9)]:
-        img.putpixel((x, y), (*gold, 255))
-    for x, y in [(2, 4), (13, 4)]:
-        img.putpixel((x, y), (*gold_dark, 255))
+    img = Image.open(io.BytesIO(zipfile.ZipFile(JAR).read("assets/minecraft/textures/entity/shulker/shulker_yellow.png"))).convert("RGBA")
+    px = img.load()
+
+    def paint(x, y, c):
+        if px[x, y][3] > 0:
+            px[x, y] = c
+
+    # straps: two pixels wide, one in from each edge of every side, the full height
+    for x0, y0, w, h in LID_SIDES + BASE_SIDES:
+        for y in range(y0, y0 + h):
+            for dx in (1, w - 3):
+                paint(x0 + dx, y, BRONZE)
+                paint(x0 + dx + 1, y, BRONZE_DARK)
+    # a bronze frame on the lid's top
+    x0, y0, w, h = LID_TOP
+    for i in range(w):
+        for edge in (1, h - 2):
+            paint(x0 + i, y0 + edge, BRONZE)
+            paint(x0 + edge, y0 + i, BRONZE)
+    # a gold latch with a keyhole on each side of the lid, and gold studs along its rim
+    for x0, y0, w, h in LID_SIDES:
+        for y in range(y0 + 3, y0 + 10):
+            for x in range(x0 + 5, x0 + 11):
+                edge = x in (x0 + 5, x0 + 10) or y in (y0 + 3, y0 + 9)
+                paint(x, y, OUTLINE if edge else GOLD_LIGHT)
+        for x in (x0 + 6, x0 + 9):
+            for y in range(y0 + 4, y0 + 9):
+                paint(x, y, GOLD)
+        for x, y in ((7, 5), (8, 5), (7, 6), (8, 6), (7, 7), (8, 7)):
+            paint(x0 + x, y0 + y, OUTLINE if y < 7 else GOLD)
+        for x in (x0 + 4, x0 + 11):
+            paint(x, y0 + 1, GOLD)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     img.save(OUT)
     print("wrote", OUT)

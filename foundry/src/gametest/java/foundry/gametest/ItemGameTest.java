@@ -25,7 +25,7 @@ public final class ItemGameTest {
     /**
      * The Treasure Shulk (Wild Dungeons Expeditions' locked reward, owner 2026-11-26): one to a stack, an item and not a
      * block (Wild Dungeons places it), and like a shulker box it cannot ride inside a bundle or another shulker. A Foundry
-     * item on any other base still fits.
+     * item on any other base still fits. It looks like a yellow shulker box, which the pack draws as a treasure box.
      */
     @GameTest
     public void theTreasureShulkCannotRideInsideAnotherContainer(GameTestHelper helper) {
@@ -39,6 +39,9 @@ public final class ItemGameTest {
         helper.assertFalse(item.canFitInsideContainerItems(), "it fits inside a bundle or shulker");
         var crown = BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:lucky_crown"));
         helper.assertTrue(crown.canFitInsideContainerItems(), "a Foundry item on a paper base no longer fits in a bundle");
+        // it keeps its base's look, and every yellow shulker box is drawn as the treasure box (tools/gen_treasure_shulk.py)
+        helper.assertTrue(foundry.mc.FoundryMod.class.getResource("/assets/minecraft/textures/entity/shulker/shulker_yellow.png") != null,
+                "the jar does not carry the treasure yellow shulker texture");
         helper.succeed();
     }
 
