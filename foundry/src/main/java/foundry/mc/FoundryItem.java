@@ -32,10 +32,17 @@ final class FoundryItem extends SimplePolymerItem {
      * each blow. Every other base swings as a plain item.
      */
     private final boolean mace;
+    /**
+     * Whether it may ride inside another item's contents (a bundle, a shulker box), as its base item may: a shulker box
+     * base cannot (the Treasure Shulk, a voyage's locked reward, owner 2026-11-26), as vanilla refuses a shulker in a
+     * shulker. Every other base fits as before.
+     */
+    private final boolean fitsInContainers;
 
     FoundryItem(Item.Properties properties, Item base, Identifier clientModel, foundry.core.Ident ident) {
         super(properties, base);
         this.mace = base == net.minecraft.world.item.Items.MACE;
+        this.fitsInContainers = base.canFitInsideContainerItems();
         this.clientModel = clientModel;
         this.ident = ident;
         this.contentId = ident.toString();
@@ -45,6 +52,11 @@ final class FoundryItem extends SimplePolymerItem {
     private List<MechanicDef> mechanics() {
         var def = FoundryMod.loaded().items().get(ident);
         return def == null ? List.of() : def.mechanics();
+    }
+
+    @Override
+    public boolean canFitInsideContainerItems() {
+        return fitsInContainers;
     }
 
     /** True when this item's base is a vanilla mace (ElytraSmash judges its blows as it judges the mace's). */

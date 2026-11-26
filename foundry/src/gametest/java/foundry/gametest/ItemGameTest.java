@@ -22,6 +22,26 @@ public final class ItemGameTest {
         helper.succeed();
     }
 
+    /**
+     * The Treasure Shulk (Wild Dungeons Expeditions' locked reward, owner 2026-11-26): one to a stack, an item and not a
+     * block (Wild Dungeons places it), and like a shulker box it cannot ride inside a bundle or another shulker. A Foundry
+     * item on any other base still fits.
+     */
+    @GameTest
+    public void theTreasureShulkCannotRideInsideAnotherContainer(GameTestHelper helper) {
+        var id = Identifier.parse("kingdoms:treasure_shulk");
+        helper.assertTrue(BuiltInRegistries.ITEM.containsKey(id), "kingdoms:treasure_shulk is registered");
+        var item = BuiltInRegistries.ITEM.getValue(id);
+        ItemStack stack = new ItemStack(item);
+        helper.assertValueEqual(stack.getMaxStackSize(), 1, "stack size");
+        helper.assertValueEqual(stack.get(DataComponents.ITEM_NAME).getString(), "Treasure Shulk", "display name");
+        helper.assertFalse(item instanceof net.minecraft.world.item.BlockItem, "it places a block itself");
+        helper.assertFalse(item.canFitInsideContainerItems(), "it fits inside a bundle or shulker");
+        var crown = BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:lucky_crown"));
+        helper.assertTrue(crown.canFitInsideContainerItems(), "a Foundry item on a paper base no longer fits in a bundle");
+        helper.succeed();
+    }
+
     @GameTest
     public void textureItemIsRegisteredWithItsOwnClientModel(GameTestHelper helper) {
         var id = Identifier.parse("demo:glow_gem");

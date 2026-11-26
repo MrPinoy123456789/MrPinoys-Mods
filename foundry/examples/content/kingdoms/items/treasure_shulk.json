@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:treasure_shulk",
+  "display_name": "Treasure Shulk",
+  "lore": [
+    "A voyage's locked treasure."
+  ],
+  "base_item": "minecraft:yellow_shulker_box",
+  "texture": "kingdoms:item/treasure_shulk",
+  "stack_size": 1,
+  "rarity": "epic"
+}
