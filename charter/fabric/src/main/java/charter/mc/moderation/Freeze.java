@@ -84,6 +84,16 @@ public final class Freeze {
     }
 
     private static final Map<UUID, Spot> SPOT = new HashMap<>();
+
+    /**
+     * A short hold Charter puts on itself, not staff's: a downed Juggernaut fighter frozen a few seconds before playing on
+     * (owner, 2026-11-26: "you get frozen for 10 seconds"). The same rules as a staff freeze while it lasts, and the
+     * lines to show, but nothing is saved: it ends by its clock, a logout or a restart.
+     */
+    private record Timed(long until, String remindKey, String releasedKey) {
+    }
+
+    private static final Map<UUID, Timed> TIMED = new HashMap<>();
     private static final Map<UUID, Long> REMINDED = new HashMap<>();
     private static boolean placingBack;
     /** Set while Freeze itself puts a player back, so that teleport does not move the spot. */
@@ -105,6 +115,7 @@ public final class Freeze {
         ServerTickEvents.END_SERVER_TICK.register(Freeze::tend);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> joined(handler.player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            TIMED.remove(handler.player.getUUID());
             SPOT.remove(handler.player.getUUID());
             REMINDED.remove(handler.player.getUUID());
         });
@@ -143,6 +154,8 @@ public final class Freeze {
 
     public static boolean frozen(PlayerId player) {
         if (!CharterServer.running()) return false;
+        Timed t = TIMED.get(player.value());
+        if (t != null && System.currentTimeMillis() < t.until()) return true;
         return CharterServer.runtime().state.knownPlayer(player).map(r -> r.frozenBy != null && !r.frozenBy.isEmpty()).orElse(false);
     }
 
@@ -182,7 +195,8 @@ public final class Freeze {
         Long last = REMINDED.get(player.getUUID());
         if (last != null && now - last < 2000) return;
         REMINDED.put(player.getUUID(), now);
-        Cues.actionBar(player, Text.get("freeze.remind"), ChatFormatting.AQUA);
+        Timed t = TIMED.get(player.getUUID());
+        Cues.actionBar(player, Text.get(t != null && now < t.until() ? t.remindKey() : "freeze.remind"), ChatFormatting.AQUA);
     }
 
     private static InteractionResult refuse(Player player) {
@@ -285,9 +299,45 @@ public final class Freeze {
         player.sendSystemMessage(Component.literal(Text.get("freeze.still")).withStyle(ChatFormatting.AQUA));
     }
 
+    /**
+     * Holds an online player for {@code millis}, then lets them go with {@code releasedKey} on the action bar. Ends any
+     * down or carry, as a staff freeze does. A longer staff freeze, saved with the player, is untouched.
+     */
+    public static void holdFor(ServerPlayer player, long millis, String remindKey, String releasedKey) {
+        TIMED.put(player.getUUID(), new Timed(System.currentTimeMillis() + millis, remindKey, releasedKey));
+        hold(player);
+        REMINDED.remove(player.getUUID());
+        remind(player);
+    }
+
+    /** Whether this player is on a short hold now. */
+    public static boolean heldFor(ServerPlayer player) {
+        Timed t = TIMED.get(player.getUUID());
+        return t != null && System.currentTimeMillis() < t.until();
+    }
+
+    /** For tests: ends a short hold now, as its clock would. */
+    public static void endHoldForTest(ServerPlayer player) {
+        Timed t = TIMED.get(player.getUUID());
+        if (t != null) TIMED.put(player.getUUID(), new Timed(0, t.remindKey(), t.releasedKey()));
+    }
+
     /** Every tick: frozen players back on their spot. Public for tests. */
     public static void tend(MinecraftServer server) {
         if (!CharterServer.running()) return;
+        if (!TIMED.isEmpty()) {
+            long now = System.currentTimeMillis();
+            for (var e : List.copyOf(TIMED.entrySet())) {
+                if (now < e.getValue().until()) continue;
+                TIMED.remove(e.getKey());
+                ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+                if (p == null || frozen(p)) continue;
+                SPOT.remove(e.getKey());
+                p.resetFallDistance();
+                p.setDeltaMovement(Vec3.ZERO);
+                Cues.actionBar(p, Text.get(e.getValue().releasedKey()), ChatFormatting.GREEN);
+            }
+        }
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (!frozen(p)) {
                 SPOT.remove(p.getUUID());

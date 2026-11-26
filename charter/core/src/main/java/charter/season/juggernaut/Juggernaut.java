@@ -42,8 +42,15 @@ public final class Juggernaut {
 
     /** Starts a round with {@code host} holding the title. The clock waits for the host's first death. */
     public static Reason start(JuggernautBook j, Knobs knobs, long now, PlayerId host, String dimension, int x, int y, int z, int minutes) {
+        return start(j, knobs, now, host, dimension, "", x, y, z, minutes);
+    }
+
+    /** As above, held in the build area {@code area}; {@code x y z} is where in it a pulled back Juggernaut lands first. */
+    public static Reason start(JuggernautBook j, Knobs knobs, long now, PlayerId host, String dimension, String area, int x, int y, int z,
+                               int minutes) {
         if (j.running) return RUNNING;
         j.reset();
+        j.area = area == null ? "" : area;
         j.running = true;
         j.waiting = true;
         j.host = host;

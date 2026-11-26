@@ -1,0 +1,141 @@
+package charter.gametest;
+
+import charter.id.ChunkKey;
+import charter.id.PlayerId;
+import charter.mc.CharterRuntime;
+import charter.mc.Text;
+import charter.mc.land.BuildAreas;
+import charter.mc.land.Protection;
+import charter.mc.moderation.Freeze;
+import charter.mc.season.JuggernautWorld;
+import charter.season.juggernaut.Juggernaut;
+import charter.season.juggernaut.JuggernautBook;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * The Juggernaut arena (owner, 2026-11-26): the round is held in a build area, only the Juggernaut can be hit there, a
+ * lethal blow is no death (healed, frozen ten seconds, nothing dropped) and a Juggernaut brought down hands the title to
+ * whoever did it. The Juggernaut is kept in the area and cannot use a wind charge or float away on levitation. The rest
+ * of the Juggernaut (the buff, the bar, the red, gliding and pearls) is JuggernautGameTest's.
+ */
+public final class JuggernautArenaGameTest {
+
+    private static void loaded(ServerPlayer p) {
+        // A mock player takes no hit until its client says it has loaded (as in BattleGameTest).
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+    }
+
+    @GameTest(maxTicks = 100)
+    public void theArenaHasOneTargetAndNoDeath(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        CharterRuntime rt = kit.rt;
+        JuggernautBook j = rt.state.season.juggernaut;
+        helper.assertTrue(!j.running, "A Juggernaut round is already running in the test world");
+        String name = "Arena" + Long.toString(System.nanoTime() & 0xFFFFFF, 36);
+        String dimension = Protection.dimension(kit.level);
+        BuildAreas.Area area = BuildAreas.create(name);
+        ServerPlayer host = kit.outsider();
+        ServerPlayer anna = kit.outsider();
+        ServerPlayer bob = kit.outsider();
+        ServerPlayer carl = kit.outsider();
+        try {
+            int ax = (kit.border >> 4) - 2;
+            int az = kit.zc >> 4;
+            helper.assertTrue(BuildAreas.add(rt, area, new ChunkKey(dimension, ax, az)) && BuildAreas.add(rt, area, new ChunkKey(dimension, ax + 1, az)),
+                    "The arena did not take its chunks");
+            for (ServerPlayer p : java.util.List.of(host, anna, bob, carl)) loaded(p);
+
+            // No area, no round; PvP must be on there.
+            helper.assertTrue(Text.get("juggernaut.admin.no_area").equals(JuggernautWorld.startRefusal(rt, host, null)), "A round started with no area");
+            helper.assertTrue(Text.get("juggernaut.admin.build_area").equals(JuggernautWorld.startRefusal(rt, host, area)), "A round started with PvP off");
+            area.pvp = true;
+            helper.assertTrue(JuggernautWorld.startRefusal(rt, host, area) == null, "A round was refused in an area with PvP on");
+            BlockPos spot = new BlockPos(kit.border - 12, kit.y, kit.zc);
+            helper.assertTrue(Juggernaut.start(j, rt.knobs, rt.clock.now(), new PlayerId(host.getUUID()), dimension, area.name,
+                    spot.getX(), spot.getY(), spot.getZ(), 20) == null, "The round did not start");
+            host.teleportTo(spot.getX() + 1.5, spot.getY(), spot.getZ() + 0.5);
+            anna.teleportTo(spot.getX() - 1.5, spot.getY(), spot.getZ() + 0.5);
+            bob.teleportTo(spot.getX() - 3.5, spot.getY(), spot.getZ() + 0.5);
+            carl.teleportTo(kit.border + 20.5, kit.y, kit.zc + 0.5);
+            JuggernautWorld.tend(kit.server);
+            helper.assertTrue(JuggernautWorld.inArea(rt, j, anna) && !JuggernautWorld.inArea(rt, j, carl), "The arena is not the build area");
+            var damage = kit.level.damageSources();
+
+            // Only the Juggernaut is a target; the Juggernaut hits anyone.
+            helper.assertTrue(!bob.hurtServer(kit.level, damage.playerAttack(anna), 2f) && bob.getHealth() == bob.getMaxHealth(),
+                    "One fighter hurt another who is not the Juggernaut");
+            helper.assertTrue(host.hurtServer(kit.level, damage.playerAttack(anna), 2f), "A fighter could not hurt the Juggernaut");
+            helper.assertTrue(bob.hurtServer(kit.level, damage.playerAttack(host), 2f), "The Juggernaut could not hurt a fighter");
+            bob.setHealth(bob.getMaxHealth());
+
+            // A lethal blow on the host: no death. Healed, frozen, kept everything; the killer holds the title.
+            host.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+            host.hurtServer(kit.level, damage.playerAttack(anna), 1000f);
+            helper.assertTrue(host.isAlive() && !host.isDeadOrDying() && host.getHealth() == host.getMaxHealth(),
+                    "The host died, or came back hurt: " + host.getHealth());
+            helper.assertTrue(new PlayerId(anna.getUUID()).equals(j.holder) && !j.waiting, "The title did not pass to the killer: " + j.holder);
+            helper.assertTrue(host.getInventory().countItem(Items.DIAMOND) == 3, "The host lost what they carried");
+            helper.assertTrue(kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(spot).inflate(8)).isEmpty(), "Something dropped at the death");
+            helper.assertTrue(Freeze.heldFor(host) && Freeze.frozen(host), "The host was not frozen");
+            helper.assertTrue(host.getMaxHealth() == 20f, "The old Juggernaut kept the health buff: " + host.getMaxHealth());
+
+            // Frozen: cannot be hit, cannot hit, cannot move.
+            helper.assertTrue(!host.hurtServer(kit.level, damage.playerAttack(anna), 2f), "A frozen player was hit");
+            helper.assertTrue(AttackEntityCallback.EVENT.invoker().interact(host, kit.level, InteractionHand.MAIN_HAND, bob, null) == InteractionResult.FAIL,
+                    "A frozen player could attack");
+            net.minecraft.world.phys.Vec3 held = host.position();
+            // A step of their own (a teleport is the server moving them, which moves the hold with them).
+            host.setPos(held.x + 3, held.y, held.z);
+            Freeze.tend(kit.server);
+            helper.assertTrue(host.position().distanceToSqr(held) < 1, "A frozen player moved: " + host.position());
+            Freeze.endHoldForTest(host);
+            Freeze.tend(kit.server);
+            helper.assertTrue(!Freeze.heldFor(host) && !Freeze.frozen(host), "The freeze did not end on its clock");
+
+            // The Juggernaut brought down hands the title to whoever did it.
+            anna.hurtServer(kit.level, damage.playerAttack(bob), 1000f);
+            helper.assertTrue(anna.isAlive() && new PlayerId(bob.getUUID()).equals(j.holder), "Killing the Juggernaut did not pass the title: " + j.holder);
+            helper.assertTrue(Freeze.heldFor(anna) && anna.getHealth() == anna.getMaxHealth(), "The old Juggernaut was not healed and frozen");
+            Freeze.endHoldForTest(anna);
+            Freeze.tend(kit.server);
+
+            // Escapes: a wind charge is refused, levitation is taken off.
+            helper.assertTrue(JuggernautWorld.escapeItem(bob, new ItemStack(Items.WIND_CHARGE)) && !JuggernautWorld.escapeItem(anna, new ItemStack(Items.IRON_SWORD)),
+                    "A wind charge is no escape for the Juggernaut");
+            bob.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200, 0));
+            helper.assertTrue(JuggernautWorld.standAndFight(bob) && !bob.hasEffect(MobEffects.LEVITATION), "The Juggernaut kept levitation");
+            helper.assertTrue(!JuggernautWorld.windBurst(bob, new ItemStack(Items.IRON_SWORD)), "A sword counts as a Wind Burst mace");
+
+            // Kept in the area: out of it, the Juggernaut is put back inside.
+            JuggernautWorld.hold(kit.server);
+            bob.teleportTo(kit.border + 20.5, kit.y, kit.zc + 0.5);
+            JuggernautWorld.hold(kit.server);
+            helper.assertTrue(JuggernautWorld.inArea(rt, j, bob), "The Juggernaut left the area: " + bob.position());
+
+            // Outside the area, the old rules: players hurt each other as usual.
+            helper.assertTrue(JuggernautWorld.refusesHit(carl, damage.playerAttack(anna)) == false, "A hit outside the area was refused");
+            helper.succeed();
+        } finally {
+            if (j.running) Juggernaut.stop(j, rt.clock.now());
+            JuggernautWorld.tend(kit.server);
+            rt.state.season.juggernaut = new JuggernautBook();
+            for (ServerPlayer p : java.util.List.of(host, anna, bob, carl)) Freeze.endHoldForTest(p);
+            Freeze.tend(kit.server);
+            BuildAreas.delete(area);
+            kit.close();
+        }
+    }
+}

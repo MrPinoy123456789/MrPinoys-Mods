@@ -3051,5 +3051,12 @@
   "juggernaut.admin.status_none": "No Juggernaut round is running.",
   "juggernaut.hold": "The Juggernaut can't cross onto new land",
   "juggernaut.stand": "The Juggernaut stands and fights",
+  "juggernaut.hold_area": "The Juggernaut stays in the arena",
+  "juggernaut.target": "Hit the Juggernaut!",
+  "juggernaut.down": "Down! Back in 10 seconds.",
+  "juggernaut.up": "Back in the fight!",
+  "juggernaut.started_area": "Juggernaut in {area}! Kill {host} to start the clock.",
+  "juggernaut.admin.no_area": "Pick a build area: /charter admin juggernaut start <host> <area> [minutes]",
+  "juggernaut.admin.unknown_area": "No build area called {name}.",
   "juggernaut.admin.build_area": "PvP is off in this build area, so nobody could take the title. Turn it on with /charter admin area pvp <name> on, or start outside it."
 }

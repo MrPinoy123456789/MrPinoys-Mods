@@ -12,6 +12,11 @@ public final class JuggernautBook {
     /** True from the start until the host is first killed: no clock, no bell, nobody scores. */
     public boolean waiting;
     public String dimension;
+    /**
+     * The build area the round is held in (owner, 2026-11-26: "No juggernaut in the wild (always in an area)"). Blank
+     * only for a round an older version started: that one runs as it did, over the whole world.
+     */
+    public String area = "";
     public int x;
     public int y;
     public int z;
@@ -42,6 +47,7 @@ public final class JuggernautBook {
 
     void reset() {
         running = false;
+        area = "";
         waiting = false;
         overtime = false;
         lastInArea = false;

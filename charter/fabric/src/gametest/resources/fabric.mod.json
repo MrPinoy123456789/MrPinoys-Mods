@@ -91,6 +91,7 @@
       "charter.gametest.AreaPvpGameTest",
       "charter.gametest.FrontierGameTest",
       "charter.gametest.OutpostNoEntryGameTest",
+      "charter.gametest.JuggernautArenaGameTest",
       "charter.gametest.ReloadGameTest",
       "charter.gametest.KingdomExplosionsGameTest",
       "charter.gametest.PadGameTest",

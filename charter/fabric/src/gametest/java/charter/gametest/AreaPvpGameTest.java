@@ -65,7 +65,7 @@ public final class AreaPvpGameTest {
 
             // Off by default: the area is as safe as spawn, and Juggernaut refuses it.
             helper.assertTrue(!area.pvp && !b.hurtServer(kit.level, damage.playerAttack(a), 4f), "PvP was on in a new area");
-            helper.assertTrue(Text.get("juggernaut.admin.build_area").equals(JuggernautWorld.startRefusal(kit.rt, a, kit.level, inside)),
+            helper.assertTrue(Text.get("juggernaut.admin.build_area").equals(JuggernautWorld.startRefusal(kit.rt, a, area)),
                     "Juggernaut started in an area with PvP off");
 
             // On: hits, bows and the fight's own falls land.
@@ -93,7 +93,7 @@ public final class AreaPvpGameTest {
             helper.assertTrue(Crossings.describe(kit.rt, c).equals(Text.get("entry.area_pvp", "name", name)),
                     "The entry line does not say PvP: " + Crossings.describe(kit.rt, c));
             helper.assertTrue(BuildAreas.row(area).endsWith(Text.get("area.row_pvp")), "The list does not say PvP: " + BuildAreas.row(area));
-            helper.assertTrue(JuggernautWorld.startRefusal(kit.rt, a, kit.level, inside) == null, "Juggernaut refused an area with PvP on");
+            helper.assertTrue(JuggernautWorld.startRefusal(kit.rt, a, area) == null, "Juggernaut refused an area with PvP on");
 
             // Gear is kept on death by default; the drops switch makes it fall as in the wild.
             helper.assertTrue(SpawnRules.keepsDeathLoot(c), "Gear was not kept in the area by default");

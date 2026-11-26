@@ -2,6 +2,7 @@ package charter.gametest;
 
 import charter.id.PlayerId;
 import charter.mc.CharterRuntime;
+import charter.mc.Text;
 import charter.mc.season.JuggernautWorld;
 import charter.season.juggernaut.Juggernaut;
 import charter.season.juggernaut.JuggernautBook;
@@ -34,8 +35,9 @@ public final class JuggernautGameTest {
             anna.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
             BlockPos spot = kit.pos(-8, 0);
             try {
-                helper.assertTrue(JuggernautWorld.startRefusal(rt, host, kit.level, kit.nexusPos()) != null, "A round started on claimed land");
-                helper.assertTrue(JuggernautWorld.startRefusal(rt, host, kit.level, spot) == null, "A round was refused in the wild");
+                // Owner, 2026-11-26: "No juggernaut in the wild (always in an area)". JuggernautArenaGameTest plays a round in one;
+                // the rest of this test is a round an older version started (no area), which still runs as it did.
+                helper.assertTrue(Text.get("juggernaut.admin.no_area").equals(JuggernautWorld.startRefusal(rt, host, null)), "A round started with no area");
                 helper.assertTrue(Juggernaut.start(j, rt.knobs, rt.clock.now(), new PlayerId(host.getUUID()),
                         charter.mc.land.Protection.dimension(kit.level), spot.getX(), spot.getY(), spot.getZ(), 20) == null, "The round did not start");
                 host.teleportTo(spot.getX() + 1.5, spot.getY(), spot.getZ() + 0.5);
@@ -178,13 +180,11 @@ public final class JuggernautGameTest {
         bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
         helper.assertTrue(bob.getMainHandItem().getCount() == 3, "Another fighter could not throw a pearl");
         for (var pearl : java.util.List.copyOf(bob.getEnderPearls())) pearl.discard();
-        // Wind charges: thrown by the Juggernaut too (owner, 2026-11-23: "unblock wind charges"), and by the other.
+        // Wind charges: refused and kept for the Juggernaut (owner, 2026-11-26: "No wind charges"), thrown by the other.
         anna.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE, 4));
         var charged = anna.gameMode.useItem(anna, kit.level, anna.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
-        helper.assertTrue(charged != net.minecraft.world.InteractionResult.FAIL && anna.getMainHandItem().getCount() == 3,
-                "The Juggernaut could not throw a wind charge: " + charged);
-        helper.assertTrue(!JuggernautWorld.escapeItem(anna,
-                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE)), "A wind charge still counts as a way out");
+        helper.assertTrue(charged == net.minecraft.world.InteractionResult.FAIL && anna.getMainHandItem().getCount() == 4,
+                "The Juggernaut threw a wind charge: " + charged);
         bob.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE, 4));
         bob.gameMode.useItem(bob, kit.level, bob.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
         helper.assertTrue(bob.getMainHandItem().getCount() == 3, "Another fighter could not throw a wind charge");

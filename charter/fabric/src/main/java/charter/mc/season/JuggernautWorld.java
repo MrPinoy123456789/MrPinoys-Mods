@@ -43,13 +43,19 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Juggernaut in the world (rules in {@link Juggernaut}; owner, 2026-11-19). Staff start a round where they stand with a
- * host. The Juggernaut has more health and melee damage, glows, trails flames and shows on the locator bar; everyone in
- * the area sees a boss bar with the clock and the leaders. A kill of or by the Juggernaut in the area is always a plain
- * kill, never a capture down, and drops gear as any death does. The end is told to the whole server and the log.
+ * Juggernaut in the world (rules in {@link Juggernaut}; owner, 2026-11-19). Staff start a round in a build area with a
+ * host (owner, 2026-11-26: "No juggernaut in the wild (always in an area)"). The Juggernaut has more health and melee
+ * damage, glows, trails flames and shows on the locator bar, and is kept inside the area; everyone in the area sees a
+ * boss bar with the clock and the leaders. The end is told to the whole server and the log.
+ *
+ * <p>In the area while it runs (owner, 2026-11-26): only the Juggernaut can be hit ("everyone is forced to target
+ * them"), and the Juggernaut can hit anyone. Nobody really dies there: a lethal blow is cancelled, the player is healed to
+ * full and frozen 10 seconds (no moving, no hitting, no being hit), keeping everything they carry; a Juggernaut brought
+ * down that way hands the title to whoever did it. The Juggernaut cannot pearl, eat chorus fruit, throw wind charges,
+ * Riptide, Wind Burst with a mace, glide, ride, float on levitation or teleport by command.
  *
  * <pre>
- *   /charter admin juggernaut start &lt;host&gt; [minutes]
+ *   /charter admin juggernaut start &lt;host&gt; &lt;area&gt; [minutes]
  *   /charter admin juggernaut stop
  *   /charter admin juggernaut status
  * </pre>
@@ -112,8 +118,8 @@ public final class JuggernautWorld {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer dead && CharterServer.running()) died(dead.level().getServer(), dead, source);
         });
-        // No pearl, chorus fruit or Riptide trident for the Juggernaut: refused and the item kept. A plain trident and a
-        // wind charge still throw; that is fighting (owner, 2026-11-23: "unblock wind charges").
+        // No pearl, chorus fruit, wind charge or Riptide trident for the Juggernaut: refused and the item kept (owner,
+        // 2026-11-26: "No wind charges, riptides, windburst"). A plain trident still throws; that is fighting.
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!(player instanceof ServerPlayer sp) || !CharterServer.running() || !holds(sp)) return net.minecraft.world.InteractionResult.PASS;
             if (!escapeItem(sp, sp.getItemInHand(hand))) return net.minecraft.world.InteractionResult.PASS;
@@ -121,11 +127,90 @@ public final class JuggernautWorld {
             sp.inventoryMenu.sendAllDataToRemote();
             return net.minecraft.world.InteractionResult.FAIL;
         });
+        // A mace smash with Wind Burst throws its user high: refused for the Juggernaut. A plain swing still lands.
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (!(player instanceof ServerPlayer sp) || !CharterServer.running() || !holds(sp)) return net.minecraft.world.InteractionResult.PASS;
+            if (!windBurst(sp, sp.getItemInHand(hand))) return net.minecraft.world.InteractionResult.PASS;
+            stand(sp);
+            return net.minecraft.world.InteractionResult.FAIL;
+        });
+        // In the area: only the Juggernaut is a target, and nobody dies. Ahead of the capture and duel phases, so a
+        // cancelled death is never a down or a ring out.
+        ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(PHASE, charter.mc.combat.Capture.PHASE);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register(PHASE, (entity, source, amount) -> !refusesHit(entity, source));
+        ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(PHASE, charter.mc.combat.Capture.PHASE);
+        ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(PHASE, charter.mc.duel.Duels.PHASE);
+        ServerLivingEntityEvents.ALLOW_DEATH.register(PHASE, (entity, source, amount) -> !savesFromDeath(entity, source));
     }
 
-    /** An item that carries its user away: a pearl, chorus fruit, a trident with Riptide. Wind charges are allowed. */
+    /** The event phase the area's rules answer in, ahead of captures and duels. */
+    public static final Identifier PHASE = Identifier.fromNamespaceAndPath("charter", "juggernaut");
+    /** How long a player brought down in the area stays frozen (owner, 2026-11-26: "frozen for 10 seconds"). */
+    public static final long DOWN_MILLIS = 10_000;
+
+    /** A mace with Wind Burst, swung as a smash (falling far enough), which would throw the user up. */
+    public static boolean windBurst(ServerPlayer p, net.minecraft.world.item.ItemStack stack) {
+        if (!(stack.getItem() instanceof net.minecraft.world.item.MaceItem) || !net.minecraft.world.item.MaceItem.canSmashAttack(p)) return false;
+        var burst = p.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .get(net.minecraft.world.item.enchantment.Enchantments.WIND_BURST);
+        return burst.isPresent() && net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(burst.get(), stack) > 0;
+    }
+
+    /** Players told they may only hit the Juggernaut, and when, so the line shows at most every two seconds. */
+    private static final java.util.Map<UUID, Long> TOLD_TARGET = new java.util.HashMap<>();
+
+    /**
+     * A blow refused in a running round's area: player on player where neither is the Juggernaut (owner, 2026-11-26:
+     * "Only the juggernaut can be attacked in the area"). While the title is open anyone may hit anyone, to take it.
+     */
+    public static boolean refusesHit(net.minecraft.world.entity.Entity hurt, DamageSource source) {
+        if (!(hurt instanceof ServerPlayer victim) || !CharterServer.running()) return false;
+        CharterRuntime rt = rt();
+        JuggernautBook j = rt.state.season.juggernaut;
+        if (!j.running || j.area == null || j.area.isBlank() || j.holder == null || !inArea(rt, j, victim)) return false;
+        if (!(FriendlyFire.playerBehind(source.getEntity()) instanceof ServerPlayer attacker) || attacker == victim) return false;
+        if (holds(attacker) || holds(victim)) return false;
+        long now = System.currentTimeMillis();
+        Long last = TOLD_TARGET.get(attacker.getUUID());
+        if (last == null || now - last >= 2000) {
+            TOLD_TARGET.put(attacker.getUUID(), now);
+            charter.mc.book.Cues.actionBar(attacker, Text.get("juggernaut.target"), ChatFormatting.RED);
+        }
+        return true;
+    }
+
+    /**
+     * A death in a running round's area does not happen (owner, 2026-11-26: "When you die, you don't actually die"):
+     * the title moves as a death would move it, then the player is healed to full, put out and frozen for
+     * {@link #DOWN_MILLIS}, keeping everything. No death screen, no drops, no death message. True when it was saved.
+     */
+    public static boolean savesFromDeath(net.minecraft.world.entity.Entity entity, DamageSource source) {
+        if (!(entity instanceof ServerPlayer p) || !CharterServer.running()) return false;
+        CharterRuntime rt = rt();
+        JuggernautBook j = rt.state.season.juggernaut;
+        if (!j.running || j.area == null || j.area.isBlank() || !inArea(rt, j, p)) return false;
+        MinecraftServer server = p.level().getServer();
+        died(server, p, source);
+        p.setHealth(p.getMaxHealth());
+        p.removeAllEffects();
+        p.clearFire();
+        p.setAirSupply(p.getMaxAirSupply());
+        p.getFoodData().setFoodLevel(20);
+        p.getFoodData().setSaturation(5f);
+        p.resetFallDistance();
+        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        charter.mc.combat.CombatLog.untag(p);
+        charter.mc.moderation.Freeze.holdFor(p, DOWN_MILLIS, "juggernaut.down", "juggernaut.up");
+        p.sendSystemMessage(Component.literal(Text.get("juggernaut.down")).withStyle(ChatFormatting.RED));
+        return true;
+    }
+
+    /** An item that carries its user away: a pearl, chorus fruit, a wind charge, a trident with Riptide. */
     public static boolean escapeItem(ServerPlayer p, net.minecraft.world.item.ItemStack stack) {
-        if (stack.is(net.minecraft.world.item.Items.ENDER_PEARL) || stack.is(net.minecraft.world.item.Items.CHORUS_FRUIT)) return true;
+        if (stack.is(net.minecraft.world.item.Items.ENDER_PEARL) || stack.is(net.minecraft.world.item.Items.CHORUS_FRUIT)
+                || stack.is(net.minecraft.world.item.Items.WIND_CHARGE)) return true;
         return stack.getItem() instanceof net.minecraft.world.item.TridentItem
                 && net.minecraft.world.item.enchantment.EnchantmentHelper.getTridentSpinAttackStrength(stack, p) > 0;
     }
@@ -141,11 +226,14 @@ public final class JuggernautWorld {
     }
 
     /**
-     * Whether this player is in the round's world. There is no circle (owner, 2026-11-20: "no need for a bounded area,
-     * just let them run around"): kills count and the Juggernaut scores anywhere in the world the round started in.
+     * Whether this player is in the round's area: inside its build area (owner, 2026-11-26). A round an older version
+     * started has no area and counts the whole world it started in, as it did then.
      */
-    static boolean inArea(CharterRuntime rt, JuggernautBook j, ServerPlayer p) {
-        return Protection.dimension(p.level()).equals(j.dimension);
+    public static boolean inArea(CharterRuntime rt, JuggernautBook j, ServerPlayer p) {
+        if (!Protection.dimension(p.level()).equals(j.dimension)) return false;
+        if (j.area == null || j.area.isBlank()) return true;
+        var area = charter.mc.land.BuildAreas.at(p.level(), p.blockPosition());
+        return area != null && area.name.equalsIgnoreCase(j.area);
     }
 
     /**
@@ -182,6 +270,11 @@ public final class JuggernautWorld {
         }
         if (p.isFallFlying()) {
             p.stopFallFlying();
+            stopped = true;
+        }
+        // Levitation (a shulker's bullet, a potion) floats them up and away.
+        if (p.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION)) {
+            p.removeEffect(net.minecraft.world.effect.MobEffects.LEVITATION);
             stopped = true;
         }
         if (stopped) stand(p);
@@ -279,6 +372,10 @@ public final class JuggernautWorld {
         if (p == null || !p.isAlive()) return;
         standAndFight(p);
         UUID id = p.getUUID();
+        if (j.area != null && !j.area.isBlank()) {
+            keepInArea(server, rt, j, p);
+            return;
+        }
         String here = zoneOf(p);
         String own = ZONE.putIfAbsent(id, here);
         if (own == null || own.equals(here)) {
@@ -292,6 +389,28 @@ public final class JuggernautWorld {
         p.teleportTo(level, back.x, back.y, back.z, Set.of(), p.getYRot(), p.getXRot(), true);
         p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         charter.mc.book.Cues.actionBar(p, Text.get("juggernaut.hold"), ChatFormatting.RED);
+    }
+
+    /**
+     * The Juggernaut stays in the round's area: stepping, falling, flying or being moved out of it puts them back where
+     * they last stood in it, or on the round's spot in it when there is none (a new holder, or the host at the start).
+     */
+    static void keepInArea(MinecraftServer server, CharterRuntime rt, JuggernautBook j, ServerPlayer p) {
+        UUID id = p.getUUID();
+        if (inArea(rt, j, p)) {
+            LAST.put(id, p.position());
+            ZONE.put(id, j.dimension + "|area:" + j.area);
+            return;
+        }
+        ServerLevel level = HillWorld.level(server, dimensionBook(j.dimension));
+        if (level == null) return;
+        net.minecraft.world.phys.Vec3 back = ZONE.containsKey(id) ? LAST.get(id) : null;
+        if (back == null) back = new net.minecraft.world.phys.Vec3(j.x + 0.5, j.y, j.z + 0.5);
+        p.stopRiding();
+        p.teleportTo(level, back.x, back.y, back.z, Set.of(), p.getYRot(), p.getXRot(), true);
+        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        p.resetFallDistance();
+        charter.mc.book.Cues.actionBar(p, Text.get("juggernaut.hold_area"), ChatFormatting.RED);
     }
 
     /** For tests: the land this player is held to, or null. */
@@ -735,47 +854,76 @@ public final class JuggernautWorld {
                 .then(Commands.literal("stop").executes(JuggernautWorld::stop))
                 .then(Commands.literal("start")
                         .then(Commands.argument("host", EntityArgument.player())
-                                .executes(ctx -> start(ctx, 0))
-                                .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 600))
-                                        .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes"))))));
+                                .executes(ctx -> fail(ctx, Text.get("juggernaut.admin.no_area")))
+                                .then(Commands.argument("area", com.mojang.brigadier.arguments.StringArgumentType.string())
+                                        .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                                charter.mc.land.BuildAreas.all().stream().map(a -> a.name.contains(" ") ? "\"" + a.name + "\"" : a.name), b))
+                                        .executes(ctx -> start(ctx, 0))
+                                        .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 600))
+                                                .executes(ctx -> start(ctx, IntegerArgumentType.getInteger(ctx, "minutes")))))));
     }
 
     private static int start(CommandContext<CommandSourceStack> ctx, int minutes) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         CharterRuntime rt = rt();
         ServerPlayer host = EntityArgument.getPlayer(ctx, "host");
-        ServerLevel level = ctx.getSource().getLevel();
-        BlockPos at = BlockPos.containing(ctx.getSource().getPosition());
-        String refused = startRefusal(rt, host, level, at);
+        String name = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "area");
+        var area = charter.mc.land.BuildAreas.named(name).orElse(null);
+        if (area == null) return fail(ctx, Text.get("juggernaut.admin.unknown_area", "name", name));
+        String refused = startRefusal(rt, host, area);
         if (refused != null) return fail(ctx, refused);
+        MinecraftServer server0 = ctx.getSource().getServer();
+        ServerLevel level = spotLevel(server0, area);
+        if (level == null) return fail(ctx, Text.get("juggernaut.admin.unknown_area", "name", name));
+        BlockPos at = spotIn(level, area, BlockPos.containing(ctx.getSource().getPosition()), ctx.getSource().getLevel());
         var problem = Juggernaut.start(rt.state.season.juggernaut, rt.knobs, rt.clock.now(), new PlayerId(host.getUUID()),
-                Protection.dimension(level), at.getX(), at.getY(), at.getZ(), minutes);
+                Protection.dimension(level), area.name, at.getX(), at.getY(), at.getZ(), minutes);
         if (problem != null) return fail(ctx, Chat.reason(problem));
         rt.state.season.touched();
         MinecraftServer server = ctx.getSource().getServer();
         unmarkAll(server);
         JuggernautBook j = rt.state.season.juggernaut;
         tend(server);
-        String name = rt.describe.player(j.host);
-        broadcast(server, Text.get("juggernaut.started", "host", name, "x", at.getX(), "z", at.getZ()), ChatFormatting.GOLD);
-        HillWorld.cue(audience(server, rt, j, true), "juggernaut.cue.start_title", Text.get("juggernaut.cue.start_sub", "host", name),
+        String hostName = rt.describe.player(j.host);
+        broadcast(server, Text.get("juggernaut.started_area", "host", hostName, "area", area.name, "x", at.getX(), "z", at.getZ()), ChatFormatting.GOLD);
+        HillWorld.cue(audience(server, rt, j, true), "juggernaut.cue.start_title", Text.get("juggernaut.cue.start_sub", "host", hostName),
                 ChatFormatting.GOLD, "item.goat_horn.sound.1", 1.0f);
         lastCue = "juggernaut.cue.start_title";
-        CharterMod.LOG.info("Juggernaut started at {} {} {} {} with host {} for {} minutes", j.dimension, j.x, j.y, j.z, name, j.minutes);
+        CharterMod.LOG.info("Juggernaut started in area {} at {} {} {} {} with host {} for {} minutes", j.area, j.dimension, j.x, j.y, j.z, hostName, j.minutes);
         return 1;
     }
 
-    /** Why a round may not start here with this host, or null. */
-    public static String startRefusal(CharterRuntime rt, ServerPlayer host, ServerLevel level, BlockPos at) {
+    /**
+     * Why a round may not start in this build area with this host, or null. There is no round outside an area (owner,
+     * 2026-11-26: "No juggernaut in the wild (always in an area)").
+     */
+    public static String startRefusal(CharterRuntime rt, ServerPlayer host, charter.mc.land.BuildAreas.Area area) {
         if (Juggernaut.running(rt.state.season.juggernaut)) return Chat.reason(Juggernaut.RUNNING);
         // The host must be killable (owner, 2026-11-19).
         if (AdminGodmode.protectedPlayer(host)) return Text.get("juggernaut.admin.godmode", "name", host.getGameProfile().name());
-        // Kills on claimed land or in spawn are refused, so the round needs wild ground.
-        if (Protection.claimed(level, at)) return Text.get("juggernaut.admin.claimed");
+        if (area == null || area.chunks.isEmpty()) return Text.get("juggernaut.admin.no_area");
         // A build area keeps the spawn rules (no PvP, no damage), so nobody could take the title there, unless staff
         // turned its PvP on (owner, 2026-11-19, the war arena).
-        var area = charter.mc.land.BuildAreas.at(level, at);
-        if (area != null && !area.pvp) return Text.get("juggernaut.admin.build_area");
+        if (!area.pvp) return Text.get("juggernaut.admin.build_area");
         return null;
+    }
+
+    /** The level the area lies in: its first chunk's world. */
+    public static ServerLevel spotLevel(MinecraftServer server, charter.mc.land.BuildAreas.Area area) {
+        if (area.chunks.isEmpty()) return null;
+        String dim = area.chunks.get(0).dimension;
+        for (ServerLevel l : server.getAllLevels()) if (Protection.dimension(l).equals(dim)) return l;
+        return null;
+    }
+
+    /** The round's spot: where staff stand when that is in the area, else the middle of its first chunk, on the ground. */
+    public static BlockPos spotIn(ServerLevel level, charter.mc.land.BuildAreas.Area area, BlockPos staff, ServerLevel staffLevel) {
+        var here = staffLevel == level ? charter.mc.land.BuildAreas.at(level, staff) : null;
+        if (here != null && here.name.equalsIgnoreCase(area.name)) return staff;
+        var first = area.chunks.get(0);
+        int x = first.x * 16 + 8;
+        int z = first.z * 16 + 8;
+        level.getChunk(first.x, first.z);
+        return new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
 
     private static int stop(CommandContext<CommandSourceStack> ctx) {
