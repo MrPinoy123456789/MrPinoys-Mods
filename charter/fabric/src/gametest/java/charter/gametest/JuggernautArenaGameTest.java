@@ -110,6 +110,20 @@ public final class JuggernautArenaGameTest {
             // Only the Juggernaut is a target; the Juggernaut hits anyone.
             helper.assertTrue(!bob.hurtServer(kit.level, damage.playerAttack(anna), 2f) && bob.getHealth() == bob.getMaxHealth(),
                     "One fighter hurt another who is not the Juggernaut");
+            // A Pit fight (another mod's, by tags) is not the arena's: the pair's own hits are not refused.
+            anna.addTag(charter.mc.duel.Fights.FIGHT);
+            bob.addTag(charter.mc.duel.Fights.FIGHT);
+            anna.addTag(charter.mc.duel.Fights.FIGHT_VS + bob.getUUID());
+            bob.addTag(charter.mc.duel.Fights.FIGHT_VS + anna.getUUID());
+            try {
+                helper.assertTrue(!JuggernautWorld.refusesHit(bob, damage.playerAttack(anna)), "The arena refused a Pit fight's own hit");
+            } finally {
+                anna.removeTag(charter.mc.duel.Fights.FIGHT);
+                bob.removeTag(charter.mc.duel.Fights.FIGHT);
+                anna.removeTag(charter.mc.duel.Fights.FIGHT_VS + bob.getUUID());
+                bob.removeTag(charter.mc.duel.Fights.FIGHT_VS + anna.getUUID());
+            }
+            helper.assertTrue(JuggernautWorld.refusesHit(bob, damage.playerAttack(anna)), "After the Pit fight, the arena rule is back");
             helper.assertTrue(host.hurtServer(kit.level, damage.playerAttack(anna), 2f), "A fighter could not hurt the Juggernaut");
             helper.assertTrue(bob.hurtServer(kit.level, damage.playerAttack(host), 2f), "The Juggernaut could not hurt a fighter");
             bob.setHealth(bob.getMaxHealth());

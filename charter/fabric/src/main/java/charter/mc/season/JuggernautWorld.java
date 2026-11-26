@@ -172,6 +172,8 @@ public final class JuggernautWorld {
         if (!j.running || j.area == null || j.area.isBlank() || j.holder == null || !inArea(rt, j, victim)) return false;
         if (!(FriendlyFire.playerBehind(source.getEntity()) instanceof ServerPlayer attacker) || attacker == victim) return false;
         if (holds(attacker) || holds(victim)) return false;
+        // A Pit fight or a cage pit duel is not the arena's: the pair's own hits land, by that fight's rules.
+        if (charter.mc.duel.Duels.duelHit(victim, source.getEntity())) return false;
         long now = System.currentTimeMillis();
         Long last = TOLD_TARGET.get(attacker.getUUID());
         if (last == null || now - last >= 2000) {
@@ -191,6 +193,8 @@ public final class JuggernautWorld {
         CharterRuntime rt = rt();
         JuggernautBook j = rt.state.season.juggernaut;
         if (!j.running || j.area == null || j.area.isBlank() || !inArea(rt, j, p)) return false;
+        // A player in a Pit fight or a cage pit duel dies by that fight's rules, not the arena's.
+        if (charter.mc.duel.Duels.inDuel(p)) return false;
         MinecraftServer server = p.level().getServer();
         // As any death: a lifted Nexus or lectern goes home.
         charter.mc.land.NexusLift.downed(p);
