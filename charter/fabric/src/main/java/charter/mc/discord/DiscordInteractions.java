@@ -44,6 +44,19 @@ public final class DiscordInteractions {
         return this;
     }
 
+    /** The server address line for someone not linked yet; blank when no address is set. */
+    private Supplier<String> address = () -> "";
+
+    public DiscordInteractions withAddress(Supplier<String> address) {
+        this.address = address;
+        return this;
+    }
+
+    /** A reply to someone who is not linked: the words, then where to connect when an address is set. */
+    String unlinked(String line) {
+        return DiscordBridge.withAddress(line, address.get());
+    }
+
     private final LinkBook links;
     private final Supplier<JoinDesk> desk;
     private final Function<PlayerId, String> names;
@@ -96,7 +109,7 @@ public final class DiscordInteractions {
     private JsonObject command(String user, String name, JsonObject data) {
         return switch (name == null ? "" : name) {
             case "link" -> link(user, option(data, "code"));
-            case "unlink" -> DiscordMessages.text(Text.get(changed(links.unlinkDiscord(user)) ? "discord.unlinked" : "discord.not_linked"));
+            case "unlink" -> DiscordMessages.text(changed(links.unlinkDiscord(user)) ? Text.get("discord.unlinked") : unlinked(Text.get("discord.not_linked")));
             case "requests" -> list(user, null);
             default -> DiscordMessages.text(Text.get("discord.unknown"));
         };
@@ -115,8 +128,8 @@ public final class DiscordInteractions {
                 linksChanged.run();
                 yield line;
             }
-            case EXPIRED -> Text.get("discord.link.expired");
-            case NO_SUCH_CODE -> Text.get("discord.link.wrong");
+            case EXPIRED -> unlinked(Text.get("discord.link.expired"));
+            case NO_SUCH_CODE -> unlinked(Text.get("discord.link.wrong"));
             case SLOW_DOWN -> Text.get("discord.link.slow_down");
         });
     }
@@ -126,7 +139,7 @@ public final class DiscordInteractions {
         DiscordMessages.Click click = DiscordMessages.parse(customId);
         if (click == null) return DiscordMessages.text(Text.get("discord.unknown"));
         Optional<PlayerId> me = links.playerOf(user);
-        if (me.isEmpty()) return DiscordMessages.text(Text.get("discord.not_linked"));
+        if (me.isEmpty()) return DiscordMessages.text(unlinked(Text.get("discord.not_linked")));
         JoinDesk d = desk.get();
         if (d == null) return DiscordMessages.text(Text.get("discord.not_running"));
         if (click.askReject()) {
@@ -138,7 +151,7 @@ public final class DiscordInteractions {
 
     private JsonObject list(String user, String notice) {
         Optional<PlayerId> me = links.playerOf(user);
-        if (me.isEmpty()) return DiscordMessages.text(Text.get("discord.not_linked"));
+        if (me.isEmpty()) return DiscordMessages.text(unlinked(Text.get("discord.not_linked")));
         JoinDesk d = desk.get();
         if (d == null) return DiscordMessages.text(Text.get("discord.not_running"));
         return DiscordMessages.requests(d.answerable(me.get()), notice);

@@ -116,11 +116,13 @@ public final class BookGameTest {
     // ---- B4 ----
 
     @GameTest(maxTicks = 20)
-    public void aJoinNeverGivesABookAndLeavesCopiesAlone(GameTestHelper helper) {
+    public void aReturningJoinGivesNoBookAndLeavesCopiesAlone(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) player.getInventory().setItem(i, ItemStack.EMPTY);
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 1000);
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME), 1);
         BookMod.onJoin(player);
-        helper.assertTrue(books(player) == 0, "A first join left " + books(player) + " books");
+        helper.assertTrue(books(player) == 0, "A returning join left " + books(player) + " books");
         player.getInventory().setItem(2, CharterBook.create());
         player.getInventory().setItem(5, CharterBook.create());
         BookMod.onJoin(player);

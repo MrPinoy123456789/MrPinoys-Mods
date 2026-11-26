@@ -129,6 +129,16 @@ public final class DiscordConfig {
      */
     public String inviteUrl = "";
     /**
+     * Where Java players connect, such as {@code 170.23.230.173:25598}, shown by {@code /discord} and in Gord's replies to
+     * someone not linked yet. Blank: left out. Read when used.
+     */
+    public String javaAddress = "";
+    /**
+     * Where Bedrock players connect, as {@code host:port} (shown as "host port 19814", since Bedrock asks for the two
+     * apart). Blank: left out. Read when used.
+     */
+    public String bedrockAddress = "";
+    /**
      * The channel where Gord keeps the kingdom tags (its id): a header and one message per kingdom listing its members
      * with race, rank and Discord mention, edited as they change and never pinging anyone. Gord only posts and edits
      * its own messages there. Blank: off. Read when used.

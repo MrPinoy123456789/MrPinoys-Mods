@@ -101,6 +101,9 @@ public final class DiscordBridge {
                         .then(Commands.literal("notify")
                                 .then(Commands.literal("on").executes(ctx -> notify(ctx, true)))
                                 .then(Commands.literal("off").executes(ctx -> notify(ctx, false)))))));
+        // /discord for anyone (owner, 2026-11-26: "add /discord").
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
+                Commands.literal("discord").executes(DiscordBridge::invite)));
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter").then(Commands.literal("admin").requires(charter.mc.CharterPerms::admin)
                         .then(Commands.literal("discord")
@@ -186,7 +189,7 @@ public final class DiscordBridge {
         interactions = new DiscordInteractions(links, DiscordBridge::desk,
                 id -> CharterServer.running() ? CharterServer.runtime().describe.player(id) : Text.get("name.someone"),
                 System::currentTimeMillis, DiscordBridge::linksChanged).withExtras(DiscordBridge::bookPages)
-                .withLinkedLine(DiscordBridge::justLinked);
+                .withLinkedLine(DiscordBridge::justLinked).withAddress(DiscordBridge::addressLine);
         startedAt = System.currentTimeMillis();
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
@@ -284,6 +287,10 @@ public final class DiscordBridge {
         old.staffRoleId = fresh.staffRoleId;
         if (!java.util.Objects.equals(old.inviteUrl, fresh.inviteUrl)) changed.add(line("inviteUrl", old.inviteUrl, fresh.inviteUrl));
         old.inviteUrl = fresh.inviteUrl;
+        if (!java.util.Objects.equals(old.javaAddress, fresh.javaAddress)) changed.add(line("javaAddress", old.javaAddress, fresh.javaAddress));
+        old.javaAddress = fresh.javaAddress;
+        if (!java.util.Objects.equals(old.bedrockAddress, fresh.bedrockAddress)) changed.add(line("bedrockAddress", old.bedrockAddress, fresh.bedrockAddress));
+        old.bedrockAddress = fresh.bedrockAddress;
         if (!java.util.Objects.equals(old.tagsChannelId, fresh.tagsChannelId)) {
             changed.add(line("tagsChannelId", old.tagsChannelId, fresh.tagsChannelId));
             TagsChannel.retrySoon();
@@ -495,6 +502,64 @@ public final class DiscordBridge {
         String url = invite == null ? "" : invite.strip();
         return url.isEmpty() ? Text.get("discord.join.steps_no_invite", "code", code)
                 : Text.get("discord.join.steps", "invite", url, "code", code);
+    }
+
+    /**
+     * /discord: the invite (clickable on Java, readable on Bedrock), the server address when set, and for a player not
+     * linked yet their link code (the same code the link steps show).
+     */
+    private static int invite(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        String code = player != null && on() && links.discordOf(new PlayerId(player.getUUID())).isEmpty()
+                ? links.codeFor(new PlayerId(player.getUUID()), System.currentTimeMillis()) : "";
+        java.util.List<String> lines = inviteLines(config.inviteUrl, addressLine(), code);
+        ctx.getSource().sendSuccess(() -> stepsLine(lines.get(0)), false);
+        for (String l : lines.subList(1, lines.size())) {
+            ctx.getSource().sendSuccess(() -> Component.literal(l).withStyle(ChatFormatting.GRAY), false);
+        }
+        return 1;
+    }
+
+    /**
+     * The words of /discord: the invite as plain text (Bedrock cannot click), or that there is none; the address line
+     * when one is set; and the link code when {@code code} is not blank.
+     */
+    public static java.util.List<String> inviteLines(String invite, String address, String code) {
+        String url = invite == null ? "" : invite.strip();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add(url.isEmpty() ? Text.get("discord.invite.none") : Text.get("discord.invite.line", "invite", url));
+        if (address != null && !address.isBlank()) out.add(address);
+        if (code != null && !code.isBlank()) out.add(Text.get("discord.invite.link_hint", "code", code));
+        return out;
+    }
+
+    /** The server address line from discord.json as it is now, or blank. */
+    static String addressLine() {
+        return addressLine(config.javaAddress, config.bedrockAddress);
+    }
+
+    /**
+     * "Java: 170.23.230.173:25598 · Bedrock: 170.23.230.173 port 19814", either half left out when it is not set,
+     * blank when neither is. A Bedrock address with no port is shown as it is.
+     */
+    public static String addressLine(String javaAddress, String bedrockAddress) {
+        String j = javaAddress == null ? "" : javaAddress.strip();
+        String b = bedrockAddress == null ? "" : bedrockAddress.strip();
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (!j.isEmpty()) parts.add(Text.get("discord.address.java", "address", j));
+        if (!b.isEmpty()) {
+            int colon = b.lastIndexOf(':');
+            String port = colon > 0 ? b.substring(colon + 1) : "";
+            parts.add(colon > 0 && port.matches("\\d{1,5}")
+                    ? Text.get("discord.address.bedrock", "host", b.substring(0, colon), "port", port)
+                    : Text.get("discord.address.bedrock_plain", "address", b));
+        }
+        return String.join(" · ", parts);
+    }
+
+    /** A reply's words, then the address line under it when there is one. */
+    public static String withAddress(String line, String address) {
+        return address == null || address.isBlank() ? line : line + "\n" + address;
     }
 
     /** The steps in chat: gold, and a click opens the invite for Java players. */
@@ -814,7 +879,7 @@ public final class DiscordBridge {
         boolean forStaff = "staff".equals(name) || (customId != null && customId.startsWith(DiscordStaff.PREFIX));
         if (!forBook && !forStaff) return null;
         var me = links.playerOf(user);
-        if (me.isEmpty()) return DiscordMessages.text(Text.get("discord.not_linked"));
+        if (me.isEmpty()) return DiscordMessages.text(withAddress(Text.get("discord.not_linked"), addressLine()));
         CharterRuntime rt = CharterServer.runtime();
         DiscordBook book = new DiscordBook(rt.state, rt.engine, rt.describe, DiscordBridge::chroniclePage, charter.mc.book.LeaderPages::doesNothing);
         if (forBook) {

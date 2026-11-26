@@ -122,7 +122,7 @@ HTTP and WebSocket clients. Code: `charter.mc.discord`; tests: `DiscordTest`.
    | `notifyRaids` | `true` | DM every linked member of a kingdom when a Raid Horn or outpost horn sounds there (only while raids or the outpost season are on) |
    | `linkRequiredToJoin` | `false` | A player must link Discord before asking to join a kingdom, accepting an invite or being admitted. Admin adds and members already in stay as they are; members with no link get a reminder at login. Only enforced while the bot is connected. While it is on, a player in no kingdom (not an admin) gets the two link steps with their code at every login until they link, and a refused join shows the same steps |
    | `inviteUrl` | `""` | The Discord invite the link steps show, as plain text so Bedrock players can read it, such as `https://discord.gg/mDDWyQ9Mu8`. Blank leaves the invite out. Read when used |
-   | `tagsChannelId` | `""` | The channel where Gord keeps the kingdom tags: a header, then one message per kingdom with each member's name, race, rank and Discord mention (never a ping). Checked every 30 seconds and only changed messages are edited; a kingdom past about 1,900 characters goes on to a second message. Gord only posts, edits and deletes its own messages there, by the ids in the world's `charter/tags-board.json`; a deleted one is posted again at the bottom. Admin, race only and NPC kingdoms are left out. Blank: off. Read when used |
+   | `tagsChannelId` | `""` | The channel where Gord keeps the kingdom tags: a header, then one message per kingdom with each member's name, race, rank and Discord mention (never a ping). Checked every 30 seconds and only changed messages are edited; a kingdom past about 1,900 characters goes on to a second message. Gord only posts, edits and deletes its own messages there, by the ids in the world's `charter/tags-board.json`; a deleted one is posted again at the bottom. Admin, race only and NPC kingdoms are left out. After the kingdoms come Neutral and Mercenary: players with a race and no kingdom, split as their tag is, with race and Discord but no rank. Blank: off. Read when used |
    | `roleSync` | `off` | Keep linked members' Discord roles in step with Charter from `discord-roles.json`: `off`, `dry` (log and report only) or `on`. Needs `guildId` |
    | `linkCodeMinutes` | `10` | How long a link code works |
    | `applicantCooldownMinutes` | `60` | The same player asking the same faction again within this long is not announced again. `0` turns it off |
@@ -136,6 +136,9 @@ HTTP and WebSocket clients. Code: `charter.mc.discord`; tests: `DiscordTest`.
 2. In Discord, `/link code:<code>`. The reply is only visible to them.
 3. `/charter discord` shows whether you are linked; `/charter discord unlink` in
    game or `/unlink` in Discord undoes it.
+
+`/discord`, for anyone, shows the `inviteUrl` (a click opens it on Java; Bedrock
+reads it as text) and, for a player not linked yet, how to link.
 
 A code works once, runs out after `linkCodeMinutes`, and only the player who
 asked sees it. Five wrong codes from one Discord account make it wait 15 minutes.

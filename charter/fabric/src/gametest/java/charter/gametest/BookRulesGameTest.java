@@ -88,7 +88,7 @@ public final class BookRulesGameTest {
     }
 
     @GameTest(maxTicks = 100)
-    public void nobodyIsHandedABookOnlyTheButtonGivesOne(GameTestHelper helper) {
+    public void onlyAFirstJoinIsHandedABookTheButtonGivesOne(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             ServerPlayer lord = kit.faction("BookGift");
             ServerPlayer merc = kit.outsider();
@@ -100,10 +100,12 @@ public final class BookRulesGameTest {
                 for (int i = 0; i < p.getInventory().getContainerSize(); i++) p.getInventory().setItem(i, ItemStack.EMPTY);
                 int played = p == firstJoin ? 0 : 1000;
                 p.getStats().setValue(p, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), played);
+                p.getStats().setValue(p, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME), p == firstJoin ? 0 : 1);
                 BookMod.onJoin(p);
             }
-            helper.assertTrue(books(lord) == 0 && books(merc) == 0 && books(newcomer) == 0 && books(firstJoin) == 0,
-                    "A book was handed out without asking");
+            helper.assertTrue(books(lord) == 0 && books(merc) == 0 && books(newcomer) == 0,
+                    "A returning player was handed a book without asking");
+            helper.assertTrue(books(firstJoin) == 1, "A first join was handed " + books(firstJoin) + " books, not one");
             BookMod.resetCooldown(newcomer.getUUID());
             helper.assertTrue(BookResult.isOk(BookMod.giveNew(newcomer)) && books(newcomer) == 1, "The button did not give a book");
             helper.succeed();

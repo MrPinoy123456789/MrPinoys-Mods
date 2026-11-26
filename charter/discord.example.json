@@ -5,5 +5,7 @@
   "notifyJoinRequests": true,
   "linkCodeMinutes": 10,
   "inviteUrl": "https://discord.gg/mDDWyQ9Mu8",
+  "javaAddress": "",
+  "bedrockAddress": "",
   "tagsChannelId": ""
 }

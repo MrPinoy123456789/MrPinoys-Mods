@@ -64,6 +64,7 @@ final class DiscordTest {
         aLordSeesAndAnswersRequests();
         aMemberWithoutThePowerCannotAnswer();
         interactionsLinkAndAnswer();
+        unlinkedRepliesNameTheAddress();
         aLongQueueShowsFiveRows();
         configIsOffUntilTurnedOn();
         noticesAreNotSpam();
@@ -707,6 +708,33 @@ final class DiscordTest {
 
     private static String content(JsonObject message) {
         return message.get("content").getAsString();
+    }
+
+    /** Owner, 2026-11-26: someone who came through Discord first learns where to connect from Gord's unlinked replies. */
+    static void unlinkedRepliesNameTheAddress() {
+        World w = new World();
+        LinkBook links = book();
+        String address = charter.mc.discord.DiscordBridge.addressLine("170.23.230.173:25598", "170.23.230.173:19814");
+        check("address: Java and Bedrock in one line", address.equals("Java: 170.23.230.173:25598 \u00b7 Bedrock: 170.23.230.173 port 19814"));
+        check("address: either half alone", charter.mc.discord.DiscordBridge.addressLine("a.b:1", "").equals("Java: a.b:1")
+                && charter.mc.discord.DiscordBridge.addressLine(" ", "play.x").equals("Bedrock: play.x"));
+        check("address: nothing set, no line", charter.mc.discord.DiscordBridge.addressLine("", null).isEmpty());
+        DiscordInteractions bot = new DiscordInteractions(links, w::desk, w.describe::player, w.clock, () -> { }).withAddress(() -> address);
+        check("address: /requests unlinked names the address",
+                content(bot.handle(command("100", true, "requests", Map.of()))).equals(Text.get("discord.not_linked") + "\n" + address));
+        check("address: /unlink unlinked names it", content(bot.handle(command("100", true, "unlink", Map.of())))
+                .equals(Text.get("discord.not_linked") + "\n" + address));
+        check("address: a wrong code names it", content(bot.handle(command("100", true, "link", Map.of("code", "ZZZZZZ"))))
+                .equals(Text.get("discord.link.wrong") + "\n" + address));
+        String code = links.issue(w.carol, w.clock.now());
+        w.clock.advance(11 * MINUTE);
+        check("address: a code that ran out names it", content(bot.handle(command("101", true, "link", Map.of("code", code))))
+                .equals(Text.get("discord.link.expired") + "\n" + address));
+        String good = links.issue(w.lord, w.clock.now());
+        check("address: a good link does not", !content(bot.handle(command("102", true, "link", Map.of("code", good)))).contains(address));
+        DiscordInteractions blank = new DiscordInteractions(links, w::desk, w.describe::player, w.clock, () -> { }).withAddress(() -> "");
+        check("address: none set leaves the reply as it was",
+                content(blank.handle(command("103", true, "requests", Map.of()))).equals(Text.get("discord.not_linked")));
     }
 
     static void interactionsLinkAndAnswer() {
