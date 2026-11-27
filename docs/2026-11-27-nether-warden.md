@@ -19,7 +19,7 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 ## The fight
 
 - **Summon.** Right click any block of a Nether Fortress or Bastion with a Nether Warden Key, at y 50 or higher. Refused
-  while another Warden fight runs, when the 49 by 49 arena touches kingdom land (Charter's public map), or for 30
+  without room for its body above the spot (no low corridors), while another Warden fight runs, when the 49 by 49 arena touches kingdom land (Charter's public map), or for 30
   minutes after that same structure last woke. The key is used up. Five seconds of soul fire, then it rises.
 - **Boss.** A wither skeleton at scale 2.2 (about 5.3 blocks tall), named, with a purple boss bar. 600 health for one or
   two fighters, 150 more for each after, 1200 at most. Armour 10, no knockback taken, falls, walls and crowding never hurt it, explosions
