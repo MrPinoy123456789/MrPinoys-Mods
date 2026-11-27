@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:shoal_conch",
+  "display_name": "Shoal Conch",
+  "lore": [
+    "Blow it in water: up to 6 fish swim to you.",
+    "They bite what you hit, or what hits you.",
+    "30s. 90s recharge. Pufferfish poison.",
+    "Craft: a goat horn, a nautilus shell, 2 prismarine crystals and a raw cod. At a crafting table."
+  ],
+  "base_item": "minecraft:goat_horn",
+  "texture": "kingdoms:item/shoal_conch",
+  "stack_size": 1,
+  "rarity": "rare",
+  "require_permission": "race:azurius",
+  "locked_message": "Only the Merfolk of Azurius can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "name": "Shoal Conch",
+      "trigger": "on_use",
+      "cooldown_ticks": 1800,
+      "conditions": [
+        {
+          "type": "in_water",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "call_shoal",
+          "count": 6,
+          "radius": 16,
+          "seconds": 30,
+          "mechanic": 0
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.goat_horn.sound.0",
+          "volume": 2.0,
+          "pitch": 0.6
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.conduit.activate",
+          "volume": 1.0,
+          "pitch": 1.2
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 24,
+          "radius": 2.0,
+          "particle": "minecraft:bubble"
+        }
+      ]
+    },
+    {
+      "trigger": "on_use",
+      "conditions": [
+        {
+          "type": "in_water",
+          "value": false
+        }
+      ],
+      "actions": [
+        {
+          "type": "send_message",
+          "message": "Blow it in water."
+        }
+      ]
+    }
+  ]
+}

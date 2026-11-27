@@ -250,6 +250,10 @@ public final class MechanicTypes {
         // for seconds, fighting hostile mobs only, never a player; it drops nothing, one at a time, and goes past leash
         // blocks or when its bearer logs off (foundry.mc.StoneAlly).
         action("summon_ally", Param.integer("seconds", true, 5, 300), Param.decimal("leash", true, 8, 64));
+        // The Shoal Conch (Merfolk): up to count wild fish within radius blocks follow the caller for seconds and bite what
+        // they hit or what hits them (foundry.mc.ShoalConch). When no fish answer, mechanic gets its recharge back.
+        action("call_shoal", Param.integer("count", true, 1, 12), Param.decimal("radius", true, 4, 32),
+                Param.integer("seconds", true, 5, 120), Param.integer("mechanic", false, 0, 32));
         action("crack_armour", Param.decimal("share", true, 0.01, 0.5), Param.integer("max_stacks", true, 1, 10),
                 Param.integer("ticks", true, 1, 400));
         // The Tide Trident's pull, first half (on_bolt_hit only): the entity the bolt hurt can be pulled to for window

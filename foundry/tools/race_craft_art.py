@@ -365,6 +365,24 @@ def singing_shell():
     return shell
 
 
+def shoal_conch():
+    # the goat horn turned into a pink conch, cream ridges spiralling round it and a pale lip at the mouth
+    horn = recolor(vanilla("goat_horn"), [(96, 34, 52), (168, 66, 90), (220, 110, 132), (240, 156, 168),
+                                          (250, 206, 200), (255, 240, 226)])
+    px = horn.load()
+    cream, shade = (255, 236, 214, 255), (196, 92, 112, 255)
+    # cream bands spiral round the shell, each with a darker groove beside it; the dark outline is left as it is
+    for y in range(16):
+        for x in range(16):
+            if not px[x, y][3] or px[x, y][:3] == (96, 34, 52):
+                continue
+            if (x - y) % 4 == 0:
+                px[x, y] = cream
+            elif (x - y) % 4 == 1:
+                px[x, y] = shade
+    return horn
+
+
 def wall_safe_shell():
     # the nautilus turned to stone, a gold keyhole at its heart
     shell = shift(vanilla("nautilus_shell"), hue=0.5, sat=0.18, val=0.86)
@@ -447,7 +465,7 @@ ART = {
     "driftwood_charm": driftwood_charm, "mermaids_comb": mermaids_comb, "the_fih": the_fih,
     "sniffers_whistle": sniffers_whistle, "oh_my_sharks": oh_my_sharks, "singing_shell": singing_shell,
     "wall_safe_shell": wall_safe_shell, "message_bottle": message_bottle, "bola": bola,
-    "lucky_horseshoe": lucky_horseshoe,
+    "lucky_horseshoe": lucky_horseshoe, "shoal_conch": shoal_conch,
 }
 
 

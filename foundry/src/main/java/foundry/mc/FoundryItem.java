@@ -362,6 +362,9 @@ final class FoundryItem extends SimplePolymerItem {
         // a writable item (the Message in a Bottle): the client opens its own writing screen from its copy
         var writable = stack.get(net.minecraft.core.component.DataComponents.WRITABLE_BOOK_CONTENT);
         if (writable != null) out.set(net.minecraft.core.component.DataComponents.WRITABLE_BOOK_CONTENT, writable);
+        // a goat horn base (the Shoal Conch): without its instrument the client plays no horn of its own and starts no
+        // 7 second cooldown; it still sends the use, and the server plays the conch's own call
+        if (out.has(net.minecraft.core.component.DataComponents.INSTRUMENT)) out.remove(net.minecraft.core.component.DataComponents.INSTRUMENT);
         if (def != null && def.hasMeleeStats()) {
             var attributes = stack.get(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS);
             if (attributes != null) out.set(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS, attributes);

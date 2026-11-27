@@ -553,12 +553,40 @@ def bola():
     )
 
 
+def shoal_conch():
+    """The Shoal Conch (Merfolk, owner 2026-11-25: "As proposed", built 2026-11-27): blown in water, up to 6 wild fish
+    within 16 blocks follow for 30s and bite what the Merfolk hits or what hits them (foundry.mc.ShoalConch). 1 a fish a
+    second on a mob, 0.5 on a player, as the Merfolk's own hit; a pufferfish adds Poison I. No fish, no recharge."""
+    return dict(
+        key="shoal_conch", name="Shoal Conch", base="minecraft:goat_horn", rarity="rare", handheld=False,
+        texture="kingdoms:item/shoal_conch", race=("azurius", "Merfolk of Azurius"),
+        lore=["Blow it in water: up to 6 fish swim to you.",
+              "They bite what you hit, or what hits you.",
+              "30s. 90s recharge. Pufferfish poison."],
+        mechanics=[
+            {"name": "Shoal Conch", "trigger": "on_use", "cooldown_ticks": 1800,
+             "conditions": [{"type": "in_water", "value": True}],
+             "actions": [{"type": "call_shoal", "count": 6, "radius": 16, "seconds": 30, "mechanic": 0},
+                         sound("minecraft:item.goat_horn.sound.0", 2.0, 0.6),
+                         sound("minecraft:block.conduit.activate", 1.0, 1.2),
+                         shape("ring", 24, 2.0, particle="minecraft:bubble")]},
+            {"trigger": "on_use", "conditions": [{"type": "in_water", "value": False}],
+             "actions": [{"type": "send_message", "message": "Blow it in water."}]},
+        ],
+        recipe=(["minecraft:goat_horn", "minecraft:nautilus_shell", "minecraft:prismarine_crystals",
+                 "minecraft:prismarine_crystals", "minecraft:cod"],
+                "a goat horn, a nautilus shell, 2 prismarine crystals and a raw cod"),
+    )
+
+
 # The doc's suggested order: no new engine first, then the two small actions, then the rest.
 ARMS = [windbreak, trackers_sling, gutting_knife, guardbreaker, brace_pike, stoneward, tide_net, climbing_hook, war_drum,
         # the race arms of 2026-11-09, second wave
         tidebreaker, glimmerlance, arquebus, quake_maul, thornglaive, sticky_shiv,
         # the flyer counter of 2026-11-20
-        bola]
+        bola,
+        # the Merfolk's fish call of 2026-11-27
+        shoal_conch]
 
 COLLECTED = None
 

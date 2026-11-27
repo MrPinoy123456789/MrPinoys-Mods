@@ -661,6 +661,16 @@ public final class MechanicHost implements MechanicRunner.Host {
             }
             case "summon_steed" -> Steeds.summon(player);
             case "summon_ally" -> StoneAlly.call(player, action.intParam("seconds", 60) * 20, action.decimalParam("leash", 32));
+            case "call_shoal" -> {
+                if (ShoalConch.call(player, action.intParam("count", 6), action.decimalParam("radius", 16), action.intParam("seconds", 30) * 20) == 0) {
+                    // no fish answered: the blow is free, and the rest of the run (the call) is skipped
+                    int mechanic = action.intParam("mechanic", 0);
+                    long readyAt = RUNNER.refund(player.getStringUUID(), contentId, mechanic, Long.MAX_VALUE / 4, nowTick());
+                    AbilityBar.refunded(player, contentId, mechanic, readyAt);
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.literal("No fish answer."), true);
+                    halted = true;
+                }
+            }
             case "crack_armour" -> {
                 // only a full strength blow cracks (the Runesteel Warhammer)
                 if (hit != null && hurt.contains(hit) && hit != player && Combo.fullNow(player)

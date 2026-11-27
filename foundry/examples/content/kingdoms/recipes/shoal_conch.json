@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:shoal_conch",
+  "type": "shapeless",
+  "unlock_permission": "race:azurius",
+  "ingredients": [
+    "minecraft:goat_horn",
+    "minecraft:nautilus_shell",
+    "minecraft:prismarine_crystals",
+    "minecraft:prismarine_crystals",
+    "minecraft:cod"
+  ],
+  "result": "kingdoms:shoal_conch"
+}

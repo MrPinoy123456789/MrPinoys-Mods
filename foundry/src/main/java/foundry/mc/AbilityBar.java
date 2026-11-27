@@ -53,8 +53,11 @@ public final class AbilityBar {
     /** A named ability with a recharge just ran: track it, so the line and the ready chime know. */
     static void started(ServerPlayer player, String contentId, int index, MechanicDef m) {
         if (m.cooldownTicks() <= 0 || m.name().isEmpty()) return;
+        // the recharge the run actually left (a blow no fish answered gave it all back, the Shoal Conch)
+        long left = MechanicHost.cooldownLeft(contentId, index, player);
+        if (left <= 0) return;
         COOLING.computeIfAbsent(player.getUUID(), id -> new HashMap<>()).put(contentId + "#" + index,
-                new Cooling(contentId, index, m.name(), now(player) + m.cooldownTicks(), m.cooldownTicks() >= CHIME_MIN_TICKS,
+                new Cooling(contentId, index, m.name(), now(player) + left, m.cooldownTicks() >= CHIME_MIN_TICKS,
                         m.charged()));
         // A charged ability that is now recharging stops showing as usable, so the client draws no pose for it.
         if (m.charged()) player.containerMenu.sendAllDataToRemote();
