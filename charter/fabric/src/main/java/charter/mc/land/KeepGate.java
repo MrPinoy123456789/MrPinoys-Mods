@@ -74,10 +74,13 @@ public final class KeepGate {
 
     /**
      * Whether the gate guards this claim: a keep's own chunks while {@code closedKeeps} is on; a player kingdom's outpost,
-     * farm and road chunks while {@code outpostNoEntry} is on. Never an admin or NPC kingdom's land.
+     * farm and road chunks while {@code outpostNoEntry} is on. Never an admin or NPC kingdom's land, and never a player
+     * kingdom's while {@code dropKeepProtection} is on.
      */
     public static boolean covers(CharterRuntime rt, ClaimIndex.ClaimRef ref) {
         if (ref == null) return false;
+        // Keep protection dropped: a player kingdom's keep and land are open to walk in.
+        if (rt.knobs.dropKeepProtection && Protection.playerKingdom(rt, ref.owner())) return false;
         if (ref.kind() == ClaimKind.KEEP_CORE || ref.kind() == ClaimKind.KEEP_RING) return rt.knobs.closedKeeps;
         if (!rt.knobs.outpostNoEntry) return false;
         return rt.state.org(rt.state.root(ref.owner())).map(o -> !o.adminKingdom && !o.npc).orElse(false);

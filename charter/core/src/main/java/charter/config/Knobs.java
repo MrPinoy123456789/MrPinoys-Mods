@@ -352,6 +352,15 @@ public final class Knobs {
      */
     public boolean outpostNoEntry = true;
     /**
+     * Drops keep protection on every player kingdom's land (owner, 2026-11-27, for wars). Outsiders walk in whatever
+     * {@link #closedKeeps} and {@link #outpostNoEntry} say, and may build, break, farm and use doors, levers and the like,
+     * as a guest holding every right but chests. They still never open, break or empty anything that holds items, never
+     * touch a keep's core fixtures (Nexus, granary, keep lectern), and a core chunk stays as {@link #coreChunkMembersBuild}
+     * says. Fire and explosions stay members only. Spawn, admin and NPC kingdom land is untouched. Also flipped by
+     * {@code /charter admin protection on|off} until the next reload or restart. Off: protection as before.
+     */
+    public boolean dropKeepProtection = false;
+    /**
      * Whether members of an admin kingdom (any rank) have the operator pass ({@code charter.bypass}) and may build, break
      * and use things on any kingdom's claims, so they can do admin work. Membership only, never standing on its land;
      * removal ends it at once. Off: only operators and permission holders have the pass, as before.

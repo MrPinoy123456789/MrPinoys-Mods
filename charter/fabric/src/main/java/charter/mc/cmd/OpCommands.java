@@ -124,7 +124,7 @@ public final class OpCommands {
     static final List<String> HELP = List.of("menu", "help", "kingdoms", "keeps", "goto", "player", "votes", "vote_close",
             "faction_create", "execute", "pardon", "builder", "announce", "faction_add", "faction_joins", "faction_howjoined", "faction_remove", "faction_reject", "faction_leader", "faction_coleader", "faction_unlord",
             "faction_rename", "faction_ranks", "faction_move", "faction_race", "faction_racename", "faction_mixed", "faction_admin",
-            "faction_claims", "dissolve", "moderation", "ledger", "give", "areas", "time", "save", "repair", "npc", "granary", "supply", "chronicle",
+            "faction_claims", "dissolve", "moderation", "ledger", "give", "areas", "protection", "time", "save", "repair", "npc", "granary", "supply", "chronicle",
             "hints", "primer_lecterns");
 
     private static int help(CommandContext<CommandSourceStack> ctx) {

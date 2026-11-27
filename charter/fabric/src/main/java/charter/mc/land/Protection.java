@@ -178,6 +178,7 @@ public final class Protection {
         if (!counted && !isMemberOf(player, claim)) {
             // An invaded kingdom's doors open to anyone; its chests and blocks stay locked (KeepModes).
             if (right == Guests.Right.DOORS && KeepModes.of(rt(), claim.owner) == KeepModes.Mode.INVASION) return true;
+            if (right != null && openLand(level, pos, claim, right)) return true;
             return right != null && guestMay(player, level, pos, claim, right);
         }
         CharterRuntime rt = rt();
@@ -216,6 +217,23 @@ public final class Protection {
         if (coreFixture(level, pos)) return false;
         OrgId kingdom = holderOf(rt, claim);
         return rt.state.guests.rights(rt.state, kingdom, new PlayerId(player.getUUID()), rt.clock.now()).contains(right);
+    }
+
+    /**
+     * With {@code dropKeepProtection} on, an outsider acts on a player kingdom's land as a guest holding every right but
+     * chests: never a container, a core fixture, or a core chunk its own members may not build in.
+     */
+    static boolean openLand(Level level, BlockPos pos, Claim claim, Guests.Right right) {
+        CharterRuntime rt = rt();
+        if (rt == null || !rt.knobs.dropKeepProtection || right == Guests.Right.CONTAINERS) return false;
+        if (!playerKingdom(rt, claim.owner)) return false;
+        if (claim.kind() == ClaimKind.KEEP_CORE && !rt.knobs.coreChunkMembersBuild) return false;
+        return !coreFixture(level, pos);
+    }
+
+    /** Whether this org's kingdom is a player kingdom: not an admin kingdom and not an NPC one. */
+    public static boolean playerKingdom(CharterRuntime rt, OrgId org) {
+        return rt.state.org(rt.state.root(org)).map(o -> !o.adminKingdom && !o.npc).orElse(false);
     }
 
     /** A keep's core fixture no guest touches: a Nexus, banner, campfire or Primer lectern, a keep lectern, a granary container. */

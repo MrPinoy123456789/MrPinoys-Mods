@@ -165,6 +165,10 @@ final class AdminCommands {
                 .then(Commands.literal("pardon")
                         .then(Commands.argument("player", StringArgumentType.string()).suggests(AdminCommands::onlineNames)
                                 .executes(AdminCommands::pardon)))
+                .then(Commands.literal("protection")
+                        .executes(AdminCommands::showProtection)
+                        .then(Commands.literal("on").executes(ctx -> protection(ctx, true)))
+                        .then(Commands.literal("off").executes(ctx -> protection(ctx, false))))
                 .then(Commands.literal("time")
                         .executes(AdminCommands::showTime)
                         .then(Commands.literal("advance").requires(Gate::devTools)
@@ -220,6 +224,19 @@ final class AdminCommands {
     private static int fail(CommandContext<CommandSourceStack> ctx, String text) {
         ctx.getSource().sendFailure(Chat.bad(text));
         return 0;
+    }
+
+    private static int showProtection(CommandContext<CommandSourceStack> ctx) {
+        if (!CharterServer.running()) return fail(ctx, Text.get("book.not_running"));
+        ctx.getSource().sendSuccess(() -> Chat.line(Text.get(rt().knobs.dropKeepProtection ? "admin.protection.is_off" : "admin.protection.is_on")), false);
+        return 1;
+    }
+
+    /** {@code /charter admin protection on|off}: keep protection back on, or dropped (dropKeepProtection), until a reload. */
+    private static int protection(CommandContext<CommandSourceStack> ctx, boolean on) {
+        if (!CharterServer.running()) return fail(ctx, Text.get("book.not_running"));
+        rt().knobs.dropKeepProtection = !on;
+        return ok(ctx, Text.get(on ? "admin.protection.on" : "admin.protection.off"));
     }
 
     private static int showTime(CommandContext<CommandSourceStack> ctx) {
