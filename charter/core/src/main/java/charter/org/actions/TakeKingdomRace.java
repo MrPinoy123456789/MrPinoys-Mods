@@ -39,6 +39,7 @@ public record TakeKingdomRace(PlayerId player) implements Action {
         OrgId kingdom = state.root(membership.get().org());
         Organization org = state.org(kingdom).orElse(null);
         if (org == null || !org.exists() || org.npc || org.adminKingdom || org.raceOnly) return Optional.empty();
+        // Already of the kingdom's race: a newcomer's Human taken in by Aurelia has nothing to take.
         if (state.raceOf(player).map(kingdom::equals).orElse(false)) return Optional.empty();
         return Optional.of(kingdom);
     }
@@ -57,6 +58,7 @@ public record TakeKingdomRace(PlayerId player) implements Action {
         PlayerRecord record = ctx.state.player(player);
         record.race = kingdom;
         record.noRace = false;
+        record.keepsRace = false;
         return List.of();
     }
 }

@@ -56,6 +56,13 @@ public final class Organization {
     /** True when the kingdom takes members of any race. Otherwise it takes only its own. Set with the mixed option of the admin faction command. */
     public boolean mixedRace;
 
+    /**
+     * True when a newcomer may pick this kingdom's race without joining it, beside the races with no kingdom (owner,
+     * 2026-11-26: Human, Aurelia's race, beside Goblin and Shel'dorian). Whoever picks it this way keeps it in any kingdom.
+     * The kingdom itself is unchanged. Set with the openrace option of the admin faction command.
+     */
+    public boolean openRace;
+
     /** What the kingdom's race is called (Dwarf, Fae); blank means the kingdom's own name. */
     public String raceName = "";
 

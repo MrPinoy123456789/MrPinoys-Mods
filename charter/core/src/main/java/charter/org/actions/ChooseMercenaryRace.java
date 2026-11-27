@@ -32,9 +32,17 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
         return Optional.empty();
     }
 
-    /** A race with no kingdom (the Shel'dorian, the Goblins): the only races to pick while mercenaries are closed. */
+    /**
+     * A race a newcomer may pick without a kingdom: one with no kingdom (the Shel'dorian, the Goblins) or a kingdom's open
+     * race (Human). The only races to pick while mercenaries are closed, and the only ones open before linking Discord.
+     */
     public static boolean kingdomless(ActionContext ctx, OrgId id) {
-        return ctx.state.org(id).map(o -> o.raceOnly && o.exists()).orElse(false);
+        return ctx.state.org(id).map(o -> o.exists() && (o.raceOnly || (o.openRace && o.isTopLevel() && !o.npc && !o.adminKingdom))).orElse(false);
+    }
+
+    /** True when this player's own pick may make a mercenary: Discord linked, as joining a kingdom needs (owner, 2026-11-26). */
+    static boolean linked(ActionContext ctx, PlayerId player) {
+        return ctx.admin() || ctx.state.joinGate.test(player);
     }
 
     /** True when a mercenary may take the race of this organization. */
@@ -49,6 +57,8 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
         if (ctx.state.membership(player).isPresent()) return Outcome.refuse(OrgReasons.MERC_IN_ORG);
         // Closed (owner, 2026-11-12): only a kingdomless race may still be picked, and it makes a guest, not a mercenary.
         if (!ctx.knobs.mercenaryChoiceEnabled && !ctx.admin() && !kingdomless(ctx, kingdom)) return Outcome.refuse(OrgReasons.MERC_CLOSED);
+        // Becoming a mercenary needs a linked Discord, as joining a kingdom does; a kingdomless race is open before linking.
+        if (!kingdomless(ctx, kingdom) && !linked(ctx, player)) return Outcome.refuse(OrgReasons.NOT_LINKED);
         // A player who already has a race becomes a mercenary of that race, whatever it is.
         if (ctx.state.raceOf(player).map(kingdom::equals).orElse(false)) return Outcome.OK;
         if (!choosable(ctx, kingdom)) return Outcome.refuse(OrgReasons.MERC_NOT_A_RACE);
@@ -62,7 +72,10 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
         record.race = kingdom;
         record.noRace = false;
         // While mercenaries are closed a player's own pick makes a guest waiting for a kingdom; staff still make mercenaries.
-        record.notMercenary = !ctx.knobs.mercenaryChoiceEnabled && !ctx.admin();
+        // Without a Discord link the pick makes a guest too, never a mercenary.
+        record.notMercenary = (!ctx.knobs.mercenaryChoiceEnabled && !ctx.admin()) || !linked(ctx, player);
+        // A kingdom's open race picked this way is kept in any kingdom, as a race with no kingdom is.
+        record.keepsRace = kingdomless(ctx, kingdom);
         // A player who signs on as a mercenary is no longer waiting on a kingdom.
         ctx.state.removeJoinRequestsOf(player);
         return List.of();

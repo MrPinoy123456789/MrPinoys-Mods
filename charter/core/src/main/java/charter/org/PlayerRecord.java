@@ -55,6 +55,12 @@ public final class PlayerRecord {
      * staff make them a mercenary.
      */
     public boolean notMercenary;
+    /**
+     * True for a player who picked their race as a newcomer from a kingdom's open race ({@code Organization.openRace}):
+     * like a race with no kingdom, they keep it in any kingdom they join. Cleared when they take a kingdom's race or an
+     * operator sets one.
+     */
+    public boolean keepsRace;
     /** Wall time their last request to leave was kept (turned down); the wait before asking again counts from it. */
     public long leaveKeptAt;
     /** The kingdom they last left; null if none is known. */

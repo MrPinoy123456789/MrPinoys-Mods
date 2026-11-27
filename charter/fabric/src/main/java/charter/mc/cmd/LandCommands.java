@@ -50,6 +50,7 @@ import java.util.Optional;
  * <pre>
  *   /charter map                          11 by 11 chunks around you; click to claim or unclaim
  *   /charter admin faction spawn &lt;name&gt; &lt;player&gt;   a ready lordship, funded, with a nexus and a banner for the player
+ *   /charter admin faction openrace &lt;faction&gt; &lt;true|false&gt;   newcomers may pick its race without joining, kept in any kingdom
  *   /charter admin faction claims &lt;faction&gt; &lt;bonus&gt;   extra claims on top of the member allowance (0 clears it)
  *   /charter admin faction admin &lt;faction&gt; &lt;true|false&gt;   mark a kingdom as an admin kingdom (closed to new members, no claim cap or range limit, no upkeep, no wars on it)
  *   /charter admin camp raise-now         finish raising the nearest raising camp
@@ -167,6 +168,10 @@ public final class LandCommands {
                                 .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
                                         .then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())
                                                 .executes(LandCommands::mixedRace))))
+                        .then(Commands.literal("openrace")
+                                .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
+                                        .then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                                                .executes(LandCommands::openRace))))
                         .then(Commands.literal("claims")
                                 .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
                                         .then(Commands.argument("bonus", com.mojang.brigadier.arguments.IntegerArgumentType.integer(-1000, 100000))
@@ -675,6 +680,22 @@ public final class LandCommands {
         if (!org.isTopLevel()) return fail(ctx, Text.get("land.admin.claims_not_top", "name", org.name()));
         org.mixedRace = on;
         return ok(ctx, Text.get(on ? "land.admin.mixed_on" : "land.admin.mixed_off", "name", org.name()));
+    }
+
+    /** {@code faction openrace "<faction>" <true|false>}: whether newcomers may pick this kingdom's race without joining it. */
+    private static int openRace(CommandContext<CommandSourceStack> ctx) {
+        CharterRuntime rt = rt();
+        String name = StringArgumentType.getString(ctx, "faction");
+        boolean on = com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "on");
+        var found = Resolve.faction(rt, name);
+        if (found.isEmpty()) return fail(ctx, Text.get("land.admin.no_faction", "name", name));
+        var org = found.get();
+        if (!org.isTopLevel() || org.npc || org.adminKingdom || org.raceOnly) {
+            return fail(ctx, Text.get("land.admin.openrace_not_kingdom", "name", org.name()));
+        }
+        org.openRace = on;
+        rt.save();
+        return ok(ctx, Text.get(on ? "land.admin.openrace_on" : "land.admin.openrace_off", "name", org.name(), "race", org.raceLabel()));
     }
 
     private static int claimBonus(CommandContext<CommandSourceStack> ctx) {

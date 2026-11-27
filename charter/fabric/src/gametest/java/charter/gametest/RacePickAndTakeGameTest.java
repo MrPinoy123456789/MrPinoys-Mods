@@ -122,4 +122,27 @@ public final class RacePickAndTakeGameTest {
             helper.succeed();
         }
     }
+
+    /** Human, a kingdom's open race, is picked like Goblin: the confirm says what Humans are, and the race node follows. */
+    @GameTest(maxTicks = 100)
+    public void anOpenKingdomRaceIsPickedBeforeJoining(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer lord = kit.faction("Open");
+            OrgId org = kit.orgOf(lord);
+            var kingdom = kit.rt.state.org(org).orElseThrow();
+            kingdom.raceName = "Human";
+            kingdom.openRace = true;
+            ServerPlayer alone = kit.outsider();
+            kit.rt.state.touch(id(alone), alone.getPlainTextName(), kit.rt.clock.now());
+            NewcomerPages.mercConfirm(alone, org);
+            helper.assertTrue(shown(alone).kind() == BookScreen.Kind.CONFIRM, "Picking Human did not ask first");
+            helper.assertTrue(body(alone).contains(Text.get("race.traits.human")), "The Human confirm says nothing of Humans: " + body(alone));
+            press(helper, alone, Text.get("book.merc.verb", "race", BookDialogs.clip("Human", 14)));
+            helper.assertTrue(kit.rt.state.raceOf(id(alone)).filter(org::equals).isPresent(), "The pick did not give the kingdom's race");
+            helper.assertTrue(kit.rt.state.membership(id(alone)).isEmpty(), "Picking the race joined the kingdom");
+            helper.assertTrue(((PermissionContextOwner) alone).checkPermission(RaceNodes.nodeOf(kingdom.name()), false),
+                    "The race node did not follow, so weapons and traits would not");
+            helper.succeed();
+        }
+    }
 }
