@@ -60,6 +60,11 @@ public final class Longships {
         var hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(reach)), ClipContext.Block.OUTLINE,
                 ClipContext.Fluid.ANY, player));
         if (hit.getType() != HitResult.Type.BLOCK) return false;
+        if (foreignLand(player, level, net.minecraft.core.BlockPos.containing(hit.getLocation()))) {
+            // Review, 27 Nov: a Longship can't be broken, so it can't be dropped on someone else's land either.
+            player.sendSystemMessage(Component.literal("Not on another kingdom's land."), true);
+            return false;
+        }
         // as a boat item: not from inside another boat or anything else in the way
         Vec3 view = player.getViewVector(1f);
         for (Entity e : level.getEntities(player, player.getBoundingBox().expandTowards(view.scale(5)).inflate(1), EntitySelector.CAN_BE_PICKED)) {
@@ -71,6 +76,42 @@ public final class Longships {
         level.gameEvent(player, GameEvent.ENTITY_PLACE, hit.getLocation());
         player.getItemInHand(hand).consume(1, player);
         return true;
+    }
+
+    private static java.lang.reflect.Method areaAt;
+    private static java.lang.reflect.Method kingdomOf;
+    private static boolean looked;
+    private static java.util.function.BiPredicate<ServerPlayer, net.minecraft.core.BlockPos> foreignForTest;
+
+    /** True when a kingdom other than the player's own holds this land. Staff place anywhere. */
+    static boolean foreignLand(ServerPlayer player, ServerLevel level, net.minecraft.core.BlockPos pos) {
+        if (foreignForTest != null) return foreignForTest.test(player, pos);
+        if (player.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(
+                net.minecraft.server.permissions.PermissionLevel.GAMEMASTERS))) return false;
+        if (!looked) {
+            looked = true;
+            try {
+                areaAt = Class.forName("charter.api.CharterAreas").getMethod("areaAt", String.class, int.class, int.class);
+                kingdomOf = Class.forName("charter.api.CharterKingdoms").getMethod("kingdomOf", java.util.UUID.class);
+            } catch (ReflectiveOperationException | LinkageError e) {
+                areaAt = null;
+            }
+        }
+        if (areaAt == null) return false;
+        try {
+            var area = (java.util.Optional<?>) areaAt.invoke(null, level.dimension().identifier().toString(), pos.getX() >> 4, pos.getZ() >> 4);
+            if (area.isEmpty()) return false;
+            Object holder = area.get().getClass().getMethod("kingdom").invoke(area.get());
+            var mine = (java.util.Optional<?>) kingdomOf.invoke(null, player.getUUID());
+            return mine.isEmpty() || !mine.get().equals(holder);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return true;
+        }
+    }
+
+    /** For tests: which land counts as foreign, or null for Charter's map again. */
+    public static void foreignForTest(java.util.function.BiPredicate<ServerPlayer, net.minecraft.core.BlockPos> rule) {
+        foreignForTest = rule;
     }
 
     /** A Longship at this spot facing this way, not yet added to the world; null if it could not be made. Public for tests. */

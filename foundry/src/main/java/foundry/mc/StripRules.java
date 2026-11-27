@@ -45,6 +45,12 @@ public final class StripRules {
         var kept = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         int cost = 0;
         for (var e : stack.getEnchantments().entrySet()) {
+            // Review, 27 Nov: an over-level enchant (an admin Sharpness X) would become a book any anvil could use.
+            if (e.getIntValue() > e.getKey().value().getMaxLevel()) {
+                return new Preview(ItemStack.EMPTY, 0, ItemEnchantments.EMPTY, "Too strong to strip");
+            }
+        }
+        for (var e : stack.getEnchantments().entrySet()) {
             if (e.getKey().is(EnchantmentTags.CURSE)) {
                 kept.set(e.getKey(), e.getIntValue());
             } else {

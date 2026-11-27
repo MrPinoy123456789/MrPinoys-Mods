@@ -98,6 +98,23 @@ public final class StripperGameTest {
     }
 
     /** Without a plain book or without the levels nothing changes. */
+    /** Review, 27 Nov: an over-level enchant (an admin Sharpness X) is refused, never turned into a book. */
+    @GameTest
+    public void anOverLevelEnchantIsRefused(GameTestHelper helper) {
+        var player = player(helper);
+        var sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.enchant(ench(helper, Enchantments.SHARPNESS), 10);
+        player.getInventory().setItem(0, sword);
+        player.getInventory().setItem(1, new ItemStack(Items.BOOK));
+        player.setExperienceLevels(100);
+        var out = StripRules.strip(player, 0, sword.copy());
+        helper.assertTrue(!out.done() && out.message().contains("Too strong"), "refused: " + out.message());
+        helper.assertTrue(ItemStack.matches(player.getInventory().getItem(0), sword), "the sword is untouched");
+        helper.assertTrue(player.getInventory().getItem(1).is(Items.BOOK), "the book is untouched");
+        helper.assertValueEqual(player.experienceLevel, 100, "no levels spent");
+        helper.succeed();
+    }
+
     @GameTest
     public void noBookOrTooFewLevelsChangesNothing(GameTestHelper helper) {
         var player = player(helper);
