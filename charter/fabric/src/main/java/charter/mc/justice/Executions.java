@@ -95,11 +95,12 @@ public final class Executions {
             return;
         }
         if (!player.isAlive()) return;
-        if (charter.mc.season.JuggernautWorld.inRunningArena(player)) {
-            // Nobody dies in a Juggernaut arena: owed, it runs when they leave it or the round ends.
+        if (charter.mc.land.FriendlyAreas.noDeath(player)) {
+            // Nobody dies in a Juggernaut arena or a Friendly PvP area saving every death: owed, it runs when they leave
+            // it or the round ends.
             boolean already = CharterServer.runtime().state.knownPlayer(prisoner).map(r -> r.executionOwed).orElse(false);
             oweAfterArena(prisoner, takesItems);
-            if (!already) charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are in the Juggernaut arena", player.getPlainTextName());
+            if (!already) charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are where nobody dies", player.getPlainTextName());
             return;
         }
         if (charter.mc.moderation.Freeze.frozen(player)) {
@@ -190,7 +191,7 @@ public final class Executions {
         CharterRuntime rt = CharterServer.runtime();
         // An owed execution that takes items (they logged out before it landed) runs as soon as they can be killed.
         var owed = rt.state.knownPlayer(new PlayerId(player.getUUID())).orElse(null);
-        boolean inArena = charter.mc.season.JuggernautWorld.inRunningArena(player);
+        boolean inArena = charter.mc.land.FriendlyAreas.noDeath(player);
         // Owed while they play in a Juggernaut arena: nothing yet, not even the wait, which follows the execution.
         if (owed != null && owed.executionOwed && inArena) return;
         // Owed and now outside the arena (they left it, or the round ended): it runs, whatever it takes.

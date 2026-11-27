@@ -237,11 +237,11 @@ public final class SpawnRules {
         return live() == null || !BuildAreas.any() ? null : BuildAreas.at(chunk);
     }
 
-    /** The build area under this entity when its PvP switch is on (with the spawn rules on), else null. */
+    /** The build area under this entity when its PvP or Friendly PvP switch is on (with the spawn rules on), else null. */
     public static BuildAreas.Area pvpArea(Entity entity) {
         if (entity == null) return null;
         BuildAreas.Area area = areaAt(entity.level(), entity.blockPosition());
-        return area != null && area.pvp ? area : null;
+        return area != null && (area.pvp || area.friendly) ? area : null;
     }
 
     /**

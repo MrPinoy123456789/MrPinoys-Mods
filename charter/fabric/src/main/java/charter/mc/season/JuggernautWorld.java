@@ -134,15 +134,16 @@ public final class JuggernautWorld {
             stand(sp);
             return net.minecraft.world.InteractionResult.FAIL;
         });
-        // In the area: only the Juggernaut is a target, and nobody dies. Ahead of the capture and duel phases, so a
-        // cancelled death is never a down or a ring out.
+        // In the area: only the Juggernaut is a target, and nobody dies (nor in a Friendly PvP area). Ahead of the
+        // capture and duel phases, so a cancelled death is never a down or a ring out.
         ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         ServerLivingEntityEvents.ALLOW_DAMAGE.addPhaseOrdering(PHASE, charter.mc.combat.Capture.PHASE);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(PHASE, (entity, source, amount) -> !refusesHit(entity, source));
         ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(PHASE, charter.mc.combat.Capture.PHASE);
         ServerLivingEntityEvents.ALLOW_DEATH.addPhaseOrdering(PHASE, charter.mc.duel.Duels.PHASE);
-        ServerLivingEntityEvents.ALLOW_DEATH.register(PHASE, (entity, source, amount) -> !savesFromDeath(entity, source));
+        // The arena's save first, then a Friendly PvP area's (charter.mc.land.FriendlyAreas): one save per death.
+        ServerLivingEntityEvents.ALLOW_DEATH.register(PHASE, (entity, source, amount) -> !charter.mc.land.FriendlyAreas.anySave(entity, source));
     }
 
     /** The event phase the area's rules answer in, ahead of captures and duels. */
@@ -197,44 +198,14 @@ public final class JuggernautWorld {
         if (charter.mc.duel.Duels.inDuel(p)) return false;
         MinecraftServer server = p.level().getServer();
         // As any death: a lifted Nexus or lectern goes home.
-        charter.mc.land.NexusLift.downed(p);
-        charter.mc.land.LecternLift.downed(p);
+        charter.mc.combat.KnockOut.lifts(p);
         died(server, p, source);
         // Saved where it would happen again when the hold ends (lava, fire, the void, inside a block): onto the round's spot.
-        if (unsafe(p)) {
-            BlockPos to = roundSpot(server, rt, j);
-            if (to != null) {
-                p.stopRiding();
-                p.teleportTo(p.level(), to.getX() + 0.5, to.getY(), to.getZ() + 0.5, Set.of(), p.getYRot(), p.getXRot(), true);
-            }
-        }
-        p.setHealth(p.getMaxHealth());
-        p.removeAllEffects();
-        p.clearFire();
-        p.setAirSupply(p.getMaxAirSupply());
-        p.getFoodData().setFoodLevel(20);
-        p.getFoodData().setSaturation(5f);
-        p.resetFallDistance();
-        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        charter.mc.combat.CombatLog.untag(p);
+        charter.mc.combat.KnockOut.restore(p, () -> roundSpot(server, rt, j));
         // Still the Juggernaut (the host to a fall or a mob keeps it): healed, never frozen, or they would score untouchable.
         if (holds(p)) return true;
-        charter.mc.moderation.Freeze.holdFor(p, DOWN_MILLIS, "juggernaut.down", "juggernaut.up");
-        p.sendSystemMessage(Component.literal(Text.get("juggernaut.down")).withStyle(ChatFormatting.RED));
+        charter.mc.combat.KnockOut.hold(p, DOWN_MILLIS, "juggernaut.down", "juggernaut.up");
         return true;
-    }
-
-    /**
-     * In lava or fire, below the world or inside a block: a hold here would end in the same death. A player knocked into
-     * the air is held on the ground below them (Freeze), so mid air alone is not unsafe.
-     */
-    static boolean unsafe(ServerPlayer p) {
-        var level = p.level();
-        BlockPos feet = p.blockPosition();
-        boolean lava = p.isInLava() || level.getFluidState(feet).is(net.minecraft.tags.FluidTags.LAVA)
-                || level.getFluidState(feet.below()).is(net.minecraft.tags.FluidTags.LAVA)
-                || level.getBlockState(feet).is(net.minecraft.tags.BlockTags.FIRE);
-        return lava || p.getY() < level.getMinY() || p.isInWall();
     }
 
     /** Whether this player stands in a running round's arena: no death and no combat tag there. */
