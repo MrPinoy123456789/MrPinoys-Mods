@@ -22,6 +22,10 @@ public final class LandEvents {
     public record KeepGrown(long at, OrgId org, CoreId core, int count) implements HistoryEvent {
     }
 
+    /** An operator shrank a keep to a smaller plot; {@code count} chunks at its edge were given up. */
+    public record KeepShrunk(long at, OrgId org, CoreId core, int count) implements HistoryEvent {
+    }
+
     /** An operator moved a keep's Nexus lodestone within the keep; the keep and its land stay where they are. */
     public record NexusMoved(long at, OrgId org, CoreId core) implements HistoryEvent {
     }

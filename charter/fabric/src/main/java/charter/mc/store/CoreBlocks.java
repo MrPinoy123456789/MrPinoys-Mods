@@ -261,6 +261,7 @@ public final class CoreBlocks {
             if (org.mixedRace) o.addProperty("mixedRace", true);
             if (org.raceOnly) o.addProperty("raceOnly", true);
             if (!org.raceName.isBlank()) o.addProperty("raceName", org.raceName);
+            if (org.keepRadius > 0) o.addProperty("keepRadius", org.keepRadius);
 
             JsonObject gov = new JsonObject();
             gov.addProperty("preset", org.governance.preset.name());
@@ -308,6 +309,7 @@ public final class CoreBlocks {
             org.mixedRace = bool(o, "mixedRace");
             org.raceOnly = bool(o, "raceOnly");
             org.raceName = str(o, "raceName");
+            org.keepRadius = (int) num(o, "keepRadius");
             Map<Currency, Long> balances = get(o, "ledger", BALANCES, gson);
             if (balances != null) balances.forEach(org.ledger::add);
             People people = get(o, "people", People.class, gson);

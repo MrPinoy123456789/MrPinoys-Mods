@@ -18,6 +18,7 @@ public final class LandReasons {
     public static final Reason ONE_OUTPOST = new Reason("one_outpost", "Your organization already has an outpost. Each organization has one.");
     public static final Reason OUTPOST_TOO_SMALL = new Reason("outpost_too_small", "A sub-faction needs more members before it may place an outpost.");
     public static final Reason WINDOW_HELD = new Reason("window_held", "That ground was just taken in a war. Only the nation that took it may plant there for now.");
+    public static final Reason KEEP_NOT_SMALLER = new Reason("keep_not_smaller", "A keep can only shrink to a smaller size, and never below 3 by 3.");
     public static final Reason KEEP_GAP = new Reason("keep_gap", "That is too close to another faction's keep.");
     public static final Reason HOLDS_CORE = new Reason("holds_core", "That chunk is part of a keep or outpost.");
     public static final Reason HOLDS_CELL = new Reason("holds_cell", "That chunk has a kingdom's cell in it.");

@@ -64,11 +64,13 @@ public final class LandGraph {
 
     /**
      * How many chunks a keep reaches from its core chunk each way: 1 is a 3 by 3, 4 is a 9 by 9.
-     * The raiders' strongholds stay 3 by 3 whatever the knob says.
+     * The raiders' strongholds stay 3 by 3 whatever the knob says. A kingdom an operator shrank keeps its own radius.
      */
     public int radiusOf(OrgId owner) {
-        boolean raiders = state.org(owner).map(o -> o.npc).orElse(false);
-        return raiders ? 1 : Math.max(1, knobs.keepRadiusChunks);
+        var org = state.org(owner);
+        if (org.map(o -> o.npc).orElse(false)) return 1;
+        int own = org.map(o -> o.keepRadius).orElse(0);
+        return own > 0 ? own : Math.max(1, knobs.keepRadiusChunks);
     }
 
     /** The core chunk and the square of chunks around it (the keep's plot). */
@@ -371,6 +373,26 @@ public final class LandGraph {
             state.addClaim(new Claim(state.ids.claim(), chunk, keep.owner, ClaimKind.KEEP_RING, keep.id, 0, wallNow));
         }
         events.add(new LandEvents.KeepGrown(wallNow, keep.owner, keep.id, plan.missing().size()));
+        events.addAll(reconcile(keep.owner, wallNow));
+        return events;
+    }
+
+    /**
+     * Shrinks one keep to {@code radius}: the keep chunks outside the smaller square are given up, and the kingdom keeps
+     * that radius from now on. The caller has checked the radius is at least 1 and smaller than now.
+     */
+    public List<HistoryEvent> shrinkKeep(Core keep, int radius, long wallNow) {
+        java.util.Set<ChunkKey> kept = new java.util.HashSet<>(footprint(keep.center, radius));
+        int given = 0;
+        for (Claim claim : List.copyOf(state.claimsOf(keep.owner))) {
+            if (keep.id.equals(claim.core()) && claim.fixed() && !kept.contains(claim.chunk)) {
+                state.removeClaim(claim.id);
+                given++;
+            }
+        }
+        state.org(keep.owner).ifPresent(o -> o.keepRadius = radius);
+        List<HistoryEvent> events = new ArrayList<>();
+        events.add(new LandEvents.KeepShrunk(wallNow, keep.owner, keep.id, given));
         events.addAll(reconcile(keep.owner, wallNow));
         return events;
     }

@@ -142,6 +142,8 @@ final class FullState {
         oak.people.originStory = "They came down from the hills.";
         oak.people.banner = "{pattern:stripes}";
         oak.people.revision = 2;
+        // A keep an operator shrank keeps its own size through a save.
+        oak.keepRadius = 3;
         state.restoreMembership(new charter.org.MemberRecord(bob, oakvale, state.membership(bob).orElseThrow().joinedAt(),
                 java.util.Set.of("smith", "scout")));
 

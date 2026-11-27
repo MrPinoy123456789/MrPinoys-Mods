@@ -50,6 +50,7 @@ import java.util.Optional;
  * <pre>
  *   /charter map                          11 by 11 chunks around you; click to claim or unclaim
  *   /charter admin faction spawn &lt;name&gt; &lt;player&gt;   a ready lordship, funded, with a nexus and a banner for the player
+ *   /charter admin faction shrink &lt;faction&gt; &lt;radius&gt; [apply]   shrink one keep to a smaller square; without apply, a dry run
  *   /charter admin faction claims &lt;faction&gt; &lt;bonus&gt;   extra claims on top of the member allowance (0 clears it)
  *   /charter admin faction admin &lt;faction&gt; &lt;true|false&gt;   mark a kingdom as an admin kingdom (closed to new members, no claim cap or range limit, no upkeep, no wars on it)
  *   /charter admin camp raise-now         finish raising the nearest raising camp
@@ -103,6 +104,11 @@ public final class LandCommands {
                                         .executes(ctx -> growKeeps(ctx, StringArgumentType.getString(ctx, "faction"), false))
                                         .then(Commands.literal("apply")
                                                 .executes(ctx -> growKeeps(ctx, StringArgumentType.getString(ctx, "faction"), true)))))
+                        .then(Commands.literal("shrink")
+                                .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
+                                        .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64))
+                                                .executes(ctx -> shrinkKeep(ctx, false))
+                                                .then(Commands.literal("apply").executes(ctx -> shrinkKeep(ctx, true))))))
                         .then(Commands.literal("nexus")
                                 .then(Commands.argument("faction", StringArgumentType.string()).suggests(Resolve::factions)
                                         .executes(ctx -> moveNexus(ctx, false))
@@ -513,6 +519,36 @@ public final class LandCommands {
         rt.claims.rebuild();
         rt.save();
         return ok(ctx, Text.get("land.admin.grow_done", "grown", grown, "chunks", chunks, "refused", refused));
+    }
+
+    /**
+     * {@code faction shrink "<faction>" <radius> [apply]}: shrinks that kingdom's keep to a square of {@code radius} chunks
+     * each way from its core chunk. Without apply it only says what would change. The kingdom keeps the smaller size.
+     */
+    private static int shrinkKeep(CommandContext<CommandSourceStack> ctx, boolean apply) {
+        CharterRuntime rt = rt();
+        String only = StringArgumentType.getString(ctx, "faction");
+        int to = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "radius");
+        var found = Resolve.faction(rt, only).filter(o -> o.isTopLevel());
+        if (found.isEmpty()) return fail(ctx, Text.get("land.admin.no_faction", "name", only));
+        var org = found.get();
+        var keep = rt.state.coresOf(org.id).stream().filter(charter.land.Core::isKeep).findFirst();
+        if (keep.isEmpty()) return fail(ctx, Text.get("land.admin.shrink_no_keep", "name", org.name()));
+        int radius = new charter.land.LandGraph(rt.state, rt.knobs).radiusOf(org.id);
+        java.util.Set<charter.id.ChunkKey> kept = new java.util.HashSet<>(new charter.land.LandGraph(rt.state, rt.knobs).footprint(keep.get().center, to));
+        long count = rt.state.claimsOf(org.id).stream()
+                .filter(c -> keep.get().id.equals(c.core()) && c.fixed() && !kept.contains(c.chunk)).count();
+        if (!apply) {
+            Outcome preview = rt.engine.preview(new Actor.Admin(ctx.getSource().getTextName()), new charter.land.actions.ShrinkKeep(org.id, to));
+            if (preview instanceof Outcome.Refused(Reason reason)) return fail(ctx, Chat.reason(reason));
+            return ok(ctx, Text.get("land.admin.shrink_line", "name", org.name(), "size", radius * 2 + 1, "radius", radius,
+                    "to", to, "count", count, "new", to * 2 + 1));
+        }
+        Outcome outcome = rt.engine.run(new Actor.Admin(ctx.getSource().getTextName()), new charter.land.actions.ShrinkKeep(org.id, to));
+        if (outcome instanceof Outcome.Refused(Reason reason)) return fail(ctx, Chat.reason(reason));
+        rt.claims.rebuild();
+        rt.save();
+        return ok(ctx, Text.get("land.admin.shrink_done", "name", org.name(), "new", to * 2 + 1, "count", count));
     }
 
     /**

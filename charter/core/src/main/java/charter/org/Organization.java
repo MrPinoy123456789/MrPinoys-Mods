@@ -56,6 +56,12 @@ public final class Organization {
     /** True when the kingdom takes members of any race. Otherwise it takes only its own. Set with the mixed option of the admin faction command. */
     public boolean mixedRace;
 
+    /**
+     * How far this kingdom's keep reaches from its core chunk, in chunks; 0 means {@code keepRadiusChunks}. Set smaller by
+     * an operator's shrink (owner, 2026-11-26: the spawn keep), and kept when the keep grows or moves.
+     */
+    public int keepRadius;
+
     /** What the kingdom's race is called (Dwarf, Fae); blank means the kingdom's own name. */
     public String raceName = "";
 

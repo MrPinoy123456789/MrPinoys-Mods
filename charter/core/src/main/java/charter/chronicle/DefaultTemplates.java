@@ -143,6 +143,8 @@ public final class DefaultTemplates {
                 "{org} moved its keep to {toChunk}.", KINGDOM);
         t.put("LandEvents.KeepGrown", "On {when}, the keep of {org} grew by {count} chunks of its own ground.",
                 "The keep of {org} grew by {count} chunks.", KINGDOM);
+        t.put("LandEvents.KeepShrunk", "On {when}, the keep of {org} gave up {count} chunks at its edge.",
+                "The keep of {org} gave up {count} chunks.", KINGDOM);
         t.put("LandEvents.NexusMoved", "On {when}, the Nexus of {org} was moved by an operator.",
                 "The Nexus of {org} was moved.", KINGDOM);
         t.put("LandEvents.CampPlanted", "On {when}, {org} planted a war banner at {center}.",

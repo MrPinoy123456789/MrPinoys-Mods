@@ -30,6 +30,7 @@ public final class CoreSuite {
         charter.org.GuestTest.run();
         charter.land.MoveKeepTest.run();
         charter.land.GrowKeepTest.run();
+        charter.land.ShrinkKeepTest.run();
         charter.gov.GovernanceLockTest.run();
         charter.org.FoundKeepTest.run();
         charter.org.BreakawayTest.run();
