@@ -36,7 +36,10 @@ public record ShrinkKeep(OrgId org, int radius) implements Action {
         if (ctx.state.org(org).isEmpty()) return Outcome.refuse(charter.engine.Reason.NO_SUCH_ORG);
         if (ctx.state.org(org).get().npc) return Outcome.refuse(LandReasons.OPERATOR_ONLY);
         if (MoveKeep.keepOf(ctx, org).isEmpty()) return Outcome.refuse(LandReasons.NO_SUCH_CORE);
-        if (radius < 1 || radius >= new LandGraph(ctx.state, ctx.knobs).radiusOf(org)) return Outcome.refuse(LandReasons.KEEP_NOT_SMALLER);
+        LandGraph graph = new LandGraph(ctx.state, ctx.knobs);
+        if (radius < 1 || radius >= graph.radiusOf(org)) return Outcome.refuse(LandReasons.KEEP_NOT_SMALLER);
+        var plan = graph.shrinkPlan(MoveKeep.keepOf(ctx, org).orElseThrow(), radius);
+        if (plan.refusal().isPresent()) return Outcome.refuse(plan.refusal().get());
         return Outcome.OK;
     }
 
