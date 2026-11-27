@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:soul_shard",
+  "display_name": "Soul Shard",
+  "lore": [
+    "Still warm. Something in it still remembers.",
+    "Four of these make a Nether Warden Key."
+  ],
+  "base_item": "minecraft:amethyst_shard",
+  "texture": "kingdoms:item/soul_shard",
+  "stack_size": 64,
+  "rarity": "uncommon"
+}

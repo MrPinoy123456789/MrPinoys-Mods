@@ -124,6 +124,36 @@
       },
       {
         "type": "definition",
+        "model": "kingdoms:nether_warden_key",
+        "bedrock_identifier": "kingdoms:nether_warden_key",
+        "display_name": "Nether Warden Key",
+        "bedrock_options": {
+          "icon": "kingdoms:nether_warden_key",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 16
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:nether_warden_trophy",
+        "bedrock_identifier": "kingdoms:nether_warden_trophy",
+        "display_name": "Nether Warden Trophy",
+        "bedrock_options": {
+          "icon": "kingdoms:nether_warden_trophy",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
         "model": "kingdoms:order_board",
         "bedrock_identifier": "kingdoms:order_board",
         "display_name": "Order Board",
@@ -290,6 +320,21 @@
         "components": {
           "minecraft:max_stack_size": 16
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:soul_shard",
+        "bedrock_identifier": "kingdoms:soul_shard",
+        "display_name": "Soul Shard",
+        "bedrock_options": {
+          "icon": "kingdoms:soul_shard",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
       }
     ],
     "minecraft:glowstone_dust": [
@@ -300,6 +345,23 @@
         "display_name": "Glow Lamp",
         "bedrock_options": {
           "icon": "demo:lamp",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 16
+        }
+      }
+    ],
+    "minecraft:blaze_powder": [
+      {
+        "type": "definition",
+        "model": "kingdoms:ancient_ember",
+        "bedrock_identifier": "kingdoms:ancient_ember",
+        "display_name": "Ancient Ember",
+        "bedrock_options": {
+          "icon": "kingdoms:ancient_ember",
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
@@ -1824,6 +1886,21 @@
         "display_name": "Runesteel Warhammer",
         "bedrock_options": {
           "icon": "kingdoms:runesteel_warhammer",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:soulrender",
+        "bedrock_identifier": "kingdoms:soulrender",
+        "display_name": "Soulrender",
+        "bedrock_options": {
+          "icon": "kingdoms:soulrender",
           "display_handheld": true,
           "allow_offhand": true,
           "creative_category": "equipment"

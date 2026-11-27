@@ -1,0 +1,94 @@
+{
+  "textures": {
+    "b": "kingdoms:item/boss/nw_banner",
+    "o": "kingdoms:item/boss/nw_obsidian",
+    "particle": "kingdoms:item/boss/nw_banner"
+  },
+  "elements": [
+    {
+      "from": [
+        1.5,
+        14,
+        10.6
+      ],
+      "to": [
+        14.5,
+        15,
+        11.6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#o"
+        },
+        "south": {
+          "texture": "#o"
+        },
+        "east": {
+          "texture": "#o"
+        },
+        "west": {
+          "texture": "#o"
+        },
+        "up": {
+          "texture": "#o"
+        },
+        "down": {
+          "texture": "#o"
+        }
+      }
+    },
+    {
+      "from": [
+        2.5,
+        -8,
+        10.9
+      ],
+      "to": [
+        13.5,
+        14,
+        11.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#b",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#b",
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#b"
+        },
+        "west": {
+          "texture": "#b"
+        },
+        "up": {
+          "texture": "#b"
+        },
+        "down": {
+          "texture": "#b"
+        }
+      }
+    }
+  ],
+  "display": {
+    "fixed": {
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

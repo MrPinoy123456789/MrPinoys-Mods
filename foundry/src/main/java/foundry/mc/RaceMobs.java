@@ -1,0 +1,249 @@
+package foundry.mc;
+
+import foundry.core.RaceMobRules;
+import foundry.core.RaceMobRules.Kind;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Hostile mobs of the races (table in {@link RaceMobRules}): a skeleton with a dwarf's beard, a small zombie with goblin
+ * ears and a sack, a drowned with merfolk fins and a trident, a witch in a Shel'dorian hat. Event driven, no clock:
+ *
+ * <ul>
+ *   <li><b>Wild.</b> A mob of a listed type the world spawned on its own (marked by foundry.mixin.NaturalSpawnMark) gets
+ *   one roll when it first loads: 3 in 100 become the race mob for that place (dwarves deep and in the mountains, fae
+ *   and fairies in forests, goblins on plains, badlands and deserts, Skarn on coasts and mountains, merfolk in water,
+ *   Drakari in the Nether, any witch a Hexer). Never on kingdom land (Charter's public map), never a spawner, spawn egg,
+ *   command or another mod's mob, nor one with a tag or name of its own (Incendium's structure mobs).</li>
+ *   <li><b>Minions.</b> The Nether Warden calls them with {@link #spawn}.</li>
+ *   <li><b>Looks.</b> The head look sits in the head slot; back looks (and a witch's hat) ride as displays
+ *   ({@link MobRig}), put back each time the mob loads. Nothing it wears or holds ever drops.</li>
+ *   <li><b>Traits.</b> Set once when it is made (size, health, knockback, a lasting effect), and on its hits.</li>
+ *   <li><b>Drops.</b> Its own vanilla drops; killed by a player, 1 in 20 also drops a Soul Shard.</li>
+ * </ul>
+ *
+ * Bedrock players see the plain base mob with its name: Geyser draws neither worn models on mobs nor displays.
+ */
+public final class RaceMobs {
+    private RaceMobs() {}
+
+    private static final String KIND_PREFIX = "foundry.race_mob.";
+    private static final Map<UUID, MobRig.Rig> RIGS = new HashMap<>();
+    private static final Random RANDOM = new Random();
+    /** The wild roll. A test may replace it to force or stop a swap. */
+    public static java.util.function.DoubleSupplier wildRoll = RANDOM::nextDouble;
+    /** Whether a kingdom holds the spot; Charter's public map. A test may replace it. */
+    public static CinderWarden.LandCheck landCheck = (d, x1, z1, x2, z2) -> CinderWarden.landCheck.held(d, x1, z1, x2, z2);
+
+    static void register() {
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (!(entity instanceof Mob mob)) return;
+            var tags = mob.entityTags();
+            if (tags.contains(RaceMobRules.TAG)) {
+                Kind kind = kindOf(mob);
+                if (kind != null) rig(mob, kind);
+                return;
+            }
+            if (!tags.contains(RaceMobRules.NATURAL)) return;
+            mob.removeTag(RaceMobRules.NATURAL);
+            boolean own = !mob.entityTags().isEmpty() || mob.hasCustomName();
+            // the roll first, so the land map is read for 3 in 100 spawns only
+            if (own || wildRoll.getAsDouble() >= RaceMobRules.WILD_CHANCE) return;
+            String type = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
+            var kind = RaceMobRules.forSpawn(type, themes(level, mob.blockPosition()));
+            if (kind.isEmpty()) return;
+            BlockPos p = mob.blockPosition();
+            boolean held = landCheck.held(level.dimension().identifier().toString(), p.getX(), p.getZ(), p.getX(), p.getZ());
+            if (!RaceMobRules.wildSwap(true, false, held, 0)) return;
+            dress(mob, kind.get());
+            rig(mob, kind.get());
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            var rig = RIGS.remove(entity.getUUID());
+            if (rig != null) MobRig.detach(rig);
+        });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
+            if (taken <= 0 || !(source.getEntity() instanceof Mob attacker)) return;
+            if (!attacker.entityTags().contains(RaceMobRules.TAG)) return;
+            Kind kind = kindOf(attacker);
+            if (kind != null) onHit(attacker, kind, entity);
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (!(entity instanceof Mob mob) || !mob.entityTags().contains(RaceMobRules.TAG)) return;
+            if (!(source.getEntity() instanceof ServerPlayer)) return;
+            if (!(mob.level() instanceof ServerLevel level)) return;
+            if (RANDOM.nextDouble() < RaceMobRules.SHARD_CHANCE) {
+                ItemStack shard = stack(foundry.core.NetherWardenPlan.SOUL_SHARD, 1);
+                if (!shard.isEmpty()) mob.spawnAtLocation(level, shard);
+            }
+        });
+    }
+
+    /** The themes of a spawn spot (see {@link RaceMobRules#THEMES}). */
+    public static Set<String> themes(ServerLevel level, BlockPos pos) {
+        Set<String> out = new HashSet<>();
+        var biome = level.getBiome(pos);
+        if (biome.is(BiomeTags.IS_NETHER)) out.add("nether");
+        if (biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA) || biome.is(BiomeTags.IS_JUNGLE)) out.add("forest");
+        if (biome.is(BiomeTags.IS_MOUNTAIN) || biome.is(BiomeTags.IS_HILL)) out.add("mountain");
+        if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_DEEP_OCEAN) || biome.is(BiomeTags.IS_RIVER)) out.add("water");
+        if (biome.is(BiomeTags.IS_BEACH)) out.add("coast");
+        if (biome.is(BiomeTags.IS_BADLANDS)) out.add("badlands");
+        if (biome.is(BiomeTags.IS_SAVANNA)) out.add("plains");
+        String name = biome.unwrapKey().map(k -> k.identifier().getPath()).orElse("");
+        if (name.contains("plains") || name.equals("meadow")) out.add("plains");
+        if (name.equals("desert")) out.add("desert");
+        if (name.contains("swamp")) out.add("swamp");
+        if (name.contains("stony_shore")) out.add("coast");
+        if (!out.contains("nether") && pos.getY() < 0) out.add("deep");
+        return out;
+    }
+
+    /** Spawns a race mob of a kind at a spot, ready to fight, or null when the type will not make one. */
+    public static Mob spawn(ServerLevel level, Kind kind, double x, double y, double z) {
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(kind.base()));
+        if (!(type.create(level, EntitySpawnReason.MOB_SUMMONED) instanceof Mob mob)) return null;
+        mob.snapTo(x, y, z, RANDOM.nextFloat() * 360f, 0f);
+        dress(mob, kind);
+        level.addFreshEntity(mob);
+        return mob;
+    }
+
+    /** Turns a mob into a race mob of a kind: name, size, health, trait, looks and weapon, nothing of it droppable. */
+    public static void dress(Mob mob, Kind kind) {
+        mob.addTag(RaceMobRules.TAG);
+        mob.addTag(KIND_PREFIX + kind.id());
+        mob.setCustomName(Component.literal(kind.name()));
+        mob.setCustomNameVisible(false);
+        set(mob, Attributes.SCALE, kind.scale());
+        if (kind.bonusHealth() > 0) {
+            var a = mob.getAttribute(Attributes.MAX_HEALTH);
+            if (a != null) {
+                a.setBaseValue(a.getBaseValue() + kind.bonusHealth());
+                mob.setHealth(mob.getMaxHealth());
+            }
+        }
+        switch (kind.trait()) {
+            case STURDY -> set(mob, Attributes.KNOCKBACK_RESISTANCE, RaceMobRules.STURDY_KNOCKBACK_RESIST);
+            case HEAVY -> {
+                add(mob, Attributes.ATTACK_DAMAGE, RaceMobRules.HEAVY_DAMAGE);
+                set(mob, Attributes.ATTACK_KNOCKBACK, RaceMobRules.HEAVY_KNOCKBACK);
+            }
+            case GLIDE -> mob.addEffect(forever(MobEffects.SLOW_FALLING));
+            case SWIM -> mob.addEffect(forever(MobEffects.DOLPHINS_GRACE));
+            default -> {}
+        }
+        if (kind.head() != null && !(mob instanceof Witch)) {
+            ItemStack look = stack(kind.head(), 1);
+            if (!look.isEmpty()) mob.setItemSlot(EquipmentSlot.HEAD, HeadVisual.marked(look));
+        }
+        if (kind.weapon() != null) {
+            Item w = BuiltInRegistries.ITEM.getValue(Identifier.parse(kind.weapon()));
+            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(w));
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0f);
+    }
+
+    /** A trait on a race mob's hit (melee, or its arrow or trident). */
+    static void onHit(Mob attacker, Kind kind, LivingEntity hit) {
+        switch (kind.trait()) {
+            case PULL -> {
+                Vec3 toward = attacker.position().subtract(hit.position()).multiply(1, 0, 1);
+                if (toward.lengthSqr() > 1e-4) {
+                    toward = toward.normalize().scale(RaceMobRules.PULL_STRENGTH);
+                    hit.push(toward.x, 0.1, toward.z);
+                    if (hit instanceof ServerPlayer) hit.syncVelocity = true;
+                }
+            }
+            case SLOW -> hit.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, RaceMobRules.SLOW_TICKS, 0), attacker);
+            case IGNITE -> hit.igniteForSeconds(RaceMobRules.IGNITE_SECONDS);
+            case HEX -> hit.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, RaceMobRules.HEX_TICKS, 0), attacker);
+            default -> {}
+        }
+    }
+
+    /** The kind a race mob was made as, or null. */
+    public static Kind kindOf(Mob mob) {
+        for (String t : mob.entityTags()) {
+            if (t.startsWith(KIND_PREFIX)) return RaceMobRules.byId(t.substring(KIND_PREFIX.length())).orElse(null);
+        }
+        return null;
+    }
+
+    /**
+     * The displays a race mob wears: its back look 1.2 blocks up and a little back on a 32 pixel humanoid (as on a player),
+     * and a witch's hat on its head (a witch draws nothing in the head slot).
+     */
+    private static void rig(Mob mob, Kind kind) {
+        if (RIGS.containsKey(mob.getUUID())) return;
+        List<MobRig.Piece> pieces = new ArrayList<>();
+        if (kind.back() != null) {
+            ItemStack back = stack(kind.back(), 1);
+            float behind = kind.back().contains("wings") ? 5.8f : 2.4f;
+            if (!back.isEmpty()) pieces.add(new MobRig.Piece(back, 0f, 20.5f, behind, false, 1.34f, false));
+        }
+        if (kind.head() != null && mob instanceof Witch) {
+            ItemStack hat = stack(kind.head(), 1);
+            if (!hat.isEmpty()) pieces.add(new MobRig.Piece(hat, 0f, 30f, 0f, true, 0.625f, false));
+        }
+        if (!pieces.isEmpty()) RIGS.put(mob.getUUID(), MobRig.attach(mob, 32f, pieces));
+    }
+
+    /** For tests: whether a mob has its displays drawn. */
+    public static boolean rigged(Mob mob) {
+        return RIGS.containsKey(mob.getUUID());
+    }
+
+    /** A Foundry item (or a vanilla one) by id, or empty when it is not loaded. */
+    static ItemStack stack(String id, int count) {
+        Item item = id.startsWith("minecraft:") ? BuiltInRegistries.ITEM.getValue(Identifier.parse(id))
+                : FoundryItems.get(foundry.core.Ident.parse(id));
+        return item == null ? ItemStack.EMPTY : new ItemStack(item, count);
+    }
+
+    static void clear() {
+        for (var rig : RIGS.values()) MobRig.detach(rig);
+        RIGS.clear();
+    }
+
+    private static MobEffectInstance forever(net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
+        return new MobEffectInstance(effect, MobEffectInstance.INFINITE_DURATION, 0, false, false);
+    }
+
+    private static void set(Mob mob, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, double v) {
+        var a = mob.getAttribute(attribute);
+        if (a != null) a.setBaseValue(v);
+    }
+
+    private static void add(Mob mob, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, double v) {
+        var a = mob.getAttribute(attribute);
+        if (a != null) a.setBaseValue(a.getBaseValue() + v);
+    }
+}

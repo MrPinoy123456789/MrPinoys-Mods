@@ -56,6 +56,8 @@ public final class CoreSuite {
         secondBatch();
         netherMobs();
         wardenPlan();
+        netherWardenPlan();
+        raceMobs();
         hints();
         primer();
         noZFighting();
@@ -1910,6 +1912,118 @@ public final class CoreSuite {
             check(r.health() <= 50, r.name() + " is no tank");
         }
         check(R != null, "rules class loads");
+    }
+
+    /** The Nether Warden's plan (2026-11-27): refusals, stats, phases, attack choice, minions and loot. */
+    private static void netherWardenPlan() {
+        var P = foundry.core.NetherWardenPlan.class;
+        var R = foundry.core.NetherWardenPlan.Refusal.class;
+        check(foundry.core.NetherWardenPlan.refusal(false, true, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NOT_FORTRESS,
+                "only in a fortress or bastion");
+        check(foundry.core.NetherWardenPlan.refusal(true, false, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.TOO_LOW, "y 50 or higher");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, 0) == foundry.core.NetherWardenPlan.Refusal.RUNNING, "one at a time");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, false, true, 0) == foundry.core.NetherWardenPlan.Refusal.KINGDOM_LAND,
+                "never on kingdom land");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, 9) == foundry.core.NetherWardenPlan.Refusal.COOLING, "cools down");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, 0) == null, "otherwise it starts");
+        check(foundry.core.NetherWardenPlan.maxHealth(1) == 600 && foundry.core.NetherWardenPlan.maxHealth(2) == 600
+                && foundry.core.NetherWardenPlan.maxHealth(4) == 900 && foundry.core.NetherWardenPlan.maxHealth(20) == 1200,
+                "600 health from the spec, more for a bigger group, 1200 at most");
+        check(Math.abs(foundry.core.NetherWardenPlan.MELEE * 1.5 - foundry.core.NetherWardenPlan.MELEE_ON_HARD) <= 0.6,
+                "a melee hit lands as about 16 on Hard");
+        check(foundry.core.NetherWardenPlan.phase(1) == 1 && foundry.core.NetherWardenPlan.phase(0.51) == 1
+                && foundry.core.NetherWardenPlan.phase(0.5) == 2, "phase 2 at half health");
+        check(foundry.core.NetherWardenPlan.interval(2) < foundry.core.NetherWardenPlan.interval(1), "phase 2 is quicker");
+        var random = new java.util.Random(3);
+        var A = foundry.core.NetherWardenPlan.Attack.class;
+        check(foundry.core.NetherWardenPlan.next(2, true, 10, 0, 0, 0, null, random) == foundry.core.NetherWardenPlan.Attack.RENDING_ROAR,
+                "phase 2 roars when a roar is due");
+        check(foundry.core.NetherWardenPlan.next(1, true, 10, 0, 0, 0, null, random) != foundry.core.NetherWardenPlan.Attack.RENDING_ROAR,
+                "never a roar in phase 1");
+        for (int i = 0; i < 40; i++) {
+            check(foundry.core.NetherWardenPlan.next(1, false, 15, 0, 0, 0, null, random) == foundry.core.NetherWardenPlan.Attack.SOUL_CONDUIT,
+                    "a far fighter gets the Soul Conduit");
+            check(foundry.core.NetherWardenPlan.next(1, false, 2, 3, 0, 0, foundry.core.NetherWardenPlan.Attack.SOUL_CONDUIT, random)
+                    == foundry.core.NetherWardenPlan.Attack.NETHERQUAKE, "a crowd at its feet gets the Netherquake");
+            var a = foundry.core.NetherWardenPlan.next(1, false, 3, 1, 2, 0, foundry.core.NetherWardenPlan.Attack.NETHERQUAKE, random);
+            check(a != foundry.core.NetherWardenPlan.Attack.NETHERQUAKE, "never the same attack twice in a row");
+            check(foundry.core.NetherWardenPlan.next(1, false, 3, 1, 2, 6, null, random) != foundry.core.NetherWardenPlan.Attack.SOUL_SUMMON,
+                    "no summon with six minions up");
+        }
+        for (var a : foundry.core.NetherWardenPlan.Attack.values()) check(a.telegraph >= 20, a + " gives a second of warning");
+        check(foundry.core.NetherWardenPlan.summonCount(1, 0) == 2 && foundry.core.NetherWardenPlan.summonCount(2, 0) == 3
+                && foundry.core.NetherWardenPlan.summonCount(2, 5) == 1 && foundry.core.NetherWardenPlan.summonCount(2, 6) == 0,
+                "two minions, three in phase 2, never past six");
+        check(Math.abs(foundry.core.NetherWardenPlan.emberChance(1) - 0.15) < 1e-9
+                && Math.abs(foundry.core.NetherWardenPlan.emberChance(9) - 0.30) < 1e-9, "Ancient Ember 15 to 30 percent");
+        check(Math.abs(foundry.core.NetherWardenPlan.shardChance(1) - 0.10) < 1e-9
+                && Math.abs(foundry.core.NetherWardenPlan.shardChance(9) - 0.20) < 1e-9, "Soul Shard 10 to 20 percent");
+        int trophies = 0, embers = 0;
+        var lr = new java.util.Random(1);
+        for (int i = 0; i < 20000; i++) {
+            var loot = foundry.core.NetherWardenPlan.loot(4, lr);
+            var scrap = loot.get(0);
+            check(scrap.item().equals("minecraft:netherite_scrap") && scrap.count() >= 1 && scrap.count() <= 2, "1 or 2 scrap always");
+            for (var prize : loot) {
+                check(!prize.item().contains("gold") && !prize.item().contains("coin"), "no gold or coin in the loot");
+                if (prize.item().equals(foundry.core.NetherWardenPlan.TROPHY)) trophies++;
+                if (prize.item().equals(foundry.core.NetherWardenPlan.ANCIENT_EMBER)) embers++;
+            }
+        }
+        check(trophies > 800 && trophies < 1200, "the Trophy about 5 percent, got " + trophies + " in 20000");
+        check(embers > 5500 && embers < 6500, "a group of four gets an Ember about 30 percent, got " + embers);
+        check(foundry.core.NetherWardenPlan.inArena(0, 64, 0, 23, 64, 0) && !foundry.core.NetherWardenPlan.inArena(0, 64, 0, 25, 64, 0),
+                "the arena is a 24 block circle");
+        check(foundry.core.NetherWardenPlan.nearLine(0, 0, 10, 0, 5, 1, 1.6) && !foundry.core.NetherWardenPlan.nearLine(0, 0, 10, 0, 5, 3, 1.6)
+                && !foundry.core.NetherWardenPlan.nearLine(0, 0, 10, 0, 13, 0, 1.6), "the Conduit hits along its line only");
+        check(P != null && R != null && A != null, "plan classes load");
+    }
+
+    /** The race mob table (2026-11-27). */
+    private static void raceMobs() {
+        var R = foundry.core.RaceMobRules.class;
+        var kinds = foundry.core.RaceMobRules.KINDS;
+        check(kinds.stream().map(foundry.core.RaceMobRules.Kind::id).distinct().count() == kinds.size(), "each kind once");
+        check(kinds.stream().map(foundry.core.RaceMobRules.Kind::race).distinct().count() == kinds.size(), "one per race");
+        for (var k : kinds) {
+            check(k.head() != null || k.back() != null, k.id() + " wears a race look");
+            check(k.scale() > 0.5 && k.scale() <= 1.2, k.id() + " stays near its mob's size");
+            check(k.head() == null || !k.head().equals(k.back()), k.id() + " looks differ");
+        }
+        for (var s : foundry.core.RaceMobRules.SWAPS) {
+            check(foundry.core.RaceMobRules.byId(s.kind()).isPresent(), s.kind() + " is a kind");
+            check(foundry.core.RaceMobRules.THEMES.contains(s.theme()), s.theme() + " is a theme");
+        }
+        for (var k : kinds) {
+            check(foundry.core.RaceMobRules.SWAPS.stream().anyMatch(s -> s.kind().equals(k.id())), k.id() + " turns up in the wild");
+        }
+        for (String id : foundry.core.RaceMobRules.WARDEN_KINDS) {
+            var k = foundry.core.RaceMobRules.byId(id);
+            check(k.isPresent() && !k.get().base().equals("minecraft:drowned") && !k.get().base().equals("minecraft:witch"),
+                    id + " can stand in the Nether");
+        }
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("deep")).get().id().equals("skeletal_dwarf"),
+                "deep skeletons become dwarves");
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("forest")).get().id().equals("rogue_fae"),
+                "forest skeletons become fae");
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:zombie", java.util.Set.of("forest")).get().id().equals("zombie_fairy"),
+                "forest zombies become fairies");
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:zombie", java.util.Set.of("plains")).get().id().equals("goblin_raider"),
+                "plains zombies become goblins");
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:drowned", java.util.Set.of("water")).get().id().equals("drowned_merfolk"),
+                "drowned in water become merfolk");
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:witch", java.util.Set.of()).get().id().equals("sheldorian_hexer"),
+                "any witch can be a Hexer");
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:zombie", java.util.Set.of("swamp")).isEmpty(), "no theme, no swap");
+        check(foundry.core.RaceMobRules.forSpawn("minecraft:creeper", java.util.Set.of("forest")).isEmpty(), "a creeper is never one");
+        check(foundry.core.RaceMobRules.BASES.contains("minecraft:husk") && !foundry.core.RaceMobRules.BASES.contains("minecraft:creeper"),
+                "only listed types are marked at spawn");
+        check(!foundry.core.RaceMobRules.wildSwap(true, true, false, 0.0), "a mob with tags or a name of its own is never changed");
+        check(!foundry.core.RaceMobRules.wildSwap(false, false, false, 0.0), "a spawner, egg or command mob is never changed");
+        check(!foundry.core.RaceMobRules.wildSwap(true, false, true, 0.0), "never on kingdom land");
+        check(foundry.core.RaceMobRules.wildSwap(true, false, false, 0.01) && !foundry.core.RaceMobRules.wildSwap(true, false, false, 0.5),
+                "3 in 100 in the wild");
+        check(R != null, "rules load");
     }
 
     /** The Cinder Warden's plan: refusals, health, phases, pace and loot. */

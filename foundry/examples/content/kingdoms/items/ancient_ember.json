@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:ancient_ember",
+  "display_name": "Ancient Ember",
+  "lore": [
+    "Taken from the Nether Warden's chest. It never cools.",
+    "Three of these and a netherite sword make a Soulrender."
+  ],
+  "base_item": "minecraft:blaze_powder",
+  "texture": "kingdoms:item/ancient_ember",
+  "stack_size": 16,
+  "glint": true,
+  "rarity": "epic"
+}

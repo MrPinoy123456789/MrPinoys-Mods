@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:nether_warden_key",
+  "type": "shapeless",
+  "ingredients": [
+    "minecraft:wither_skeleton_skull",
+    "kingdoms:soul_shard",
+    "kingdoms:soul_shard",
+    "kingdoms:soul_shard",
+    "kingdoms:soul_shard",
+    "minecraft:netherite_scrap"
+  ],
+  "result": "kingdoms:nether_warden_key"
+}

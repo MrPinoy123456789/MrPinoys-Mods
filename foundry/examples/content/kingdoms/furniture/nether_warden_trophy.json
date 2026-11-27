@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:nether_warden_trophy",
+  "placed_by": "kingdoms:nether_warden_trophy",
+  "display": {
+    "item": "kingdoms:nether_warden_trophy"
+  },
+  "bedrock_block": "minecraft:wither_skeleton_skull",
+  "scale": 1.0,
+  "solid": true,
+  "material": "stone",
+  "hardness": 3.0
+}
