@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:clanger",
+  "display_name": "Clanger",
+  "lore": [
+    "Hit while falling from 2 blocks up: Drop Bonk, 4 extra damage.",
+    "  Full swings only. Climb, cling, let go, ding.",
+    "Right click: Pounce, a hop 3 blocks up and 4 out. 10s recharge.",
+    "Breach: armour blocks 15% less a level, as on a mace.",
+    "Density: swing 0.5 more a level.",
+    "Never wears.",
+    "Craft: bell, netherite ingot, echo shard, bone. Fits the 2 by 2 grid."
+  ],
+  "base_item": "minecraft:iron_sword",
+  "model": "kingdoms:item/held/clanger",
+  "stack_size": 1,
+  "rarity": "epic",
+  "attack_damage": 8,
+  "attack_speed": 1.0,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/mace",
+      "minecraft:enchantable/weapon",
+      "minecraft:enchantable/fire_aspect",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:goblin",
+  "locked_message": "Only the Goblins can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "conditions": [
+        {
+          "type": "falling",
+          "blocks": 2
+        },
+        {
+          "type": "full_blow"
+        }
+      ],
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 4,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.bell.use",
+          "volume": 1.0,
+          "pitch": 1.2
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.strong",
+          "volume": 0.8,
+          "pitch": 0.8
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 10,
+          "radius": 0.8,
+          "particle": "minecraft:note",
+          "target": "hit"
+        }
+      ]
+    },
+    {
+      "name": "Pounce",
+      "trigger": "on_use",
+      "cooldown_ticks": 200,
+      "actions": [
+        {
+          "type": "lift",
+          "strength": 0.7,
+          "forward": 0.4
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.bell.use",
+          "volume": 1.2,
+          "pitch": 0.8
+        },
+        {
+          "type": "particle_shape",
+          "shape": "ring",
+          "count": 16,
+          "radius": 0.9,
+          "particle": "minecraft:cloud"
+        }
+      ]
+    }
+  ]
+}

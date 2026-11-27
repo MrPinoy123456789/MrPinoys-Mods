@@ -169,8 +169,9 @@ public final class MechanicTypes {
         action("crash", Param.decimal("cap", false, 1, 60), Param.decimal("radius", false, 0.5, 6), Param.decimal("pull", false, 0, 2),
                 Param.optId("require_permission"), Param.optId("exclude_permission"), Param.exclude());
         // The acting player only: a vertical push of strength blocks a tick (the fall so far is forgiven, and a Fairy's
-        // wing climb is noted, so it is never a mace smash); a glide carries on (the Glimmerlance's pop up).
-        action("lift", Param.decimal("strength", true, 0.1, 2));
+        // wing climb is noted, so it is never a mace smash); a glide carries on (the Glimmerlance's pop up). With forward,
+        // also a push of that many blocks a tick the way they face, level (the Clanger's Pounce).
+        action("lift", Param.decimal("strength", true, 0.1, 2), Param.decimal("forward", false, 0, 2));
         // Gives a gliding Fairy back count wingbeats (never past their most).
         action("refund_wingbeat", Param.integer("count", false, 1, 3));
         // the item's own mechanic number `mechanic` (0 is the first) recharges for `ticks` from now, if that is longer than
@@ -281,6 +282,11 @@ public final class MechanicTypes {
         condition("charging", Param.bool("value"));
         // the acting player is gliding (elytra or wings)
         condition("gliding", Param.bool("value"));
+        // the acting player has fallen at least blocks so far and is not gliding or flying (the Clanger's Drop Bonk; the
+        // same fall the Brace Pike reads from an attacker)
+        condition("falling", Param.decimal("blocks", true, 0.5, 16), Param.bool("value"));
+        // the blow that raised this on_hit_entity began at full strength, the swing meter past 90% as for a critical hit
+        condition("full_blow", Param.bool("value"));
         // the acting player carries at least count of the item (a creative player always does)
         condition("has_item", Param.id("item"), Param.integer("count", false, 1, 64), Param.bool("value"));
         // the item's named state for the acting player (see set_flag); value false asks for it off
