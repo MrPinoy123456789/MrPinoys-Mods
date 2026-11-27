@@ -155,6 +155,8 @@ public final class RaceTraitsRuntime {
                     OF.put(player.getUUID(), trait);
                     NODE.put(player.getUUID(), node);
                 }
+                // only here, where the race is known: before a player's first scan their saved hearts must stay
+                health(player, trait);
             }
         }
         if (now % 5 == 0) {
@@ -162,7 +164,6 @@ public final class RaceTraitsRuntime {
                 RaceTraits.Trait trait = OF.get(player.getUUID());
                 stride(player, trait);
                 scale(player, trait);
-                health(player, trait);
                 seaHarvest(player, trait);
                 mount(player, trait);
             }
@@ -216,9 +217,10 @@ public final class RaceTraitsRuntime {
     }
 
     /**
-     * Puts on or takes off this player's race health (the Skarn's two more hearts); public so a test can drive it. Kept
-     * with the player's save (a permanent modifier), so the extra hearts are still there after a log in; a race change
-     * takes it off at the next pass.
+     * Puts on or takes off this player's race health (the Skarn's two more hearts), from the race scan only; public so
+     * a test can drive it. Kept with the player's save (a permanent modifier), so the extra hearts are still there after
+     * a log in; a race change takes it off at the next scan. A player at full health when it goes on (the pick, or a
+     * respawn, which starts without it) is filled to the new full.
      */
     public static void health(ServerPlayer player, RaceTraits.Trait trait) {
         AttributeInstance max = player.getAttribute(Attributes.MAX_HEALTH);
@@ -229,8 +231,10 @@ public final class RaceTraitsRuntime {
             if (have == null) return;
             max.removeModifier(HEALTH);
         } else if (have == null || have.amount() != extra) {
+            boolean full = player.getHealth() >= player.getMaxHealth();
             max.removeModifier(HEALTH);
             max.addPermanentModifier(new AttributeModifier(HEALTH, extra, AttributeModifier.Operation.ADD_VALUE));
+            if (full && player.isAlive()) player.setHealth(player.getMaxHealth());
         }
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }

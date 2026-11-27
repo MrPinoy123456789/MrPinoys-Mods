@@ -83,7 +83,7 @@
           "type": "tether",
           "duration": 100,
           "every": 10,
-          "strength": 0.45,
+          "strength": 0.3,
           "stop": 2.5,
           "snap": 24
         },

@@ -80,8 +80,8 @@ public final class SkarnGameTest {
     }
 
     /**
-     * A Skarn stands 2.16 tall, so a 2 block doorway does not fit them standing: the game crouches them through it, as a
-     * crouch is 1.8. The width (0.72) still fits a 1 block gap and a boat seat.
+     * A Skarn stands 2.16 tall, so a 2 block doorway does not fit them standing; crouching (1.8) does, so they sneak
+     * through one. The width (0.72) still fits a 1 block gap and a boat seat.
      */
     @GameTest(maxTicks = 60)
     public void aSkarnCrouchesThroughADoorway(GameTestHelper helper) {
@@ -99,6 +99,42 @@ public final class SkarnGameTest {
             helper.assertTrue(standing.getYsize() > 2.1, "A Skarn is not taller than 2 blocks: " + standing.getYsize());
             helper.assertFalse(level.noCollision(skarn, standing), "A Skarn stood up inside a 2 block doorway");
             helper.assertTrue(level.noCollision(skarn, crouching), "A crouching Skarn does not fit a 2 block doorway");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The two extra hearts are kept through a log in: before the race scan knows the player (a fresh login), nothing
+     * takes them off, and a Skarn at full health stays at 24.
+     */
+    @GameTest(maxTicks = 80)
+    public void theExtraHeartsSurviveALogIn(GameTestHelper helper) {
+        ServerPlayer skarn = player(helper, 1.5, 2, 1.5, true);
+        helper.runAfterDelay(SCANNED, () -> {
+            helper.assertTrue(skarn.getMaxHealth() == 24f && skarn.getHealth() == 24f, "The pick did not fill to 24: "
+                    + skarn.getHealth() + " of " + skarn.getMaxHealth());
+            // as a fresh log in: the race is not known yet, the node still held
+            RaceTraitsRuntime.assignNode(skarn, null);
+            helper.runAfterDelay(SCANNED, () -> {
+                helper.assertTrue(skarn.getMaxHealth() == 24f && skarn.getHealth() == 24f, "Hearts were lost before the scan: "
+                        + skarn.getHealth() + " of " + skarn.getMaxHealth());
+                helper.succeed();
+            });
+        });
+    }
+
+    /** One tug drags a cow about a block toward the thrower, not across the field: a sprinter can pull away. */
+    @GameTest(maxTicks = 40)
+    public void oneTugIsAboutABlock(GameTestHelper helper) {
+        ServerPlayer skarn = player(helper, 1.5, 0, 1.5, true);
+        skarn.setItemInHand(InteractionHand.MAIN_HAND, item("kingdoms:skarn_harpoon_1"));
+        Cow cow = cow(helper, 1.5, 7.5);
+        MechanicHost.strike("tether", skarn, cow);
+        double start = cow.distanceTo(skarn);
+        helper.runAfterDelay(9, () -> {
+            double gained = start - cow.distanceTo(skarn);
+            System.out.println("SKARN_TUG gained " + gained);
+            helper.assertTrue(gained > 0.5 && gained < 1.6, "One tug moved the cow " + gained + " blocks");
             helper.succeed();
         });
     }

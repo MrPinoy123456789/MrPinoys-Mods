@@ -688,7 +688,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                 // only what the throw really hurt: a raised shield, a PvE race or spawn turns the hook away too
                 if (hit != null && hurt.contains(hit) && hit != player && mayAffect(hit)) {
                     Tether.hook(player, hit, action.intParam("duration", 100), action.intParam("every", 10),
-                            action.decimalParam("strength", 0.45), action.decimalParam("stop", 2.5), action.decimalParam("snap", 24));
+                            action.decimalParam("strength", 0.3), action.decimalParam("stop", 2.5), action.decimalParam("snap", 24));
                 }
             }
             case "longship" -> Longships.place(player);
