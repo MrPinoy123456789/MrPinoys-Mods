@@ -49,6 +49,9 @@ public final class RaceTraitsRuntime {
     private static final Identifier STRIDE = Identifier.fromNamespaceAndPath("foundry", "race_stride");
     private static final Identifier SCALE = Identifier.fromNamespaceAndPath("foundry", "race_scale");
     private static final Identifier REACH = Identifier.fromNamespaceAndPath("foundry", "race_reach");
+    private static final Identifier BLOCK_REACH = Identifier.fromNamespaceAndPath("foundry", "race_block_reach");
+    private static final Identifier HEALTH = Identifier.fromNamespaceAndPath("foundry", "race_health");
+    private static final Identifier SEA_LUCK = Identifier.fromNamespaceAndPath("foundry", "race_sea_harvest");
     private static final Identifier MOUNT_SPEED = Identifier.fromNamespaceAndPath("foundry", "race_mount_speed");
     private static final Identifier MOUNT_JUMP = Identifier.fromNamespaceAndPath("foundry", "race_mount_jump");
     private static RaceTraits traits = RaceTraits.defaults();
@@ -159,8 +162,16 @@ public final class RaceTraitsRuntime {
                 RaceTraits.Trait trait = OF.get(player.getUUID());
                 stride(player, trait);
                 scale(player, trait);
+                health(player, trait);
+                seaHarvest(player, trait);
                 mount(player, trait);
             }
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            RaceTraits.Trait trait = OF.get(player.getUUID());
+            if (trait == null || trait.sea() == null) continue;
+            if (trait.sea().coldBorn()) powderSnow(player);
+            if (trait.sea().icebreaker() > 0 && now % 2 == 0) Icebreaker.tick(player, trait.sea().icebreaker());
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             RaceTraits.Trait trait = OF.get(player.getUUID());
@@ -192,8 +203,79 @@ public final class RaceTraitsRuntime {
     public static void scale(ServerPlayer player, RaceTraits.Trait trait) {
         double change = trait == null ? 0 : trait.scale() - 1;
         apply(player.getAttribute(Attributes.SCALE), SCALE, change);
+        double reach = trait == null ? 0 : trait.reach();
+        if (reach > 0) {
+            // a race's own reach (the Skarn's Northern Build, a fifth more) stands in for the size rule, blocks too
+            apply(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), REACH, reach);
+            apply(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), BLOCK_REACH, reach);
+            return;
+        }
         // attack reach follows size by reachScaleStrength (0.5: a 0.7 race hits from 2.55); block reach stays
         apply(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), REACH, change * traits.reachStrength());
+        apply(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), BLOCK_REACH, 0);
+    }
+
+    /**
+     * Puts on or takes off this player's race health (the Skarn's two more hearts); public so a test can drive it. Kept
+     * with the player's save (a permanent modifier), so the extra hearts are still there after a log in; a race change
+     * takes it off at the next pass.
+     */
+    public static void health(ServerPlayer player, RaceTraits.Trait trait) {
+        AttributeInstance max = player.getAttribute(Attributes.MAX_HEALTH);
+        if (max == null) return;
+        double extra = trait == null ? 0 : trait.health();
+        var have = max.getModifier(HEALTH);
+        if (extra <= 0) {
+            if (have == null) return;
+            max.removeModifier(HEALTH);
+        } else if (have == null || have.amount() != extra) {
+            max.removeModifier(HEALTH);
+            max.addPermanentModifier(new AttributeModifier(HEALTH, extra, AttributeModifier.Operation.ADD_VALUE));
+        }
+        if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
+    }
+
+    /** Sea Harvest: Luck while this player holds a fishing rod in a boat (fishing loot reads it); public for a test. */
+    public static void seaHarvest(ServerPlayer player, RaceTraits.Trait trait) {
+        AttributeInstance attribute = player.getAttribute(Attributes.LUCK);
+        if (attribute == null) return;
+        double luck = trait == null || trait.sea() == null ? 0 : trait.sea().seaHarvest();
+        boolean on = luck > 0 && player.getVehicle() instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat
+                && (player.getMainHandItem().is(net.minecraft.world.item.Items.FISHING_ROD)
+                    || player.getOffhandItem().is(net.minecraft.world.item.Items.FISHING_ROD));
+        var have = attribute.getModifier(SEA_LUCK);
+        if (!on) {
+            if (have != null) attribute.removeModifier(SEA_LUCK);
+        } else if (have == null || have.amount() != luck) {
+            attribute.addOrUpdateTransientModifier(new AttributeModifier(SEA_LUCK, luck, AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
+    /** True when this player's race never freezes (Cold Born); the PlayerFreeze mixin asks. */
+    public static boolean coldBorn(ServerPlayer player) {
+        RaceTraits.Trait trait = OF.get(player.getUUID());
+        return trait != null && trait.sea() != null && trait.sea().coldBorn();
+    }
+
+    /** How fast Cold Born lifts a player out of powder snow, blocks a tick (powder snow itself slows it). */
+    static final double POWDER_LIFT = 0.22;
+
+    /**
+     * Cold Born on powder snow. The server cannot change what the player's own game thinks of powder snow (it sinks them
+     * unless they wear leather boots), so while their feet are in it and they do not sneak, they are lifted and keep the
+     * rest of their motion: they bob up out of it rather than sink. True when it lifted them; public for a test.
+     */
+    public static boolean powderSnow(ServerPlayer player) {
+        if (!player.isAlive() || player.isSpectator() || player.isPassenger() || player.isShiftKeyDown()
+                || player.getAbilities().flying) return false;
+        BlockPos feet = BlockPos.containing(player.getX(), player.getY() + 0.05, player.getZ());
+        if (!player.level().getBlockState(feet).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) return false;
+        Vec3 known = PlayerMotion.of(player);
+        player.setDeltaMovement(known.x, Math.max(known.y, POWDER_LIFT), known.z);
+        player.syncVelocity = true;
+        player.resetFallDistance();
+        if (player.connection != null) player.connection.resetFlyingTicks();
+        return true;
     }
 
     private static void apply(AttributeInstance attribute, Identifier id, double change) {
@@ -227,6 +309,8 @@ public final class RaceTraitsRuntime {
     static boolean on(ServerPlayer player, RaceTraits.Ground ground) {
         return switch (ground) {
             case ANYWHERE -> true;
+            case COLD -> cold(player.level().getBlockState(player.getBlockPosBelowThatAffectsMyMovement()))
+                    || cold(player.level().getBlockState(player.blockPosition()));
             case UNDERGROUND -> !player.level().canSeeSky(BlockPos.containing(player.getEyePosition()));
             case WILD -> {
                 BlockState below = player.level().getBlockState(player.getBlockPosBelowThatAffectsMyMovement());
@@ -239,6 +323,12 @@ public final class RaceTraitsRuntime {
                         || below.is(net.minecraft.world.level.block.Blocks.MUD);
             }
         };
+    }
+
+    /** Snow or ice under or around the feet (Ground.COLD). */
+    static boolean cold(BlockState s) {
+        return s.is(BlockTags.ICE) || s.is(net.minecraft.world.level.block.Blocks.SNOW) || s.is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK)
+                || s.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW);
     }
 
     // ---- mount ----

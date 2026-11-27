@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:skarn_helm",
+  "display_name": "Skarn Horned Helm",
+  "lore": [
+    "Fur, horn and ice from the far north.",
+    "Worn by the Skarn; it sits on top of a helmet."
+  ],
+  "base_item": "minecraft:white_wool",
+  "texture": "kingdoms:item/skarn_helm",
+  "worn_model": "kingdoms:item/worn/skarn_helm",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

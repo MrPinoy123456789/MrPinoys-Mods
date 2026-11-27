@@ -119,6 +119,13 @@ MATERIALS = {
     "goggle_copper": dict(base="#b8693e", pattern="brushed", noise=7, bevel=34),
     "goggle_glass": dict(base="#e07a24", pattern="gem", noise=4, bevel=40),
     "goggle_leather": dict(base="#4a2e1c", pattern="leather", noise=9, bevel=20),
+    # the Skarn horned helm (2026-11-27): fur trim, a horn pair and blue ice shards
+    "fur": dict(base="#ece6da", pattern="hair", noise=12, bevel=14),
+    "fur_dark": dict(base="#b9b0a0", pattern="hair", noise=12, bevel=12),
+    "horn": dict(base="#e2d5b2", pattern="ringed", noise=8, bevel=22),
+    "horn_tip": dict(base="#8f7d5c", pattern="ringed", noise=6, bevel=18),
+    "ice": dict(base="#a8dcf2", pattern="ice", noise=3, bevel=0),
+    "ice_deep": dict(base="#5aaedc", pattern="ice", noise=3, bevel=0),
 }
 
 
@@ -167,6 +174,12 @@ def paint_tile(material, w, h, rng):
                 c = mix(rgb("#9cf5b8"), rgb("#13702f"), d)
                 if x == y or x == y + 1:
                     c = rgb("#e8fff0")
+            elif p == "ice":
+                # clear ice: the material's own blue darkening along the shard, with a white glint down one edge
+                d = (x + y) / max(w + h - 2, 1)
+                c = mix(tint(base, 40), tint(base, -45), d)
+                if x == y or x == y + 1:
+                    c = rgb("#f2fbff")
             elif p == "hair":
                 # strands: each column a slightly different shade, with a darker parting every few texels
                 k += ((x * 7 + 3) % 5 - 2) * 6 + (-22 if x % 4 == 0 else 0) + (8 if (x + y // 3) % 7 == 0 else 0)
@@ -651,6 +664,69 @@ def sheldorian_hat():
     for p in parts:
         p["name"] = "hat"
     return parts
+
+
+HELM_GROW = 16 / 12.8  # on a helmet the helm grows from the head (12.8 wide) to the helmet shell (16), about its centre
+
+
+def skarn_helm():
+    """The Skarn's horned helm, in the head's model space: an iron cap over the top of the head with a ridge and a nose
+    guard, a thick band of white fur round its rim, a curved horn out of each side, and jagged blue ice shards rising from
+    the brow and studding the fur. Every part is named "helm", so the helmet versions grow it to fit over the helmet."""
+    left_horn = [
+        part((-1.4, 11.8, 6.3), (1.6, 14.0, 8.3), "horn"),
+        part((-2.6, 12.4, 6.5), (-0.4, 16.8, 8.1), "horn", rot=("z", 22.5, (-1.5, 12.4, 7.3))),
+        part((-2.0, 16.2, 6.7), (-0.2, 19.4, 7.9), "horn", rot=("z", -22.5, (-1.1, 16.2, 7.3))),
+        part((-0.8, 19.0, 6.9), (0.4, 21.0, 7.7), "horn_tip", rot=("z", -22.5, (-0.2, 19.0, 7.3))),
+    ]
+    parts = [
+        part((1.3, 11.6, 1.3), (14.7, 14.8, 14.7), "iron"),                                         # the cap
+        part((2.8, 14.8, 2.8), (13.2, 15.8, 13.2), "iron_light"),
+        part((7.2, 14.8, 2.2), (8.8, 16.2, 13.8), "iron_dark"),                                    # the ridge
+        part((7.2, 8.4, 0.8), (8.8, 11.8, 1.3), "iron_dark"),                                       # the nose guard
+        part((0.6, 10.6, 0.6), (15.4, 12.6, 15.4), "fur"),                                          # the fur band
+        part((0.3, 10.2, 0.3), (15.7, 10.9, 15.7), "fur_dark"),
+        # ice shards on the brow, leaning out, and studs in the fur
+        part((7.3, 15.4, 2.4), (8.7, 19.2, 3.6), "ice", rot=("x", -22.5, (8, 15.4, 3.0))),
+        part((5.0, 14.6, 2.6), (6.2, 17.4, 3.6), "ice_deep", rot=("z", 22.5, (5.6, 14.6, 3.1))),
+        part((9.8, 14.6, 2.6), (11.0, 17.4, 3.6), "ice_deep", rot=("z", -22.5, (10.4, 14.6, 3.1))),
+        part((3.4, 11.0, 0.2), (4.6, 12.4, 0.7), "ice"),
+        part((11.4, 11.0, 0.2), (12.6, 12.4, 0.7), "ice"),
+    ]
+    parts += left_horn + [mirror(p) for p in left_horn]
+    for p in parts:
+        p["name"] = "helm"
+    return parts
+
+
+def paint_helm_icon():
+    """A 16 by 16 icon of the horned helm: grey cap, white fur, ivory horns, a blue shard."""
+    rows = [
+        "................",
+        ".......B........",
+        "......BbB.......",
+        "h.....BbB.....h.",
+        "hh....iBi....hh.",
+        ".hh..iIIIi..hh..",
+        "..hhiIIIIIihh...",
+        "...hIIIIIIIh....",
+        "....iIIIIIi.....",
+        "...fffffffff....",
+        "..fFfFfFfFfFf...",
+        "..fffffffffff...",
+        "......dd........",
+        "......dd........",
+        "................",
+        "................",
+    ]
+    colours = {"B": "#5aaedc", "b": "#a8dcf2", "h": "#e2d5b2", "i": "#6c717b", "I": "#9aa0aa", "f": "#ece6da",
+               "F": "#b9b0a0", "d": "#4d515b"}
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c in colours:
+                img.putpixel((x, y), rgb(colours[c]) + (255,))
+    return img
 
 
 def safety_goggles():
@@ -1551,6 +1627,12 @@ def write_helmet(head, head_elements, mat):
             el["to"][0] += dx
             if "rotation" in el:
                 el["rotation"]["origin"][0] += dx
+        if el.get("name") == "helm":
+            el = json.loads(json.dumps(el))
+            el["from"] = [round(8 + (v - 8) * HELM_GROW, 4) for v in el["from"]]
+            el["to"] = [round(8 + (v - 8) * HELM_GROW, 4) for v in el["to"]]
+            if "rotation" in el:
+                el["rotation"]["origin"] = [round(8 + (v - 8) * HELM_GROW, 4) for v in el["rotation"]["origin"]]
         if el.get("name") in ("wreath", "hat"):
             lift = 16 - WREATH_Y + 0.05 if el["name"] == "wreath" else HAT_LIFT
             el = json.loads(json.dumps(el))
@@ -1597,6 +1679,7 @@ def main():
     built["goblin_sack"] = bake("goblin_sack", goblin_sack())
     built["sheldorian_hat"] = bake("sheldorian_hat", sheldorian_hat(), density=2)
     built["sheldorian_wings"] = (wings_model(), paint_dragonfly_wings())
+    built["skarn_helm"] = bake("skarn_helm", skarn_helm(), density=2)
     built["safety_goggles"] = bake("safety_goggles", safety_goggles(), density=6)
     GOGGLES["elements"] = built["safety_goggles"][0]
     for name, (elements, texture) in built.items():
@@ -1623,7 +1706,9 @@ def main():
     write_helmets({"antler_circlet": built["antler_circlet"][0], "dwarf_beard": built["dwarf_beard"][0],
                    "merfolk_fins": built["merfolk_fins"][0], "merfolk_fins_dusk": built["merfolk_fins_dusk"][0],
                    "bombadil_cap": built["bombadil_cap"][0],
-                   "goblin_ears": built["goblin_ears"][0], "sheldorian_hat": built["sheldorian_hat"][0]})
+                   "goblin_ears": built["goblin_ears"][0], "sheldorian_hat": built["sheldorian_hat"][0],
+                   "skarn_helm": built["skarn_helm"][0]})
+    paint_helm_icon().save(os.path.join(ASSETS, "textures", "item", "skarn_helm.png"))
     paint_hat_icon().save(os.path.join(ASSETS, "textures", "item", "sheldorian_hat.png"))
     paint_dragonfly_wings().crop((0, 0, 112, 80)).resize((22, 16), Image.LANCZOS).crop((3, 0, 19, 16)).save(
         os.path.join(ASSETS, "textures", "item", "sheldorian_wings.png"))

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:skarn_longship",
+  "display_name": "Longship",
+  "lore": [
+    "Right click water: set it down.",
+    "Seats two and carries a chest.",
+    "Nothing breaks it.",
+    "Crouch and right click it to pack it up.",
+    "Open the chest from your inventory while aboard.",
+    "Craft (Skarn): a spruce chest boat, 2 iron ingots and white wool."
+  ],
+  "base_item": "minecraft:spruce_chest_boat",
+  "stack_size": 1,
+  "rarity": "uncommon",
+  "mechanics": [
+    {
+      "name": "Set down",
+      "trigger": "on_use",
+      "actions": [
+        {
+          "type": "longship"
+        }
+      ]
+    }
+  ]
+}

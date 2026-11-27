@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:skarn_harpoon_2",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:skarn_harpoon_1",
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:amethyst_shard",
+    "minecraft:amethyst_shard"
+  ],
+  "result": "kingdoms:skarn_harpoon_2"
+}

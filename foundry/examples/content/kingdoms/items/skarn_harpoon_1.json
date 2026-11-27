@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:skarn_harpoon_1",
+  "display_name": "Harpoon",
+  "lore": [
+    "Right click: Tether, thrown 16 blocks. 12s recharge.",
+    "  A hit: 2 damage, and they're hooked for 5s, reeled in all the while.",
+    "  A shield blocks it. The line snaps past 24 blocks.",
+    "Craft: 2 iron ingots, a snowball and a stick. Fits the 2 by 2 grid.",
+    "Upgrade: 3 diamonds and 2 amethyst shards, crafted with this at a crafting table."
+  ],
+  "base_item": "minecraft:fishing_rod",
+  "texture": "kingdoms:item/skarn_harpoon_1",
+  "held_model": "kingdoms:item/held/skarn_harpoon_1",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "uncommon",
+  "attack_damage": 5,
+  "attack_speed": 1.2,
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:skarn",
+  "locked_message": "Only the Skarn can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "trigger": "on_hit_entity",
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.player.attack.strong",
+          "volume": 0.6,
+          "pitch": 0.8
+        }
+      ]
+    },
+    {
+      "name": "Tether",
+      "trigger": "on_use",
+      "cooldown_ticks": 240,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.trident.throw",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.fishing_bobber.throw",
+          "volume": 0.8,
+          "pitch": 0.6
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "tether",
+          "range": 16,
+          "speed": 2.0,
+          "particle": "minecraft:white_ash",
+          "radius": 0.6,
+          "line": true
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "tether",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 2,
+          "target": "hit",
+          "ignore_hit_delay": true,
+          "physical": true
+        },
+        {
+          "type": "tether",
+          "duration": 100,
+          "every": 10,
+          "strength": 0.45,
+          "stop": 2.5,
+          "snap": 24
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:item.trident.hit",
+          "volume": 1.0,
+          "pitch": 0.8
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:block.chain.hit",
+          "volume": 0.8,
+          "pitch": 0.6
+        }
+      ]
+    }
+  ]
+}

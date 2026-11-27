@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:skarn_harpoon_3",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:skarn_harpoon_2",
+    "minecraft:netherite_ingot",
+    "minecraft:echo_shard",
+    "minecraft:echo_shard"
+  ],
+  "result": "kingdoms:skarn_harpoon_3"
+}

@@ -107,7 +107,9 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         /** Standing on living ground: grass, moss, podzol, mycelium, rooted or coarse dirt, mud and leaves. */
         WILD,
         /** Everywhere. */
-        ANYWHERE
+        ANYWHERE,
+        /** On snow or ice: snow, snow layers, powder snow, ice, packed, blue and frosted ice (the Skarn's Cold Born). */
+        COLD
     }
 
     /** Extra movement speed (a share of base speed) where {@code ground} says. */
@@ -131,10 +133,20 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * {@code tradeDiscount} is the share taken off villager and wandering trader prices (see {@link #discount}).
      * {@code furnaceExp} is the extra share of experience for taking smelted items from a furnace (0.5 is 50% more).
      * {@code pve} makes a PvE race: no damage to or from other players ({@code foundry.mc.Pve}).
+     * {@code health} is extra max health in half hearts (4 is two more hearts). {@code reach} is an extra share of attack
+     * and block reach (0.2 is a fifth more) in place of the reach that follows size; 0 keeps the size rule. {@code sea}
+     * is the Skarn's cold and sea passives, or null.
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                         Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
-                        double furnaceExp, Farming farming, boolean pve) {
+                        double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
+                     double furnaceExp, Farming farming, boolean pve) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, furnaceExp, farming, pve,
+                    0, 0, null);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                      Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
                      double furnaceExp, Farming farming) {
@@ -282,6 +294,11 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
             "minecraft:potatoes[age=7]", "minecraft:beetroots[age=3]", "minecraft:nether_wart[age=3]",
             "minecraft:sweet_berry_bush[age=3]", "minecraft:cocoa[age=2]", "minecraft:bee_nest[honey_level=5]",
             "minecraft:beehive[honey_level=5]");
+    /** The Skarn's Wreck sense: unopened chests of shipwrecks, buried treasure and ocean ruins. */
+    public static final List<String> WRECKS = List.of("#loot:minecraft:chests/shipwreck_", "#loot:minecraft:chests/buried_treasure",
+            "#loot:minecraft:chests/underwater_ruin_");
+    /** The Skarn's sea passives (2026-11-27): Cold Born, an Icebreaker 3 blocks ahead, Sea Harvest at Luck 2. */
+    public static final Sea SKARN_SEA = new Sea(true, 3, 2);
     /** The Shel'dorian's farming passives (2026-11-10). */
     public static final Farming SHELDORIAN_FARMING = new Farming(6, 40, 0.25, 0.5, 0.25, 0.25);
     public static final List<String> NESTS = List.of("minecraft:bee_nest", "minecraft:beehive", "minecraft:turtle_egg",
@@ -319,6 +336,10 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         // no fall damage at all (owner, 2026-11-12): a fall_damage share of 1 cuts the whole of it
         r.put("race:shel_dorian", new Trait(null, null, 1.0, 0.15, new Sense("Harvest sense", HARVEST, 12, 40, 0xD8B23A), 0,
                 null, Dash.DEFAULT, null, null, false, 0.85, 0, SHELDORIAN_FARMING, false));
+        // the Skarn (no kingdom, owner 2026-11-27): a fifth bigger, two more hearts and a fifth more reach (Northern
+        // Build), faster on snow and ice, the sea passives, and a sense for wrecks
+        r.put("race:skarn", new Trait(new Stride(0.08, Ground.COLD), null, 0, 0, new Sense("Wreck sense", WRECKS, 16, 40, 0xE8F4F8), 0,
+                null, null, null, null, false, 1.2, 0, null, false, 4, 0.2, SKARN_SEA));
         return new RaceTraits(Map.copyOf(r));
     }
 
@@ -448,7 +469,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
             try {
                 ground = Ground.valueOf(s.has("ground") ? s.get("ground").getAsString().toUpperCase(java.util.Locale.ROOT) : "ANYWHERE");
             } catch (IllegalArgumentException ex) {
-                problems.add(where + " stride ground must be underground, wild or anywhere");
+                problems.add(where + " stride ground must be underground, wild, anywhere or cold");
                 ground = Ground.ANYWHERE;
             }
             stride = new Stride(share(s, "bonus", where, problems), ground);
@@ -567,9 +588,34 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         }
         // a PvE race (owner, 2026-11-14 and 2026-11-17): no damage to or from other players (foundry.mc.Pve); off unless set
         boolean pve = o.has("pve") && o.get("pve").getAsBoolean();
+        // the Skarn's Northern Build (owner, 2026-11-27): extra health and reach
+        double health = o.has("health") ? o.get("health").getAsDouble() : 0;
+        if (health < 0 || health > 20) problems.add(where + " health must be 0 to 20 (half hearts)");
+        double reach = o.has("reach") ? o.get("reach").getAsDouble() : 0;
+        if (reach < 0 || reach > 1) problems.add(where + " reach must be from 0 to 1");
+        Sea sea = null;
+        if (o.has("cold_born") || o.has("icebreaker") || o.has("sea_harvest")) {
+            int ahead = o.has("icebreaker") ? o.get("icebreaker").getAsInt() : 0;
+            if (ahead < 0 || ahead > 6) problems.add(where + " icebreaker must be 0 to 6 blocks ahead");
+            double luck = o.has("sea_harvest") ? o.get("sea_harvest").getAsDouble() : 0;
+            if (luck < 0 || luck > 5) problems.add(where + " sea_harvest must be a Luck of 0 to 5");
+            sea = new Sea(o.has("cold_born") && o.get("cold_born").getAsBoolean(), Math.max(0, Math.min(6, ahead)),
+                    Math.max(0, Math.min(5, luck)));
+        }
         return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut,
-                Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)), farming, pve);
+                Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)), farming, pve,
+                Math.max(0, Math.min(20, health)), Math.max(0, Math.min(1, reach)), sea);
     }
+
+    /**
+     * The Skarn's cold and sea passives (owner, 2026-11-27), each optional at the top of the race in race_traits.json:
+     * <ul>
+     *   <li>{@code cold_born}: no freezing, and they stay up out of powder snow unless they sneak;
+     *   <li>{@code icebreaker}: a boat they steer turns ice this many blocks ahead into water, never on held land (0 off);
+     *   <li>{@code sea_harvest}: this much Luck while they hold a fishing rod in a boat (Luck of the Sea III is 3).
+     * </ul>
+     */
+    public record Sea(boolean coldBorn, int icebreaker, double seaHarvest) {}
 
     /**
      * How many of an offer's first cost a trade discount takes off: the share of the base count, rounded, and never so

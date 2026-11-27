@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:skarn_harpoon_1",
+  "type": "shapeless",
+  "unlock_permission": "race:skarn",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:snowball",
+    "minecraft:stick"
+  ],
+  "result": "kingdoms:skarn_harpoon_1"
+}

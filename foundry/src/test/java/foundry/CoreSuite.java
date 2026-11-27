@@ -352,6 +352,23 @@ public final class CoreSuite {
                 && foundry.core.RaceTraits.defaults().of("race:azrak").scale() == 1, "Goblins and Fairies are half size, nobody else");
         check(foundry.core.RaceTraits.parse("{\"race:a\":{\"scale\":0.75}}").traits().of("race:a").scale() == 0.75, "scale is read from the file");
         check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"scale\":9}}").problems().isEmpty(), "a wild scale is reported");
+        // the Skarn (owner, 2026-11-27): Northern Build and the sea passives, built in and in the shipped file alike
+        var skarn = foundry.core.RaceTraits.defaults().of("race:skarn");
+        check(skarn.scale() == 1.2 && skarn.health() == 4 && skarn.reach() == 0.2, "the Skarn are a fifth bigger, 2 hearts tougher, a fifth longer");
+        check(skarn.stride().bonus() == 0.08 && skarn.stride().ground() == foundry.core.RaceTraits.Ground.COLD, "the Skarn are 8% faster on cold ground");
+        check(skarn.sea() != null && skarn.sea().coldBorn() && skarn.sea().icebreaker() == 3 && skarn.sea().seaHarvest() == 2,
+                "Cold Born, a 3 block Icebreaker and Luck 2 Sea Harvest");
+        check(skarn.sense().radius() == 16 && skarn.sense().blocks().equals(foundry.core.RaceTraits.WRECKS), "Wreck sense, 16 blocks");
+        check(foundry.core.RaceTraits.defaults().of("race:goblin").sea() == null && foundry.core.RaceTraits.defaults().of("race:goblin").health() == 0,
+                "nobody else gets the Skarn's passives");
+        try {
+            var shipped = foundry.core.RaceTraits.parse(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
+            check(shipped.problems().isEmpty() && shipped.traits().of("race:skarn").equals(skarn), "the shipped race_traits.json carries the Skarn as built in");
+        } catch (java.io.IOException e) {
+            check(false, "race_traits.json could not be read: " + e);
+        }
+        check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"health\":40,\"reach\":3,\"icebreaker\":20}}").problems().isEmpty(),
+                "wild health, reach and icebreaker numbers are reported");
         // the Snaghook is a fishing rod with a grapple: 80 blocks, a short recharge, and the pull carries the whole way
         for (int tier = 1; tier <= 3; tier++) {
             try {
@@ -803,7 +820,7 @@ public final class CoreSuite {
                     shape + ": every armour bone hangs from the bone it covers, so a helmet shows with a race look");
         }
         var looks = resourceJson("looks.json").getAsJsonArray();
-        check(looks.size() == 11, "the jar has Bedrock bones for the eleven head looks, has " + looks.size());
+        check(looks.size() == 12, "the jar has Bedrock bones for the twelve head looks, has " + looks.size());
         for (var e : looks) {
             String name = e.getAsString().substring(e.getAsString().indexOf(':') + 1);
             var look = resourceJson(name + ".json").getAsJsonObject();

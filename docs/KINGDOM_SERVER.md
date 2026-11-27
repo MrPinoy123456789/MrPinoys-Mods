@@ -833,6 +833,36 @@ To turn them on: deploy Foundry with `--content --worn --bedrock`, restart, then
 No LuckPerms lines: Charter answers `race:shel_dorian` from the player's race. Bedrock players get the hat but not the
 wings (back looks are not in `gen_bedrock_looks.py`, as for the Fae and the Goblins' sack); the wing dash itself works.
 
+### A third race with no kingdom: the Skarn (2026-11-27)
+
+Raiders of the frozen coast, made as the Goblins and the Shel'dorian were: an organization flagged `raceOnly`, node
+`race:skarn`. Picked from the Charter book (Pick a race) with no Discord link; they keep the race in any kingdom.
+Hollowrime is their homeland in the lore only.
+
+Foundry gives them Northern Build (1.2 size, 24 health, a fifth more reach for blows and blocks), Cold Born (+8% on snow
+and ice, no freezing, lifted out of powder snow unless sneaking), Icebreaker (a boat they steer turns plain sea ice 3
+blocks ahead into water; never on land a kingdom holds, read from Charter's land map), Sea Harvest (Luck 2 while they hold
+a fishing rod in a boat), Wreck sense (16 blocks: unopened shipwreck, buried treasure and ocean ruin chests) and a
+fur-trimmed horned helm with ice shards, on top of any helmet. All of it is `race:skarn` in `race_traits.json` and
+`worn_displays.json`.
+
+The Longship (`kingdoms:skarn_longship`, crafted by Skarn only from a spruce chest boat, 2 iron ingots and white wool) is a
+spruce chest boat marked `foundry_longship`: it seats two, nothing breaks it (a creative player still can), and a
+crouching right click packs it back into the item once nobody is aboard and the chest is empty. The chest opens from the
+inventory key while aboard. It is no faster than any boat.
+
+The Harpoon (`kingdoms:skarn_harpoon_1` to `_3`): 5, 6, 7 at 1.2. Right click throws the Tether 16 blocks (12 s
+recharge); a hit does 2, 3, 4 and hooks the target for 5 s, tugging it toward the thrower every half second (about a
+block a tug), until the time is up, it comes within 2.5 blocks, or it gets past 24 (the line snaps). A shield blocks the
+throw, as do a PvE race and protected land, since the hook needs the throw's own hit to land. The numbers are the
+`tether` action's in the item files. Crafted from 2 iron ingots, a snowball and a stick; upgraded with 3 diamonds and 2
+amethyst shards, then a netherite ingot and 2 echo shards.
+
+To turn them on: deploy Foundry with `--content --worn --bedrock` and add `race:skarn` to the live `worn_displays.json`
+races block (it replaces the built in looks), restart, then run once:
+
+    /charter admin faction createrace "Skarn"
+
 ## Locks on leaders
 
 Two knobs in `charter.json` (both default true, set both false on the kingdom server): `leadersChangeGovernance` stops

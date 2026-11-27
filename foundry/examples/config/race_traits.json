@@ -212,5 +212,28 @@
       "baby_share": 0.25,
       "hearty": 0.25
     }
+  },
+  "race:skarn": {
+    "scale": 1.2,
+    "health": 4,
+    "reach": 0.2,
+    "stride": {
+      "bonus": 0.08,
+      "ground": "cold"
+    },
+    "cold_born": true,
+    "icebreaker": 3,
+    "sea_harvest": 2,
+    "sense": {
+      "name": "Wreck sense",
+      "blocks": [
+        "#loot:minecraft:chests/shipwreck_",
+        "#loot:minecraft:chests/buried_treasure",
+        "#loot:minecraft:chests/underwater_ruin_"
+      ],
+      "radius": 16,
+      "every": 40,
+      "colour": "#E8F4F8"
+    }
   }
 }

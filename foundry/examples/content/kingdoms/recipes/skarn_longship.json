@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:skarn_longship",
+  "type": "shapeless",
+  "unlock_permission": "race:skarn",
+  "ingredients": [
+    "minecraft:spruce_chest_boat",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:white_wool"
+  ],
+  "result": "kingdoms:skarn_longship"
+}

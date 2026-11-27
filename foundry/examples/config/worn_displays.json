@@ -201,7 +201,13 @@
         "flap": true,
         "double_jump": 45
       }
-    ]
+    ],
+    "race:skarn": {
+      "item": "kingdoms:skarn_helm",
+      "slot": "head/hat",
+      "glide": false,
+      "flap": false
+    }
   },
   "skins": {
     "skin:merfolk_dusk": {

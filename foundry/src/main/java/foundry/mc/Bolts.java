@@ -176,12 +176,17 @@ public final class Bolts {
         final UUID owner;
         final Bobber line;
         final LivingEntity in;
-        int left = REEL_TICKS;
+        int left;
+        /** A Harpoon's Tether holds the line out for as long as it lasts (Tether). */
+        final boolean tethered;
 
         Reel(UUID owner, Bobber line, LivingEntity in) {
             this.owner = owner;
             this.line = line;
             this.in = in;
+            int tether = in == null ? 0 : Tether.ticksLeft(owner, in);
+            this.tethered = tether > 0;
+            this.left = Math.max(REEL_TICKS, tether);
         }
     }
 
@@ -269,7 +274,7 @@ public final class Bolts {
         while (reels.hasNext()) {
             Reel r = reels.next();
             if (r.in != null && r.in.isAlive()) r.line.follow(r.in.position().add(0, r.in.getBbHeight() / 2, 0));
-            if (--r.left <= 0) {
+            if (--r.left <= 0 || (r.tethered && !Tether.holds(r.owner, r.in))) {
                 r.line.destroy();
                 reels.remove();
             }

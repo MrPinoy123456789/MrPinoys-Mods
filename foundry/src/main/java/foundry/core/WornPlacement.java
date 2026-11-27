@@ -147,6 +147,8 @@ public record WornPlacement(float up, float back, float side, float scale, boole
         // the Shel'dorian (no kingdom, node race:shel_dorian): a straw sun hat and dragonfly wings that lift a second jump
         races.put("race:shel_dorian", List.of(new RaceLook("kingdoms:sheldorian_hat", "head/hat", false, false),
                 new RaceLook("kingdoms:sheldorian_wings", "chest/cape", false, true, FAE_DOUBLE_JUMP, 0)));
+        // the Skarn (no kingdom, node race:skarn): a fur-trimmed horned helm with ice shards, on top of any helmet
+        races.put("race:skarn", List.of(new RaceLook("kingdoms:skarn_helm", "head/hat", false, false)));
         return Map.copyOf(races);
     }
 

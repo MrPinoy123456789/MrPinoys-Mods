@@ -419,7 +419,48 @@ def sheldorian(t):
     )
 
 
-WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle, goblin, sheldorian]
+def tether(duration, every, strength, stop, snap):
+    return {"type": "tether", "duration": duration, "every": every, "strength": strength, "stop": stop, "snap": snap}
+
+
+# The Skarn Harpoon's Tether (owner, 2026-11-27): thrown 16 blocks, a hit hooks the target for 5s and reels it in a tug
+# every half second, 12s recharge, a shield turns it away (the hook needs the throw's own hit to land), and the line snaps
+# past 24 blocks. A tug carries a target about a block, so a walker comes in and a sprinter can pull away.
+TETHER_RANGE = 16
+TETHER_TICKS = 100
+TETHER_EVERY = 10
+TETHER_STRENGTH = 0.45
+TETHER_STOP = 2.5
+TETHER_SNAP = 24
+TETHER_COOLDOWN = 240
+
+
+def skarn(t):
+    hook = [2, 3, 4][t]
+    return dict(
+        key="skarn_harpoon", name="Harpoon", base="minecraft:fishing_rod", damage=[5, 6, 7][t], speed=1.2,
+        lore=[f"Right click: Tether, thrown {TETHER_RANGE} blocks. {secs(TETHER_COOLDOWN)}s recharge.",
+              f"  A hit: {hook} damage, and they're hooked for {secs(TETHER_TICKS)}s, reeled in all the while.",
+              f"  A shield blocks it. The line snaps past {TETHER_SNAP} blocks."],
+        mechanics=[
+            {"trigger": "on_hit_entity", "actions": [sound("minecraft:entity.player.attack.strong", 0.6, 0.8)]},
+            use("Tether", TETHER_COOLDOWN, [sound("minecraft:item.trident.throw", 1.0, 0.8),
+                                            sound("minecraft:entity.fishing_bobber.throw", 0.8, 0.6),
+                                            bolt("tether", TETHER_RANGE, 2.0, "minecraft:white_ash", radius=0.6, line=True)]),
+            hit("tether", [damage(hook, ignore_hit_delay=True, physical=True),
+                           tether(TETHER_TICKS, TETHER_EVERY, TETHER_STRENGTH, TETHER_STOP, TETHER_SNAP),
+                           sound("minecraft:item.trident.hit", 1.0, 0.8),
+                           sound("minecraft:block.chain.hit", 0.8, 0.6)]),
+        ],
+        upgrade=[None,
+                 ["minecraft:diamond", "minecraft:diamond", "minecraft:diamond",
+                  "minecraft:amethyst_shard", "minecraft:amethyst_shard"],
+                 ["minecraft:netherite_ingot", "minecraft:echo_shard", "minecraft:echo_shard"]],
+        upgrade_text=[None, "3 diamonds and 2 amethyst shards", "a netherite ingot and 2 echo shards"],
+    )
+
+
+WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle, goblin, sheldorian, skarn]
 DEFAULT_NS = "kingdoms"
 # The Fairies' wand used to be demo:fairy_wand, demo:fairy_wand_2 and demo:fairy_wand_3. Those ids stay as placeholders
 # that turn into the new wand in a player's inventory (replaced_by), so nobody loses one.
@@ -430,7 +471,7 @@ NUMERALS = ["", " II", " III"]
 GATES = {"azrak_pick": ("azrak", "Dwarves of Azrak"), "aurelia_oathblade": ("aurelia", "Humans of Aurelia"),
          "azurius_trident": ("azurius", "Merfolk of Azurius"), "faeloria_staff": ("faeloria", "Fae of Faeloria"),
          "everdelle_wand": ("everdelle", "Fairies of Everdelle"), "goblin_snaghook": ("goblin", "Goblins"),
-         "sheldorian_scythe": ("shel_dorian", "Shel'dorian")}
+         "sheldorian_scythe": ("shel_dorian", "Shel'dorian"), "skarn_harpoon": ("skarn", "Skarn")}
 
 # The rank 1 recipe of each weapon: a cheap starter, so a player who loses one can make another. Only players of the race
 # get it in their recipe book (unlock_permission); 4 items or fewer, so it fits the inventory's 2 by 2 grid.
@@ -449,6 +490,8 @@ STARTERS = {
                         "2 iron ingots, a string and a bone"),
     "sheldorian_scythe": (["minecraft:iron_hoe", "minecraft:iron_ingot", "minecraft:wheat", "minecraft:hay_block"],
                           "an iron hoe, an iron ingot, wheat and a hay bale"),
+    "skarn_harpoon": (["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:snowball", "minecraft:stick"],
+                      "2 iron ingots, a snowball and a stick"),
 }
 
 
