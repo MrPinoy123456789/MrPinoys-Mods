@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:enchant_stripper",
+  "placed_by": "kingdoms:enchant_stripper",
+  "display_name": "Enchant Stripper",
+  "display": {
+    "block": "minecraft:chiseled_bookshelf"
+  },
+  "bedrock_block": "minecraft:chiseled_bookshelf",
+  "station": {
+    "on_use": "foundry stripper open %uuid% %x% %y% %z%",
+    "place_permission": "*",
+    "break_permission": "*"
+  },
+  "scale": 1.0,
+  "solid": true,
+  "material": "wood",
+  "hardness": 2.5
+}

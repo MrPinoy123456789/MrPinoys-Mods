@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:enchant_stripper",
+  "type": "shaped",
+  "pattern": [
+    "GBG",
+    "SRS"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "B": "minecraft:book",
+    "S": "minecraft:bookshelf",
+    "R": "minecraft:grindstone"
+  },
+  "result": "kingdoms:enchant_stripper"
+}

@@ -75,6 +75,18 @@ final class FoundryCommands {
         return forge(player, pos);
     }
 
+    /** {@code /foundry stripper open <uuid or name> [pos]}: the Enchant Stripper block's on_use, opened on the next tick. */
+    private static int stripper(CommandSourceStack src, String who, net.minecraft.core.BlockPos pos) {
+        ServerPlayer player = findPlayer(src.getServer(), who);
+        if (player == null) {
+            src.sendFailure(Component.literal("Foundry: no player " + who + " here."));
+            return 0;
+        }
+        var server = player.level().getServer();
+        server.schedule(new net.minecraft.server.TickTask(server.getTickCount(), () -> StripperMenu.open(player, pos)));
+        return 1;
+    }
+
     /**
      * An online player by UUID or by name, as a station command names them ({@code %uuid%} or {@code %player%}). The
      * player list first, then each level's players (a gametest's mock player is in a level but not the list).
@@ -160,6 +172,12 @@ final class FoundryCommands {
                                                 .executes(ctx -> swap(ctx.getSource(),
                                                         com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "station")))))
                                 .then(Commands.literal("unswap").executes(ctx -> unswap(ctx.getSource()))))
+                        .then(Commands.literal("stripper").then(Commands.literal("open")
+                                .then(Commands.argument("target", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                        .executes(ctx -> stripper(ctx.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "target"), null))
+                                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                                .executes(ctx -> stripper(ctx.getSource(), com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "target"),
+                                                        net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(ctx, "pos")))))))
                         .then(Commands.literal("forge").then(Commands.literal("open")
                                 // a UUID or a name (a Bedrock name keeps its dot): the Forge's on_use sends %uuid%, which
                                 // EntityArgument.player() refuses at parse time (2026-11-13, the Forge never opened)

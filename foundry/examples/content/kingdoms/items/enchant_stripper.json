@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:enchant_stripper",
+  "display_name": "Enchant Stripper",
+  "lore": [
+    "Place it, then bring an enchanted thing and a book.",
+    "Moves the enchants onto the book. Curses stay."
+  ],
+  "base_item": "minecraft:knowledge_book",
+  "stack_size": 1,
+  "rarity": "rare"
+}
