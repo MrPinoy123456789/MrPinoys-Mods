@@ -102,6 +102,10 @@ public final class NetherWarden {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (fight == null || entity != fight.boss) return true;
             if (source.is(DamageTypeTags.IS_FALL)) return false;
+            // a giant can brush a ceiling or be crowded; that never hurts it
+            if (source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL) || source.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING)) {
+                return false;
+            }
             if (source.is(DamageTypeTags.IS_EXPLOSION) && !halving) {
                 // resistant to explosions: the same hit at half
                 halving = true;
@@ -143,7 +147,7 @@ public final class NetherWarden {
         int r = (int) NetherWardenPlan.ARENA_RADIUS;
         boolean held = structure != null && fight == null && landCheck.held(level.dimension().identifier().toString(),
                 spot.getX() - r, spot.getZ() - r, spot.getX() + r, spot.getZ() + r);
-        var refused = NetherWardenPlan.refusal(structure != null, spot.getY() >= minY, fight != null, held, cooling);
+        var refused = NetherWardenPlan.refusal(structure != null, spot.getY() >= minY, roomFor(level, spot), fight != null, held, cooling);
         if (refused != null) return refused;
         if (!player.isCreative()) key.shrink(1);
         fight = new Fight(level, spot, now);
@@ -155,6 +159,13 @@ public final class NetherWarden {
         }
         level.playSound(null, spot, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.5f, 0.5f);
         return null;
+    }
+
+    /** Whether the risen boss fits above a spot: its whole body clear of blocks, so it never wakes in a ceiling. */
+    static boolean roomFor(ServerLevel level, BlockPos spot) {
+        double w = NetherWardenPlan.BASE_WIDTH * NetherWardenPlan.SCALE / 2, h = NetherWardenPlan.BASE_HEIGHT * NetherWardenPlan.SCALE;
+        Vec3 c = Vec3.atBottomCenterOf(spot.above());
+        return level.noCollision(new net.minecraft.world.phys.AABB(c.x - w, c.y, c.z - w, c.x + w, c.y + h, c.z + w));
     }
 
     /** The key of the fortress or bastion at a spot, or null. */

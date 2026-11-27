@@ -46,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Looks.</b> The head look sits in the head slot; back looks (and a witch's hat) ride as displays
  *   ({@link MobRig}), put back each time the mob loads. Nothing it wears or holds ever drops.</li>
  *   <li><b>Traits.</b> Set once when it is made (size, health, knockback, a lasting effect), and on its hits.</li>
- *   <li><b>Drops.</b> Its own vanilla drops; killed by a player, 1 in 20 also drops a Soul Shard.</li>
+ *   <li><b>Drops.</b> Its own vanilla drops; killed by a player, 1 in 20 also drops a Soul Shard (never a Warden minion).</li>
  * </ul>
  *
  * Bedrock players see the plain base mob with its name: Geyser draws neither worn models on mobs nor displays.
@@ -97,6 +97,8 @@ public final class RaceMobs {
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (!(entity instanceof Mob mob) || !mob.entityTags().contains(RaceMobRules.TAG)) return;
+            // the Warden's minions never drop a shard (owner 2026-11-27), so a long fight is not a key farm
+            if (mob.entityTags().contains(NetherWarden.ADD_TAG)) return;
             if (!(source.getEntity() instanceof ServerPlayer)) return;
             if (!(mob.level() instanceof ServerLevel level)) return;
             if (RANDOM.nextDouble() < RaceMobRules.SHARD_CHANCE) {

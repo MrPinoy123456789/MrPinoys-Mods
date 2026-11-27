@@ -1918,14 +1918,15 @@ public final class CoreSuite {
     private static void netherWardenPlan() {
         var P = foundry.core.NetherWardenPlan.class;
         var R = foundry.core.NetherWardenPlan.Refusal.class;
-        check(foundry.core.NetherWardenPlan.refusal(false, true, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NOT_FORTRESS,
+        check(foundry.core.NetherWardenPlan.refusal(false, true, true, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NOT_FORTRESS,
                 "only in a fortress or bastion");
-        check(foundry.core.NetherWardenPlan.refusal(true, false, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.TOO_LOW, "y 50 or higher");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, 0) == foundry.core.NetherWardenPlan.Refusal.RUNNING, "one at a time");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, false, true, 0) == foundry.core.NetherWardenPlan.Refusal.KINGDOM_LAND,
+        check(foundry.core.NetherWardenPlan.refusal(true, false, true, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.TOO_LOW, "y 50 or higher");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true, true, false, 0) == foundry.core.NetherWardenPlan.Refusal.RUNNING, "one at a time");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, true, 0) == foundry.core.NetherWardenPlan.Refusal.KINGDOM_LAND,
                 "never on kingdom land");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, 9) == foundry.core.NetherWardenPlan.Refusal.COOLING, "cools down");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, 0) == null, "otherwise it starts");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 9) == foundry.core.NetherWardenPlan.Refusal.COOLING, "cools down");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NO_ROOM, "never in a low corridor");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 0) == null, "otherwise it starts");
         check(foundry.core.NetherWardenPlan.maxHealth(1) == 600 && foundry.core.NetherWardenPlan.maxHealth(2) == 600
                 && foundry.core.NetherWardenPlan.maxHealth(4) == 900 && foundry.core.NetherWardenPlan.maxHealth(20) == 1200,
                 "600 health from the spec, more for a bigger group, 1200 at most");

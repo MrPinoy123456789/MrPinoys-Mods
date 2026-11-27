@@ -22,7 +22,7 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
   while another Warden fight runs, when the 49 by 49 arena touches kingdom land (Charter's public map), or for 30
   minutes after that same structure last woke. The key is used up. Five seconds of soul fire, then it rises.
 - **Boss.** A wither skeleton at scale 2.2 (about 5.3 blocks tall), named, with a purple boss bar. 600 health for one or
-  two fighters, 150 more for each after, 1200 at most. Armour 10, no knockback taken, falls never hurt it, explosions
+  two fighters, 150 more for each after, 1200 at most. Armour 10, no knockback taken, falls, walls and crowding never hurt it, explosions
   hurt it at half, poison and wither never stay on it, fire never hurts it (a wither skeleton). Melee 11, which lands as
   16 on Hard, knockback 1.5, speed 0.25, follow range 32, and its own Wither on hit. It holds a Soulrender that never drops.
 - **Leash.** A 24 block circle around the key spot. It walks back past 18 blocks, is put back past 28, and drops any
@@ -72,7 +72,10 @@ themed wild spawns, never on kingdom land, vanilla drops plus a Soul Shard.
 - **Warden minions.** Skeletal Dwarf, Goblin Raider, Zombie Fairy, Drakari Wight, Skarn Reaver.
 - **Never a free look.** Every equipment slot has a drop chance of 0 and the head look is marked as a served look. The
   Drowned Merfolk's trident never drops either.
-- **Drops.** Vanilla drops, plus 1 in 20 a Soul Shard when a player kills one.
+- **Drops.** Vanilla drops, plus 1 in 20 a Soul Shard when a player kills one. Never from a Warden minion (owner pick:
+  a long fight is not a key farm).
+- **Daylight.** Anything in a zombie's or skeleton's head slot stops it burning, so wild dwarves, goblins and Skarn walk
+  by day. They still despawn as normal (a name set by code does not make a mob persistent in 26.3).
 - **Looks.** Head looks sit in the head slot; back looks ride as displays (MobRig). A witch draws nothing in its head
   slot, so the Hexer's hat rides as a display too.
 - **Bedrock** sees the plain base mob with its name and weapon.

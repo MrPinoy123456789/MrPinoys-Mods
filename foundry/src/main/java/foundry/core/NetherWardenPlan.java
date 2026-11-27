@@ -45,11 +45,15 @@ public final class NetherWardenPlan {
     public static final double ATTACK_RANGE = 5;
     public static final double ARMOUR = 10;
     public static final double SCALE = 2.2;
+    /** A wither skeleton's size at scale 1: the boss needs this times {@link #SCALE} clear above the spot. */
+    public static final double BASE_WIDTH = 0.7;
+    public static final double BASE_HEIGHT = 2.4;
 
     /** Why a summon was refused. */
     public enum Refusal {
         NOT_FORTRESS("The key only turns in a Nether Fortress or a Bastion."),
         TOO_LOW("Too deep. Climb above y 50."),
+        NO_ROOM("Not enough room. Find open ground."),
         RUNNING("The Nether Warden is already awake somewhere. Wait for that fight to end."),
         KINGDOM_LAND("Kingdom land. The Warden will not wake here."),
         COOLING("This place still smoulders. Try again later.");
@@ -62,9 +66,11 @@ public final class NetherWardenPlan {
     }
 
     /** The first reason to refuse a summon, or null when it may start. */
-    public static Refusal refusal(boolean inStructure, boolean highEnough, boolean fightRunning, boolean landHeld, long cooldownLeft) {
+    public static Refusal refusal(boolean inStructure, boolean highEnough, boolean room, boolean fightRunning, boolean landHeld,
+                                  long cooldownLeft) {
         if (!inStructure) return Refusal.NOT_FORTRESS;
         if (!highEnough) return Refusal.TOO_LOW;
+        if (!room) return Refusal.NO_ROOM;
         if (fightRunning) return Refusal.RUNNING;
         if (landHeld) return Refusal.KINGDOM_LAND;
         if (cooldownLeft > 0) return Refusal.COOLING;

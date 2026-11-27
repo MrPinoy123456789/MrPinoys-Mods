@@ -62,6 +62,10 @@ public final class NetherWardenGameTest {
             NetherWarden.minY = Integer.MAX_VALUE;
             helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.TOO_LOW, "refused too low");
             NetherWarden.minY = Integer.MIN_VALUE;
+            helper.setBlock(new BlockPos(2, 4, 2), net.minecraft.world.level.block.Blocks.NETHER_BRICKS);
+            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.NO_ROOM,
+                    "refused under a low ceiling");
+            helper.setBlock(new BlockPos(2, 4, 2), net.minecraft.world.level.block.Blocks.AIR);
             NetherWarden.landCheck = (d, x1, z1, x2, z2) -> true;
             helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.KINGDOM_LAND,
                     "refused on kingdom land");
