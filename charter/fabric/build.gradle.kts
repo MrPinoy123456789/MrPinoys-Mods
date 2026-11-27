@@ -57,6 +57,9 @@ loom {
             // space while other sessions were open. 2G ran out once the NPC site tests were added.
             // -PgametestHeap=2500m lowers it for one run on a machine short of memory; 2000m thrashes.
             vmArg("-Xmx" + ((findProperty("gametestHeap") as String?) ?: "3G"))
+            // -PgtFilter=<selector> runs only the matching gametests, for a quick loop while fixing one area,
+            // for example ./gradlew :fabric:runGameTest -PgtFilter=charter-gametest:*keep*. Ids are method based.
+            (findProperty("gtFilter") as String?)?.let { vmArg("-Dfabric-api.gametest.filter=$it") }
         }
     }
 }
