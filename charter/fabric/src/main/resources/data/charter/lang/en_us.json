@@ -580,6 +580,7 @@
   "land.admin.grow_none": "There is no player keep to grow.",
   "land.admin.shrink_line": "{name}'s keep is {size} by {size} chunks now (radius {radius}). Shrinking to radius {to} gives up {count} chunks at its edge and leaves {new} by {new}. Nothing is changed yet. Add 'apply' to do it.",
   "land.admin.shrink_done": "{name}'s keep is {new} by {new} chunks now. {count} chunks given up. State saved.",
+  "land.admin.shrink_blocked": "{name}: shrinking to radius {to} would cut off {cut} claims and leave {fixtures} of the Nexus and Primer lecterns outside the keep.",
   "land.admin.shrink_no_keep": "{name} has no keep to shrink.",
   "land.admin.grow_done": "Keeps grown: {grown}. Chunks laid down: {chunks}. Refused: {refused}. State saved.",
   "land.admin.keep_moved": "The keep of {name} now stands at {x}, {y}, {z}. The old Nexus is gone from {ox}, {oy}, {oz}.",

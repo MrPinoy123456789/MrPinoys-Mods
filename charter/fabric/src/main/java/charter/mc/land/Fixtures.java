@@ -91,6 +91,10 @@ public final class Fixtures {
 
     /** Registers the saved block. Called once from {@link LandMod#register}. */
     public static void registerBlock() {
+        // A keep shrink must not leave the Nexus or a Primer lectern outside the smaller keep (review, 2026-11-26).
+        charter.land.LandGraph.fixtureChunks = (state, core) -> of(state).ofCore(core).stream()
+                .filter(f -> f.kind() == Kind.NEXUS || f.kind() == Kind.PRIMER_LECTERN)
+                .map(f -> new charter.id.ChunkKey(f.dimension(), f.x() >> 4, f.z() >> 4)).toList();
         Persistence.block(CoreBlocks.block("land_fixtures", (state, gson) -> {
             JsonArray out = new JsonArray();
             Fixtures fixtures = of(state);

@@ -378,17 +378,53 @@ public final class LandGraph {
     }
 
     /**
+     * The chunks a keep's placed objects stand in (its Nexus, a Primer lectern), by core. They live on the Minecraft
+     * side, which sets this; the rules alone know of none.
+     */
+    public static java.util.function.BiFunction<CharterState, CoreId, List<ChunkKey>> fixtureChunks = (s, c) -> List.of();
+
+    /**
+     * What shrinking one keep to {@code radius} would do: the keep chunks it gives up, how much of the kingdom's other
+     * land would be cut off from every keep and outpost (and so go contested), and how many of the keep's placed objects
+     * would stand outside the smaller square. A shrink that would cut off land or strand an object is refused (review,
+     * 2026-11-26): with keep claims off, reach runs through held chunks only, so a dropped ring can orphan everything
+     * beyond it.
+     */
+    public record ShrinkPlan(List<ChunkKey> removed, int cutOff, int fixturesOutside, Optional<Reason> refusal) {
+    }
+
+    public ShrinkPlan shrinkPlan(Core keep, int radius) {
+        Set<ChunkKey> kept = new HashSet<>(footprint(keep.center, radius));
+        List<ChunkKey> removed = new ArrayList<>();
+        for (Claim claim : state.claimsOf(keep.owner)) {
+            if (keep.id.equals(claim.core()) && claim.fixed() && !kept.contains(claim.chunk)) removed.add(claim.chunk);
+        }
+        int cutOff = 0;
+        if (!removed.isEmpty()) {
+            Plan plan = plan(keep.owner, null, new HashSet<>(removed));
+            for (ChunkKey orphan : plan.orphans) {
+                if (!state.claimAt(orphan).map(Claim::contested).orElse(false)) cutOff++;
+            }
+        }
+        int outside = 0;
+        for (ChunkKey chunk : fixtureChunks.apply(state, keep.id)) {
+            if (!kept.contains(chunk)) outside++;
+        }
+        Optional<Reason> refusal = outside > 0 ? Optional.of(LandReasons.KEEP_SHRINK_STRANDS)
+                : cutOff > 0 ? Optional.of(LandReasons.KEEP_SHRINK_CUTS_OFF) : Optional.empty();
+        return new ShrinkPlan(List.copyOf(removed), cutOff, outside, refusal);
+    }
+
+    /**
      * Shrinks one keep to {@code radius}: the keep chunks outside the smaller square are given up, and the kingdom keeps
-     * that radius from now on. The caller has checked the radius is at least 1 and smaller than now.
+     * that radius from now on. The caller has checked the radius is at least 1 and smaller than now, and that
+     * {@link #shrinkPlan} is not refused.
      */
     public List<HistoryEvent> shrinkKeep(Core keep, int radius, long wallNow) {
-        java.util.Set<ChunkKey> kept = new java.util.HashSet<>(footprint(keep.center, radius));
         int given = 0;
-        for (Claim claim : List.copyOf(state.claimsOf(keep.owner))) {
-            if (keep.id.equals(claim.core()) && claim.fixed() && !kept.contains(claim.chunk)) {
-                state.removeClaim(claim.id);
-                given++;
-            }
+        for (ChunkKey chunk : shrinkPlan(keep, radius).removed()) {
+            state.claimAt(chunk).ifPresent(c -> state.removeClaim(c.id));
+            given++;
         }
         state.org(keep.owner).ifPresent(o -> o.keepRadius = radius);
         List<HistoryEvent> events = new ArrayList<>();
@@ -655,7 +691,7 @@ public final class LandGraph {
     }
 
     private Plan plan(OrgId owner, ChunkKey extra) {
-        return plan(owner, extra, null);
+        return plan(owner, extra, (Set<ChunkKey>) null);
     }
 
     /**
@@ -664,21 +700,21 @@ public final class LandGraph {
      * asks this before it unclaims (owner, 2026-11-16). {@code /charter unclaim} does not.
      */
     public boolean unclaimCutsOff(OrgId owner, ChunkKey chunk) {
-        Plan plan = plan(owner, null, chunk);
+        Plan plan = plan(owner, null, Set.of(chunk));
         for (ChunkKey orphan : plan.orphans) {
             if (!state.claimAt(orphan).map(Claim::contested).orElse(false)) return true;
         }
         return false;
     }
 
-    /** As {@link #plan(OrgId, ChunkKey)}, as if {@code without} were not held. */
-    private Plan plan(OrgId owner, ChunkKey extra, ChunkKey without) {
+    /** As {@link #plan(OrgId, ChunkKey)}, as if the chunks in {@code without} were not held. */
+    private Plan plan(OrgId owner, ChunkKey extra, Set<ChunkKey> without) {
         Set<ChunkKey> chunks = new LinkedHashSet<>();
         Map<ChunkKey, CoreId> assigned = new LinkedHashMap<>();
         Map<ChunkKey, Integer> hops = new HashMap<>();
         List<ChunkKey> loose = new ArrayList<>();
         for (Claim claim : state.claimsOf(owner)) {
-            if (claim.chunk.equals(without)) continue;
+            if (without != null && without.contains(claim.chunk)) continue;
             chunks.add(claim.chunk);
             if (claim.fixed() && claim.core() != null) {
                 assigned.put(claim.chunk, claim.core());
@@ -700,7 +736,7 @@ public final class LandGraph {
             List<ChunkKey> starts = new ArrayList<>();
             if (core.isKeep() && !knobs.keepClaims) {
                 for (Claim claim : state.claimsOf(owner)) {
-                    if (claim.fixed() && core.id.equals(claim.core()) && !claim.chunk.equals(without)) starts.add(claim.chunk);
+                    if (claim.fixed() && core.id.equals(claim.core()) && (without == null || !without.contains(claim.chunk))) starts.add(claim.chunk);
                 }
             }
             if (starts.isEmpty()) starts.add(core.center);

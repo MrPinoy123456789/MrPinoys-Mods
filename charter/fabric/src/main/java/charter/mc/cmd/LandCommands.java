@@ -534,12 +534,17 @@ public final class LandCommands {
         var org = found.get();
         var keep = rt.state.coresOf(org.id).stream().filter(charter.land.Core::isKeep).findFirst();
         if (keep.isEmpty()) return fail(ctx, Text.get("land.admin.shrink_no_keep", "name", org.name()));
-        int radius = new charter.land.LandGraph(rt.state, rt.knobs).radiusOf(org.id);
-        java.util.Set<charter.id.ChunkKey> kept = new java.util.HashSet<>(new charter.land.LandGraph(rt.state, rt.knobs).footprint(keep.get().center, to));
-        long count = rt.state.claimsOf(org.id).stream()
-                .filter(c -> keep.get().id.equals(c.core()) && c.fixed() && !kept.contains(c.chunk)).count();
+        var graph = new charter.land.LandGraph(rt.state, rt.knobs);
+        int radius = graph.radiusOf(org.id);
+        var plan = graph.shrinkPlan(keep.get(), to);
+        int count = plan.removed().size();
         if (!apply) {
             Outcome preview = rt.engine.preview(new Actor.Admin(ctx.getSource().getTextName()), new charter.land.actions.ShrinkKeep(org.id, to));
+            // The dry run names what would block it: land cut off, or the Nexus or a lectern left outside.
+            if (plan.cutOff() > 0 || plan.fixturesOutside() > 0) {
+                ctx.getSource().sendFailure(Chat.bad(Text.get("land.admin.shrink_blocked", "name", org.name(), "to", to,
+                        "cut", plan.cutOff(), "fixtures", plan.fixturesOutside())));
+            }
             if (preview instanceof Outcome.Refused(Reason reason)) return fail(ctx, Chat.reason(reason));
             return ok(ctx, Text.get("land.admin.shrink_line", "name", org.name(), "size", radius * 2 + 1, "radius", radius,
                     "to", to, "count", count, "new", to * 2 + 1));

@@ -12,6 +12,8 @@ import static charter.Check.check;
 import static charter.Check.eq;
 import static charter.Fixture.player;
 
+import java.util.List;
+
 /** An operator shrinks one keep (owner, 2026-11-26: the spawn keep): the edge is given up, and the size stays shrunk. */
 public final class ShrinkKeepTest {
 
@@ -21,6 +23,8 @@ public final class ShrinkKeepTest {
     public static void run() {
         shrinksOneKeepAndKeepsTheSize();
         refusesWhatIsNotSmaller();
+        refusesToCutOffLand();
+        refusesToStrandTheNexus();
     }
 
     private static ChunkKey ch(int x, int z) {
@@ -68,5 +72,49 @@ public final class ShrinkKeepTest {
         eq("2: nothing changed", 25L, fixedChunks(f, a));
         check("2: a 3 by 3 is allowed", f.admin(new ShrinkKeep(a, 1)).done());
         eq("2: 9 chunks", 9L, fixedChunks(f, a));
+    }
+
+    /** 3: with keep claims off, reach runs through held land only; a shrink that orphans land is refused (review 2026-11-26). */
+    static void refusesToCutOffLand() {
+        Fixture f = new Fixture();
+        f.knobs.keepClaims = false;
+        f.knobs.freeKeepClaims = 10;
+        f.knobs.keepRadiusChunks = 3;
+        OrgId a = kingdom(f, "Azrak", 0);
+        Core keep = f.state.coresOf(a).stream().filter(Core::isKeep).findFirst().orElseThrow();
+        f.state.addClaim(new Claim(f.state.ids.claim(), ch(4, 0), a, ClaimKind.OUTLYING, keep.id, 1, 0));
+        f.state.addClaim(new Claim(f.state.ids.claim(), ch(5, 0), a, ClaimKind.OUTLYING, keep.id, 2, 0));
+        var plan = new LandGraph(f.state, f.knobs).shrinkPlan(keep, 1);
+        eq("3: the dry plan counts both claims cut off", 2, plan.cutOff());
+        eq("3: the shrink is refused", "keep_shrink_cuts_off", f.admin(new ShrinkKeep(a, 1)).reasonKey());
+        eq("3: nothing was given up", 49L, fixedChunks(f, a));
+        check("3: the outlying land is not contested", f.state.claimAt(ch(4, 0)).map(c -> !c.contested()).orElse(false)
+                && f.state.claimAt(ch(5, 0)).map(c -> !c.contested()).orElse(false));
+        // An admin kingdom's land hangs on its keep whatever the distance, so it may shrink.
+        f.org(a).adminKingdom = true;
+        eq("3: nothing is cut off for an admin kingdom", 0, new LandGraph(f.state, f.knobs).shrinkPlan(keep, 1).cutOff());
+        check("3: so its keep shrinks", f.admin(new ShrinkKeep(a, 1)).done());
+        eq("3: to 3 by 3", 9L, fixedChunks(f, a));
+        check("3: and its land is still held, not contested", f.state.claimAt(ch(5, 0)).map(c -> !c.contested()).orElse(false));
+    }
+
+    /** 4: the keep's Nexus or Primer lectern must stay inside the smaller square (review 2026-11-26). */
+    static void refusesToStrandTheNexus() {
+        var was = LandGraph.fixtureChunks;
+        try {
+            Fixture f = new Fixture();
+            f.knobs.keepRadiusChunks = 3;
+            OrgId a = kingdom(f, "Azrak", 0);
+            Core keep = f.state.coresOf(a).stream().filter(Core::isKeep).findFirst().orElseThrow();
+            LandGraph.fixtureChunks = (s, c) -> c.equals(keep.id) ? List.of(ch(3, 2)) : List.of();
+            eq("4: a Nexus at the edge is counted", 1, new LandGraph(f.state, f.knobs).shrinkPlan(keep, 2).fixturesOutside());
+            eq("4: the shrink is refused", "keep_shrink_strands", f.admin(new ShrinkKeep(a, 2)).reasonKey());
+            eq("4: nothing was given up", 49L, fixedChunks(f, a));
+            LandGraph.fixtureChunks = (s, c) -> c.equals(keep.id) ? List.of(ch(0, 0)) : List.of();
+            check("4: with it in the middle the shrink runs", f.admin(new ShrinkKeep(a, 2)).done());
+            eq("4: to 5 by 5", 25L, fixedChunks(f, a));
+        } finally {
+            LandGraph.fixtureChunks = was;
+        }
     }
 }
