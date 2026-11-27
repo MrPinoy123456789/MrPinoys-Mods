@@ -77,6 +77,7 @@ public final class ThroneGameTest {
             sword.set(DataComponents.CUSTOM_NAME, Component.literal("Oathkeeper"));
             ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
             shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 5))));
+            rebel.getInventory().clearContent(); // the book a brand new player is handed would join the stash
             rebel.getInventory().setItem(0, sword);
             rebel.getInventory().setItem(1, new ItemStack(Items.BREAD, 3));
             rebel.getInventory().setItem(2, new ItemStack(Items.COBBLESTONE, 64));

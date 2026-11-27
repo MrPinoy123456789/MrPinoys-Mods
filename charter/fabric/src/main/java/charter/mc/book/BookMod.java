@@ -48,8 +48,6 @@ public final class BookMod {
 
     /** Under a second played: vanilla's own clock, kept in the player's stats file across restarts. */
     static final int FIRST_JOIN_TICKS = 20;
-    /** Players handed their first book since this server started, so two joins before the stats are saved give one. */
-    private static final java.util.Set<UUID> FIRST_GIVEN = ConcurrentHashMap.newKeySet();
 
     /**
      * On joining: a brand new player gets one book, everyone gets the login line a moment later, and an operator's Admin
@@ -57,14 +55,15 @@ public final class BookMod {
      */
     public static void onJoin(ServerPlayer player) {
         if (!CharterServer.running()) return;
-        if (firstJoin(player) && FIRST_GIVEN.add(player.getUUID())) giveBook(player, CharterBook.create());
+        if (firstJoin(player)) giveBook(player, CharterBook.create());
         LOGIN_DUE.put(player.getUUID(), (long) player.level().getServer().getTickCount() + LOGIN_LINE_DELAY_TICKS);
         AdminBook.ensure(player);
     }
 
     /**
      * A very first join: under a second played and never left the server, by vanilla's own stats. Nothing extra is
-     * stored, and a returning player never counts, restart or not.
+     * stored, and a returning player never counts, restart or not (leaving counts at once, so a quick rejoin is no
+     * first join either).
      */
     public static boolean firstJoin(ServerPlayer player) {
         var stats = player.getStats();
