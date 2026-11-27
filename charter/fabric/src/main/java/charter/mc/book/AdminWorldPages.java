@@ -40,6 +40,7 @@ final class AdminWorldPages {
         out.add(go(player, Text.get("admin.guild.button"), null, p -> guild(p, null)));
         out.add(go(player, Text.get("admin.markers.button"), null, p -> markers(p, null)));
         out.add(go(player, Text.get("admin.fixtures.button"), null, p -> fixtures(p, null)));
+        out.add(go(player, Text.get("admin.buildareas.button"), null, p -> buildAreas(p, null)));
         out.addAll(AdminCurrencyPages.worldButtons(player));
         return out;
     }
@@ -138,6 +139,46 @@ final class AdminWorldPages {
                     ran(p, "charter admin season spot add " + name, AdminWorldPages::season);
                 }),
                 BookDialogs.back(player, p -> season(p, null))));
+    }
+
+    // ---- build areas ----
+
+    /** Every build area, each opening its switches. Making and shaping areas stays with the wand and the typed commands. */
+    static void buildAreas(ServerPlayer player, Result notice) {
+        List<BookButton> buttons = new ArrayList<>();
+        for (charter.mc.land.BuildAreas.Area a : charter.mc.land.BuildAreas.all()) {
+            String name = a.name;
+            buttons.add(go(player, name, null, p -> buildArea(p, name, null)));
+        }
+        List<Component> body = List.of(BookDialogs.text(Text.get(buttons.isEmpty() ? "admin.buildareas.none" : "admin.buildareas.intro")));
+        BookDialogs.show(player, BookDialogs.operatorList(Text.get("admin.buildareas.button"), with(notice, body), buttons, back(player)));
+    }
+
+    /** One area's fight and death switches: PvP, Friendly PvP, which deaths it saves, and gear drops. */
+    static void buildArea(ServerPlayer player, String name, Result notice) {
+        charter.mc.land.BuildAreas.Area a = charter.mc.land.BuildAreas.named(name).orElse(null);
+        if (a == null) {
+            buildAreas(player, failed(Text.get("area.unknown", "name", name)));
+            return;
+        }
+        Page again = (p, n) -> buildArea(p, name, n);
+        String ref = FormValues.quote(a.name);
+        List<BookButton> buttons = new ArrayList<>();
+        buttons.add(go(player, Text.get("admin.buildarea.pvp", "state", word(a.pvp)), null,
+                p -> ran(p, "charter admin area pvp " + ref + (a.pvp ? " off" : " on"), again)));
+        buttons.add(go(player, Text.get("admin.buildarea.friendly", "state", word(a.friendly)), null,
+                p -> ran(p, "charter admin area friendly " + ref + (a.friendly ? " off" : " on"), again)));
+        buttons.add(go(player, Text.get(a.saveAll ? "admin.buildarea.saves_all" : "admin.buildarea.saves_players"), null,
+                p -> ran(p, "charter admin area saves " + ref + (a.saveAll ? " players" : " all"), again)));
+        buttons.add(go(player, Text.get("admin.buildarea.drops", "state", word(a.drops)), null,
+                p -> ran(p, "charter admin area drops " + ref + (a.drops ? " off" : " on"), again)));
+        List<Component> body = List.of(BookDialogs.text(charter.mc.land.BuildAreas.row(a)), BookDialogs.text(Text.get("admin.buildarea.intro")));
+        BookDialogs.show(player, BookDialogs.operatorList(a.name, with(notice, body), buttons,
+                BookDialogs.back(player, p -> buildAreas(p, null))));
+    }
+
+    private static String word(boolean on) {
+        return Text.get(on ? "area.word_on" : "area.word_off");
     }
 
     // ---- guild boards and contracts ----

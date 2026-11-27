@@ -198,7 +198,8 @@ public final class CombatLog {
         // Nor is a Juggernaut arena, where nobody dies (a saved player's heal fires this event after the save), nor a
         // hit on or by a frozen player: a body there would lose for real what the arena keeps.
         if (charter.mc.moderation.Freeze.frozen(victim) || charter.mc.moderation.Freeze.frozen(hitter)) return null;
-        if (charter.mc.season.JuggernautWorld.inRunningArena(victim) || charter.mc.season.JuggernautWorld.inRunningArena(hitter)) return null;
+        // A Friendly PvP area is the same: its fights are knock outs.
+        if (charter.mc.land.FriendlyAreas.noCombat(victim) || charter.mc.land.FriendlyAreas.noCombat(hitter)) return null;
         return hitter;
     }
 

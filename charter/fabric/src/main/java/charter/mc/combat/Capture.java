@@ -305,6 +305,8 @@ public final class Capture {
         if (!on(victim.getUUID())) return no(why, "off");
         // A Juggernaut round's kills are plain kills, so the title passes (owner, 2026-11-19).
         if (charter.mc.season.JuggernautWorld.plainKill(attacker, victim)) return no(why, "juggernaut");
+        // A Friendly PvP area's kills are knock outs, never a down (owner, 2026-11-26).
+        if (charter.mc.land.FriendlyAreas.at(victim) != null) return no(why, "friendly");
         // No cell is in reach of the Frontier, so a down there is a plain kill (owner, 2026-11-21).
         if (charter.mc.Frontier.in(victim)) return no(why, "frontier");
         OrgId staff = attacker == victim ? null : staffSide(attacker);
@@ -538,8 +540,8 @@ public final class Capture {
         if (carry != null) restoreMode(victim);
         if (!victim.isAlive() || !(victim.level() instanceof ServerLevel level)) return;
         DamageSource src = killer != null ? level.damageSources().playerAttack(killer) : level.damageSources().genericKill();
-        // In a running Juggernaut arena nobody dies: the save stands in for the death (title, heal, freeze), once.
-        if (charter.mc.season.JuggernautWorld.savesFromDeath(victim, src)) return;
+        // In a running Juggernaut arena or a Friendly PvP area nobody dies: the save stands in for the death, once.
+        if (charter.mc.land.FriendlyAreas.anySave(victim, src)) return;
         FINISHING.add(id);
         try {
             victim.setInvulnerableTime(0);

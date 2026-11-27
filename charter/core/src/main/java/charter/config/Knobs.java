@@ -721,6 +721,9 @@ public final class Knobs {
     public double juggernautScale = 0.25;
     /** Reach on players and mobs added to the Juggernaut, as a share (0.2 is a fifth more), for the bigger body. Block reach stays. */
     public double juggernautReachBonus = 0.2;
+    // ---- Friendly PvP build areas (charter.mc.land.FriendlyAreas; owner, 2026-11-26) ----
+    /** Seconds a player knocked out in a Friendly PvP area stays frozen. 0 lets them straight back up. */
+    public int friendlyDownSeconds = 10;
     /** Chunks from an outpost's flag chunk to its plot edge: 1 makes a 3 by 3 plot. */
     public int seasonPlotRadius = 1;
     /** Days a season runs; it ends at the daily count on or after this. */
@@ -1102,6 +1105,7 @@ public final class Knobs {
                 || !(juggernautScale >= 0) || juggernautScale > 2 || !(juggernautReachBonus >= 0) || juggernautReachBonus > 2) {
             out.add("juggernaut minutes must be at least 1; overtime, extra health (to 1000) and damage bonus (to 10), scale and reach (to 2) not negative.");
         }
+        if (friendlyDownSeconds < 0) out.add("friendlyDownSeconds cannot be negative.");
         if (hillMinutes < 1 || hillOvertimeMinutes < 0 || hillNearBlocks < 1 || hillAreaBlocks < 1) {
             out.add("hill minutes and blocks must be at least 1, overtime and hold seconds not negative.");
         }

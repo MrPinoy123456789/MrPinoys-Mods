@@ -70,6 +70,17 @@ public final class BuildAreas {
         public boolean pvp = false;
         /** A death here drops gear as in the wild (owner, 2026-11-19: "default is keep inventory but have a toggle"). */
         public boolean drops = false;
+        /**
+         * Friendly PvP (owner, 2026-11-26: "that way we could have bar fighting in the tavern"): players fight as with
+         * {@link #pvp}, but a death here does not happen. They are healed, frozen a few seconds and keep everything. See
+         * {@link FriendlyAreas}. Off by default.
+         */
+        public boolean friendly = false;
+        /**
+         * With {@link #friendly} on, every death here is saved: players, mobs, falls, lava (owner, 2026-11-26: "Every death
+         * is saved by default (with the option to switch it off)"). Off: only a death another player caused is saved.
+         */
+        public boolean saveAll = true;
         /** The whitelist, by UUID, with the name last seen for listing. */
         public Map<String, String> builders = new LinkedHashMap<>();
         public List<Spot> chunks = new ArrayList<>();
@@ -132,6 +143,12 @@ public final class BuildAreas {
                                 .then(Commands.literal("drops").then(name()
                                         .then(Commands.literal("on").executes(c -> drops(c, true)))
                                         .then(Commands.literal("off").executes(c -> drops(c, false)))))
+                                .then(Commands.literal("friendly").then(name()
+                                        .then(Commands.literal("on").executes(c -> friendly(c, true)))
+                                        .then(Commands.literal("off").executes(c -> friendly(c, false)))))
+                                .then(Commands.literal("saves").then(name()
+                                        .then(Commands.literal("all").executes(c -> saves(c, true)))
+                                        .then(Commands.literal("players").executes(c -> saves(c, false)))))
                                 .then(Commands.literal("whitelist").then(name().executes(BuildAreas::builders)
                                         .then(Commands.literal("on").executes(c -> whitelist(c, true)))
                                         .then(Commands.literal("off").executes(c -> whitelist(c, false)))
@@ -381,6 +398,7 @@ public final class BuildAreas {
                 "build", Text.get(a.build ? "area.word_on" : "area.word_off"),
                 "whitelist", Text.get(a.whitelist ? "area.word_on" : "area.word_off"), "builders", a.builders.size());
         if (a.pvp) row += Text.get("area.row_pvp");
+        if (a.friendly) row += Text.get(a.saveAll ? "area.row_friendly" : "area.row_friendly_players");
         return a.drops ? row + Text.get("area.row_drops") : row;
     }
 
@@ -483,6 +501,36 @@ public final class BuildAreas {
         return result;
     }
 
+    /** Friendly PvP on or off for one area; the whole server is told when it flips. */
+    private static int friendly(CommandContext<CommandSourceStack> ctx, boolean on) {
+        if (!CharterServer.running()) return 0;
+        Area area = area(ctx);
+        if (area == null) return fail(ctx, unknown(ctx));
+        boolean changed = area.friendly != on;
+        area.friendly = on;
+        String line = Text.get(on ? "area.friendly_on" : "area.friendly_off", "name", area.name);
+        if (on) line += " " + Text.get(area.saveAll ? "area.saves_all" : "area.saves_players", "name", area.name);
+        int result = ok(ctx, line, changed);
+        if (changed) {
+            ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
+                    Text.get(on ? "area.now_friendly_on" : "area.now_friendly_off", "name", area.name))
+                    .withStyle(net.minecraft.ChatFormatting.GOLD), false);
+        }
+        return result;
+    }
+
+    /** In a Friendly PvP area: every death saved, or only deaths another player caused. */
+    private static int saves(CommandContext<CommandSourceStack> ctx, boolean all) {
+        if (!CharterServer.running()) return 0;
+        Area area = area(ctx);
+        if (area == null) return fail(ctx, unknown(ctx));
+        boolean changed = area.saveAll != all;
+        area.saveAll = all;
+        String line = Text.get(all ? "area.saves_all" : "area.saves_players", "name", area.name);
+        if (!area.friendly) line += " " + Text.get("area.saves_not_friendly", "ref", quoted(area.name));
+        return ok(ctx, line, changed);
+    }
+
     /** Whether a death in this area drops gear; off keeps it, as in spawn. */
     private static int drops(CommandContext<CommandSourceStack> ctx, boolean on) {
         if (!CharterServer.running()) return 0;
@@ -534,12 +582,14 @@ public final class BuildAreas {
 
     /** For the action bar on entry: the area's name and whether building is open, crew only or closed. */
     static String entryKey(Area area) {
+        if (area.friendly) return area.saveAll ? "entry.area_friendly" : "entry.area_friendly_players";
         if (area.pvp) return "entry.area_pvp";
         if (!area.build) return "entry.area_closed";
         return area.whitelist ? "entry.area_crew" : "entry.area_open";
     }
 
     static String state(Area area) {
-        return area.name + ":" + (area.build ? 1 : 0) + (area.whitelist ? 1 : 0) + (area.pvp ? 1 : 0);
+        return area.name + ":" + (area.build ? 1 : 0) + (area.whitelist ? 1 : 0) + (area.pvp ? 1 : 0)
+                + (area.friendly ? 1 : 0) + (area.saveAll ? 1 : 0);
     }
 }
