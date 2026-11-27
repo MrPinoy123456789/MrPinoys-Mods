@@ -12,6 +12,7 @@ import charter.org.actions.ChooseMercenaryRace;
 import charter.org.actions.CreateKingdom;
 import charter.org.actions.CreateRace;
 import charter.org.actions.Leave;
+import charter.org.actions.PickTag;
 import charter.org.actions.SetRace;
 import charter.org.actions.TakeKingdomRace;
 
@@ -49,6 +50,7 @@ public final class MercenaryTest {
         aMemberTakesTheirKingdomsRace();
         anOpenRaceIsKeptLikeAKingdomlessOne();
         aMercenaryNeedsALinkButAKingdomlessRaceDoesNot();
+        aNeutralPicksTheirTag();
     }
 
     private static OrgId kingdom(Fixture f, String name, int x) {
@@ -362,5 +364,37 @@ public final class MercenaryTest {
         linked.remove(mo);
         eq("17: unlinked, not even their own race", "not_linked", f.as(mo, new ChooseMercenaryRace(mo, azrak)).reasonKey());
         check("17: staff need no link", f.admin(new ChooseMercenaryRace(mo, azrak)).done());
+    }
+
+    /** 18: a Neutral picks [Mercenary] or [Neutral]; it stays a tag, and mercenaries and members have no pick. */
+    static void aNeutralPicksTheirTag() {
+        Fixture f = new Fixture();
+        OrgId goblin = goblins(f);
+        OrgId azrak = kingdom(f, "Azrak", 0);
+        // Mercenaries closed: a kingdomless race makes a Neutral.
+        f.knobs.mercenaryChoiceEnabled = false;
+        f.seen(RIA);
+        check("18: Ria picks Goblin", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).done());
+        check("18: she is a Neutral", charter.guild.Guild.neutral(f.state, RIA));
+        check("18: shown as Neutral by default", !charter.guild.Guild.showsMercenary(f.state, RIA));
+        eq("18: nobody picks for her", "not_you", f.as(LEO, new PickTag(RIA, true)).reasonKey());
+        check("18: she picks Mercenary", f.as(RIA, new PickTag(RIA, true)).done());
+        check("18: the pick is kept", f.state.player(RIA).showMercenary);
+        check("18: she shows as Mercenary", charter.guild.Guild.showsMercenary(f.state, RIA));
+        check("18: but is still no mercenary", !charter.guild.Guild.mercenary(f.state, RIA) && charter.guild.Guild.neutral(f.state, RIA));
+        check("18: she picks Neutral again", f.as(RIA, new PickTag(RIA, false)).done());
+        check("18: and shows as Neutral", !charter.guild.Guild.showsMercenary(f.state, RIA));
+        // A real mercenary has nothing to pick.
+        f.knobs.mercenaryChoiceEnabled = true;
+        f.seen(LEO);
+        check("18: Leo becomes a mercenary", f.as(LEO, new ChooseMercenaryRace(LEO, azrak)).done());
+        check("18: a mercenary is not a Neutral", !charter.guild.Guild.neutral(f.state, LEO));
+        eq("18: a mercenary has no pick", "not_neutral", f.as(LEO, new PickTag(LEO, false)).reasonKey());
+        check("18: and shows as Mercenary", charter.guild.Guild.showsMercenary(f.state, LEO));
+        // A member has no pick either, and a pick made as a Neutral never shows while in a kingdom.
+        check("18: Ria picks Mercenary", f.as(RIA, new PickTag(RIA, true)).done());
+        enter(f, RIA, azrak);
+        eq("18: a member has no pick", "not_neutral", f.as(RIA, new PickTag(RIA, false)).reasonKey());
+        check("18: a member shows no unattached tag", !charter.guild.Guild.showsMercenary(f.state, RIA));
     }
 }

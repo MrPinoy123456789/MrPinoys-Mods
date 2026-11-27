@@ -63,6 +63,7 @@
       "charter.gametest.BattleGameTest",
       "charter.gametest.BeefWarGameTest",
       "charter.gametest.RaceNodeGameTest",
+      "charter.gametest.TagPickGameTest",
       "charter.gametest.KeepShrinkGameTest",
       "charter.gametest.RacePickAndTakeGameTest",
       "charter.gametest.HardeningGameTest",

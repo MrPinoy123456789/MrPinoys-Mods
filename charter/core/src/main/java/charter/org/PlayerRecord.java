@@ -61,6 +61,11 @@ public final class PlayerRecord {
      * operator sets one.
      */
     public boolean keepsRace;
+    /**
+     * True for a Neutral (a race, no kingdom, no mercenary) who picked the [Mercenary] tag in the book (owner,
+     * 2026-11-27). Only the tag and the Discord roster read it; they stay no mercenary. False, the default, shows [Neutral].
+     */
+    public boolean showMercenary;
     /** Wall time their last request to leave was kept (turned down); the wait before asking again counts from it. */
     public long leaveKeptAt;
     /** The kingdom they last left; null if none is known. */

@@ -51,6 +51,20 @@ public final class Guild {
                 && !state.knownPlayer(player).map(r -> r.notMercenary).orElse(false);
     }
 
+    /** A Neutral: a race, no kingdom, and no mercenary. Only they pick between the [Neutral] and [Mercenary] tags. */
+    public static boolean neutral(CharterState state, PlayerId player) {
+        return state.membership(player).isEmpty() && state.raceOf(player).isPresent() && !mercenary(state, player);
+    }
+
+    /**
+     * Whether someone with a race and no kingdom wears the [Mercenary] tag: a mercenary, or a Neutral who chose it. The
+     * tag over the head and the Discord roster both ask this, so they never disagree. It gives no mercenary rights.
+     */
+    public static boolean showsMercenary(CharterState state, PlayerId player) {
+        if (mercenary(state, player)) return true;
+        return neutral(state, player) && state.knownPlayer(player).map(r -> r.showMercenary).orElse(false);
+    }
+
     /** The goals of this kingdom's war on the target. Only the attacker may hire in phase 1. */
     public static List<WarBook.Goal> goals(CharterState state, OrgId kingdom, OrgId target) {
         return state.wars.goals.stream().filter(g -> g.attacker.equals(kingdom) && g.defender.equals(target)).toList();

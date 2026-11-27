@@ -31,6 +31,7 @@ public final class OrgReasons {
     public static final Reason RACE_CHOSEN = new Reason("race_chosen", "You already have a race and it cannot be changed. Only an operator can.");
     public static final Reason RACE_NOT_TAKEN = new Reason("race_not_taken", "You already have your kingdom's race, or it has none to take.");
     public static final Reason MERC_CLOSED = new Reason("merc_closed", "Mercenaries are closed for now. Join a kingdom, or pick a kingdomless race.");
+    public static final Reason NOT_NEUTRAL = new Reason("not_neutral", "Only a Neutral picks their tag.");
     public static final Reason NOT_YOU = new Reason("not_you", "Only that player can do this.");
     public static final Reason NOT_LINKED = new Reason("not_linked", "Link your Discord first: /charter discord link");
     public static final Reason THEY_NOT_LINKED = new Reason("they_not_linked", "They need to link Discord first: /charter discord link");

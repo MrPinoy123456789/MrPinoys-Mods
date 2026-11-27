@@ -53,6 +53,7 @@ public final class CoreTypes {
                 .register("org.decline_invite", charter.org.actions.DeclineInvite.class)
                 .register("org.choose_mercenary_race", ChooseMercenaryRace.class)
                 .register("org.take_kingdom_race", charter.org.actions.TakeKingdomRace.class)
+                .register("org.pick_tag", charter.org.actions.PickTag.class)
                 .register("org.leave", Leave.class)
                 .register("org.ask_leave", charter.org.actions.AskToLeave.class)
                 .register("org.answer_leave", charter.org.actions.AnswerLeave.class)

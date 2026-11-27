@@ -100,6 +100,26 @@ public final class StandPages {
                 BookDialogs.back(player, p -> page(p, null))));
     }
 
+    /**
+     * For a Neutral only: the button that swaps their tag between [Neutral] and [Mercenary] (owner, 2026-11-27). "Where I
+     * stand" is a member's page, and a Neutral has no kingdom, so the newcomer More page carries it. Null for anyone else.
+     * It comes back to {@code parent} with a short line, and the new tag shows at once.
+     */
+    public static BookButton tagButton(ServerPlayer player, java.util.function.BiConsumer<ServerPlayer, String> parent) {
+        if (!CharterServer.running()) return null;
+        CharterRuntime rt = CharterServer.runtime();
+        PlayerId me = new PlayerId(player.getUUID());
+        if (!charter.guild.Guild.neutral(rt.state, me)) return null;
+        boolean toMercenary = !charter.guild.Guild.showsMercenary(rt.state, me);
+        String label = Text.get(toMercenary ? "book.tag.show_mercenary" : "book.tag.show_neutral");
+        String done = Text.get(toMercenary ? "book.tag.now_mercenary" : "book.tag.now_neutral");
+        return BookDialogs.act(player, label, null, p -> BookRouter.run(p, new charter.org.actions.PickTag(new PlayerId(p.getUUID()), toMercenary),
+                line -> {
+                    if (CharterServer.running()) charter.mc.Tags.applyTo(p, CharterServer.runtime());
+                    parent.accept(p, BookResult.of(line, done));
+                })).icon(BookIcons.WAR);
+    }
+
     /** A gold heading, then the lines, cut to the section limit. */
     static Component section(String headingKey, List<String> lines) {
         StringBuilder text = new StringBuilder();

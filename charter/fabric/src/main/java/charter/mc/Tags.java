@@ -20,7 +20,7 @@ import java.util.Optional;
 /**
  * A coloured [tag] in front of each player's name in chat, the tab list and over their head: their kingdom's name, or
  * Mercenary for a mercenary, or Neutral for someone else with a race and no kingdom (a Goblin or Shel'dorian waiting for a
- * kingdom, a former member while mercenaries are closed). It is a scoreboard team per tag whose prefix carries the colour, so
+ * kingdom, a former member while mercenaries are closed). A Neutral may pick the Mercenary tag in the book instead. It is a scoreboard team per tag whose prefix carries the colour, so
  * it follows the player on its own. Colours come from the {@code tagColors} knob (kingdom name lower case to a hex
  * colour, and {@code mercenary}); a kingdom with no entry gets no tag. Only teams this class made are touched, so a
  * player on someone else's team keeps it.
@@ -108,7 +108,8 @@ public final class Tags {
             return rt.state.org(rt.state.root(membership.get().org())).map(o -> charter.mc.map.MapView.colourKey(o.name())).orElse(null);
         }
         if (rt.state.raceOf(player).isEmpty()) return null;
-        return charter.guild.Guild.mercenary(rt.state, player) ? MERCENARY : NEUTRAL;
+        // A Neutral who picked [Mercenary] in the book shows it (owner, 2026-11-27); they are still no mercenary.
+        return charter.guild.Guild.showsMercenary(rt.state, player) ? MERCENARY : NEUTRAL;
     }
 
     /** Mercenary or Neutral: a tag with no kingdom behind it, so no rank and no season title. */

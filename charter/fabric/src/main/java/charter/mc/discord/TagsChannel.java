@@ -153,8 +153,9 @@ final class TagsChannel {
     }
 
     /**
-     * Neutral then Mercenary: everyone with a race and no kingdom, by the same test as their tag over the head (a mercenary
-     * by {@link charter.guild.Guild#mercenary}, the rest neutral). Each in name order, with race and Discord, no rank.
+     * Neutral then Mercenary: everyone with a race and no kingdom, by the same test as their tag over the head
+     * ({@link charter.guild.Guild#showsMercenary}: a mercenary, or a Neutral who picked the Mercenary tag; the rest
+     * neutral). Each in name order, with race and Discord, no rank.
      */
     static List<TagsBoard.Kingdom> unattached(CharterState st, Function<PlayerId, String> name, Function<PlayerId, String> discord,
                                               String neutralName, String mercenaryName) {
@@ -163,7 +164,7 @@ final class TagsChannel {
         for (var record : st.allPlayers()) {
             PlayerId p = record.id;
             if (st.membership(p).isPresent() || st.raceOf(p).isEmpty()) continue;
-            (charter.guild.Guild.mercenary(st, p) ? mercenary : neutral).add(p);
+            (charter.guild.Guild.showsMercenary(st, p) ? mercenary : neutral).add(p);
         }
         return List.of(section(st, NEUTRAL, neutralName, neutral, name, discord), section(st, MERCENARY, mercenaryName, mercenary, name, discord));
     }

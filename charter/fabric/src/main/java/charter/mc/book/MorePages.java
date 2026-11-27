@@ -67,6 +67,9 @@ public final class MorePages {
         buttons.add(LinkPages.button(player, MorePages::newcomer));
         BookButton money = MoneyPages.button(player, MorePages::newcomer);
         if (money != null) buttons.add(money);
+        // A Neutral picks [Neutral] or [Mercenary] by their name here (owner, 2026-11-27).
+        BookButton tag = StandPages.tagButton(player, MorePages::newcomer);
+        if (tag != null) buttons.add(tag);
         if (!NewcomerPages.primerOnHome(player)) buttons.add(charter.mc.hints.PrimerPage.button(player, MorePages::newcomer));
         if (!NewcomerPages.bookOnHome(player)) buttons.add(newBook(player, MorePages::newcomer));
         BookDialogs.show(player, BookDialogs.list(Text.get("book.more.title"), BookDialogs.withNotice(notice, List.of()), buttons,

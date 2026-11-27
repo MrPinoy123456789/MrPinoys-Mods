@@ -192,6 +192,7 @@ public final class CoreBlocks {
             if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
             if (p.notMercenary) o.addProperty("notMercenary", true);
             if (p.keepsRace) o.addProperty("keepsRace", true);
+            if (p.showMercenary) o.addProperty("showMercenary", true);
             if (p.leaveKeptAt > 0) o.addProperty("leaveKeptAt", p.leaveKeptAt);
             if (p.formerKingdom != null) o.add("formerKingdom", gson.toJsonTree(p.formerKingdom));
             if (p.formerKingdomSince > 0) o.addProperty("formerKingdomSince", p.formerKingdomSince);
@@ -231,6 +232,8 @@ public final class CoreBlocks {
             p.mercSince = num(o, "mercSince");
             p.notMercenary = bool(o, "notMercenary");
             p.keepsRace = bool(o, "keepsRace");
+            // Missing in a save from before the pick: they show [Neutral].
+            p.showMercenary = bool(o, "showMercenary");
             p.leaveKeptAt = num(o, "leaveKeptAt");
             p.formerKingdom = get(o, "formerKingdom", OrgId.class, gson);
             p.formerKingdomSince = num(o, "formerKingdomSince");

@@ -57,6 +57,29 @@ final class StoreTest {
         guestsRoundTripAndOldSavesRead();
         theRaidsRoundTripAndOldSavesRead();
         theSeasonRoundTripsAndOldSavesRead();
+        theTagPickRoundTripsAndOldSavesRead();
+    }
+
+    /** A Neutral's [Mercenary] pick reads back; a save from before the pick, or a Neutral who never picked, shows Neutral. */
+    static void theTagPickRoundTripsAndOldSavesRead() throws Exception {
+        FullState f = FullState.build();
+        f.state.player(f.alice).showMercenary = false;
+        Path dir = Files.createTempDirectory("charter-tag-pick");
+        store(dir).save(f.state, f.clock.now());
+        CharterState back = store(dir).load(f.knobs, f.clock.now()).state();
+        check("tag pick: every field reads back", DeepCompare.diff(f.state, back).isEmpty());
+        check("tag pick: the Mercenary pick reads back", back.player(f.bob).showMercenary);
+        check("tag pick: no pick stays Neutral", !back.player(f.alice).showMercenary);
+        JsonObject saved = read(dir);
+        boolean written = false;
+        for (JsonElement e : saved.getAsJsonObject("players").getAsJsonArray("players")) {
+            if (e.getAsJsonObject().has("showMercenary")) written = true;
+        }
+        check("tag pick: it is written", written);
+        CharterStore.Loaded old = edited(f, root -> {
+            for (JsonElement e : root.getAsJsonObject("players").getAsJsonArray("players")) e.getAsJsonObject().remove("showMercenary");
+        });
+        check("tag pick: an old save shows Neutral", !old.state().player(f.bob).showMercenary);
     }
 
     static CharterStore store(Path dir) {

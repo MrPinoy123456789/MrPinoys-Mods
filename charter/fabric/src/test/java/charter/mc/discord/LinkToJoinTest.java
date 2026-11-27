@@ -204,6 +204,13 @@ public final class LinkToJoinTest {
         st.player(merc).notMercenary = true;
         var after = TagsChannel.unattached(st, names::get, p -> "", "Neutral", "Mercenary");
         check("roster: an empty section still shows", after.get(1).members().isEmpty() && after.get(0).members().size() == 4);
+        // A Neutral who picked the [Mercenary] tag is listed under Mercenary, as their tag shows (owner, 2026-11-27).
+        st.player(gob).showMercenary = true;
+        var picked = TagsChannel.unattached(st, names::get, p -> "", "Neutral", "Mercenary");
+        check("roster: a Neutral who picked Mercenary is listed there",
+                picked.get(1).members().stream().map(TagsBoard.Member::name).toList().equals(List.of("Gob"))
+                        && picked.get(0).members().size() == 3);
+        st.player(gob).showMercenary = false;
 
         List<TagsBoard.Kingdom> all = new ArrayList<>(List.of(new TagsBoard.Kingdom("k1", "Aurelia", List.of())));
         all.addAll(two);
