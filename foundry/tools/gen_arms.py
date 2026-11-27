@@ -38,7 +38,7 @@ LOOKS = {}
 # Arms with their own 3D art, made by gen_weapon_models.py: the item points at that model and this script leaves it be.
 DRAWN = {"stoneward", "tide_net", "tidebreaker", "glimmerlance", "arquebus", "quake_maul", "thornglaive",
          "sticky_shiv", "windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike", "climbing_hook",
-         "war_drum"}
+         "war_drum", "clanger"}
 
 MELEE_TAGS = ["minecraft:enchantable/melee_weapon", "excellentenchants:swords_axes"]
 MAGIC_TAGS = ["foundry:enchantable/magic"]
@@ -476,6 +476,37 @@ def sticky_shiv():
     )
 
 
+def clanger():
+    """The Goblins' mace (owner, 2026-11-27, docs/2026-11-27-goblin-mace-design.md: one tier, Pounce, a flat Drop Bonk
+    and no vanilla smash, "Give it mace enchants like the quake maul does"). An iron sword base, so no smash: a hit
+    while falling 2 blocks (the Brace Pike's own height) rings for a flat 4 more, and Pounce hops them up to make one.
+    Breach and Density as on the maul (ArmourPierce), Wind Burst as vanilla's."""
+    return dict(
+        key="clanger", name="Clanger", base="minecraft:iron_sword", rarity="epic",
+        damage=8, speed=1.0, enchantable=(15, UNWORN_MACE_TAGS), race=("goblin", "Goblins"),
+        lore=["Hit while falling from 2 blocks up: Drop Bonk, 4 extra damage.",
+              "  Full swings only. Climb, cling, let go, ding.",
+              "Right click: Pounce, a hop 3 blocks up and 4 out. 10s recharge.",
+              "Breach: armour blocks 15% less a level, as on a mace.",
+              "Density: swing 0.5 more a level.",
+              "Never wears."],
+        mechanics=[
+            {"trigger": "on_hit_entity",
+             "conditions": [{"type": "falling", "blocks": 2}, {"type": "full_blow"}],
+             "actions": [damage(4, ignore_hit_delay=True, physical=True),
+                         sound("minecraft:block.bell.use", 1.0, 1.2),
+                         sound("minecraft:entity.player.attack.strong", 0.8, 0.8),
+                         shape("burst", 10, 0.8, "hit", particle="minecraft:note")]},
+            use("Pounce", 200, [{"type": "lift", "strength": 0.7, "forward": 0.4},
+                                sound("minecraft:block.bell.use", 1.2, 0.8),
+                                shape("ring", 16, 0.9, particle="minecraft:cloud")]),
+        ],
+        # a pinched village bell for the head, netherite to hold it, an echo shard for the ring, a bone for the haft
+        recipe=(["minecraft:bell", "minecraft:netherite_ingot", "minecraft:echo_shard", "minecraft:bone"],
+                "bell, netherite ingot, echo shard, bone"),
+    )
+
+
 def climbing_hook():
     return dict(
         key="climbing_hook", name="Climbing Hook", base="minecraft:fishing_rod", rarity="uncommon",
@@ -586,7 +617,9 @@ ARMS = [windbreak, trackers_sling, gutting_knife, guardbreaker, brace_pike, ston
         # the flyer counter of 2026-11-20
         bola,
         # the Merfolk's fish call of 2026-11-27
-        shoal_conch]
+        shoal_conch,
+        # the Goblins' mace of 2026-11-27
+        clanger]
 
 COLLECTED = None
 

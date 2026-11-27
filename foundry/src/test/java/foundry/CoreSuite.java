@@ -1576,7 +1576,7 @@ public final class CoreSuite {
     /** The nine PvP arms (tools/gen_arms.py): each loads whole, stays under the yardstick and has a recipe. */
     static final String[] ARMS = {"windbreak", "trackers_sling", "gutting_knife", "guardbreaker", "brace_pike", "stoneward",
             "tide_net", "climbing_hook", "war_drum", "tidebreaker", "glimmerlance", "arquebus", "quake_maul", "thornglaive",
-            "sticky_shiv"};
+            "sticky_shiv", "clanger"};
 
     private static void arms() throws Exception {
         Path assets = Path.of("examples/assets");
@@ -1665,10 +1665,15 @@ public final class CoreSuite {
                 }
             }
             // the Quake Maul's swing takes Density V too: half a damage a level (owner, 2026-11-13)
-            if (name.equals("quake_maul")) melee += 0.5 * 5;
+            // so does the Clanger's (owner, 2026-11-27: "Give it mace enchants like the quake maul does"), counted as if every
+            // swing were a Drop Bonk; plain, 12 a second, under 12.8
+            if (name.equals("clanger")) check(Math.abs(melee * def.attackSpeed() + perSecond - 12) < 0.01,
+                    "the Clanger, every swing a Drop Bonk, does 12 a second unenchanted");
+            if (name.equals("quake_maul") || name.equals("clanger")) melee += 0.5 * 5;
             double total = melee * def.attackSpeed() + perSecond;
-            // owner, 2026-11-13: the maul and the gun were raised past the 12.8 yardstick, to stay level with a gliding spear
-            double cap = name.equals("arquebus") ? 14.5 : name.equals("quake_maul") ? 14.6 : 12.8;
+            // owner, 2026-11-13: the maul and the gun were raised past the 12.8 yardstick, to stay level with a gliding spear;
+            // the Clanger with Density V shares the maul's line, the price of its mace enchants (2026-11-27)
+            double cap = name.equals("arquebus") ? 14.5 : name.equals("quake_maul") || name.equals("clanger") ? 14.6 : 12.8;
             check(total <= cap + 0.01, name + " does " + total + " damage a second, at most the " + cap + " yardstick");
             if (name.equals("arquebus")) {
                 // fully enchanted it stays under the cap (a 10 shot since Steady Aim went, 2026-11-14), and it takes the

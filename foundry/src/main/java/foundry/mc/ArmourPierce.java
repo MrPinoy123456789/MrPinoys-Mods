@@ -24,7 +24,10 @@ public final class ArmourPierce {
     /** Vanilla Breach takes this much armour off a level. */
     static final float VANILLA_BREACH = 0.15f;
 
-    static final Map<String, Rule> RULES = Map.of("kingdoms:quake_maul", new Rule(0.30f, 0.05f, 0.5f));
+    // the Clanger (owner, 2026-11-27: "Give it mace enchants like the quake maul does"): no built-in pierce, Breach at
+    // vanilla's rate, and the swing takes Density as the maul's does
+    static final Map<String, Rule> RULES = Map.of("kingdoms:quake_maul", new Rule(0.30f, 0.05f, 0.5f),
+            "kingdoms:clanger", new Rule(0f, VANILLA_BREACH, 0.5f));
 
     private ArmourPierce() {}
 
@@ -34,7 +37,7 @@ public final class ArmourPierce {
         return rule == null ? VANILLA_BREACH : rule.breachPerLevel();
     }
 
-    /** Damage a swing of this weapon adds for its Density level (the Quake Maul: half a level), else 0. */
+    /** Damage a swing of this weapon adds for its Density level (the Quake Maul and the Clanger: half a level), else 0. */
     public static float densityBonus(ServerLevel level, ItemStack weapon) {
         if (weapon == null || weapon.isEmpty() || !(weapon.getItem() instanceof FoundryItem f)) return 0;
         Rule rule = RULES.get(f.contentId());

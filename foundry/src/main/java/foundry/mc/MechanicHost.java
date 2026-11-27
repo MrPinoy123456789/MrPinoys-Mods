@@ -262,6 +262,9 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "crashed" -> Tidewater.crashed(player) == Boolean.parseBoolean(condition.param("value", "true"));
             case "charging" -> ArmsRuntime.charging(player, contentId) == Boolean.parseBoolean(condition.param("value", "true"));
             case "gliding" -> player.isFallFlying() == Boolean.parseBoolean(condition.param("value", "true"));
+            case "falling" -> (!player.isFallFlying() && !player.getAbilities().flying
+                    && player.fallDistance >= condition.decimalParam("blocks", 2)) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "full_blow" -> Combo.fullNow(player) == Boolean.parseBoolean(condition.param("value", "true"));
             case "has_item" -> ArmsRuntime.hasItem(player, ArmsRuntime.itemOf(condition.param("item", "minecraft:air")),
                     condition.intParam("count", 1)) == Boolean.parseBoolean(condition.param("value", "true"));
             case "flag" -> ArmsRuntime.flag(player, contentId, condition.param("flag", ""))
@@ -603,7 +606,11 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "crash" -> Tidewater.undertow(player, hit, action);
             case "lift" -> {
                 Vec3 v = player.getDeltaMovement();
-                player.setDeltaMovement(v.x, Math.max(0, v.y) + action.decimalParam("strength", 0.6), v.z);
+                double forward = action.decimalParam("forward", 0);
+                Vec3 look = forward > 0 ? new Vec3(player.getLookAngle().x, 0, player.getLookAngle().z) : Vec3.ZERO;
+                if (look.lengthSqr() > 1.0E-6) look = look.normalize().scale(forward);
+                else look = Vec3.ZERO;
+                player.setDeltaMovement(v.x + look.x, Math.max(0, v.y) + action.decimalParam("strength", 0.6), v.z + look.z);
                 player.syncVelocity = true;
                 player.resetFallDistance();
                 FairyFlight.lifted(player);

@@ -676,6 +676,30 @@ def sticky_shiv():
     return parts
 
 
+def clanger():
+    """The Goblins' mace: a pinched village bell, dented iron gone rusty, jammed mouth up on a string wrapped bone handle,
+    nails hammered through the rim, a netherite band holding it on, a red rag tied under it and an echo crack glowing
+    teal down one side. No gold anywhere, so it never reads as the Crown Mace."""
+    parts = [
+        box(7.25, 8.75, -3.0, 10.4, "bone_grip", 0.75),                               # the bone handle
+        box(6.9, 9.1, -3.7, -2.6, "bone_white", 0.95),                                # the knuckle end
+        box(6.8, 9.2, 8.4, 10.2, "patch_red", 1.0), box(9.2, 9.7, 6.6, 9.0, "patch_red", 0.3),  # the rag and its tail
+        box(6.5, 9.5, 10.2, 11.2, "netherite", 1.25),                                 # the band
+        box(6.0, 10.0, 11.2, 12.4, "rust_iron", 1.6),                                 # the bell's crown
+        box(5.2, 10.8, 12.4, 14.6, "crude_iron", 2.2),                                # the shoulder
+        box(4.6, 11.4, 14.6, 17.4, "crude_iron", 2.7),                                # the waist
+        box(4.0, 12.0, 17.4, 18.8, "iron_dark", 3.1),                                 # the lip
+        box(4.4, 11.6, 18.8, 19.2, "rust_iron", 2.8),                                 # the mouth's rim
+        box(3.2, 4.0, 17.6, 18.4, "iron_light", 0.35), box(12.0, 12.8, 17.6, 18.4, "iron_light", 0.35),  # nails
+        box(7.6, 8.4, 17.6, 18.4, "iron_light", 3.6),
+        box(5.0, 5.6, 13.0, 14.0, "rust_iron", 2.3), box(10.2, 10.8, 15.4, 16.6, "rust_iron", 2.8),  # dents
+        box(8.6, 9.2, 12.6, 17.2, "glow_teal", 2.75), box(9.2, 9.8, 14.0, 15.2, "glow_teal", 2.75),  # the echo crack
+    ]
+    for y in (-1.8, -0.9, 0.0, 0.9, 1.8):                                           # the string wrap
+        parts.append(box(7.15, 8.85, y, y + 0.45, "string", 0.85))
+    return parts
+
+
 # ---- the PvP arms for anyone, and the War Drum (single tier, tools/gen_arms.py), once vanilla looks ----
 
 def windbreak():
@@ -1427,6 +1451,7 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "crown_mace": lambda: model("crown_mace", crown_mace(), "minecraft:item/handheld_mace"),
            "thornglaive": lambda: model("thornglaive", thornglaive()),
            "sticky_shiv": lambda: model("sticky_shiv", sticky_shiv()),
+           "clanger": lambda: model("clanger", clanger(), "minecraft:item/handheld_mace"),
            "windbreak": lambda: model("windbreak", windbreak(), "minecraft:item/crossbow", 45),
            "trackers_sling": lambda: model("trackers_sling", trackers_sling()),
            "gutting_knife": lambda: model("gutting_knife", gutting_knife()),
