@@ -34,11 +34,13 @@ import net.minecraft.world.phys.Vec3;
  * counting; a pufferfish among them adds 3 seconds of Poison I. The bite is the Merfolk's own hit (a player attack in
  * their name), so the PvE race rule, land protection and friendly fire judge it as they judge a blow by hand.
  *
- * <p>While in a shoal a fish's own wandering, fleeing and panic are paused (its MOVE goals, held only in memory), so it
- * goes where it is steered. The bite comes from the fish with the Merfolk as the one behind it, so a held weapon's
+ * <p>While in a shoal a fish's own wandering, fleeing and panic are paused (its MOVE goals, kept off by the ShoalSwim
+ * mixin, held only in memory), so it goes where it is steered, and a pufferfish stings nobody by touch (ShoalPufferfish):
+ * it poisons only through the bite. The bite comes from the fish with the Merfolk as the one behind it, so a held weapon's
  * melee extras (thorns, guards, punch) never fire on it.
  *
- * <p>It ends when the 30 seconds run out, or the Merfolk leaves the water, logs out, dies or changes world; the fish
+ * <p>It ends when the 30 seconds run out, or the Merfolk is out of the water for over a second (a leap or a breach is
+ * fine), logs out, dies or changes world; the fish
  * just swim on as before. Fish a player has named or let out of a bucket are left alone. Nothing is saved to the world.
  */
 public final class ShoalConch {
@@ -48,15 +50,25 @@ public final class ShoalConch {
     public static final double REACH = 8.0;
     /** A fish bites when it is this close to the target. */
     static final double BITE = 2.5;
+    /** Ticks a caller may be out of the water (a leap, a breach) before the call ends. */
+    static final int DRY_GRACE = 20;
     /** Ticks between bites. */
     static final int BITE_EVERY = 20;
     public static final float MOB_BITE = 1.0f;
     public static final float PLAYER_BITE = 0.5f;
     static final int POISON_TICKS = 60;
 
+    /** nextBite[0] is the tick of the next bite, nextBite[1] the last tick the caller was in water. */
     record Shoal(UUID owner, List<AbstractFish> fish, long until, LivingEntity[] target, long[] nextBite) {}
 
     private static final Map<UUID, Shoal> BY_OWNER = new HashMap<>();
+    /** Every fish in a shoal now, for the mixins. */
+    private static final Set<AbstractFish> SHOALED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** True while this fish is in someone's shoal (ShoalSwim, ShoalPufferfish). */
+    public static boolean inShoal(AbstractFish fish) {
+        return !SHOALED.isEmpty() && SHOALED.contains(fish);
+    }
 
     private ShoalConch() {}
 
@@ -97,8 +109,9 @@ public final class ShoalConch {
         List<AbstractFish> fish = new ArrayList<>(near.subList(0, Math.min(count, near.size())));
         if (fish.isEmpty()) return 0;
         for (AbstractFish f : fish) goals(f).disableControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE);
+        SHOALED.addAll(fish);
         long now = level.getServer().getTickCount();
-        BY_OWNER.put(caller.getUUID(), new Shoal(caller.getUUID(), fish, now + ticks, new LivingEntity[1], new long[] {now + BITE_EVERY}));
+        BY_OWNER.put(caller.getUUID(), new Shoal(caller.getUUID(), fish, now + ticks, new LivingEntity[1], new long[] {now + BITE_EVERY, now}));
         for (AbstractFish f : fish) level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, f.getX(), f.getY(), f.getZ(), 6, 0.2, 0.2, 0.2, 0.05);
         return fish.size();
     }
@@ -127,7 +140,10 @@ public final class ShoalConch {
     /** Gives every fish of a shoal its own swimming back. */
     private static void release(Shoal s) {
         if (s == null) return;
-        for (AbstractFish f : s.fish()) goals(f).enableControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE);
+        for (AbstractFish f : s.fish()) {
+            SHOALED.remove(f);
+            goals(f).enableControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE);
+        }
         s.fish().clear();
     }
 
@@ -136,14 +152,18 @@ public final class ShoalConch {
         long now = server.getTickCount();
         for (Shoal s : new ArrayList<>(BY_OWNER.values())) {
             ServerPlayer caller = server.getPlayerList().getPlayer(s.owner());
-            if (caller == null || !caller.isAlive() || !caller.isInWater() || now >= s.until()) {
+            if (caller != null && caller.isInWater()) s.nextBite()[1] = now;
+            if (caller == null || !caller.isAlive() || now - s.nextBite()[1] > DRY_GRACE || now >= s.until()) {
                 BY_OWNER.remove(s.owner(), s);
                 release(s);
                 continue;
             }
             s.fish().removeIf(f -> {
                 boolean lost = f.isRemoved() || !f.isAlive() || f.level() != caller.level();
-                if (lost) goals(f).enableControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE);
+                if (lost) {
+                    SHOALED.remove(f);
+                    goals(f).enableControlFlag(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE);
+                }
                 return lost;
             });
             if (s.fish().isEmpty()) {
@@ -163,7 +183,9 @@ public final class ShoalConch {
                 Vec3 push = goal.subtract(f.position());
                 if (push.lengthSqr() > 1.0e-4) f.setDeltaMovement(f.getDeltaMovement().scale(0.5).add(push.normalize().scale(0.12)));
             }
-            if (chase && now >= s.nextBite()[0]) {
+            // a target still in its hurt window is waited out (the next tick tries again), so a bite never eats the
+            // caller's own next blow
+            if (chase && now >= s.nextBite()[0] && !hurtWindow(target)) {
                 s.nextBite()[0] = now + BITE_EVERY;
                 bite(caller, s.fish(), target);
             }
@@ -184,8 +206,8 @@ public final class ShoalConch {
         }
         if (biters == 0) return false;
         ServerLevel level = caller.level();
+        if (hurtWindow(target)) return false;
         float amount = biters * (target instanceof Player ? PLAYER_BITE : MOB_BITE);
-        target.damageCooldownTime = 0;
         // a player's attack in the caller's name, struck by the fish: land rules, the PvE line and kill credit see the
         // caller, and nothing that wants a blow by hand (thorns, guards, a held weapon's extras) does
         var type = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
@@ -197,6 +219,11 @@ public final class ShoalConch {
         return true;
     }
 
+    /** True while a hit on the target would land inside its hurt window (the first half, as the game counts it). */
+    static boolean hurtWindow(LivingEntity target) {
+        return target.damageCooldownTime > 10;
+    }
+
     static void forget(UUID owner) {
         dismiss(owner);
     }
@@ -204,5 +231,6 @@ public final class ShoalConch {
     static void clear() {
         for (Shoal s : BY_OWNER.values()) release(s);
         BY_OWNER.clear();
+        SHOALED.clear();
     }
 }

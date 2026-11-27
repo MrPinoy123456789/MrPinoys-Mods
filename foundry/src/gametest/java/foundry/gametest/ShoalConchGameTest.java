@@ -195,8 +195,8 @@ public final class ShoalConchGameTest {
         });
     }
 
-    /** Leaving the water ends the call; the fish swim on as before. */
-    @GameTest(maxTicks = 40)
+    /** Leaving the water for over a second ends the call (a leap does not); the fish swim on as before. */
+    @GameTest(maxTicks = 60)
     public void leavingTheWaterEndsTheCall(GameTestHelper helper) {
         tank(helper);
         var a = player(helper, 1.5, 1.5, null);
@@ -206,11 +206,58 @@ public final class ShoalConchGameTest {
             helper.assertValueEqual(ShoalConch.fishOf(a.getUUID()).size(), 1, "the fish left a caller still in water");
             up(helper, a);
             wet(a, false);
-            helper.runAfterDelay(3, () -> {
-                helper.assertTrue(ShoalConch.fishOf(a.getUUID()).isEmpty(), "the call outlived leaving the water");
-                helper.succeed();
+            helper.runAfterDelay(5, () -> {
+                helper.assertValueEqual(ShoalConch.fishOf(a.getUUID()).size(), 1, "a moment out of the water ended the call");
+                helper.runAfterDelay(20, () -> {
+                    helper.assertTrue(ShoalConch.fishOf(a.getUUID()).isEmpty(), "the call outlived leaving the water");
+                    helper.succeed();
+                });
             });
         });
+    }
+
+    /**
+     * A pufferfish in the shoal stings nobody by touch (it poisons only through the bite, the caller's own hit), and a
+     * shoal fish's own swimming stays paused past the game's turn every 5 ticks; both come back when the call ends.
+     */
+    @GameTest(maxTicks = 40)
+    public void aShoalPufferStingsNobodyAndShoalFishStayPaused(GameTestHelper helper) {
+        tank(helper);
+        var a = player(helper, 1.5, 1.5, null);
+        var friend = player(helper, 2.5, 1.5, null);
+        var puffer = (net.minecraft.world.entity.animal.fish.Pufferfish) fish(helper, EntityTypes.PUFFERFISH, 1.5, 2.5);
+        var wild = (net.minecraft.world.entity.animal.fish.Pufferfish) fish(helper, EntityTypes.PUFFERFISH, 6.5, 6.5);
+        helper.assertValueEqual(ShoalConch.call(a, 6, 2, 600), 1, "fish that came");
+        helper.assertTrue(ShoalConch.inShoal(puffer) && !ShoalConch.inShoal(wild), "only the called puffer is in the shoal");
+        puffer.setPuffState(2);
+        float health = friend.getHealth();
+        for (var p : List.of(a, friend)) puffer.playerTouch(p);
+        helper.assertFalse(a.hasEffect(MobEffects.POISON) || friend.hasEffect(MobEffects.POISON), "a shoal puffer stung by touch");
+        helper.assertValueEqual(friend.getHealth(), health, "health after a shoal puffer's touch");
+        // the same touch from a puffer outside any shoal still stings, as in the game
+        wild.setPuffState(2);
+        wild.playerTouch(friend);
+        helper.assertTrue(friend.hasEffect(MobEffects.POISON), "a wild puffer no longer stings");
+        helper.runAfterDelay(12, () -> {
+            helper.assertTrue(moveOff(puffer), "a shoal fish swims on its own again within a few ticks");
+            ShoalConch.dismiss(a.getUUID());
+            helper.assertFalse(moveOff(puffer) || ShoalConch.inShoal(puffer), "a fish stayed paused after the call");
+            helper.succeed();
+        });
+    }
+
+    /** Whether the fish's MOVE goals are switched off now. */
+    @SuppressWarnings("unchecked")
+    private static boolean moveOff(AbstractFish f) {
+        try {
+            var goals = ((foundry.mixin.MobGoals) f).foundry$goals();
+            var field = net.minecraft.world.entity.ai.goal.GoalSelector.class.getDeclaredField("disabledFlags");
+            field.setAccessible(true);
+            return ((java.util.Set<net.minecraft.world.entity.ai.goal.Goal.Flag>) field.get(goals))
+                    .contains(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
