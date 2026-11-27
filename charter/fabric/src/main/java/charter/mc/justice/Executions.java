@@ -96,8 +96,7 @@ public final class Executions {
         }
         if (!player.isAlive()) return;
         if (charter.mc.land.FriendlyAreas.noDeath(player)) {
-            // Nobody dies in a Juggernaut arena or a Friendly PvP area saving every death: owed, it runs when they leave
-            // it or the round ends.
+            // Nobody dies in a Juggernaut arena or a Friendly PvP area: owed, it runs when they leave it or the round ends.
             boolean already = CharterServer.runtime().state.knownPlayer(prisoner).map(r -> r.executionOwed).orElse(false);
             oweAfterArena(prisoner, takesItems);
             if (!already) charter.mc.CharterMod.LOG.info("Charter: an execution of {} waits: they are where nobody dies", player.getPlainTextName());
