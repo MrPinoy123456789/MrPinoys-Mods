@@ -209,7 +209,13 @@ public final class RaceTraitsRuntime {
     /** For a test: sets how much attack reach follows size, as the file's reachScaleStrength would. */
     public static void reachStrengthForTest(double strength) {
         traits = new RaceTraits(traits.races(), strength, traits.combatPauseSeconds(), traits.glideSpearSpeedCap(),
-                traits.combatRechargeMultiplier(), traits.rocketCombatSeconds());
+                traits.combatRechargeMultiplier(), traits.rocketCombatSeconds(), traits.pveHitBy());
+    }
+
+    /** For a test: sets who may hurt a PvE player, as the file's pveHitBy would. */
+    public static void pveHitByForTest(List<String> hitBy) {
+        traits = new RaceTraits(traits.races(), traits.reachStrength(), traits.combatPauseSeconds(), traits.glideSpearSpeedCap(),
+                traits.combatRechargeMultiplier(), traits.rocketCombatSeconds(), List.copyOf(hitBy));
     }
 
     /** The reach strength in force. */

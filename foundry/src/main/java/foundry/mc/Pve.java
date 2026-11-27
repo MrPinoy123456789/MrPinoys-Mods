@@ -25,6 +25,10 @@ import net.minecraft.world.entity.TraceableEntity;
  * damage, effect, shove, pull, launch, fire, theft, lost wing charge or shield put on cooldown. Its sounds and particles
  * still play. Mobs, the world, and a player's own powers on themselves are untouched. A swing at a player across the
  * line shows the attacker one action bar line, at most every 3 seconds.
+ *
+ * <p>Staff are the exception (owner, 2026-11-26: "make sheldorian attackable by mods kingdom and op"): a player that
+ * {@code pveHitBy} in race_traits.json names (operators and the admin kingdom by default) may hurt a PvE player and land
+ * harmful effects on one, as with anyone. Only that way round: a PvE player still cannot hurt staff or anyone else.
  */
 public final class Pve {
     /** The line a swing across the PvE line shows the attacker. */
@@ -72,7 +76,27 @@ public final class Pve {
     public static boolean apart(Entity actor, Entity target) {
         if (!(target instanceof ServerPlayer b)) return false;
         ServerPlayer a = playerBehind(actor);
-        return a != null && a != b && (is(a) || is(b));
+        return a != null && a != b && (is(a) || is(b)) && !(is(b) && mayHitPve(a));
+    }
+
+    /** Whether this player is one pveHitBy names: an operator for "op", a member for "kingdom:<name>", else a node. */
+    public static boolean mayHitPve(ServerPlayer player) {
+        for (String who : RaceTraitsRuntime.traits().pveHitBy()) {
+            if (who.equalsIgnoreCase("op")) {
+                if (player.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(
+                        net.minecraft.server.permissions.PermissionLevel.GAMEMASTERS))) return true;
+            } else if (who.regionMatches(true, 0, "kingdom:", 0, 8)) {
+                String name = who.substring(8).trim();
+                if (MechanicHost.kingdomOf.apply(player).filter(name::equalsIgnoreCase).isPresent()) return true;
+            } else {
+                try {
+                    if (Gate.hasNode(player, who)) return true;
+                } catch (RuntimeException notANode) {
+                    // not a valid node (a typo in the file): it names nobody
+                }
+            }
+        }
+        return false;
     }
 
     /** The player behind an entity: itself, the owner of a projectile, lit TNT or a potion cloud, or a tamed pet's owner. */

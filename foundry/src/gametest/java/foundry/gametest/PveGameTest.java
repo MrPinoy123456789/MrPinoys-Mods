@@ -317,6 +317,91 @@ public final class PveGameTest {
         helper.succeed();
     }
 
+    /** Kingdoms for the staff tests, by player; anyone else is asked of the real lookup. */
+    private static final java.util.Map<java.util.UUID, String> KINGDOMS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static {
+        var real = MechanicHost.kingdomOf;
+        MechanicHost.kingdomOf = p -> KINGDOMS.containsKey(p.getUUID()) ? java.util.Optional.of(KINGDOMS.get(p.getUUID())) : real.apply(p);
+    }
+
+    /**
+     * Staff may hurt a Shel'dorian (owner, 2026-11-26: "make sheldorian attackable by mods kingdom and op"): an operator,
+     * a member of the admin kingdom and a holder of a listed node hit and slow one; the Shel'dorian still hurts none of
+     * them, and an ordinary player or another kingdom's member is still kept out.
+     */
+    @GameTest(maxTicks = 20)
+    public void staffMayHurtAPvePlayer(GameTestHelper helper) {
+        var op = player(helper, 1.5, 1.5);
+        var muddle = player(helper, 3.5, 1.5);
+        var mod = player(helper, 5.5, 1.5);
+        var azrak = player(helper, 1.5, 5.5);
+        var plain = player(helper, 3.5, 5.5);
+        var b = player(helper, 3.5, 3.5);
+        var level = helper.getLevel();
+        var ops = level.getServer().getPlayerList();
+        var opId = new net.minecraft.server.players.NameAndId(op.getGameProfile());
+        var before = RaceTraitsRuntime.traits().pveHitBy();
+        try {
+            ops.op(opId, java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER), java.util.Optional.empty());
+            KINGDOMS.put(muddle.getUUID(), "Mossbeard's Muddle");
+            KINGDOMS.put(azrak.getUUID(), "Azrak");
+            TestPerms.grant(mod, "foundry:pve_staff");
+            RaceTraitsRuntime.pveHitByForTest(java.util.List.of("op", "kingdom:mossbeard's muddle", "foundry:pve_staff"));
+            on(b);
+            for (var staff : java.util.List.of(op, muddle, mod)) {
+                helper.assertTrue(Pve.mayHitPve(staff), "staff is named by pveHitBy");
+                helper.assertFalse(Pve.apart(staff, b), "staff may reach a PvE player");
+                helper.assertTrue(Pve.apart(b, staff), "a PvE player still may not reach staff");
+                reset(b);
+                helper.assertTrue(b.hurtServer(level, level.damageSources().playerAttack(staff), 1), "staff could not hurt a PvE player");
+                helper.assertFalse(staff.hurtServer(level, level.damageSources().playerAttack(b), 1), "a PvE player hurt staff");
+                helper.assertTrue(b.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40), staff), "staff could not slow a PvE player");
+                helper.assertFalse(staff.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40), b), "a PvE player slowed staff");
+                // the staff hit goes through their powers too
+                reset(b);
+                MechanicHost.strike("stone", staff, b);
+                helper.assertTrue(b.hasEffect(MobEffects.GLOWING), "a staff power did nothing to a PvE player");
+            }
+            for (var other : java.util.List.of(azrak, plain)) {
+                helper.assertFalse(Pve.mayHitPve(other), "an ordinary player is not staff");
+                helper.assertTrue(Pve.apart(other, b), "an ordinary player is still kept out");
+                reset(b);
+                helper.assertFalse(b.hurtServer(level, level.damageSources().playerAttack(other), 1), "an ordinary player hurt a PvE player");
+            }
+            // with the list empty, nobody gets through, operators included
+            RaceTraitsRuntime.pveHitByForTest(java.util.List.of());
+            helper.assertTrue(Pve.apart(op, b) && Pve.apart(muddle, b), "an empty pveHitBy lets nobody through");
+        } finally {
+            RaceTraitsRuntime.pveHitByForTest(before);
+            ops.deop(opId);
+            KINGDOMS.remove(muddle.getUUID());
+            KINGDOMS.remove(azrak.getUUID());
+            TestPerms.revoke(mod, "foundry:pve_staff");
+            off(b);
+        }
+        helper.succeed();
+    }
+
+    /** Every power, from an operator on a Shel'dorian: each lands as it would on anyone. */
+    @GameTest(maxTicks = 20)
+    public void everyStaffPowerReachesAPvePlayer(GameTestHelper helper) {
+        var a = player(helper, 1.5, 1.5, null, "race:aurelia", "race:everdelle", "race:faeloria", "race:azurius", "race:azrak",
+                "race:goblin", "race:shel_dorian");
+        var b = player(helper, 1.5, 3.5, null);
+        var ops = helper.getLevel().getServer().getPlayerList();
+        var id = new net.minecraft.server.players.NameAndId(a.getGameProfile());
+        try {
+            ops.op(id, java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER), java.util.Optional.empty());
+            helper.assertTrue(Pve.mayHitPve(a), "an operator is staff");
+            everyPower(helper, a, b, b, true);
+        } finally {
+            ops.deop(id);
+            off(b);
+        }
+        helper.succeed();
+    }
+
     /** Every power, the new ones too, from a fighter on a Shel'dorian: nothing lands. */
     @GameTest(maxTicks = 20)
     public void noPowerReachesAPvePlayer(GameTestHelper helper) {

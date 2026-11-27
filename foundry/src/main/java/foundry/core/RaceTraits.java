@@ -18,7 +18,7 @@ import java.util.Map;
  * I, which is 0.2), the same kind of number the Speed effect itself adds.
  */
 public record RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap,
-                         double combatRechargeMultiplier, int rocketCombatSeconds) {
+                         double combatRechargeMultiplier, int rocketCombatSeconds, List<String> pveHitBy) {
     /**
      * How much of a race's size its attack reach follows (owner, 2026-11-11: "go halfway, not full nerf"): reach is
      * {@code 3 x (1 - strength x (1 - scale))}, so at 0.5 a 0.7 race hits from 2.55 blocks; 0 turns it off, 1 is the
@@ -48,6 +48,19 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * race_traits.json; 0 lets rockets through always.
      */
     public static final int DEFAULT_ROCKET_COMBAT_SECONDS = 30;
+
+    /**
+     * Who may still hurt a player of a PvE race (owner, 2026-11-26: "make sheldorian attackable by mods kingdom and op"):
+     * {@code "op"} (operators, permission level 2 or more), {@code "kingdom:<name>"} (a member of that Charter kingdom,
+     * the name as Charter shows it, any case) or a permission node. {@code "pveHitBy"} at the top of race_traits.json.
+     * Only the other way round: a PvE player still cannot hurt them.
+     */
+    public static final List<String> DEFAULT_PVE_HIT_BY = List.of("op", "kingdom:Mossbeard's Muddle");
+
+    public RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap,
+                      double combatRechargeMultiplier, int rocketCombatSeconds) {
+        this(races, reachStrength, combatPauseSeconds, glideSpearSpeedCap, combatRechargeMultiplier, rocketCombatSeconds, DEFAULT_PVE_HIT_BY);
+    }
 
     public RaceTraits(Map<String, Trait> races, double reachStrength, int combatPauseSeconds, double glideSpearSpeedCap,
                       double combatRechargeMultiplier) {
@@ -334,8 +347,20 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         double spearCap = DEFAULT_GLIDE_SPEAR_SPEED_CAP;
         double recharge = DEFAULT_COMBAT_RECHARGE_MULTIPLIER;
         int rocketSeconds = DEFAULT_ROCKET_COMBAT_SECONDS;
+        List<String> pveHitBy = DEFAULT_PVE_HIT_BY;
         for (var en : root.entrySet()) {
             if (en.getKey().startsWith("_")) continue;  // a comment
+            if (en.getKey().equals("pveHitBy")) {
+                try {
+                    List<String> list = new ArrayList<>();
+                    en.getValue().getAsJsonArray().forEach(v -> list.add(v.getAsString().trim()));
+                    list.removeIf(String::isEmpty);
+                    pveHitBy = List.copyOf(list);
+                } catch (RuntimeException ex) {
+                    problems.add("race_traits.json: pveHitBy must be a list like [\"op\", \"kingdom:Mossbeard's Muddle\"]");
+                }
+                continue;
+            }
             if (en.getKey().equals("glideSpearSpeedCap")) {
                 try {
                     spearCap = en.getValue().getAsDouble();
@@ -412,7 +437,7 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                 problems.add(where + " has a value of the wrong type (" + ex.getMessage() + ")");
             }
         }
-        return new Parsed(new RaceTraits(Map.copyOf(races), reach, pause, spearCap, recharge, rocketSeconds), List.copyOf(problems));
+        return new Parsed(new RaceTraits(Map.copyOf(races), reach, pause, spearCap, recharge, rocketSeconds, pveHitBy), List.copyOf(problems));
     }
 
     private static Trait trait(JsonObject o, String where, List<String> problems) {

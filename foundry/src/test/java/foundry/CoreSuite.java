@@ -305,6 +305,13 @@ public final class CoreSuite {
                 "Dwarves get 50% more furnace exp, nobody else");
         check(foundry.core.RaceTraits.parse("{\"race:a\":{\"furnace_exp\":0.25}}").traits().of("race:a").furnaceExp() == 0.25, "furnace_exp is read from the file");
         check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"furnace_exp\":9}}").problems().isEmpty(), "a wild furnace_exp is reported");
+        check(foundry.core.RaceTraits.defaults().pveHitBy().equals(java.util.List.of("op", "kingdom:Mossbeard's Muddle"))
+                && foundry.core.RaceTraits.parse("{}").traits().pveHitBy().equals(foundry.core.RaceTraits.defaults().pveHitBy()),
+                "operators and the admin kingdom may hurt a PvE player unless the file says otherwise");
+        check(foundry.core.RaceTraits.parse("{\"pveHitBy\":[\"op\",\" group.mods \",\"\"]}").traits().pveHitBy().equals(java.util.List.of("op", "group.mods")),
+                "pveHitBy is read from the file, trimmed, blanks dropped");
+        check(foundry.core.RaceTraits.parse("{\"pveHitBy\":[]}").traits().pveHitBy().isEmpty(), "an empty pveHitBy lets nobody through");
+        check(!foundry.core.RaceTraits.parse("{\"pveHitBy\":\"op\"}").problems().isEmpty(), "a pveHitBy that is not a list is reported");
         try {
             var filed = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
             check(filed.getAsJsonObject().getAsJsonObject("race:azrak").get("furnace_exp").getAsDouble() == 0.5, "the shipped race_traits.json keeps the Dwarves' furnace exp");

@@ -5,6 +5,8 @@
   "combatRechargeMultiplier": 0.5,
   "rocketCombatSeconds": 30,
   "glideSpearSpeedCap": 17,
+  "_pveHitBy": "Who may still hurt a PvE race (the Shel'dorian): \"op\" for operators, \"kingdom:<name>\" for a member of that Charter kingdom, or a permission node. A PvE player still hurts nobody.",
+  "pveHitBy": ["op", "kingdom:Mossbeard's Muddle"],
   "race:azrak": {
     "furnace_exp": 0.5,
     "scale": 0.7,
