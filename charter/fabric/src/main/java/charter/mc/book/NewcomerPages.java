@@ -233,8 +233,11 @@ public final class NewcomerPages {
         BookButton yes = go(player, Text.get("book.merc.verb", "race", BookDialogs.clip(race, 14)), p -> BookRouter.run(p,
                 new ChooseMercenaryRace(me(p), id),
                 line -> mercenary(p, BookResult.of(line, Text.get(guest ? "book.guest.done" : "book.merc.done", "race", race))))).icon(BookIcons.YES);
-        BookDialogs.show(player, BookDialogs.confirm(Text.get(guest ? "book.guest.title" : "book.merc.title"),
-                List.of(BookDialogs.text(Text.get(guest ? "book.guest.confirm" : "book.merc.confirm", "race", race))), yes,
+        // What the race is comes first, so a Shel'dorian knows they are PvE only before they pick it (owner, 2026-11-26).
+        List<net.minecraft.network.chat.Component> body = new ArrayList<>();
+        traits(org.get()).ifPresent(line -> body.add(BookDialogs.text(line)));
+        body.add(BookDialogs.text(Text.get(guest ? "book.guest.confirm" : "book.merc.confirm", "race", race)));
+        BookDialogs.show(player, BookDialogs.confirm(Text.get(guest ? "book.guest.title" : "book.merc.title"), body, yes,
                 BookDialogs.back(player, p -> mercenary(p, null))));
     }
 
@@ -281,6 +284,15 @@ public final class NewcomerPages {
     /** Lowercase letters and digits of a race name: the suffix of its {@code race.traits.<slug>} key. */
     public static String raceSlug(String race) {
         return race == null ? "" : race.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    /** The race's {@code race.traits.<slug>} line, by its race name or else its kingdom name; empty when there is none. */
+    public static Optional<String> traits(Organization org) {
+        for (String name : List.of(org.raceLabel(), org.name())) {
+            String key = "race.traits." + raceSlug(name);
+            if (Text.has(key)) return Optional.of(Text.get(key));
+        }
+        return Optional.empty();
     }
 
     /** The names of the kingdom's Lords (the holders of its deciding office), in seat order. */

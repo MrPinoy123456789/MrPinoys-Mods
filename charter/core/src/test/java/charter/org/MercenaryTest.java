@@ -13,6 +13,7 @@ import charter.org.actions.CreateKingdom;
 import charter.org.actions.CreateRace;
 import charter.org.actions.Leave;
 import charter.org.actions.SetRace;
+import charter.org.actions.TakeKingdomRace;
 
 import static charter.Check.check;
 import static charter.Check.eq;
@@ -45,6 +46,7 @@ public final class MercenaryTest {
         aRaceHasANameOfItsOwn();
         aRaceWithNoKingdomIsForMercenariesOnly();
         aRaceWithNoKingdomIsKeptInAnyKingdom();
+        aMemberTakesTheirKingdomsRace();
     }
 
     private static OrgId kingdom(Fixture f, String name, int x) {
@@ -251,5 +253,45 @@ public final class MercenaryTest {
         eq("12: its plural reads right", "Dwarves", f.org(azrak).racePlural());
         f.org(azrak).raceName = "";
         eq("12: with no race name the plural keeps the kingdom's name", "Azrak", f.org(azrak).racePlural());
+    }
+
+    /** 15: a member who kept another race takes the kingdom's, once and for good (owner, 2026-11-26). */
+    static void aMemberTakesTheirKingdomsRace() {
+        Fixture f = new Fixture();
+        OrgId goblin = goblins(f);
+        OrgId azrak = kingdom(f, "Azrak", 0);
+        OrgId aurelia = kingdom(f, "Aurelia", 10);
+        OrgId elder = kingdom(f, "Hey Dol Hollow", 20);
+        f.seen(RIA);
+        eq("15: a player in no kingdom has none to take", "not_a_member", f.as(RIA, new TakeKingdomRace(RIA)).reasonKey());
+        check("15: Ria goes Goblin", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).done());
+        enter(f, RIA, azrak);
+        eq("15: Azrak's race is offered to her", azrak, TakeKingdomRace.offered(f.state, RIA).orElseThrow());
+        eq("15: nobody takes it for her", "not_you", f.as(LEO, new TakeKingdomRace(RIA)).reasonKey());
+        check("15: she takes it", f.as(RIA, new TakeKingdomRace(RIA)).done());
+        eq("15: she is a Dwarf of Azrak now", azrak, f.state.raceOf(RIA).orElseThrow());
+        check("15: and still a member", f.state.isMember(RIA, azrak));
+        check("15: nothing more is offered", TakeKingdomRace.offered(f.state, RIA).isEmpty());
+        eq("15: taking it again is refused", "race_not_taken", f.as(RIA, new TakeKingdomRace(RIA)).reasonKey());
+        check("15: she leaves", f.as(RIA, new Leave(RIA)).done());
+        eq("15: she keeps Azrak's race", azrak, f.state.raceOf(RIA).orElseThrow());
+        eq("15: and cannot go back to Goblin", "race_chosen", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).reasonKey());
+        // A kingdom open to every race offers its own too.
+        f.org(aurelia).mixedRace = true;
+        enter(f, RIA, aurelia);
+        eq("15: in mixed Aurelia she is still a Dwarf", azrak, f.state.raceOf(RIA).orElseThrow());
+        check("15: and may take Aurelia's", f.as(RIA, new TakeKingdomRace(RIA)).done());
+        eq("15: she is of Aurelia now", aurelia, f.state.raceOf(RIA).orElseThrow());
+        // A member of a kingdom that is not mixed already has its race.
+        enter(f, LEO, azrak);
+        eq("15: Leo has Azrak's race already", "race_not_taken", f.as(LEO, new TakeKingdomRace(LEO)).reasonKey());
+        // A kingdom the operators keep for themselves has no race to take.
+        PlayerId kai = player("Kai");
+        f.seen(kai);
+        check("setup: Kai goes Goblin", f.as(kai, new ChooseMercenaryRace(kai, goblin)).done());
+        check("setup: staff put Kai in their own kingdom", f.admin(new AddMember(elder, kai)).done());
+        f.org(elder).adminKingdom = true;
+        eq("15: an admin kingdom's race is not offered", "race_not_taken", f.as(kai, new TakeKingdomRace(kai)).reasonKey());
+        eq("15: Kai stays a Goblin", goblin, f.state.raceOf(kai).orElseThrow());
     }
 }
