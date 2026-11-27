@@ -109,6 +109,7 @@ public final class FriendlyAreaGameTest {
             helper.assertTrue(Freeze.heldFor(b) && Freeze.frozen(b), "The knocked out player was not frozen");
             helper.assertTrue(!CombatLog.tagged(a) && !CombatLog.tagged(b), "A fight in a friendly area left a combat tag");
             // While frozen they cannot be hit, nor hit back.
+            b.damageCooldownTime = 0;
             helper.assertTrue(!b.hurtServer(kit.level, damage.playerAttack(a), 2f), "A knocked out player was hit");
             helper.assertTrue(!a.hurtServer(kit.level, damage.playerAttack(b), 2f), "A knocked out player could hurt someone");
             release(kit, b);
@@ -148,6 +149,8 @@ public final class FriendlyAreaGameTest {
             helper.assertTrue(!FriendlyAreas.saves(a, damage.fall()) && !FriendlyAreas.saves(a, damage.mobAttack(zombie))
                     && !FriendlyAreas.saves(a, damage.lava()), "A fall, mob or lava death was saved with save all off");
             helper.assertTrue(FriendlyAreas.saves(a, damage.playerAttack(b)), "A PvP death was not saved with save all off");
+            // An execution waits in a friendly area either way, so a recent punch cannot save it.
+            helper.assertTrue(FriendlyAreas.noDeath(a), "An execution would run in a friendly area with save all off");
             helper.assertTrue(Crossings.describe(kit.rt, a).equals(Text.get("entry.area_friendly_players", "name", name)),
                     "The entry line did not change with save all off: " + Crossings.describe(kit.rt, a));
             kill(kit, b, damage.playerAttack(a));
@@ -176,6 +179,7 @@ public final class FriendlyAreaGameTest {
 
             // Off again: the area is as safe as spawn, and its deaths are plain deaths again.
             area.friendly = false;
+            b.damageCooldownTime = 0;
             helper.assertTrue(!FriendlyAreas.saves(a, damage.fall()) && !b.hurtServer(kit.level, damage.playerAttack(a), 4f),
                     "The area kept its friendly rules after they went off");
             helper.succeed();

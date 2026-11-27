@@ -72,11 +72,12 @@ public final class FriendlyAreas {
         return charter.mc.season.JuggernautWorld.savesFromDeath(entity, source) || savesFromDeath(entity, source);
     }
 
-    /** Where nobody dies of anything: a running Juggernaut arena, or a Friendly PvP area saving every death. */
+    /**
+     * Where an execution waits: a running Juggernaut arena or any Friendly PvP area. With save all off a recent punch would
+     * still count as a player's kill and save the execution, so it waits there too and runs once they leave.
+     */
     public static boolean noDeath(ServerPlayer p) {
-        if (charter.mc.season.JuggernautWorld.inRunningArena(p)) return true;
-        BuildAreas.Area area = at(p);
-        return area != null && area.saveAll;
+        return charter.mc.season.JuggernautWorld.inRunningArena(p) || at(p) != null;
     }
 
     /** Where a fight is no combat: a running Juggernaut arena or any Friendly PvP area. A body there would lose for real what the area keeps. */

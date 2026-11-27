@@ -513,7 +513,7 @@ public final class BuildAreas {
         int result = ok(ctx, line, changed);
         if (changed) {
             ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
-                    Text.get(on ? "area.now_friendly_on" : "area.now_friendly_off", "name", area.name))
+                    Text.get(!on ? "area.now_friendly_off" : area.saveAll ? "area.now_friendly_on" : "area.now_friendly_on_players", "name", area.name))
                     .withStyle(net.minecraft.ChatFormatting.GOLD), false);
         }
         return result;
