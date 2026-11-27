@@ -46,6 +46,7 @@ public record SetRace(PlayerId player, OrgId kingdom) implements Action {
         PlayerRecord record = ctx.state.player(player);
         record.race = kingdom;
         record.noRace = kingdom == null;
+        record.keepsRace = false;
         return List.of();
     }
 }

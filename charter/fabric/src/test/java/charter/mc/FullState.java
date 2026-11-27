@@ -144,6 +144,9 @@ final class FullState {
         oak.people.revision = 2;
         // A keep an operator shrank keeps its own size through a save.
         oak.keepRadius = 3;
+        // A kingdom whose race newcomers may pick, and a player who picked a race to keep in any kingdom, through a save.
+        oak.openRace = true;
+        state.player(bob).keepsRace = true;
         state.restoreMembership(new charter.org.MemberRecord(bob, oakvale, state.membership(bob).orElseThrow().joinedAt(),
                 java.util.Set.of("smith", "scout")));
 

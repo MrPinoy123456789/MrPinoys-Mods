@@ -47,6 +47,8 @@ public final class MercenaryTest {
         aRaceWithNoKingdomIsForMercenariesOnly();
         aRaceWithNoKingdomIsKeptInAnyKingdom();
         aMemberTakesTheirKingdomsRace();
+        anOpenRaceIsKeptLikeAKingdomlessOne();
+        aMercenaryNeedsALinkButAKingdomlessRaceDoesNot();
     }
 
     private static OrgId kingdom(Fixture f, String name, int x) {
@@ -293,5 +295,72 @@ public final class MercenaryTest {
         f.org(elder).adminKingdom = true;
         eq("15: an admin kingdom's race is not offered", "race_not_taken", f.as(kai, new TakeKingdomRace(kai)).reasonKey());
         eq("15: Kai stays a Goblin", goblin, f.state.raceOf(kai).orElseThrow());
+    }
+
+    /** 16: Human, Aurelia's race, opened to newcomers: kept in any kingdom, but not by those who got it by joining. */
+    static void anOpenRaceIsKeptLikeAKingdomlessOne() {
+        Fixture f = new Fixture();
+        OrgId aurelia = kingdom(f, "Aurelia", 0);
+        OrgId azrak = kingdom(f, "Azrak", 10);
+        f.org(aurelia).raceName = "Human";
+        f.knobs.mercenaryChoiceEnabled = false;
+        f.seen(RIA);
+        eq("16: closed, Aurelia's race is no pick", "merc_closed", f.as(RIA, new ChooseMercenaryRace(RIA, aurelia)).reasonKey());
+        f.org(aurelia).openRace = true;
+        check("16: open, Ria picks Human", f.as(RIA, new ChooseMercenaryRace(RIA, aurelia)).done());
+        check("16: she is a guest, not a member", f.state.membership(RIA).isEmpty());
+        enter(f, RIA, azrak);
+        eq("16: Azrak takes her in and she stays Human", aurelia, f.state.raceOf(RIA).orElseThrow());
+        eq("16: Azrak's race is offered to her", azrak, TakeKingdomRace.offered(f.state, RIA).orElseThrow());
+        check("16: she leaves", f.as(RIA, new Leave(RIA)).done());
+        enter(f, RIA, aurelia);
+        eq("16: in Aurelia she is Human", aurelia, f.state.raceOf(RIA).orElseThrow());
+        check("16: and there is nothing to take", TakeKingdomRace.offered(f.state, RIA).isEmpty());
+        // Someone who got Human by joining Aurelia changes race on joining elsewhere, as before.
+        enter(f, LEO, aurelia);
+        check("16: Leo leaves Aurelia", f.as(LEO, new Leave(LEO)).done());
+        enter(f, LEO, azrak);
+        eq("16: a member's Human still becomes Azrak's race", azrak, f.state.raceOf(LEO).orElseThrow());
+        // Taking a kingdom's race ends the keeping.
+        PlayerId kai = player("Kai");
+        f.seen(kai);
+        check("16: Kai picks Human", f.as(kai, new ChooseMercenaryRace(kai, aurelia)).done());
+        enter(f, kai, azrak);
+        check("16: and takes Azrak's race", f.as(kai, new TakeKingdomRace(kai)).done());
+        check("16: Kai leaves", f.as(kai, new Leave(kai)).done());
+        enter(f, kai, aurelia);
+        eq("16: then joining Aurelia makes him Human again, as anyone", aurelia, f.state.raceOf(kai).orElseThrow());
+    }
+
+    /** 17: becoming a mercenary needs a linked Discord; a kingdomless race is open before linking (owner, 2026-11-26). */
+    static void aMercenaryNeedsALinkButAKingdomlessRaceDoesNot() {
+        Fixture f = new Fixture();
+        f.knobs.mercenaryChoiceEnabled = true;
+        OrgId goblin = goblins(f);
+        OrgId azrak = kingdom(f, "Azrak", 0);
+        OrgId aurelia = kingdom(f, "Aurelia", 10);
+        f.org(aurelia).openRace = true;
+        java.util.Set<PlayerId> linked = new java.util.HashSet<>();
+        f.state.joinGate = linked::contains;
+        f.seen(RIA);
+        eq("17: unlinked, no mercenary race", "not_linked", f.as(RIA, new ChooseMercenaryRace(RIA, azrak)).reasonKey());
+        check("17: but Goblin is open", f.as(RIA, new ChooseMercenaryRace(RIA, goblin)).done());
+        check("17: and makes a guest, not a mercenary", !charter.guild.Guild.mercenary(f.state, RIA));
+        f.seen(LEO);
+        check("17: Human is open before linking too", f.as(LEO, new ChooseMercenaryRace(LEO, aurelia)).done());
+        check("17: Leo is no mercenary either", !charter.guild.Guild.mercenary(f.state, LEO));
+        PlayerId kai = player("Kai");
+        f.seen(kai);
+        linked.add(kai);
+        check("17: linked, a mercenary race is fine", f.as(kai, new ChooseMercenaryRace(kai, azrak)).done());
+        check("17: and makes a mercenary", charter.guild.Guild.mercenary(f.state, kai));
+        // A former member taking up their own race as a mercenary needs the link as well.
+        PlayerId mo = player("Mo");
+        linked.add(mo);
+        enter(f, mo, azrak);
+        check("17: Mo leaves", f.as(mo, new Leave(mo)).done());
+        linked.remove(mo);
+        eq("17: unlinked, not even their own race", "not_linked", f.as(mo, new ChooseMercenaryRace(mo, azrak)).reasonKey());
+        check("17: staff need no link", f.admin(new ChooseMercenaryRace(mo, azrak)).done());
     }
 }

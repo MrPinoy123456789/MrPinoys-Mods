@@ -191,6 +191,7 @@ public final class CoreBlocks {
             if (p.firstSeen > 0) o.addProperty("firstSeen", p.firstSeen);
             if (p.mercSince > 0) o.addProperty("mercSince", p.mercSince);
             if (p.notMercenary) o.addProperty("notMercenary", true);
+            if (p.keepsRace) o.addProperty("keepsRace", true);
             if (p.leaveKeptAt > 0) o.addProperty("leaveKeptAt", p.leaveKeptAt);
             if (p.formerKingdom != null) o.add("formerKingdom", gson.toJsonTree(p.formerKingdom));
             if (p.formerKingdomSince > 0) o.addProperty("formerKingdomSince", p.formerKingdomSince);
@@ -229,6 +230,7 @@ public final class CoreBlocks {
             p.firstSeen = num(o, "firstSeen");
             p.mercSince = num(o, "mercSince");
             p.notMercenary = bool(o, "notMercenary");
+            p.keepsRace = bool(o, "keepsRace");
             p.leaveKeptAt = num(o, "leaveKeptAt");
             p.formerKingdom = get(o, "formerKingdom", OrgId.class, gson);
             p.formerKingdomSince = num(o, "formerKingdomSince");
@@ -259,6 +261,7 @@ public final class CoreBlocks {
             if (org.lastDeclaredOnAt != 0) o.addProperty("lastDeclaredOnAt", org.lastDeclaredOnAt);
             if (org.adminKingdom) o.addProperty("adminKingdom", true);
             if (org.mixedRace) o.addProperty("mixedRace", true);
+            if (org.openRace) o.addProperty("openRace", true);
             if (org.raceOnly) o.addProperty("raceOnly", true);
             if (!org.raceName.isBlank()) o.addProperty("raceName", org.raceName);
             if (org.keepRadius > 0) o.addProperty("keepRadius", org.keepRadius);
@@ -307,6 +310,7 @@ public final class CoreBlocks {
             org.lastDeclaredOnAt = num(o, "lastDeclaredOnAt");
             org.adminKingdom = bool(o, "adminKingdom");
             org.mixedRace = bool(o, "mixedRace");
+            org.openRace = bool(o, "openRace");
             org.raceOnly = bool(o, "raceOnly");
             org.raceName = str(o, "raceName");
             org.keepRadius = (int) num(o, "keepRadius");

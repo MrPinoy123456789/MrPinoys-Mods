@@ -248,7 +248,9 @@ public final class CharterState {
         long kingdomSince = kingdomSinceOnJoin(record, player, org, now);
         // Joining a kingdom that is not mixed makes the player of its race; a mixed kingdom lets them keep their own.
         // A race with no kingdom (the Goblins, the Shel'dorian) is kept in any kingdom (owner, 2026-11-14).
-        boolean kingdomless = raceOf(player).flatMap(this::org).map(o -> o.raceOnly).orElse(false);
+        // So is a kingdom's open race picked as a newcomer (Human, owner 2026-11-26), but not the same race got by joining.
+        boolean kingdomless = raceOf(player).flatMap(this::org).map(o -> o.raceOnly).orElse(false)
+                || (record.keepsRace && raceOf(player).isPresent());
         if (!kingdomless && (raceOf(player).isEmpty() || !org(root(org)).map(o -> o.mixedRace).orElse(false))) {
             record.race = root(org);
             record.noRace = false;
