@@ -79,6 +79,9 @@ public final class RacePickAndTakeGameTest {
             helper.assertTrue(body(alone).contains("PvE only"), "The Shel'dorian line lost its PvE words: " + body(alone));
             NewcomerPages.mercConfirm(alone, goblin);
             helper.assertTrue(body(alone).contains(Text.get("race.traits.goblin")), "The Goblin confirm says nothing of Goblins: " + body(alone));
+            OrgId skarn = race(kit, "Skarn");
+            NewcomerPages.mercConfirm(alone, skarn);
+            helper.assertTrue(body(alone).contains(Text.get("race.traits.skarn")), "The Skarn confirm says nothing of Skarn: " + body(alone));
             helper.assertTrue(kit.rt.state.raceOf(id(alone)).isEmpty(), "Showing the confirm chose a race");
             helper.succeed();
         }
