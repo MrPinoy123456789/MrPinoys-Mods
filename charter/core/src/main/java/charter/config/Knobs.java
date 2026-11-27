@@ -71,7 +71,7 @@ public final class Knobs {
     public List<String> throneKeepItems = new ArrayList<>(List.of(
             "#minecraft:swords", "#minecraft:axes", "#minecraft:spears", "#minecraft:arrows",
             "minecraft:bow", "minecraft:crossbow", "minecraft:trident", "minecraft:mace",
-            "kingdoms:aurelia_oathblade_*", "kingdoms:azrak_pick_*", "kingdoms:azurius_trident_*", "kingdoms:goblin_snaghook_*",
+            "kingdoms:aurelia_oathblade_*", "kingdoms:azrak_pick_*", "kingdoms:azurius_trident_*", "kingdoms:goblin_snaghook_*", "kingdoms:skarn_harpoon_*", "kingdoms:drakari_claws_*",
             "kingdoms:everdelle_wand_*", "kingdoms:faeloria_staff_*", "kingdoms:arquebus", "kingdoms:brace_pike",
             "kingdoms:emberfall_bow", "kingdoms:glimmerlance", "kingdoms:gravewarden", "kingdoms:guardbreaker",
             "kingdoms:gutting_knife", "kingdoms:quake_maul", "kingdoms:rimeedge", "kingdoms:sticky_shiv",
