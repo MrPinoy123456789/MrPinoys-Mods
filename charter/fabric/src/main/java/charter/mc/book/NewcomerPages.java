@@ -160,9 +160,13 @@ public final class NewcomerPages {
 
     // ---- Mercenary ----
 
-    /** The races with no kingdom, A to Z: what a newcomer may still pick while mercenaries are closed. */
-    static List<Organization> kingdomlessRaces(CharterRuntime rt) {
-        return rt.state.orgs().stream().filter(o -> o.raceOnly && o.exists()).sorted(Comparator.comparing(Organization::raceLabel)).toList();
+    /**
+     * The races a newcomer may pick without a kingdom, A to Z: those with no kingdom and any kingdom's opened race (Human).
+     * What a newcomer may still pick while mercenaries are closed; the same test as {@link ChooseMercenaryRace#kingdomless}.
+     */
+    public static List<Organization> kingdomlessRaces(CharterRuntime rt) {
+        return rt.state.orgs().stream().filter(o -> ChooseMercenaryRace.kingdomless(rt.state, o.id))
+                .sorted(Comparator.comparing(Organization::raceLabel)).toList();
     }
 
     /** True when this page is the guests' one: mercenaries closed and this player is not one already. */
