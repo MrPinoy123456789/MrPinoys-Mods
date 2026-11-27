@@ -29,11 +29,13 @@ public final class LinkToJoinTest {
 
     public static void run() throws Exception {
         theSteps();
+        theInviteCommand();
         theCodeIsKept();
         aRefusedJoinShowsTheSteps();
         theLinkedLine();
         theConfig();
         tagLines();
+        neutralsAndMercenaries();
         aBigKingdomSplits();
         thePlan();
         aBusyMinuteIsOneEdit();
@@ -87,10 +89,30 @@ public final class LinkToJoinTest {
         check("steps: a blank invite is no invite", DiscordBridge.steps("   ", "ABC123").equals(without));
         for (String key : List.of("discord.join.steps", "discord.join.steps_no_invite", "discord.linked", "discord.linked.game",
                 "discord.linked_member", "discord.tip.thanks_join", "discord.tags.header", "discord.tags.title", "discord.tags.more",
-                "discord.tags.empty", "discord.join.hover")) {
+                "discord.tags.empty", "discord.tags.neutral", "discord.tags.mercenary", "discord.join.hover")) {
             String t = Text.get(key);
             check("steps: " + key + " is in the lang file", !t.equals(key));
             check("steps: " + key + " has no dash punctuation", !t.contains("\u2014") && !t.contains("--"));
+        }
+    }
+
+    /** /discord (owner, 2026-11-26): the invite as readable text, the link hint for someone not linked, or no invite. */
+    private static void theInviteCommand() {
+        var linked = DiscordBridge.inviteLines(INVITE, "", "");
+        check("invite: one line with the invite as plain text", linked.equals(List.of("Join our Discord: " + INVITE)));
+        String address = DiscordBridge.addressLine("170.23.230.173:25598", "170.23.230.173:19814");
+        var notLinked = DiscordBridge.inviteLines("  " + INVITE + " ", address, "ABC123");
+        check("invite: then the address, then the code for a player not linked", notLinked.equals(List.of(linked.get(0), address,
+                "Not linked yet? Type /link ABC123 to Gord there.")));
+        check("invite: a linked player sees the address and no code", DiscordBridge.inviteLines(INVITE, address, "").equals(List.of(linked.get(0), address)));
+        var none = DiscordBridge.inviteLines("", "", "ABC123");
+        check("invite: no invite set says so plainly", none.get(0).equals(Text.get("discord.invite.none")) && !none.get(0).contains("{invite}"));
+        check("invite: a missing invite is no invite", DiscordBridge.inviteLines(null, null, null).equals(List.of(Text.get("discord.invite.none"))));
+        for (String key : List.of("discord.invite.line", "discord.invite.none", "discord.invite.link_hint", "discord.address.java",
+                "discord.address.bedrock", "discord.address.host_port")) {
+            String t = Text.get(key);
+            check("invite: " + key + " is in the lang file", !t.equals(key));
+            check("invite: " + key + " has no dash punctuation", !t.contains("\u2014") && !t.contains("--"));
         }
     }
 
@@ -132,6 +154,7 @@ public final class LinkToJoinTest {
     private static void theConfig() {
         DiscordConfig c = new DiscordConfig();
         check("config: no invite and no tags channel by default", c.inviteUrl.isEmpty() && c.tagsChannelId.isEmpty() && c.problems().isEmpty());
+        check("config: no server address by default", c.javaAddress.isEmpty() && c.bedrockAddress.isEmpty());
         c.inviteUrl = INVITE;
         c.tagsChannelId = "1564698756958527539";
         check("config: the owner's invite and channel are fine", c.problems().isEmpty());
@@ -151,6 +174,68 @@ public final class LinkToJoinTest {
         check("tags: the header comes first, then each kingdom", new ArrayList<>(want.keySet()).equals(List.of("header", "k1#0", "k2#0")));
         check("tags: a kingdom's title and count", want.get("k1#0").equals("**Aurelia** (1)\n• Steve · Elf · Lord"));
         check("tags: an empty kingdom says so", want.get("k2#0").equals("**Azurius** (0)\nNo members yet."));
+    }
+
+    /** The roster also lists players with a race and no kingdom: Neutral, then Mercenary (owner, 2026-11-26). */
+    private static void neutralsAndMercenaries() {
+        var st = new charter.state.CharterState();
+        var goblin = org(st, 1, "Goblin");
+        goblin.raceOnly = true;
+        var aurelia = org(st, 2, "Aurelia");
+        aurelia.raceName = "Elf";
+        PlayerId zed = seen(st, 10, "zed"), gob = seen(st, 11, "Gob"), ann = seen(st, 12, "ann"), merc = seen(st, 13, "Merc"),
+                member = seen(st, 14, "Member"), none = seen(st, 15, "None");
+        for (PlayerId p : List.of(zed, gob, ann)) st.player(p).notMercenary = true;
+        st.player(zed).race = goblin.id;
+        st.player(gob).race = goblin.id;
+        st.player(ann).race = aurelia.id;
+        st.player(merc).race = aurelia.id;
+        st.join(member, aurelia.id, 0);
+        Map<PlayerId, String> names = Map.of(zed, "zed", gob, "Gob", ann, "ann", merc, "Merc", member, "Member", none, "None");
+        var two = TagsChannel.unattached(st, names::get, p -> p.equals(merc) ? "123456789012345678" : "", "Neutral", "Mercenary");
+        check("roster: two sections, Neutral then Mercenary",
+                two.size() == 2 && two.get(0).name().equals("Neutral") && two.get(1).name().equals("Mercenary"));
+        check("roster: neutrals in name order with their race, whatever race they have",
+                two.get(0).members().stream().map(TagsBoard::line).toList().equals(List.of("• ann · Elf", "• Gob · Goblin", "• zed · Goblin")));
+        check("roster: a mercenary with race and mention, no rank",
+                two.get(1).members().stream().map(TagsBoard::line).toList().equals(List.of("• Merc · Elf · <@123456789012345678>")));
+        boolean anywhere = two.stream().flatMap(k -> k.members().stream()).anyMatch(m -> m.name().equals("Member") || m.name().equals("None"));
+        check("roster: a kingdom member and a player with no race are in neither", !anywhere);
+        st.player(merc).notMercenary = true;
+        var after = TagsChannel.unattached(st, names::get, p -> "", "Neutral", "Mercenary");
+        check("roster: an empty section still shows", after.get(1).members().isEmpty() && after.get(0).members().size() == 4);
+
+        List<TagsBoard.Kingdom> all = new ArrayList<>(List.of(new TagsBoard.Kingdom("k1", "Aurelia", List.of())));
+        all.addAll(two);
+        var want = TagsBoard.render("H", "**{kingdom}** ({count})", "**{kingdom}** (more)", "No members yet.", all);
+        check("roster: the two sections come after the kingdoms",
+                new ArrayList<>(want.keySet()).equals(List.of("header", "k1#0", "neutral#0", "mercenary#0")));
+        check("roster: Neutral reads like a kingdom", want.get("neutral#0").equals("**Neutral** (3)\n• ann · Elf\n• Gob · Goblin\n• zed · Goblin"));
+        check("roster: an empty Mercenary says so", TagsBoard.render("H", "**{kingdom}** ({count})", "**{kingdom}** (more)", "No members yet.",
+                after).get("mercenary#0").equals("**Mercenary** (0)\nNo members yet."));
+
+        for (int i = 0; i < 90; i++) {
+            PlayerId p = seen(st, 100 + i, "Neutral_player_" + i);
+            st.player(p).race = goblin.id;
+            st.player(p).notMercenary = true;
+        }
+        var big = TagsBoard.render("H", "**{kingdom}** ({count})", "**{kingdom}** (more)", "-",
+                TagsChannel.unattached(st, p -> "Neutral_player_with_a_long_name_" + p.value(), p -> "123456789012345678", "Neutral", "Mercenary"));
+        check("roster: a long Neutral list moves on to a second message", big.containsKey("neutral#1"));
+        check("roster: every message fits Discord's 2,000 characters", big.values().stream().allMatch(v -> v.length() <= TagsBoard.LIMIT));
+    }
+
+    private static charter.org.Organization org(charter.state.CharterState st, long n, String name) {
+        var o = new charter.org.Organization(new charter.id.OrgId(new UUID(n, n)), name, null,
+                new charter.gov.Governance(charter.gov.Preset.LORDSHIP), charter.org.OrgStatus.ACTIVE, 0);
+        st.addOrg(o);
+        return o;
+    }
+
+    private static PlayerId seen(charter.state.CharterState st, long n, String name) {
+        PlayerId p = new PlayerId(new UUID(0, n));
+        st.touch(p, name, 1);
+        return p;
     }
 
     private static void aBigKingdomSplits() {

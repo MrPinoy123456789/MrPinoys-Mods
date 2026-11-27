@@ -22,7 +22,11 @@ import java.util.function.Consumer;
  * The bot's connection to Discord's gateway, on the JDK's own WebSocket: say hello,
  * keep the heartbeat, hand every interaction to the listener, and come back after a
  * drop (resuming the session when Discord allows it). It asks for no intents, since
- * interactions arrive without any: the bot never reads a channel.
+ * interactions arrive without any: the bot never reads a channel. The one exception is
+ * the welcome post: with it set up the bot asks for the Server Members intent
+ * ({@link #GUILD_MEMBERS}) to hear of new members. That intent is privileged; if it is
+ * off in the Developer Portal, Discord closes with 4014, and the gateway connects again
+ * without it so everything else keeps working ({@link #afterClose}).
  *
  * <p>All of its own work runs on one daemon thread; the listener is called there and
  * must hand game work to the server thread itself.
@@ -40,6 +44,30 @@ public final class DiscordGateway {
         /** Discord closed the connection for good (a bad token): it stays down until the server restarts. */
         default void stopped(int code) {
         }
+
+        /** Someone joined the Discord server (a guild member object, with {@code guild_id}); only with {@link #GUILD_MEMBERS}. */
+        default void memberJoined(JsonObject member) {
+        }
+
+        /** Discord refused the Server Members intent (4014): the gateway carries on without it. */
+        default void intentsRefused() {
+        }
+    }
+
+    /** The privileged Server Members intent, for GUILD_MEMBER_ADD. */
+    public static final int GUILD_MEMBERS = 1 << 1;
+    /** Discord's close code for an intent the Developer Portal has not switched on. */
+    static final int DISALLOWED_INTENTS = 4014;
+
+    /** What a close means: try without the intents asked for, stop for good, start a fresh session, or resume. */
+    enum Close { DROP_INTENTS, STOP, FRESH, RETRY }
+
+    /** A 4014 while asking for intents drops them and tries again; the other fatal codes stop the bot. */
+    static Close afterClose(int code, int intents) {
+        if (code == DISALLOWED_INTENTS && intents != 0) return Close.DROP_INTENTS;
+        if (FATAL.contains(code)) return Close.STOP;
+        if (FRESH.contains(code)) return Close.FRESH;
+        return Close.RETRY;
     }
 
     static final String GATEWAY = "wss://gateway.discord.gg/?v=10&encoding=json";
@@ -74,12 +102,24 @@ public final class DiscordGateway {
     private long backoff = BACKOFF_MIN_MILLIS;
     private int generation;
     private volatile boolean stopped;
+    /** The intents identify asks for: none, or {@link #GUILD_MEMBERS} for the welcome. */
+    private volatile int intents;
 
     public DiscordGateway(String token, Listener listener, Consumer<String> info, Consumer<String> warn) {
         this.token = token;
         this.listener = listener;
         this.info = info;
         this.warn = warn;
+    }
+
+    /** The intents to ask for from the next fresh session on. */
+    public DiscordGateway withIntents(int intents) {
+        this.intents = intents;
+        return this;
+    }
+
+    int intents() {
+        return intents;
     }
 
     public void start() {
@@ -186,7 +226,7 @@ public final class DiscordGateway {
             else data.add("seq", com.google.gson.JsonNull.INSTANCE);
         } else {
             out.addProperty("op", 2);
-            data.addProperty("intents", 0);
+            data.addProperty("intents", intents);
             JsonObject props = new JsonObject();
             props.addProperty("os", System.getProperty("os.name", "linux"));
             props.addProperty("browser", "charter");
@@ -215,8 +255,9 @@ public final class DiscordGateway {
                 info.accept("Discord session resumed.");
             }
             case "INTERACTION_CREATE" -> safely(() -> listener.interaction(d.getAsJsonObject()));
+            case "GUILD_MEMBER_ADD" -> safely(() -> listener.memberJoined(d.getAsJsonObject()));
             default -> {
-                // No intents: little else arrives, and none of it matters here.
+                // Few intents: little else arrives, and none of it matters here.
             }
         }
     }
@@ -290,16 +331,27 @@ public final class DiscordGateway {
         public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
             thread.execute(() -> {
                 if (gen != generation || stopped) return;
-                if (FATAL.contains(code)) {
-                    warn.accept("Discord closed the connection (" + code + " " + reason + "). "
-                            + (code == 4004 ? "The bot token is wrong. " : "") + "Discord stays off until the server restarts.");
-                    stopped = true;
-                    cancelHeartbeat();
-                    safely(() -> listener.stopped(code));
-                    return;
+                switch (afterClose(code, intents)) {
+                    case DROP_INTENTS -> {
+                        warn.accept("Server Members Intent is off in the Developer Portal: welcomes disabled. Reconnecting without it.");
+                        intents = 0;
+                        forgetSession();
+                        safely(listener::intentsRefused);
+                        retryLater();
+                    }
+                    case STOP -> {
+                        warn.accept("Discord closed the connection (" + code + " " + reason + "). "
+                                + (code == 4004 ? "The bot token is wrong. " : "") + "Discord stays off until the server restarts.");
+                        stopped = true;
+                        cancelHeartbeat();
+                        safely(() -> listener.stopped(code));
+                    }
+                    case FRESH -> {
+                        forgetSession();
+                        retryLater();
+                    }
+                    case RETRY -> retryLater();
                 }
-                if (FRESH.contains(code)) forgetSession();
-                retryLater();
             });
             return null;
         }

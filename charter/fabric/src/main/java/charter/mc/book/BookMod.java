@@ -26,8 +26,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The Charter book and the founding Nexus: one register call from {@code CharterMod}. The book is free since
- * 2026-11-09: any number of copies, none bound to a player. Nobody is handed one; every login offers a button that runs
- * {@link #COMMAND}.
+ * 2026-11-09: any number of copies, none bound to a player. Every login offers a button that runs {@link #COMMAND}.
+ * A brand new player is also handed one book on their very first join (owner, 2026-11-26), in the last hotbar slot.
  */
 public final class BookMod {
 
@@ -46,11 +46,29 @@ public final class BookMod {
     private BookMod() {
     }
 
-    /** No book is handed out on joining: the login line is queued instead, and an operator's Admin Book checked. */
+    /** Under a second played: vanilla's own clock, kept in the player's stats file across restarts. */
+    static final int FIRST_JOIN_TICKS = 20;
+
+    /**
+     * On joining: a brand new player gets one book, everyone gets the login line a moment later, and an operator's Admin
+     * Book is checked.
+     */
     public static void onJoin(ServerPlayer player) {
         if (!CharterServer.running()) return;
+        if (firstJoin(player)) giveBook(player, CharterBook.create());
         LOGIN_DUE.put(player.getUUID(), (long) player.level().getServer().getTickCount() + LOGIN_LINE_DELAY_TICKS);
         AdminBook.ensure(player);
+    }
+
+    /**
+     * A very first join: under a second played and never left the server, by vanilla's own stats. Nothing extra is
+     * stored, and a returning player never counts, restart or not (leaving counts at once, so a quick rejoin is no
+     * first join either).
+     */
+    public static boolean firstJoin(ServerPlayer player) {
+        var stats = player.getStats();
+        return stats.getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME)) < FIRST_JOIN_TICKS
+                && stats.getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME)) == 0;
     }
 
     /** Whether a login line waits for this player (for tests). */

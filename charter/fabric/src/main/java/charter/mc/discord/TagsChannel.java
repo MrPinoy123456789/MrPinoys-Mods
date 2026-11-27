@@ -5,6 +5,7 @@ import charter.mc.CharterMod;
 import charter.mc.CharterRuntime;
 import charter.mc.CharterServer;
 import charter.mc.Text;
+import charter.state.CharterState;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -21,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 /**
  * Gord's kingdom tags in {@code tagsChannelId}: a header, then each kingdom's members with race, rank and Discord
@@ -31,12 +33,20 @@ import java.util.concurrent.CompletableFuture;
  * <p>Gord only touches its own messages, by the ids kept in {@code <world>/charter/tags-board.json}; hand posts in the
  * channel are left alone. A message staff deleted (404) is posted again, at the bottom of the channel. Kingdoms left out
  * are those the role book leaves out: admin, race only and NPC kingdoms.
+ *
+ * <p>After the kingdoms come two more sections, always shown (owner, 2026-11-26: "needs to keep track of [Neutral]s and
+ * [Mercenary]s as well"): Neutral and Mercenary, the players with a race and no kingdom, split the way {@code Tags} splits
+ * those two tags. Same lines, with no rank.
  */
 final class TagsChannel {
 
     static final int REFRESH_TICKS = 20 * 30;
     static final String FILE = "tags-board.json";
     static final String REASON = "Charter kingdom tags";
+
+    /** The slot names of the two sections after the kingdoms; a kingdom's slot is its UUID, so they never meet. */
+    static final String NEUTRAL = "neutral";
+    static final String MERCENARY = "mercenary";
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -137,7 +147,36 @@ final class TagsChannel {
             }
             out.add(new TagsBoard.Kingdom(org.id.value().toString(), org.name(), rows));
         }
+        out.addAll(unattached(st, rt.describe::player, p -> links.discordOf(p).orElse(""),
+                Text.get("discord.tags.neutral"), Text.get("discord.tags.mercenary")));
         return out;
+    }
+
+    /**
+     * Neutral then Mercenary: everyone with a race and no kingdom, by the same test as their tag over the head (a mercenary
+     * by {@link charter.guild.Guild#mercenary}, the rest neutral). Each in name order, with race and Discord, no rank.
+     */
+    static List<TagsBoard.Kingdom> unattached(CharterState st, Function<PlayerId, String> name, Function<PlayerId, String> discord,
+                                              String neutralName, String mercenaryName) {
+        List<PlayerId> neutral = new ArrayList<>();
+        List<PlayerId> mercenary = new ArrayList<>();
+        for (var record : st.allPlayers()) {
+            PlayerId p = record.id;
+            if (st.membership(p).isPresent() || st.raceOf(p).isEmpty()) continue;
+            (charter.guild.Guild.mercenary(st, p) ? mercenary : neutral).add(p);
+        }
+        return List.of(section(st, NEUTRAL, neutralName, neutral, name, discord), section(st, MERCENARY, mercenaryName, mercenary, name, discord));
+    }
+
+    private static TagsBoard.Kingdom section(CharterState st, String slot, String title, List<PlayerId> players,
+                                             Function<PlayerId, String> name, Function<PlayerId, String> discord) {
+        List<TagsBoard.Member> rows = new ArrayList<>();
+        for (PlayerId p : players) {
+            String race = st.raceOf(p).flatMap(st::org).map(o -> o.raceLabel()).orElse("");
+            rows.add(new TagsBoard.Member(name.apply(p), race, "", discord.apply(p)));
+        }
+        rows.sort(Comparator.comparing(m -> m.name().toLowerCase(java.util.Locale.ROOT)));
+        return new TagsBoard.Kingdom(slot, title, rows);
     }
 
     /** Each tick while the bot runs. */

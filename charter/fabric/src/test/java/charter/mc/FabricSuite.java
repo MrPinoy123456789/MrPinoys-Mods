@@ -31,6 +31,7 @@ public final class FabricSuite {
         charter.mc.discord.WhatsOnTest.run();
         charter.mc.discord.HappyHourPingTest.run();
         charter.mc.discord.LinkToJoinTest.run();
+        charter.mc.discord.WelcomeTest.run();
         RaidTextTest.run();
         PadBookTest.run();
         TerminalBookTest.run();

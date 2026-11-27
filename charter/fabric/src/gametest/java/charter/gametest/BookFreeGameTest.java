@@ -212,8 +212,9 @@ public final class BookFreeGameTest {
     @GameTest(maxTicks = 120)
     public void everyLoginOffersAButtonThatRunsTheCommandAndGivesNoBook(GameTestHelper helper) {
         ServerPlayer player = emptyHanded(helper);
-        // A first join: under a second played.
-        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 0);
+        // A returning player: played before, and left.
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 1000);
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME), 1);
         BookMod.onJoin(player);
         helper.assertTrue(books(player) == 0, "A join handed out " + books(player) + " books");
         helper.assertTrue(BookMod.loginLineQueued(player.getUUID()), "A join queued no login line");
@@ -235,6 +236,42 @@ public final class BookFreeGameTest {
             helper.assertTrue(books(player) == 0, "The login line handed out a book by itself");
             helper.succeed();
         });
+    }
+
+    /** Owner, 2026-11-26: a brand new player gets one book at the start; a later join, after a restart or not, gets none. */
+    @GameTest(maxTicks = 20)
+    public void aFirstJoinGetsOneBookInTheLastHotbarSlotAndASecondJoinNone(GameTestHelper helper) {
+        // A mock player joins through the real join, as a brand new player: no play time, never left.
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        int last = net.minecraft.world.entity.player.Inventory.SELECTION_SIZE - 1;
+        helper.assertTrue(books(player) == 1, "A first join gave " + books(player) + " books");
+        helper.assertTrue(CharterBook.isBook(player.getInventory().getItem(last)), "The first book is not in the last hotbar slot");
+        helper.assertTrue(BookMod.loginLineQueued(player.getUUID()), "A first join queued no login line");
+
+        // Leaving counts at once, so the next join, after a restart or not, is no first join.
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME), 1);
+        BookMod.onJoin(player);
+        helper.assertTrue(books(player) == 1, "A second join gave another book: " + books(player));
+
+        ServerPlayer fresh = emptyHanded(helper);
+        fresh.getStats().setValue(fresh, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 0);
+        fresh.getStats().setValue(fresh, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME), 0);
+        helper.assertTrue(BookMod.firstJoin(fresh), "A brand new player was not seen as a first join");
+        BookMod.onJoin(fresh);
+        helper.assertTrue(books(fresh) == 1, "A first join by hand gave " + books(fresh) + " books");
+
+        player.getInventory().setItem(last, ItemStack.EMPTY);
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 1000);
+        player.getStats().setValue(player, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME), 1);
+        helper.assertTrue(!BookMod.firstJoin(player), "A returning player was seen as a first join");
+        BookMod.onJoin(player);
+        helper.assertTrue(books(player) == 0, "A returning join gave " + books(player) + " books");
+
+        ServerPlayer leftQuick = emptyHanded(helper);
+        leftQuick.getStats().setValue(leftQuick, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.PLAY_TIME), 0);
+        leftQuick.getStats().setValue(leftQuick, net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.LEAVE_GAME), 1);
+        helper.assertTrue(!BookMod.firstJoin(leftQuick), "Someone who already left once was seen as a first join");
+        helper.succeed();
     }
 
     @GameTest(maxTicks = 20)
