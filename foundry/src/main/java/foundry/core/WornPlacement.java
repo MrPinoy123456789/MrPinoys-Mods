@@ -46,6 +46,9 @@ public record WornPlacement(float up, float back, float side, float scale, boole
      * The table read from {@code config/foundry/worn_displays.json}: slot entries, per item overrides, and the races, by
      * permission node, with the looks each race always shows (one or more: the Fae wear a wreath and leaf wings).
      */
+    /** The /skin pick that shows the race's own look even when skins are owned. */
+    public static final String RACE_LOOK = "default";
+
     public record Table(Map<String, WornPlacement> slots, Map<String, WornPlacement> items, Map<String, List<RaceLook>> races,
                         Map<String, Map<String, String>> skins) {
         /** The look worn in place of {@code item}: the skin of it from the first skin node held, else the item itself. */
@@ -55,6 +58,30 @@ public record WornPlacement(float up, float back, float side, float scale, boole
                 if (swap != null && holds.test(skin.getKey())) return swap;
             }
             return item;
+        }
+
+        /**
+         * The look worn in place of {@code item} by a player who picked {@code pick} with /skin: {@link #RACE_LOOK} keeps
+         * the race's own look, a held skin node that dresses this race shows that skin (its whole set, never a mix), and
+         * no pick, or a pick that no longer counts (the node is gone, or it dresses another race), is {@link #lookFor}.
+         */
+        public String lookFor(java.util.function.Predicate<String> holds, String item, String pick, List<RaceLook> race) {
+            if (RACE_LOOK.equals(pick)) return item;
+            if (pick != null && holds.test(pick) && dresses(pick, race)) return skins.get(pick).getOrDefault(item, item);
+            return lookFor(holds, item);
+        }
+
+        /** True when this skin node swaps at least one of the race's looks. */
+        public boolean dresses(String node, List<RaceLook> race) {
+            Map<String, String> swaps = skins.get(node);
+            return swaps != null && race.stream().anyMatch(l -> swaps.containsKey(l.item()));
+        }
+
+        /** The skin nodes held that dress this race, in the file's order: what /skin offers. */
+        public List<String> ownedSkins(java.util.function.Predicate<String> holds, List<RaceLook> race) {
+            List<String> out = new ArrayList<>();
+            for (String node : skins.keySet()) if (dresses(node, race) && holds.test(node)) out.add(node);
+            return out;
         }
 
         /** The placement for a trinket: the item's own entry if it has one, else its slot's, else none (not drawn). */
@@ -129,17 +156,20 @@ public record WornPlacement(float up, float back, float side, float scale, boole
      * who does not wear that look, sees no change.
      */
     public static Map<String, Map<String, String>> defaultSkins() {
-        return Map.of("skin:merfolk_dusk", Map.of("kingdoms:merfolk_fins", "kingdoms:merfolk_fins_dusk",
-                        "kingdoms:dorsal_fin", "kingdoms:dorsal_fin_dusk"),
-                "skin:dwarf_frost", Map.of("kingdoms:dwarf_beard", "kingdoms:dwarf_beard_frost"),
-                "skin:aurelia_gilded", Map.of("kingdoms:aurelia_banner", "kingdoms:aurelia_banner_gilded"),
-                "skin:fae_autumn", Map.of("kingdoms:antler_circlet", "kingdoms:antler_circlet_autumn",
-                        "kingdoms:fae_wings", "kingdoms:fae_wings_autumn"),
-                "skin:fairy_monarch", Map.of("kingdoms:fairy_wings", "kingdoms:fairy_wings_monarch"),
-                "skin:goblin_redcap", Map.of("kingdoms:goblin_ears", "kingdoms:goblin_ears_redcap",
-                        "kingdoms:goblin_sack", "kingdoms:goblin_sack_redcap"),
-                "skin:sheldorian_harvest", Map.of("kingdoms:sheldorian_hat", "kingdoms:sheldorian_hat_harvest",
-                        "kingdoms:sheldorian_wings", "kingdoms:sheldorian_wings_harvest"));
+        // in a fixed order, the shipped file's, so "the first skin node held" means the same thing with or without the file
+        Map<String, Map<String, String>> skins = new LinkedHashMap<>();
+        skins.put("skin:merfolk_dusk", Map.of("kingdoms:merfolk_fins", "kingdoms:merfolk_fins_dusk",
+                "kingdoms:dorsal_fin", "kingdoms:dorsal_fin_dusk"));
+        skins.put("skin:dwarf_frost", Map.of("kingdoms:dwarf_beard", "kingdoms:dwarf_beard_frost"));
+        skins.put("skin:aurelia_gilded", Map.of("kingdoms:aurelia_banner", "kingdoms:aurelia_banner_gilded"));
+        skins.put("skin:fae_autumn", Map.of("kingdoms:antler_circlet", "kingdoms:antler_circlet_autumn",
+                "kingdoms:fae_wings", "kingdoms:fae_wings_autumn"));
+        skins.put("skin:fairy_monarch", Map.of("kingdoms:fairy_wings", "kingdoms:fairy_wings_monarch"));
+        skins.put("skin:goblin_redcap", Map.of("kingdoms:goblin_ears", "kingdoms:goblin_ears_redcap",
+                "kingdoms:goblin_sack", "kingdoms:goblin_sack_redcap"));
+        skins.put("skin:sheldorian_harvest", Map.of("kingdoms:sheldorian_hat", "kingdoms:sheldorian_hat_harvest",
+                "kingdoms:sheldorian_wings", "kingdoms:sheldorian_wings_harvest"));
+        return java.util.Collections.unmodifiableMap(skins);
     }
 
     /** The same placement as {@link Table#find} against the built in defaults. */

@@ -192,6 +192,16 @@ public final class CoreSuite {
             check(skinned.lookFor(n -> false, look.item()).equals(look.item()), "without the node the look is the race's");
         }
         check(skinned.lookFor(n -> n.equals("skin:merfolk_dusk"), "kingdoms:antler_circlet").equals("kingdoms:antler_circlet"), "a skin leaves other races' looks alone");
+        // a /skin pick: the race look, an owned skin for the race, or (unowned, another race's, none) the old first held
+        var merfolk = skinned.races().get("race:azurius");
+        java.util.function.Predicate<String> both = n -> n.equals("skin:merfolk_dusk") || n.equals("skin:fae_autumn");
+        check(skinned.lookFor(both, "kingdoms:merfolk_fins", "default", merfolk).equals("kingdoms:merfolk_fins"), "picking the race look keeps it");
+        check(skinned.lookFor(both, "kingdoms:merfolk_fins", "skin:merfolk_dusk", merfolk).equals("kingdoms:merfolk_fins_dusk"), "an owned pick shows");
+        check(skinned.lookFor(n -> false, "kingdoms:merfolk_fins", "skin:merfolk_dusk", merfolk).equals("kingdoms:merfolk_fins"), "an unowned pick does nothing");
+        check(skinned.lookFor(both, "kingdoms:merfolk_fins", "skin:fae_autumn", merfolk).equals("kingdoms:merfolk_fins_dusk"), "another race's skin falls back");
+        check(skinned.lookFor(both, "kingdoms:merfolk_fins", null, merfolk).equals("kingdoms:merfolk_fins_dusk"), "no pick is the first held");
+        check(skinned.ownedSkins(both, merfolk).equals(java.util.List.of("skin:merfolk_dusk")), "only owned skins for the race are offered");
+        check(new java.util.ArrayList<>(skinned.skins().keySet()).get(0).equals("skin:merfolk_dusk"), "the built in skins keep the shipped file's order");
         // every skin dresses a whole race, and each of its items has a model, a texture and a flapping pair's two halves
         var everyRace = skinned.races();
         for (var skin : skinned.skins().entrySet()) {

@@ -243,7 +243,8 @@ public final class WornDisplays {
             for (var race : table.races().entrySet()) {
                 if (!Gate.hasNode(player, race.getKey())) continue;
                 for (var look : race.getValue()) {
-                    worn.add(race.getKey() + ": " + table.lookFor(n -> Gate.hasNode(player, n), look.item()));
+                    worn.add(race.getKey() + ": " + table.lookFor(n -> Gate.hasNode(player, n), look.item(),
+                            SkinPicks.get(server, player.getUUID()), race.getValue()));
                 }
             }
             var chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
@@ -437,7 +438,9 @@ public final class WornDisplays {
                 if (!Gate.hasNode(player, race.getKey())) continue;
                 for (var look : race.getValue()) {
                     // a skin node swaps the picture only: it takes the place of this look and sits where this look sits
-                    String id = current.lookFor(n -> Gate.hasNode(player, n), look.item());
+                    // and a /skin pick chooses which owned skin (or the race's own look) is shown
+                    String id = current.lookFor(n -> Gate.hasNode(player, n), look.item(),
+                            SkinPicks.get(player.level().getServer(), player.getUUID()), race.getValue());
                     var ident = foundry.core.Ident.parse(id);
                     var item = ident == null ? null : FoundryItems.get(ident);
                     if (item == null) continue;

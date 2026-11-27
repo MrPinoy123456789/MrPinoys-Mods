@@ -830,4 +830,53 @@ public final class WornGameTest {
             helper.succeed();
         });
     }
+    /**
+     * /skin (owner, 2026-11-27: "skins ... should be swappable between what they own"): a Merfolk owning two skins sees
+     * the race look and both, wears the one they tap, keeps it through a reload of the file, cannot pick a skin they do not
+     * own or one for another race, falls back when the picked node goes, and can go back to the race's own look.
+     */
+    @GameTest(maxTicks = 40)
+    public void aPlayerPicksWhichOwnedSkinTheyWear(GameTestHelper helper) {
+        String spare = "skin:merfolk_gametest";
+        String spareFins = "kingdoms:dwarf_beard_frost";
+        var was = foundry.mc.WornDisplays.swapTable(foundry.core.WornPlacement.defaults());
+        var skins = new java.util.LinkedHashMap<>(was.skins());
+        skins.put(spare, java.util.Map.of("kingdoms:merfolk_fins", spareFins));
+        foundry.mc.WornDisplays.swapTable(new foundry.core.WornPlacement.Table(was.slots(), was.items(), was.races(), skins));
+        ServerPlayer player = player(helper, "race:azurius");
+        try {
+            TestPerms.grant(player, "skin:merfolk_dusk");
+            TestPerms.grant(player, spare);
+            TestPerms.grant(player, "skin:fae_autumn");
+            foundry.mc.WornDisplays.refresh(player);
+            var dusk = java.util.List.of("kingdoms:merfolk_fins_dusk", "kingdoms:dorsal_fin_dusk");
+            var blue = java.util.List.of("kingdoms:merfolk_fins", "kingdoms:dorsal_fin");
+            helper.assertValueEqual(foundry.mc.WornDisplays.itemsShownFor(player.getUUID()), dusk, "no pick: the first skin node held");
+            var picks = foundry.mc.SkinMenu.options(player).stream().map(foundry.mc.SkinMenu.Option::pick).toList();
+            helper.assertValueEqual(picks, java.util.List.of(foundry.core.WornPlacement.RACE_LOOK, "skin:merfolk_dusk", spare),
+                    "the menu offers the race look and the two owned Merfolk skins, not the Fae one");
+            helper.assertValueEqual(foundry.mc.SkinMenu.wearing(player), "skin:merfolk_dusk", "the menu marks what is worn");
+            helper.assertTrue(foundry.mc.SkinMenu.choose(player, spare), "an owned skin can be picked");
+            helper.assertValueEqual(foundry.mc.WornDisplays.itemsShownFor(player.getUUID()),
+                    java.util.List.of(spareFins, "kingdoms:dorsal_fin"), "the picked skin shows, with no piece of the other skin");
+            helper.assertTrue(foundry.mc.BedrockLooks.worn(player.getUUID()).stream().noneMatch(dusk::contains), "Bedrock follows the pick");
+            helper.assertTrue(!foundry.mc.SkinMenu.choose(player, "skin:fae_autumn"), "a skin for another race is refused");
+            helper.assertTrue(!foundry.mc.SkinMenu.choose(player, "skin:dwarf_frost"), "a skin not owned is refused");
+            foundry.mc.SkinPicks.reloadForTest();
+            helper.assertValueEqual(foundry.mc.SkinPicks.get(helper.getLevel().getServer(), player.getUUID()), spare,
+                    "the pick is read back from the file, as after a restart");
+            TestPerms.revoke(player, spare);
+            foundry.mc.WornDisplays.refresh(player);
+            helper.assertValueEqual(foundry.mc.WornDisplays.itemsShownFor(player.getUUID()), dusk, "losing the node drops the pick");
+            helper.assertTrue(foundry.mc.SkinMenu.choose(player, foundry.core.WornPlacement.RACE_LOOK), "the race look can be picked");
+            helper.assertValueEqual(foundry.mc.WornDisplays.itemsShownFor(player.getUUID()), blue, "the race look over owned skins");
+            var menu = foundry.mc.SkinMenu.of(player);
+            helper.assertTrue(menu.drawn(foundry.mc.SkinMenu.FIRST_SLOT) && menu.drawn(foundry.mc.SkinMenu.FIRST_SLOT + 1)
+                    && !menu.drawn(foundry.mc.SkinMenu.FIRST_SLOT + 2), "the menu draws one button per option");
+        } finally {
+            foundry.mc.SkinPicks.set(helper.getLevel().getServer(), player.getUUID(), null);
+            foundry.mc.WornDisplays.swapTable(was);
+        }
+        helper.succeed();
+    }
 }
