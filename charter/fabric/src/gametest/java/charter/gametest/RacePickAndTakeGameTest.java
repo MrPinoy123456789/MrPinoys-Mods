@@ -131,9 +131,18 @@ public final class RacePickAndTakeGameTest {
             OrgId org = kit.orgOf(lord);
             var kingdom = kit.rt.state.org(org).orElseThrow();
             kingdom.raceName = "Human";
+            helper.assertTrue(NewcomerPages.kingdomlessRaces(kit.rt).stream().noneMatch(o -> o.id.equals(org)),
+                    "A kingdom that is not opened is listed as a race to pick");
             kingdom.openRace = true;
+            // The race page and the Home button both list from here: the opened race must be on it (review, 2026-11-26).
+            helper.assertTrue(NewcomerPages.kingdomlessRaces(kit.rt).stream().anyMatch(o -> o.id.equals(org)),
+                    "The opened Human race is not on the newcomer's race list");
             ServerPlayer alone = kit.outsider();
             kit.rt.state.touch(id(alone), alone.getPlainTextName(), kit.rt.clock.now());
+            if (!kit.rt.knobs.mercenaryChoiceEnabled) {
+                NewcomerPages.mercenary(alone, null);
+                helper.assertTrue(labels(alone).contains("Human"), "The guest race page leaves Human out: " + labels(alone));
+            }
             NewcomerPages.mercConfirm(alone, org);
             helper.assertTrue(shown(alone).kind() == BookScreen.Kind.CONFIRM, "Picking Human did not ask first");
             helper.assertTrue(body(alone).contains(Text.get("race.traits.human")), "The Human confirm says nothing of Humans: " + body(alone));

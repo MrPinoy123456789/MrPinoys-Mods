@@ -37,7 +37,12 @@ public record ChooseMercenaryRace(PlayerId player, OrgId kingdom) implements Act
      * race (Human). The only races to pick while mercenaries are closed, and the only ones open before linking Discord.
      */
     public static boolean kingdomless(ActionContext ctx, OrgId id) {
-        return ctx.state.org(id).map(o -> o.exists() && (o.raceOnly || (o.openRace && o.isTopLevel() && !o.npc && !o.adminKingdom))).orElse(false);
+        return kingdomless(ctx.state, id);
+    }
+
+    /** As above, from the state alone: the one test the book's race page and this action share. */
+    public static boolean kingdomless(charter.state.CharterState state, OrgId id) {
+        return state.org(id).map(o -> o.exists() && (o.raceOnly || (o.openRace && o.isTopLevel() && !o.npc && !o.adminKingdom))).orElse(false);
     }
 
     /** True when this player's own pick may make a mercenary: Discord linked, as joining a kingdom needs (owner, 2026-11-26). */
