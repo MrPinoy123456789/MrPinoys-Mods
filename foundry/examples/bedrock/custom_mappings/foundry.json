@@ -679,6 +679,51 @@
         "components": {
           "minecraft:max_stack_size": 1
         }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_claws_1",
+        "bedrock_identifier": "kingdoms:drakari_claws_1",
+        "display_name": "Venomfang Claws",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_claws_1",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_claws_2",
+        "bedrock_identifier": "kingdoms:drakari_claws_2",
+        "display_name": "Venomfang Claws II",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_claws_2",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_claws_3",
+        "bedrock_identifier": "kingdoms:drakari_claws_3",
+        "display_name": "Venomfang Claws III",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_claws_3",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
       }
     ],
     "minecraft:honey_bottle": [
@@ -1065,6 +1110,53 @@
         }
       }
     ],
+    "minecraft:ghast_tear": [
+      {
+        "type": "definition",
+        "model": "kingdoms:crippling_venom",
+        "bedrock_identifier": "kingdoms:crippling_venom",
+        "display_name": "Crippling Venom",
+        "bedrock_options": {
+          "icon": "kingdoms:crippling_venom",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 16
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:numbing_venom",
+        "bedrock_identifier": "kingdoms:numbing_venom",
+        "display_name": "Numbing Venom",
+        "bedrock_options": {
+          "icon": "kingdoms:numbing_venom",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 16
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:viper_venom",
+        "bedrock_identifier": "kingdoms:viper_venom",
+        "display_name": "Viper Venom",
+        "bedrock_options": {
+          "icon": "kingdoms:viper_venom",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 16
+        }
+      }
+    ],
     "minecraft:mace": [
       {
         "type": "definition",
@@ -1153,6 +1245,128 @@
           "display_handheld": false,
           "allow_offhand": true,
           "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
+    "minecraft:leather": [
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_crest",
+        "bedrock_identifier": "kingdoms:drakari_crest",
+        "display_name": "Drakari Crest",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_crest",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_crest_amber",
+        "bedrock_identifier": "kingdoms:drakari_crest_amber",
+        "display_name": "Amber Crest",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_crest_amber",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_crest_crimson",
+        "bedrock_identifier": "kingdoms:drakari_crest_crimson",
+        "display_name": "Crimson Crest",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_crest_crimson",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_crest_obsidian",
+        "bedrock_identifier": "kingdoms:drakari_crest_obsidian",
+        "display_name": "Obsidian Crest",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_crest_obsidian",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:drakari_crest_turquoise",
+        "bedrock_identifier": "kingdoms:drakari_crest_turquoise",
+        "display_name": "Turquoise Crest",
+        "bedrock_options": {
+          "icon": "kingdoms:drakari_crest_turquoise",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_ears",
+        "bedrock_identifier": "kingdoms:goblin_ears",
+        "display_name": "Goblin Ears",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_ears",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:goblin_ears_redcap",
+        "bedrock_identifier": "kingdoms:goblin_ears_redcap",
+        "display_name": "Redcap Ears",
+        "bedrock_options": {
+          "icon": "kingdoms:goblin_ears_redcap",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      },
+      {
+        "type": "definition",
+        "model": "kingdoms:trackers_sling",
+        "bedrock_identifier": "kingdoms:trackers_sling",
+        "display_name": "Tracker's Sling",
+        "bedrock_options": {
+          "icon": "kingdoms:trackers_sling",
+          "display_handheld": true,
+          "allow_offhand": true,
+          "creative_category": "equipment"
         },
         "components": {
           "minecraft:max_stack_size": 1
@@ -1372,53 +1586,6 @@
         "display_name": "Glimmerlance",
         "bedrock_options": {
           "icon": "kingdoms:glimmerlance",
-          "display_handheld": true,
-          "allow_offhand": true,
-          "creative_category": "equipment"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      }
-    ],
-    "minecraft:leather": [
-      {
-        "type": "definition",
-        "model": "kingdoms:goblin_ears",
-        "bedrock_identifier": "kingdoms:goblin_ears",
-        "display_name": "Goblin Ears",
-        "bedrock_options": {
-          "icon": "kingdoms:goblin_ears",
-          "display_handheld": false,
-          "allow_offhand": true,
-          "creative_category": "items"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      },
-      {
-        "type": "definition",
-        "model": "kingdoms:goblin_ears_redcap",
-        "bedrock_identifier": "kingdoms:goblin_ears_redcap",
-        "display_name": "Redcap Ears",
-        "bedrock_options": {
-          "icon": "kingdoms:goblin_ears_redcap",
-          "display_handheld": false,
-          "allow_offhand": true,
-          "creative_category": "items"
-        },
-        "components": {
-          "minecraft:max_stack_size": 1
-        }
-      },
-      {
-        "type": "definition",
-        "model": "kingdoms:trackers_sling",
-        "bedrock_identifier": "kingdoms:trackers_sling",
-        "display_name": "Tracker's Sling",
-        "bedrock_options": {
-          "icon": "kingdoms:trackers_sling",
           "display_handheld": true,
           "allow_offhand": true,
           "creative_category": "equipment"

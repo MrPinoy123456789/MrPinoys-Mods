@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:drakari_claws_2",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:drakari_claws_1",
+    "minecraft:diamond",
+    "minecraft:amethyst_shard",
+    "minecraft:amethyst_shard",
+    "minecraft:fermented_spider_eye"
+  ],
+  "result": "kingdoms:drakari_claws_2"
+}

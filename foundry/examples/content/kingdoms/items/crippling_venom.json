@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:crippling_venom",
+  "display_name": "Crippling Venom",
+  "lore": [
+    "Coat Venomfang Claws: Slowness 3s.",
+    "Off hand, then right click with the claws.",
+    "Craft (Drakari): a fermented spider eye, a slimeball and a glass bottle."
+  ],
+  "base_item": "minecraft:ghast_tear",
+  "texture": "kingdoms:item/crippling_venom",
+  "stack_size": 16,
+  "rarity": "common"
+}

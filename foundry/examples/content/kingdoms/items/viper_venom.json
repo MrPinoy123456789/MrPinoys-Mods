@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:viper_venom",
+  "display_name": "Viper Venom",
+  "lore": [
+    "Coat Venomfang Claws: Poison 3s.",
+    "Off hand, then right click with the claws.",
+    "Craft (Drakari): a spider eye, a poisonous potato and a glass bottle."
+  ],
+  "base_item": "minecraft:ghast_tear",
+  "texture": "kingdoms:item/viper_venom",
+  "stack_size": 16,
+  "rarity": "common"
+}

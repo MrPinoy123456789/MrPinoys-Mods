@@ -135,11 +135,18 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * {@code pve} makes a PvE race: no damage to or from other players ({@code foundry.mc.Pve}).
      * {@code health} is extra max health in half hearts (4 is two more hearts). {@code reach} is an extra share of attack
      * and block reach (0.2 is a fifth more) in place of the reach that follows size; 0 keeps the size rule. {@code sea}
-     * is the Skarn's cold and sea passives, or null.
+     * is the Skarn's cold and sea passives, or null. {@code hunter} is the Drakari's hunting passives, or null.
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                         Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
-                        double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea) {
+                        double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea, Hunter hunter) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
+                     double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, furnaceExp, farming, pve,
+                    health, reach, sea, null);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                      Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
                      double furnaceExp, Farming farming, boolean pve) {
@@ -299,6 +306,8 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
             "#loot:minecraft:chests/underwater_ruin_");
     /** The Skarn's sea passives (2026-11-27): Cold Born, an Icebreaker 3 blocks ahead, Sea Harvest at Luck 2. */
     public static final Sea SKARN_SEA = new Sea(true, 3, 2);
+    /** The Drakari's hunting passives (2026-11-27). */
+    public static final Hunter DRAKARI_HUNTER = new Hunter(true, 0.2, 0.5, 0.17, Prey.DEFAULT);
     /** The Shel'dorian's farming passives (2026-11-10). */
     public static final Farming SHELDORIAN_FARMING = new Farming(6, 40, 0.25, 0.5, 0.25, 0.25);
     public static final List<String> NESTS = List.of("minecraft:bee_nest", "minecraft:beehive", "minecraft:turtle_egg",
@@ -340,6 +349,9 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         // Build), faster on snow and ice, the sea passives, and a sense for wrecks
         r.put("race:skarn", new Trait(new Stride(0.08, Ground.COLD), null, 0, 0, new Sense("Wreck sense", WRECKS, 16, 40, 0xE8F4F8), 0,
                 null, null, null, null, false, 1.2, 0, null, false, 4, 0.2, SKARN_SEA));
+        // the Drakari (no kingdom, owner 2026-11-27): hunters, player size, with a prey sense in place of a block sense
+        r.put("race:drakari", new Trait(null, null, 0, 0, null, 0, null, null, null, null, false, 1, 0, null, false, 0, 0, null,
+                DRAKARI_HUNTER));
         return new RaceTraits(Map.copyOf(r));
     }
 
@@ -602,9 +614,61 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
             sea = new Sea(o.has("cold_born") && o.get("cold_born").getAsBoolean(), Math.max(0, Math.min(6, ahead)),
                     Math.max(0, Math.min(5, luck)));
         }
+        Hunter hunter = null;
+        if (o.has("natural_shears") || o.has("wild_hunter") || o.has("venom_hardened") || o.has("treetop_leap") || o.has("prey_sense")) {
+            double leap = o.has("treetop_leap") ? o.get("treetop_leap").getAsDouble() : 0;
+            if (leap < 0 || leap > 0.5) problems.add(where + " treetop_leap must be 0 to 0.5 (added jump strength; 0.17 is about a block)");
+            Prey prey = null;
+            if (o.has("prey_sense")) {
+                JsonObject ps = o.getAsJsonObject("prey_sense");
+                int marks = ps.has("marks") ? ps.get("marks").getAsInt() : Prey.DEFAULT.marks();
+                int seconds = ps.has("seconds") ? ps.get("seconds").getAsInt() : Prey.DEFAULT.seconds();
+                int radius = ps.has("radius") ? ps.get("radius").getAsInt() : Prey.DEFAULT.radius();
+                int every = ps.has("every") ? ps.get("every").getAsInt() : Prey.DEFAULT.every();
+                boolean players = !ps.has("players") || ps.get("players").getAsBoolean();
+                int colour = Prey.DEFAULT.colour();
+                if (ps.has("colour")) {
+                    try {
+                        colour = Integer.parseInt(ps.get("colour").getAsString().replace("#", ""), 16);
+                    } catch (NumberFormatException ex) {
+                        problems.add(where + " prey_sense colour must be a hex colour like #3FBF5F");
+                    }
+                }
+                if (marks < 1 || marks > 10 || seconds < 1 || seconds > 600 || radius < 1 || radius > 64 || every < 10) {
+                    problems.add(where + " prey_sense: marks 1 to 10, seconds 1 to 600, radius 1 to 64, every 10 ticks or more");
+                }
+                prey = new Prey(Math.max(1, Math.min(10, marks)), Math.max(1, Math.min(600, seconds)), Math.max(1, Math.min(64, radius)),
+                        Math.max(10, every), colour, players);
+            }
+            hunter = new Hunter(o.has("natural_shears") && o.get("natural_shears").getAsBoolean(),
+                    share(o, "wild_hunter", where, problems), share(o, "venom_hardened", where, problems),
+                    Math.max(0, Math.min(0.5, leap)), prey);
+        }
         return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut,
                 Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)), farming, pve,
-                Math.max(0, Math.min(20, health)), Math.max(0, Math.min(1, reach)), sea);
+                Math.max(0, Math.min(20, health)), Math.max(0, Math.min(1, reach)), sea, hunter);
+    }
+
+    /**
+     * The Drakari's hunting passives (owner, 2026-11-27), each optional at the top of the race in race_traits.json:
+     * <ul>
+     *   <li>{@code natural_shears}: whatever is in hand, a block that only gives itself to shears (leaves, cobwebs, vines,
+     *   grass) drops as if sheared;
+     *   <li>{@code wild_hunter}: the chance a wild animal (not bred by a player) they kill drops one more meat;
+     *   <li>{@code venom_hardened}: the share of a poison's time taken off on them (0.5 halves it);
+     *   <li>{@code treetop_leap}: jump strength added while standing on leaves or logs (0.17 is about a block higher);
+     *   <li>{@code prey_sense}: Predator's Instinct, see {@link Prey}.
+     * </ul>
+     */
+    public record Hunter(boolean naturalShears, double wildMeat, double poisonCut, double leap, Prey prey) {}
+
+    /**
+     * Predator's Instinct: the last {@code marks} living things they hurt stay marked for {@code seconds}; every
+     * {@code every} ticks a dust trail in {@code colour} and an action bar line point at the nearest one within
+     * {@code radius} blocks. {@code players} false marks mobs only.
+     */
+    public record Prey(int marks, int seconds, int radius, int every, int colour, boolean players) {
+        public static final Prey DEFAULT = new Prey(3, 30, 32, 40, 0x3FBF5F, true);
     }
 
     /**

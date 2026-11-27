@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:drakari_claws_1",
+  "type": "shapeless",
+  "unlock_permission": "race:drakari",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:string",
+    "minecraft:spider_eye"
+  ],
+  "result": "kingdoms:drakari_claws_1"
+}

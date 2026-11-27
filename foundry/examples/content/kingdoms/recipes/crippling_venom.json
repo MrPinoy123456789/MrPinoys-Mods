@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:crippling_venom",
+  "type": "shapeless",
+  "unlock_permission": "race:drakari",
+  "ingredients": [
+    "minecraft:fermented_spider_eye",
+    "minecraft:slime_ball",
+    "minecraft:glass_bottle"
+  ],
+  "result": "kingdoms:crippling_venom"
+}

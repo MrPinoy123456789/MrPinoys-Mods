@@ -315,6 +315,30 @@ def harpoon(t):
     return parts
 
 
+def claws(t):
+    """The Venomfang Claws: a leather wrapped grip with a scaled guard, and three long curved claws fanning up from it,
+    their tips stained green with venom. Iron, then diamond, then netherite with an amber band."""
+    blade = ["steel", "diamond_blade", "netherite"][t]
+    grip = ["grip", "grip", "grip_black"][t]
+    venom = "glaive_edge"
+    parts = [
+        box(7.2, 8.8, -3.0, 4.0, grip, 0.8),                       # the grip
+        box(6.8, 9.2, -3.6, -2.6, "haft", 0.9),                    # the pommel
+        box(5.6, 10.4, 4.0, 5.6, "glaive_green", 1.1),             # the scaled guard
+        box(6.0, 7.2, 5.6, 11.0, blade, 0.45),                     # the left claw
+        box(5.2, 6.4, 11.0, 14.0, blade, 0.4), box(4.6, 5.6, 14.0, 15.6, venom, 0.35),
+        box(7.4, 8.6, 5.6, 13.0, blade, 0.45),                     # the middle claw
+        box(7.0, 8.2, 13.0, 16.4, blade, 0.4), box(6.6, 7.6, 16.4, 18.2, venom, 0.35),
+        box(8.8, 10.0, 5.6, 11.0, blade, 0.45),                    # the right claw
+        box(9.6, 10.8, 11.0, 14.0, blade, 0.4), box(10.4, 11.4, 14.0, 15.6, venom, 0.35),
+    ]
+    if t >= 1:
+        parts += [box(7.0, 9.0, 1.0, 1.8, "amethyst", 0.9)]
+    if t == 2:
+        parts += [box(5.4, 10.6, 5.6, 6.2, "crown_gold", 1.0)]
+    return parts
+
+
 def scythe(t):
     """A farmer's scythe: a long pale haft with a hand peg, a wheat sheaf bound under the head, and a long curved blade
     sweeping off to the left. Iron, then diamond, then netherite edged with gold."""
@@ -1125,7 +1149,7 @@ def bounty_board():
 
 WEAPONS = {"azrak_pick": war_pick, "aurelia_oathblade": oathblade, "azurius_trident": tide_trident,
            "faeloria_staff": briar_staff, "everdelle_wand": everdelle_wand, "goblin_snaghook": snaghook,
-           "sheldorian_scythe": scythe, "skarn_harpoon": harpoon}
+           "sheldorian_scythe": scythe, "skarn_harpoon": harpoon, "drakari_claws": claws}
 
 
 def model(name, parts, parent="minecraft:item/handheld", angle=-45):
@@ -1141,7 +1165,7 @@ def model(name, parts, parent="minecraft:item/handheld", angle=-45):
 
 ICONS = os.path.join(ASSETS, "textures", "item")
 # Weapons whose flat icon is drawn here from the model; the older ones are gen_icons.py's pixel art.
-DRAWN_FROM_MODEL = {"goblin_snaghook", "sheldorian_scythe", "skarn_harpoon"}
+DRAWN_FROM_MODEL = {"goblin_snaghook", "sheldorian_scythe", "skarn_harpoon", "drakari_claws"}
 
 
 def icon(path):

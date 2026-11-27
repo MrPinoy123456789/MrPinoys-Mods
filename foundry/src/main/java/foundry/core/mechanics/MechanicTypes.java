@@ -203,6 +203,8 @@ public final class MechanicTypes {
                 Param.decimal("strength", false, 0.05, 2), Param.decimal("stop", false, 0, 16), Param.decimal("snap", false, 2, 64));
         // the Skarn Longship: puts the held Longship on the water (Longships)
         action("longship");
+        // the Drakari Venomfang Claws: coats them with the venom in the off hand, or else the first in the bag (Venoms)
+        action("coat_venom");
         action("shell_play");
         action("sparkle", Param.integer("seconds", true, 5, 900), Param.target());
         action("whistle", Param.decimal("radius", true, 4, 48));

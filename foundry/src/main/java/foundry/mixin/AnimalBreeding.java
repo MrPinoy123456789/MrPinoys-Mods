@@ -29,6 +29,8 @@ abstract class AnimalBreeding {
     private void foundry$herder(ServerLevel level, Animal partner, AgeableMob baby, CallbackInfo ci) {
         ServerPlayer breeder = foundry$breeder.get();
         foundry$breeder.remove();
+        // Wild Hunter (the Drakari) counts only animals nobody bred
+        baby.addTag(foundry.mc.Hunting.BRED);
         if (breeder != null) foundry.mc.Farming.herder(breeder, (Animal) (Object) this, partner, baby);
     }
 }

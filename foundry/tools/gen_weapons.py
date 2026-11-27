@@ -460,7 +460,43 @@ def skarn(t):
     )
 
 
-WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle, goblin, sheldorian, skarn]
+# The Drakari's Venomfang Claws (owner, 2026-11-27): right click coats them with a crafted venom (the one in the off hand,
+# or else the first in the bag); the next landed hit spends it on one of three effects, and all three share an 18s
+# recharge (each strike puts the other two on it as well).
+VENOM_COOLDOWN = 360
+VENOMS = [("viper", "Viper Strike", "minecraft:poison", 60, "Poison"),
+          ("crippling", "Crippling Strike", "minecraft:slowness", 60, "Slowness"),
+          ("numbing", "Numbing Strike", "minecraft:weakness", 80, "Weakness")]
+
+
+def drakari(t):
+    green = "#3FBF5F"
+    strikes = []
+    for i, (flag, name, eff, ticks, label) in enumerate(VENOMS):
+        others = [j + 1 for j in range(len(VENOMS)) if j != i]
+        strikes.append({"name": name, "trigger": "on_hit_entity", "cooldown_ticks": VENOM_COOLDOWN,
+                        "conditions": [{"type": "flag", "flag": flag, "value": True}],
+                        "actions": [effect(eff, ticks, target="hit"),
+                                    shape("burst", 16, 0.6, target="hit", colour=green, size=0.9),
+                                    sound("minecraft:entity.spider.hurt", 0.7, 1.4),
+                                    {"type": "set_flag", "flag": flag, "value": False}]
+                        + [{"type": "set_cooldown", "mechanic": m, "ticks": VENOM_COOLDOWN} for m in others]})
+    return dict(
+        key="drakari_claws", name="Venomfang Claws", base="minecraft:bone", damage=[5, 6, 7][t], speed=1.6,
+        lore=["Right click: coat the claws with a venom,",
+              "  the one in your off hand, or the first in your bag.",
+              f"Your next hit spends it. {secs(VENOM_COOLDOWN)}s recharge.",
+              "  Viper: Poison 3s. Crippling: Slowness 3s. Numbing: Weakness 4s."],
+        mechanics=[use("Coat", 20, [{"type": "coat_venom"}])] + strikes,
+        upgrade=[None,
+                 ["minecraft:diamond", "minecraft:amethyst_shard", "minecraft:amethyst_shard", "minecraft:fermented_spider_eye"],
+                 ["minecraft:netherite_ingot", "minecraft:echo_shard", "minecraft:turtle_scute", "minecraft:turtle_scute"]],
+        upgrade_text=[None, "a diamond, 2 amethyst shards and a fermented spider eye",
+                      "a netherite ingot, an echo shard and 2 turtle scutes"],
+    )
+
+
+WEAPONS = [azrak, aurelia, azurius, faeloria, everdelle, goblin, sheldorian, skarn, drakari]
 DEFAULT_NS = "kingdoms"
 # The Fairies' wand used to be demo:fairy_wand, demo:fairy_wand_2 and demo:fairy_wand_3. Those ids stay as placeholders
 # that turn into the new wand in a player's inventory (replaced_by), so nobody loses one.
@@ -471,7 +507,8 @@ NUMERALS = ["", " II", " III"]
 GATES = {"azrak_pick": ("azrak", "Dwarves of Azrak"), "aurelia_oathblade": ("aurelia", "Humans of Aurelia"),
          "azurius_trident": ("azurius", "Merfolk of Azurius"), "faeloria_staff": ("faeloria", "Fae of Faeloria"),
          "everdelle_wand": ("everdelle", "Fairies of Everdelle"), "goblin_snaghook": ("goblin", "Goblins"),
-         "sheldorian_scythe": ("shel_dorian", "Shel'dorian"), "skarn_harpoon": ("skarn", "Skarn")}
+         "sheldorian_scythe": ("shel_dorian", "Shel'dorian"), "skarn_harpoon": ("skarn", "Skarn"),
+         "drakari_claws": ("drakari", "Drakari")}
 
 # The rank 1 recipe of each weapon: a cheap starter, so a player who loses one can make another. Only players of the race
 # get it in their recipe book (unlock_permission); 4 items or fewer, so it fits the inventory's 2 by 2 grid.
@@ -492,6 +529,8 @@ STARTERS = {
                           "an iron hoe, an iron ingot, wheat and a hay bale"),
     "skarn_harpoon": (["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:snowball", "minecraft:stick"],
                       "2 iron ingots, a snowball and a stick"),
+    "drakari_claws": (["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:string", "minecraft:spider_eye"],
+                      "2 iron ingots, a string and a spider eye"),
 }
 
 

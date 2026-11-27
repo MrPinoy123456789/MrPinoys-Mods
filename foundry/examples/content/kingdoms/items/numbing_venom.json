@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:numbing_venom",
+  "display_name": "Numbing Venom",
+  "lore": [
+    "Coat Venomfang Claws: Weakness 4s.",
+    "Off hand, then right click with the claws.",
+    "Craft (Drakari): a fermented spider eye, a honey bottle and a glass bottle."
+  ],
+  "base_item": "minecraft:ghast_tear",
+  "texture": "kingdoms:item/numbing_venom",
+  "stack_size": 16,
+  "rarity": "common"
+}

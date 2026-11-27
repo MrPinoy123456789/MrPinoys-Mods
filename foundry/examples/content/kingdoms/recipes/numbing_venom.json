@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:numbing_venom",
+  "type": "shapeless",
+  "unlock_permission": "race:drakari",
+  "ingredients": [
+    "minecraft:fermented_spider_eye",
+    "minecraft:honey_bottle",
+    "minecraft:glass_bottle"
+  ],
+  "result": "kingdoms:numbing_venom"
+}

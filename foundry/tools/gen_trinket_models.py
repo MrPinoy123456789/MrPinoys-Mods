@@ -127,6 +127,14 @@ MATERIALS = {
     "ice": dict(base="#a8dcf2", pattern="ice", noise=3, bevel=0),
     "ice_deep": dict(base="#5aaedc", pattern="ice", noise=3, bevel=0),
 }
+# the Drakari crest (2026-11-27): emerald, and the four skin colours; each a scale, a darker base and a pale spine tip
+CREST_COLOURS = {"emerald": ("#2fae5b", "#1c6e3a", "#b8f0a0"), "crimson": ("#b0302c", "#6e1a18", "#f0b0a0"),
+                 "amber": ("#d99a2b", "#8a5a14", "#f8e0a0"), "turquoise": ("#2fb7b0", "#1a6e6a", "#b0f0ea"),
+                 "obsidian": ("#2a2236", "#120e18", "#9a78d8")}
+for _c, (_base, _dark, _tip) in CREST_COLOURS.items():
+    MATERIALS[f"crest_{_c}"] = dict(base=_base, pattern="scales", noise=8, bevel=20)
+    MATERIALS[f"crest_{_c}_dark"] = dict(base=_dark, pattern="scales", noise=6, bevel=16)
+    MATERIALS[f"crest_{_c}_tip"] = dict(base=_tip, pattern="ringed", noise=5, bevel=18)
 
 
 def paint_tile(material, w, h, rng):
@@ -174,6 +182,9 @@ def paint_tile(material, w, h, rng):
                 c = mix(rgb("#9cf5b8"), rgb("#13702f"), d)
                 if x == y or x == y + 1:
                     c = rgb("#e8fff0")
+            elif p == "scales":
+                # small overlapping scales: a light rim on every other texel in a staggered row
+                k += 14 if (x + 2 * (y // 2) + y % 2 * 1) % 3 == 0 else -6
             elif p == "ice":
                 # clear ice: the material's own blue darkening along the shard, with a white glint down one edge
                 d = (x + y) / max(w + h - 2, 1)
@@ -697,6 +708,42 @@ def skarn_helm():
     for p in parts:
         p["name"] = "helm"
     return parts
+
+
+def drakari_crest(colour="emerald"):
+    """The Drakari's spiny crest, in the head's model space: a row of back-swept spines down the middle of the head from
+    brow to nape, joined by a thin fin, on a strip of darker scales, with a small frill behind each ear. The spines are
+    named "hat" (on a helmet they sit on its top); the frills are named "ear" (on a helmet they move out past it)."""
+    m, dark, tip = f"crest_{colour}", f"crest_{colour}_dark", f"crest_{colour}_tip"
+    y = 14.4
+    parts = [part((6.8, y - 0.3, 1.8), (9.2, y + 0.5, 14.2), dark),                              # the scale strip
+             part((7.75, y + 0.5, 2.6), (8.25, y + 2.2, 13.6), m)]                               # the fin
+    for z, h in ((2.4, 2.6), (4.4, 3.6), (6.4, 4.4), (8.4, 4.2), (10.4, 3.4), (12.4, 2.4)):
+        parts.append(part((7.4, y + 0.4, z), (8.6, y + 0.4 + h, z + 1.2), m, rot=("x", -22.5, (8, y + 0.4, z + 0.6))))
+        parts.append(part((7.6, y + 0.2 + h, z - 0.6), (8.4, y + 1.2 + h, z + 0.4), tip, rot=("x", -22.5, (8, y + 0.4, z + 0.6))))
+    for p in parts:
+        p["name"] = "hat"
+    frill = [part((0.6, y - 5.0, 11.0), (1.6, y - 1.6, 14.2), m, rot=("z", 22.5, (1.6, y - 3.3, 12.6))),
+             part((0.2, y - 4.4, 13.6), (1.2, y - 2.0, 15.0), tip, rot=("z", 22.5, (1.2, y - 3.2, 14.3)))]
+    for p in frill:
+        p["name"] = "ear"
+    return parts + frill + [mirror(p) for p in frill]
+
+
+def paint_crest_icon(colour="emerald"):
+    """A 16 by 16 icon of the crest seen from the side: a row of spines over a scaled strip."""
+    base, dark, tip = (rgb(c) for c in CREST_COLOURS[colour])
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    spines = [(2, 4), (4, 6), (6, 8), (8, 8), (10, 6), (12, 4)]
+    for x, h in spines:
+        for dy in range(h):
+            yy = 11 - dy
+            img.putpixel((x + dy // 3, yy), (tip if dy >= h - 2 else base) + (255,))
+            img.putpixel((x + 1 + dy // 3, yy), (tip if dy >= h - 2 else base) + (255,))
+    for x in range(1, 15):
+        img.putpixel((x, 12), base + (255,))
+        img.putpixel((x, 13), dark + (255,))
+    return img
 
 
 def paint_helm_icon():
@@ -1680,6 +1727,9 @@ def main():
     built["sheldorian_hat"] = bake("sheldorian_hat", sheldorian_hat(), density=2)
     built["sheldorian_wings"] = (wings_model(), paint_dragonfly_wings())
     built["skarn_helm"] = bake("skarn_helm", skarn_helm(), density=2)
+    for colour in CREST_COLOURS:
+        name = "drakari_crest" if colour == "emerald" else f"drakari_crest_{colour}"
+        built[name] = bake(name, drakari_crest(colour), density=3)
     built["safety_goggles"] = bake("safety_goggles", safety_goggles(), density=6)
     GOGGLES["elements"] = built["safety_goggles"][0]
     for name, (elements, texture) in built.items():
@@ -1707,7 +1757,11 @@ def main():
                    "merfolk_fins": built["merfolk_fins"][0], "merfolk_fins_dusk": built["merfolk_fins_dusk"][0],
                    "bombadil_cap": built["bombadil_cap"][0],
                    "goblin_ears": built["goblin_ears"][0], "sheldorian_hat": built["sheldorian_hat"][0],
-                   "skarn_helm": built["skarn_helm"][0]})
+                   "skarn_helm": built["skarn_helm"][0],
+                   **{n: built[n][0] for n in built if n.startswith("drakari_crest")}})
+    for colour in CREST_COLOURS:
+        name = "drakari_crest" if colour == "emerald" else f"drakari_crest_{colour}"
+        paint_crest_icon(colour).save(os.path.join(ASSETS, "textures", "item", name + ".png"))
     paint_helm_icon().save(os.path.join(ASSETS, "textures", "item", "skarn_helm.png"))
     paint_hat_icon().save(os.path.join(ASSETS, "textures", "item", "sheldorian_hat.png"))
     paint_dragonfly_wings().crop((0, 0, 112, 80)).resize((22, 16), Image.LANCZOS).crop((3, 0, 19, 16)).save(

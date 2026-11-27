@@ -692,6 +692,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                 }
             }
             case "longship" -> Longships.place(player);
+            case "coat_venom" -> Venoms.coat(player, contentId);
             case "bleed" -> {
                 if (hit != null && hurt.contains(hit) && !FairyEnchants.dodges(hit, player, net.minecraft.network.chat.Component.literal("Bleed"))) {
                     Bleed.cut(player, hit, action.decimalParam("per_stack", 0.5), action.intParam("seconds", 4),

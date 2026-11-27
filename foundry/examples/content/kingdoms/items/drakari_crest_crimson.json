@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:drakari_crest_crimson",
+  "display_name": "Crimson Crest",
+  "lore": [
+    "Spines of crimson scale.",
+    "A skin: it changes the look and nothing else."
+  ],
+  "base_item": "minecraft:leather",
+  "texture": "kingdoms:item/drakari_crest_crimson",
+  "worn_model": "kingdoms:item/worn/drakari_crest_crimson",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

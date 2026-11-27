@@ -235,5 +235,19 @@
       "every": 40,
       "colour": "#E8F4F8"
     }
+  },
+  "race:drakari": {
+    "natural_shears": true,
+    "wild_hunter": 0.2,
+    "venom_hardened": 0.5,
+    "treetop_leap": 0.17,
+    "prey_sense": {
+      "marks": 3,
+      "seconds": 30,
+      "radius": 32,
+      "every": 40,
+      "colour": "#3FBF5F",
+      "players": true
+    }
   }
 }

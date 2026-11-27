@@ -863,6 +863,30 @@ races block (it replaces the built in looks), restart, then run once:
 
     /charter admin faction createrace "Skarn"
 
+### A fourth race with no kingdom: the Drakari (2026-11-27)
+
+Reptile hunters of the deep woods, node `race:drakari`, picked from the Charter book like the others with no kingdom.
+Player size. A spiny emerald crest on top of any helmet; crimson, amber, turquoise and obsidian crests are skins
+(`skin:drakari_crimson` and so on), the same as the other race skins.
+
+Foundry gives them Natural Shears (a block that only gives itself to shears drops as if sheared, whatever is in hand;
+leaves give leaves, not saplings), Wild Hunter (1 in 5 wild animals they kill drop one more meat; bred babies carry
+`foundry_bred` and never count), Venom-Hardened (poison lasts half as long), Treetop Leap (about a block higher jump on
+leaves or logs) and Predator's Instinct (the last 3 mobs or players they hurt stay marked 30 s, pointed at up to 32
+blocks). All of it is `race:drakari` in `race_traits.json` (`players: false` in `prey_sense` makes it mobs only).
+
+The Venomfang Claws (`kingdoms:drakari_claws_1` to `_3`): 5, 6, 7 at 1.6. Right click coats them with the venom in the
+off hand, or else the first in the bag, spending one vial; the next landed hit spends the coat: Viper (Poison I 3 s),
+Crippling (Slowness I 3 s) or Numbing (Weakness I 4 s), on one 18 s recharge shared by all three. Crafted from 2 iron
+ingots, a string and a spider eye; upgraded with a diamond, 2 amethyst shards and a fermented spider eye, then a
+netherite ingot, an echo shard and 2 turtle scutes. The venoms (`kingdoms:viper_venom`, `crippling_venom`,
+`numbing_venom`) stack to 16 and are Drakari recipes.
+
+To turn them on: deploy Foundry with `--content --worn --bedrock`, add `race:drakari` and the four `skin:drakari_*`
+entries to the live `worn_displays.json`, restart, then run once:
+
+    /charter admin faction createrace "Drakari"
+
 ## Locks on leaders
 
 Two knobs in `charter.json` (both default true, set both false on the kingdom server): `leadersChangeGovernance` stops

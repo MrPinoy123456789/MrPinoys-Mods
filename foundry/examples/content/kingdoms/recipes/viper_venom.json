@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:viper_venom",
+  "type": "shapeless",
+  "unlock_permission": "race:drakari",
+  "ingredients": [
+    "minecraft:spider_eye",
+    "minecraft:poisonous_potato",
+    "minecraft:glass_bottle"
+  ],
+  "result": "kingdoms:viper_venom"
+}

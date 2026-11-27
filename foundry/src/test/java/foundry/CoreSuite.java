@@ -369,6 +369,21 @@ public final class CoreSuite {
         }
         check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"health\":40,\"reach\":3,\"icebreaker\":20}}").problems().isEmpty(),
                 "wild health, reach and icebreaker numbers are reported");
+        // the Drakari (owner, 2026-11-27): hunters, player size
+        var drakari = foundry.core.RaceTraits.defaults().of("race:drakari");
+        check(drakari.scale() == 1 && drakari.hunter() != null && drakari.hunter().naturalShears() && drakari.hunter().wildMeat() == 0.2
+                && drakari.hunter().poisonCut() == 0.5 && drakari.hunter().leap() == 0.17, "the Drakari shear, hunt, shrug off poison and leap");
+        check(drakari.hunter().prey().marks() == 3 && drakari.hunter().prey().seconds() == 30 && drakari.hunter().prey().radius() == 32
+                && drakari.hunter().prey().players(), "Predator's Instinct: 3 marks, 30 s, 32 blocks, players too");
+        check(skarn.hunter() == null, "nobody else gets the Drakari's passives");
+        try {
+            var shippedD = foundry.core.RaceTraits.parse(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
+            check(shippedD.problems().isEmpty() && shippedD.traits().of("race:drakari").equals(drakari), "the shipped race_traits.json carries the Drakari as built in");
+        } catch (java.io.IOException e) {
+            check(false, "race_traits.json could not be read: " + e);
+        }
+        check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"treetop_leap\":3,\"prey_sense\":{\"marks\":40}}}").problems().isEmpty(),
+                "wild leap and prey numbers are reported");
         // the Snaghook is a fishing rod with a grapple: 80 blocks, a short recharge, and the pull carries the whole way
         for (int tier = 1; tier <= 3; tier++) {
             try {
@@ -656,7 +671,7 @@ public final class CoreSuite {
         var gems = t.of("race:everdelle").sense();
         check(gems.blocks().contains("minecraft:diamond_ore") && !gems.blocks().contains("minecraft:glowstone")
                 && gems.radius() >= 6 && gems.radius() <= 8 && gems.every() > 40, "Fairies sense gems, close and slowly");
-        check(t.races().values().stream().noneMatch(r -> r.sense().blocks().contains("minecraft:ancient_debris")),
+        check(t.races().values().stream().noneMatch(r -> r.sense() != null && r.sense().blocks().contains("minecraft:ancient_debris")),
                 "ancient debris is nobody's to sense");
         var treasure = t.of("race:aurelia").sense();
         check(treasure.radius() == 8 && treasure.blocks().stream().allMatch(b -> b.startsWith(foundry.core.RaceTraits.LOOT_PREFIX))
@@ -671,6 +686,7 @@ public final class CoreSuite {
         check(t.of("race:nobody").sense() == null && t.of("race:nobody").stride() == null, "a player of no race has no trait");
         check(foundry.core.WornPlacement.FAE_DOUBLE_JUMP == 45, "the Fae double jump cooldown is 45 ticks (10 percent less)");
         for (var race : t.races().values()) {
+            if (race.sense() == null) continue;  // the Drakari point at prey, not blocks
             for (String b : race.sense().blocks()) {
                 check(b.equals(foundry.core.RaceTraits.LOOT_CHEST) || b.startsWith(foundry.core.RaceTraits.LOOT_PREFIX)
                         || foundry.core.RaceTraits.BlockMatch.parse(b) != null,
@@ -820,7 +836,7 @@ public final class CoreSuite {
                     shape + ": every armour bone hangs from the bone it covers, so a helmet shows with a race look");
         }
         var looks = resourceJson("looks.json").getAsJsonArray();
-        check(looks.size() == 12, "the jar has Bedrock bones for the twelve head looks, has " + looks.size());
+        check(looks.size() == 17, "the jar has Bedrock bones for the seventeen head looks, has " + looks.size());
         for (var e : looks) {
             String name = e.getAsString().substring(e.getAsString().indexOf(':') + 1);
             var look = resourceJson(name + ".json").getAsJsonObject();

@@ -41,6 +41,11 @@ LOOKS = {
     "sheldorian_hat": "head",
     "sheldorian_hat_harvest": "head",
     "skarn_helm": "head",
+    "drakari_crest": "head",
+    "drakari_crest_crimson": "head",
+    "drakari_crest_amber": "head",
+    "drakari_crest_turquoise": "head",
+    "drakari_crest_obsidian": "head",
 }
 UNIT = 1.6              # head item model units per skin pixel
 HEAD_BASE = (8.0, 1.6, 8.0)   # the model point that is the bottom centre of the head (Bedrock 0, 24, 0)

@@ -207,6 +207,12 @@
       "slot": "head/hat",
       "glide": false,
       "flap": false
+    },
+    "race:drakari": {
+      "item": "kingdoms:drakari_crest",
+      "slot": "head/hat",
+      "glide": false,
+      "flap": false
     }
   },
   "skins": {
@@ -234,6 +240,18 @@
     "skin:sheldorian_harvest": {
       "kingdoms:sheldorian_hat": "kingdoms:sheldorian_hat_harvest",
       "kingdoms:sheldorian_wings": "kingdoms:sheldorian_wings_harvest"
+    },
+    "skin:drakari_crimson": {
+      "kingdoms:drakari_crest": "kingdoms:drakari_crest_crimson"
+    },
+    "skin:drakari_amber": {
+      "kingdoms:drakari_crest": "kingdoms:drakari_crest_amber"
+    },
+    "skin:drakari_turquoise": {
+      "kingdoms:drakari_crest": "kingdoms:drakari_crest_turquoise"
+    },
+    "skin:drakari_obsidian": {
+      "kingdoms:drakari_crest": "kingdoms:drakari_crest_obsidian"
     }
   }
 }

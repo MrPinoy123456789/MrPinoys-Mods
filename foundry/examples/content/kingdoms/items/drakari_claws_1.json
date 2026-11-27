@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:drakari_claws_1",
+  "display_name": "Venomfang Claws",
+  "lore": [
+    "Right click: coat the claws with a venom,",
+    "  the one in your off hand, or the first in your bag.",
+    "Your next hit spends it. 18s recharge.",
+    "  Viper: Poison 3s. Crippling: Slowness 3s. Numbing: Weakness 4s.",
+    "Craft: 2 iron ingots, a string and a spider eye. Fits the 2 by 2 grid.",
+    "Upgrade: a diamond, 2 amethyst shards and a fermented spider eye, crafted with this at a crafting table."
+  ],
+  "base_item": "minecraft:bone",
+  "texture": "kingdoms:item/drakari_claws_1",
+  "held_model": "kingdoms:item/held/drakari_claws_1",
+  "stack_size": 1,
+  "glint": true,
+  "rarity": "uncommon",
+  "attack_damage": 5,
+  "attack_speed": 1.6,
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "require_permission": "race:drakari",
+  "locked_message": "Only the Drakari can wield this.",
+  "keep_on_death": true,
+  "mechanics": [
+    {
+      "name": "Coat",
+      "trigger": "on_use",
+      "cooldown_ticks": 20,
+      "actions": [
+        {
+          "type": "coat_venom"
+        }
+      ]
+    },
+    {
+      "name": "Viper Strike",
+      "trigger": "on_hit_entity",
+      "cooldown_ticks": 360,
+      "conditions": [
+        {
+          "type": "flag",
+          "flag": "viper",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:poison",
+          "duration": 60,
+          "amplifier": 0,
+          "target": "hit"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 16,
+          "radius": 0.6,
+          "colour": "#3FBF5F",
+          "size": 0.9,
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.spider.hurt",
+          "volume": 0.7,
+          "pitch": 1.4
+        },
+        {
+          "type": "set_flag",
+          "flag": "viper",
+          "value": false
+        },
+        {
+          "type": "set_cooldown",
+          "mechanic": 2,
+          "ticks": 360
+        },
+        {
+          "type": "set_cooldown",
+          "mechanic": 3,
+          "ticks": 360
+        }
+      ]
+    },
+    {
+      "name": "Crippling Strike",
+      "trigger": "on_hit_entity",
+      "cooldown_ticks": 360,
+      "conditions": [
+        {
+          "type": "flag",
+          "flag": "crippling",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:slowness",
+          "duration": 60,
+          "amplifier": 0,
+          "target": "hit"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 16,
+          "radius": 0.6,
+          "colour": "#3FBF5F",
+          "size": 0.9,
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.spider.hurt",
+          "volume": 0.7,
+          "pitch": 1.4
+        },
+        {
+          "type": "set_flag",
+          "flag": "crippling",
+          "value": false
+        },
+        {
+          "type": "set_cooldown",
+          "mechanic": 1,
+          "ticks": 360
+        },
+        {
+          "type": "set_cooldown",
+          "mechanic": 3,
+          "ticks": 360
+        }
+      ]
+    },
+    {
+      "name": "Numbing Strike",
+      "trigger": "on_hit_entity",
+      "cooldown_ticks": 360,
+      "conditions": [
+        {
+          "type": "flag",
+          "flag": "numbing",
+          "value": true
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:weakness",
+          "duration": 80,
+          "amplifier": 0,
+          "target": "hit"
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 16,
+          "radius": 0.6,
+          "colour": "#3FBF5F",
+          "size": 0.9,
+          "target": "hit"
+        },
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.spider.hurt",
+          "volume": 0.7,
+          "pitch": 1.4
+        },
+        {
+          "type": "set_flag",
+          "flag": "numbing",
+          "value": false
+        },
+        {
+          "type": "set_cooldown",
+          "mechanic": 1,
+          "ticks": 360
+        },
+        {
+          "type": "set_cooldown",
+          "mechanic": 2,
+          "ticks": 360
+        }
+      ]
+    }
+  ]
+}

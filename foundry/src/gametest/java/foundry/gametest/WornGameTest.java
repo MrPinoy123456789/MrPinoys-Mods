@@ -347,7 +347,7 @@ public final class WornGameTest {
                     def.id() + " worn model file is missing");
             checked++;
         }
-        helper.assertTrue(checked == 28, "Expected twenty eight items with a worn model but checked " + checked);
+        helper.assertTrue(checked == 33, "Expected thirty three items with a worn model but checked " + checked);
         helper.succeed();
     }
 
@@ -629,7 +629,7 @@ public final class WornGameTest {
     public void bedrockSkinsKnowEachPlayersLook(GameTestHelper helper) {
         ServerPlayer dwarf = player(helper, "race:azrak");
         ServerPlayer mer = player(helper, "race:azurius");
-        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 12, "The jar's Bedrock looks did not load: "
+        helper.assertTrue(foundry.mc.BedrockLooks.pieces().size() == 17, "The jar's Bedrock looks did not load: "
                 + foundry.mc.BedrockLooks.pieces().keySet());
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(foundry.mc.BedrockLooks.worn(dwarf.getUUID()).equals(java.util.List.of("kingdoms:dwarf_beard")),

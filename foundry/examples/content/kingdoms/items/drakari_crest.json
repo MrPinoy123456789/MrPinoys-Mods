@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:drakari_crest",
+  "display_name": "Drakari Crest",
+  "lore": [
+    "Spines of emerald scale, brow to nape.",
+    "Worn by the Drakari; it sits on top of a helmet."
+  ],
+  "base_item": "minecraft:leather",
+  "texture": "kingdoms:item/drakari_crest",
+  "worn_model": "kingdoms:item/worn/drakari_crest",
+  "stack_size": 1,
+  "rarity": "uncommon"
+}

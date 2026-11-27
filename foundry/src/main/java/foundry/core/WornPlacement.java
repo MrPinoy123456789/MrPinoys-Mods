@@ -149,6 +149,8 @@ public record WornPlacement(float up, float back, float side, float scale, boole
                 new RaceLook("kingdoms:sheldorian_wings", "chest/cape", false, true, FAE_DOUBLE_JUMP, 0)));
         // the Skarn (no kingdom, node race:skarn): a fur-trimmed horned helm with ice shards, on top of any helmet
         races.put("race:skarn", List.of(new RaceLook("kingdoms:skarn_helm", "head/hat", false, false)));
+        // the Drakari (no kingdom, node race:drakari): a spiny emerald crest, on top of any helmet
+        races.put("race:drakari", List.of(new RaceLook("kingdoms:drakari_crest", "head/hat", false, false)));
         return Map.copyOf(races);
     }
 
@@ -171,6 +173,9 @@ public record WornPlacement(float up, float back, float side, float scale, boole
                 "kingdoms:goblin_sack", "kingdoms:goblin_sack_redcap"));
         skins.put("skin:sheldorian_harvest", Map.of("kingdoms:sheldorian_hat", "kingdoms:sheldorian_hat_harvest",
                 "kingdoms:sheldorian_wings", "kingdoms:sheldorian_wings_harvest"));
+        for (String colour : List.of("crimson", "amber", "turquoise", "obsidian")) {
+            skins.put("skin:drakari_" + colour, Map.of("kingdoms:drakari_crest", "kingdoms:drakari_crest_" + colour));
+        }
         return java.util.Collections.unmodifiableMap(skins);
     }
 

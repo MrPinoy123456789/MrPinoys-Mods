@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:drakari_claws_3",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:drakari_claws_2",
+    "minecraft:netherite_ingot",
+    "minecraft:echo_shard",
+    "minecraft:turtle_scute",
+    "minecraft:turtle_scute"
+  ],
+  "result": "kingdoms:drakari_claws_3"
+}
