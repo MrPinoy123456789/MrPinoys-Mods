@@ -53,6 +53,7 @@ public final class ImageLinkGameTest {
             this.kit = kit;
             this.level = kit.level;
             this.origin = kit.pos(dx, 3).above(3);
+            ImageLinks.recordForTests();
             for (int x = -6; x <= 1; x++) {
                 for (int dy = -4; dy <= 1; dy++) level.setBlockAndUpdate(origin.offset(x, dy, 1), Blocks.STONE.defaultBlockState());
             }
@@ -201,7 +202,7 @@ public final class ImageLinkGameTest {
             ServerPlayer player = wall.player(0, 2);
 
             rightClick(player, frame, InteractionHand.MAIN_HAND, false);
-            List<Component> lines = ImageLinks.LAST_LINES.get(player.getUUID());
+            List<Component> lines = ImageLinks.lastLines(player.getUUID());
             helper.assertTrue(lines != null && lines.size() == 2, "A right click did not give the label and the link: " + lines);
             helper.assertTrue(lines.get(0).getString().equals("JOIN OUR DISCORD: 20 VALOR FOR LINKING"), "The first line is not the label in capitals: " + lines.get(0).getString());
             helper.assertTrue(lines.get(0).getStyle().isBold(), "The label is not bold");
@@ -212,16 +213,16 @@ public final class ImageLinkGameTest {
             helper.assertTrue(lines.get(1).getStyle().getHoverEvent() != null, "The link line has no hover");
             helper.assertTrue(frame.getRotation() == 0, "A right click rotated a linked map");
 
-            ImageLinks.LAST_LINES.remove(player.getUUID());
+            ImageLinks.forgetLines(player.getUUID());
             rightClick(player, frame, InteractionHand.MAIN_HAND, false);
-            helper.assertTrue(!ImageLinks.LAST_LINES.containsKey(player.getUUID()), "A held click sent the link again within the cooldown");
+            helper.assertTrue(!(ImageLinks.lastLines(player.getUUID()) != null), "A held click sent the link again within the cooldown");
             rightClick(player, frame, InteractionHand.OFF_HAND, false);
             rightClick(player, frame, InteractionHand.MAIN_HAND, true);
             helper.assertTrue(frame.getRotation() == 0, "A click on cooldown, the off hand or a sneak click rotated a linked map");
 
             ImageLinks.resetCooldown(player);
             player.attack(frame);
-            helper.assertTrue(ImageLinks.LAST_LINES.containsKey(player.getUUID()), "A left click did not give the link");
+            helper.assertTrue((ImageLinks.lastLines(player.getUUID()) != null), "A left click did not give the link");
             helper.assertTrue(!frame.isRemoved() && frame.hasFramedMap(), "A left click emptied or broke a linked frame");
 
             rightClick(player, control, InteractionHand.MAIN_HAND, false);
@@ -266,7 +267,7 @@ public final class ImageLinkGameTest {
             ServerPlayer op = staff(wall, 0);
             try {
                 rightClick(op, frame, InteractionHand.MAIN_HAND, false);
-                helper.assertTrue(frame.getRotation() == 0 && ImageLinks.LAST_LINES.containsKey(op.getUUID()),
+                helper.assertTrue(frame.getRotation() == 0 && (ImageLinks.lastLines(op.getUUID()) != null),
                         "A staff member's plain click did not give the link, or rotated the map");
                 rightClick(op, frame, InteractionHand.MAIN_HAND, true);
                 helper.assertTrue(frame.getRotation() == 1, "A staff member's sneak click did not rotate a linked map");
@@ -315,11 +316,35 @@ public final class ImageLinkGameTest {
     }
 
     @GameTest(maxTicks = 100)
+    public void imageLinkLargeOrangeAreaIsNotAButton(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            Wall wall = new Wall(kit, -20);
+            // A sunset sky: 128 by 100 pixels of the button colour, more than a button may have.
+            ItemStack sky = map(kit.level, c -> {
+                for (int y = 0; y < 100; y++) for (int x = 0; x < 128; x++) c[x + y * 128] = ButtonGlow.BUTTON;
+            });
+            ItemFrame frame = wall.frame(0, 0, false, sky);
+            ImageLinks.setLink(frame, link());
+            ServerPlayer looker = wall.player(0, 3);
+            lookAt(looker, wall.pixel(0, 0, 64, 50));
+            ButtonGlow.look(looker);
+            helper.assertTrue(!ButtonGlow.lit(looker) && ButtonGlow.lastSent(looker.getUUID()) == null,
+                    "A huge orange area glowed like a button");
+            helper.assertTrue(ButtonGlow.near(looker), "The player in front of a linked frame was not seen as near it");
+            ServerPlayer far = wall.player(0, 14);
+            helper.assertTrue(!ButtonGlow.near(far), "A player 14 blocks away was seen as near a linked frame");
+            helper.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = 100)
     public void imageLinkButtonLightsForTheLookerAlone(GameTestHelper helper) {
         try (LandKit kit = new LandKit(helper)) {
             Wall wall = new Wall(kit, -20);
             // The button runs across the seam: pixels 100 to 127 of the left map and 0 to 27 of the right one, rows 40 to 80.
+            // Above it, rows 0 to 30, a dithered photo's stray orange: a checkerboard, no two pixels side by side.
             ItemStack left = map(kit.level, c -> {
+                for (int y = 0; y <= 30; y++) for (int x = 0; x < 128; x++) if ((x + y) % 2 == 0) c[x + y * 128] = ButtonGlow.BUTTON;
                 for (int y = 40; y <= 80; y++) for (int x = 100; x < 128; x++) c[x + y * 128] = ButtonGlow.BUTTON;
             });
             ItemStack right = map(kit.level, c -> {
@@ -333,16 +358,18 @@ public final class ImageLinkGameTest {
             ServerPlayer other = wall.player(1, 3);
             lookAt(other, wall.pixel(1, 0, 120, 120));
 
-            lookAt(looker, wall.pixel(0, 0, 10, 10));
+            lookAt(looker, wall.pixel(0, 0, 11, 35));
             ButtonGlow.look(looker);
             helper.assertTrue(!ButtonGlow.lit(looker), "The button lit with the crosshair off it");
 
             lookAt(looker, wall.pixel(0, 0, 115, 60));
             ButtonGlow.look(looker);
             helper.assertTrue(ButtonGlow.lit(looker), "The button did not light under the crosshair");
-            List<MapItemSavedData.MapPatch> sent = ButtonGlow.LAST_SENT.get(looker.getUUID());
+            List<MapItemSavedData.MapPatch> sent = ButtonGlow.lastSent(looker.getUUID());
             helper.assertTrue(sent != null && sent.size() == 2, "The glow did not go to both maps of the button: " + sent);
             for (MapItemSavedData.MapPatch patch : sent) {
+                helper.assertTrue(patch.width() == 28 && patch.height() == 41,
+                        "The patch is not just the button: " + patch.width() + " by " + patch.height() + " at " + patch.startX() + ", " + patch.startY());
                 boolean any = false;
                 for (byte c : patch.mapColors()) {
                     helper.assertTrue(c != ButtonGlow.BUTTON, "A button pixel was left unlit in the patch");
@@ -356,22 +383,31 @@ public final class ImageLinkGameTest {
             helper.assertTrue(ButtonGlow.lit(looker), "The button went dark over its right half");
 
             ButtonGlow.look(other);
-            helper.assertTrue(!ButtonGlow.lit(other) && !ButtonGlow.LAST_SENT.containsKey(other.getUUID()), "Another player was sent the glow");
+            helper.assertTrue(!ButtonGlow.lit(other) && !(ButtonGlow.lastSent(other.getUUID()) != null), "Another player was sent the glow");
             MapItemSavedData data = kit.level.getMapData(a.getFramedMapId(a.getItem()));
             helper.assertTrue(data.colors[110 + 60 * 128] == ButtonGlow.BUTTON, "The shared map was changed by the glow");
 
-            lookAt(looker, wall.pixel(0, 0, 10, 10));
+            lookAt(looker, wall.pixel(0, 0, 11, 35));
             ButtonGlow.look(looker);
             helper.assertTrue(!ButtonGlow.lit(looker), "The button stayed lit when the player looked away");
-            sent = ButtonGlow.LAST_SENT.get(looker.getUUID());
+            sent = ButtonGlow.lastSent(looker.getUUID());
             helper.assertTrue(sent != null && sent.size() == 2, "The plain colours were not sent back to both maps");
             for (MapItemSavedData.MapPatch patch : sent) {
                 for (byte c : patch.mapColors()) helper.assertTrue(c != ButtonGlow.LIT, "A lit pixel was left after looking away");
             }
 
+            // A stray orange pixel of the photo lights only itself, never the whole picture.
+            lookAt(looker, wall.pixel(0, 0, 64, 10));
+            ButtonGlow.look(looker);
+            sent = ButtonGlow.lastSent(looker.getUUID());
+            helper.assertTrue(ButtonGlow.lit(looker) && sent.size() == 1 && sent.get(0).width() * sent.get(0).height() <= 9,
+                    "A stray orange pixel lit more than a speck: " + sent);
+            lookAt(looker, wall.pixel(0, 0, 11, 35));
+            ButtonGlow.look(looker);
+
             // A click anywhere on the picture gives the link, not only on the button.
             rightClick(looker, a, InteractionHand.MAIN_HAND, false);
-            helper.assertTrue(ImageLinks.LAST_LINES.containsKey(looker.getUUID()), "A click off the button gave no link");
+            helper.assertTrue((ImageLinks.lastLines(looker.getUUID()) != null), "A click off the button gave no link");
             helper.succeed();
         }
     }

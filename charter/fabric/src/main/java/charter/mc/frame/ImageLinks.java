@@ -91,8 +91,9 @@ public final class ImageLinks {
     public static final long COOLDOWN_TICKS = 20;
 
     private static final Map<UUID, Long> LAST_SHOWN = new HashMap<>();
-    /** The last chat lines a click sent each player, for the gametests (mock players have no chat to read). */
-    public static final Map<UUID, List<Component>> LAST_LINES = new HashMap<>();
+    /** The last chat lines a click sent each player, kept only while the gametests record (mock players have no chat). */
+    private static final Map<UUID, List<Component>> LAST_LINES = new HashMap<>();
+    private static volatile boolean recording;
 
     private ImageLinks() {
     }
@@ -129,6 +130,26 @@ public final class ImageLinks {
     public static void setLink(ItemFrame frame, Link link) {
         if (link == null) frame.removeAttached(LINK);
         else frame.setAttached(LINK, link);
+        ButtonGlow.linkChanged(frame, link != null);
+    }
+
+    /** Starts keeping the last chat lines and glow patches per player, for the gametests only. */
+    public static void recordForTests() {
+        recording = true;
+    }
+
+    static boolean recording() {
+        return recording;
+    }
+
+    /** The chat lines last sent to this player by a click, while the gametests record; null otherwise. */
+    public static List<Component> lastLines(UUID player) {
+        return LAST_LINES.get(player);
+    }
+
+    /** Forgets the lines recorded for this player, for the gametests. */
+    public static void forgetLines(UUID player) {
+        LAST_LINES.remove(player);
     }
 
     /** Staff: may rotate, empty and break a linked frame. */
@@ -163,7 +184,7 @@ public final class ImageLinks {
         LAST_SHOWN.put(player.getUUID(), now);
         List<Component> lines = lines(link);
         for (Component line : lines) player.sendSystemMessage(line);
-        LAST_LINES.put(player.getUUID(), lines);
+        if (recording) LAST_LINES.put(player.getUUID(), lines);
         return true;
     }
 
@@ -183,12 +204,16 @@ public final class ImageLinks {
             out.add(Component.literal(link.label().toUpperCase(java.util.Locale.ROOT))
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         }
-        URI uri = URI.create(link.url());
-        out.add(Component.literal("• ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal(link.url()).withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE))
-                .withStyle(style -> style
-                        .withClickEvent(new ClickEvent.OpenUrl(uri))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("imagelink.hover"))))));
+        var line = Component.literal("• ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(link.url()).withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE));
+        // A stored link that no longer reads as an address (edited by hand in the frame's data) is shown as plain text.
+        URI uri = checkUrl(link.url()) == null ? null : URI.create(link.url());
+        if (uri != null) {
+            line.withStyle(style -> style
+                    .withClickEvent(new ClickEvent.OpenUrl(uri))
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("imagelink.hover")))));
+        }
+        out.add(line);
         return out;
     }
 
@@ -251,7 +276,6 @@ public final class ImageLinks {
             if (linked(f)) count++;
             setLink(f, null);
         }
-        ButtonGlow.forget();
         int n = count;
         c.getSource().sendSuccess(() -> Chat.good(Text.get("imagelink.cleared", "count", n)), true);
         return n;
@@ -270,7 +294,6 @@ public final class ImageLinks {
         List<ItemFrame> frames = group(frame, false);
         Link link = new Link(url, label);
         for (ItemFrame f : frames) setLink(f, link);
-        ButtonGlow.forget();
         int n = frames.size();
         c.getSource().sendSuccess(() -> Chat.good(Text.get("imagelink.set", "count", n)), true);
         return n;
