@@ -81,6 +81,8 @@ public final class CharterMod implements ModInitializer {
         charter.mc.hints.HintsMod.register();
         // The newcomer shield: on a Hard world, the first hours of play meet mobs at Normal while the Greenhorn's Ribbon is kept.
         NewcomerShield.register();
+        // Click mannequins: staff place one at spawn and it runs a command (like /discord) for whoever clicks it.
+        charter.mc.mannequin.ClickMannequins.register();
 
         LOG.info("Charter initialised (server-side only), time scale {}", knobs.timeScale);
     }
