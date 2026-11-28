@@ -1,258 +1,272 @@
 #!/usr/bin/env python3
-"""The Skarn Longship's art (owner, 2026-11-28: "Skarn's Longship needs it's own custom art/asset", "Icon and boat").
+"""The Skarn Longship's art (owner, 2026-11-28: "Skarn's Longship needs it's own custom art/asset", "Icon and boat";
+then "remove the sail and the boxes inside the boat, should just look like a new vanilla viking boat", "Make it look
+more professionally done and in the style of minecraft", and a little chest on the side "like the donkey chest thing").
 
 Writes, under examples/assets/kingdoms:
-  textures/item/skarn_longship.png            the 16 by 16 inventory and hand icon (Java and Bedrock)
-  models/item/worn/skarn_longship.json        the placed ship, drawn by an item display riding the real boat
-  textures/item/worn/skarn_longship.png       its texture
+  models/item/worn/skarn_longship.json        the placed boat, drawn by an item display riding the real boat
   items/skarn_longship_hull.json              the client item that names the model (the display's item_model)
-and tools/previews/skarn_longship.png, a sheet of the model from five sides with the real boat it hides drawn in grey.
+  textures/item/skarn_longship.png            the 16 by 16 inventory and hand icon (Java and Bedrock)
+and tools/previews/skarn_longship.png (the boat from four sides, with one rider and with two Skarn, the real boat in
+grey) and tools/previews/skarn_longship_icon.png (the icon beside vanilla's oak, spruce and dark oak boat icons).
+
+The model uses vanilla's own block textures (dark oak and spruce planks, stripped logs, concrete, iron), so it matches
+the game's look and needs no texture of its own. Every part is an unrotated cuboid on the half unit grid, split at
+every block boundary so each face maps one to one onto its block's 16 pixels: the same texel size everywhere, 16 per
+block, and the grain lines up from part to part like placed blocks.
 
 Model space: the boat's own origin (the entity position) is at x 8, y 0, z 8, and one model unit is an eighth of a block
-(LongshipLook draws it at scale 2). The bow, with the dragon, is north (low z), the boat's front. Owner, 2026-11-28:
-"remove the sail and the boxes inside the boat, should just look like a new vanilla viking boat". So it is a low hull
-in a vanilla boat's proportions round the real plain spruce boat (client BoatModel sizes), a little longer for the
-dragon prow and the curled stern, with shields on the rails; the riders sit on the boat's own floor as in any boat,
-and the dragon stays under a seated player's eyes.
+(LongshipLook draws it at scale 2). The bow, with the dragon, is north (low z), the boat's front. The hull wraps the real
+plain spruce boat (26.3 BoatModel: floor 0 to 1.5, sides x 3 to 13 up to 4.5, ends z 0 and 16), a little longer for the
+prow and stern; riders sit on the boat's own floor, and the dragon's head stays under a seated player's eyes (1.21 up).
+Previews read vanilla textures from VANILLA_ASSETS (an extracted client jar's assets folder).
 
-    python tools/gen_longship.py
+    VANILLA_ASSETS=<assets> python tools/gen_longship.py
 """
 import json
 import os
-import random
-import shutil
-import tempfile
 
 from PIL import Image
 
-import gen_trinket_models as g
-import preview_model as pm
 from zfight import separate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "examples", "assets", "kingdoms")
 NAME = "skarn_longship"
 
-# Skarn colours: ice blue and fur white on dark northern wood, iron fittings
-SAIL_BLUE = "#4f9fd0"
-SAIL_WHITE = "#efece2"
-SAIL_EDGE = "#2b4a66"
+TEX = {
+    "hull": "minecraft:block/dark_oak_planks",
+    "rail": "minecraft:block/spruce_planks",
+    "inner": "minecraft:block/spruce_planks",
+    "keel": "minecraft:block/stripped_dark_oak_log",
+    "carved": "minecraft:block/stripped_dark_oak_log",
+    "eye": "minecraft:block/light_blue_concrete",
+    "tooth": "minecraft:block/white_concrete",
+    "paint": "minecraft:block/light_blue_concrete",
+    "shield_blue": "minecraft:block/blue_concrete",
+    "shield_white": "minecraft:block/white_concrete",
+    "shield_rim": "minecraft:block/spruce_planks",
+    "boss": "minecraft:block/iron_block",
+    "chest": "minecraft:block/oak_planks",
+    "chest_lid": "minecraft:block/stripped_oak_log",
+    "strap": "minecraft:block/brown_terracotta",
+    "latch": "minecraft:block/iron_block",
+}
+FACES = ["north", "east", "south", "west", "up", "down"]
+CELL = 8  # model units per block
 
 
-def paint_sail(w, h, rng):
-    """Broad vertical stripes, blue and white, with a dark hem round the edge and a little weave."""
-    img = Image.new("RGBA", (w, h))
-    stripes = 7
-    for y in range(h):
-        for x in range(w):
-            band = int(x * stripes / max(w, 1))
-            c = g.rgb(SAIL_BLUE if band % 2 == 0 else SAIL_WHITE)
-            k = rng.randint(-5, 5) + (-6 if (x + y) % 4 == 0 else 0)
-            if x == 0 or y == 0 or x == w - 1 or y == h - 1:
-                c, k = g.rgb(SAIL_EDGE), rng.randint(-4, 4)
-            img.putpixel((x, y), g.tint(c, k) + (255,))
-    return img
+def cuts(a, b):
+    """The block boundaries strictly inside a to b, with the ends."""
+    out = [a]
+    k = (int(a // CELL) + 1) * CELL
+    while k < b:
+        out.append(k)
+        k += CELL
+    out.append(b)
+    return out
 
 
-g.MATERIALS.update({
-    "hull": dict(base="#5b4129", pattern="ringed", noise=8, bevel=16),
-    "hull_dark": dict(base="#3e2b1a", pattern="ringed", noise=7, bevel=14),
-    "rail": dict(base="#7a5a36", pattern="brushed", noise=7, bevel=22),
-    "deck": dict(base="#80603c", pattern="ringed", noise=8, bevel=10),
-    "mast": dict(base="#6a4c2e", pattern="ringed", noise=6, bevel=18),
-    "dragon": dict(base="#2f4f6e", pattern="scales", noise=8, bevel=22),
-    "dragon_dark": dict(base="#1f3449", pattern="scales", noise=6, bevel=18),
-    "tooth": dict(base="#e6dfc8", pattern="plain", noise=4, bevel=10),
-    "eye": dict(base="#8fe0ff", pattern="sheen", noise=3, bevel=30),
-    "shield_blue": dict(base="#3f6ea0", pattern="plain", noise=6, bevel=26),
-    "shield_white": dict(base="#e2ddd0", pattern="plain", noise=6, bevel=26),
-    "sail": dict(paint=paint_sail),
-    "rope": g.MATERIALS["rope"],
-})
+def box(frm, to, mat, only=None):
+    """A cuboid in one vanilla texture, split at every block boundary; faces between its own pieces are left out."""
+    els = []
+    xs, ys, zs = cuts(frm[0], to[0]), cuts(frm[1], to[1]), cuts(frm[2], to[2])
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            for k in range(len(zs) - 1):
+                f = (xs[i], ys[j], zs[k])
+                t = (xs[i + 1], ys[j + 1], zs[k + 1])
+                faces = {}
+                for face in (only or FACES):
+                    # only the faces on the outside of the whole cuboid
+                    if face == "west" and i > 0 or face == "east" and i < len(xs) - 2:
+                        continue
+                    if face == "down" and j > 0 or face == "up" and j < len(ys) - 2:
+                        continue
+                    if face == "north" and k > 0 or face == "south" and k < len(zs) - 2:
+                        continue
+                    faces[face] = {"uv": uv(face, f, t), "texture": "#" + mat}
+                if faces:
+                    els.append({"from": list(f), "to": list(t), "faces": faces})
+    return els
 
 
-def P(frm, to, m, rot=None, only=None):
-    return g.part(frm, to, m, rot, only)
+def uv(face, f, t):
+    """The face's pixels in its block's texture: 2 pixels per model unit, measured from the block it sits in."""
+    def local(v, lo_v):
+        cell = (lo_v // CELL) * CELL
+        return round((v - cell) * 2, 4)
+    x0, x1 = local(f[0], f[0]), local(t[0], f[0])
+    y0, y1 = local(f[1], f[1]), local(t[1], f[1])
+    z0, z1 = local(f[2], f[2]), local(t[2], f[2])
+    if face in ("up", "down"):
+        return [x0, z0, x1, z1]
+    if face in ("north", "south"):
+        return [x0, 16 - y1, x1, 16 - y0]
+    return [z0, 16 - y1, z1, 16 - y0]
+
+
+def mirror(frm, to):
+    return (16 - to[0], frm[1], frm[2]), (16 - frm[0], to[1], to[2])
 
 
 def hull():
-    """A low dark hull round the real boat, in a vanilla boat's proportions (the 26.3 spruce boat: floor 0 to 1.5,
-    sides x 3 to 13 up to 4.5, ends z 0 and 16), a little longer for the prow and stern. A rail caps the boat's rim;
-    inside, flat planks lie on the boat's own sides, ends and floor so no spruce shows. Nothing stands inside."""
-    return [
-        P((7.0, -1.2, -1.0), (9.0, -0.4, 17.0), "hull_dark"),                      # the keel
-        P((3.2, -0.4, -0.6), (12.8, 0.0, 16.6), "hull"),                           # the bottom
-        P((2.4, -0.4, -0.6), (3.0, 4.5, 16.6), "hull"),                            # the sides
-        P((13.0, -0.4, -0.6), (13.6, 4.5, 16.6), "hull"),
-        P((3.0, -0.4, -0.6), (13.0, 4.5, 0.0), "hull"),                            # the ends
-        P((3.0, -0.4, 16.0), (13.0, 4.5, 16.6), "hull"),
-        P((2.2, 4.5, -0.8), (4.0, 5.1, 16.8), "rail"),                             # the rails over the boat's rim
-        P((12.0, 4.5, -0.8), (13.8, 5.1, 16.8), "rail"),
-        P((4.0, 4.5, -0.8), (12.0, 5.1, 1.0), "rail"),
-        P((4.0, 4.5, 15.0), (12.0, 5.1, 16.8), "rail"),
-        # flat planks inside, on the boat's own sides, ends and floor
-        P((3.95, 1.5, 1.0), (4.05, 4.5, 15.0), "hull_dark", only=["east"]),
-        P((11.95, 1.5, 1.0), (12.05, 4.5, 15.0), "hull_dark", only=["west"]),
-        P((4.05, 1.5, 0.95), (11.95, 4.5, 1.05), "hull_dark", only=["south"]),
-        P((4.05, 1.5, 14.95), (11.95, 4.5, 15.05), "hull_dark", only=["north"]),
-        P((4.05, 1.5, 1.05), (11.95, 1.55, 14.95), "deck", only=["up"]),
-        # the bow, rising to the stem
-        P((3.6, -0.2, -1.6), (12.4, 5.0, -0.6), "hull"),
-        P((5.4, 0.4, -2.2), (10.6, 5.6, -1.6), "hull"),
-        P((3.4, 5.0, -1.8), (12.6, 5.6, -0.8), "rail"),
-        # the stern, the same
-        P((3.6, -0.2, 16.6), (12.4, 5.0, 17.6), "hull"),
-        P((5.4, 0.4, 17.6), (10.6, 5.6, 18.2), "hull"),
-        P((3.4, 5.0, 16.8), (12.6, 5.6, 17.8), "rail"),
-        # a dark band along each side at the water line
-        P((2.1, 0.6, 0.0), (2.4, 1.4, 16.0), "hull_dark", only=["west"]),
-        P((13.6, 0.6, 0.0), (13.9, 1.4, 16.0), "hull_dark", only=["east"]),
-    ]
+    p = []
+    p += box((3, -1, -1), (13, 0, 17), "hull")                       # the bottom
+    p += box((7, -2, -2), (9, -1, 18), "keel")                       # the keel
+    p += box((2, -1, -1), (3, 4.5, 17), "hull")                      # the sides
+    p += box((13, -1, -1), (14, 4.5, 17), "hull")
+    p += box((3, -1, -1), (13, 4.5, 0), "hull")                      # the ends
+    p += box((3, -1, 16), (13, 4.5, 17), "hull")
+    p += box((2, 4.5, -1), (4, 5.5, 17), "rail")                     # the rail caps over the boat's rim
+    p += box((12, 4.5, -1), (14, 5.5, 17), "rail")
+    p += box((4, 4.5, -1), (12, 5.5, 1), "rail")
+    p += box((4, 4.5, 15), (12, 5.5, 17), "rail")
+    # the inner plank walls and floor, laid on the boat's own
+    p += box((4.0, 1.5, 1), (4.05, 4.5, 15), "inner", only=["east"])
+    p += box((11.95, 1.5, 1), (12.0, 4.5, 15), "inner", only=["west"])
+    p += box((4, 1.5, 1.0), (12, 4.5, 1.05), "inner", only=["south"])
+    p += box((4, 1.5, 14.95), (12, 4.5, 15.0), "inner", only=["north"])
+    p += box((4, 1.5, 1), (12, 1.55, 15), "inner", only=["up"])
+    # the bow and stern, a step higher than the rails
+    p += box((4, -0.5, -2), (12, 5.5, -1), "hull")
+    p += box((3.5, 5.5, -2.5), (12.5, 6.5, -1), "rail")
+    p += box((5.5, 0, -2.5), (10.5, 6.5, -2), "hull")
+    p += box((4, -0.5, 17), (12, 5.5, 18), "hull")
+    p += box((3.5, 5.5, 17), (12.5, 6.5, 18.5), "rail")
+    p += box((5.5, 0, 18), (10.5, 6.5, 18.5), "hull")
+    return p
 
 
 def dragon():
-    """The carved dragon at the bow, low: its head tops out under a seated player's eyes (1.21 blocks up), so the driver
-    looks over it. A head with a jaw, teeth, ice blue eyes and two horns swept back."""
-    return [
-        P((7.4, 5.0, -2.8), (8.6, 7.6, -1.8), "dragon"),                             # the stem post
-        P((6.8, 7.2, -3.6), (9.2, 8.9, -1.8), "dragon"),                             # the head
-        P((7.1, 7.4, -4.2), (8.9, 8.6, -3.6), "dragon"),                             # the snout
-        P((7.2, 6.4, -4.0), (8.8, 7.2, -2.2), "dragon_dark"),                        # the jaw
-        P((7.3, 7.2, -4.15), (7.7, 7.6, -3.4), "tooth"),
-        P((8.3, 7.2, -4.15), (8.7, 7.6, -3.4), "tooth"),
-        P((6.6, 7.8, -3.2), (6.8, 8.4, -2.4), "eye", only=["west"]),
-        P((9.2, 7.8, -3.2), (9.4, 8.4, -2.4), "eye", only=["east"]),
-        P((6.9, 8.6, -2.2), (7.5, 9.0, -0.6), "horn"),                               # horns, swept back
-        P((8.5, 8.6, -2.2), (9.1, 9.0, -0.6), "horn"),
-        P((7.7, 8.9, -3.4), (8.3, 9.1, -2.0), "dragon_dark"),                        # the crest down the head
-    ]
+    """A chunky carved head on a short neck rising from the stem, its top (1.06 blocks up) under a seated player's eyes
+    (1.21): stripped dark oak, with painted light blue eyes and collar and white fangs."""
+    p = []
+    p += box((7, 5.5, -3.5), (9, 7, -2.5), "carved")                 # the neck, out of the stem
+    p += box((6.5, 6, -3), (9.5, 6.5, -2.5), "paint")                # the painted collar
+    p += box((6.5, 6, -5), (9.5, 8.5, -3), "carved")                 # the head
+    p += box((7, 6, -6), (9, 7.5, -5), "carved")                     # the snout
+    p += box((7, 5.5, -6), (7.5, 6, -5.5), "tooth")                  # fangs
+    p += box((8.5, 5.5, -6), (9, 6, -5.5), "tooth")
+    p += box((6.45, 7, -4.5), (6.5, 8, -3.5), "eye", only=["west"])  # eyes, painted on
+    p += box((9.5, 7, -4.5), (9.55, 8, -3.5), "eye", only=["east"])
+    return p
 
 
 def stern():
-    """The stern post, curling up and back into a low tail."""
-    return [
-        P((7.5, 5.0, 18.0), (8.5, 8.2, 19.0), "dragon"),
-        P((7.3, 7.6, 18.6), (8.7, 8.8, 20.4), "dragon"),
-        P((7.4, 8.4, 20.0), (8.6, 9.2, 21.0), "dragon_dark"),
-    ]
+    """The stern post, curling up and back into a tail, in the same carved wood."""
+    return box((7, 6.5, 18), (9, 8.5, 19), "carved") + box((7, 7.5, 19), (9, 9, 20), "carved") \
+        + box((7, 8.5, 20), (9, 9, 20.5), "paint")
+
+
+def shield(z, colour, left=True):
+    """A round-ish shield against the hull under the rail: a plank rim, a painted face in two crossing pieces, and an
+    iron boss."""
+    parts = [((1.5, 1.5, z - 1.5), (2, 5, z + 1.5), "shield_rim"),
+             ((1.4, 2, z - 1.75), (2, 4.5, z + 1.75), colour),
+             ((1.4, 1.75, z - 1.25), (2, 4.75, z + 1.25), colour),
+             ((1, 2.75, z - 0.5), (1.4, 3.75, z + 0.5), "boss")]
+    out = []
+    for f, t, m in parts:
+        if not left:
+            f, t = mirror(f, t)
+        out += box(f, t, m)
+    return out
 
 
 def shields():
-    """Round shields hung on both sides under the rail, blue and white in turn, each with an iron boss."""
-    parts = []
-    for i, z in enumerate((1.0, 4.6, 8.2, 11.8)):
-        m = "shield_blue" if i % 2 == 0 else "shield_white"
-        left = [P((2.0, 2.2, z), (2.4, 4.6, z + 2.4), m),
-                P((1.8, 3.0, z + 0.8), (2.0, 3.8, z + 1.6), "iron")]
-        parts += left + [g.mirror(p) for p in left]
-    return parts
+    p = []
+    for i, z in enumerate((3, 8, 13)):
+        p += shield(z, "shield_blue" if i % 2 == 0 else "shield_white", left=True)
+    for i, z in enumerate((3, 13)):
+        p += shield(z, "shield_white" if i % 2 == 0 else "shield_blue", left=False)
+    return p
+
+
+def side_chest():
+    """A small chest strapped to the right side, like a donkey's: an oak body, a lid seam, two leather straps over it
+    and an iron latch, so a player sees the Longship carries a hold."""
+    p = []
+    p += box((14, 1, 6), (15.5, 4, 10), "chest")
+    p += box((14, 3, 5.95), (15.55, 3.5, 10.05), "chest_lid")
+    p += box((14, 0.75, 6.5), (15.6, 4.1, 7), "strap")
+    p += box((14, 0.75, 9), (15.6, 4.1, 9.5), "strap")
+    p += box((15.6, 2.5, 7.5), (15.85, 3.5, 8.5), "latch")
+    return p
 
 
 def model_parts():
-    return hull() + dragon() + stern() + shields()
+    return hull() + dragon() + stern() + shields() + side_chest()
 
 
-# The vanilla 26.3 spruce boat (client BoatModel and AbstractBoatRenderer), in model units round the boat origin at
-# (8, 0, 8), for the preview only: its floor, sides and ends.
+def model():
+    elements = model_parts()
+    used = sorted({fc["texture"][1:] for e in elements for fc in e["faces"].values()})
+    m = {"textures": {**{m: TEX[m] for m in used}, "particle": TEX["hull"]}, "elements": elements}
+    separate(m)  # parts that meet in one plane are moved apart by a hair, so no two faces fight
+    return m
+
+
+# ---- previews ----
+
+# The vanilla 26.3 spruce boat (client BoatModel and AbstractBoatRenderer), for the preview only: floor, sides and ends.
 BOAT_GHOST = [((3.0, 0.0, 0.0), (13.0, 1.5, 16.0)), ((3.0, 1.5, 0.0), (4.0, 4.5, 16.0)), ((12.0, 1.5, 0.0), (13.0, 4.5, 16.0)),
               ((4.0, 1.5, 0.0), (12.0, 4.5, 1.0)), ((4.0, 1.5, 15.0), (12.0, 4.5, 16.0))]
-
-# The boat's hitbox (1.375 square, 0.5625 tall), drawn as a thin outline at its corners in the top view numbers only.
-HITBOX = (2.5, 13.5)
 
 
 def sitting_player(seat, scale, colours):
     """A seated player as cuboids in model units: the client puts the feet at the boat's ride height (0.1875) less the
     player's vehicle attachment (0.6 times scale), seat blocks along the boat; the model is 0.9375 of a block per 16
     pixels times scale, legs turned forward at the hip as the riding pose does."""
-    px = 0.9375 / 16 * scale * 8            # one player pixel in model units
+    px = 0.9375 / 16 * scale * 8
     feet = (0.1875 - 0.6 * scale) * 8
     hip = feet + 12 * px
-    z = 8 - seat * 8                        # forward is low z
+    z = 8 - seat * 8
     skin, shirt, pants = colours
     return [
-        ((8 - 4 * px, hip, z - 2 * px), (8 + 4 * px, hip + 12 * px, z + 2 * px), shirt),                   # body
-        ((8 - 4 * px, hip + 12 * px, z - 4 * px), (8 + 4 * px, hip + 20 * px, z + 4 * px), skin),           # head
-        ((8 - 8 * px, hip + 2 * px, z - 6 * px), (8 - 4 * px, hip + 12 * px, z - 2 * px), shirt),          # arms, forward
+        ((8 - 4 * px, hip, z - 2 * px), (8 + 4 * px, hip + 12 * px, z + 2 * px), shirt),
+        ((8 - 4 * px, hip + 12 * px, z - 4 * px), (8 + 4 * px, hip + 20 * px, z + 4 * px), skin),
+        ((8 - 8 * px, hip + 2 * px, z - 6 * px), (8 - 4 * px, hip + 12 * px, z - 2 * px), shirt),
         ((8 + 4 * px, hip + 2 * px, z - 6 * px), (8 + 8 * px, hip + 12 * px, z - 2 * px), shirt),
-        ((8 - 4 * px, hip - 2 * px, z - 12 * px), (8 + 4 * px, hip + 2 * px, z + 2 * px), pants),          # legs, forward
+        ((8 - 4 * px, hip - 2 * px, z - 12 * px), (8 + 4 * px, hip + 2 * px, z + 2 * px), pants),
     ]
 
 
-def icon():
-    """16 by 16, the boat from the side: a low dark hull with a shield row, the dragon prow on the left and the curled
-    tail on the right, in a vanilla boat icon's size."""
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    px = img.putpixel
-    hull_c, hull_d, rail = g.rgb("#5b4129"), g.rgb("#3a2817"), g.rgb("#8a6a40")
-    dragon_c, dragon_d = g.rgb("#3f6a90"), g.rgb("#22384f")
-    blue, white = g.rgb(SAIL_BLUE), g.rgb(SAIL_WHITE)
-    # the hull: rows 8 to 12, a shallow curve
-    rows = {8: (2, 13), 9: (2, 13), 10: (2, 13), 11: (3, 12), 12: (4, 11)}
-    for y, (a, b) in rows.items():
-        for x in range(a, b + 1):
-            px((x, y), (hull_d if y == 12 or x in (a, b) else hull_c) + (255,))
-    for x in range(2, 14):
-        px((x, 7), rail + (255,))
-    # shields on the side, with a dark boss each
-    for i, x in enumerate((3, 6, 9)):
-        c = blue if i % 2 == 0 else white
-        for dx in (0, 1):
-            for dy in (0, 1):
-                px((x + dx, 8 + dy), c + (255,))
-    # the dragon prow, left, rising from the bow
-    for x, y in ((1, 7), (1, 6), (1, 5), (0, 4), (1, 4), (2, 4), (0, 3), (1, 3)):
-        px((x, y), dragon_c + (255,))
-    px((0, 5), dragon_d + (255,))
-    px((2, 3), g.rgb("#8fe0ff") + (255,))
-    px((1, 2), g.rgb("#e2d5b2") + (255,))
-    # the tail, right
-    for x, y in ((14, 7), (14, 6), (15, 5), (15, 4), (14, 4)):
-        px((x, y), dragon_c + (255,))
-    px((15, 6), dragon_d + (255,))
-    return img
-
-
-def preview(model, texture_file):
-    """Sheets of the ship with the real boat inside (grey) and seated riders, so the hiding, the
-    seating and the clearances can be checked by eye: one with a player alone at the wheel, one with two Skarn (1.2 size)."""
+def preview(m):
+    import shutil
+    import tempfile
     from PIL import ImageDraw
+    import preview_model as pm
     root = tempfile.mkdtemp()
     try:
-        tex = os.path.join(root, "kingdoms", "textures", "item", "worn")
+        tex = os.path.join(root, "kingdoms", "textures", "item")
         os.makedirs(tex)
-        shutil.copy(texture_file, os.path.join(tex, NAME + ".png"))
-        colours = {"ghost": (150, 150, 150), "chest": (110, 110, 110), "skin": (226, 178, 140), "shirt": (60, 130, 200),
-                   "pants": (60, 60, 140), "skin2": (236, 230, 218), "shirt2": (200, 70, 60), "pants2": (90, 60, 40)}
+        colours = {"ghost": (150, 150, 150), "skin": (226, 178, 140), "shirt": (60, 130, 200), "pants": (60, 60, 140),
+                   "skin2": (236, 230, 218), "shirt2": (200, 70, 60), "pants2": (90, 60, 40)}
         for n, c in colours.items():
             Image.new("RGBA", (4, 4), c + (255,)).save(os.path.join(tex, n + ".png"))
 
         def with_extras(extras):
-            m = json.loads(json.dumps(model))
-            keys = {}
-            for i, n in enumerate(colours):
-                keys[n] = str(10 + i)
-                m["textures"][keys[n]] = f"kingdoms:item/worn/{n}"
+            mm = json.loads(json.dumps(m))
+            for n in colours:
+                mm["textures"]["x_" + n] = f"kingdoms:item/{n}"
             for frm, to, n in extras:
-                m["elements"].append({"from": list(frm), "to": list(to),
-                                      "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#" + keys[n]} for f in g.FACES}})
-            return m
+                mm["elements"].append({"from": list(frm), "to": list(to),
+                                       "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#x_" + n} for f in FACES}})
+            return mm
 
         boat = [(f, t, "ghost") for f, t in BOAT_GHOST]
-        scenes = [("a player alone at the wheel (seat 0.2)", boat + [b for b in sitting_player(0.2, 1.0, ("skin", "shirt", "pants"))]),
+        scenes = [("one rider (seat 0.2)", boat + sitting_player(0.2, 1.0, ("skin", "shirt", "pants"))),
                   ("two Skarn, 1.2 size (seats 0.2 and -0.6)", boat + sitting_player(0.2, 1.2, ("skin", "shirt", "pants"))
                    + sitting_player(-0.6, 1.2, ("skin2", "shirt2", "pants2")))]
         views = [("side", 90, 0), ("front", 0, 0), ("three quarters", 35, -25), ("back quarter", 215, -25)]
         sheets = []
         for label, extras in scenes:
-            m = with_extras(extras)
-            for el in m["elements"]:
-                el["from"] = [el["from"][0], el["from"][1] - 7, el["from"][2] - 6]
-                el["to"] = [el["to"][0], el["to"][1] - 7, el["to"][2] - 6]
-                if "rotation" in el:
-                    o = el["rotation"]["origin"]
-                    el["rotation"] = dict(el["rotation"], origin=[o[0], o[1] - 7, o[2] - 6])
-            imgs = [pm.render(m, root, yaw, pitch, size=360, scale=9.0) for _, yaw, pitch in views]
+            mm = with_extras(extras)
+            for el in mm["elements"]:
+                el["from"] = [el["from"][0], el["from"][1] - 4, el["from"][2]]
+                el["to"] = [el["to"][0], el["to"][1] - 4, el["to"][2]]
+            imgs = [pm.render(mm, root, yaw, pitch, size=360, scale=11.0) for _, yaw, pitch in views]
             out = Image.new("RGB", (360 * len(imgs), 376), (20, 20, 26))
             d = ImageDraw.Draw(out)
             for i, (im, (v, _, _)) in enumerate(zip(imgs, views)):
@@ -266,33 +280,86 @@ def preview(model, texture_file):
             y += s.height
         os.makedirs(pm.OUT, exist_ok=True)
         full.save(os.path.join(pm.OUT, NAME + ".png"))
-        icon_big = Image.open(os.path.join(ASSETS, "textures", "item", NAME + ".png")).resize((256, 256), Image.NEAREST)
-        icon_big.save(os.path.join(pm.OUT, NAME + "_icon.png"))
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
 
+# ---- the icon ----
+
+# Hand drawn in the vanilla boat icons' way: the boat seen from above and to the side, a one pixel dark outline, the
+# hull's outside darker than its inside, light on the top edges. Keys: . clear, o outline, H hull side, h hull shade,
+# I inside planks, i inside shade, R rail, D dragon, E eye, B shield blue, S shield white, C chest, L latch.
+ICON = [
+    "................",
+    ".oo.............",
+    "oDDo............",
+    "oEDDo...........",
+    ".oDDoooooooo....",
+    "..oRRRRRRRRRoo..",
+    "..oRIIIIIIIIRRo.",
+    ".oRIiiiiiiiiIRo.",
+    ".oRIiiiiiiiiIRo.",
+    ".oHRRRRRRRRRRHo.",
+    ".oHBBHSSHBBHCLo.",
+    ".oHBhHShHBhHCCo.",
+    "..oHHHHHHHHHHHoo",
+    "...oHhhhhhhhhDDo",
+    "....ooooooooooo.",
+    "................",
+]
+# colours in the vanilla boat icons' range (their eight wood shades), plus the paint
+ICON_COLOURS = {
+    "o": (41, 23, 15), "H": (71, 55, 37), "h": (52, 40, 27), "I": (118, 87, 45), "i": (99, 76, 44),
+    "R": (135, 97, 52), "D": (84, 64, 44), "E": (110, 205, 235), "B": (52, 72, 150),
+    "S": (214, 214, 204), "C": (155, 111, 59), "L": (190, 190, 190),
+}
+
+
+def icon():
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y, row in enumerate(ICON):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                img.putpixel((x, y), ICON_COLOURS[ch] + (255,))
+    return img
+
+
+def icon_sheet(ours):
+    """Our icon beside vanilla's oak, spruce and dark oak boat icons, at 8 times."""
+    import preview_model as pm
+    from PIL import ImageDraw
+    vanilla = os.environ.get("VANILLA_ASSETS", "")
+    names = ["oak_boat", "spruce_boat", "dark_oak_boat"]
+    tiles = [("Longship (ours)", ours)]
+    for n in names:
+        f = os.path.join(vanilla, "minecraft", "textures", "item", n + ".png")
+        if os.path.isfile(f):
+            tiles.append((n.replace("_", " ") + " (vanilla)", Image.open(f).convert("RGBA")))
+    out = Image.new("RGB", (len(tiles) * 160, 160 + 18), (139, 139, 139))
+    d = ImageDraw.Draw(out)
+    for i, (label, im) in enumerate(tiles):
+        big = im.resize((128, 128), Image.NEAREST)
+        out.paste(big, (i * 160 + 16, 34), big)
+        d.text((i * 160 + 8, 4), label, fill=(20, 20, 20))
+    out.save(os.path.join(pm.OUT, NAME + "_icon.png"))
+
+
 def main():
-    elements, texture = g.bake(NAME, model_parts(), density=2)
-    model = {"textures": {"0": f"kingdoms:item/worn/{NAME}", "particle": f"kingdoms:item/worn/{NAME}"}, "elements": elements}
-    separate(model)
+    m = model()
     models = os.path.join(ASSETS, "models", "item", "worn")
-    textures = os.path.join(ASSETS, "textures", "item", "worn")
     os.makedirs(models, exist_ok=True)
-    os.makedirs(textures, exist_ok=True)
     with open(os.path.join(models, NAME + ".json"), "w", encoding="utf8", newline="\n") as f:
-        json.dump(model, f, indent=2)
+        json.dump(m, f, indent=1)
         f.write("\n")
-    texture_file = os.path.join(textures, NAME + ".png")
-    texture.save(texture_file)
-    icon().save(os.path.join(ASSETS, "textures", "item", NAME + ".png"))
+    ic = icon()
+    ic.save(os.path.join(ASSETS, "textures", "item", NAME + ".png"))
     with open(os.path.join(ASSETS, "items", NAME + "_hull.json"), "w", encoding="utf8", newline="\n") as f:
         json.dump({"model": {"type": "minecraft:model", "model": f"kingdoms:item/worn/{NAME}"}}, f, indent=2)
         f.write("\n")
-    print(NAME, len(elements), "elements,", f"{texture.width}x{texture.height}")
-    preview(model, texture_file)
+    print(NAME, len(m["elements"]), "elements")
+    preview(m)
+    icon_sheet(ic)
 
 
 if __name__ == "__main__":
-    random.seed(NAME)
     main()

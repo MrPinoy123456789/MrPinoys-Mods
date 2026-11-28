@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The Skarn's Longship ({@link foundry.mc.Longships}): a plain boat (two seats of its own) whose hold a crouching right
- * click opens ({@link foundry.mc.LongshipHold}). It is in the boat's own interact, after every mod's entity use check
+ * The Skarn's Longship ({@link foundry.mc.Longships}): a plain boat (two seats of its own) on which a crouching right
+ * click opens the clicker's own hold ({@link foundry.mc.LongshipHold}; anyone not a Skarn is told it is a Skarn's). It is in the boat's own interact, after every mod's entity use check
  * (Charter's land), so the hold is refused wherever using the boat would be. A plain boat answers a crouching click with
  * nothing, so nothing vanilla is taken away.
  */

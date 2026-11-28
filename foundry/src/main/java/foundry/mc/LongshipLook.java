@@ -81,10 +81,9 @@ public final class LongshipLook {
     public static void unloaded(Entity entity) {
         Look look = LOOKS.remove(entity.getUUID());
         if (look != null) look.destroy();
-        // a Longship destroyed (not unloaded) with cargo in its hold drops it there
+        // a Longship destroyed (not unloaded) with unclaimed old cargo drops it there
         var reason = entity.getRemovalReason();
         if (reason != null && reason.shouldDestroy() && Longships.is(entity) && !Longships.isOld(entity)) LongshipHold.drop(entity);
-        if (Longships.is(entity)) LongshipHold.forget(entity);
     }
 
     /** The Longship's icon as an item, for the hold's Pack up button. */

@@ -24,14 +24,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The Skarn's Longship (owner, 2026-11-27): a boat only a Skarn can craft (its recipe is theirs) and anyone can sail. It
  * is a plain spruce boat with a mark on it ({@link #TAG}), so it needs nothing on the client (owner, 2026-11-28: no
- * chest or boxes showing, so it is no longer a chest boat; a Longship saved as one turns into this when it loads, with
- * its chest's items moved into the hold):
+ * chest or boxes showing, so it is no longer a chest boat; a Longship saved as one turns into this when it loads, its
+ * chest's items kept on the boat as cargo for the first Skarn who opens a hold on it):
  * <ul>
- *   <li>it seats two, as any boat does, and carries a hold of 27 slots kept on the server ({@link LongshipHold});</li>
- *   <li>nothing breaks it (permanently invulnerable), not a crash and not a hit; a creative player can still remove it,
- *   and its cargo drops;</li>
- *   <li>a crouching right click opens the hold (the LongshipBoat mixin), and the hold's Pack up button packs it back
- *   into its item, once it is empty: nobody aboard and nothing in the hold. Its contents never go into the item.</li>
+ *   <li>it seats two, as any boat does;</li>
+ *   <li>a crouching right click opens the clicker's own hold, which follows the Skarn from Longship to Longship
+ *   ({@link LongshipHold}; the LongshipBoat mixin);</li>
+ *   <li>nothing breaks it (permanently invulnerable), not a crash and not a hit; a creative player can still remove it;</li>
+ *   <li>the hold's Pack up button packs it back into its item once nobody is aboard; the hold stays with the player.</li>
  * </ul>
  * It is no faster than any boat: boat speed is the rider's own game's to decide, and a faster one rubber bands. Java
  * players see it drawn as a longship ({@link LongshipLook}); Bedrock players see the chest boat.
@@ -55,9 +55,9 @@ public final class Longships {
     }
 
     /**
-     * Turns an old chest boat Longship into a plain one where it floats, its chest's items moved into the new hold. The
-     * new boat goes into the world first; only then is the old chest emptied and removed, so nothing is lost if it
-     * cannot be placed. Returns the new boat, or null. Public for tests.
+     * Turns an old chest boat Longship into a plain one where it floats, its chest's items kept on the new boat as cargo
+     * for the first Skarn who opens a hold on it. The new boat goes into the world first; only then is the old chest
+     * emptied and removed, so nothing is lost if it cannot be placed. Returns the new boat, or null. Public for tests.
      */
     public static AbstractBoat convert(AbstractChestBoat old) {
         if (old.isRemoved() || !(old.level() instanceof ServerLevel level)) return null;
@@ -65,7 +65,7 @@ public final class Longships {
         if (boat == null) return null;
         java.util.List<ItemStack> cargo = new java.util.ArrayList<>();
         for (ItemStack s : old.getItemStacks()) cargo.add(s.copy());
-        LongshipHold.save(boat, cargo);
+        LongshipHold.setCargo(boat, cargo);
         if (!level.addFreshEntity(boat)) return null;
         old.ejectPassengers();
         old.clearContent();
@@ -99,6 +99,7 @@ public final class Longships {
         }
         AbstractBoat boat = spawn(level, hit.getLocation(), player.getYRot());
         if (boat == null || !level.noCollision(boat, boat.getBoundingBox())) return false;
+        boat.setAttached(LongshipHold.PLACER, player.getUUID().toString());
         level.addFreshEntity(boat);
         level.gameEvent(player, GameEvent.ENTITY_PLACE, hit.getLocation());
         player.getItemInHand(hand).consume(1, player);
@@ -154,17 +155,14 @@ public final class Longships {
     }
 
     /**
-     * The hold's Pack up button. Packs the Longship into its item when it is empty and gives that to the player; with a
-     * rider aboard, or cargo in the hold, it says why and does nothing. Public for tests.
+     * The hold's Pack up button. Packs the Longship into its item and gives that to the player once nobody is aboard
+     * (with a rider it says so and does nothing). The player's hold stays with them; any old cargo left on the boat
+     * drops where it was. Public for tests.
      */
     public static InteractionResult pack(ServerPlayer player, AbstractBoat boat) {
         if (boat.isRemoved()) return InteractionResult.FAIL;
         if (!boat.getPassengers().isEmpty()) {
             player.sendSystemMessage(Component.literal("Someone's aboard. Pack it once it's empty."), true);
-            return InteractionResult.FAIL;
-        }
-        if (!LongshipHold.isEmpty(boat)) {
-            player.sendSystemMessage(Component.literal("Empty the hold to pack it."), true);
             return InteractionResult.FAIL;
         }
         var item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(ITEM)).orElse(null);

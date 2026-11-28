@@ -25,7 +25,7 @@ CONTEXTS = {"none", "thirdperson_lefthand", "thirdperson_righthand", "firstperso
             "head", "gui", "ground", "fixed", "on_shelf"}
 MAX_ELEMENTS = 48  # a soft cap of our own: the game sets none, and a few dozen cuboids cost nothing
 # a model drawn once per placed thing, not on every player, may have more (the Skarn Longship, one display per boat)
-MAX_ELEMENTS_FOR = {"skarn_longship": 80}
+MAX_ELEMENTS_FOR = {"skarn_longship": 160}
 # Vanilla 26.3 atlases: items.json takes textures/item/, blocks.json takes textures/block/. A model texture elsewhere is missing.
 ATLAS_FOLDERS = ("item/", "block/")
 
@@ -203,7 +203,9 @@ def main():
     shown = []
     for ns, name, path in models():
         model, problems = check(ns, name, path)
-        first = texture_file(next(v for v in model["textures"].values() if not v.startswith("minecraft:")))
+        # a model drawn only in vanilla textures (the Longship) has no texture of ours to sketch it with
+        own = next((v for v in model["textures"].values() if not v.startswith("minecraft:")), None)
+        first = texture_file(own) if own else ""
         tex = Image.open(first).convert("RGBA") if os.path.isfile(first) else Image.new("RGBA", (16, 16), (248, 0, 248, 255))
         shown.append((name, model, tex))
         status = "ok" if not problems else "PROBLEMS"
