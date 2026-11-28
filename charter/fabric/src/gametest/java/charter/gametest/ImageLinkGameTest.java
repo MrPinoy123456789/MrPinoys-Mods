@@ -234,7 +234,11 @@ public final class ImageLinkGameTest {
             Wall wall = new Wall(kit, -20);
             ItemFrame frame = wall.frame(0, 0, false, plainMap(kit.level));
             ImageLinks.setLink(frame, link());
-            ItemFrame control = wall.frame(2, 0, false, plainMap(kit.level));
+            ItemFrame piece = wall.frame(1, 0, false, plainMap(kit.level));
+            ImageLinks.setLink(piece, link());
+            ItemFrame otherSign = wall.frame(0, 1, false, plainMap(kit.level));
+            ImageLinks.setLink(otherSign, new ImageLinks.Link("https://example.com", ""));
+            ItemFrame control = wall.frame(3, 0, false, plainMap(kit.level));
             ServerPlayer stranger = wall.player(0, 2);
             var damage = kit.level.damageSources();
 
@@ -253,7 +257,7 @@ public final class ImageLinkGameTest {
             helper.assertTrue(frame.getRotation() == 0 && !frame.isInvisible(), "A player's sneak click with shears changed a linked frame");
 
             kit.level.setBlockAndUpdate(wall.cell(0, 0).south(), Blocks.AIR.defaultBlockState());
-            kit.level.setBlockAndUpdate(wall.cell(2, 0).south(), Blocks.AIR.defaultBlockState());
+            kit.level.setBlockAndUpdate(wall.cell(3, 0).south(), Blocks.AIR.defaultBlockState());
             helper.assertTrue(frame.survives(), "A linked frame falls when the block behind it goes");
             helper.assertTrue(!control.survives(), "The control missed: a plain frame stayed up with no block behind it");
 
@@ -269,6 +273,8 @@ public final class ImageLinkGameTest {
                 op.setShiftKeyDown(false);
                 helper.assertTrue(!frame.hasFramedMap(), "A staff member's sneak punch did not take the map out");
                 helper.assertTrue(!ImageLinks.linked(frame), "The link stayed on a frame staff emptied");
+                helper.assertTrue(!ImageLinks.linked(piece), "The link stayed on another piece of the picture staff broke");
+                helper.assertTrue(ImageLinks.linked(otherSign), "A staff hit took the link off a different sign beside it");
             } finally {
                 deop(wall, op);
             }
