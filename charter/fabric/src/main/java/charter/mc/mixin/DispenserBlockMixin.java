@@ -20,6 +20,11 @@ public abstract class DispenserBlockMixin {
 
     @Inject(method = "dispenseFrom", at = @At("HEAD"), cancellable = true)
     private void charter$guardDispense(ServerLevel level, BlockState state, BlockPos pos, CallbackInfo ci) {
+        // Keep protection dropped: a kingdom's dispenser does not fire, so an outsider at a lever cannot spill it.
+        if (Protection.dropped(level, pos)) {
+            ci.cancel();
+            return;
+        }
         BlockPos target = pos.relative(state.getValue(DispenserBlock.FACING));
         if (Protection.crossesIntoGuarded(level, pos, target)) ci.cancel();
     }

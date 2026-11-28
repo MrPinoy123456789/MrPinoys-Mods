@@ -81,7 +81,11 @@ public final class GuestActs {
         BlockEntity be = level.getBlockEntity(pos);
         if (be == null) return false;
         if (be instanceof Clearable) return true;
-        Identifier type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType());
+        return decorHolder(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()));
+    }
+
+    /** A block entity type from the decor mod (its shelf holds items), known by name so Charter needs no decor jar. */
+    public static boolean decorHolder(Identifier type) {
         return type != null && DECOR.equals(type.getNamespace());
     }
 
@@ -120,6 +124,22 @@ public final class GuestActs {
             }
         }
         return false;
+    }
+
+    /**
+     * What an outsider may not touch on land where protection is dropped (owner, 2026-11-27, "Block it"): a boat, a cart
+     * or a leash knot, or anything while holding a lead, so nothing of the kingdom's is led, rowed or rolled out.
+     */
+    public static boolean carriesOff(Entity entity, Player player) {
+        return entity instanceof AbstractBoat || entity instanceof net.minecraft.world.entity.vehicle.minecart.AbstractMinecart
+                || entity instanceof net.minecraft.world.entity.decoration.LeashFenceKnotEntity
+                || player.getMainHandItem().is(Items.LEAD) || player.getOffhandItem().is(Items.LEAD);
+    }
+
+    /** Items an outsider may not use on land where protection is dropped: a lead, a boat, a cart. */
+    public static boolean carriesOff(ItemStack stack) {
+        return stack.is(Items.LEAD) || stack.getItem() instanceof net.minecraft.world.item.BoatItem
+                || stack.getItem() instanceof net.minecraft.world.item.MinecartItem;
     }
 
     /** Whether an item frame hangs on this block, so breaking it would drop the frame and what it holds. */

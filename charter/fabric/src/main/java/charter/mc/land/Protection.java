@@ -231,6 +231,26 @@ public final class Protection {
         return !coreFixture(level, pos);
     }
 
+    /**
+     * Whether keep protection is dropped at this block: the switch is on and the block is a player kingdom's guarded land.
+     * Here nothing but a member (or a player allowed chests) may hurt, fire or shake loose anything that holds items.
+     */
+    public static boolean dropped(Level level, BlockPos pos) {
+        CharterRuntime rt = rt();
+        if (rt == null || !rt.knobs.dropKeepProtection) return false;
+        Claim claim = guardedClaim(level, pos);
+        return claim != null && playerKingdom(rt, claim.owner);
+    }
+
+    /**
+     * An outsider on land where protection is dropped: they act there only through the dropped switch (or a guest pass),
+     * not as a member. Owner, 2026-11-27: their broken blocks drop nothing, and they may not lead, ride, place or push
+     * boats and carts there.
+     */
+    public static boolean outsiderOnDroppedLand(Player player, Level level, BlockPos pos) {
+        return dropped(level, pos) && !mayAct(player, level, pos);
+    }
+
     /** Whether this org's kingdom is a player kingdom: not an admin kingdom and not an NPC one. */
     public static boolean playerKingdom(CharterRuntime rt, OrgId org) {
         return rt.state.org(rt.state.root(org)).map(o -> !o.adminKingdom && !o.npc).orElse(false);

@@ -1,5 +1,8 @@
 package charter.gametest;
 
+import charter.mc.CharterServer;
+import charter.mc.Text;
+import charter.mc.cmd.ReloadCommands;
 import charter.mc.land.KeepGate;
 import charter.mc.land.GuestActs;
 import charter.mc.land.Protection;
@@ -21,17 +24,25 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -117,7 +128,7 @@ public final class DropKeepProtectionGameTest {
             }
             if (frame.hurtServer(kit.level, kit.level.damageSources().playerAttack(stranger), 1f)) wrong.add("hurt the frame");
             if (stand.hurtServer(kit.level, kit.level.damageSources().playerAttack(stranger), 1f)) wrong.add("hurt the armour stand");
-            if (useEntity(kit, stranger, plainCart) != InteractionResult.PASS) wrong.add("could not ride a plain cart");
+            if (useEntity(kit, stranger, plainCart) != InteractionResult.FAIL) wrong.add("rode a plain cart");
             if (hit(kit, stranger, wall) != InteractionResult.FAIL) wrong.add("started breaking a frame's wall");
             stranger.gameMode.destroyBlock(wall);
             if (!kit.level.getBlockState(wall).is(Blocks.STONE)) wrong.add("broke a frame's wall");
@@ -349,6 +360,205 @@ public final class DropKeepProtectionGameTest {
             helper.succeed();
         } finally {
             kit.rt.knobs.dropKeepProtection = was;
+            kit.close();
+        }
+    }
+
+    /**
+     * Review 2 of 2026-11-27: with protection dropped a frame never pops off (a block in its space, its wall gone), and
+     * nothing but an allowed player hurts an armour stand, a chested donkey or a chest cart. A frame on open ground
+     * west of the border still pops, so the check really ran. Everything runs in one tick: the switch is global and
+     * other tests run beside this one.
+     */
+    @GameTest(maxTicks = 100)
+    public void framesHoldAndOnlyPlayersHurtItemHolders(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        List<Entity> spawned = new ArrayList<>();
+        try {
+            ServerPlayer lord = kit.faction("Pop");
+            kit.keep(lord);
+            BlockPos wallA = kit.pos(4, 0);
+            BlockPos wallB = kit.pos(4, 4);
+            BlockPos wallC = kit.pos(-8, 0);
+            List<ItemFrame> frames = new ArrayList<>();
+            for (BlockPos wall : List.of(wallA, wallB, wallC)) {
+                kit.level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+                loadEntities(kit, wall);
+                ItemFrame frame = new ItemFrame(kit.level, wall.east(), Direction.EAST);
+                kit.level.addFreshEntity(frame);
+                frame.setItem(new ItemStack(Items.DIAMOND));
+                frames.add(frame);
+                spawned.add(frame);
+            }
+            ArmorStand stand = spawn(kit, new ArmorStand(kit.level, 0, 0, 0), kit.pos(8, 2));
+            stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            spawned.add(stand);
+            Entity cart = spawn(kit, EntityTypes.CHEST_MINECART.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(10, 2));
+            spawned.add(cart);
+            var donkey = spawn(kit, EntityTypes.DONKEY.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(12, 2));
+            donkey.setTamed(true);
+            donkey.setChest(true);
+            spawned.add(donkey);
+
+            kit.rt.knobs.dropKeepProtection = true;
+            var damage = kit.level.damageSources();
+            List<String> wrong = new ArrayList<>();
+            if (stand.hurtServer(kit.level, damage.generic(), 2f)) wrong.add("no player hurt the armour stand");
+            if (stand.hurtServer(kit.level, damage.inFire(), 2f)) wrong.add("a campfire hurt the armour stand");
+            if (donkey.hurtServer(kit.level, damage.cactus(), 2f)) wrong.add("cactus hurt the chested donkey");
+            if (cart.hurtServer(kit.level, damage.generic(), 50f)) wrong.add("no player broke the chest cart");
+            // A block set in frame A's space; frame B's wall moved away, as a piston or falling sand would.
+            kit.level.setBlockAndUpdate(wallA.east(), Blocks.STONE.defaultBlockState());
+            kit.level.setBlockAndUpdate(wallB, Blocks.AIR.defaultBlockState());
+            kit.level.setBlockAndUpdate(wallC.east(), Blocks.STONE.defaultBlockState());
+            // The frame's own tick checks its spot every 100 ticks; run it past that while the switch is on.
+            for (ItemFrame f : frames) {
+                for (int t = 0; t < 101 && !f.isRemoved(); t++) f.tick();
+            }
+            for (int i = 0; i < 2; i++) {
+                ItemFrame f = frames.get(i);
+                if (f.isRemoved() || !f.getItem().is(Items.DIAMOND)) wrong.add("frame " + (char) ('A' + i) + " popped off");
+            }
+            if (!frames.get(2).isRemoved()) wrong.add("the frame on open ground did not pop, so the check never ran");
+            if (stand.isRemoved() || donkey.isRemoved() || cart.isRemoved()) wrong.add("an item holder is gone");
+            helper.assertTrue(wrong.isEmpty(), "Item holders with protection dropped: " + wrong);
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            for (Entity e : spawned) e.discard();
+            kit.close();
+        }
+    }
+
+    /**
+     * A kingdom's dispensers and droppers do not fire while protection is dropped, so a lever does not spill them. One
+     * on open ground still fires. The decor shelf counts as holding items by its name alone.
+     */
+    @GameTest(maxTicks = 100)
+    public void kingdomDispensersHoldFireWhileDropped(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        try {
+            ServerPlayer lord = kit.faction("Spill");
+            kit.keep(lord);
+            helper.assertTrue(GuestActs.decorHolder(Identifier.fromNamespaceAndPath("decor", "shelf")), "A decor shelf does not hold items");
+            helper.assertTrue(!GuestActs.decorHolder(Identifier.fromNamespaceAndPath("minecraft", "sign")), "A sign holds items");
+            kit.rt.knobs.dropKeepProtection = true;
+            BlockPos dispenser = kit.pos(4, -6);
+            BlockPos dropper = kit.pos(8, -6);
+            BlockPos open = kit.pos(-8, -6);
+            List<BlockPos> all = List.of(dispenser, dropper, open);
+            for (BlockPos at : all) {
+                var block = at == dispenser ? Blocks.DISPENSER : Blocks.DROPPER;
+                kit.level.setBlockAndUpdate(at, block.defaultBlockState().setValue(DispenserBlock.FACING, Direction.UP));
+                if (kit.level.getBlockEntity(at) instanceof DispenserBlockEntity box) box.setItem(0, new ItemStack(Items.DIAMOND));
+            }
+            // Fire each one the way its scheduled tick would after a lever pull.
+            for (BlockPos at : all) kit.level.getBlockState(at).tick(kit.level, at, kit.level.getRandom());
+            List<String> wrong = new ArrayList<>();
+            for (BlockPos at : all) {
+                boolean full = kit.level.getBlockEntity(at) instanceof DispenserBlockEntity box && !box.getItem(0).isEmpty();
+                if (at != open && !full) wrong.add((at == dispenser ? "the dispenser" : "the dropper") + " fired");
+                if (at == open && full) wrong.add("the dropper on open ground did not fire, so the check never ran");
+            }
+            helper.assertTrue(wrong.isEmpty(), "Dispensers with protection dropped: " + wrong);
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            kit.close();
+        }
+    }
+
+    /** A reload that flips the switch from charter.json says so in its own line. */
+    @GameTest(maxTicks = 20)
+    public void aReloadSaysWhenItFlipsTheSwitch(GameTestHelper helper) throws Exception {
+        var live = CharterServer.runtime().knobs;
+        boolean was = live.dropKeepProtection;
+        Path dir = CharterServer.charterDir(helper.getLevel().getServer()).resolve("reload-protection-" + System.nanoTime());
+        Files.createDirectories(dir);
+        var gson = new com.google.gson.Gson();
+        try {
+            live.dropKeepProtection = true;
+            var json = gson.toJsonTree(live).getAsJsonObject();
+            json.addProperty("dropKeepProtection", false);
+            Files.writeString(dir.resolve("charter.json"), gson.toJson(json), StandardCharsets.UTF_8);
+            ReloadCommands.Result back = ReloadCommands.run(dir, live);
+            helper.assertTrue(!live.dropKeepProtection && back.lines().contains(Text.get("admin.reload.protection_on")),
+                    "The reload did not say it put protection back on: " + back.lines());
+            json.addProperty("dropKeepProtection", true);
+            Files.writeString(dir.resolve("charter.json"), gson.toJson(json), StandardCharsets.UTF_8);
+            ReloadCommands.Result off = ReloadCommands.run(dir, live);
+            helper.assertTrue(live.dropKeepProtection && off.lines().contains(Text.get("admin.reload.protection_off")),
+                    "The reload did not say it dropped protection: " + off.lines());
+            ReloadCommands.Result same = ReloadCommands.run(dir, live);
+            helper.assertTrue(same.lines().stream().noneMatch(l -> l.equals(Text.get("admin.reload.protection_off"))),
+                    "A reload that changed nothing still spoke of the switch: " + same.lines());
+            helper.succeed();
+        } finally {
+            live.dropKeepProtection = was;
+        }
+    }
+
+    /**
+     * Owner, 2026-11-27 ("No drops", "Block it"): with protection dropped an outsider's broken block drops nothing, and
+     * they may not lead an animal, ride, hit, place or push a boat or a cart there. A member's break still drops.
+     */
+    @GameTest(maxTicks = 100)
+    public void outsidersBreakWithoutDropsAndCarryNothingOff(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        List<Entity> spawned = new ArrayList<>();
+        try {
+            ServerPlayer lord = kit.faction("Haul");
+            kit.keep(lord);
+            BlockPos mine = kit.pos(4, -2);
+            BlockPos theirs = kit.pos(10, -2);
+            kit.level.setBlockAndUpdate(mine, Blocks.DIRT.defaultBlockState());
+            kit.level.setBlockAndUpdate(theirs, Blocks.DIRT.defaultBlockState());
+            BlockPos rail = kit.pos(8, 6);
+            kit.level.setBlockAndUpdate(rail, Blocks.RAIL.defaultBlockState());
+            loadEntities(kit, mine);
+            var cow = spawn(kit, EntityTypes.COW.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(12, 4));
+            spawned.add(cow);
+            Entity cart = spawn(kit, EntityTypes.MINECART.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(14, 4));
+            spawned.add(cart);
+            Entity boat = spawn(kit, EntityTypes.OAK_BOAT.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(6, 4));
+            spawned.add(boat);
+
+            kit.rt.knobs.dropKeepProtection = true;
+            ServerPlayer stranger = kit.outsider();
+            List<String> wrong = new ArrayList<>();
+            stranger.gameMode.destroyBlock(mine);
+            if (!kit.level.getBlockState(mine).isAir()) wrong.add("could not break dirt");
+            if (!kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(mine).inflate(2)).isEmpty()) wrong.add("the broken dirt dropped");
+            lord.gameMode.destroyBlock(theirs);
+            if (kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(theirs).inflate(2)).isEmpty()) wrong.add("the Lord's break dropped nothing");
+            stranger.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LEAD));
+            if (UseEntityCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND, cow, null) != InteractionResult.FAIL) {
+                wrong.add("put a lead on a cow");
+            }
+            if (useEntity(kit, stranger, cow) != InteractionResult.PASS) wrong.add("could not feed or touch a cow with an empty hand");
+            if (useEntity(kit, stranger, cart) != InteractionResult.FAIL) wrong.add("rode a cart");
+            if (useEntity(kit, stranger, boat) != InteractionResult.FAIL) wrong.add("got in a boat");
+            if (hitEntity(kit, stranger, cart) != InteractionResult.FAIL) wrong.add("hit a cart");
+            if (use(kit, stranger, rail, new ItemStack(Items.MINECART)) != InteractionResult.FAIL) wrong.add("set a cart on a rail");
+            BlockPos dock = kit.pos(4, 2);
+            stranger.teleportTo(dock.getX() + 0.5, kit.y, dock.getZ() + 0.5);
+            stranger.setXRot(90f);
+            stranger.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_BOAT));
+            if (UseItemCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND) != InteractionResult.FAIL) wrong.add("set down a boat");
+            cart.setDeltaMovement(Vec3.ZERO);
+            cart.push(stranger);
+            boat.setDeltaMovement(Vec3.ZERO);
+            boat.push(stranger);
+            if (cart.getDeltaMovement().lengthSqr() > 0 || boat.getDeltaMovement().lengthSqr() > 0) wrong.add("pushed a cart or a boat");
+            if (useEntity(kit, lord, cart) != InteractionResult.PASS) wrong.add("the Lord could not ride their own cart");
+            helper.assertTrue(wrong.isEmpty(), "Outsiders with protection dropped: " + wrong);
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            for (Entity e : spawned) e.discard();
             kit.close();
         }
     }

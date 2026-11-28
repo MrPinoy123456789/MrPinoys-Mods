@@ -352,12 +352,16 @@ public final class Knobs {
      */
     public boolean outpostNoEntry = true;
     /**
-     * Drops keep protection on every player kingdom's land (owner, 2026-11-27, for wars). Outsiders walk in whatever
-     * {@link #closedKeeps} and {@link #outpostNoEntry} say, and may build, break, farm and use doors, levers and the like,
-     * as a guest holding every right but chests. They still never open, break or empty anything that holds items, never
-     * touch a keep's core fixtures (Nexus, granary, keep lectern), and a core chunk stays as {@link #coreChunkMembersBuild}
-     * says. Fire and explosions stay members only. Spawn, admin and NPC kingdom land is untouched. Also flipped by
-     * {@code /charter admin protection on|off} until the next reload or restart. Off: protection as before.
+     * Drops keep protection on every player kingdom's land (owner, 2026-11-27, for wars). The keep gate opens every
+     * player kingdom's keep and land to outsiders, so {@link #closedKeeps} and {@link #outpostNoEntry} do not shut them
+     * out there. Outsiders build, break, farm and use doors, levers and the like, as a guest holding every right but
+     * chests. They never open, break, hurt or empty anything that holds items (containers, lecterns, decor shelves, item
+     * frames, armour stands, chest carts, chested or saddled animals), never place TNT, rails, pistons, hoppers or
+     * dispensers, and never touch a keep's core fixtures; a core chunk stays as {@link #coreChunkMembersBuild} says. On
+     * that land nothing without an allowed player behind it hurts an item holder, frames never pop off, and dispensers,
+     * droppers and crafters do not fire. Fire and explosions on blocks stay members only. Spawn, admin and NPC kingdom
+     * land is untouched. Also flipped by {@code /charter admin protection on|off} until the next reload or restart. Off:
+     * protection as before.
      */
     public boolean dropKeepProtection = false;
     /**

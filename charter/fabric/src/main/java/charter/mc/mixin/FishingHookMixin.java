@@ -30,6 +30,11 @@ public abstract class FishingHookMixin {
             return;
         }
         if (!Guard.isProtectedKind(entity)) return;
+        // Protection dropped: an outsider reels nothing off the kingdom's land.
+        if (Protection.outsiderOnDroppedLand(angler, entity.level(), entity.blockPosition())) {
+            ci.cancel();
+            return;
+        }
         if (!Protection.mayAct(angler, entity.level(), entity.blockPosition(), GuestActs.toUseEntity(entity))) ci.cancel();
     }
 }

@@ -149,7 +149,10 @@ public final class Hazards {
         if (SpawnRules.sparesThing(vehicle, source)) return false;
         if (!Protection.guarded(level, pos)) return true;
         Entity cause = source.getEntity();
+        // Protection dropped: a cart or boat holding items breaks only by a player allowed to (no TNT, no lured mob).
+        if (!(cause instanceof Player) && GuestActs.holdsItems(vehicle) && Protection.dropped(level, pos)) return false;
         if (cause == null) return true;
+        if (cause instanceof Player p && Protection.outsiderOnDroppedLand(p, level, pos)) return false;
         // A cart or a boat is building, as a melee blow on it is in Guard, so a guest with the right to build may break one
         return Protection.mayAct(cause, level, pos, GuestActs.toHurt(vehicle));
     }
@@ -185,6 +188,12 @@ public final class Hazards {
             logRefusal(player.getName().getString() + " (" + player.getUUID() + ")", " with " + how, level, thing);
             return false;
         }
+        // Protection dropped: something holding items is hurt only by a player allowed to, never by redstone TNT, a lured
+        // creeper, a campfire, cactus or a wall it is pushed into.
+        if (GuestActs.holdsItems(thing) && Protection.dropped(level, pos)) {
+            logRefusal("no player", " (keep protection dropped)", level, thing);
+            return false;
+        }
         // An ownerless arrow or trident names itself as the cause, so the owner is what tells a dispenser from a mob.
         // A dispensed lingering potion arrives as a cloud, which is no projectile but has an owner the same way.
         boolean ownerless = direct instanceof Projectile shot && shot.getOwner() == null
@@ -214,6 +223,13 @@ public final class Hazards {
      */
     public static boolean explosionMayHurt(Entity entity, Entity source) {
         if (SpawnRules.sparesEntityFromExplosion(entity, source)) return false;
+        // Protection dropped: a blast neither hurts nor flings something holding items unless its player may (a cart or
+        // a donkey blown off the land would be emptied outside).
+        if (charter.mc.CharterServer.running() && Guard.isProtectedKind(entity) && GuestActs.holdsItems(entity)
+                && Protection.dropped(entity.level(), entity.blockPosition())) {
+            Entity owner = source instanceof net.minecraft.world.entity.TraceableEntity t ? t.getOwner() : null;
+            return owner instanceof Player p && Protection.mayAct(p, entity.level(), entity.blockPosition(), charter.org.Guests.Right.CONTAINERS);
+        }
         if (!(source instanceof AbstractWindCharge wind) || !Guard.isProtectedKind(entity)) return true;
         if (!charter.mc.CharterServer.running()) return true;
         Level level = entity.level();

@@ -98,6 +98,7 @@ public final class Guard {
             boolean raids = GuestActs.raidsItems(held) && !(held.getItem() instanceof net.minecraft.world.item.BlockItem);
             if (Protection.mayAct(player, level, pos, GuestActs.toUse(player, level, pos, held))
                     && (!raids || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS))
+                    && !(GuestActs.carriesOff(held) && Protection.outsiderOnDroppedLand(player, level, pos))
                     && mayOpenPartner(player, level, pos)) return InteractionResult.PASS;
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
@@ -125,7 +126,9 @@ public final class Guard {
             boolean fire = stack.getItem() instanceof FlintAndSteelItem || stack.getItem() instanceof FireChargeItem
                     || stack.is(net.minecraft.world.item.Items.LAVA_BUCKET);
             Guests.Right right = fire ? null : Guests.Right.BUILDING;
-            if (may(player, level, clicked, right) && may(player, level, beside, right)) return InteractionResult.PASS;
+            boolean carriesOff = GuestActs.carriesOff(stack) && (Protection.outsiderOnDroppedLand(player, level, clicked)
+                    || Protection.outsiderOnDroppedLand(player, level, beside));
+            if (!carriesOff && may(player, level, clicked, right) && may(player, level, beside, right)) return InteractionResult.PASS;
             Protection.deny(player, level, clicked);
             return InteractionResult.FAIL;
         });
@@ -186,7 +189,12 @@ public final class Guard {
             charter.mc.raid.RaidWorld.breakWithoutDrop(sp, level, pos);
             return false;
         }
-        if (mayBreakAsGuest(player, level, pos)) return true;
+        if (mayBreakAsGuest(player, level, pos)) {
+            // Protection dropped: an outsider's break drops nothing (owner, 2026-11-27, "No drops"), as a raider's.
+            if (!Protection.outsiderOnDroppedLand(player, level, pos)) return true;
+            charter.mc.raid.RaidWorld.breakWithoutDrop(sp, level, pos);
+            return false;
+        }
         Protection.deny(player, level, pos);
         return false;
     }
@@ -265,7 +273,8 @@ public final class Guard {
         }
         if (!isProtectedKind(entity)) return InteractionResult.PASS;
         BlockPos pos = entity.blockPosition();
-        if (Protection.mayAct(player, level, pos, right)) return InteractionResult.PASS;
+        boolean carriesOff = GuestActs.carriesOff(entity, player) && Protection.outsiderOnDroppedLand(player, level, pos);
+        if (!carriesOff && Protection.mayAct(player, level, pos, right)) return InteractionResult.PASS;
         Protection.deny(player, level, pos);
         return InteractionResult.FAIL;
     }
