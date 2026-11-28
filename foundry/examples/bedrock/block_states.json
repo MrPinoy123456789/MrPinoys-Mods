@@ -9,6 +9,7 @@
   "kingdoms:guild_board": "minecraft:note_block[instrument=harp,note=3,powered=true]",
   "kingdoms:order_board": "minecraft:note_block[instrument=harp,note=3,powered=false]",
   "kingdoms:the_forge": "minecraft:note_block[instrument=harp,note=4,powered=true]",
+  "kingdoms:enchant_stripper": "minecraft:note_block[instrument=harp,note=4,powered=false]",
   "kingdoms:maze_sigil": {
     "unlit": {
       "north": "minecraft:copper_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false]",

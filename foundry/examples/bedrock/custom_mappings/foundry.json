@@ -1420,6 +1420,23 @@
         }
       }
     ],
+    "minecraft:knowledge_book": [
+      {
+        "type": "definition",
+        "model": "kingdoms:enchant_stripper",
+        "bedrock_identifier": "kingdoms:enchant_stripper",
+        "display_name": "Enchant Stripper",
+        "bedrock_options": {
+          "icon": "kingdoms:enchant_stripper",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 1
+        }
+      }
+    ],
     "minecraft:green_dye": [
       {
         "type": "definition",

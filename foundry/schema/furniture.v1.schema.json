@@ -62,6 +62,11 @@
     "material": {
       "enum": ["wood", "stone", "metal"],
       "description": "What the piece is made of: its break sound, and the tool that mines it fast (an axe for wood, a pickaxe for stone and metal). Leave it out to mine like planks with any tool."
+    },
+    "requires_tool": {
+      "type": "boolean",
+      "default": false,
+      "description": "Drops itself only when mined with its material's tool, as an enchanting table needs a pickaxe. Needs material."
     }
   }
 }

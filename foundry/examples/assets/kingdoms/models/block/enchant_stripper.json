@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "kingdoms:block/enchant_stripper_top",
+    "side": "kingdoms:block/enchant_stripper_side",
+    "bottom": "kingdoms:block/enchant_stripper_bottom"
+  }
+}

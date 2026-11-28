@@ -65,6 +65,11 @@ public final class FurnitureParser {
             }
         }
         boolean solid = !o.has("solid") || o.get("solid").getAsBoolean();
+        boolean requiresTool = o.has("requires_tool") && o.get("requires_tool").isJsonPrimitive() && o.get("requires_tool").getAsBoolean();
+        if (requiresTool && material == null) {
+            out.add(Problem.error(source, "requires_tool", "requires_tool needs a material, which names the tool.",
+                    "Add \"material\": \"stone\" (a pickaxe) or \"wood\" (an axe)."));
+        }
         double width = 1.0;
         double height = 1.0;
         if (o.has("interaction") && o.get("interaction").isJsonObject()) {
@@ -129,7 +134,7 @@ public final class FurnitureParser {
         range(height, 0.1, 4.0, "interaction.height", source, out);
         if (out.stream().anyMatch(Problem::blocking)) return new Result(null, out);
         return new Result(new FurnitureDef(version, id, placedBy, block, item, scale, offsetY, solid, width, height, hardness,
-                bedrockBlock, station, blockModel, material), out);
+                bedrockBlock, station, blockModel, material, requiresTool), out);
     }
 
     /**
