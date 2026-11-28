@@ -136,6 +136,16 @@ public final class GuestActs {
                 || player.getMainHandItem().is(Items.LEAD) || player.getOffhandItem().is(Items.LEAD);
     }
 
+    /** A full bucket: water, lava, a fish in water. An outsider pours none on land where protection is dropped. */
+    public static boolean pours(ItemStack stack) {
+        return stack.getItem() instanceof net.minecraft.world.item.BucketItem && !stack.is(Items.BUCKET);
+    }
+
+    /** A sneaking click with an empty hand: how a carry mod (Serverside CarryOn) picks up a mob or a block. */
+    public static boolean picksUp(Player player) {
+        return player.isSecondaryUseActive() && player.getMainHandItem().isEmpty();
+    }
+
     /** Items an outsider may not use on land where protection is dropped: a lead, a boat, a cart. */
     public static boolean carriesOff(ItemStack stack) {
         return stack.is(Items.LEAD) || stack.getItem() instanceof net.minecraft.world.item.BoatItem

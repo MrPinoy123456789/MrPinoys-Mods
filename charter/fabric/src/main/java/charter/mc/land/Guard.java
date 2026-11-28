@@ -126,7 +126,7 @@ public final class Guard {
             boolean fire = stack.getItem() instanceof FlintAndSteelItem || stack.getItem() instanceof FireChargeItem
                     || stack.is(net.minecraft.world.item.Items.LAVA_BUCKET);
             Guests.Right right = fire ? null : Guests.Right.BUILDING;
-            boolean carriesOff = GuestActs.carriesOff(stack) && (Protection.outsiderOnDroppedLand(player, level, clicked)
+            boolean carriesOff = (GuestActs.carriesOff(stack) || GuestActs.pours(stack)) && (Protection.outsiderOnDroppedLand(player, level, clicked)
                     || Protection.outsiderOnDroppedLand(player, level, beside));
             if (!carriesOff && may(player, level, clicked, right) && may(player, level, beside, right)) return InteractionResult.PASS;
             Protection.deny(player, level, clicked);
@@ -140,6 +140,14 @@ public final class Guard {
             }
             return entityVerdict(player, level, entity, GuestActs.toHurt(entity));
         });
+        // Protection dropped: the carry mod's block pick up is refused ahead of the default phase, as for mobs below.
+        UseBlockCallback.EVENT.addPhaseOrdering(ENTITY_PHASE, Event.DEFAULT_PHASE);
+        UseBlockCallback.EVENT.register(ENTITY_PHASE, (player, level, hand, hit) -> {
+            if (!(player instanceof ServerPlayer) || !CharterServer.running() || !GuestActs.picksUp(player)) return InteractionResult.PASS;
+            if (!Protection.outsiderOnDroppedLand(player, level, hit.getBlockPos())) return InteractionResult.PASS;
+            Protection.deny(player, level, hit.getBlockPos());
+            return InteractionResult.FAIL;
+        });
         // Arrows, tridents, potions, fire charges and dispensers: the damage a melee check never sees.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
                 !CharterServer.running() || Hazards.livingMayBeHurt(entity.level(), entity, source, amount));
@@ -148,6 +156,12 @@ public final class Guard {
             InteractionResult spawn = drifterSafe(player) ? SpawnRules.useEntityVerdict(player, hand, entity) : null;
             if (spawn == InteractionResult.FAIL) Protection.deny(player, level, entity.blockPosition());
             if (spawn != null) return spawn;
+            // Protection dropped: an outsider carries nothing off with a carry mod's sneaking empty hand.
+            if (player instanceof ServerPlayer && CharterServer.running() && isProtectedKind(entity) && GuestActs.picksUp(player)
+                    && Protection.outsiderOnDroppedLand(player, level, entity.blockPosition())) {
+                Protection.deny(player, level, entity.blockPosition());
+                return InteractionResult.FAIL;
+            }
             return entityVerdict(player, level, entity, GuestActs.toUseEntity(entity));
         });
     }

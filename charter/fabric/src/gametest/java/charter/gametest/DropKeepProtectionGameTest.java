@@ -31,7 +31,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.LeverBlock;
@@ -149,8 +153,8 @@ public final class DropKeepProtectionGameTest {
     }
 
     /**
-     * TNT, rails, pistons and blocks that move items are refused to outsiders while protection is dropped. Blocks, doors
-     * and water work, in the ring and in the core chunk while members may build there.
+     * TNT, rails, pistons, blocks that move items and full buckets are refused to outsiders while protection is dropped.
+     * Blocks and doors work, in the ring and in the core chunk while members may build there.
      */
     @GameTest(maxTicks = 200)
     public void raidBlocksRefusedButBuildingWorksInTheCore(GameTestHelper helper) {
@@ -197,8 +201,8 @@ public final class DropKeepProtectionGameTest {
             stranger.teleportTo(pool.getX() + 0.5, kit.y, pool.getZ() + 0.5);
             stranger.setXRot(90f);
             stranger.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
-            if (UseItemCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND) != InteractionResult.PASS) {
-                wrong.add("could not pour water");
+            if (UseItemCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND) != InteractionResult.FAIL) {
+                wrong.add("poured water");
             }
             // The core chunk stays shut to outsiders when its own members may not build there.
             kit.rt.knobs.coreChunkMembersBuild = false;
@@ -555,6 +559,148 @@ public final class DropKeepProtectionGameTest {
             if (cart.getDeltaMovement().lengthSqr() > 0 || boat.getDeltaMovement().lengthSqr() > 0) wrong.add("pushed a cart or a boat");
             if (useEntity(kit, lord, cart) != InteractionResult.PASS) wrong.add("the Lord could not ride their own cart");
             helper.assertTrue(wrong.isEmpty(), "Outsiders with protection dropped: " + wrong);
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            for (Entity e : spawned) e.discard();
+            kit.close();
+        }
+    }
+
+    /**
+     * Review 3 of 2026-11-27: with protection dropped a saddled horse and a chest cart on a kingdom's land cannot be moved
+     * off it (a lure, a push, water and powered rails all move a thing through the same move). A cow can, and so can the
+     * horse with protection on, so the rule really ran.
+     */
+    @GameTest(maxTicks = 100)
+    public void itemHoldersCannotLeaveDroppedLand(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        List<Entity> spawned = new ArrayList<>();
+        try {
+            ServerPlayer lord = kit.faction("Corral");
+            kit.keep(lord);
+            loadEntities(kit, kit.pos(1, 0));
+            loadEntities(kit, kit.pos(-4, 0));
+            var horse = spawn(kit, EntityTypes.HORSE.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(1, 4));
+            horse.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+            spawned.add(horse);
+            Entity cart = spawn(kit, EntityTypes.CHEST_MINECART.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(1, -4));
+            spawned.add(cart);
+            var cow = spawn(kit, EntityTypes.COW.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(1, 0));
+            spawned.add(cow);
+
+            kit.rt.knobs.dropKeepProtection = true;
+            List<String> wrong = new ArrayList<>();
+            Vec3 west = new Vec3(-4, 0, 0);
+            horse.move(MoverType.SELF, west);
+            cart.move(MoverType.SELF, west);
+            cow.move(MoverType.SELF, west);
+            if (horse.getX() < kit.border) wrong.add("the saddled horse left the land");
+            if (cart.getX() < kit.border) wrong.add("the chest cart left the land");
+            if (cow.getX() >= kit.border) wrong.add("the cow could not leave, so the move never ran");
+            kit.rt.knobs.dropKeepProtection = false;
+            horse.move(MoverType.SELF, west);
+            if (horse.getX() >= kit.border) wrong.add("with protection on the horse could not move");
+            helper.assertTrue(wrong.isEmpty(), "Item holders with protection dropped: " + wrong);
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            for (Entity e : spawned) e.discard();
+            kit.close();
+        }
+    }
+
+    /**
+     * Review 3: an outsider cannot pick up a mob or a block with a carry mod's sneaking empty hand, and the things that
+     * fall off with a broken block (a torch, a door's other half) drop nothing.
+     */
+    @GameTest(maxTicks = 100)
+    public void noCarryingAndNoNeighbourDrops(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        List<Entity> spawned = new ArrayList<>();
+        try {
+            ServerPlayer lord = kit.faction("Carry");
+            kit.keep(lord);
+            BlockPos ground = kit.pos(4, -2);
+            kit.level.setBlockAndUpdate(ground, Blocks.DIRT.defaultBlockState());
+            kit.level.setBlockAndUpdate(ground.above(), Blocks.TORCH.defaultBlockState());
+            BlockPos door = kit.pos(8, -2);
+            kit.level.setBlockAndUpdate(door, Blocks.OAK_DOOR.defaultBlockState());
+            kit.level.setBlockAndUpdate(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+            BlockPos crate = kit.pos(12, -2);
+            kit.level.setBlockAndUpdate(crate, Blocks.DIRT.defaultBlockState());
+            loadEntities(kit, ground);
+            var cow = spawn(kit, EntityTypes.COW.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(12, 4));
+            spawned.add(cow);
+
+            kit.rt.knobs.dropKeepProtection = true;
+            ServerPlayer stranger = kit.outsider();
+            List<String> wrong = new ArrayList<>();
+            stranger.setShiftKeyDown(true);
+            if (useEntity(kit, stranger, cow) != InteractionResult.FAIL) wrong.add("picked up a cow with a sneaking empty hand");
+            if (use(kit, stranger, crate, ItemStack.EMPTY) != InteractionResult.FAIL) wrong.add("picked up a block with a sneaking empty hand");
+            stranger.setShiftKeyDown(false);
+            if (useEntity(kit, stranger, cow) != InteractionResult.PASS) wrong.add("could not touch a cow standing up");
+            stranger.gameMode.destroyBlock(ground);
+            if (!kit.level.getBlockState(ground.above()).isAir()) wrong.add("the torch stayed on air");
+            if (!kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(ground).inflate(3)).isEmpty()) wrong.add("the dirt or its torch dropped");
+            stranger.gameMode.destroyBlock(door.above());
+            if (!kit.level.getBlockState(door).isAir()) wrong.add("the door's lower half stayed");
+            if (!kit.level.getEntitiesOfClass(ItemEntity.class, new AABB(door).inflate(3)).isEmpty()) wrong.add("the door dropped");
+            helper.assertTrue(wrong.isEmpty(), "Outsiders with protection dropped: " + wrong);
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            for (Entity e : spawned) e.discard();
+            kit.close();
+        }
+    }
+
+    /**
+     * Review 3: a kingdom's crafter does not fire while protection is dropped (one on open ground still crafts), and
+     * neither a creeper nor a TNT blast with nobody behind it hurts or flings an armour stand or a chest cart.
+     */
+    @GameTest(maxTicks = 100)
+    public void craftersHoldAndBlastsSpareItemHolders(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        List<Entity> spawned = new ArrayList<>();
+        try {
+            ServerPlayer lord = kit.faction("Blast");
+            kit.keep(lord);
+            BlockPos crafter = kit.pos(12, -6);
+            BlockPos open = kit.pos(-12, -6);
+            for (BlockPos at : List.of(crafter, open)) {
+                kit.level.setBlockAndUpdate(at, Blocks.CRAFTER.defaultBlockState());
+                if (kit.level.getBlockEntity(at) instanceof CrafterBlockEntity box) box.setItem(0, new ItemStack(Items.OAK_LOG));
+            }
+            loadEntities(kit, kit.pos(6, 2));
+            ArmorStand stand = spawn(kit, new ArmorStand(kit.level, 0, 0, 0), kit.pos(6, 2));
+            stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            spawned.add(stand);
+            Entity cart = spawn(kit, EntityTypes.CHEST_MINECART.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(8, 2));
+            spawned.add(cart);
+
+            kit.rt.knobs.dropKeepProtection = true;
+            List<String> wrong = new ArrayList<>();
+            for (BlockPos at : List.of(crafter, open)) kit.level.getBlockState(at).tick(kit.level, at, kit.level.getRandom());
+            boolean kept = kit.level.getBlockEntity(crafter) instanceof CrafterBlockEntity box && box.getItem(0).is(Items.OAK_LOG);
+            boolean used = kit.level.getBlockEntity(open) instanceof CrafterBlockEntity box2 && box2.getItem(0).isEmpty();
+            if (!kept) wrong.add("the kingdom's crafter fired");
+            if (!used) wrong.add("the crafter on open ground did not craft, so the check never ran");
+
+            var creeper = spawn(kit, EntityTypes.CREEPER.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(7, 4));
+            spawned.add(creeper);
+            creeper.ignite();
+            for (int t = 0; t < 60 && !creeper.isRemoved(); t++) creeper.tick();
+            if (!creeper.isRemoved()) wrong.add("the creeper did not blow");
+            PrimedTnt tnt = new PrimedTnt(kit.level, kit.pos(7, 0).getX() + 0.5, kit.y, kit.pos(7, 0).getZ() + 0.5, null);
+            kit.level.explode(tnt, tnt.getX(), tnt.getY(), tnt.getZ(), 4f, Level.ExplosionInteraction.TNT);
+            if (stand.isRemoved() || stand.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) wrong.add("a blast broke the armour stand");
+            if (cart.isRemoved()) wrong.add("a blast broke the chest cart");
+            helper.assertTrue(wrong.isEmpty(), "With protection dropped: " + wrong);
             helper.succeed();
         } finally {
             kit.rt.knobs.dropKeepProtection = was;

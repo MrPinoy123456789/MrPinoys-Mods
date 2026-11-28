@@ -184,7 +184,8 @@ public final class RaidWorld {
      * since a block of gold or diamond would otherwise leave the land past every cap.
      */
     public static void breakWithoutDrop(ServerPlayer player, Level level, BlockPos pos) {
-        level.destroyBlock(pos, false, player);
+        // What falls off with it (a door's other half, a torch, a rail, a sign) drops nothing either.
+        charter.mc.land.LandDrops.without(() -> level.destroyBlock(pos, false, player));
     }
 
     /**

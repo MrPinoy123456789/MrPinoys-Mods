@@ -22,6 +22,8 @@
     "DropFrameSurvivesMixin",
     "DropVehiclePushMixin",
     "CreeperBlockDamageMixin",
+    "ServerLevelDropsMixin",
+    "EntityHoldMixin",
     "HopperBlockEntityMixin",
     "ChestBlockMixin",
     "FishingHookMixin",
