@@ -29,8 +29,14 @@ import java.util.random.RandomGenerator;
 public final class WebLink {
 
     static final int TOKEN_LENGTH = 8;
-    /** A finished link handled here is not handled again for this long, even if the page shows it once more. */
-    static final long HANDLED_MILLIS = 60 * 60_000L;
+    /**
+     * A finished link handled here is not handled again for this long, even if the page shows it once more or the server
+     * restarted (the list is saved). The page keeps a finished link a day, so two days covers every replay.
+     */
+    static final long HANDLED_MILLIS = 2 * 24 * 60 * 60_000L;
+    /** How long a player has to confirm a web link that would replace the Discord they already have. */
+    static final long SWAP_MILLIS = 10 * 60_000L;
+    public static final String FILE_NAME = "discord-weblink.json";
     /** After a token runs out, keep asking the page this long: a sign in started just before may still finish. */
     static final long GRACE_MILLIS = 10 * 60_000L;
     /** The page keeps a token at most an hour, whatever linkCodeMinutes says. */
@@ -40,8 +46,31 @@ public final class WebLink {
     public record Pending(String token, PlayerId player, String name, long expiresAt) {
     }
 
-    /** A link the page finished: the token, the player it was for, and the Discord account that signed in. */
-    public record Done(String token, PlayerId player, String discord) {
+    /** A link the page finished: the token, the player it was for, the Discord account that signed in and its username. */
+    public record Done(String token, PlayerId player, String discord, String username) {
+    }
+
+    /** A web link waiting for the player to allow it to replace their linked Discord. */
+    public record Swap(PlayerId player, String discord, String username, long until) {
+    }
+
+    private final Map<PlayerId, Swap> swaps = new HashMap<>();
+
+    /** Holds a replacing link until the player confirms in game; a newer one for the same player replaces it. */
+    public void holdSwap(PlayerId player, String discord, String username, long now) {
+        swaps.put(player, new Swap(player, discord, username, now + SWAP_MILLIS));
+    }
+
+    /** The player's waiting swap if it has time left, taken off the list. Null when there is none. */
+    public Swap takeSwap(PlayerId player, long now) {
+        Swap s = swaps.remove(player);
+        return s != null && s.until() > now ? s : null;
+    }
+
+    /** The player's waiting swap if it has time left, kept on the list. */
+    public Swap swapFor(PlayerId player, long now) {
+        Swap s = swaps.get(player);
+        return s != null && s.until() > now ? s : null;
     }
 
     private final RandomGenerator random;
@@ -105,8 +134,9 @@ public final class WebLink {
         unacked.addAll(tokens);
     }
 
+    /** At most 50, the most the page takes at once; the rest go with later polls. */
     public List<String> unacked() {
-        return new ArrayList<>(unacked);
+        return new ArrayList<>(unacked).subList(0, Math.min(50, unacked.size()));
     }
 
     public void acked(List<String> tokens) {
@@ -129,6 +159,44 @@ public final class WebLink {
             out.add(d);
         }
         return out;
+    }
+
+    // ---- what survives a restart: handled tokens and unconfirmed acks ----
+
+    public void load(java.nio.file.Path dir, java.util.function.Consumer<String> warn, long now) {
+        java.nio.file.Path file = dir.resolve(FILE_NAME);
+        if (!java.nio.file.Files.exists(file)) return;
+        try {
+            JsonObject root = JsonParser.parseString(java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            if (root.has("handled")) {
+                for (var e : root.getAsJsonObject("handled").entrySet()) {
+                    long at = e.getValue().getAsLong();
+                    if (at + HANDLED_MILLIS > now) handled.put(e.getKey(), at);
+                }
+            }
+            if (root.has("unacked")) for (JsonElement e : root.getAsJsonArray("unacked")) unacked.add(e.getAsString());
+        } catch (java.io.IOException | RuntimeException e) {
+            warn.accept("Could not read " + file + " (" + e.getMessage() + "); web links finished before this start may be shown again.");
+        }
+    }
+
+    public void save(java.nio.file.Path dir, java.util.function.Consumer<String> warn) {
+        JsonObject handledJson = new JsonObject();
+        for (var e : handled.entrySet()) handledJson.addProperty(e.getKey(), e.getValue());
+        JsonArray unackedJson = new JsonArray();
+        for (String t : unacked) unackedJson.add(t);
+        JsonObject root = new JsonObject();
+        root.add("handled", handledJson);
+        root.add("unacked", unackedJson);
+        java.nio.file.Path file = dir.resolve(FILE_NAME);
+        try {
+            java.nio.file.Files.createDirectories(dir);
+            java.nio.file.Path tmp = dir.resolve(FILE_NAME + ".tmp");
+            java.nio.file.Files.writeString(tmp, root + "\n", java.nio.charset.StandardCharsets.UTF_8);
+            java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.io.IOException e) {
+            warn.accept("Could not save " + file + ": " + e);
+        }
     }
 
     /**
@@ -209,11 +277,27 @@ public final class WebLink {
             String discord = string(o, "discord");
             if (token.length() != TOKEN_LENGTH || !token.chars().allMatch(c -> LinkBook.ALPHABET.indexOf(c) >= 0)) continue;
             if (!discord.matches("\\d{17,20}")) continue;
+            String username = string(o, "username").toLowerCase(Locale.ROOT);
+            if (!username.matches("[a-z0-9_.]{2,32}")) username = "";
             try {
-                out.add(new Done(token, new PlayerId(UUID.fromString(string(o, "uuid"))), discord));
+                out.add(new Done(token, new PlayerId(UUID.fromString(string(o, "uuid"))), discord, username));
             } catch (IllegalArgumentException badUuid) {
                 // left out
             }
+        }
+        return out;
+    }
+
+    /** The page's answer to an ack: the tokens it really forgot. Anything else is none. */
+    public static List<String> parseAcked(String body) {
+        List<String> out = new ArrayList<>();
+        try {
+            JsonElement root = JsonParser.parseString(body == null ? "" : body);
+            if (root.isJsonObject() && root.getAsJsonObject().has("acked") && root.getAsJsonObject().get("acked").isJsonArray()) {
+                for (JsonElement e : root.getAsJsonObject().getAsJsonArray("acked")) if (e.isJsonPrimitive()) out.add(e.getAsString());
+            }
+        } catch (RuntimeException notJson) {
+            // none
         }
         return out;
     }

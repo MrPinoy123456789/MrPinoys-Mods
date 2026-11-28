@@ -106,6 +106,7 @@ public final class DiscordBridge {
                 Commands.literal("charter").then(Commands.literal("discord")
                         .executes(DiscordBridge::status)
                         .then(Commands.literal("link").executes(DiscordBridge::issueCode))
+                        .then(Commands.literal("confirm").executes(DiscordBridge::confirmSwap))
                         .then(Commands.literal("unlink").executes(DiscordBridge::unlink))
                         .then(Commands.literal("notify")
                                 .then(Commands.literal("on").executes(ctx -> notify(ctx, true)))
@@ -174,6 +175,7 @@ public final class DiscordBridge {
         links = new LinkBook(new SecureRandom(), config.linkCodeMinutes * 60_000L);
         links.load(linksDir, CharterMod.LOG::warn);
         web = new WebLink(new SecureRandom(), config.linkCodeMinutes * 60_000L);
+        web.load(linksDir, CharterMod.LOG::warn, System.currentTimeMillis());
         webPolling = false;
         webFirstPoll = true;
         gate = new NoticeGate(config.applicantCooldownMinutes, config.quietMinutes);
@@ -512,6 +514,8 @@ public final class DiscordBridge {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null || links == null || !CharterServer.running()) continue;
             PlayerId id = new PlayerId(p.getUUID());
+            WebLink.Swap swap = web == null ? null : web.swapFor(id, System.currentTimeMillis());
+            if (swap != null) p.sendSystemMessage(swapLine(swap.username(), links.discordOf(id).orElse("")));
             if (links.discordOf(id).isPresent()) payLinkReward(server, p);
             else if (needsSteps(p)) {
                 String url = webUrlFor(id);
@@ -791,8 +795,8 @@ public final class DiscordBridge {
         if (tokens.isEmpty() && owed.isEmpty() && !all) return;
         webPolling = true;
         WebLinkClient client = webClient();
-        if (!owed.isEmpty()) client.ack(owed).thenAccept(ok -> {
-            if (ok) server.execute(() -> book.acked(owed));
+        if (!owed.isEmpty()) client.ack(owed).thenAccept(acked -> {
+            if (!acked.isEmpty()) server.execute(() -> ackedNow(book, acked));
         });
         client.done(tokens, book.outstandingPlayers(), all).whenComplete((done, e) -> server.execute(() -> {
             webPolling = false;
@@ -803,24 +807,61 @@ public final class DiscordBridge {
     }
 
     private static void finishWeb(MinecraftServer server, WebLinkClient client, java.util.List<WebLink.Done> done) {
-        for (WebLink.Done d : web.take(done, System.currentTimeMillis())) {
-            String dm = finishWebLink(server, links, config, d.player(), d.discord(), DiscordBridge::saveLinks);
-            CharterMod.LOG.info("Web link: {} linked to Discord {}.", d.player().value(), d.discord());
-            DiscordRest r = rest;
-            if (r != null) r.directMessage(d.discord(), DiscordMessages.text(dm));
-            RoleSync sync = roles;
-            if (sync != null && sync.ready() && CharterServer.running()) {
-                sync.offer(d.player(), d.discord(), facts(CharterServer.runtime(), d.player()), false, null);
-            }
-        }
-        // Acknowledge everything the page showed, handled now or before, so it stops showing them; kept and sent again
-        // with the next poll until the page says it forgot them.
-        java.util.List<String> tokens = done.stream().map(WebLink.Done::token).toList();
         WebLink book = web;
+        java.util.List<WebLink.Done> fresh = book.take(done, System.currentTimeMillis());
+        // Acknowledge everything the page showed, handled now or before, so it stops showing them; kept (and saved)
+        // and sent again with later polls until the page says it forgot them.
+        java.util.List<String> tokens = done.stream().map(WebLink.Done::token).toList();
         book.toAck(tokens);
-        client.ack(tokens).thenAccept(ok -> {
-            if (ok) server.execute(() -> book.acked(tokens));
+        book.save(linksDir, CharterMod.LOG::warn);
+        for (WebLink.Done d : fresh) applyWeb(server, d.player(), d.discord(), d.username(), false);
+        client.ack(tokens.subList(0, Math.min(50, tokens.size()))).thenAccept(acked -> {
+            if (!acked.isEmpty()) server.execute(() -> ackedNow(book, acked));
         });
+    }
+
+    private static void ackedNow(WebLink book, java.util.List<String> acked) {
+        book.acked(acked);
+        if (web == book && linksDir != null) book.save(linksDir, CharterMod.LOG::warn);
+    }
+
+    /** Finishes one web link here, then the DM and the roles. */
+    private static void applyWeb(MinecraftServer server, PlayerId player, String discord, String username, boolean confirmed) {
+        Finished f = finishWebLink(server, links, config, web, player, discord, username, confirmed, DiscordBridge::saveLinks);
+        CharterMod.LOG.info("Web link: {} and Discord {}: {}.", player.value(), discord, f.linked() ? "linked" : f.dm() == null ? "already linked" : "not linked");
+        DiscordRest r = rest;
+        if (r != null && f.dm() != null) r.directMessage(discord, DiscordMessages.text(f.dm()));
+        RoleSync sync = roles;
+        if (f.linked() && sync != null && sync.ready() && CharterServer.running()) {
+            sync.offer(player, discord, facts(CharterServer.runtime(), player), false, null);
+        }
+    }
+
+    /** /charter discord confirm: allows the web link waiting to replace this player's linked Discord. */
+    private static int confirmSwap(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!webOn()) {
+            player.sendSystemMessage(Component.literal(Text.get("discord.web.confirm_none")).withStyle(ChatFormatting.GRAY));
+            return 0;
+        }
+        WebLink.Swap swap = web.takeSwap(new PlayerId(player.getUUID()), System.currentTimeMillis());
+        if (swap == null) {
+            player.sendSystemMessage(Component.literal(Text.get("discord.web.confirm_none")).withStyle(ChatFormatting.GRAY));
+            return 0;
+        }
+        applyWeb(ctx.getSource().getServer(), swap.player(), swap.discord(), swap.username(), true);
+        return 1;
+    }
+
+    /** "Discord <name> wants to replace your linked Discord <old>. Type /charter discord confirm to allow it." */
+    static Component swapLine(String username, String old) {
+        String who = username == null || username.isBlank() ? Text.get("discord.web.someone") : username;
+        return Component.literal(Text.get("discord.web.swap", "name", who, "old", old)).withStyle(s -> s.withColor(ChatFormatting.GOLD)
+                .withClickEvent(new ClickEvent.SuggestCommand("/charter discord confirm")));
+    }
+
+    /** What finishing a web link did: the DM to send (null for none), and whether a link was made. */
+    public record Finished(String dm, boolean linked) {
     }
 
     /**
@@ -828,26 +869,38 @@ public final class DiscordBridge {
      * they are online. Returns the DM, which names the Valor only when the reward really paid just now. Public for the
      * gametest, which passes its own book and config.
      */
-    public static String finishWebLink(MinecraftServer server, LinkBook book, DiscordConfig cfg, PlayerId player, String discord, Runnable save) {
+    public static Finished finishWebLink(MinecraftServer server, LinkBook book, DiscordConfig cfg, WebLink web, PlayerId player,
+                                         String discord, String username, boolean confirmed, Runnable save) {
         ServerPlayer online = server.getPlayerList().getPlayer(player.value());
         CharterRuntime rt = CharterServer.running() ? CharterServer.runtime() : null;
+        String name = online != null ? online.getGameProfile().name() : rt == null ? Text.get("name.someone") : rt.describe.player(player);
         // A Discord account that speaks for someone else is never taken over from the web: they unlink it first.
         var holder = book.playerOf(discord).filter(other -> !other.equals(player));
         if (holder.isPresent()) {
             if (online != null) online.sendSystemMessage(Component.literal(Text.get("discord.web.taken_game")).withStyle(ChatFormatting.RED));
             String other = rt == null ? Text.get("name.someone") : rt.describe.player(holder.get());
-            return Text.get("discord.web.dm.taken", "other", other);
+            return new Finished(Text.get("discord.web.dm.taken", "other", other), false);
         }
-        // Linking again to the same account would end the link first and take the roles away for a moment.
-        if (book.discordOf(player).filter(discord::equals).isEmpty()) book.link(player, discord);
+        // Already linked to this very account: a replay changes nothing and says nothing.
+        if (book.discordOf(player).filter(discord::equals).isPresent()) return new Finished(null, false);
+        // Linked to another Discord: a leaked link must not swap it quietly. The player allows it in game first.
+        var old = book.discordOf(player);
+        if (old.isPresent() && !confirmed) {
+            web.holdSwap(player, discord, username, System.currentTimeMillis());
+            if (online != null) online.sendSystemMessage(swapLine(username, old.get()));
+            return new Finished(Text.get("discord.web.dm.swap_wait", "player", name), false);
+        }
+        book.link(player, discord);
+        if (online != null && username != null && !username.isBlank()) {
+            online.sendSystemMessage(Component.literal(Text.get("discord.web.linked_to", "name", username)).withStyle(ChatFormatting.GRAY));
+        }
         justLinked(book, cfg, player);
         boolean owed = book.owed(player);
         save.run();
         if (online != null) payLinkReward(server, book, cfg, online, save);
         boolean paid = owed && !book.owed(player);
         boolean member = rt != null && rt.state.membership(player).isPresent();
-        String name = online != null ? online.getGameProfile().name() : rt == null ? Text.get("name.someone") : rt.describe.player(player);
-        return WebLink.dmText(name, paid ? cfg.linkRewardValor : 0, member, cfg.ticketsChannelId);
+        return new Finished(WebLink.dmText(name, paid ? cfg.linkRewardValor : 0, member, cfg.ticketsChannelId), true);
     }
 
     private static final java.util.Set<String> rewardWarned = new java.util.HashSet<>();

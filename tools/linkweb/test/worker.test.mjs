@@ -1,7 +1,7 @@
 // node --test tools/linkweb/test/*.test.mjs  (no packages needed)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, normaliseToken, sameSecret, STATE_MILLIS } from '../src/worker.mjs';
+import worker, { handle, normaliseToken, sameSecret, needsStore, LinkStore, STATE_MILLIS, CLAIM_MILLIS } from '../src/worker.mjs';
 import { escape } from '../src/pages.mjs';
 
 const SECRET = 'shared-secret-for-tests';
@@ -207,7 +207,7 @@ test('a good sign in joins the server, links, and Charter fetches and acknowledg
   assert.equal(join.init.headers.authorization, 'Bot bot-token');
   assert.deepEqual(JSON.parse(join.init.body), { access_token: 'user-access' });
 
-  assert.deepEqual(await doneFor(store, { tokens: [token, 'ZZZZZZZZ'] }), [{ token, uuid: UUID, name: 'Steve', discord: DISCORD_ID }]);
+  assert.deepEqual(await doneFor(store, { tokens: [token, 'ZZZZZZZZ'] }), [{ token, uuid: UUID, name: 'Steve', discord: DISCORD_ID, username: 'steve' }]);
   await handle(api('/api/ack', { tokens: [token] }), ENV, store, { now: T0 + 6000 });
   assert.deepEqual(await doneFor(store, { tokens: [token] }), [], 'acknowledged links are gone');
 });
@@ -329,7 +329,7 @@ test('a link finished before Charter restarted is found by the player, or by the
   const token = await registered(store);
   const { state, cookie } = await signIn(store, token);
   await handle(back(state, cookie), ENV, store, { now: T0 + 1000, fetchImpl: fakeDiscord().fetchImpl });
-  const expected = [{ token, uuid: UUID, name: 'Steve', discord: DISCORD_ID }];
+  const expected = [{ token, uuid: UUID, name: 'Steve', discord: DISCORD_ID, username: 'steve' }];
   assert.deepEqual(await doneFor(store, { tokens: ['NEWT2222'], uuids: [UUID.toUpperCase()] }), expected);
   assert.deepEqual(await doneFor(store, { tokens: [], all: true }), expected);
   await handle(api('/api/ack', { tokens: [token] }), ENV, store, { now: T0 + 6000 });
@@ -356,4 +356,67 @@ test('no page text uses an em dash or a double hyphen', async () => {
     const src = await fs.readFile(new URL(f, import.meta.url), 'utf8');
     assert.ok(!src.includes('—'), f);
   }
+});
+
+test('the ack answers with the tokens it really forgot', async () => {
+  const store = memStore();
+  const many = Array.from({ length: 60 }, (_, i) => 'AAAA' + 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[i % 32] + 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(i / 32)] + 'AA');
+  const r = await handle(api('/api/ack', { tokens: many }), ENV, store, { now: T0 });
+  const acked = (await r.json()).acked;
+  assert.equal(acked.length, 50, 'cut at 50, and Charter is told which');
+  assert.deepEqual(acked, many.slice(0, 50));
+});
+
+test('a claim left by a return that never finished is let go after a while', async () => {
+  const store = memStore();
+  const token = await registered(store);
+  const { state, cookie } = await signIn(store, token);
+  const rec = store.m.get('t:' + token);
+  store.m.set('t:' + token, { ...rec, claimedAt: T0 + 1000 });
+  assert.equal((await handle(get('/' + token), ENV, store, { now: T0 + 2000 })).status, 410, 'held while the claim is fresh');
+  assert.equal((await handle(get('/' + token), ENV, store, { now: T0 + 1000 + CLAIM_MILLIS })).status, 200, 'free again after the timeout');
+  const ok = await handle(back(state, cookie), ENV, store, { now: T0 + 1000 + CLAIM_MILLIS, fetchImpl: fakeDiscord().fetchImpl });
+  assert.equal(ok.status, 200);
+});
+
+test('pages refuse to be framed', async () => {
+  const store = memStore();
+  await registered(store);
+  for (const path of ['/K7QM3XPA', '/', '/nothing']) {
+    const r = await handle(get(path), ENV, store, { now: T0 });
+    assert.equal(r.headers.get('x-frame-options'), 'DENY', path);
+    assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/, path);
+  }
+});
+
+test('the home page and stray paths never touch the Durable Object', async () => {
+  assert.ok(!needsStore(get('/')) && !needsStore(get('/favicon.ico')) && !needsStore(get('/%E0')) && !needsStore(get('/robots.txt')));
+  assert.ok(needsStore(get('/K7QM3XPA')) && needsStore(get('/k7qm-3xpa')) && needsStore(press('K7QM3XPA')) && needsStore(get('/callback?x=1'))
+    && needsStore(api('/api/done', {})));
+  const env = { ...ENV, LINKS: { idFromName: () => assert.fail('the Durable Object was woken'), get: () => assert.fail('woken') } };
+  const r = await worker.fetch(get('/favicon.ico'), env);
+  assert.equal(r.status, 404);
+  assert.equal((await worker.fetch(get('/'), env)).status, 200);
+});
+
+test('a daily alarm clears old records even when no one registers', async () => {
+  const data = new Map();
+  let alarm = null;
+  const storage = {
+    get: async (k) => data.get(k),
+    put: async (k, v) => void data.set(k, v),
+    delete: async (k) => data.delete(k),
+    list: async () => new Map([...data.entries()]),
+    getAlarm: async () => alarm,
+    setAlarm: async (t) => void (alarm = t),
+  };
+  const obj = new LinkStore({ storage }, ENV);
+  await obj.fetch(get('/'));
+  assert.ok(alarm > Date.now(), 'the first request sets the alarm');
+  data.set('t:OLDT2222', { uuid: UUID, name: 'Steve', expiresAt: 1, used: false });
+  data.set('d:OLDT2222', { uuid: UUID, discord: DISCORD_ID, expiresAt: 1 });
+  data.set('p:' + UUID, 'OLDT2222');
+  await obj.alarm();
+  assert.equal(data.size, 0);
+  assert.ok(alarm > Date.now(), 'and it sets the next one');
 });

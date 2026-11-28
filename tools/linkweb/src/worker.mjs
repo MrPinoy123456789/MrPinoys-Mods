@@ -24,6 +24,8 @@ const NAME_RE = /^[^\u0000-\u001f<>]{1,40}$/;
 export const STATE_MILLIS = 10 * 60_000;
 /** Longest a token Charter registers may live. */
 export const MAX_TOKEN_MILLIS = 60 * 60_000;
+/** A claim left by a return that never finished (the Worker stopped mid way) is let go after this long. */
+export const CLAIM_MILLIS = 2 * 60_000;
 /** A finished link waits this long for Charter to fetch it. */
 export const DONE_MILLIS = 24 * 60 * 60_000;
 const COOKIE = 'lr_state';
@@ -53,7 +55,15 @@ function json(body, status = 200) {
 function html(body, status = 200, headers = {}) {
   return new Response(body, {
     status,
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', ...headers },
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer',
+      // Never inside another site's frame: a hidden frame could trick a click on Sign in.
+      'x-frame-options': 'DENY',
+      'content-security-policy': "frame-ancestors 'none'",
+      ...headers,
+    },
   });
 }
 
@@ -97,7 +107,7 @@ function tokensOf(b) {
 }
 
 /** Drops records past their expiry. Only Charter's registers add keys, so the store stays a few dozen keys. */
-async function sweep(store, now) {
+export async function sweep(store, now) {
   for (const [key, value] of await store.list()) {
     // A token is kept a while past its end: a sign in started just before may still come back.
     const end = key.startsWith('t:') ? value?.expiresAt + STATE_MILLIS : value?.expiresAt;
@@ -118,7 +128,7 @@ async function register(request, env, store, now) {
   // A lifetime, not a time of day: the game server's clock may be off.
   if (b.ttlSeconds < 60 || b.ttlSeconds * 1000 > MAX_TOKEN_MILLIS) return json({ error: 'ttlSeconds must be 60 to 3600' }, 400);
   const old = await store.get('t:' + token);
-  if (old && (old.used || old.claiming || old.uuid.toLowerCase() !== b.uuid.toLowerCase())) return json({ error: 'token taken' }, 409);
+  if (old && (old.used || claimed(old, now) || old.uuid.toLowerCase() !== b.uuid.toLowerCase())) return json({ error: 'token taken' }, 409);
   await sweep(store, now);
   await store.put('t:' + token, { uuid: b.uuid.toLowerCase(), name: b.name, expiresAt: now + b.ttlSeconds * 1000, used: false });
   return json({ ok: true });
@@ -148,7 +158,7 @@ async function done(request, store) {
   const out = [];
   for (const token of tokens) {
     const d = await store.get('d:' + token);
-    if (d) out.push({ token, uuid: d.uuid, name: d.name, discord: d.discord });
+    if (d) out.push({ token, uuid: d.uuid, name: d.name, discord: d.discord, username: d.username || '' });
   }
   return json({ done: out });
 }
@@ -160,16 +170,21 @@ async function ack(request, store) {
     if (d && (await store.get('p:' + d.uuid)) === token) await store.delete('p:' + d.uuid);
     await store.delete('d:' + token);
   }
-  return json({ ok: true, acked: tokens.length });
+  // The tokens really forgotten, so Charter only stops resending those (a list over 50 is cut short).
+  return json({ ok: true, acked: tokens });
 }
 
 // ---- the player's pages ----
 
 /** The token's record when it can still be used: 'missing', 'used' or the record. A sign in under way counts as used. */
+function claimed(t, now) {
+  return typeof t.claimedAt === 'number' && t.claimedAt + CLAIM_MILLIS > now;
+}
+
 async function live(store, token, now, graceMillis = 0) {
   const t = token && (await store.get('t:' + token));
   if (!t || t.expiresAt + graceMillis <= now) return 'missing';
-  if (t.used || t.claiming) return 'used';
+  if (t.used || claimed(t, now)) return 'used';
   return t;
 }
 
@@ -270,8 +285,8 @@ async function finish(request, url, env, store, now, fetchImpl, s) {
     return html(page(env, 'This sign in ran out', 'Open the link from the game again.'), 400, CLEAR_COOKIE);
   }
   // Claimed before any call out: a second return for the same token, even one racing this, finds it used.
-  const { nonce: _n, nonceExpiresAt: _e, ...record } = t;
-  await store.put('t:' + s.token, { ...record, claiming: true });
+  const { nonce: _n, nonceExpiresAt: _e, claimedAt: _c, ...record } = t;
+  await store.put('t:' + s.token, { ...record, claimedAt: now });
   const release = () => store.put('t:' + s.token, record);
   const code = url.searchParams.get('code');
   if (!code) {
@@ -324,7 +339,8 @@ async function finish(request, url, env, store, now, fetchImpl, s) {
   }
 
   await store.put('t:' + s.token, { ...record, used: true });
-  await store.put('d:' + s.token, { uuid: t.uuid, name: t.name, discord: String(user.id), at: now, expiresAt: now + DONE_MILLIS });
+  const username = typeof user.username === 'string' && /^[a-z0-9_.]{2,32}$/.test(user.username) ? user.username : '';
+  await store.put('d:' + s.token, { uuid: t.uuid, name: t.name, discord: String(user.id), username, at: now, expiresAt: now + DONE_MILLIS });
   await store.put('p:' + t.uuid, s.token);
   return html(linkedPage(env, t.name, joined), 200, CLEAR_COOKIE);
 }
@@ -374,20 +390,44 @@ function storeOf(storage) {
   };
 }
 
-/** The one Durable Object every request runs in. */
+/** Whether a request needs the store: the API, the button, the return and token pages. Anything else is answered at once. */
+export function needsStore(request) {
+  const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+  if (path.startsWith('/api/') || path.startsWith('/go/') || path === '/callback') return true;
+  let typed;
+  try {
+    typed = decodeURIComponent(path.slice(1));
+  } catch {
+    return false;
+  }
+  return normaliseToken(typed) !== null;
+}
+
+const DAY_MILLIS = 24 * 60 * 60_000;
+
+/** The one Durable Object every request runs in. A daily alarm clears out old records even when no one registers. */
 export class LinkStore {
   constructor(state, env) {
+    this.storage = state.storage;
     this.store = storeOf(state.storage);
     this.env = env;
   }
 
-  fetch(request) {
+  async fetch(request) {
+    if ((await this.storage.getAlarm()) == null) await this.storage.setAlarm(Date.now() + DAY_MILLIS);
     return handle(request, this.env, this.store);
+  }
+
+  async alarm() {
+    await sweep(this.store, Date.now());
+    await this.storage.setAlarm(Date.now() + DAY_MILLIS);
   }
 }
 
 export default {
   fetch(request, env) {
+    // The home page, favicon and stray paths never wake the Durable Object.
+    if (!needsStore(request)) return handle(request, env, null);
     const stub = env.LINKS.get(env.LINKS.idFromName('main'));
     return stub.fetch(request);
   },

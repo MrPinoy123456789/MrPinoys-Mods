@@ -48,9 +48,10 @@ final class WebLinkClient {
                 .thenApply(r -> r != null && r.statusCode() == 200 ? WebLink.parseDone(r.body()) : null);
     }
 
-    /** Tells the page these finished links are handled, so it forgets them. */
-    CompletableFuture<Boolean> ack(List<String> tokens) {
-        return post("/api/ack", WebLink.tokensBody(tokens)).thenApply(r -> r != null && r.statusCode() == 200);
+    /** Tells the page these finished links are handled, so it forgets them. Answers the tokens it really forgot. */
+    CompletableFuture<List<String>> ack(List<String> tokens) {
+        return post("/api/ack", WebLink.tokensBody(tokens))
+                .thenApply(r -> r != null && r.statusCode() == 200 ? WebLink.parseAcked(r.body()) : List.<String>of());
     }
 
     private CompletableFuture<HttpResponse<String>> post(String path, JsonObject body) {

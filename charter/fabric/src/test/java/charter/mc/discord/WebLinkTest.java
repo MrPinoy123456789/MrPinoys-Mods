@@ -79,10 +79,51 @@ public final class WebLinkTest {
         acks.toAck(List.of("AAAA2222", "BBBB3333"));
         acks.acked(List.of("AAAA2222"));
         check("ack: one the page did not confirm is sent again", acks.unacked().equals(List.of("BBBB3333")));
+        WebLink lots = new WebLink(new Random(2), LIFE);
+        List<String> sixty = new java.util.ArrayList<>();
+        for (int i = 0; i < 60; i++) sixty.add("T" + i);
+        lots.toAck(sixty);
+        check("ack: at most 50 go at once, the page's limit", lots.unacked().size() == 50 && lots.unacked().get(0).equals("T0"));
+        restartKeepsHandled(p);
 
         WebLink longCodes = new WebLink(new Random(4), 24 * 60 * 60_000L);
         check("config: a web token lives an hour at most, whatever linkCodeMinutes says",
                 longCodes.tokenFor(p, "Steve", 0).pending().expiresAt() == WebLink.MAX_LIFETIME_MILLIS);
+    }
+
+    /** A finished link handled before a restart is not handled again after it, and unconfirmed acks are kept. */
+    private static void restartKeepsHandled(PlayerId p) {
+        java.nio.file.Path dir;
+        try {
+            dir = java.nio.file.Files.createTempDirectory("weblink");
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+        long now = 1_000_000L;
+        WebLink before = new WebLink(new Random(3), LIFE);
+        WebLink.Done d = new WebLink.Done("K7QM3XPA", p, "123456789012345678", "steve");
+        before.take(List.of(d), now);
+        before.toAck(List.of("K7QM3XPA"));
+        before.save(dir, s -> {
+        });
+        WebLink after = new WebLink(new Random(3), LIFE);
+        after.load(dir, s -> {
+        }, now + 60_000L);
+        check("restart: a link handled before is not applied again", after.take(List.of(d), now + 60_000L).isEmpty());
+        check("restart: its ack is still owed", after.unacked().equals(List.of("K7QM3XPA")));
+        WebLink muchLater = new WebLink(new Random(3), LIFE);
+        muchLater.load(dir, s -> {
+        }, now + WebLink.HANDLED_MILLIS + 1);
+        check("restart: handled tokens are forgotten after two days", muchLater.take(List.of(d), now + WebLink.HANDLED_MILLIS + 1).size() == 1);
+        WebLink broken = new WebLink(new Random(3), LIFE);
+        try {
+            java.nio.file.Files.writeString(dir.resolve(WebLink.FILE_NAME), "not json");
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+        String[] warned = {null};
+        broken.load(dir, s -> warned[0] = s, now);
+        check("restart: a broken file is warned about and starts empty", warned[0] != null && broken.unacked().isEmpty());
     }
 
     private static WebLink twoLinks(PlayerId p) {
@@ -97,13 +138,13 @@ public final class WebLinkTest {
         PlayerId p = new PlayerId(UUID.randomUUID());
         String t = web.tokenFor(p, "Steve", 0).pending().token();
         String older = t;
-        WebLink.Done done = new WebLink.Done(t, p, "123456789012345678");
+        WebLink.Done done = new WebLink.Done(t, p, "123456789012345678", "steve");
         List<WebLink.Done> first = web.take(List.of(done), 1000);
         check("finish: a finished link is handled once", first.equals(List.of(done)));
         check("finish: shown again before the page forgot it, it is not handled twice", web.take(List.of(done), 2000).isEmpty());
         check("finish: the player's tokens are no longer asked about", !web.outstanding(3000).contains(older) && web.pendingCount() == 0);
         check("finish: their next link is a new one", !web.tokenFor(p, "Steve", 4000).pending().token().equals(t));
-        WebLink.Done unknown = new WebLink.Done("ZZZZ2222", new PlayerId(UUID.randomUUID()), "223456789012345678");
+        WebLink.Done unknown = new WebLink.Done("ZZZZ2222", new PlayerId(UUID.randomUUID()), "223456789012345678", "");
         check("finish: a link from before a restart still counts (the page only takes Charter's tokens)",
                 web.take(List.of(unknown), 5000).equals(List.of(unknown)));
     }
@@ -117,14 +158,19 @@ public final class WebLinkTest {
         check("wire: a lifetime is never under the page's minute", WebLink.registerBody(new WebLink.Pending("K7QM3XPA", p, "Steve", 10_000L), 0)
                 .get("ttlSeconds").getAsLong() == 60);
         check("wire: tokens go as a list", WebLink.tokensBody(List.of("A", "B")).toString().equals("{\"tokens\":[\"A\",\"B\"]}"));
-        String body = "{\"done\":[{\"token\":\"k7qm3xpa\",\"uuid\":\"" + p.value() + "\",\"name\":\"Steve\",\"discord\":\"123456789012345678\"},"
+        String body = "{\"done\":[{\"token\":\"k7qm3xpa\",\"uuid\":\"" + p.value() + "\",\"name\":\"Steve\",\"discord\":\"123456789012345678\",\"username\":\"Steve.Smith\"},"
                 + "{\"token\":\"K7QM3XP0\",\"uuid\":\"" + p.value() + "\",\"discord\":\"123456789012345678\"},"
                 + "{\"token\":\"K7QM3XPB\",\"uuid\":\"not-a-uuid\",\"discord\":\"123456789012345678\"},"
                 + "{\"token\":\"K7QM3XPC\",\"uuid\":\"" + p.value() + "\",\"discord\":\"<@123>\"},"
                 + "7]}";
         List<WebLink.Done> parsed = WebLink.parseDone(body);
         check("wire: a good finished link is read, its token in capitals",
-                parsed.equals(List.of(new WebLink.Done("K7QM3XPA", p, "123456789012345678"))));
+                parsed.equals(List.of(new WebLink.Done("K7QM3XPA", p, "123456789012345678", "steve.smith"))));
+        check("wire: a username that is not a Discord username is left blank",
+                WebLink.parseDone("{\"done\":[{\"token\":\"K7QM3XPA\",\"uuid\":\"" + p.value() + "\",\"discord\":\"123456789012345678\",\"username\":\"<b>x\"}]}")
+                        .get(0).username().isEmpty());
+        check("wire: the ack answer lists what the page forgot", WebLink.parseAcked("{\"ok\":true,\"acked\":[\"A\",\"B\"]}").equals(List.of("A", "B"))
+                && WebLink.parseAcked("{\"ok\":true,\"acked\":2}").isEmpty() && WebLink.parseAcked("oops").isEmpty());
         check("wire: an answer that is not JSON is no links", WebLink.parseDone("<html>oops</html>").isEmpty()
                 && WebLink.parseDone(null).isEmpty() && WebLink.parseDone("{\"done\":5}").isEmpty());
     }
@@ -141,7 +187,7 @@ public final class WebLinkTest {
                 member.equals("You're linked to Steve. Never share a code or your email with anyone."));
         for (String key : List.of("discord.web.dm.linked_paid", "discord.web.dm.linked", "discord.web.dm.next", "discord.web.dm.safe",
                 "discord.web.dm.tickets", "discord.web.title", "discord.web.hover", "discord.web.or_code", "discord.web.or_code_invite", "discord.join.steps_web", "discord.join.steps_web_invite",
-                "discord.code.intro_or", "book.discord.web", "book.discord.web_or", "discord.web.dm.taken", "discord.web.taken_game")) {
+                "discord.code.intro_or", "book.discord.web", "book.discord.web_or", "discord.web.dm.taken", "discord.web.taken_game", "discord.web.linked_to", "discord.web.swap", "discord.web.someone", "discord.web.confirm_none", "discord.web.dm.swap_wait")) {
             String t = Text.get(key);
             check("dm: " + key + " is in the lang file", !t.equals(key));
             check("dm: " + key + " has no dash punctuation", !t.contains("\u2014") && !t.contains("--"));
