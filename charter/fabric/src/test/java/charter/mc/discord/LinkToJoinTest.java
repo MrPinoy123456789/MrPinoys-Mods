@@ -103,7 +103,7 @@ public final class LinkToJoinTest {
         String address = DiscordBridge.addressLine("170.23.230.173:25598", "170.23.230.173:19814");
         var notLinked = DiscordBridge.inviteLines("  " + INVITE + " ", address, "ABC123");
         check("invite: then the address, then the code for a player not linked", notLinked.equals(List.of(linked.get(0), address,
-                "Not linked yet? Type /link ABC123 to Gord there.")));
+                "Not linked yet? Type /link ABC123 to Charter Bot there.")));
         check("invite: a linked player sees the address and no code", DiscordBridge.inviteLines(INVITE, address, "").equals(List.of(linked.get(0), address)));
         var none = DiscordBridge.inviteLines("", "", "ABC123");
         check("invite: no invite set says so plainly", none.get(0).equals(Text.get("discord.invite.none")) && !none.get(0).contains("{invite}"));

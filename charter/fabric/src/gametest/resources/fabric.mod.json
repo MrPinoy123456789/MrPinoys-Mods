@@ -14,6 +14,7 @@
     "fabric-gametest": [
       "charter.gametest.SpikeGameTest",
       "charter.gametest.ClickMannequinGameTest",
+      "charter.gametest.WebLinkGameTest",
       "charter.gametest.StoreGameTest",
       "charter.gametest.VoteCommandGameTest",
       "charter.gametest.LandPlacementGameTest",
