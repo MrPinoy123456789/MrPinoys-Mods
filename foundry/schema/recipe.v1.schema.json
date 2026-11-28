@@ -53,7 +53,7 @@
     },
     "keep_enchantments": {
       "type": "boolean",
-      "description": "Optional. When true, the result keeps the enchantments on the ingredients that it can take, and their prior anvil work. Others, and a custom name, are not kept."
+      "description": "Optional. When true, the result keeps the enchantments on the ingredients that it can take, and their prior anvil work. Others are not kept, nor a custom name, except on gear made from gear (it keeps its trim, wear and name)."
     }
   },
   "allOf": [

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_1",
+  "type": "shapeless",
+  "unlock_permission": "race:goblin",
+  "ingredients": [
+    "minecraft:leather_helmet",
+    "minecraft:rabbit_hide",
+    "minecraft:string",
+    "minecraft:bone",
+    "minecraft:bowl"
+  ],
+  "result": "kingdoms:goblin_helm_1",
+  "keep_enchantments": true
+}

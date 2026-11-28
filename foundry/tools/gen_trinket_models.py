@@ -1495,10 +1495,12 @@ def mirror_front_to_back(el):
 # helmet material. The vanilla armour textures are added to the items atlas by assets/minecraft/atlases/items.json
 # (Polymer merges atlas files), so nothing of Mojang's is copied into the pack.
 HELMET_MATERIALS = ["leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle_scute", "copper", "safety_goggles",
-                    "runesteel"]
+                    "runesteel", "goblin_helm_1", "goblin_helm_2", "goblin_helm_3", "goblin_helm_4"]
 # Foundry's own armour sets (gear with an equipment asset, kingdoms:<name>): the shell is drawn from our own worn texture.
 # A new set needs only its name here and in HeadVisual.OWN_MATERIALS (owner, 2026-11-18: "add Runesteel helmet looks").
-OWN_MATERIALS = {"runesteel"}
+OWN_MATERIALS = {"runesteel", "goblin_helm_1", "goblin_helm_2", "goblin_helm_3", "goblin_helm_4"}
+# Sets only one race can wear (the Goblin Helm, owner 2026-11-28: "Goblins only"): only that race's looks get a model on them.
+ONLY_LOOKS = {f"goblin_helm_{n}": ("goblin_ears",) for n in range(1, 5)}
 # Not a vanilla helmet: the Safety Goggles are a 3D head item, so a look on them is the look plus the goggles' own
 # elements (their texture as #1), with nothing lifted or moved out (they hug the head). Filled in by main().
 GOGGLES = {"elements": None}
@@ -1524,6 +1526,81 @@ HELMET_UV = {
     "up": [4, 4, 2, 0],      # top, pixels (8,0)-(16,8)
     "down": [6, 0, 4, 4],    # bottom, pixels (16,0)-(24,8)
 }
+
+
+# The scrap on each Goblin Helm (owner, 2026-11-28: "each piece should have a funny scrap in recipe and design", then
+# "built from that item's own vanilla texture"): the model points at the client's own vanilla texture as #2, so the
+# scrap is the real item's paint and nothing of Mojang's is copied into the pack.
+HELM_SCRAP_TEXTURE = {"goblin_helm_1": "minecraft:item/bowl", "goblin_helm_2": "minecraft:item/bucket",
+                      "goblin_helm_3": "minecraft:item/clock_00", "goblin_helm_4": "minecraft:block/lantern"}
+
+
+def helm_textures(mat):
+    return {"2": HELM_SCRAP_TEXTURE[mat]} if mat in HELM_SCRAP_TEXTURE else {}
+
+
+def helm_extras(mat):
+    """What a Goblin Helm adds above its shell: its scrap, made from the vanilla item's own texture (#2), and on the
+    Snagmaster the hook crest, painted from the steel strap on its crown (#1)."""
+    if mat not in HELM_SCRAP_TEXTURE:
+        return []
+
+    def cube(frm, to, uv, tex="#2", sides=None, top=None, rotation=None):
+        faces = {}
+        for f in ("north", "east", "south", "west"):
+            faces[f] = {"uv": list(sides or uv), "texture": tex}
+        faces["up"] = {"uv": list(top or uv), "texture": tex}
+        faces["down"] = {"uv": list(top or uv), "texture": tex}
+        el = {"from": frm, "to": to, "faces": faces}
+        if rotation:
+            el["rotation"] = rotation
+        return el
+
+    if mat == "goblin_helm_1":
+        # a wooden bowl upside down on the crown: its rim lip, its round body, its little foot on top. The sides take
+        # the bowl's own side view upside down, so the rim is at the bottom.
+        return [cube([-1.0, 15.5, -1.0], [17.0, 17.0, 17.0], None, sides=[2, 6, 14, 7], top=[3, 6, 13, 8]),
+                cube([0.0, 17.0, 0.0], [16.0, 20.0, 16.0], None, sides=[2, 11, 14, 8], top=[4, 9, 12, 11]),
+                cube([2.0, 20.0, 2.0], [14.0, 22.5, 14.0], None, sides=[3, 12, 13, 10], top=[4, 9, 12, 11]),
+                cube([5.0, 22.5, 5.0], [11.0, 23.5, 11.0], None, sides=[5, 13, 11, 12], top=[5, 11, 11, 12])]
+    if mat == "goblin_helm_2":
+        # a bucket worn over the helm, open side down, like a cooking pot (owner, 2026-11-28: "a little more round on the
+        # top and the sides should be sealed"): its rim, its body upside down, a rounded crown, and its handle hanging
+        # down each side as a chin strap. Every face reads only the bucket's solid pixels, so nothing shows through.
+        rim, body, crown, edge = [3, 3, 13, 4], [3, 10, 13, 3], [4, 4, 12, 10], [2, 3, 3, 10]
+        return [cube([0.0, 15.5, 0.0], [16.0, 17.0, 16.0], None, sides=rim, top=crown),
+                cube([1.0, 17.0, 1.0], [15.0, 24.0, 15.0], None, sides=body, top=crown),
+                cube([2.5, 24.0, 2.5], [13.5, 25.8, 13.5], None, sides=body, top=crown),
+                cube([4.5, 25.8, 4.5], [11.5, 27.0, 11.5], None, sides=body, top=crown),
+                cube([-0.6, 6.0, 7.4], [0.0, 15.5, 8.6], None, sides=edge, top=edge),
+                cube([16.0, 6.0, 7.4], [16.6, 15.5, 8.6], None, sides=edge, top=edge)]
+    if mat == "goblin_helm_3":
+        # the clock itself, gold ring and day and night dial, a badge standing on the brow (6 helmet pixels across)
+        return [cube([3.2, 10.0, -1.0], [12.8, 19.6, -0.2], None, sides=[0, 0, 16, 16], top=[6, 0, 10, 1])
+                | {"faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#2"}, "south": {"uv": [0, 0, 16, 16], "texture": "#2"},
+                             "east": {"uv": [7, 1, 8, 15], "texture": "#2"}, "west": {"uv": [7, 1, 8, 15], "texture": "#2"},
+                             "up": {"uv": [5, 0, 11, 1], "texture": "#2"}, "down": {"uv": [5, 15, 11, 16], "texture": "#2"}}}]
+    # the Snagmaster: a steel hook up from the crown and curling back past the head, and a lantern hanging off it,
+    # vanilla's hanging lantern (body, cap and the crossed chain), moved so its chain meets the hook's point
+    steel = [2.75, 0.5, 3.25, 3.0]
+    hook = [cube([7.0, 16, 9.0], [9.0, 26, 11.0], steel, tex="#1"),       # the shank
+            cube([7.0, 26, 9.0], [9.0, 28, 19.5], steel, tex="#1"),       # the bend, back over the head
+            cube([7.0, 22, 17.5], [9.0, 26, 19.5], steel, tex="#1"),      # the point, hanging down
+            cube([7.4, 22, 16.5], [8.6, 23.5, 17.5], steel, tex="#1")]    # its barb
+    dy, dz = 6.0, 10.5
+    lantern = [{"from": [5, 1 + dy, 5 + dz], "to": [11, 8 + dy, 11 + dz],
+                "faces": {"down": {"uv": [0, 9, 6, 15], "texture": "#2"}, "up": {"uv": [0, 9, 6, 15], "texture": "#2"},
+                          **{f: {"uv": [0, 2, 6, 9], "texture": "#2"} for f in ("north", "south", "west", "east")}}},
+               {"from": [6, 8 + dy, 6 + dz], "to": [10, 10 + dy, 10 + dz],
+                "faces": {"down": {"uv": [1, 10, 5, 14], "texture": "#2"}, "up": {"uv": [1, 10, 5, 14], "texture": "#2"},
+                          **{f: {"uv": [1, 0, 5, 2], "texture": "#2"} for f in ("north", "south", "west", "east")}}},
+               {"from": [6.5, 11 + dy, 8 + dz], "to": [9.5, 15 + dy, 8 + dz],
+                "rotation": {"origin": [8, 8 + dy, 8 + dz], "axis": "y", "angle": 45},
+                "faces": {"north": {"uv": [14, 1, 11, 5], "texture": "#2"}, "south": {"uv": [11, 1, 14, 5], "texture": "#2"}}},
+               {"from": [8, 10 + dy, 6.5 + dz], "to": [8, 16 + dy, 9.5 + dz],
+                "rotation": {"origin": [8, 8 + dy, 8 + dz], "axis": "y", "angle": 45},
+                "faces": {"west": {"uv": [14, 6, 11, 12], "texture": "#2"}, "east": {"uv": [11, 6, 14, 12], "texture": "#2"}}}]
+    return hook + lantern
 
 
 def helmet_shell(texture_key, tinted, grow=0.0):
@@ -1631,6 +1708,8 @@ def write_helmets(head_items):
     sources.append(trim_atlas_source())
     for head, head_elements in head_items.items():
         for mat in HELMET_MATERIALS:
+            if mat in ONLY_LOOKS and head not in ONLY_LOOKS[mat]:
+                continue
             write_helmet(head, head_elements, mat)
     overlays = write_trim_overlays()
     os.makedirs(os.path.dirname(ATLAS), exist_ok=True)
@@ -1643,7 +1722,7 @@ def write_helmets(head_items):
 
 def write_helmet(head, head_elements, mat):
     """One "head item on a helmet" model (the vanilla helmet shell with the head item on top) and its client item."""
-    textures = {"0": f"kingdoms:item/worn/{head}", "1": shell_texture(mat), "particle": shell_texture(mat)}
+    textures = {"0": f"kingdoms:item/worn/{head}", "1": shell_texture(mat), "particle": shell_texture(mat), **helm_textures(mat)}
     if mat == "safety_goggles":
         shell = json.loads(json.dumps(GOGGLES["elements"]))
         for el in shell:
@@ -1688,7 +1767,7 @@ def write_helmet(head, head_elements, mat):
             if "rotation" in el:
                 el["rotation"]["origin"][1] += lift
         lifted.append(el)
-    model = {"textures": textures, "elements": elements + lifted, "display": DISPLAY}
+    model = {"textures": textures, "elements": elements + lifted + helm_extras(mat), "display": DISPLAY}
     separate(model)
     name = f"{head}_on_{mat}"
     with open(os.path.join(MODELS, name + ".json"), "w", encoding="utf8", newline="\n") as f:

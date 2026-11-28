@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_1",
+  "display_name": "Patched Goblin Helm",
+  "lore": [
+    "A bowl makes a fine helmet. Ask any Goblin.",
+    "Goblin Eyes: sneak and monsters within 8 blocks glow.",
+    "  Only you see the glow.",
+    "Craft: a leather helmet, rabbit hide, string, a bone and a bowl."
+  ],
+  "base_item": "minecraft:leather_helmet",
+  "texture": "kingdoms:item/goblin_helm_1",
+  "stack_size": 1,
+  "durability": 55,
+  "rarity": "common",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:head_armor",
+      "minecraft:enchantable/head_armor",
+      "minecraft:trimmable_armor",
+      "minecraft:enchantable/armor",
+      "minecraft:enchantable/equippable",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing"
+    ]
+  },
+  "gear": {
+    "asset": "kingdoms:goblin_helm_1",
+    "armour": 1,
+    "toughness": 0,
+    "repair": "minecraft:leather",
+    "fireproof": false
+  },
+  "require_permission": "race:goblin",
+  "locked_message": "Only the Goblins can wear this.",
+  "mechanics": [
+    {
+      "trigger": "while_worn",
+      "actions": [
+        {
+          "type": "goblin_eyes",
+          "radius": 8
+        }
+      ]
+    }
+  ]
+}

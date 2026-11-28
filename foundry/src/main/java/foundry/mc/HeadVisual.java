@@ -33,7 +33,8 @@ public final class HeadVisual {
      * looks"). A look on such a helmet is "{@code <look>_on_<path>}", drawn by tools/gen_trinket_models.py from our worn
      * texture; a new set needs only its asset here and its name in that generator's OWN_MATERIALS.
      */
-    static final Set<String> OWN_MATERIALS = Set.of("kingdoms:runesteel");
+    static final Set<String> OWN_MATERIALS = Set.of("kingdoms:runesteel", "kingdoms:goblin_helm_1", "kingdoms:goblin_helm_2",
+            "kingdoms:goblin_helm_3", "kingdoms:goblin_helm_4");
 
     private HeadVisual() {}
 

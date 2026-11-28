@@ -42,6 +42,22 @@
     },
     {
       "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_4"
+    },
+    {
+      "type": "minecraft:single",
       "resource": "minecraft:entity/chest/normal"
     },
     {

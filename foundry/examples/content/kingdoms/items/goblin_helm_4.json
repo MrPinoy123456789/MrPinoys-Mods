@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_4",
+  "display_name": "Snagmaster Helm",
+  "lore": [
+    "One helm to snag them all.",
+    "Goblin Eyes: sneak and monsters within 20 blocks glow.",
+    "  Only you see the glow.",
+    "Night vision below y 40.",
+    "Upgrade: the Gilded helm, a netherite upgrade, a netherite ingot, a lantern."
+  ],
+  "base_item": "minecraft:netherite_helmet",
+  "texture": "kingdoms:item/goblin_helm_4",
+  "stack_size": 1,
+  "durability": 407,
+  "rarity": "epic",
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:head_armor",
+      "minecraft:enchantable/head_armor",
+      "minecraft:trimmable_armor",
+      "minecraft:enchantable/armor",
+      "minecraft:enchantable/equippable",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing"
+    ]
+  },
+  "gear": {
+    "asset": "kingdoms:goblin_helm_4",
+    "armour": 3,
+    "toughness": 3,
+    "knockback_resistance": 0.1,
+    "repair": "minecraft:netherite_ingot",
+    "fireproof": true
+  },
+  "require_permission": "race:goblin",
+  "locked_message": "Only the Goblins can wear this.",
+  "mechanics": [
+    {
+      "trigger": "while_worn",
+      "actions": [
+        {
+          "type": "goblin_eyes",
+          "radius": 20
+        }
+      ]
+    },
+    {
+      "trigger": "while_worn",
+      "conditions": [
+        {
+          "type": "below_y",
+          "y": 40
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:night_vision",
+          "duration": 260,
+          "amplifier": 0
+        }
+      ]
+    }
+  ]
+}

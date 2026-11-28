@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_3",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:goblin_helm_2",
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:gold_ingot",
+    "minecraft:clock"
+  ],
+  "result": "kingdoms:goblin_helm_3",
+  "keep_enchantments": true
+}

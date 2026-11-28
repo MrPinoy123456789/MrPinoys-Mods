@@ -1191,12 +1191,12 @@ public final class CoreSuite {
                             && !tags.containsKey("data/minecraft/tags/item/enchantable/bow.json"),
                     "no Foundry item joins the bow enchantments: Ghast and Ender Bow swap an arrow, and Foundry bolts are not arrows");
             // Incendium's one enchantment, Poison Protection, is for armour; the only Foundry armour is Runesteel (owner,
-            // 2026-11-17), which takes armour enchantments as netherite does
+            // 2026-11-17) and the Goblin Helm (owner, 2026-11-28), which take armour enchantments as vanilla armour does
             for (String armour : java.util.List.of("armor", "head_armor", "chest_armor", "leg_armor", "foot_armor", "equippable")) {
                 String members = tags.getOrDefault("data/minecraft/tags/item/enchantable/" + armour + ".json", "");
-                check(members.isEmpty() || members.replaceAll("\"kingdoms:runesteel_[a-z]+\"", "").replaceAll(",", "").strip()
+                check(members.isEmpty() || members.replaceAll("\"kingdoms:(runesteel_[a-z]+|goblin_helm_[1-4])\"", "").replaceAll(",", "").strip()
                                 .equals("{\"replace\":false\"values\":[]}"),
-                        "only Runesteel armour joins enchantable/" + armour + ": " + members);
+                        "only Runesteel armour and the Goblin Helm join enchantable/" + armour + ": " + members);
             }
             check(!tags.keySet().stream().anyMatch(k -> k.startsWith("data/incendium/")), "no Foundry item joins an Incendium tag");
             Path venomCopy = Path.of("src/gametest/resources/data/excellentenchants/enchantment/venom.json");

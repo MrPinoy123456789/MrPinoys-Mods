@@ -10,7 +10,8 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
  * Carries enchantments through a Foundry recipe that keeps them (owner, 2026-11-14: "carry enchants" for the Guardbreaker
  * made from a netherite axe). The result keeps every enchantment on the ingredients that it can take, at its level, and
  * the highest prior anvil work, so remaking an item never resets its anvil cost. One it cannot take (Unbreaking or Mending
- * on what never wears) is left off. A custom name and anything else on the ingredient are not kept.
+ * on what never wears) is left off. Gear made from a piece of gear also keeps its trim, wear and custom name; on other
+ * results a custom name and anything else on the ingredient are not kept.
  */
 public final class KeptEnchants {
     private KeptEnchants() {
@@ -31,6 +32,9 @@ public final class KeptEnchants {
             if (f.def() != null && f.def().gear() != null && in.isDamageableItem()) {
                 var trim = in.get(DataComponents.TRIM);
                 if (trim != null) result.set(DataComponents.TRIM, trim);
+                // and its name (the Goblin Helm's tiers, owner 2026-11-28: "keeping enchantments, trims and name")
+                var name = in.get(DataComponents.CUSTOM_NAME);
+                if (name != null) result.set(DataComponents.CUSTOM_NAME, name);
                 if (result.isDamageableItem()) result.setDamageValue(Math.min(in.getDamageValue(), result.getMaxDamage() - 1));
             }
         }
