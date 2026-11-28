@@ -708,4 +708,65 @@ public final class DropKeepProtectionGameTest {
             kit.close();
         }
     }
+
+    /**
+     * Review 4 of 2026-11-27: a tamed, saddled horse whose owner is an online member is still held when nobody of the
+     * kingdom rides or leads it, a cart carrying a saddled pig is held, and neither goes through a portal. The Lord
+     * riding their own horse takes it off the land.
+     */
+    @GameTest(maxTicks = 100)
+    public void ownedHorsesAndLoadedCartsStayAndUseNoPortal(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        List<Entity> spawned = new ArrayList<>();
+        try {
+            ServerPlayer lord = kit.faction("Stable");
+            kit.keep(lord);
+            loadEntities(kit, kit.pos(1, 0));
+            loadEntities(kit, kit.pos(-4, 0));
+            var lured = spawn(kit, EntityTypes.HORSE.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(1, 4));
+            lured.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+            lured.setTamed(true);
+            lured.setOwner(lord);
+            spawned.add(lured);
+            Entity cart = spawn(kit, EntityTypes.MINECART.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(1, -4));
+            spawned.add(cart);
+            var pig = spawn(kit, EntityTypes.PIG.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(1, -4));
+            pig.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+            pig.startRiding(cart, true, false);
+            spawned.add(pig);
+            var ridden = spawn(kit, EntityTypes.HORSE.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(1, 0));
+            ridden.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+            ridden.setTamed(true);
+            ridden.setOwner(lord);
+            spawned.add(ridden);
+            lord.teleportTo(ridden.getX(), ridden.getY(), ridden.getZ());
+            lord.startRiding(ridden, true, false);
+
+            kit.rt.knobs.dropKeepProtection = true;
+            List<String> wrong = new ArrayList<>();
+            if (!pig.isPassenger()) wrong.add("the pig is not in the cart");
+            if (ridden.getControllingPassenger() != lord) wrong.add("the Lord is not riding their horse");
+            Vec3 west = new Vec3(-4, 0, 0);
+            if (lured.canUsePortal(false)) wrong.add("the member's horse could use a portal");
+            if (cart.canUsePortal(true)) wrong.add("the cart with a saddled pig could use a portal");
+            lured.move(MoverType.SELF, west);
+            cart.move(MoverType.SELF, west);
+            ridden.move(MoverType.SELF, west);
+            if (lured.getX() < kit.border) wrong.add("a member's tamed horse was moved off the land with no member on it");
+            if (cart.getX() < kit.border) wrong.add("the cart with a saddled pig left the land");
+            if (ridden.getX() >= kit.border) wrong.add("the Lord could not ride their own horse off the land");
+            kit.rt.knobs.dropKeepProtection = false;
+            if (!cart.canUsePortal(true)) wrong.add("with protection on the cart could not use a portal");
+            helper.assertTrue(wrong.isEmpty(), "Held things with protection dropped: " + wrong);
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            for (Entity e : spawned) {
+                e.ejectPassengers();
+                e.discard();
+            }
+            kit.close();
+        }
+    }
 }
