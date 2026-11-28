@@ -364,6 +364,13 @@ public final class Knobs {
      * protection as before.
      */
     public boolean dropKeepProtection = false;
+
+    /**
+     * Whether a creeper's blast breaks blocks (owner, 2026-11-27: creepers still explode and hurt players but break no
+     * blocks, anywhere). Off: no creeper, charged or not, breaks a block in any dimension or on any land; the damage and
+     * knockback to players and mobs stay as vanilla. On: vanilla, under mobGriefing and land protection as before.
+     */
+    public boolean creeperBlockDamage = false;
     /**
      * Whether members of an admin kingdom (any rank) have the operator pass ({@code charter.bypass}) and may build, break
      * and use things on any kingdom's claims, so they can do admin work. Membership only, never standing on its land;

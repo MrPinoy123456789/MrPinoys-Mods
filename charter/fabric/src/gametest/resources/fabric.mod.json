@@ -94,6 +94,7 @@
       "charter.gametest.AreaPvpGameTest",
       "charter.gametest.FrontierGameTest",
       "charter.gametest.DropKeepProtectionGameTest",
+      "charter.gametest.CreeperBlockDamageGameTest",
       "charter.gametest.OutpostNoEntryGameTest",
       "charter.gametest.JuggernautArenaGameTest",
       "charter.gametest.FriendlyAreaGameTest",
