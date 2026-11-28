@@ -248,14 +248,14 @@ public final class SkarnGameTest {
         helper.succeed();
     }
 
-    /** The Longship seats two, shrugs off a blow, and packs only when empty: cargo opens the chest, a rider refuses. */
+    /** The Longship seats two, shrugs off a blow, and packs only when empty: cargo or a rider refuses. */
     @GameTest(maxTicks = 100)
     public void theLongshipSeatsTwoNeverBreaksAndPacksWhenEmpty(GameTestHelper helper) {
         var level = helper.getLevel();
         ServerPlayer a = player(helper, 1.5, 2, 1.5, true);
         ServerPlayer b = player(helper, 3.5, 2, 1.5, false);
         ServerPlayer c = player(helper, 5.5, 2, 1.5, false);
-        var ship = (AbstractChestBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(3.5, 2, 4.5)), 0f);
+        var ship = (net.minecraft.world.entity.vehicle.boat.AbstractBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(3.5, 2, 4.5)), 0f);
         level.addFreshEntity(ship);
         var plain = EntityTypes.SPRUCE_CHEST_BOAT.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
         plain.snapTo(helper.absoluteVec(new Vec3(6.5, 2, 6.5)));
@@ -269,9 +269,9 @@ public final class SkarnGameTest {
             b.stopRiding();
             ship.hurtServer(level, level.damageSources().playerAttack(c), 1000f);
             helper.assertFalse(ship.isRemoved(), "A blow broke the Longship");
-            ship.getItemStacks().set(0, new ItemStack(Items.COD));
-            helper.assertTrue(Longships.pack(a, ship) == null && !ship.isRemoved(), "Packed with cargo in the hold");
-            ship.getItemStacks().set(0, ItemStack.EMPTY);
+            foundry.mc.LongshipHold.save(ship, java.util.List.of(new ItemStack(Items.COD)));
+            helper.assertTrue(Longships.pack(a, ship) == InteractionResult.FAIL && !ship.isRemoved(), "Packed with cargo in the hold");
+            foundry.mc.LongshipHold.save(ship, java.util.List.of());
             helper.assertTrue(Longships.pack(a, ship) == InteractionResult.SUCCESS && ship.isRemoved(), "An empty Longship did not pack");
             boolean got = false;
             for (ItemStack s : a.getInventory().getNonEquipmentItems()) {
@@ -292,7 +292,7 @@ public final class SkarnGameTest {
         skarn.snapTo(skarn.getX(), skarn.getY(), skarn.getZ(), 0f, 60f);
         skarn.setItemInHand(InteractionHand.MAIN_HAND, item(Longships.ITEM));
         skarn.getMainHandItem().getItem().use(helper.getLevel(), skarn, InteractionHand.MAIN_HAND);
-        var ships = helper.getLevel().getEntitiesOfClass(AbstractChestBoat.class, skarn.getBoundingBox().inflate(6), Longships::is);
+        var ships = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.vehicle.boat.AbstractBoat.class, skarn.getBoundingBox().inflate(6), Longships::is);
         helper.assertTrue(ships.size() == 1, "No Longship was set down: " + ships.size());
         helper.assertTrue(skarn.getMainHandItem().isEmpty(), "The Longship item was not used");
         ships.forEach(net.minecraft.world.entity.Entity::discard);
@@ -420,7 +420,7 @@ public final class SkarnGameTest {
     public void theLongshipIsDrawnAsALongship(GameTestHelper helper) {
         var level = helper.getLevel();
         ServerPlayer a = player(helper, 1.5, 2, 1.5, true);
-        var ship = (AbstractChestBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(3.5, 2, 4.5)), 0f);
+        var ship = (net.minecraft.world.entity.vehicle.boat.AbstractBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(3.5, 2, 4.5)), 0f);
         level.addFreshEntity(ship);
         var gone = Longships.spawn(level, helper.absoluteVec(new Vec3(6.5, 2, 1.5)), 0f);
         level.addFreshEntity(gone);
@@ -480,5 +480,69 @@ public final class SkarnGameTest {
             plain.discard();
             helper.succeed();
         });
+    }
+    /**
+     * Owner, 2026-11-28: the Longship is a plain boat with its hold kept on the server. A crouching right click opens the
+     * hold; its cargo is saved with the boat; Pack up refuses while there is cargo and packs once it is empty; a Longship
+     * removed with cargo drops it; and an old chest boat Longship turns into a plain one with its chest's items in the hold.
+     */
+    @GameTest(maxTicks = 40)
+    public void theLongshipHoldOpensKeepsCargoAndOldShipsConvert(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer a = player(helper, 1.5, 2, 1.5, true);
+        var ship = (net.minecraft.world.entity.vehicle.boat.AbstractBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(3.5, 2, 3.5)), 0f);
+        level.addFreshEntity(ship);
+        helper.assertFalse(ship instanceof AbstractChestBoat, "a new Longship is still a chest boat");
+        // a crouching right click opens the hold
+        a.setShiftKeyDown(true);
+        helper.assertTrue(ship.interact(a, InteractionHand.MAIN_HAND, Vec3.ZERO) == InteractionResult.SUCCESS
+                && a.containerMenu != a.inventoryMenu, "a crouching right click did not open the hold");
+        a.closeContainer();
+        a.setShiftKeyDown(false);
+        // cargo is saved with the boat
+        foundry.mc.LongshipHold.save(ship, java.util.List.of(new ItemStack(Items.COD, 5)));
+        var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+        ship.saveWithoutId(out);
+        helper.assertTrue(out.buildResult().toString().contains("longship_hold") && out.buildResult().toString().contains("cod"),
+                "the hold is not saved with the boat: " + out.buildResult());
+        // Pack up refuses with cargo, packs when empty
+        var menu = foundry.mc.LongshipHold.open(a, ship);
+        helper.assertTrue(menu.pack() == InteractionResult.FAIL && !ship.isRemoved(), "packed with cargo in the hold");
+        a.closeContainer();
+        foundry.mc.LongshipHold.save(ship, java.util.List.of());
+        menu = foundry.mc.LongshipHold.open(a, ship);
+        helper.assertTrue(menu.pack() == InteractionResult.SUCCESS && ship.isRemoved(), "an empty Longship did not pack from the hold");
+        // a Longship removed with cargo drops it
+        var lost = Longships.spawn(level, helper.absoluteVec(new Vec3(5.5, 2, 5.5)), 0f);
+        level.addFreshEntity(lost);
+        foundry.mc.LongshipHold.save(lost, java.util.List.of(new ItemStack(Items.SALMON, 3)));
+        lost.discard();
+        int dropped = 0;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, lost.getBoundingBox().inflate(2))) {
+            if (e.getItem().is(Items.SALMON)) dropped += e.getItem().getCount();
+        }
+        helper.assertValueEqual(dropped, 3, "salmon dropped from a removed Longship's hold");
+        // an old chest boat Longship becomes a plain one, its chest's items in the hold
+        var old = EntityTypes.SPRUCE_CHEST_BOAT.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        old.snapTo(helper.absoluteVec(new Vec3(2.5, 2, 6.5)));
+        old.addTag(Longships.TAG);
+        old.setPermanentlyInvulnerable(true);
+        old.getItemStacks().set(4, new ItemStack(Items.IRON_INGOT, 7));
+        level.addFreshEntity(old);
+        foundry.mc.LongshipLook.convertOld();
+        helper.assertTrue(old.isRemoved(), "the old chest boat Longship is still there");
+        var now = level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.boat.AbstractBoat.class, old.getBoundingBox().inflate(1),
+                e -> Longships.is(e) && !e.isRemoved());
+        helper.assertTrue(now.size() == 1 && !(now.get(0) instanceof AbstractChestBoat), "no plain Longship in its place: " + now);
+        var hold = foundry.mc.LongshipHold.items(now.get(0));
+        helper.assertTrue(hold.get(4).is(Items.IRON_INGOT) && hold.get(4).getCount() == 7, "the chest's items were not moved: " + hold);
+        int stray = 0;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, old.getBoundingBox().inflate(2))) {
+            if (e.getItem().is(Items.IRON_INGOT)) stray++;
+        }
+        helper.assertValueEqual(stray, 0, "iron dropped by the conversion");
+        foundry.mc.LongshipHold.save(now.get(0), java.util.List.of());
+        now.get(0).discard();
+        helper.succeed();
     }
 }

@@ -23,13 +23,15 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The Skarn's Longship (owner, 2026-11-27): a boat only a Skarn can craft (its recipe is theirs) and anyone can sail. It
- * is a spruce chest boat with a mark on it ({@link #TAG}), so it needs nothing on the client:
+ * is a plain spruce boat with a mark on it ({@link #TAG}), so it needs nothing on the client (owner, 2026-11-28: no
+ * chest or boxes showing, so it is no longer a chest boat; a Longship saved as one turns into this when it loads, with
+ * its chest's items moved into the hold):
  * <ul>
- *   <li>it seats two as well as carrying its chest (the LongshipBoat mixin), and the chest opens from the inventory key
- *   while aboard, as any chest boat's does;</li>
- *   <li>nothing breaks it (permanently invulnerable), not a crash and not a hit; a creative player can still remove it;</li>
- *   <li>a sneaking right click packs it back into its item, once it is empty: nobody aboard and nothing in the chest
- *   (a full chest opens instead, as vanilla does, with a hint). Its contents never go into the item.</li>
+ *   <li>it seats two, as any boat does, and carries a hold of 27 slots kept on the server ({@link LongshipHold});</li>
+ *   <li>nothing breaks it (permanently invulnerable), not a crash and not a hit; a creative player can still remove it,
+ *   and its cargo drops;</li>
+ *   <li>a crouching right click opens the hold (the LongshipBoat mixin), and the hold's Pack up button packs it back
+ *   into its item, once it is empty: nobody aboard and nothing in the hold. Its contents never go into the item.</li>
  * </ul>
  * It is no faster than any boat: boat speed is the rider's own game's to decide, and a faster one rubber bands. Java
  * players see it drawn as a longship ({@link LongshipLook}); Bedrock players see the chest boat.
@@ -44,7 +46,31 @@ public final class Longships {
     private Longships() {}
 
     public static boolean is(Entity boat) {
+        return boat instanceof AbstractBoat && boat.entityTags().contains(TAG);
+    }
+
+    /** True for a Longship saved before 2026-11-28, still a chest boat; it is turned into a plain one as it loads. */
+    public static boolean isOld(Entity boat) {
         return boat instanceof AbstractChestBoat && boat.entityTags().contains(TAG);
+    }
+
+    /**
+     * Turns an old chest boat Longship into a plain one where it floats, its chest's items moved into the new hold. The
+     * new boat goes into the world first; only then is the old chest emptied and removed, so nothing is lost if it
+     * cannot be placed. Returns the new boat, or null. Public for tests.
+     */
+    public static AbstractBoat convert(AbstractChestBoat old) {
+        if (old.isRemoved() || !(old.level() instanceof ServerLevel level)) return null;
+        AbstractBoat boat = spawn(level, old.position(), old.getYRot());
+        if (boat == null) return null;
+        java.util.List<ItemStack> cargo = new java.util.ArrayList<>();
+        for (ItemStack s : old.getItemStacks()) cargo.add(s.copy());
+        LongshipHold.save(boat, cargo);
+        if (!level.addFreshEntity(boat)) return null;
+        old.ejectPassengers();
+        old.clearContent();
+        old.discard();
+        return boat;
     }
 
     /**
@@ -117,7 +143,7 @@ public final class Longships {
 
     /** A Longship at this spot facing this way, not yet added to the world; null if it could not be made. Public for tests. */
     public static AbstractBoat spawn(ServerLevel level, Vec3 at, float yaw) {
-        AbstractBoat boat = EntityTypes.SPRUCE_CHEST_BOAT.create(level, EntitySpawnReason.SPAWN_ITEM_USE);
+        AbstractBoat boat = EntityTypes.SPRUCE_BOAT.create(level, EntitySpawnReason.SPAWN_ITEM_USE);
         if (boat == null) return null;
         boat.setInitialPos(at.x, at.y, at.z);
         boat.setYRot(yaw);
@@ -128,22 +154,21 @@ public final class Longships {
     }
 
     /**
-     * A sneaking right click on a Longship. Packs it into its item when it is empty and gives that to the player; with a
-     * rider aboard it says so; with cargo in its chest it returns null, so the chest opens as usual, and says why it
-     * did not pack. Public for tests.
+     * The hold's Pack up button. Packs the Longship into its item when it is empty and gives that to the player; with a
+     * rider aboard, or cargo in the hold, it says why and does nothing. Public for tests.
      */
-    public static InteractionResult pack(ServerPlayer player, AbstractChestBoat boat) {
+    public static InteractionResult pack(ServerPlayer player, AbstractBoat boat) {
         if (boat.isRemoved()) return InteractionResult.FAIL;
         if (!boat.getPassengers().isEmpty()) {
             player.sendSystemMessage(Component.literal("Someone's aboard. Pack it once it's empty."), true);
             return InteractionResult.FAIL;
         }
-        if (boat.getItemStacks().stream().anyMatch(s -> !s.isEmpty())) {
+        if (!LongshipHold.isEmpty(boat)) {
             player.sendSystemMessage(Component.literal("Empty the hold to pack it."), true);
-            return null;
+            return InteractionResult.FAIL;
         }
         var item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(ITEM)).orElse(null);
-        if (item == null) return null;
+        if (item == null) return InteractionResult.FAIL;
         ServerLevel level = player.level();
         level.playSound(null, boat.getX(), boat.getY(), boat.getZ(), SoundEvents.WOOD_BREAK, SoundSource.PLAYERS, 0.8f, 0.9f);
         boat.discard();

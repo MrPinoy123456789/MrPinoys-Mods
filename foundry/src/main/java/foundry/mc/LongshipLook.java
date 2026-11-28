@@ -39,10 +39,12 @@ public final class LongshipLook {
     static final Identifier MODEL = Identifier.fromNamespaceAndPath("kingdoms", "skarn_longship_hull");
     /** One model unit is an eighth of a block: the model is drawn twice its item size. */
     static final float SCALE = 2f;
-    /** Where the client seats a passenger along the boat, alone (a chest boat's single offset) and behind a rider. */
-    public static final float ALONE = 0.15f, BEHIND = -0.6f;
+    /** Where the client seats a passenger along the boat, alone (a plain boat's single offset) and behind a rider. */
+    public static final float ALONE = 0f, BEHIND = -0.6f;
 
     private static final Map<UUID, Look> LOOKS = new HashMap<>();
+    /** Old chest boat Longships seen loading, turned into plain ones at the end of the tick (not inside the load). */
+    private static final java.util.List<net.minecraft.world.entity.vehicle.boat.AbstractChestBoat> OLD = new java.util.ArrayList<>();
     /** Displays made and not yet destroyed, per boat: never more than one (tests check). */
     private static final Map<UUID, Integer> LIVE = new HashMap<>();
 
@@ -51,10 +53,24 @@ public final class LongshipLook {
     static void register() {
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> loaded(entity));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> unloaded(entity));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> convertOld());
+        LongshipHold.register();
+    }
+
+    /** Turns the old chest boat Longships seen loading this tick into plain ones. Public for tests. */
+    public static void convertOld() {
+        if (OLD.isEmpty()) return;
+        var old = new java.util.ArrayList<>(OLD);
+        OLD.clear();
+        for (var boat : old) Longships.convert(boat);
     }
 
     /** A Longship came into the world (placed, or its chunk loaded): it gets its one display. Public for tests. */
     public static void loaded(Entity entity) {
+        if (Longships.isOld(entity) && !entity.isRemoved()) {
+            OLD.add((net.minecraft.world.entity.vehicle.boat.AbstractChestBoat) entity);
+            return;
+        }
         if (!(entity instanceof AbstractBoat boat) || !Longships.is(boat) || boat.isRemoved()) return;
         Look old = LOOKS.remove(boat.getUUID());
         if (old != null) old.destroy();
@@ -65,6 +81,16 @@ public final class LongshipLook {
     public static void unloaded(Entity entity) {
         Look look = LOOKS.remove(entity.getUUID());
         if (look != null) look.destroy();
+        // a Longship destroyed (not unloaded) with cargo in its hold drops it there
+        var reason = entity.getRemovalReason();
+        if (reason != null && reason.shouldDestroy() && Longships.is(entity) && !Longships.isOld(entity)) LongshipHold.drop(entity);
+        if (Longships.is(entity)) LongshipHold.forget(entity);
+    }
+
+    /** The Longship's icon as an item, for the hold's Pack up button. */
+    static ItemStack iconStack() {
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(Identifier.parse(Longships.ITEM)).orElse(null);
+        return item == null ? new ItemStack(Items.OAK_BOAT) : new ItemStack(item);
     }
 
     /** The display drawn for this boat, or null. For tests. */

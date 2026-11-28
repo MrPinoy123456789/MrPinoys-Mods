@@ -4,10 +4,10 @@
   "display_name": "Longship",
   "lore": [
     "Right click water: set it down.",
-    "Seats two and carries a chest.",
+    "Seats two and carries a hold.",
     "Nothing breaks it.",
-    "Crouch and right click it to pack it up.",
-    "Open the chest from your inventory while aboard.",
+    "Crouch and right click it: open the hold.",
+    "Pack it up from the hold once it's empty.",
     "Craft (Skarn): a spruce chest boat, 2 iron ingots and white wool."
   ],
   "base_item": "minecraft:spruce_chest_boat",
