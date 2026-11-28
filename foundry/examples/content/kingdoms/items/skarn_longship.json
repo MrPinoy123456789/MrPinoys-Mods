@@ -11,6 +11,7 @@
     "Craft (Skarn): a spruce chest boat, 2 iron ingots and white wool."
   ],
   "base_item": "minecraft:spruce_chest_boat",
+  "texture": "kingdoms:item/skarn_longship",
   "stack_size": 1,
   "rarity": "uncommon",
   "mechanics": [

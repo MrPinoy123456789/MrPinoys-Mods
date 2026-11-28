@@ -24,6 +24,8 @@ FACE_NAMES = {"north", "east", "south", "west", "up", "down"}
 CONTEXTS = {"none", "thirdperson_lefthand", "thirdperson_righthand", "firstperson_lefthand", "firstperson_righthand",
             "head", "gui", "ground", "fixed", "on_shelf"}
 MAX_ELEMENTS = 48  # a soft cap of our own: the game sets none, and a few dozen cuboids cost nothing
+# a model drawn once per placed thing, not on every player, may have more (the Skarn Longship, one display per boat)
+MAX_ELEMENTS_FOR = {"skarn_longship": 80}
 # Vanilla 26.3 atlases: items.json takes textures/item/, blocks.json takes textures/block/. A model texture elsewhere is missing.
 ATLAS_FOLDERS = ("item/", "block/")
 
@@ -77,8 +79,9 @@ def check(ns, name, path):
     els = model.get("elements", [])
     if not els:
         problems.append("no elements")
-    if len(els) > MAX_ELEMENTS:
-        problems.append(f"{len(els)} elements is more than {MAX_ELEMENTS}")
+    cap = MAX_ELEMENTS_FOR.get(name, MAX_ELEMENTS)
+    if len(els) > cap:
+        problems.append(f"{len(els)} elements is more than {cap}")
     for i, el in enumerate(els):
         where = f"element {i}"
         f_, t_ = el.get("from"), el.get("to")

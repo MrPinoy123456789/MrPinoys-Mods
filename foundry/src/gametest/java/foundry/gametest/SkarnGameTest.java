@@ -410,4 +410,72 @@ public final class SkarnGameTest {
             });
         });
     }
+    /**
+     * Owner, 2026-11-28: "Skarn's Longship needs it's own custom art/asset". A placed Longship gets one ship display riding
+     * it, turned with the boat and set back on the boat's own spot whatever seat the client gives it; loading it again
+     * (a chunk coming back) never makes a second; it goes when the chunk unloads, when the ship is packed, or when the
+     * ship is gone; a plain chest boat gets none.
+     */
+    @GameTest(maxTicks = 60)
+    public void theLongshipIsDrawnAsALongship(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer a = player(helper, 1.5, 2, 1.5, true);
+        var ship = (AbstractChestBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(3.5, 2, 4.5)), 0f);
+        level.addFreshEntity(ship);
+        var gone = Longships.spawn(level, helper.absoluteVec(new Vec3(6.5, 2, 1.5)), 0f);
+        level.addFreshEntity(gone);
+        var plain = EntityTypes.SPRUCE_CHEST_BOAT.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        plain.snapTo(helper.absoluteVec(new Vec3(6.5, 2, 6.5)));
+        level.addFreshEntity(plain);
+        var display = foundry.mc.LongshipLook.displayOf(ship);
+        helper.assertTrue(display != null && foundry.mc.LongshipLook.liveFor(ship) == 1, "a placed Longship has no ship display");
+        helper.assertTrue(display.getHolder() != null && display.getHolder().getAttachment() != null
+                && display.getHolder().getAttachment().getPos().distanceTo(ship.position()) < 0.01, "the display is not on the boat");
+        helper.assertTrue(display.getItem().has(net.minecraft.core.component.DataComponents.ITEM_MODEL)
+                && "kingdoms:skarn_longship_hull".equals(display.getItem().get(net.minecraft.core.component.DataComponents.ITEM_MODEL).toString()),
+                "the display does not show the ship model: " + display.getItem());
+        helper.assertTrue(foundry.mc.LongshipLook.displayOf(plain) == null, "a plain chest boat got a ship display");
+        // the transformation: the model's boat origin lands on the boat whatever the yaw and the seat, and the bow leads
+        for (float yaw : new float[] {0f, 90f, -135f}) {
+            for (float seat : new float[] {foundry.mc.LongshipLook.ALONE, foundry.mc.LongshipLook.BEHIND}) {
+                var m = foundry.mc.LongshipLook.transform(yaw, seat, 0.2f);
+                double r = Math.toRadians(yaw);
+                var forward = new org.joml.Vector3f((float) -Math.sin(r), 0, (float) Math.cos(r));
+                // the model's boat origin, model (8, 0, 8), is (0, -0.5, 0) once the item is centred
+                var origin = m.transformPosition(new org.joml.Vector3f(0, -0.5f, 0));
+                // where the client seats the display: seat blocks along the boat, 0.2 up
+                var world = new org.joml.Vector3f(forward).mul(seat).add(0, 0.2f, 0).add(origin);
+                helper.assertTrue(world.length() < 1e-4, "yaw " + yaw + " seat " + seat + ": the ship sits " + world + " off the boat");
+                var bow = m.transformPosition(new org.joml.Vector3f(0, -0.5f, -0.5f)).sub(origin).normalize();
+                helper.assertTrue(bow.distance(forward) < 1e-4, "yaw " + yaw + ": the bow points " + bow + ", not " + forward);
+            }
+        }
+        // it follows the boat: a turned boat turns the display at the next tick
+        ship.setYRot(90f);
+        helper.runAfterDelay(2, () -> {
+            var expected = foundry.mc.LongshipLook.transform(90f, foundry.mc.LongshipLook.ALONE,
+                    (float) ship.getDimensions(ship.getPose()).attachments().get(net.minecraft.world.entity.EntityAttachment.PASSENGER, 0, 0f).y);
+            var t = new org.joml.Vector3f();
+            expected.getTranslation(t);
+            helper.assertTrue(new org.joml.Vector3f(display.getTranslation()).distance(t) < 1e-3,
+                    "the display did not turn with the boat: " + display.getTranslation() + " not " + t);
+            // a chunk unloading and loading again: still one display, and none once unloaded
+            foundry.mc.LongshipLook.loaded(ship);
+            foundry.mc.LongshipLook.loaded(ship);
+            helper.assertValueEqual(foundry.mc.LongshipLook.liveFor(ship), 1, "displays after loading again");
+            foundry.mc.LongshipLook.unloaded(ship);
+            helper.assertTrue(foundry.mc.LongshipLook.displayOf(ship) == null && foundry.mc.LongshipLook.liveFor(ship) == 0,
+                    "the display stayed after the chunk unloaded");
+            foundry.mc.LongshipLook.loaded(ship);
+            helper.assertValueEqual(foundry.mc.LongshipLook.liveFor(ship), 1, "displays after the chunk came back");
+            // packed up, and gone
+            helper.assertTrue(Longships.pack(a, ship) == InteractionResult.SUCCESS, "the Longship did not pack");
+            gone.discard();
+            helper.assertTrue(foundry.mc.LongshipLook.liveFor(ship) == 0 && foundry.mc.LongshipLook.displayOf(ship) == null,
+                    "the display stayed after packing");
+            helper.assertTrue(foundry.mc.LongshipLook.liveFor(gone) == 0, "the display stayed after the ship was gone");
+            plain.discard();
+            helper.succeed();
+        });
+    }
 }

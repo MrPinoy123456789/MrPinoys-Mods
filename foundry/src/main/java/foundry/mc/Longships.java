@@ -31,7 +31,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>a sneaking right click packs it back into its item, once it is empty: nobody aboard and nothing in the chest
  *   (a full chest opens instead, as vanilla does, with a hint). Its contents never go into the item.</li>
  * </ul>
- * It is no faster than any boat: boat speed is the rider's own game's to decide, and a faster one rubber bands.
+ * It is no faster than any boat: boat speed is the rider's own game's to decide, and a faster one rubber bands. Java
+ * players see it drawn as a longship ({@link LongshipLook}); Bedrock players see the chest boat.
  */
 public final class Longships {
     /** The mark on a Longship's boat entity, kept with it in the world save. */

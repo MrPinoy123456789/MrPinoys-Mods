@@ -194,6 +194,7 @@ public final class FoundryMod implements ModInitializer {
         Scythe.register();
         Goggles.register();
         WingArmour.register();
+        LongshipLook.register();
         WornDisplays.registerCommand();
         SkinMenu.registerCommand();
         Swings.register();
