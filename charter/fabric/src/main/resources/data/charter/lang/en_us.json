@@ -408,6 +408,8 @@
   "admin.time": "Siege clock: {siege}. Time scale: {scale}.",
   "admin.bad_duration": "Write the time like 90m, 2h, 3d or 1d12h.",
   "admin.advanced": "Siege time moved on by {by}. The siege clock is at {siege}.",
+  "admin.reload.protection_on": "charter.json put keep protection back on.",
+  "admin.reload.protection_off": "charter.json dropped keep protection. Outsiders can build and break on kingdom land.",
   "admin.protection.is_on": "Keep protection is on.",
   "admin.protection.is_off": "Keep protection is off. Outsiders can build and break on kingdom land. Chests stay locked.",
   "admin.protection.on": "Keep protection on. Set dropKeepProtection false in charter.json to keep it after a reload.",

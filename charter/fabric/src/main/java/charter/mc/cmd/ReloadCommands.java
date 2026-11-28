@@ -140,6 +140,10 @@ public final class ReloadCommands {
         lines.add(changed.isEmpty() ? Text.get("admin.reload.none") : Text.get("admin.reload.done", "count", changed.size()));
         if (!restart.isEmpty()) lines.add(Text.get("admin.reload.restart", "keys", String.join(", ", restart)));
         if (!held.isEmpty()) lines.add(Text.get("admin.reload.duel_on", "keys", String.join(", ", held)));
+        // The protection switch is set by command too, so say plainly when charter.json just flipped it back.
+        if (changed.stream().anyMatch(c -> c.startsWith("dropKeepProtection:"))) {
+            lines.add(Text.get(live.dropKeepProtection ? "admin.reload.protection_off" : "admin.reload.protection_on"));
+        }
         lines.addAll(changed);
         for (String note : knobs.notes()) lines.add(note);
         return new Result(false, lines);

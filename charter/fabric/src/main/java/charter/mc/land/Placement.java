@@ -47,13 +47,14 @@ public final class Placement {
 
     /**
      * Whether the player may set this block down here. A guest needs farming for a seed, sapling or crop and building
-     * for anything else; a hopper needs the right to chests as well, since it empties the chest above it.
+     * for anything else. Blocks that move items ({@link GuestActs#movesItems}: hoppers, droppers, dispensers, crafters)
+     * and the blocks in {@link GuestActs#raidsItems} (TNT, rails, pistons) need the right to chests as well.
      */
     static boolean mayPlace(net.minecraft.world.entity.player.Player player, Level level, BlockPos pos, ItemStack stack) {
         if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem block)) return Protection.mayAct(player, level, pos);
         var placed = block.getBlock().defaultBlockState();
         if (!Protection.mayAct(player, level, pos, GuestActs.toPlace(placed))) return false;
-        return !placed.is(net.minecraft.world.level.block.Blocks.HOPPER)
+        return !(GuestActs.movesItems(placed) || GuestActs.raidsItems(stack))
                 || Protection.mayAct(player, level, pos, charter.org.Guests.Right.CONTAINERS);
     }
 

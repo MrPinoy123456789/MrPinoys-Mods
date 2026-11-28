@@ -4,7 +4,17 @@ import charter.org.Guests.Right;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.Container;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.Clearable;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.equine.AbstractChestedHorse;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.vehicle.minecart.MinecartFurnace;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.player.Player;
@@ -62,9 +72,62 @@ public final class GuestActs {
                 || state.is(BlockTags.BUTTONS) || STATIONS.contains(state.getBlock());
     }
 
-    /** A block that holds items: a chest, a barrel, a furnace, a hopper, a shulker box, a decorated pot. */
+    /**
+     * A block that holds items: a chest, a barrel, a furnace, a hopper, a shulker box, a decorated pot, and anything else
+     * whose block entity vanilla clears of contents (a lectern's book, a campfire's food). The decor mod's shelf holds
+     * items but is neither, so any block entity in the {@code decor} namespace counts too.
+     */
     public static boolean holdsItems(Level level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof Container;
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be == null) return false;
+        if (be instanceof Clearable) return true;
+        Identifier type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType());
+        return type != null && DECOR.equals(type.getNamespace());
+    }
+
+    private static final String DECOR = "decor";
+
+    /**
+     * Blocks that move items on their own, so a guest needs the right to chests to set one down: a hopper empties the
+     * chest above it, a dropper or crafter fed by one spits items out, and a dispenser fires primed TNT.
+     */
+    public static boolean movesItems(BlockState placed) {
+        return placed.is(Blocks.HOPPER) || placed.is(Blocks.DROPPER) || placed.is(Blocks.DISPENSER) || placed.is(Blocks.CRAFTER);
+    }
+
+    /**
+     * Items that get items out of a kingdom without opening anything, so a guest needs the right to chests to use them:
+     * TNT and a TNT cart (a blast breaks frames, stands and carts), an end crystal and a respawn anchor (blasts with no
+     * player behind them), pistons (a pushed wall drops its item frames), and rails (a hopper cart drains a chest).
+     */
+    public static boolean raidsItems(ItemStack stack) {
+        return stack.is(ItemTags.RAILS) || stack.is(Items.TNT) || stack.is(Items.TNT_MINECART) || stack.is(Items.HOPPER_MINECART)
+                || stack.is(Items.END_CRYSTAL) || stack.is(Items.RESPAWN_ANCHOR) || stack.is(Items.PISTON) || stack.is(Items.STICKY_PISTON);
+    }
+
+    /**
+     * An entity that holds items: any item frame (glow frames and Better Item Frames' too), a chest or hopper cart, a chest boat, a furnace
+     * cart, a chested donkey, mule or llama, and anything living that wears or carries an item (an armour stand, a saddled
+     * horse or camel, a wolf in armour, an allay). Using or hurting one needs the right to chests.
+     */
+    public static boolean holdsItems(Entity entity) {
+        if (entity instanceof ItemFrame) return true;
+        if (entity instanceof ContainerEntity || entity instanceof MinecartFurnace) return true;
+        if (entity instanceof AbstractChestedHorse horse && horse.hasChest()) return true;
+        if (entity instanceof LivingEntity living && !(entity instanceof Player)) {
+            for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+                if (!living.getItemBySlot(slot).isEmpty()) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether an item frame hangs on this block, so breaking it would drop the frame and what it holds. */
+    public static boolean holdsHangingItems(Level level, BlockPos pos) {
+        for (ItemFrame frame : level.getEntitiesOfClass(ItemFrame.class, new AABB(pos).inflate(1.0))) {
+            if (frame.getPos().relative(frame.getDirection().getOpposite()).equals(pos)) return true;
+        }
+        return false;
     }
 
     /** A crop or a plant a farm grows: planted, harvested and broken by a Farmhand. */
@@ -118,17 +181,22 @@ public final class GuestActs {
 
     /**
      * A right-click on an entity: an animal is farming (feed, breed, shear, milk), a chest boat or cart is a container,
-     * a plain boat or cart is a door (riding it). Villagers, frames, armour stands and the rest stay with building.
+     * a plain boat or cart is a door (riding it). Anything holding items ({@link #holdsItems(Entity)}) is a container.
+     * Villagers, bare armour stands and the rest stay with building.
      */
     public static Right toUseEntity(Entity entity) {
+        if (holdsItems(entity)) return Right.CONTAINERS;
         if (entity instanceof Animal) return Right.FARMING;
-        if (entity instanceof ContainerEntity) return Right.CONTAINERS;
         if (entity instanceof AbstractBoat || entity instanceof Minecart) return Right.DOORS;
         return Right.BUILDING;
     }
 
-    /** Hurting an entity: an animal is farming; anything else (a cart, a frame, a villager) is building. */
+    /**
+     * Hurting an entity: anything holding items is a container (killing a chested donkey or breaking a frame drops what
+     * it holds), an animal is farming, anything else (a plain cart, a villager) is building.
+     */
     public static Right toHurt(Entity entity) {
+        if (holdsItems(entity)) return Right.CONTAINERS;
         return entity instanceof Animal ? Right.FARMING : Right.BUILDING;
     }
 }

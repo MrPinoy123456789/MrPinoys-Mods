@@ -93,10 +93,11 @@ public final class Guard {
             if (spawn == InteractionResult.FAIL) Protection.deny(player, level, pos);
             if (spawn != null) return spawn;
             ItemStack held = player.getItemInHand(hand);
-            // A hopper cart empties a chest as a hopper does, so a guest needs the right to chests to set one down too.
-            boolean hopperCart = held.is(net.minecraft.world.item.Items.HOPPER_MINECART);
+            // A hopper cart empties a chest as a hopper does, and a TNT cart or an end crystal blows frames and carts open,
+            // so a guest needs the right to chests to set one down too. Blocks (TNT, rails, pistons) are judged where they land.
+            boolean raids = GuestActs.raidsItems(held) && !(held.getItem() instanceof net.minecraft.world.item.BlockItem);
             if (Protection.mayAct(player, level, pos, GuestActs.toUse(player, level, pos, held))
-                    && (!hopperCart || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS))
+                    && (!raids || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS))
                     && mayOpenPartner(player, level, pos)) return InteractionResult.PASS;
             Protection.deny(player, level, pos);
             return InteractionResult.FAIL;
@@ -197,11 +198,13 @@ public final class Guard {
 
     /**
      * Breaking a block, a guest's way: a crop needs farming, anything else building, and a block that holds items needs
-     * the right to chests as well, so a Builder cannot empty a chest by breaking it.
+     * the right to chests as well, so a Builder cannot empty a chest by breaking it, nor drop a full item frame by
+     * breaking the wall it hangs on.
      */
     static boolean mayBreakAsGuest(Player player, Level level, BlockPos pos) {
         if (!Protection.mayAct(player, level, pos, GuestActs.toBreak(level.getBlockState(pos)))) return false;
-        return !GuestActs.holdsItems(level, pos) || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS);
+        boolean items = GuestActs.holdsItems(level, pos) || GuestActs.holdsHangingItems(level, pos);
+        return !items || Protection.mayAct(player, level, pos, Guests.Right.CONTAINERS);
     }
 
     /**

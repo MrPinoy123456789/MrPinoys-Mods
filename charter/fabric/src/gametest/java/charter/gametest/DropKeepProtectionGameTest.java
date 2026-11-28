@@ -1,9 +1,13 @@
 package charter.gametest;
 
 import charter.mc.land.KeepGate;
+import charter.mc.land.GuestActs;
 import charter.mc.land.Protection;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,10 +15,19 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -38,6 +51,194 @@ public final class DropKeepProtectionGameTest {
 
     private static InteractionResult hit(LandKit kit, ServerPlayer player, BlockPos pos) {
         return AttackBlockCallback.EVENT.invoker().interact(player, kit.level, InteractionHand.MAIN_HAND, pos, Direction.UP);
+    }
+
+    private static InteractionResult useEntity(LandKit kit, ServerPlayer player, Entity entity) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        return UseEntityCallback.EVENT.invoker().interact(player, kit.level, InteractionHand.MAIN_HAND, entity, null);
+    }
+
+    private static InteractionResult hitEntity(LandKit kit, ServerPlayer player, Entity entity) {
+        return AttackEntityCallback.EVENT.invoker().interact(player, kit.level, InteractionHand.MAIN_HAND, entity, null);
+    }
+
+    private static <T extends Entity> T spawn(LandKit kit, T entity, BlockPos at) {
+        entity.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        kit.level.addFreshEntity(entity);
+        return entity;
+    }
+
+    /** Loads the entity sections of the chunk under this block, so a fresh entity is seen on this tick. */
+    private static void loadEntities(LandKit kit, BlockPos pos) {
+        ChunkPos chunk = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
+        kit.level.getChunk(chunk.x(), chunk.z());
+        kit.level.waitForEntities(chunk, 0);
+    }
+
+    /**
+     * Review 2026-11-27 ("fix the leaks now"): frames, armour stands, chest carts and chested donkeys hold items, so an
+     * outsider may neither use nor hurt one while protection is dropped, nor break the wall a frame hangs on.
+     */
+    @GameTest(maxTicks = 200)
+    public void itemHoldersStayLockedWhileDropped(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        List<Entity> spawned = new ArrayList<>();
+        try {
+            ServerPlayer lord = kit.faction("Hold");
+            kit.keep(lord);
+            BlockPos wall = kit.pos(4, 0);
+            kit.level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+            loadEntities(kit, wall);
+            ItemFrame frame = new ItemFrame(kit.level, wall.east(), Direction.EAST);
+            kit.level.addFreshEntity(frame);
+            frame.setItem(new ItemStack(Items.DIAMOND));
+            spawned.add(frame);
+            ArmorStand stand = spawn(kit, new ArmorStand(kit.level, 0, 0, 0), kit.pos(8, 2));
+            stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            spawned.add(stand);
+            Entity cart = spawn(kit, EntityTypes.CHEST_MINECART.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(10, 2));
+            spawned.add(cart);
+            var donkey = spawn(kit, EntityTypes.DONKEY.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(12, 2));
+            donkey.setTamed(true);
+            donkey.setChest(true);
+            spawned.add(donkey);
+            Entity plainCart = spawn(kit, EntityTypes.MINECART.create(kit.level, EntitySpawnReason.COMMAND), kit.pos(14, 2));
+            spawned.add(plainCart);
+
+            kit.rt.knobs.dropKeepProtection = true;
+            ServerPlayer stranger = kit.outsider();
+            List<String> wrong = new ArrayList<>();
+            for (Entity e : List.of(frame, stand, cart, donkey)) {
+                String what = e.getType().getDescriptionId();
+                if (!GuestActs.holdsItems(e)) wrong.add(what + " does not hold items");
+                if (useEntity(kit, stranger, e) != InteractionResult.FAIL) wrong.add("used " + what);
+                if (hitEntity(kit, stranger, e) != InteractionResult.FAIL) wrong.add("hit " + what);
+            }
+            if (frame.hurtServer(kit.level, kit.level.damageSources().playerAttack(stranger), 1f)) wrong.add("hurt the frame");
+            if (stand.hurtServer(kit.level, kit.level.damageSources().playerAttack(stranger), 1f)) wrong.add("hurt the armour stand");
+            if (useEntity(kit, stranger, plainCart) != InteractionResult.PASS) wrong.add("could not ride a plain cart");
+            if (hit(kit, stranger, wall) != InteractionResult.FAIL) wrong.add("started breaking a frame's wall");
+            stranger.gameMode.destroyBlock(wall);
+            if (!kit.level.getBlockState(wall).is(Blocks.STONE)) wrong.add("broke a frame's wall");
+            loadEntities(kit, wall);
+            if (frame.isRemoved() || !frame.getItem().is(Items.DIAMOND)) wrong.add("the frame or its diamond came off");
+            if (stand.isRemoved() || stand.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) wrong.add("the helmet came off");
+            if (useEntity(kit, lord, frame) != InteractionResult.PASS) wrong.add("the Lord could not use their own frame");
+            helper.assertTrue(wrong.isEmpty(), "Item holders leaked with protection dropped: " + wrong);
+
+            kit.rt.knobs.dropKeepProtection = false;
+            helper.assertTrue(useEntity(kit, stranger, plainCart) == InteractionResult.FAIL, "With protection on a stranger rode a cart");
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            for (Entity e : spawned) e.discard();
+            kit.close();
+        }
+    }
+
+    /**
+     * TNT, rails, pistons and blocks that move items are refused to outsiders while protection is dropped. Blocks, doors
+     * and water work, in the ring and in the core chunk while members may build there.
+     */
+    @GameTest(maxTicks = 200)
+    public void raidBlocksRefusedButBuildingWorksInTheCore(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        boolean core = kit.rt.knobs.coreChunkMembersBuild;
+        try {
+            ServerPlayer lord = kit.faction("Raid");
+            kit.keep(lord);
+            BlockPos rail = kit.pos(8, 6);
+            kit.level.setBlockAndUpdate(rail, Blocks.RAIL.defaultBlockState());
+            BlockPos door = kit.pos(6, 6);
+            kit.level.setBlockAndUpdate(door, Blocks.OAK_DOOR.defaultBlockState());
+            kit.level.setBlockAndUpdate(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+            BlockPos lectern = kit.pos(2, 6);
+            kit.level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
+
+            kit.rt.knobs.dropKeepProtection = true;
+            kit.rt.knobs.coreChunkMembersBuild = true;
+            ServerPlayer stranger = kit.outsider();
+            List<String> wrong = new ArrayList<>();
+            int dx = 2;
+            for (var item : List.of(Items.TNT, Items.RAIL, Items.POWERED_RAIL, Items.DETECTOR_RAIL, Items.ACTIVATOR_RAIL,
+                    Items.HOPPER, Items.DISPENSER, Items.DROPPER, Items.PISTON, Items.STICKY_PISTON)) {
+                BlockPos at = kit.pos(dx, -6);
+                kit.placeOn(stranger, new ItemStack(item), at);
+                if (!kit.level.getBlockState(at).isAir()) wrong.add("placed " + item);
+                dx++;
+            }
+            if (use(kit, stranger, rail, new ItemStack(Items.TNT_MINECART)) != InteractionResult.FAIL) wrong.add("set a TNT cart on a rail");
+            if (use(kit, stranger, rail, new ItemStack(Items.HOPPER_MINECART)) != InteractionResult.FAIL) wrong.add("set a hopper cart on a rail");
+            if (use(kit, stranger, door, ItemStack.EMPTY) != InteractionResult.PASS) wrong.add("could not open a door");
+            if (!GuestActs.holdsItems(kit.level, lectern)) wrong.add("a lectern does not hold items");
+            if (use(kit, stranger, lectern, ItemStack.EMPTY) != InteractionResult.FAIL) wrong.add("used a lectern");
+            // In the keep's core chunk (east of the ring) while members may build there.
+            BlockPos inCore = kit.pos(20, 4);
+            kit.placeOn(stranger, new ItemStack(Items.COBBLESTONE), inCore);
+            if (!kit.level.getBlockState(inCore).is(Blocks.COBBLESTONE)) wrong.add("could not place cobblestone in the core chunk");
+            if (hit(kit, stranger, inCore) != InteractionResult.PASS) wrong.add("could not hit cobblestone in the core chunk");
+            stranger.gameMode.destroyBlock(inCore);
+            if (!kit.level.getBlockState(inCore).isAir()) wrong.add("could not break cobblestone in the core chunk");
+            // A water bucket poured straight down in the ring.
+            BlockPos pool = kit.pos(4, 2);
+            stranger.teleportTo(pool.getX() + 0.5, kit.y, pool.getZ() + 0.5);
+            stranger.setXRot(90f);
+            stranger.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            if (UseItemCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND) != InteractionResult.PASS) {
+                wrong.add("could not pour water");
+            }
+            // The core chunk stays shut to outsiders when its own members may not build there.
+            kit.rt.knobs.coreChunkMembersBuild = false;
+            BlockPos shut = kit.pos(22, 4);
+            kit.placeOn(stranger, new ItemStack(Items.COBBLESTONE), shut);
+            if (!kit.level.getBlockState(shut).isAir()) wrong.add("built in a core chunk its members may not build in");
+            helper.assertTrue(wrong.isEmpty(), "Dropped protection was wrong: " + wrong);
+
+            kit.rt.knobs.dropKeepProtection = false;
+            kit.rt.knobs.coreChunkMembersBuild = true;
+            helper.assertTrue(use(kit, stranger, door, ItemStack.EMPTY) == InteractionResult.FAIL, "With protection on a stranger opened a door");
+            stranger.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            helper.assertTrue(UseItemCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND) == InteractionResult.FAIL,
+                    "With protection on a stranger poured water");
+            helper.succeed();
+        } finally {
+            kit.rt.knobs.dropKeepProtection = was;
+            kit.rt.knobs.coreChunkMembersBuild = core;
+            kit.close();
+        }
+    }
+
+    /** Admin and NPC kingdoms' land keeps its protection with the switch off. */
+    @GameTest(maxTicks = 100)
+    public void adminAndNpcLandStayProtected(GameTestHelper helper) {
+        LandKit kit = new LandKit(helper);
+        boolean was = kit.rt.knobs.dropKeepProtection;
+        ServerPlayer lord = kit.faction("Crown");
+        var org = kit.rt.state.org(kit.orgOf(lord)).orElseThrow();
+        boolean admin = org.adminKingdom;
+        boolean npc = org.npc;
+        try {
+            kit.keep(lord);
+            BlockPos wall = kit.pos(6, 4);
+            kit.level.setBlockAndUpdate(wall, Blocks.COBBLESTONE.defaultBlockState());
+            kit.rt.knobs.dropKeepProtection = true;
+            ServerPlayer stranger = kit.outsider();
+            // The player kingdom first: SpawnRules caches which kingdoms are admin ones.
+            helper.assertTrue(hit(kit, stranger, wall) == InteractionResult.PASS, "A stranger could not break a player kingdom's wall");
+            org.npc = true;
+            helper.assertTrue(hit(kit, stranger, wall) == InteractionResult.FAIL, "A stranger broke an NPC kingdom's wall");
+            org.npc = false;
+            org.adminKingdom = true;
+            helper.assertTrue(hit(kit, stranger, wall) == InteractionResult.FAIL, "A stranger broke an admin kingdom's wall");
+            helper.succeed();
+        } finally {
+            org.adminKingdom = admin;
+            org.npc = npc;
+            kit.rt.knobs.dropKeepProtection = was;
+            kit.close();
+        }
     }
 
     @GameTest(maxTicks = 200)
