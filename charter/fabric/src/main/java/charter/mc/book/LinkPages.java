@@ -94,10 +94,18 @@ public final class LinkPages {
             page(player, Text.get("discord.off"), parent);
             return;
         }
-        List<Component> body = List.of(
-                BookDialogs.text(Component.literal(Text.get("book.discord.code", "code", code)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)),
-                BookDialogs.text(Text.get("book.discord.code_how", "minutes", DiscordBridge.codeMinutes())));
-        // Java players can copy it from chat as well.
+        String url = DiscordBridge.webUrlFor(new PlayerId(player.getUUID()));
+        List<Component> body = new ArrayList<>();
+        if (url != null) {
+            // The web link on the page itself: a Bedrock player may never see the chat line.
+            body.add(BookDialogs.text(Text.get("book.discord.web")));
+            body.add(BookDialogs.text(Component.literal(url).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+            body.add(BookDialogs.text(Text.get("book.discord.web_or")));
+        }
+        body.add(BookDialogs.text(Component.literal(Text.get("book.discord.code", "code", code)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+        body.add(BookDialogs.text(Text.get("book.discord.code_how", "minutes", DiscordBridge.codeMinutes())));
+        // Java players can click the link or copy the code from chat as well.
+        if (url != null) player.sendSystemMessage(DiscordBridge.webLine(url));
         player.sendSystemMessage(Component.literal(Text.get("book.discord.code", "code", code)).withStyle(ChatFormatting.GOLD));
         BookDialogs.show(player, BookDialogs.notice(Text.get("book.discord.title"), body,
                 BookDialogs.back(player, p -> discord(p, null, parent))));

@@ -1,0 +1,26 @@
+# The Lost Realm link page. See SETUP.md before the first deploy.
+# Secrets are never written here: DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN and LINK_SECRET are set with
+# `npx wrangler secret put <NAME>`.
+name = "lostrealm-link"
+main = "src/worker.mjs"
+compatibility_date = "2026-11-01"
+
+[vars]
+# The address players see, with no slash at the end. Discord's redirect is PUBLIC_URL + "/callback".
+PUBLIC_URL = "https://lostrealm-link.PASTE_ACCOUNT_SUBDOMAIN.workers.dev"
+# The Discord application (Charter Bot): General Information, Application ID.
+DISCORD_CLIENT_ID = "PASTE_APPLICATION_ID"
+# Our Discord server id.
+DISCORD_GUILD_ID = "PASTE_SERVER_ID"
+SERVER_NAME = "The Lost Realm"
+# Shown on the linked page only when adding the player to the server failed.
+INVITE_URL = "https://discord.gg/mDDWyQ9Mu8"
+
+# Every request runs in one Durable Object, so a new token or a finished link is seen at once.
+[[durable_objects.bindings]]
+name = "LINKS"
+class_name = "LinkStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LinkStore"]

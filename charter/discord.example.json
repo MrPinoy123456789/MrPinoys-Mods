@@ -9,5 +9,8 @@
   "bedrockAddress": "",
   "welcomeChannelId": "",
   "welcomeMessage": "",
-  "tagsChannelId": ""
+  "tagsChannelId": "",
+  "webLinkUrl": "",
+  "webLinkSecret": "",
+  "ticketsChannelId": "1565428554118860840"
 }

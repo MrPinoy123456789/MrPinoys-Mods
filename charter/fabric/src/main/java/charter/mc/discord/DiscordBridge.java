@@ -51,6 +51,14 @@ public final class DiscordBridge {
 
     private static DiscordConfig config = new DiscordConfig();
     private static LinkBook links;
+    /** One click linking's tokens, while Discord is on. Server thread. */
+    private static WebLink web;
+    /** True while a poll of the link page is out, so polls never pile up. Server thread. */
+    private static boolean webPolling;
+    /** True until the first poll after a start went through: that one asks for every finished link waiting. */
+    private static boolean webFirstPoll;
+    /** How often to ask the link page for finished links, only while a token is out: three seconds. */
+    static final int WEB_POLL_TICKS = 60;
     private static NoticeGate gate;
     private static int tickCount;
     static final int LOGIN_DELAY_TICKS = 100;
@@ -92,6 +100,7 @@ public final class DiscordBridge {
             if (rest != null) WhatsOn.tick(s, tickCount, rest, config);
             if (rest != null) HappyHourPing.tick(s, tickCount, rest, config);
             if (rest != null) TagsChannel.tick(s, tickCount, rest, config, links);
+            if (tickCount % WEB_POLL_TICKS == 0) pollWeb(s);
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(
                 Commands.literal("charter").then(Commands.literal("discord")
@@ -164,6 +173,9 @@ public final class DiscordBridge {
         linksDir = CharterServer.charterDir(server);
         links = new LinkBook(new SecureRandom(), config.linkCodeMinutes * 60_000L);
         links.load(linksDir, CharterMod.LOG::warn);
+        web = new WebLink(new SecureRandom(), config.linkCodeMinutes * 60_000L);
+        webPolling = false;
+        webFirstPoll = true;
         gate = new NoticeGate(config.applicantCooldownMinutes, config.quietMinutes);
         gate.load(linksDir, CharterMod.LOG::warn);
         rest = new DiscordRest(token, CharterMod.LOG::warn);
@@ -296,6 +308,15 @@ public final class DiscordBridge {
         old.javaAddress = fresh.javaAddress;
         if (!java.util.Objects.equals(old.bedrockAddress, fresh.bedrockAddress)) changed.add(line("bedrockAddress", old.bedrockAddress, fresh.bedrockAddress));
         old.bedrockAddress = fresh.bedrockAddress;
+        if (!java.util.Objects.equals(old.webLinkUrl, fresh.webLinkUrl)) changed.add(line("webLinkUrl", old.webLinkUrl, fresh.webLinkUrl));
+        old.webLinkUrl = fresh.webLinkUrl;
+        // The secret is never shown, only whether it is set.
+        if (!java.util.Objects.equals(old.webLinkSecret, fresh.webLinkSecret)) {
+            changed.add(line("webLinkSecret", blankOrSet(old.webLinkSecret), blankOrSet(fresh.webLinkSecret)));
+        }
+        old.webLinkSecret = fresh.webLinkSecret;
+        if (!java.util.Objects.equals(old.ticketsChannelId, fresh.ticketsChannelId)) changed.add(line("ticketsChannelId", old.ticketsChannelId, fresh.ticketsChannelId));
+        old.ticketsChannelId = fresh.ticketsChannelId;
         // The intent is asked for at connect: switching the welcome on or off waits for a restart, a new channel does not.
         if (Welcome.on(old) != Welcome.on(fresh)) restart.add("welcomeChannelId");
         else if (!java.util.Objects.equals(old.welcomeChannelId, fresh.welcomeChannelId)) {
@@ -349,6 +370,10 @@ public final class DiscordBridge {
         return new Reloaded(changed, restart);
     }
 
+    private static String blankOrSet(String secret) {
+        return secret == null || secret.isBlank() ? "blank" : "set";
+    }
+
     private static String line(String key, Object was, Object now) {
         return "discord " + key + ": " + was + " to " + now;
     }
@@ -373,6 +398,7 @@ public final class DiscordBridge {
         rest = null;
         interactions = null;
         links = null;
+        web = null;
         gate = null;
         linksDir = null;
         applicationId = null;
@@ -485,9 +511,18 @@ public final class DiscordBridge {
             due.remove();
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null || links == null || !CharterServer.running()) continue;
-            if (links.discordOf(new PlayerId(p.getUUID())).isPresent()) payLinkReward(server, p);
-            else if (needsSteps(p)) p.sendSystemMessage(stepsLine(linkStepsFor(new PlayerId(p.getUUID()))));
-            else if (config.linkTip) p.sendSystemMessage(linkTip(config.linkRewardValor));
+            PlayerId id = new PlayerId(p.getUUID());
+            if (links.discordOf(id).isPresent()) payLinkReward(server, p);
+            else if (needsSteps(p)) {
+                String url = webUrlFor(id);
+                if (url == null) p.sendSystemMessage(stepsLine(linkStepsFor(id)));
+                else {
+                    // The web link first, the code as the fallback for anyone who would rather type /link.
+                    p.sendSystemMessage(webLine(url));
+                    p.sendSystemMessage(Component.literal(orCode(config.inviteUrl, links.codeFor(id, System.currentTimeMillis())))
+                            .withStyle(ChatFormatting.GRAY));
+                }
+            } else if (config.linkTip) p.sendSystemMessage(linkTip(config.linkRewardValor));
         }
     }
 
@@ -507,7 +542,25 @@ public final class DiscordBridge {
      */
     public static String linkStepsFor(PlayerId player) {
         if (!gateOn() || links.discordOf(player).isPresent()) return null;
-        return steps(config.inviteUrl, links.codeFor(player, System.currentTimeMillis()));
+        String code = links.codeFor(player, System.currentTimeMillis());
+        String url = webUrlFor(player);
+        return url == null ? steps(config.inviteUrl, code) : webSteps(url, code, config.inviteUrl);
+    }
+
+    /**
+     * The steps with one click linking on: the web link to open, and the old way kept beside it (the code for /link,
+     * and the invite when one is set, since /link needs them in our Discord).
+     */
+    public static String webSteps(String url, String code, String invite) {
+        String i = invite == null ? "" : invite.strip();
+        return i.isEmpty() ? Text.get("discord.join.steps_web", "url", url, "code", code)
+                : Text.get("discord.join.steps_web_invite", "url", url, "code", code, "invite", i);
+    }
+
+    /** Under the web link at login: the old way, the code for /link, and the invite when one is set. */
+    public static String orCode(String invite, String code) {
+        String i = invite == null ? "" : invite.strip();
+        return i.isEmpty() ? Text.get("discord.web.or_code", "code", code) : Text.get("discord.web.or_code_invite", "code", code, "invite", i);
     }
 
     /** The steps' words: the invite as plain text when there is one (Bedrock cannot click), and the code. */
@@ -596,6 +649,10 @@ public final class DiscordBridge {
      * when they are online and no reward message is coming (the reward's own line says it then).
      */
     private static String justLinked(PlayerId player) {
+        return justLinked(links, config, player);
+    }
+
+    private static String justLinked(LinkBook links, DiscordConfig config, PlayerId player) {
         CharterRuntime rt = CharterServer.running() ? CharterServer.runtime() : null;
         boolean member = rt != null && rt.state.membership(player).isPresent();
         String name = rt == null ? Text.get("name.someone") : rt.describe.player(player);
@@ -639,6 +696,10 @@ public final class DiscordBridge {
      * they are online (Currency tells them), and marked paid only when Currency took the award.
      */
     private static void payLinkReward(MinecraftServer server, ServerPlayer player) {
+        payLinkReward(server, links, config, player, DiscordBridge::saveLinks);
+    }
+
+    private static void payLinkReward(MinecraftServer server, LinkBook links, DiscordConfig config, ServerPlayer player, Runnable save) {
         if (links == null || config.linkRewardValor <= 0 || config.linkRewardCommand == null || config.linkRewardCommand.isBlank()) return;
         PlayerId id = new PlayerId(player.getUUID());
         if (!links.owed(id)) return;
@@ -660,10 +721,133 @@ public final class DiscordBridge {
         }
         awaitingReward.remove(player.getUUID());
         links.paid(id);
-        saveLinks();
+        save.run();
         boolean member = CharterServer.running() && CharterServer.runtime().state.membership(id).isPresent();
         String thanks = member ? Text.get("discord.tip.thanks") : Text.get("discord.tip.thanks_join", "valor", config.linkRewardValor);
         player.sendSystemMessage(Component.literal(thanks).withStyle(ChatFormatting.GREEN));
+    }
+
+    // ---- one click linking (the link page in tools/linkweb) ----
+
+    /** True while Discord is on and discord.json has the link page's address and secret. */
+    public static boolean webOn() {
+        DiscordConfig c = config;
+        return web != null && links != null && !c.webLinkBase().isEmpty() && !c.webLinkSecret(System::getenv).isEmpty();
+    }
+
+    private static WebLinkClient webClient() {
+        return new WebLinkClient(config.webLinkBase(), config.webLinkSecret(System::getenv), CharterMod.LOG::warn);
+    }
+
+    /**
+     * This player's web link, the live one when it has half its life left, else a new one registered with the page.
+     * Null while one click linking is off. The page learns of a new token a moment after the link is shown; the player
+     * cannot open it faster than that.
+     */
+    public static String webUrlFor(PlayerId player) {
+        if (!webOn()) return null;
+        MinecraftServer server = CharterServer.server();
+        ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(player.value());
+        String name = online != null ? online.getGameProfile().name()
+                : CharterServer.running() ? CharterServer.runtime().describe.player(player) : player.value().toString();
+        long now = System.currentTimeMillis();
+        WebLink.Issued issued = web.tokenFor(player, name, now);
+        if (issued.fresh()) {
+            // The client logs a failure (at most once a minute); a token the page did not take is dropped, so the next
+            // ask makes a new one instead of showing a dead link. The code still works meanwhile.
+            String token = issued.pending().token();
+            WebLink book = web;
+            webClient().register(issued.pending(), now).thenAccept(ok -> {
+                MinecraftServer s = CharterServer.server();
+                if (!ok && s != null) s.execute(() -> book.forget(token));
+            });
+        }
+        return WebLink.url(config.webLinkBase(), issued.pending().token());
+    }
+
+    /** "LINK YOUR DISCORD" over the link, which Java players click; Bedrock players type it. */
+    public static Component webLine(String url) {
+        var link = Component.literal("• " + url).withStyle(s -> s.withColor(ChatFormatting.WHITE).withUnderlined(true));
+        try {
+            java.net.URI uri = java.net.URI.create(url);
+            link = link.withStyle(s -> s.withClickEvent(new ClickEvent.OpenUrl(uri))
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("discord.web.hover")))));
+        } catch (IllegalArgumentException bad) {
+            // shown, not clickable
+        }
+        return Component.empty()
+                .append(Component.literal(Text.get("discord.web.title")).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                .append(Component.literal("\n"))
+                .append(link);
+    }
+
+    /** Every few seconds while a token is out: ask the page which finished, finish those on the server thread. */
+    private static void pollWeb(MinecraftServer server) {
+        if (webPolling || !webOn()) return;
+        WebLink book = web;
+        java.util.List<String> tokens = book.outstanding(System.currentTimeMillis());
+        java.util.List<String> owed = book.unacked();
+        boolean all = webFirstPoll;
+        if (tokens.isEmpty() && owed.isEmpty() && !all) return;
+        webPolling = true;
+        WebLinkClient client = webClient();
+        if (!owed.isEmpty()) client.ack(owed).thenAccept(ok -> {
+            if (ok) server.execute(() -> book.acked(owed));
+        });
+        client.done(tokens, book.outstandingPlayers(), all).whenComplete((done, e) -> server.execute(() -> {
+            webPolling = false;
+            if (e != null || done == null || web != book || !webOn()) return;
+            if (all) webFirstPoll = false;
+            if (!done.isEmpty()) finishWeb(server, client, done);
+        }));
+    }
+
+    private static void finishWeb(MinecraftServer server, WebLinkClient client, java.util.List<WebLink.Done> done) {
+        for (WebLink.Done d : web.take(done, System.currentTimeMillis())) {
+            String dm = finishWebLink(server, links, config, d.player(), d.discord(), DiscordBridge::saveLinks);
+            CharterMod.LOG.info("Web link: {} linked to Discord {}.", d.player().value(), d.discord());
+            DiscordRest r = rest;
+            if (r != null) r.directMessage(d.discord(), DiscordMessages.text(dm));
+            RoleSync sync = roles;
+            if (sync != null && sync.ready() && CharterServer.running()) {
+                sync.offer(d.player(), d.discord(), facts(CharterServer.runtime(), d.player()), false, null);
+            }
+        }
+        // Acknowledge everything the page showed, handled now or before, so it stops showing them; kept and sent again
+        // with the next poll until the page says it forgot them.
+        java.util.List<String> tokens = done.stream().map(WebLink.Done::token).toList();
+        WebLink book = web;
+        book.toAck(tokens);
+        client.ack(tokens).thenAccept(ok -> {
+            if (ok) server.execute(() -> book.acked(tokens));
+        });
+    }
+
+    /**
+     * A finished web link, on the server thread, exactly as a good /link: the link, the line in game, the reward when
+     * they are online. Returns the DM, which names the Valor only when the reward really paid just now. Public for the
+     * gametest, which passes its own book and config.
+     */
+    public static String finishWebLink(MinecraftServer server, LinkBook book, DiscordConfig cfg, PlayerId player, String discord, Runnable save) {
+        ServerPlayer online = server.getPlayerList().getPlayer(player.value());
+        CharterRuntime rt = CharterServer.running() ? CharterServer.runtime() : null;
+        // A Discord account that speaks for someone else is never taken over from the web: they unlink it first.
+        var holder = book.playerOf(discord).filter(other -> !other.equals(player));
+        if (holder.isPresent()) {
+            if (online != null) online.sendSystemMessage(Component.literal(Text.get("discord.web.taken_game")).withStyle(ChatFormatting.RED));
+            String other = rt == null ? Text.get("name.someone") : rt.describe.player(holder.get());
+            return Text.get("discord.web.dm.taken", "other", other);
+        }
+        // Linking again to the same account would end the link first and take the roles away for a moment.
+        if (book.discordOf(player).filter(discord::equals).isEmpty()) book.link(player, discord);
+        justLinked(book, cfg, player);
+        boolean owed = book.owed(player);
+        save.run();
+        if (online != null) payLinkReward(server, book, cfg, online, save);
+        boolean paid = owed && !book.owed(player);
+        boolean member = rt != null && rt.state.membership(player).isPresent();
+        String name = online != null ? online.getGameProfile().name() : rt == null ? Text.get("name.someone") : rt.describe.player(player);
+        return WebLink.dmText(name, paid ? cfg.linkRewardValor : 0, member, cfg.ticketsChannelId);
     }
 
     private static final java.util.Set<String> rewardWarned = new java.util.HashSet<>();
@@ -1124,8 +1308,10 @@ public final class DiscordBridge {
             player.sendSystemMessage(Component.literal(Text.get("discord.off")).withStyle(ChatFormatting.GRAY));
             return 0;
         }
+        String url = webUrlFor(new PlayerId(player.getUUID()));
+        if (url != null) player.sendSystemMessage(webLine(url));
         String code = links.issue(new PlayerId(player.getUUID()), System.currentTimeMillis());
-        player.sendSystemMessage(Component.literal(Text.get("discord.code.intro")).withStyle(ChatFormatting.AQUA)
+        player.sendSystemMessage(Component.literal(Text.get(url != null ? "discord.code.intro_or" : "discord.code.intro")).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" " + code + " ").withStyle(s -> s.withColor(ChatFormatting.GOLD).withBold(true)
                         .withClickEvent(new ClickEvent.CopyToClipboard(code))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("discord.code.hover")))))));

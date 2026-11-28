@@ -26,6 +26,7 @@ public final class DiscordConfig {
 
     public static final String FILE_NAME = "discord.json";
     public static final String TOKEN_ENV = "CHARTER_DISCORD_TOKEN";
+    public static final String WEB_LINK_SECRET_ENV = "CHARTER_WEB_LINK_SECRET";
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
@@ -158,6 +159,36 @@ public final class DiscordConfig {
     public String tagsChannelId = "";
     /** How long a link code from {@code /charter discord link} works. */
     public int linkCodeMinutes = 10;
+    /**
+     * One click linking: the link page's address (the Worker in {@code tools/linkweb}), such as
+     * {@code https://link.example.com}, with no slash at the end. Players get {@code <webLinkUrl>/<token>} beside their
+     * code. Blank: off, only the code. Read when used.
+     */
+    public String webLinkUrl = "";
+    /**
+     * The secret Charter and the link page share ({@code LINK_SECRET} on the Worker). Blank: read
+     * CHARTER_WEB_LINK_SECRET; blank there too keeps one click linking off. Never logged. Read when used.
+     */
+    public String webLinkSecret = "";
+    /**
+     * The tickets channel (its id), named in the DM after a web link as where to ask for help. Blank: the DM leaves that
+     * line out. Read when used.
+     */
+    public String ticketsChannelId = "";
+
+    /** The web link secret to use: the file's, else the environment's. Blank when neither has one. */
+    public String webLinkSecret(Function<String, String> env) {
+        if (webLinkSecret != null && !webLinkSecret.isBlank()) return webLinkSecret.strip();
+        String fromEnv = env.apply(WEB_LINK_SECRET_ENV);
+        return fromEnv == null ? "" : fromEnv.strip();
+    }
+
+    /** The link page's address without a trailing slash, or blank. */
+    public String webLinkBase() {
+        String u = webLinkUrl == null ? "" : webLinkUrl.strip();
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        return u;
+    }
 
     /** The token to use: the file's, else the environment's. Blank when neither has one. */
     public String token(Function<String, String> env) {
@@ -207,6 +238,12 @@ public final class DiscordConfig {
         }
         if (inviteUrl != null && !inviteUrl.isBlank() && !inviteUrl.strip().startsWith("https://")) {
             out.add("inviteUrl must be a full invite link starting with https://, was " + inviteUrl);
+        }
+        if (webLinkUrl != null && !webLinkUrl.isBlank() && !webLinkUrl.strip().matches("https://[^\\s/?#]+(/[^\\s?#]*)?")) {
+            out.add("webLinkUrl must be the link page's address starting with https://, such as https://link.example.com, was " + webLinkUrl);
+        }
+        if (ticketsChannelId != null && !ticketsChannelId.isBlank() && !ticketsChannelId.strip().matches("\\d{5,25}")) {
+            out.add("ticketsChannelId must be the channel's numeric id, was " + ticketsChannelId);
         }
         if (guildId != null && !guildId.isBlank() && !guildId.strip().matches("\\d{5,25}")) {
             out.add("guildId must be the server's numeric id (Developer Mode, right click the server, Copy Server ID), was " + guildId);
