@@ -9,9 +9,10 @@ Writes, under examples/assets/kingdoms:
 and tools/previews/skarn_longship.png, a sheet of the model from five sides with the real boat it hides drawn in grey.
 
 Model space: the boat's own origin (the entity position) is at x 8, y 0, z 8, and one model unit is an eighth of a block
-(Longships draws it at scale 2). The bow, with the dragon, is north (low z), the boat's front. The hull is wider, longer
-and taller than the spruce chest boat inside it, so that boat does not show; its chest stands on the deck as the sea
-chest. The sail sits high, over a seated rider's eyes.
+(LongshipLook draws it at scale 2). The bow, with the dragon, is north (low z), the boat's front. Sizes come from the
+vanilla 26.3 chest boat (client BoatModel): the hull just covers the boat and its hitbox, the riders sit in a cockpit
+over the boat's own floor, the parts below a block up stay within about 1.3 blocks of the middle (no deep clipping into
+1 block banks or docks), and the dragon, the sail and the yard sit above the riders' heads.
 
     python tools/gen_longship.py
 """
@@ -74,86 +75,97 @@ def P(frm, to, m, rot=None, only=None):
 
 
 def hull():
-    parts = [
-        # the keel and the bottom planks, under the water line
-        P((6.6, -3.2, -5.0), (9.4, -2.2, 21.0), "hull_dark"),
-        P((4.0, -2.2, -4.0), (12.0, -0.6, 20.0), "hull"),
-        P((2.4, -0.6, -3.5), (13.6, 1.4, 19.5), "hull"),
-        # the two sides, a strake at a time, standing out a little higher each
-        P((1.2, 1.4, -3.0), (2.4, 4.8, 19.0), "hull"),
-        P((13.6, 1.4, -3.0), (14.8, 4.8, 19.0), "hull"),
-        P((0.8, 4.8, -2.5), (2.2, 5.6, 18.5), "rail"),
-        P((13.8, 4.8, -2.5), (15.2, 5.6, 18.5), "rail"),
-        P((2.4, 1.4, -3.0), (13.6, 3.9, -2.4), "hull"),      # bow and stern bulkheads, inside the curve
-        P((2.4, 1.4, 18.4), (13.6, 3.9, 19.0), "hull"),
-        # the deck over the boat inside, just above its sides; the boat's chest stands up through it as the sea chest
-        P((2.4, 3.9, -2.4), (13.6, 4.2, 18.4), "deck", only=["up"]),
-        # the bow, narrowing to the stem
-        P((3.4, -1.6, -5.0), (12.6, 4.6, -3.0), "hull"),
-        P((4.8, -1.0, -6.4), (11.2, 6.2, -5.0), "hull"),
-        P((6.2, -0.4, -7.6), (9.8, 7.2, -6.4), "hull"),
-        P((3.2, 4.6, -5.0), (12.8, 5.8, -4.2), "rail"),
-        # the stern, narrowing the same
-        P((3.4, -1.6, 19.0), (12.6, 4.6, 21.0), "hull"),
-        P((4.8, -1.0, 21.0), (11.2, 6.2, 22.4), "hull"),
-        P((6.2, -0.4, 22.4), (9.8, 7.2, 23.6), "hull"),
-        P((3.2, 4.6, 20.2), (12.8, 5.8, 21.0), "rail"),
+    """The hull round the real boat (vanilla 26.3: floor 0 to 1.5, sides x 3 to 13 up to 4.5, ends z 0 and 16), a little
+    wider and longer than its hitbox (x and z 2.5 to 13.5). Its deck sits just over the boat's rim, with a cockpit over
+    the boat's own inside, lined and floored so no spruce shows, and a bench where the driver sits."""
+    return [
+        P((7.0, -2.0, -1.4), (9.0, -1.0, 17.4), "hull_dark"),                      # the keel
+        P((3.4, -1.0, -0.8), (12.6, 0.0, 16.8), "hull"),                           # the bottom
+        P((2.2, -0.6, -0.6), (3.0, 4.9, 16.6), "hull"),                            # the sides
+        P((13.0, -0.6, -0.6), (13.8, 4.9, 16.6), "hull"),
+        P((1.8, 4.9, -0.8), (3.2, 5.6, 16.8), "rail"),                             # the rails
+        P((12.8, 4.9, -0.8), (14.2, 5.6, 16.8), "rail"),
+        P((3.0, -0.6, -0.6), (13.0, 4.6, 0.0), "hull"),                            # the bow and stern bulkheads
+        P((3.0, -0.6, 16.0), (13.0, 4.6, 16.6), "hull"),
+        # the deck round the cockpit, over the boat's rim
+        P((3.0, 4.6, 0.0), (13.0, 4.9, 1.0), "deck"),
+        P((3.0, 4.6, 15.0), (13.0, 4.9, 16.0), "deck"),
+        P((3.0, 4.6, 1.0), (4.0, 4.9, 15.0), "deck"),
+        P((12.0, 4.6, 1.0), (13.0, 4.9, 15.0), "deck"),
+        # the cockpit: lining over the boat's own sides and ends, and a floor over its planks
+        P((4.0, 1.75, 1.0), (4.25, 4.6, 15.0), "hull_dark", only=["east"]),
+        P((11.75, 1.75, 1.0), (12.0, 4.6, 15.0), "hull_dark", only=["west"]),
+        P((4.25, 1.75, 1.0), (11.75, 4.6, 1.25), "hull_dark", only=["south"]),
+        P((4.25, 1.75, 14.75), (11.75, 4.6, 15.0), "hull_dark", only=["north"]),
+        P((4.0, 1.5, 1.0), (12.0, 1.75, 15.0), "deck", only=["up"]),
+        # the driver's bench, under their seat (hips 2.3 up, 1.6 forward of the middle)
+        P((4.25, 1.75, 5.8), (11.75, 2.25, 7.6), "rail"),
+        # the bow, rising to the stem
+        P((3.6, -0.6, -1.6), (12.4, 5.2, -0.6), "hull"),
+        P((5.2, 0.0, -2.4), (10.8, 5.8, -1.6), "hull"),
+        P((3.4, 5.2, -1.8), (12.6, 5.8, -0.6), "rail"),
+        # the stern, the same
+        P((3.6, -0.6, 16.6), (12.4, 5.2, 17.6), "hull"),
+        P((5.2, 0.0, 17.6), (10.8, 5.8, 18.4), "hull"),
+        P((3.4, 5.2, 16.6), (12.6, 5.8, 17.8), "rail"),
         # a dark band along each side at the water line
-        P((0.9, 0.2, -2.0), (1.2, 1.2, 18.0), "hull_dark", only=["west"]),
-        P((14.8, 0.2, -2.0), (15.1, 1.2, 18.0), "hull_dark", only=["east"]),
+        P((1.9, 0.6, 0.0), (2.2, 1.4, 16.0), "hull_dark", only=["west"]),
+        P((13.8, 0.6, 0.0), (14.1, 1.4, 16.0), "hull_dark", only=["east"]),
     ]
-    return parts
 
 
 def dragon():
-    """The carved dragon on the stem: a neck sweeping up and forward, a long head with a jaw, teeth, ice blue eyes and
-    two swept horns."""
+    """The carved dragon at the bow, kept low: its head tops out under a seated player's eyes (1.21 blocks up), so the
+    driver looks over it, and it reaches no more than about 1.55 blocks ahead of the middle. A long head with a jaw,
+    teeth, ice blue eyes and two horns swept back."""
     return [
-        P((7.0, 7.2, -8.4), (9.0, 10.4, -6.4), "dragon"),                                   # the stem post
-        P((7.1, 9.4, -9.6), (8.9, 13.4, -7.6), "dragon", rot=("x", -22.5, (8, 9.4, -8.6))),  # the neck
-        P((6.6, 12.6, -12.2), (9.4, 15.4, -8.4), "dragon"),                                  # the head
-        P((7.0, 12.8, -14.6), (9.0, 14.8, -12.2), "dragon"),                                 # the snout
-        P((7.2, 11.6, -14.0), (8.8, 12.6, -9.6), "dragon_dark"),                             # the jaw
-        P((7.3, 12.6, -14.2), (7.7, 13.2, -12.4), "tooth"),
-        P((8.3, 12.6, -14.2), (8.7, 13.2, -12.4), "tooth"),
-        P((6.4, 13.8, -11.4), (6.6, 14.6, -10.4), "eye", only=["west"]),
-        P((9.4, 13.8, -11.4), (9.6, 14.6, -10.4), "eye", only=["east"]),
-        P((6.7, 15.0, -9.6), (7.5, 18.2, -8.8), "horn", rot=("x", 22.5, (7.1, 15.0, -9.2))),
-        P((8.5, 15.0, -9.6), (9.3, 18.2, -8.8), "horn", rot=("x", 22.5, (8.9, 15.0, -9.2))),
-        P((7.6, 15.4, -12.0), (8.4, 16.2, -8.6), "dragon_dark"),                             # the crest down the head
+        P((7.4, 5.0, -3.0), (8.6, 7.6, -2.0), "dragon"),                             # the stem post
+        P((6.8, 7.2, -3.8), (9.2, 8.9, -2.0), "dragon"),                             # the head
+        P((7.1, 7.4, -4.4), (8.9, 8.6, -3.8), "dragon"),                             # the snout
+        P((7.2, 6.4, -4.2), (8.8, 7.2, -2.4), "dragon_dark"),                        # the jaw
+        P((7.3, 7.2, -4.35), (7.7, 7.6, -3.6), "tooth"),
+        P((8.3, 7.2, -4.35), (8.7, 7.6, -3.6), "tooth"),
+        P((6.6, 7.8, -3.4), (6.8, 8.4, -2.6), "eye", only=["west"]),
+        P((9.2, 7.8, -3.4), (9.4, 8.4, -2.6), "eye", only=["east"]),
+        P((6.9, 8.6, -2.4), (7.5, 9.0, -0.8), "horn"),                               # horns, swept back
+        P((8.5, 8.6, -2.4), (9.1, 9.0, -0.8), "horn"),
+        P((7.7, 8.9, -3.6), (8.3, 9.1, -2.2), "dragon_dark"),                        # the crest down the head
     ]
 
 
 def stern():
-    """The stern post, curling up and back into a tail."""
+    """The stern post, curling up and back into a low tail."""
     return [
-        P((7.0, 7.2, 22.4), (9.0, 11.0, 24.4), "dragon"),
-        P((7.1, 10.0, 23.4), (8.9, 12.4, 26.4), "dragon", rot=("x", 22.5, (8, 10.0, 24.4))),
-        P((7.3, 11.6, 25.6), (8.7, 13.2, 27.4), "dragon_dark"),
+        P((7.5, 5.0, 18.2), (8.5, 8.2, 19.2), "dragon"),
+        P((7.3, 7.6, 18.8), (8.7, 8.8, 20.6), "dragon"),
+        P((7.4, 8.4, 20.2), (8.6, 9.2, 21.2), "dragon_dark"),
     ]
 
 
 def shields():
-    """Round shields hung along both sides over the rail, blue and white in turn, each with an iron boss."""
+    """Round shields hung on both sides against the rail, blue and white in turn, each with an iron boss; flat to the
+    hull, so they stand out no more than the rail."""
     parts = []
-    for i, z in enumerate((-1.6, 1.6, 4.8, 8.0, 11.2, 14.4)):
+    for i, z in enumerate((0.6, 4.2, 7.8, 11.4)):
         m = "shield_blue" if i % 2 == 0 else "shield_white"
-        left = [P((0.3, 2.6, z), (0.8, 5.4, z + 2.8), m),
-                P((0.0, 3.6, z + 1.0), (0.3, 4.4, z + 1.8), "iron")]
+        left = [P((1.8, 2.4, z), (2.2, 4.8, z + 2.4), m),
+                P((1.6, 3.2, z + 0.8), (1.8, 4.0, z + 1.6), "iron")]
         parts += left + [g.mirror(p) for p in left]
     return parts
 
 
 def rig():
-    """The mast forward of the front seat, the yard, the striped sail high over a rider's eyes, and two stays."""
+    """The mast between the two seats (stepped through the sea chest), the yard, the striped sail high over both riders'
+    heads, and two stays: one to the stem post, one down to the stern deck."""
     return [
-        P((7.4, 4.2, 2.0), (8.6, 29.6, 3.2), "mast"),
-        P((-4.0, 27.0, 2.2), (20.0, 28.0, 3.0), "mast"),                                    # the yard
-        P((-3.4, 15.6, 1.4), (19.4, 27.0, 1.8), "sail", only=["north", "south"]),
-        P((-3.6, 15.0, 1.4), (19.6, 15.6, 1.9), "rope"),                                     # the foot rope
-        # the stays, from the mast head down to the stem and to the deck aft, each tipped 22.5 degrees about its middle
-        P((7.8, 5.05, -2.28), (8.2, 29.55, -1.88), "rope", rot=("x", 22.5, (8, 17.3, -2.08))),     # the fore stay
-        P((7.8, 5.05, 7.08), (8.2, 29.55, 7.48), "rope", rot=("x", -22.5, (8, 17.3, 7.28))),       # the back stay
+        P((7.4, 7.0, 9.6), (8.6, 26.0, 10.8), "mast"),
+        P((-0.6, 24.6, 9.8), (16.6, 25.4, 10.6), "mast"),                           # the yard
+        P((0.0, 15.4, 9.2), (16.0, 24.6, 9.6), "sail", only=["north", "south"]),
+        P((-0.2, 14.9, 9.2), (16.2, 15.4, 9.7), "rope"),                             # the foot rope
+        # fore stay: from the top of the stem post (z -2.5, y 9) up the mast at 45 degrees (z 10.2, y 21.7)
+        P((7.8, 6.37, 3.65), (8.2, 24.33, 4.05), "rope", rot=("x", 45, (8, 15.35, 3.85))),
+        # back stay: mast head down to the stern deck (z 18.5, y 4.9), 22.5 degrees about its middle
+        P((7.8, 4.05, 14.15), (8.2, 25.85, 14.55), "rope", rot=("x", -22.5, (8, 14.95, 14.35))),
     ]
 
 
@@ -161,9 +173,31 @@ def model_parts():
     return hull() + dragon() + stern() + shields() + rig()
 
 
-# The spruce chest boat inside, roughly (only for the preview): length about 1.75 blocks, width 1.4, sides 0.45 tall, the
-# chest at the stern to about 0.9 up. In model units, around the boat origin at (8, 0, 8).
-BOAT_GHOST = [((2.6, -0.8, 1.0), (13.4, 3.6, 15.0)), ((4.0, 3.6, 8.6), (12.0, 7.4, 14.4))]
+# The vanilla 26.3 spruce chest boat (client BoatModel and AbstractBoatRenderer), in model units round the boat origin at
+# (8, 0, 8), for the preview only: the hull (floor, sides and ends) and the chest at the back.
+BOAT_GHOST = [((3.0, 0.0, 0.0), (13.0, 1.5, 16.0)), ((3.0, 1.5, 0.0), (4.0, 4.5, 16.0)), ((12.0, 1.5, 0.0), (13.0, 4.5, 16.0)),
+              ((4.0, 1.5, 0.0), (12.0, 4.5, 1.0)), ((4.0, 1.5, 15.0), (12.0, 4.5, 16.0))]
+CHEST_GHOST = [((5.0, 1.5, 9.0), (11.0, 7.5, 15.0))]
+# The boat's hitbox (1.375 square, 0.5625 tall), drawn as a thin outline at its corners in the top view numbers only.
+HITBOX = (2.5, 13.5)
+
+
+def sitting_player(seat, scale, colours):
+    """A seated player as cuboids in model units: the client puts the feet at the boat's ride height (0.1875) less the
+    player's vehicle attachment (0.6 times scale), seat blocks along the boat; the model is 0.9375 of a block per 16
+    pixels times scale, legs turned forward at the hip as the riding pose does."""
+    px = 0.9375 / 16 * scale * 8            # one player pixel in model units
+    feet = (0.1875 - 0.6 * scale) * 8
+    hip = feet + 12 * px
+    z = 8 - seat * 8                        # forward is low z
+    skin, shirt, pants = colours
+    return [
+        ((8 - 4 * px, hip, z - 2 * px), (8 + 4 * px, hip + 12 * px, z + 2 * px), shirt),                   # body
+        ((8 - 4 * px, hip + 12 * px, z - 4 * px), (8 + 4 * px, hip + 20 * px, z + 4 * px), skin),           # head
+        ((8 - 8 * px, hip + 2 * px, z - 6 * px), (8 - 4 * px, hip + 12 * px, z - 2 * px), shirt),          # arms, forward
+        ((8 + 4 * px, hip + 2 * px, z - 6 * px), (8 + 8 * px, hip + 12 * px, z - 2 * px), shirt),
+        ((8 - 4 * px, hip - 2 * px, z - 12 * px), (8 + 4 * px, hip + 2 * px, z + 2 * px), pants),          # legs, forward
+    ]
 
 
 def icon():
@@ -211,38 +245,58 @@ def icon():
 
 
 def preview(model, texture_file):
-    """A sheet with the real boat drawn in grey inside, so the hiding can be checked by eye."""
+    """Sheets of the ship with the real boat inside (grey, its chest darker) and seated riders, so the hiding, the
+    seating and the clearances can be checked by eye: one with a player alone at the wheel, one with two Skarn (1.2 size)."""
+    from PIL import ImageDraw
     root = tempfile.mkdtemp()
     try:
         tex = os.path.join(root, "kingdoms", "textures", "item", "worn")
         os.makedirs(tex)
         shutil.copy(texture_file, os.path.join(tex, NAME + ".png"))
-        Image.new("RGBA", (4, 4), (150, 150, 150, 255)).save(os.path.join(tex, "ghost.png"))
-        ghost = json.loads(json.dumps(model))
-        ghost["textures"]["9"] = f"kingdoms:item/worn/ghost"
-        for frm, to in BOAT_GHOST:
-            ghost["elements"].append({"from": list(frm), "to": list(to),
-                                      "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#9"} for f in g.FACES}})
-        views = [("front", 0, 0), ("side", 90, 0), ("three quarters", 35, -25), ("back quarter", 215, -25), ("top", 0, -89)]
-        from PIL import ImageDraw
-        imgs = []
-        for _, yaw, pitch in views:
-            # centre the view on the ship (model space spans about -15 to 31)
-            shifted = json.loads(json.dumps(ghost))
-            for el in shifted["elements"]:
+        colours = {"ghost": (150, 150, 150), "chest": (110, 110, 110), "skin": (226, 178, 140), "shirt": (60, 130, 200),
+                   "pants": (60, 60, 140), "skin2": (236, 230, 218), "shirt2": (200, 70, 60), "pants2": (90, 60, 40)}
+        for n, c in colours.items():
+            Image.new("RGBA", (4, 4), c + (255,)).save(os.path.join(tex, n + ".png"))
+
+        def with_extras(extras):
+            m = json.loads(json.dumps(model))
+            keys = {}
+            for i, n in enumerate(colours):
+                keys[n] = str(10 + i)
+                m["textures"][keys[n]] = f"kingdoms:item/worn/{n}"
+            for frm, to, n in extras:
+                m["elements"].append({"from": list(frm), "to": list(to),
+                                      "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#" + keys[n]} for f in g.FACES}})
+            return m
+
+        boat = [(f, t, "ghost") for f, t in BOAT_GHOST] + [(f, t, "chest") for f, t in CHEST_GHOST]
+        scenes = [("a player alone at the wheel (seat 0.2)", boat + [b for b in sitting_player(0.2, 1.0, ("skin", "shirt", "pants"))]),
+                  ("two Skarn, 1.2 size (seats 0.2 and -0.6)", boat + sitting_player(0.2, 1.2, ("skin", "shirt", "pants"))
+                   + sitting_player(-0.6, 1.2, ("skin2", "shirt2", "pants2")))]
+        views = [("side", 90, 0), ("front", 0, 0), ("three quarters", 35, -25), ("back quarter", 215, -25)]
+        sheets = []
+        for label, extras in scenes:
+            m = with_extras(extras)
+            for el in m["elements"]:
                 el["from"] = [el["from"][0], el["from"][1] - 7, el["from"][2] - 6]
                 el["to"] = [el["to"][0], el["to"][1] - 7, el["to"][2] - 6]
                 if "rotation" in el:
                     o = el["rotation"]["origin"]
                     el["rotation"] = dict(el["rotation"], origin=[o[0], o[1] - 7, o[2] - 6])
-            imgs.append(pm.render(shifted, root, yaw, pitch, size=360, scale=7.0))
-        out = Image.new("RGB", (360 * len(imgs), 376), (20, 20, 26))
-        d = ImageDraw.Draw(out)
-        for i, (im, (label, _, _)) in enumerate(zip(imgs, views)):
-            out.paste(im.convert("RGB"), (i * 360, 16))
-            d.text((i * 360 + 6, 3), f"Longship  {label}  (grey: the boat it hides)", fill=(230, 230, 230))
+            imgs = [pm.render(m, root, yaw, pitch, size=360, scale=9.0) for _, yaw, pitch in views]
+            out = Image.new("RGB", (360 * len(imgs), 376), (20, 20, 26))
+            d = ImageDraw.Draw(out)
+            for i, (im, (v, _, _)) in enumerate(zip(imgs, views)):
+                out.paste(im.convert("RGB"), (i * 360, 16))
+                d.text((i * 360 + 6, 3), f"{v}: {label}", fill=(230, 230, 230))
+            sheets.append(out)
+        full = Image.new("RGB", (sheets[0].width, sum(s.height for s in sheets)), (20, 20, 26))
+        y = 0
+        for s in sheets:
+            full.paste(s, (0, y))
+            y += s.height
         os.makedirs(pm.OUT, exist_ok=True)
-        out.save(os.path.join(pm.OUT, NAME + ".png"))
+        full.save(os.path.join(pm.OUT, NAME + ".png"))
         icon_big = Image.open(os.path.join(ASSETS, "textures", "item", NAME + ".png")).resize((256, 256), Image.NEAREST)
         icon_big.save(os.path.join(pm.OUT, NAME + "_icon.png"))
     finally:

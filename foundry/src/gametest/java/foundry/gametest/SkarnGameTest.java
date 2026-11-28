@@ -435,6 +435,9 @@ public final class SkarnGameTest {
                 && "kingdoms:skarn_longship_hull".equals(display.getItem().get(net.minecraft.core.component.DataComponents.ITEM_MODEL).toString()),
                 "the display does not show the ship model: " + display.getItem());
         helper.assertTrue(foundry.mc.LongshipLook.displayOf(plain) == null, "a plain chest boat got a ship display");
+        // the ship is drawn only: the boat's own hitbox is a plain chest boat's
+        helper.assertTrue(Math.abs(ship.getBbWidth() - plain.getBbWidth()) < 1e-6 && Math.abs(ship.getBbHeight() - plain.getBbHeight()) < 1e-6,
+                "the Longship's hitbox changed: " + ship.getBbWidth() + " by " + ship.getBbHeight());
         // the transformation: the model's boat origin lands on the boat whatever the yaw and the seat, and the bow leads
         for (float yaw : new float[] {0f, 90f, -135f}) {
             for (float seat : new float[] {foundry.mc.LongshipLook.ALONE, foundry.mc.LongshipLook.BEHIND}) {
