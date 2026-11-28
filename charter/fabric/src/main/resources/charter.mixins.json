@@ -65,7 +65,8 @@
     "JuggernautGlideMixin",
     "ItemLandingUseMixin",
     "ItemLandingSetBlockMixin",
-    "MannequinAccess"
+    "MannequinAccess",
+    "ImageFrameMixin"
   ],
   "injectors": {
     "defaultRequire": 1

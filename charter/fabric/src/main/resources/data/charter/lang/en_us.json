@@ -3141,5 +3141,13 @@
   "mannequin.skin_bad": "Use a player name or a MineSkin link.",
   "mannequin.skin_fetching": "Getting the skin from MineSkin.",
   "mannequin.skin_set": "Skin set.",
-  "mannequin.skin_failed": "MineSkin had no skin for that link."
+  "mannequin.skin_failed": "MineSkin had no skin for that link.",
+  "imagelink.hover": "Open link",
+  "imagelink.no_frame": "Look at an item frame first.",
+  "imagelink.none": "No link on this frame.",
+  "imagelink.has": "Frames with this link: {count}",
+  "imagelink.set": "Frames linked: {count}",
+  "imagelink.cleared": "Frames cleared: {count}",
+  "imagelink.bad_url": "Links start with http:// or https://, {max} characters at most.",
+  "imagelink.bad_label": "Label too long. {max} characters at most."
 }

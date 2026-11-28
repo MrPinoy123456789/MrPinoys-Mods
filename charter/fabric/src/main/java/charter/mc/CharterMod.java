@@ -83,6 +83,8 @@ public final class CharterMod implements ModInitializer {
         NewcomerShield.register();
         // Click mannequins: staff place one at spawn and it runs a command (like /discord) for whoever clicks it.
         charter.mc.mannequin.ClickMannequins.register();
+        // Image signs: staff put a web link on a picture in item frames; a click gives it in chat.
+        charter.mc.frame.ImageLinks.register();
 
         LOG.info("Charter initialised (server-side only), time scale {}", knobs.timeScale);
     }
