@@ -16,7 +16,9 @@
     "SpikeVehicleEntityMixin",
     "SpikeFarmlandBlockMixin",
     "FireHitAccess",
-    "LightningFireAccess"
+    "LightningFireAccess",
+    "GameTestHelperMockMixin",
+    "GameTestInfoFinishMixin"
   ],
   "injectors": {
     "defaultRequire": 1
