@@ -212,7 +212,7 @@ public final class StripperGameTest {
         helper.succeed();
     }
 
-    /** Anyone places it, a right click opens the menu, and broken it drops itself. */
+    /** Anyone places it, a right click opens the menu, and mined with a pickaxe it drops itself (stone, 2026-11-28). */
     @GameTest
     public void anyPlayerPlacesUsesAndBreaksIt(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -233,14 +233,91 @@ public final class StripperGameTest {
         helper.runAfterDelay(3, () -> {
             helper.assertTrue(player.containerMenu != player.inventoryMenu, "a right click opens the menu");
             player.closeContainer();
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            helper.assertTrue(player.gameMode.destroyBlock(at) && helper.getLevel().getBlockState(at).isAir(), "broken by hand");
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+            helper.assertTrue(player.gameMode.destroyBlock(at) && helper.getLevel().getBlockState(at).isAir(), "mined with a pickaxe");
             var dropped = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                     new net.minecraft.world.phys.AABB(at).inflate(1.5), e -> e.getItem().is(item(StripperMenu.BLOCK_ID)));
             helper.assertValueEqual(dropped.size(), 1, "it dropped itself");
             dropped.forEach(e -> e.discard());
             helper.succeed();
         });
+    }
+
+    private static net.minecraft.core.BlockPos place(GameTestHelper helper, ServerPlayer player, int x) {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item(StripperMenu.BLOCK_ID)));
+        var at = helper.absolutePos(new net.minecraft.core.BlockPos(x, 1, 1));
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at, false);
+        var held = player.getMainHandItem();
+        held.getItem().useOn(new net.minecraft.world.item.context.UseOnContext(helper.getLevel(), player,
+                net.minecraft.world.InteractionHand.MAIN_HAND, held, hit));
+        helper.assertTrue(BuiltInRegistries.BLOCK.getKey(helper.getLevel().getBlockState(at).getBlock()).toString().equals(StripperMenu.BLOCK_ID), "placed");
+        return at;
+    }
+
+    private static int drops(GameTestHelper helper, net.minecraft.core.BlockPos at) {
+        var dropped = helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(at).inflate(1.5), e -> e.getItem().is(item(StripperMenu.BLOCK_ID)));
+        dropped.forEach(e -> e.discard());
+        return dropped.size();
+    }
+
+    /**
+     * Stone, mined like an enchanting table (owner, 2026-11-28): hardness 5, a pickaxe mines it fast and drops it; by
+     * hand or with an axe it mines slowly and drops nothing. The server drives the mining for Polymer blocks, so the
+     * Java client's break time is the server's.
+     */
+    @GameTest
+    public void itMinesLikeAnEnchantingTable(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        var a = place(helper, player, 1);
+        var state = helper.getLevel().getBlockState(a);
+        var table = net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE.defaultBlockState();
+        helper.assertTrue(state.getDestroySpeed(helper.getLevel(), a) == 5.0f, "hardness 5, as an enchanting table");
+        helper.assertTrue(state.requiresCorrectToolForDrops(), "needs the right tool to drop");
+        helper.assertTrue(state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE), "a pickaxe is the right tool");
+        helper.assertTrue(((foundry.mc.FurnitureBlock) state.getBlock()).handleMiningOnServer(ItemStack.EMPTY, state, a, player),
+                "the server drives the break time, so the Java client matches it");
+        // the same progress per tick as an enchanting table, with each tool
+        for (var tool : new ItemStack[] {ItemStack.EMPTY, new ItemStack(Items.WOODEN_AXE), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_PICKAXE)}) {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool.copy());
+            float ours = state.getDestroyProgress(player, helper.getLevel(), a);
+            float theirs = table.getDestroyProgress(player, helper.getLevel(), a);
+            helper.assertTrue(Math.abs(ours - theirs) < 1e-6f, "with " + tool + " it mines as fast as an enchanting table: " + ours + " against " + theirs);
+        }
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        float hand = state.getDestroyProgress(player, helper.getLevel(), a);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+        float pick = state.getDestroyProgress(player, helper.getLevel(), a);
+        helper.assertTrue(pick > hand * 3, "a pickaxe is much faster: " + pick + " against " + hand);
+        // by hand: gone, nothing dropped
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.assertTrue(player.gameMode.destroyBlock(a), "broken by hand");
+        helper.assertValueEqual(drops(helper, a), 0, "no drop by hand");
+        // with an axe: nothing either
+        var b = place(helper, player, 3);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_AXE));
+        helper.assertTrue(player.gameMode.destroyBlock(b), "broken with an axe");
+        helper.assertValueEqual(drops(helper, b), 0, "no drop with an axe");
+        // with a wooden pickaxe (an enchanting table drops with any pickaxe): it drops itself
+        var c = place(helper, player, 5);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.WOODEN_PICKAXE));
+        helper.assertTrue(player.gameMode.destroyBlock(c), "broken with a wooden pickaxe");
+        helper.assertValueEqual(drops(helper, c), 1, "drops itself with any pickaxe");
+        helper.succeed();
+    }
+
+    /** Its own textured cube: a real block on its own spare state, no display entity, the stone break sound. */
+    @GameTest
+    public void itIsItsOwnTexturedStoneBlock(GameTestHelper helper) {
+        var block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(StripperMenu.BLOCK_ID));
+        helper.assertTrue(block instanceof foundry.mc.TexturedFurnitureBlock, "a textured block");
+        var t = (foundry.mc.TexturedFurnitureBlock) block;
+        helper.assertTrue(t.cube(), "one state whatever way it faces");
+        helper.assertTrue(t.defaultBlockState().getSoundType() == net.minecraft.world.level.block.SoundType.STONE, "sounds like stone");
+        helper.assertValueEqual(foundry.mc.BedrockBlocks.key(t.shownState()), "minecraft:note_block[instrument=harp,note=4,powered=false]",
+                "the next spare state after the Forge");
+        helper.succeed();
     }
 
     /** It crafts at a crafting table, and the recipe makes no more than the item stacks to. */

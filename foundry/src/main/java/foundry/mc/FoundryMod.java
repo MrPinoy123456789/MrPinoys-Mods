@@ -179,7 +179,7 @@ public final class FoundryMod implements ModInitializer {
         set.items().values().forEach(FoundryItems::register);
         // sorted by id: textured pieces take spare block states from a shared pool in the order they register, and the
         // Bedrock mapping (bedrock/block_states.json) depends on that order being the same every start
-        set.furniture().values().stream().sorted(java.util.Comparator.comparing(d -> d.id().toString())).forEach(Furniture::register);
+        set.furniture().values().stream().sorted(Furniture.REGISTRATION_ORDER).forEach(Furniture::register);
         // after the furniture, so the station cubes keep their spare states
         MazeSigil.register();
         FoundryItems.applyNames();

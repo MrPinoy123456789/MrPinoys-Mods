@@ -2080,6 +2080,11 @@ public final class CoreSuite {
                 "wood mines with an axe, metal with a pickaxe");
         check(foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"material\": \"cheese\"")).def() == null,
                 "an unknown material is an error");
+        var needsTool = foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"material\": \"stone\", \"requires_tool\": true"));
+        check(needsTool.def() != null && needsTool.def().requiresTool() && "pickaxe".equals(needsTool.def().tool()), "requires_tool reads, with its material's tool");
+        check(!foundry.core.FurnitureParser.parse("x", DESK).def().requiresTool(), "a piece drops by hand unless it says requires_tool");
+        check(foundry.core.FurnitureParser.parse("x", DESK.replace("\"scale\": 1.0", "\"scale\": 1.0, \"requires_tool\": true")).def() == null,
+                "requires_tool with no material is an error");
         try {
             var shippedFurniture = new java.util.TreeMap<String, foundry.core.FurnitureDef>();
             try (var files = java.nio.file.Files.list(java.nio.file.Path.of("examples/content/kingdoms/furniture"))) {
@@ -2091,7 +2096,7 @@ public final class CoreSuite {
             }
             var expect = java.util.Map.of("bounty_board", "wood 2.0", "guild_board", "wood 2.0", "order_board", "wood 2.0", "charter_desk", "wood 2.0",
                     "bank_strongbox", "metal 5.0", "mint_press", "metal 5.0", "fortune_machine", "metal 5.0", "ember_shrine", "stone 50.0", "the_forge", "stone 3.0",
-                    "enchant_stripper", "wood 2.5");
+                    "enchant_stripper", "stone 5.0");
             for (var e : expect.entrySet()) {
                 var d = shippedFurniture.get(e.getKey());
                 check(d != null && (d.material() + " " + d.hardness()).equals(e.getValue()),

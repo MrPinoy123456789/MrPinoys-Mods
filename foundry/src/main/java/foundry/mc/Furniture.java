@@ -31,6 +31,20 @@ public final class Furniture {
 
     private Furniture() {}
 
+    /**
+     * The textured pieces that already have spare block states, in the order they first asked for them. Polymer hands
+     * states out in request order, and Geyser's mapping (examples/bedrock/block_states.json) names them, so these keep
+     * their place and a new textured piece asks after them (the Enchant Stripper, 2026-11-28). Sorting it in by id would
+     * shift every later piece onto another state, and Bedrock players would see the wrong blocks.
+     */
+    static final java.util.List<String> FIRST_STATES = java.util.List.of("kingdoms:bounty_board", "kingdoms:fortune_machine",
+            "kingdoms:guild_board", "kingdoms:order_board", "kingdoms:the_forge");
+
+    /** Registration order: everything by id, except a textured piece not in FIRST_STATES, which comes after all of them. */
+    public static final java.util.Comparator<FurnitureDef> REGISTRATION_ORDER = java.util.Comparator
+            .<FurnitureDef>comparingInt(d -> d.blockModel() != null && !FIRST_STATES.contains(d.id().toString()) ? 1 : 0)
+            .thenComparing(d -> d.id().toString());
+
     public static void register(FurnitureDef def) {
         Identifier id = Identifier.parse(def.id().toString());
         BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
@@ -41,6 +55,8 @@ public final class Furniture {
         // a display piece lets light through; a textured block is an opaque cube on the client, so it is one here too
         if (def.blockModel() == null) props.noOcclusion();
         if (!def.solid()) props.noCollision();
+        // only drops when mined with its material's tool, as an enchanting table needs a pickaxe
+        if (def.requiresTool()) props.requiresCorrectToolForDrops();
         FurnitureBlock block = def.blockModel() != null ? new TexturedFurnitureBlock(props, def) : new FurnitureBlock(props, def);
         BLOCKS.put(def.id(), Registry.register(BuiltInRegistries.BLOCK, id, block));
     }

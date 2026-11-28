@@ -302,6 +302,14 @@ def main():
             terrain[key + "_top"] = {"textures": f"textures/blocks/{key}_top"}
             material["up"] = {"texture": key + "_top", "render_method": "opaque"}
             material["down"] = {"texture": key + "_top", "render_method": "opaque"}
+        for face, part in (("up", "top"), ("down", "bottom")):
+            # a cube_bottom_top (the Enchant Stripper, 2026-11-28): its own top and its own bottom
+            if textures.get(part) and not textures.get("end"):
+                pns, ppath = textures[part].split(":")
+                with open(os.path.join(BASE, "assets", pns, "textures", ppath + ".png"), "rb") as f:
+                    files[f"textures/blocks/{key}_{part}.png"] = f.read()
+                terrain[f"{key}_{part}"] = {"textures": f"textures/blocks/{key}_{part}"}
+                material[face] = {"texture": f"{key}_{part}", "render_method": "opaque"}
         name = d.get("display_name", path.replace("_", " ").title())
         # Bedrock's own break time for the piece, the same hardness the Java block has (2026-11-11: planks 2, iron 5)
         hardness = float(d.get("hardness", 2.0))

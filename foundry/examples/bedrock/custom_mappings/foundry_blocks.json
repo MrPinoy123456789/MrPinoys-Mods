@@ -31,6 +31,24 @@
           },
           "destructible_by_mining": 2.0
         },
+        "instrument=harp,note=4,powered=false": {
+          "display_name": "Enchant Stripper",
+          "material_instances": {
+            "*": {
+              "texture": "kingdoms_enchant_stripper",
+              "render_method": "opaque"
+            },
+            "up": {
+              "texture": "kingdoms_enchant_stripper_top",
+              "render_method": "opaque"
+            },
+            "down": {
+              "texture": "kingdoms_enchant_stripper_bottom",
+              "render_method": "opaque"
+            }
+          },
+          "destructible_by_mining": 5.0
+        },
         "instrument=harp,note=1,powered=true": {
           "display_name": "Fortune Machine",
           "geometry": "geometry.kingdoms_fortune_machine",

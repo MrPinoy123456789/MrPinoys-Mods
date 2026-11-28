@@ -16,6 +16,9 @@ package foundry.core;
  * <p>{@code material} is what the piece is made of, one of {@link #MATERIALS}: it picks the break sound and the tool
  * that mines it fast (an axe for wood, a pickaxe for stone and metal). Null mines like planks with any tool, as before.
  * Size {@code hardness} to match (owner, 2026-11-11): planks 2, stone 1.5, an iron block 5.
+ *
+ * <p>{@code requiresTool} drops the piece only when it is mined with its material's tool, as an enchanting table needs
+ * a pickaxe (the Enchant Stripper, owner 2026-11-28). Off for everything else, which drops by hand as before.
  */
 public record FurnitureDef(
         int schemaVersion,
@@ -32,7 +35,8 @@ public record FurnitureDef(
         Ident bedrockBlock,
         Station station,
         Ident blockModel,
-        String material) {
+        String material,
+        boolean requiresTool) {
 
     public static final int SCHEMA_VERSION = 1;
     public static final java.util.List<String> MATERIALS = java.util.List.of("wood", "stone", "metal");
@@ -41,6 +45,14 @@ public record FurnitureDef(
     public String tool() {
         if (material == null) return null;
         return material.equals("wood") ? "axe" : "pickaxe";
+    }
+
+    /** Drops by hand with any tool. */
+    public FurnitureDef(int schemaVersion, Ident id, Ident placedBy, Ident block, Ident item, double scale, double offsetY,
+                        boolean solid, double width, double height, double hardness, Ident bedrockBlock, Station station,
+                        Ident blockModel, String material) {
+        this(schemaVersion, id, placedBy, block, item, scale, offsetY, solid, width, height, hardness, bedrockBlock, station,
+                blockModel, material, false);
     }
 
     /** Before material: mines like planks with any tool. */

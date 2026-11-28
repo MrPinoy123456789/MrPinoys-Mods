@@ -7,6 +7,7 @@
     "Moves the enchants onto the book. Curses stay."
   ],
   "base_item": "minecraft:knowledge_book",
+  "model": "kingdoms:block/enchant_stripper",
   "stack_size": 1,
   "rarity": "rare"
 }
