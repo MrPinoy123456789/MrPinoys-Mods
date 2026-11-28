@@ -111,6 +111,7 @@
       "charter.gametest.DisciplineGameTest",
       "charter.gametest.NewcomerFirstMinutesGameTest",
       "charter.gametest.LivingThingsProtectionGameTest",
+      "charter.gametest.ImageLinkGameTest",
       "charter.gametest.HintsGameTest",
       "charter.gametest.NewcomerShieldGameTest",
       "charter.gametest.ReviewFixesGameTest",

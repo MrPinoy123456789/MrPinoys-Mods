@@ -57,7 +57,8 @@
     "RaidMenuMixin",
     "JuggernautGlideMixin",
     "ItemLandingUseMixin",
-    "ItemLandingSetBlockMixin"
+    "ItemLandingSetBlockMixin",
+    "ImageFrameMixin"
   ],
   "injectors": {
     "defaultRequire": 1
