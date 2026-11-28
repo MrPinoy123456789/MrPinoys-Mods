@@ -29,6 +29,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -36,8 +38,9 @@ import net.minecraft.world.phys.Vec3;
  * get them too:
  * <ul>
  *   <li>Natural Shears: a block that gives itself only to shears (leaves, cobwebs, vines, grass) drops as if sheared,
- *   whatever is in hand (the NaturalShears mixin asks {@link #shears}). Drops only: breaking speed is the player's own
- *   game's. Leaves sheared give leaves, not saplings or apples.</li>
+ *   whatever is in hand (the NaturalShears mixin asks {@link #shears}). Leaves sheared give leaves, not saplings or
+ *   apples. Such a block also breaks at least {@link #SHEAR_SPEED_SHARE} as fast as plain shears would break it
+ *   (owner, 2026-11-28), see {@link #shearSpeed}.</li>
  *   <li>Wild Hunter: a wild animal they kill (one no player bred; bred babies carry {@link #BRED}) may drop one more
  *   meat, cooked if it burned.</li>
  *   <li>Venom-Hardened: poison on them is cut short (the VenomHardened mixin asks {@link #poison}).</li>
@@ -50,6 +53,17 @@ public final class Hunting {
     /** The mark on an animal a player bred (AnimalBreeding), kept with it in the save. */
     public static final String BRED = "foundry_bred";
     private static final Identifier LEAP = Identifier.fromNamespaceAndPath("foundry", "race_treetop_leap");
+    private static final Identifier SHEAR_SPEED = Identifier.fromNamespaceAndPath("foundry", "race_shear_speed");
+    /**
+     * Natural Shears break a shears block at least this share of plain shears' speed (owner, 2026-11-28: "slightly
+     * slower than vanilla shears minimum"). A held tool that is already faster keeps its own speed.
+     */
+    public static final double SHEAR_SPEED_SHARE = 0.85;
+
+    /** What the shear speed was last worked out for, so the drops are not rolled again every tick. */
+    private record ShearKey(BlockPos pos, BlockState state, int tool, double efficiency) {}
+    private static final Map<UUID, ShearKey> SHEAR_KEY = new HashMap<>();
+    private static final Map<UUID, Double> SHEAR_BOOST = new HashMap<>();
 
     private record Mark(LivingEntity target, long until) {}
 
@@ -94,6 +108,75 @@ public final class Hunting {
     public static boolean shearsHarvest(ServerPlayer player, BlockState state) {
         var h = of(player);
         return h != null && h.naturalShears() && new ItemStack(Items.SHEARS).isCorrectToolForDrops(state);
+    }
+
+    /**
+     * The block break speed a Drakari needs on the block they aim at (owner, 2026-11-28: "mining speed needs to have a
+     * higher minimum"). The player's own game times the breaking, so the speed goes on as a block_break_speed modifier
+     * (sent to their client like any attribute) while they aim at a block Natural Shears covers, sized so that their
+     * game reaches {@link #SHEAR_SPEED_SHARE} of plain shears' speed there. It comes off when they aim at anything else,
+     * switch to a tool that is fast enough, or stop being a Drakari. Haste, Mining Fatigue, water and the air slow or
+     * speed both the same, so they are left out of the sum.
+     */
+    static void shearSpeed(ServerPlayer player, RaceTraits.Trait trait) {
+        BlockPos target = null;
+        var h = trait == null ? null : trait.hunter();
+        if (h != null && h.naturalShears() && player.isAlive() && !player.isSpectator()) {
+            HitResult hit = player.pick(player.blockInteractionRange(), 1f, false);
+            if (hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK) target = b.getBlockPos();
+        }
+        shearSpeed(player, target);
+    }
+
+    /** Puts on (or takes off) the shear speed for this player aiming at {@code pos} (null: nothing); the share added, or 0. Public for a test. */
+    public static double shearSpeed(ServerPlayer player, BlockPos pos) {
+        AttributeInstance attribute = player.getAttribute(Attributes.BLOCK_BREAK_SPEED);
+        if (attribute == null) return 0;
+        double want = 0;
+        if (pos != null) {
+            BlockState state = player.level().getBlockState(pos);
+            ItemStack tool = player.getMainHandItem();
+            var key = new ShearKey(pos.immutable(), state, ItemStack.hashItemAndComponents(tool),
+                    player.getAttributeValue(Attributes.MINING_EFFICIENCY));
+            if (key.equals(SHEAR_KEY.get(player.getUUID()))) {
+                want = SHEAR_BOOST.getOrDefault(player.getUUID(), 0.0);
+            } else {
+                want = shearBoost(player, pos, state, tool);
+                SHEAR_KEY.put(player.getUUID(), key);
+                SHEAR_BOOST.put(player.getUUID(), want);
+            }
+        } else {
+            SHEAR_KEY.remove(player.getUUID());
+            SHEAR_BOOST.remove(player.getUUID());
+        }
+        var have = attribute.getModifier(SHEAR_SPEED);
+        if (want <= 0) {
+            if (have != null) attribute.removeModifier(SHEAR_SPEED);
+        } else if (have == null || Math.abs(have.amount() - want) > 1e-6) {
+            attribute.addOrUpdateTransientModifier(new AttributeModifier(SHEAR_SPEED, want, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+        return Math.max(0, want);
+    }
+
+    /**
+     * The share of extra break speed this Drakari needs on this block: 0 unless Natural Shears covers it (shears give the
+     * block itself and the held tool would not) and the held tool is slower than the share of plain shears. Worked out the
+     * way the player's own game times it: the tool's speed (plus Efficiency when above 1), over 30 when the game thinks
+     * the tool may harvest the block and 100 when not (a cobweb by hand), against plain shears, which may.
+     */
+    static double shearBoost(ServerPlayer player, BlockPos pos, BlockState state, ItemStack tool) {
+        var h = of(player);
+        if (h == null || !h.naturalShears() || state.isAir() || tool.is(Items.SHEARS)) return 0;
+        if (!(player.level() instanceof ServerLevel level) || state.getDestroySpeed(level, pos) <= 0) return 0;
+        float shearsSpeed = new ItemStack(Items.SHEARS).getDestroySpeed(state);
+        if (shearsSpeed <= 1) return 0;
+        if (shears(level, player, pos, state, level.getBlockEntity(pos), tool) == tool) return 0;
+        float held = tool.getDestroySpeed(state);
+        if (held > 1) held += (float) player.getAttributeValue(Attributes.MINING_EFFICIENCY);
+        boolean harvests = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
+        double heldRate = held / (harvests ? 30.0 : 100.0);
+        double wantRate = SHEAR_SPEED_SHARE * shearsSpeed / 30.0;
+        return heldRate <= 0 ? 0 : Math.max(0, wantRate / heldRate - 1);
     }
 
     // ---- Wild Hunter ----
@@ -175,6 +258,7 @@ public final class Hunting {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             RaceTraits.Trait trait = RaceTraitsRuntime.of(player.getUUID());
             leap(player, trait);
+            shearSpeed(player, trait);
             var h = trait.hunter();
             if (h == null || h.prey() == null || !MARKS.containsKey(player.getUUID())) continue;
             if ((now + (player.getUUID().hashCode() & 0xff)) % h.prey().every() == 0) point(player, h.prey());
@@ -223,10 +307,14 @@ public final class Hunting {
     static void forget(UUID player) {
         MARKS.remove(player);
         POINTED.remove(player);
+        SHEAR_KEY.remove(player);
+        SHEAR_BOOST.remove(player);
     }
 
     static void clear() {
         MARKS.clear();
         POINTED.clear();
+        SHEAR_KEY.clear();
+        SHEAR_BOOST.clear();
     }
 }

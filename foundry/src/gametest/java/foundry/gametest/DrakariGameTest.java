@@ -206,4 +206,46 @@ public final class DrakariGameTest {
             });
         });
     }
+    /** How fast a player's own game breaks this block: speed over hardness, over 30 or 100 as the vanilla rule says. */
+    private static double clientRate(ServerPlayer p, GameTestHelper helper, BlockPos pos) {
+        var state = helper.getLevel().getBlockState(helper.absolutePos(pos));
+        var tool = p.getMainHandItem();
+        boolean harvests = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
+        return p.getDestroySpeed(state) / state.getDestroySpeed(helper.getLevel(), helper.absolutePos(pos)) / (harvests ? 30.0 : 100.0);
+    }
+
+    /**
+     * Owner, 2026-11-28: "slightly slower than vanilla shears minimum". A bare handed Drakari aiming at oak leaves or a
+     * cobweb breaks it at least 0.85 of plain shears' speed (and not faster), as their own game times it; a sword that is
+     * already faster on the cobweb gets nothing; anyone else gets nothing; aiming at stone takes it off.
+     */
+    @GameTest(maxTicks = 20)
+    public void naturalShearsBreakNearlyAsFastAsShears(GameTestHelper helper) {
+        ServerPlayer drakari = player(helper, 1.5, 1, 1.5, true);
+        ServerPlayer control = player(helper, 5.5, 1, 1.5, false);
+        ServerPlayer shearer = player(helper, 3.5, 1, 1.5, false);
+        shearer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHEARS));
+        BlockPos leaves = new BlockPos(1, 1, 3);
+        BlockPos web = new BlockPos(3, 1, 3);
+        BlockPos stone = new BlockPos(5, 1, 3);
+        helper.setBlock(leaves, Blocks.OAK_LEAVES);
+        helper.setBlock(web, Blocks.COBWEB);
+        helper.setBlock(stone, Blocks.STONE);
+        for (BlockPos pos : new BlockPos[] {leaves, web}) {
+            double plain = clientRate(drakari, helper, pos);
+            helper.assertTrue(Hunting.shearSpeed(drakari, helper.absolutePos(pos)) > 0, "no shear speed at " + pos);
+            double shears = clientRate(shearer, helper, pos);
+            double now = clientRate(drakari, helper, pos);
+            helper.assertTrue(now >= Hunting.SHEAR_SPEED_SHARE * shears - 1e-6 && now < shears,
+                    "at " + pos + " a Drakari breaks at " + now + " against shears " + shears + " (bare " + plain + ")");
+            helper.assertTrue(Hunting.shearSpeed(control, helper.absolutePos(pos)) == 0
+                    && control.getAttributeValue(Attributes.BLOCK_BREAK_SPEED) == 1, "someone else got shear speed at " + pos);
+        }
+        Hunting.shearSpeed(drakari, helper.absolutePos(stone));
+        helper.assertValueEqual(drakari.getAttributeValue(Attributes.BLOCK_BREAK_SPEED), 1.0, "break speed after aiming at stone");
+        drakari.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(Hunting.shearSpeed(drakari, helper.absolutePos(web)) == 0, "a sword already fast on a cobweb was sped up");
+        Hunting.shearSpeed(drakari, null);
+        helper.succeed();
+    }
 }
