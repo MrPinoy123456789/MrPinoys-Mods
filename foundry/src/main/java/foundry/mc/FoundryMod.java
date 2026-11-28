@@ -256,6 +256,7 @@ public final class FoundryMod implements ModInitializer {
             Tether.tick(server);
             Hunting.tick(server);
             WornItems.tick(server);
+            GoblinEyes.tick(server);
             WornDisplays.tick(server);
             Wings.tick(server);
             DoubleJump.tick(server);

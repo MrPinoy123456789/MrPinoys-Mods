@@ -39,6 +39,7 @@ final class WornItems {
         boolean pulse = server.getTickCount() % EVERY_TICKS == 0;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.isFallFlying()) checkWings(player);
+            checkArmour(player);
             if (!pulse) continue;
             // while_held: the item in the main hand, on the same once a second pulse
             if (!player.isSpectator() && player.getMainHandItem().getItem() instanceof FoundryItem held && held.def() != null
@@ -59,6 +60,24 @@ final class WornItems {
                     item.fire(Trigger.WHILE_WORN, player, null);
                 }
             }
+        }
+    }
+
+    /**
+     * Locked armour (the Goblin Helm, owner 2026-11-28: "Goblins only") comes off anyone outside its permission the tick
+     * it goes on, however it got there (a right click, a drag, a dispenser): back into the inventory, or dropped at their
+     * feet when that is full, with the item's locked message. Operators pass, as with every lock.
+     */
+    static void checkArmour(ServerPlayer player) {
+        for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (stack.isEmpty() || !(stack.getItem() instanceof FoundryItem item) || item.def() == null || !item.def().locked()
+                    || Gate.allowed(player, item.def())) {
+                continue;
+            }
+            player.setItemSlot(slot, ItemStack.EMPTY);
+            if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(item.def().lockedMessage()), true);
         }
     }
 

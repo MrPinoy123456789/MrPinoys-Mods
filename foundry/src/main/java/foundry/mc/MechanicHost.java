@@ -278,6 +278,7 @@ public final class MechanicHost implements MechanicRunner.Host {
             case "pull_ready" -> TidePull.ready(player, contentId) == Boolean.parseBoolean(condition.param("value", "true"));
             case "recharging" -> recharging(condition.param("mechanic", "")) == Boolean.parseBoolean(condition.param("value", "true"));
             case "underground" -> underground(player) == Boolean.parseBoolean(condition.param("value", "true"));
+            case "below_y" -> (player.getY() < condition.intParam("y", 40)) == Boolean.parseBoolean(condition.param("value", "true"));
             case "submerged" -> player.isUnderWater() == Boolean.parseBoolean(condition.param("value", "true"));
             case "in_water_body" -> player.isInWater() == Boolean.parseBoolean(condition.param("value", "true"));
             case "main_hand" -> BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString()
@@ -616,6 +617,7 @@ public final class MechanicHost implements MechanicRunner.Host {
                 FairyFlight.lifted(player);
             }
             case "refund_wingbeat" -> FairyFlight.refund(player, action.intParam("count", 1));
+            case "goblin_eyes" -> GoblinEyes.want(player, action.intParam("radius", 8));
             case "set_cooldown" -> {
                 // a bolt that burst on a block or fell short is a miss: the short recharge stands
                 if (impact != null && hit == null) return;

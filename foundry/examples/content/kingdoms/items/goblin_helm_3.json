@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_3",
+  "display_name": "Gilded Goblin Helm",
+  "lore": [
+    "It's always shiny o'clock.",
+    "Goblin Eyes: sneak and monsters within 16 blocks glow.",
+    "  Only you see the glow.",
+    "Night vision below y 40.",
+    "Upgrade: the Riveted helm, 3 diamonds, a gold ingot and a clock."
+  ],
+  "base_item": "minecraft:diamond_helmet",
+  "texture": "kingdoms:item/goblin_helm_3",
+  "stack_size": 1,
+  "durability": 363,
+  "rarity": "rare",
+  "enchantable": {
+    "value": 10,
+    "as": [
+      "minecraft:head_armor",
+      "minecraft:enchantable/head_armor",
+      "minecraft:trimmable_armor",
+      "minecraft:enchantable/armor",
+      "minecraft:enchantable/equippable",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing"
+    ]
+  },
+  "gear": {
+    "asset": "kingdoms:goblin_helm_3",
+    "armour": 3,
+    "toughness": 2,
+    "repair": "minecraft:diamond",
+    "fireproof": false
+  },
+  "require_permission": "race:goblin",
+  "locked_message": "Only the Goblins can wear this.",
+  "mechanics": [
+    {
+      "trigger": "while_worn",
+      "actions": [
+        {
+          "type": "goblin_eyes",
+          "radius": 16
+        }
+      ]
+    },
+    {
+      "trigger": "while_worn",
+      "conditions": [
+        {
+          "type": "below_y",
+          "y": 40
+        }
+      ],
+      "actions": [
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:night_vision",
+          "duration": 260,
+          "amplifier": 0
+        }
+      ]
+    }
+  ]
+}

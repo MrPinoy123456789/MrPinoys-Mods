@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_2",
+  "display_name": "Riveted Goblin Helm",
+  "lore": [
+    "It's a pot. It's a helmet. It's both.",
+    "Goblin Eyes: sneak and monsters within 12 blocks glow.",
+    "  Only you see the glow.",
+    "Upgrade: the Patched helm, 3 iron ingots and a bucket. Enchants stay."
+  ],
+  "base_item": "minecraft:iron_helmet",
+  "texture": "kingdoms:item/goblin_helm_2",
+  "stack_size": 1,
+  "durability": 165,
+  "rarity": "uncommon",
+  "enchantable": {
+    "value": 9,
+    "as": [
+      "minecraft:head_armor",
+      "minecraft:enchantable/head_armor",
+      "minecraft:trimmable_armor",
+      "minecraft:enchantable/armor",
+      "minecraft:enchantable/equippable",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/vanishing"
+    ]
+  },
+  "gear": {
+    "asset": "kingdoms:goblin_helm_2",
+    "armour": 2,
+    "toughness": 0,
+    "repair": "minecraft:iron_ingot",
+    "fireproof": false
+  },
+  "require_permission": "race:goblin",
+  "locked_message": "Only the Goblins can wear this.",
+  "mechanics": [
+    {
+      "trigger": "while_worn",
+      "actions": [
+        {
+          "type": "goblin_eyes",
+          "radius": 12
+        }
+      ]
+    }
+  ]
+}

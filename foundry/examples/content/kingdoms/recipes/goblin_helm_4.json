@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_4",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:goblin_helm_3",
+    "minecraft:netherite_upgrade_smithing_template",
+    "minecraft:netherite_ingot",
+    "minecraft:lantern"
+  ],
+  "result": "kingdoms:goblin_helm_4",
+  "keep_enchantments": true
+}

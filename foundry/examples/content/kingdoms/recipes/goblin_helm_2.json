@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:goblin_helm_2",
+  "type": "shapeless",
+  "ingredients": [
+    "kingdoms:goblin_helm_1",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:bucket"
+  ],
+  "result": "kingdoms:goblin_helm_2",
+  "keep_enchantments": true
+}

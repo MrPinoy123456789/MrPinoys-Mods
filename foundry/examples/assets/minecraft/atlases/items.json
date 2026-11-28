@@ -41,6 +41,22 @@
       "resource": "kingdoms:entity/equipment/humanoid/runesteel"
     },
     {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_1"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_2"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_3"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_4"
+    },
+    {
       "type": "minecraft:paletted_permutations",
       "palette_key": "minecraft:trim_base",
       "permutations": {

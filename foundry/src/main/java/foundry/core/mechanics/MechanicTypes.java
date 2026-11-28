@@ -174,6 +174,9 @@ public final class MechanicTypes {
         action("lift", Param.decimal("strength", true, 0.1, 2), Param.decimal("forward", false, 0, 2));
         // Gives a gliding Fairy back count wingbeats (never past their most).
         action("refund_wingbeat", Param.integer("count", false, 1, 3));
+        // Goblin Eyes (the Goblin Helm, while_worn): while the wearer sneaks, hostile mobs within radius blocks glow for
+        // them alone (a Bedrock wearer, whose client draws no outline, gets a particle mark over each instead)
+        action("goblin_eyes", Param.integer("radius", true, 1, 32));
         // the item's own mechanic number `mechanic` (0 is the first) recharges for `ticks` from now, if that is longer than
         // what it has left (the Tide Net: 5s, 10s after a hit); on a bolt hit, only when the bolt struck something
         action("set_cooldown", Param.integer("mechanic", true, 0, 31), Param.integer("ticks", true, 1, 72000));
@@ -314,6 +317,8 @@ public final class MechanicTypes {
         condition("recharging", Param.name("mechanic"), Param.bool("value"));
         // The player is at least 4 blocks below the surface (the Axe of Dwarven Lords' sight in the dark).
         condition("underground", Param.bool("value"));
+        // The player's feet are below this y (the Gilded Goblin Helm's night vision below y 40).
+        condition("below_y", Param.integer("y", true, -64, 320), Param.bool("value"));
         // the player's eyes are under water (not rain)
         condition("submerged", Param.bool("value"));
         // the player stands or swims in water (not rain)
