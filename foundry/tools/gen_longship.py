@@ -47,10 +47,7 @@ TEX = {
     "shield_white": "minecraft:block/white_concrete",
     "shield_rim": "minecraft:block/spruce_planks",
     "boss": "minecraft:block/iron_block",
-    "chest": "minecraft:block/oak_planks",
-    "chest_lid": "minecraft:block/stripped_oak_log",
-    "strap": "minecraft:block/brown_terracotta",
-    "latch": "minecraft:block/iron_block",
+    "chest": "minecraft:entity/chest/normal",
 }
 FACES = ["north", "east", "south", "west", "up", "down"]
 CELL = 8  # model units per block
@@ -183,16 +180,43 @@ def shields():
     return p
 
 
+def chest_face(region):
+    """A face of the vanilla chest texture (64 by 64 pixels): region in pixels, as the item model's 0 to 16 uv."""
+    u1, v1, u2, v2 = region
+    return [u1 / 4, v1 / 4, u2 / 4, v2 / 4]
+
+
+# The vanilla chest model's faces in entity/chest/normal (ChestModel: the base is a 14 x 10 x 14 box at texture 0,19, the
+# lid 14 x 5 x 14 at 0,0, the lock 2 x 4 x 1 at 0,0; a box's faces lie in the standard cube layout, and the front, the
+# side with the lock, is the box's south side).
+CHEST_BASE = {"front": (42, 33, 56, 43), "side": (0, 33, 14, 43), "back": (14, 33, 28, 43), "bottom": (28, 19, 42, 33)}
+CHEST_LID = {"front": (42, 14, 56, 19), "side": (0, 14, 14, 19), "back": (14, 14, 28, 19), "top": (14, 0, 28, 14)}
+CHEST_LOCK = {"front": (4, 1, 6, 5), "side": (3, 1, 4, 5), "top": (1, 0, 3, 1), "bottom": (3, 0, 5, 1)}
+
+
 def side_chest():
-    """A small chest strapped to the right side, like a donkey's: an oak body, a lid seam, two leather straps over it
-    and an iron latch, so a player sees the Longship carries a hold."""
-    p = []
-    p += box((14, 1, 6), (15.5, 4, 10), "chest")
-    p += box((14, 3, 5.95), (15.55, 3.5, 10.05), "chest_lid")
-    p += box((14, 0.75, 6.5), (15.6, 4.1, 7), "strap")
-    p += box((14, 0.75, 9), (15.6, 4.1, 9.5), "strap")
-    p += box((15.6, 2.5, 7.5), (15.85, 3.5, 8.5), "latch")
-    return p
+    """A small vanilla chest on the right side, like a donkey's (the chested horse's chest is 8 by 8 by 3 pixels): the
+    real chest texture, base and lid with the dark seam between them and the grey lock on the front, the front facing
+    out from the hull, flush against it between the shields."""
+    x0, x1 = 14.0, 15.5          # 3 horse pixels deep, out from the hull side at x 14
+    z0, z1 = 6.0, 10.0           # 8 pixels long
+    y0, seam, y1 = 0.75, 3.4, 4.75   # 8 pixels tall: the base two thirds, the lid one third, as vanilla's 10 and 5
+    els = []
+
+    def part(f, t, faces):
+        els.append({"from": list(f), "to": list(t),
+                    "faces": {k: {"uv": chest_face(r), "texture": "#chest"} for k, r in faces.items()}})
+
+    part((x0, y0, z0), (x1, seam, z1), {"east": CHEST_BASE["front"], "north": CHEST_BASE["side"], "south": CHEST_BASE["side"],
+                                         "down": CHEST_BASE["bottom"]})
+    part((x0, seam, z0), (x1, y1, z1), {"east": CHEST_LID["front"], "north": CHEST_LID["side"], "south": CHEST_LID["side"],
+                                         "up": CHEST_LID["top"]})
+    # the lock: 2 by 4 pixels of vanilla's, over the seam in the middle of the front
+    zc = (z0 + z1) / 2
+    part((x1, seam - 0.75, zc - 0.25), (x1 + 0.25, seam + 0.25, zc + 0.25),
+         {"east": CHEST_LOCK["front"], "north": CHEST_LOCK["side"], "south": CHEST_LOCK["side"], "up": CHEST_LOCK["top"],
+          "down": CHEST_LOCK["bottom"]})
+    return els
 
 
 def model_parts():
@@ -288,7 +312,8 @@ def preview(m):
 
 # Hand drawn in the vanilla boat icons' way: the boat seen from above and to the side, a one pixel dark outline, the
 # hull's outside darker than its inside, light on the top edges. Keys: . clear, o outline, H hull side, h hull shade,
-# I inside planks, i inside shade, R rail, D dragon, E eye, B shield blue, S shield white, C chest, L latch.
+# I inside planks, i inside shade, R rail, D dragon, E eye, B shield blue, S shield white, c chest lid, k chest
+# seam, L lock, C chest base.
 ICON = [
     "................",
     ".oo.............",
@@ -300,9 +325,9 @@ ICON = [
     ".oRIiiiiiiiiIRo.",
     ".oRIiiiiiiiiIRo.",
     ".oHRRRRRRRRRRHo.",
-    ".oHBBHSSHBBHCLo.",
-    ".oHBhHShHBhHCCo.",
-    "..oHHHHHHHHHHHoo",
+    ".oHBBHSSHBBccco.",
+    ".oHBhHShHBhkLko.",
+    "..oHHHHHHHHCCCoo",
     "...oHhhhhhhhhDDo",
     "....ooooooooooo.",
     "................",
@@ -311,7 +336,7 @@ ICON = [
 ICON_COLOURS = {
     "o": (41, 23, 15), "H": (71, 55, 37), "h": (52, 40, 27), "I": (118, 87, 45), "i": (99, 76, 44),
     "R": (135, 97, 52), "D": (84, 64, 44), "E": (110, 205, 235), "B": (52, 72, 150),
-    "S": (214, 214, 204), "C": (155, 111, 59), "L": (190, 190, 190),
+    "S": (214, 214, 204), "c": (168, 116, 52), "k": (66, 44, 20), "C": (140, 94, 42), "L": (196, 196, 196),
 }
 
 
@@ -322,6 +347,24 @@ def icon():
             if ch != ".":
                 img.putpixel((x, y), ICON_COLOURS[ch] + (255,))
     return img
+
+
+def chest_closeup(m):
+    """The chest side up close: straight on and from a little ahead, centred on the chest."""
+    import preview_model as pm
+    from PIL import ImageDraw
+    mm = json.loads(json.dumps(m))
+    for el in mm["elements"]:
+        el["from"] = [el["from"][0] - 7, el["from"][1] + 5.25, el["from"][2]]
+        el["to"] = [el["to"][0] - 7, el["to"][1] + 5.25, el["to"][2]]
+    views = [("chest side, straight on", 90, 0), ("chest side, from ahead and above", 60, -20)]
+    imgs = [pm.render(mm, pm.ASSETS, yaw, pitch, size=360, scale=34.0) for _, yaw, pitch in views]
+    out = Image.new("RGB", (360 * len(imgs), 376), (20, 20, 26))
+    d = ImageDraw.Draw(out)
+    for i, (im, (v, _, _)) in enumerate(zip(imgs, views)):
+        out.paste(im.convert("RGB"), (i * 360, 16))
+        d.text((i * 360 + 6, 3), v, fill=(230, 230, 230))
+    out.save(os.path.join(pm.OUT, NAME + "_chest.png"))
 
 
 def icon_sheet(ours):
@@ -358,6 +401,7 @@ def main():
         f.write("\n")
     print(NAME, len(m["elements"]), "elements")
     preview(m)
+    chest_closeup(m)
     icon_sheet(ic)
 
 

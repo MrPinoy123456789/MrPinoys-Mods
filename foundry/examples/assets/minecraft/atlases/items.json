@@ -41,6 +41,10 @@
       "resource": "kingdoms:entity/equipment/humanoid/runesteel"
     },
     {
+      "type": "minecraft:single",
+      "resource": "minecraft:entity/chest/normal"
+    },
+    {
       "type": "minecraft:paletted_permutations",
       "palette_key": "minecraft:trim_base",
       "permutations": {
