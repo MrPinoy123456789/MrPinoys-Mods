@@ -66,7 +66,8 @@ import java.util.UUID;
  *   <li>It cannot be hurt, pushed, moved, killed or stripped; it has no gravity and puts out any fire. It is an ordinary
  *       saved entity (a mannequin never despawns), so it survives restarts and chunk unloads with its chunk. The
  *       command and the spot live in {@code click_mannequins.json}, keyed by the entity's UUID; a tagged mannequin that
- *       loads with no entry there (one removed while its chunk was unloaded) is discarded.</li>
+ *       loads with no entry there (one removed while its chunk was unloaded) is discarded, unless the file could not be
+ *       read at start: then nothing is discarded and the bad file is kept beside the new one.</li>
  *   <li>Its head turns toward the nearest player within 8 blocks, up to 70 degrees off the way it faces.</li>
  *   <li>The skin is a player name or a MineSkin link or id ({@link MannequinSkins}); {@code skin} changes it on any
  *       mannequin looked at, Charter's or not.</li>
@@ -101,6 +102,11 @@ public final class ClickMannequins {
     private static final Set<Mannequin> LOADED = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private static final Map<UUID, Integer> LAST_CLICK = new HashMap<>();
     private static int ticks;
+    /**
+     * Whether the saved list could not be read at start. Then nothing is discarded on load (an unlisted mannequin just
+     * runs nothing) and the unreadable file is kept beside the new one, so a broken file never deletes a mannequin.
+     */
+    private static boolean unreadable;
 
     private ClickMannequins() {
     }
@@ -119,6 +125,7 @@ public final class ClickMannequins {
             if (!(entity instanceof Mannequin m) || !m.entityTags().contains(TAG)) return;
             Spot spot = SPOTS.get(m.getUUID());
             if (spot == null) {
+                if (unreadable) return;
                 CharterMod.LOG.info("[Mannequin] Discarding a click mannequin with no saved entry at {}", m.blockPosition().toShortString());
                 m.discard();
                 return;
@@ -129,6 +136,8 @@ public final class ClickMannequins {
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof Mannequin m) LOADED.remove(m);
         });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                LAST_CLICK.remove(handler.player.getUUID()));
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !isClick(entity));
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> !isClick(entity));
 
@@ -331,8 +340,9 @@ public final class ClickMannequins {
         }
     }
 
-    /** Back on its spot if anything moved it, still, and not burning. */
+    /** Back on its spot if anything moved it, out of any boat or cart, still, and not burning. */
     private static void hold(Mannequin m, Spot spot) {
+        if (m.isPassenger()) m.stopRiding();
         if (m.position().distanceToSqr(spot.x, spot.y, spot.z) > 1.0E-4 || Mth.abs(Mth.wrapDegrees(m.getYRot() - spot.yaw)) > 0.01F) {
             m.snapTo(spot.x, spot.y, spot.z, spot.yaw, m.getXRot());
             m.setYBodyRot(spot.yaw);
@@ -378,7 +388,9 @@ public final class ClickMannequins {
                         .then(Commands.argument("skin", StringArgumentType.greedyString())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(c.getSource().getOnlinePlayerNames(), b))
                                 .executes(ClickMannequins::skinCommand)))
-                .then(Commands.literal("remove").executes(ClickMannequins::removeCommand))
+                .then(Commands.literal("remove").executes(ClickMannequins::removeCommand)
+                        .then(Commands.argument("number", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                                .executes(ClickMannequins::removeNumberCommand)))
                 .then(Commands.literal("list").executes(ClickMannequins::listCommand));
     }
 
@@ -408,7 +420,8 @@ public final class ClickMannequins {
     /** {@code skin <player name | MineSkin link or id>} on any mannequin looked at, Charter's or not. */
     private static int skinCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer staff = ctx.getSource().getPlayerOrException();
-        Mannequin m = lookedAt(staff, e -> e instanceof Mannequin);
+        // Any mannequin but a combat log body, whose skin is the player who logged out.
+        Mannequin m = lookedAt(staff, e -> e instanceof Mannequin && !charter.mc.combat.CombatLog.isBody(e));
         if (m == null) return fail(ctx, Text.get("mannequin.look_at_any"));
         String skin = StringArgumentType.getString(ctx, "skin").strip();
         if (!MannequinSkins.valid(skin)) return fail(ctx, Text.get("mannequin.skin_bad"));
@@ -445,6 +458,30 @@ public final class ClickMannequins {
         return 1;
     }
 
+    /**
+     * {@code remove <number>}: the entry with that number in {@code list}, for one staff cannot look at (its chunk is
+     * away, or the entity was lost). A loaded one goes at once; an unloaded one is discarded when its chunk loads.
+     */
+    private static int removeNumberCommand(CommandContext<CommandSourceStack> ctx) {
+        int number = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "number");
+        List<Spot> all = spots();
+        if (number > all.size()) return fail(ctx, Text.get("mannequin.no_number", "number", number));
+        Spot spot = all.get(number - 1);
+        UUID id = UUID.fromString(spot.id);
+        MinecraftServer server = ctx.getSource().getServer();
+        Mannequin loaded = null;
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.getEntity(id) instanceof Mannequin m) loaded = m;
+        }
+        if (loaded != null) remove(loaded);
+        else {
+            SPOTS.remove(id);
+            save(server);
+        }
+        ctx.getSource().sendSuccess(() -> Chat.good(Text.get("mannequin.removed", "command", spot.command)), true);
+        return 1;
+    }
+
     private static int listCommand(CommandContext<CommandSourceStack> ctx) {
         List<Spot> all = spots();
         if (all.isEmpty()) {
@@ -452,8 +489,10 @@ public final class ClickMannequins {
             return 0;
         }
         ctx.getSource().sendSuccess(() -> Chat.line(Text.get("mannequin.list_head", "count", all.size())), false);
-        for (Spot s : all) {
-            ctx.getSource().sendSuccess(() -> Chat.line(Text.get("mannequin.list_line", "command", s.command,
+        for (int i = 0; i < all.size(); i++) {
+            Spot s = all.get(i);
+            int number = i + 1;
+            ctx.getSource().sendSuccess(() -> Chat.line(Text.get("mannequin.list_line", "number", number, "command", s.command,
                     "x", (int) Math.floor(s.x), "y", (int) Math.floor(s.y), "z", (int) Math.floor(s.z), "dimension", s.dimension)), false);
         }
         return all.size();
@@ -473,6 +512,7 @@ public final class ClickMannequins {
     /** Reads the saved list again. Public for gametests, to stand in for a restart. */
     public static void load(MinecraftServer server) {
         SPOTS.clear();
+        unreadable = false;
         Path f = file(server);
         if (!Files.exists(f)) return;
         try {
@@ -487,7 +527,15 @@ public final class ClickMannequins {
                 }
             }
         } catch (IOException | RuntimeException e) {
-            CharterMod.LOG.warn("Could not read {} ({}); no click mannequins loaded", f, e.getMessage());
+            unreadable = true;
+            Path kept = f.resolveSibling("click_mannequins.unreadable-" + System.currentTimeMillis() + ".json");
+            try {
+                Files.copy(f, kept);
+            } catch (IOException copy) {
+                CharterMod.LOG.warn("Could not keep a copy of {} ({})", f, copy.getMessage());
+            }
+            CharterMod.LOG.warn("Could not read {} ({}); kept it as {}. No click mannequin is discarded until a restart reads a good file",
+                    f, e.getMessage(), kept.getFileName());
         }
     }
 
@@ -496,7 +544,14 @@ public final class ClickMannequins {
         Path f = file(server);
         try {
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(new ArrayList<>(SPOTS.values())), StandardCharsets.UTF_8);
+            // Written beside it and moved over it, so a crash mid write never leaves half a file.
+            Path temp = f.resolveSibling(f.getFileName() + ".tmp");
+            Files.writeString(temp, GSON.toJson(new ArrayList<>(SPOTS.values())), StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(temp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             CharterMod.LOG.warn("Could not write {} ({})", f, e.getMessage());
         }

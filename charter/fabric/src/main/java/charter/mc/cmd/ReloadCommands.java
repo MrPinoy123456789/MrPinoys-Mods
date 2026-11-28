@@ -42,6 +42,8 @@ public final class ReloadCommands {
      * {@code keepRadiusChunks} and {@code seasonPlotRadius} are written into every keep's and outpost's claims when they
      * are placed: changed live, the gate, sieges and gap checks would use the new size against plots of the old one.
      */
+    /** Knobs whose values are secrets: a reload says they changed, never what to. */
+    static final Set<String> SECRET = Set.of("mineskinApiKey");
     static final Set<String> RESTART = Set.of("profile", "timeScale", "keepRadiusChunks", "seasonPlotRadius");
     /** Where the duel arena is: changed mid duel, both duellists would be "outside" it (audit 2026-11-15, 6). */
     static final Set<String> ARENA = Set.of("duelPit", "duelDimension", "duelRedGate", "duelRedStart", "duelBlueGate", "duelBlueStart",
@@ -171,7 +173,8 @@ public final class ReloadCommands {
                     continue;
                 }
                 field.set(live, now);
-                changed.add(field.getName() + ": " + shortly(a) + " to " + shortly(b));
+                changed.add(SECRET.contains(field.getName()) ? field.getName() + ": changed"
+                        : field.getName() + ": " + shortly(a) + " to " + shortly(b));
             } catch (ReflectiveOperationException | RuntimeException e) {
                 restart.add(field.getName());
             }

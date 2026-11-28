@@ -94,9 +94,31 @@ public final class ClickMannequinGameTest {
         }
     }
 
+    /**
+     * Runs {@code setup} now and {@code later} after a delay. The kit closes whatever happens: when setup throws, or
+     * after the later checks pass or fail.
+     */
+    private static void delayed(GameTestHelper helper, int ticks, java.util.function.Function<LandKit, Runnable> setup) {
+        LandKit kit = new LandKit(helper);
+        Runnable later;
+        try {
+            later = setup.apply(kit);
+        } catch (RuntimeException e) {
+            kit.close();
+            throw e;
+        }
+        helper.runAfterDelay(ticks, () -> {
+            try {
+                later.run();
+            } finally {
+                kit.close();
+            }
+        });
+    }
+
     @GameTest(maxTicks = 200)
     public void aClickRunsTheCommandAsThePlayerOnceASecond(GameTestHelper helper) {
-        LandKit kit = new LandKit(helper);
+        delayed(helper, ClickMannequins.COOLDOWN_TICKS + 2, kit -> {
         ServerPlayer staff = operator(kit);
         stand(kit, staff, kit.border - 10.5, kit.zc + 0.5, 0.0F);
         Mannequin m = ClickMannequins.add(staff, "Steve", "clickprobe click");
@@ -117,21 +139,24 @@ public final class ClickMannequinGameTest {
         UseEntityCallback.EVENT.invoker().interact(plain, kit.level, InteractionHand.OFF_HAND, m, null);
         helper.assertTrue(ClickProbe.runs("click").size() == 1, "A second click inside the cooldown ran the command again");
 
-        helper.runAfterDelay(ClickMannequins.COOLDOWN_TICKS + 2, () -> {
+        return () -> {
+          try {
             float health = m.getHealth();
             InteractionResult hit = AttackEntityCallback.EVENT.invoker().interact(plain, kit.level, InteractionHand.MAIN_HAND, m, null);
             helper.assertTrue(hit != InteractionResult.PASS, "A left click on it went on to an attack");
             helper.assertTrue(ClickProbe.runs("click").size() == 2, "A left click after the cooldown did not run the command");
             helper.assertTrue(m.isAlive() && m.getHealth() == health, "A left click hurt it");
-            ClickMannequins.remove(m);
-            kit.close();
             helper.succeed();
+          } finally {
+            ClickMannequins.remove(m);
+          }
+        };
         });
     }
 
     @GameTest(maxTicks = 200)
     public void playersCannotHurtMoveOrBurnIt(GameTestHelper helper) {
-        LandKit kit = new LandKit(helper);
+        delayed(helper, 3, kit -> {
         ServerPlayer staff = operator(kit);
         double x = kit.border - 10.5, z = kit.zc + 0.5;
         stand(kit, staff, x, z, 0.0F);
@@ -147,14 +172,41 @@ public final class ClickMannequinGameTest {
         m.push(2.0, 0.5, 0.0);
         m.setPos(x + 3, kit.y + 1, z);
         m.igniteForSeconds(5);
-        helper.runAfterDelay(3, () -> {
+        // An empty boat seats a pushable mob that bumps into it: it gets out at once.
+        var boat = EntityTypes.OAK_BOAT.create(kit.level, EntitySpawnReason.COMMAND);
+        boat.snapTo(x + 3, kit.y, z, 0.0F, 0.0F);
+        kit.level.addFreshEntity(boat);
+        m.startRiding(boat, true, false);
+        helper.assertTrue(m.isPassenger(), "The test boat did not seat it");
+        return () -> {
+          try {
+            helper.assertTrue(!m.isPassenger(), "It is still sitting in a boat");
             helper.assertTrue(m.position().distanceToSqr(x, kit.y, z) < 1.0E-4, "It was moved off its spot: " + m.position());
             helper.assertTrue(!m.isOnFire(), "It is still burning");
             helper.assertTrue(m.isAlive() && !m.isRemoved(), "It is gone");
-            ClickMannequins.remove(m);
-            kit.close();
             helper.succeed();
+          } finally {
+            boat.discard();
+            ClickMannequins.remove(m);
+          }
+        };
         });
+    }
+
+    @GameTest(maxTicks = 100)
+    public void removeByNumberTakesOneStaffCannotSee(GameTestHelper helper) {
+        try (LandKit kit = new LandKit(helper)) {
+            ServerPlayer staff = operator(kit);
+            stand(kit, staff, kit.border - 10.5, kit.zc + 0.5, 0.0F);
+            Mannequin m = ClickMannequins.add(staff, "Steve", "clickprobe numbered");
+            int number = ClickMannequins.spots().stream().map(sp -> sp.id).toList().indexOf(m.getUUID().toString()) + 1;
+            // Turned away from it, so nothing is looked at: the number alone finds it.
+            stand(kit, staff, kit.border - 10.5, kit.zc + 5.5, 0.0F);
+            run(kit, staff, "charter admin mannequin remove " + number);
+            deop(kit, staff);
+            helper.assertTrue(m.isRemoved() && ClickMannequins.spot(m) == null, "remove " + number + " did not take it away");
+            helper.succeed();
+        }
     }
 
     @GameTest(maxTicks = 100)
