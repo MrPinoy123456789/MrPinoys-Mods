@@ -149,4 +149,68 @@ public final class WingArmourGameTest {
         p.closeContainer();
         helper.succeed();
     }
+    /**
+     * Runs vanilla's glide step for ticks 0 to {@code ticks} - 1 of a glide already under way (a start needs a crouch,
+     * FairyFlight), as LivingEntity.aiStep would; true when the player was still gliding at the end.
+     */
+    private static boolean glide(ServerPlayer p, int ticks) throws Exception {
+        p.setOnGround(false);
+        p.startFallFlying();
+        var flyTicks = LivingEntity.class.getDeclaredField("fallFlyTicks");
+        flyTicks.setAccessible(true);
+        var step = LivingEntity.class.getDeclaredMethod("updateFallFlying");
+        step.setAccessible(true);
+        for (int t = 0; t < ticks; t++) {
+            p.setOnGround(false);
+            flyTicks.setInt(p, t);
+            step.invoke(p);
+        }
+        return p.isFallFlying();
+    }
+
+    /**
+     * Owner, 2026-11-28: "remove flying damaging chest plate for fairies and fae". A Fae gliding 100 ticks in an armoured
+     * elytra keeps its wear, a plain elytra still wears the same way, a hit still wears the armoured one, and the
+     * chestplate it turns back into has the hit's wear and nothing from the glide.
+     */
+    @GameTest(maxTicks = 20)
+    public void glidingNeverWearsArmouredWingsButHitsDo(GameTestHelper helper) throws Exception {
+        var fae = helper.makeMockServerPlayerInLevel();
+        fae.setGameMode(GameType.SURVIVAL);
+        var at = helper.absoluteVec(new Vec3(1.5, 2, 1.5));
+        fae.snapTo(at.x, at.y, at.z, 0f, 0f);
+        foundry.mc.RaceTraitsRuntime.assignNode(fae, "race:faeloria");
+        TestPerms.grant(fae, "race:faeloria");
+        foundry.mc.Wings.wingedForTest(fae.getUUID(), true);
+        var plate = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        plate.setDamageValue(100);
+        fae.setItemSlot(EquipmentSlot.CHEST, plate);
+        WingArmour.dress(fae);
+        var wings = fae.getItemBySlot(EquipmentSlot.CHEST);
+        helper.assertTrue(WingArmour.isArmoured(wings), "the chestplate did not become wings: " + wings);
+        helper.assertTrue(glide(fae, 100), "the Fae stopped gliding");
+        helper.assertValueEqual(fae.getItemBySlot(EquipmentSlot.CHEST).getDamageValue(), 100, "wear after a 100 tick glide");
+        // the same 100 ticks do wear a plain elytra on another Fae (elytras are race gated), so the glide really ran
+        var other = helper.makeMockServerPlayerInLevel();
+        other.setGameMode(GameType.SURVIVAL);
+        other.snapTo(at.x, at.y, at.z, 0f, 0f);
+        foundry.mc.RaceTraitsRuntime.assignNode(other, "race:faeloria");
+        TestPerms.grant(other, "race:faeloria");
+        foundry.mc.Wings.wingedForTest(other.getUUID(), true);
+        other.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+        helper.assertTrue(glide(other, 100), "the other Fae stopped gliding");
+        helper.assertTrue(other.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() > 0, "a plain elytra should still wear from gliding");
+        // a player is safe from harm until their game says it has loaded the world; this one has, so the hit lands
+        var loaded = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredMethod("markClientLoaded");
+        loaded.setAccessible(true);
+        loaded.invoke(fae.connection);
+        float before = fae.getHealth();
+        fae.hurtServer(helper.getLevel(), fae.damageSources().cactus(), 6f);
+        helper.assertTrue(fae.getHealth() < before, "the hit did not land");
+        int hit = fae.getItemBySlot(EquipmentSlot.CHEST).getDamageValue();
+        helper.assertTrue(hit > 100, "a hit should still wear the armoured wings: " + hit);
+        var back = WingArmour.restore(helper.getLevel().registryAccess(), fae.getItemBySlot(EquipmentSlot.CHEST));
+        helper.assertValueEqual(back.getDamageValue(), hit, "the chestplate's wear when it turns back");
+        helper.succeed();
+    }
 }
