@@ -173,26 +173,23 @@ public final class ImageLinks {
         LAST_LINES.remove(player.getUUID());
     }
 
-    /** The label line (when there is one), then the link: clickable on Java, readable on Bedrock. */
+    /**
+     * The label in bold gold capitals (when there is one), then a bullet and the whole link, underlined and white. The
+     * line opens the link on a click on Java; Bedrock players read the same text and type it.
+     */
     public static List<Component> lines(Link link) {
         List<Component> out = new ArrayList<>();
-        if (!link.label().isEmpty()) out.add(Component.literal(link.label()).withStyle(ChatFormatting.GOLD));
+        if (!link.label().isEmpty()) {
+            out.add(Component.literal(link.label().toUpperCase(java.util.Locale.ROOT))
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        }
         URI uri = URI.create(link.url());
-        out.add(Component.literal(shown(link.url())).withStyle(style -> style
-                .withColor(ChatFormatting.AQUA)
-                .withUnderlined(true)
-                .withClickEvent(new ClickEvent.OpenUrl(uri))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("imagelink.hover"))))));
+        out.add(Component.literal("• ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal(link.url()).withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE))
+                .withStyle(style -> style
+                        .withClickEvent(new ClickEvent.OpenUrl(uri))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(Text.get("imagelink.hover"))))));
         return out;
-    }
-
-    /** The link as a player reads it: no {@code https://} and no trailing slash, the rest as typed. */
-    public static String shown(String url) {
-        String s = url;
-        if (s.regionMatches(true, 0, "https://", 0, 8)) s = s.substring(8);
-        else if (s.regionMatches(true, 0, "http://", 0, 7)) s = s.substring(7);
-        if (s.endsWith("/")) s = s.substring(0, s.length() - 1);
-        return s;
     }
 
     // ---- checking what staff typed ----

@@ -203,8 +203,10 @@ public final class ImageLinkGameTest {
             rightClick(player, frame, InteractionHand.MAIN_HAND, false);
             List<Component> lines = ImageLinks.LAST_LINES.get(player.getUUID());
             helper.assertTrue(lines != null && lines.size() == 2, "A right click did not give the label and the link: " + lines);
-            helper.assertTrue(lines.get(0).getString().equals(LABEL), "The first line is not the label: " + lines.get(0).getString());
-            helper.assertTrue(lines.get(1).getString().equals("discord.gg/mDDWyQ9Mu8"), "The link is not written out for Bedrock: " + lines.get(1).getString());
+            helper.assertTrue(lines.get(0).getString().equals("JOIN OUR DISCORD: 20 VALOR FOR LINKING"), "The first line is not the label in capitals: " + lines.get(0).getString());
+            helper.assertTrue(lines.get(0).getStyle().isBold(), "The label is not bold");
+            helper.assertTrue(lines.get(1).getString().equals("• " + URL), "The link is not written out for Bedrock: " + lines.get(1).getString());
+            helper.assertTrue(lines.get(1).getSiblings().get(0).getStyle().isUnderlined(), "The link is not underlined");
             helper.assertTrue(lines.get(1).getStyle().getClickEvent() instanceof ClickEvent.OpenUrl open && open.uri().toString().equals(URL),
                     "The link line does not open the link on a click");
             helper.assertTrue(lines.get(1).getStyle().getHoverEvent() != null, "The link line has no hover");
