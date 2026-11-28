@@ -192,7 +192,8 @@ final class AdminCommands {
                 .then(charter.mc.season.SeasonCommands.champion())
                 .then(charter.mc.season.HillWorld.admin())
                 .then(charter.mc.season.JuggernautWorld.admin())
-                .then(charter.mc.LocateMarker.admin());
+                .then(charter.mc.LocateMarker.admin())
+                .then(charter.mc.mannequin.ClickMannequins.admin());
     }
 
     private static CharterRuntime rt() {

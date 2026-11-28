@@ -941,6 +941,11 @@ public final class Knobs {
      * fight pauses meanwhile. Once per player per duel; 0 turns the grace off, so a drop is a loss at once.
      */
     public int duelRejoinSeconds = 30;
+    /**
+     * MineSkin API key for click mannequin skins given as a MineSkin link (owner, 2026-11-27). Blank sends none (MineSkin
+     * lists the key as optional for reading a skin); set one from account.mineskin.org if reads are refused or rate limited.
+     */
+    public String mineskinApiKey = "";
     /** The dimension the arena stands in. */
     public String duelDimension = "minecraft:overworld";
     /** The pit, as two corners {x1, y1, z1, x2, y2, z2}: duellists who leave it lose, anyone else in it during a duel is walked out. */

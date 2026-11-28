@@ -3116,5 +3116,22 @@
   "juggernaut.admin.unknown_area": "No build area called {name}.",
   "juggernaut.admin.no_ground": "{name} has no safe ground to stand on.",
   "juggernaut.area_gone": "The Juggernaut arena {area} is gone. The round is over.",
-  "juggernaut.admin.build_area": "PvP is off in this build area, so nobody could take the title. Turn it on with /charter admin area pvp <name> on."
+  "juggernaut.admin.build_area": "PvP is off in this build area, so nobody could take the title. Turn it on with /charter admin area pvp <name> on.",
+
+  "mannequin.subtitle_default": "(click)",
+  "mannequin.added": "Mannequin placed. A click runs /{command}.",
+  "mannequin.no_command": "Give it a command to run, like discord.",
+  "mannequin.not_placed": "Could not place a mannequin here.",
+  "mannequin.look_at": "Look at a click mannequin first.",
+  "mannequin.title_set": "Title set.",
+  "mannequin.subtitle_set": "Subtitle set.",
+  "mannequin.removed": "Mannequin for /{command} removed.",
+  "mannequin.list_none": "No click mannequins yet.",
+  "mannequin.list_head": "{count} click mannequin(s):",
+  "mannequin.list_line": "/{command} at {x} {y} {z} in {dimension}",
+  "mannequin.look_at_any": "Look at a mannequin first.",
+  "mannequin.skin_bad": "Use a player name or a MineSkin link.",
+  "mannequin.skin_fetching": "Getting the skin from MineSkin.",
+  "mannequin.skin_set": "Skin set.",
+  "mannequin.skin_failed": "MineSkin had no skin for that link."
 }

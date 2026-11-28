@@ -8,10 +8,12 @@
   "environment": "server",
   "entrypoints": {
     "main": [
-      "charter.gametest.ShieldOffForGametests"
+      "charter.gametest.ShieldOffForGametests",
+      "charter.gametest.ClickProbe"
     ],
     "fabric-gametest": [
       "charter.gametest.SpikeGameTest",
+      "charter.gametest.ClickMannequinGameTest",
       "charter.gametest.StoreGameTest",
       "charter.gametest.VoteCommandGameTest",
       "charter.gametest.LandPlacementGameTest",
