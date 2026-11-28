@@ -13,9 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * The Skarn's Longship ({@link foundry.mc.Longships}): a plain boat (two seats of its own) on which a crouching right
- * click opens the clicker's own hold ({@link foundry.mc.LongshipHold}; anyone not a Skarn is told it is a Skarn's). It is in the boat's own interact, after every mod's entity use check
- * (Charter's land), so the hold is refused wherever using the boat would be. A plain boat answers a crouching click with
- * nothing, so nothing vanilla is taken away.
+ * click opens the clicker's own hold ({@link foundry.mc.LongshipHold}; anyone not a Skarn is told it is a Skarn's). It
+ * is in the boat's own interact, after every mod's entity use check (Charter's land), so the hold is refused wherever
+ * using the boat would be. A lead or shears in hand pass through to vanilla, so a Longship still leashes and unleashes
+ * as any boat does.
  */
 @Mixin(AbstractBoat.class)
 abstract class LongshipBoat {
@@ -24,6 +25,8 @@ abstract class LongshipBoat {
         if (!(player instanceof ServerPlayer sp) || !player.isSecondaryUseActive()) return;
         var boat = (AbstractBoat) (Object) this;
         if (!foundry.mc.Longships.is(boat) || foundry.mc.Longships.isOld(boat)) return;
+        var held = player.getItemInHand(hand);
+        if (held.is(net.minecraft.world.item.Items.LEAD) || held.is(net.minecraft.world.item.Items.SHEARS)) return;
         foundry.mc.LongshipHold.open(sp, boat);
         cir.setReturnValue(InteractionResult.SUCCESS);
     }

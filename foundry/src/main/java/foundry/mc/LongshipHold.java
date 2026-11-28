@@ -112,7 +112,12 @@ public final class LongshipHold {
         }
     }
 
-    /** Moves a boat's unclaimed cargo into this player's hold, merging and filling; what does not fit drops at the boat. */
+    /**
+     * Moves a boat's unclaimed cargo into this player's hold, merging and filling; what does not fit drops at the boat.
+     * The boat (saved with its chunk) and the player (saved with the player data) would otherwise be written at different
+     * times, and a crash between the two would lose or copy the cargo; so the server saves both at once, here. That is a
+     * full save, but it happens once per old Longship, ever (review, 28 Nov).
+     */
     static void claim(ServerPlayer player, Entity boat) {
         var cargo = cargo(boat);
         if (cargo.stream().allMatch(ItemStack::isEmpty)) return;
@@ -126,6 +131,8 @@ public final class LongshipHold {
             if (!left.isEmpty()) Containers.dropItemStack(boat.level(), boat.getX(), boat.getY() + 0.5, boat.getZ(), left);
         }
         save(player, hold.getItems());
+        var server = player.level().getServer();
+        if (server != null) server.saveEverything(true, true, true);
     }
 
     /**
@@ -175,7 +182,8 @@ public final class LongshipHold {
             for (int i = 0; i < SIZE; i++) setSlot(i, new Slot(hold, i, 0, 0));
             setSlot(PACK_SLOT, GuiElementBuilder.from(LongshipLook.iconStack())
                     .setName(Component.literal("Pack up").withStyle(ChatFormatting.GOLD))
-                    .addLoreLine(Component.literal("Nobody aboard. Your hold stays with you.").withStyle(ChatFormatting.GRAY))
+                    .addLoreLine(Component.literal("Your Longship, nobody aboard.").withStyle(ChatFormatting.GRAY))
+                    .addLoreLine(Component.literal("Your hold stays with you.").withStyle(ChatFormatting.GRAY))
                     .setCallback((index, type, action, gui) -> {
                         if (press()) pack();
                     }));

@@ -31,10 +31,12 @@ import net.minecraft.world.phys.Vec3;
  *   <li>a crouching right click opens the clicker's own hold, which follows the Skarn from Longship to Longship
  *   ({@link LongshipHold}; the LongshipBoat mixin);</li>
  *   <li>nothing breaks it (permanently invulnerable), not a crash and not a hit; a creative player can still remove it;</li>
- *   <li>the hold's Pack up button packs it back into its item once nobody is aboard; the hold stays with the player.</li>
+ *   <li>the hold's Pack up button packs it back into its item once nobody is aboard; the hold stays with the player.
+ *   Only the Skarn who set it down may pack it (owner, 2026-11-28: "only the placer"); one with no recorded placer
+ *   (from before) any Skarn may, and whoever sets it down again is recorded.</li>
  * </ul>
  * It is no faster than any boat: boat speed is the rider's own game's to decide, and a faster one rubber bands. Java
- * players see it drawn as a longship ({@link LongshipLook}); Bedrock players see the chest boat.
+ * players see it drawn as a longship ({@link LongshipLook}); Bedrock players see the plain spruce boat.
  */
 public final class Longships {
     /** The mark on a Longship's boat entity, kept with it in the world save. */
@@ -99,7 +101,7 @@ public final class Longships {
         }
         AbstractBoat boat = spawn(level, hit.getLocation(), player.getYRot());
         if (boat == null || !level.noCollision(boat, boat.getBoundingBox())) return false;
-        boat.setAttached(LongshipHold.PLACER, player.getUUID().toString());
+        setPlacer(boat, player);
         level.addFreshEntity(boat);
         level.gameEvent(player, GameEvent.ENTITY_PLACE, hit.getLocation());
         player.getItemInHand(hand).consume(1, player);
@@ -137,6 +139,11 @@ public final class Longships {
         }
     }
 
+    /** Records who set a Longship down (only they may pack it). Public for tests. */
+    public static void setPlacer(Entity boat, ServerPlayer player) {
+        boat.setAttached(LongshipHold.PLACER, player.getUUID().toString());
+    }
+
     /** For tests: which land counts as foreign, or null for Charter's map again. */
     public static void foreignForTest(java.util.function.BiPredicate<ServerPlayer, net.minecraft.core.BlockPos> rule) {
         foreignForTest = rule;
@@ -160,6 +167,11 @@ public final class Longships {
      * drops where it was. Public for tests.
      */
     public static InteractionResult pack(ServerPlayer player, AbstractBoat boat) {
+        String placer = boat.getAttached(LongshipHold.PLACER);
+        if (placer != null && !placer.equals(player.getUUID().toString())) {
+            player.sendSystemMessage(Component.literal("This Longship isn't yours to pack."), true);
+            return InteractionResult.FAIL;
+        }
         if (boat.isRemoved()) return InteractionResult.FAIL;
         if (!boat.getPassengers().isEmpty()) {
             player.sendSystemMessage(Component.literal("Someone's aboard. Pack it once it's empty."), true);

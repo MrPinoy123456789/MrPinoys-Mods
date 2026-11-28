@@ -22,17 +22,18 @@ import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 
 /**
- * How a placed Longship looks (owner, 2026-11-28: "Skarn's Longship needs it's own custom art/asset", "Icon and boat"). The
- * real spruce chest boat stays for riding, its chest and its physics. Java's boat renderer ignores the invisible flag, so
- * the boat cannot be hidden; instead an item display riding the boat draws a longship (tools/gen_longship.py) whose hull,
- * deck and sides enclose the boat, with the boat's chest left standing on the deck as the sea chest.
+ * How a placed Longship looks (owner, 2026-11-28: "Skarn's Longship needs it's own custom art/asset", "Icon and boat", then
+ * a low vanilla style viking boat with a vanilla chest on its side). The real plain spruce boat stays for riding and its
+ * physics. Java's boat renderer ignores the invisible flag, so the boat cannot be hidden; instead an item display riding
+ * the boat draws the longship (tools/gen_longship.py), whose hull, rails and inner planks wrap the boat so no spruce
+ * shows. Old Longships, still chest boats, are turned into plain ones as they load ({@link #convertOld}).
  *
  * <p>The display is a passenger of the boat on the client only (Polymer), so the rider's own game carries it with the
- * boat every frame and it never takes a seat on the server. The client seats it like any passenger: 0.15 blocks forward
- * when it is alone, 0.6 back once anyone is aboard, at the boat's ride height. Its transformation takes that back off and
+ * boat every frame and it never takes a seat on the server. The client seats it like any passenger: in the middle when
+ * it is alone (a plain boat's single seat), 0.6 back once anyone is aboard, at the boat's ride height. Its transformation takes that back off and
  * turns the ship with the boat's yaw each tick. Nothing is saved: a display is made when the boat loads and destroyed when
  * it unloads, is packed up or is gone, so none pile up. Bedrock players never get it (Geyser cannot draw an item display
- * on 26.3) and see the plain chest boat, named Longship.
+ * on 26.3) and see the plain spruce boat, named Longship.
  */
 public final class LongshipLook {
     /** The client item naming the ship model (examples/assets/kingdoms/items/skarn_longship_hull.json). */

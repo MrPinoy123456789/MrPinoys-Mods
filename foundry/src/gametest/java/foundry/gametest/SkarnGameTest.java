@@ -555,4 +555,33 @@ public final class SkarnGameTest {
         two.discard();
         helper.succeed();
     }
+    /**
+     * Owner, 2026-11-28: "only the placer" packs a Longship. Another Skarn is turned away and the boat stays; the placer
+     * packs it; a Longship with no recorded placer (from before) any Skarn may pack; and a lead in hand on a crouching
+     * click is left to vanilla, not taken for the hold.
+     */
+    @GameTest(maxTicks = 20)
+    public void onlyThePlacerPacksALongship(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer placer = player(helper, 1.5, 2, 1.5, true);
+        ServerPlayer other = player(helper, 4.5, 2, 1.5, true);
+        var mine = (net.minecraft.world.entity.vehicle.boat.AbstractBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(2.5, 2, 3.5)), 0f);
+        var old = (net.minecraft.world.entity.vehicle.boat.AbstractBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(5.5, 2, 3.5)), 0f);
+        Longships.setPlacer(mine, placer);
+        level.addFreshEntity(mine);
+        level.addFreshEntity(old);
+        helper.assertTrue(Longships.pack(other, mine) == InteractionResult.FAIL && !mine.isRemoved(), "another Skarn packed someone's Longship");
+        helper.assertTrue(Longships.pack(placer, mine) == InteractionResult.SUCCESS && mine.isRemoved(), "the placer could not pack their Longship");
+        helper.assertTrue(Longships.pack(other, old) == InteractionResult.SUCCESS && old.isRemoved(), "a Longship with no placer was not packable");
+        // a lead on a crouching click goes to vanilla, not to the hold
+        var leashed = (net.minecraft.world.entity.vehicle.boat.AbstractBoat) Longships.spawn(level, helper.absoluteVec(new Vec3(2.5, 2, 6.5)), 0f);
+        level.addFreshEntity(leashed);
+        placer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LEAD));
+        placer.setShiftKeyDown(true);
+        leashed.interact(placer, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        helper.assertTrue(placer.containerMenu == placer.inventoryMenu, "a lead on a crouching click opened the hold");
+        placer.setShiftKeyDown(false);
+        leashed.discard();
+        helper.succeed();
+    }
 }
