@@ -248,4 +248,62 @@ public final class DrakariGameTest {
         Hunting.shearSpeed(drakari, null);
         helper.succeed();
     }
+    /**
+     * Review, 28 Nov: the shear speed is set from the aim, so it must not carry to another block. With the cobweb's
+     * bonus on and a diamond pickaxe in hand (about 42 times on a cobweb), a first hit on stone does not break it and
+     * an early finish on stone is turned back; the bonus still counts on another cobweb and on leaves.
+     */
+    @GameTest(maxTicks = 20)
+    public void shearSpeedNeverCarriesToAnotherBlock(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ServerPlayer drakari = player(helper, 2.5, 1, 1.5, true);
+        drakari.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        drakari.setOnGround(true);  // the sums below are for a player standing on the ground
+        BlockPos web = new BlockPos(1, 1, 3);
+        BlockPos web2 = new BlockPos(2, 1, 3);
+        BlockPos stone = new BlockPos(3, 1, 3);
+        BlockPos stone2 = new BlockPos(4, 1, 3);
+        helper.setBlock(web, Blocks.COBWEB);
+        helper.setBlock(web2, Blocks.COBWEB);
+        helper.setBlock(stone, Blocks.STONE);
+        helper.setBlock(stone2, Blocks.STONE);
+        double boost = Hunting.shearSpeed(drakari, helper.absolutePos(web));
+        helper.assertTrue(boost > 30, "the pickaxe on a cobweb should be sped up a lot: " + boost);
+        // the server's progress per tick: full on a cobweb, the plain pickaxe's on stone
+        var stoneState = Blocks.STONE.defaultBlockState();
+        float onStone = stoneState.getDestroyProgress(drakari, level, helper.absolutePos(stone));
+        float plainOnStone = 8f / 1.5f / 30f;
+        helper.assertTrue(Math.abs(onStone - plainOnStone) < 1e-4, "stone progress with the cobweb bonus on is " + onStone
+                + ", not the plain pickaxe's " + plainOnStone);
+        float onWeb = Blocks.COBWEB.defaultBlockState().getDestroyProgress(drakari, level, helper.absolutePos(web2));
+        helper.assertTrue(onWeb > 0.08, "another cobweb lost the bonus: " + onWeb);
+        // a first hit on stone does not break it
+        drakari.gameMode.handleBlockBreakAction(helper.absolutePos(stone),
+                net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, net.minecraft.core.Direction.UP,
+                level.getMaxY(), 1);
+        helper.assertBlockPresent(Blocks.STONE, stone);
+        // finishing it at once is turned back
+        drakari.gameMode.handleBlockBreakAction(helper.absolutePos(stone),
+                net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, net.minecraft.core.Direction.UP,
+                level.getMaxY(), 2);
+        helper.assertBlockPresent(Blocks.STONE, stone);
+        // and a finish on a second stone the first hit was never on
+        drakari.gameMode.handleBlockBreakAction(helper.absolutePos(stone2),
+                net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, net.minecraft.core.Direction.UP,
+                level.getMaxY(), 3);
+        helper.assertBlockPresent(Blocks.STONE, stone2);
+        // bare handed on leaves the bonus still counts, at the 0.85 rate: an instant break on the first hit
+        drakari.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        BlockPos leaves = new BlockPos(1, 1, 5);
+        helper.setBlock(leaves, Blocks.OAK_LEAVES);
+        Hunting.shearSpeed(drakari, helper.absolutePos(leaves));
+        float onLeaves = level.getBlockState(helper.absolutePos(leaves)).getDestroyProgress(drakari, level, helper.absolutePos(leaves));
+        helper.assertTrue(onLeaves >= Hunting.SHEAR_SPEED_SHARE * 15f / 0.2f / 30f - 1e-3, "leaves lost the bonus: " + onLeaves);
+        drakari.gameMode.handleBlockBreakAction(helper.absolutePos(leaves),
+                net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, net.minecraft.core.Direction.UP,
+                level.getMaxY(), 4);
+        helper.assertBlockNotPresent(Blocks.OAK_LEAVES, leaves);
+        Hunting.shearSpeed(drakari, null);
+        helper.succeed();
+    }
 }

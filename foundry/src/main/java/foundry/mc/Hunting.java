@@ -159,6 +159,24 @@ public final class Hunting {
     }
 
     /**
+     * The server's own break speed for this player on this block, with the shear speed taken back out unless it was
+     * worked out for this very block and the tool in hand (review, 28 Nov: the modifier is on the whole player and set
+     * from the last tick's aim, so a quick flick, or a client that keeps reporting a cobweb, could otherwise mine stone at
+     * about 42 times). Without it the server's own progress checks refuse the break: no instant break on the first hit,
+     * and a finished break too early is turned back. The NaturalShearsSpeed mixin asks, for Player.getDestroySpeed.
+     */
+    public static float guardShearSpeed(ServerPlayer player, BlockState state, float speed) {
+        AttributeInstance attribute = player.getAttribute(Attributes.BLOCK_BREAK_SPEED);
+        var have = attribute == null ? null : attribute.getModifier(SHEAR_SPEED);
+        if (have == null || have.amount() <= 0) return speed;
+        ShearKey key = SHEAR_KEY.get(player.getUUID());
+        boolean earned = key != null && key.state().getBlock() == state.getBlock()
+                && key.tool() == ItemStack.hashItemAndComponents(player.getMainHandItem())
+                && SHEAR_BOOST.getOrDefault(player.getUUID(), 0.0) > 0;
+        return earned ? speed : (float) (speed / (1 + have.amount()));
+    }
+
+    /**
      * The share of extra break speed this Drakari needs on this block: 0 unless Natural Shears covers it (shears give the
      * block itself and the held tool would not) and the held tool is slower than the share of plain shears. Worked out the
      * way the player's own game times it: the tool's speed (plus Efficiency when above 1), over 30 when the game thinks
