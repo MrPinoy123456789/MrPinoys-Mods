@@ -39,9 +39,9 @@ def models():
                     yield ns, name[:-5], os.path.join(folder, name)
 
 
-def extra_atlas_textures():
-    """Vanilla textures our pack adds to the items atlas (assets/minecraft/atlases/items.json single sources)."""
-    file = os.path.join(ASSETS, "minecraft", "atlases", "items.json")
+def extra_atlas_textures(atlas="items"):
+    """Vanilla textures our pack adds to an atlas (assets/minecraft/atlases/<atlas>.json single sources)."""
+    file = os.path.join(ASSETS, "minecraft", "atlases", atlas + ".json")
     if not os.path.isfile(file):
         return set()
     with open(file, encoding="utf8") as f:
@@ -59,6 +59,24 @@ def check(ns, name, path):
         model = json.load(f)
     tex = model.get("textures", {})
     extra = extra_atlas_textures()
+    extra_blocks = extra_atlas_textures("blocks")
+    # The 26.3 client rejects a whole item model whose textures come from more than one atlas ("Multiple atlases used
+    # in model") and draws the pink and black box instead (the Longship, 29 Nov: block planks plus a chest texture
+    # put in the items atlas).
+    atlases = {}
+    for key, ref in tex.items():
+        if ref.startswith("#") or key == "particle":
+            continue
+        full = ref if ":" in ref else "minecraft:" + ref
+        path = full.split(":", 1)[1]
+        # the client looks in the items atlas first, then the blocks atlas (MaterialBaker.bake)
+        if full in extra or path.startswith("item/"):
+            atlases.setdefault("items", []).append(key)
+        elif full in extra_blocks or path.startswith("block/"):
+            atlases.setdefault("blocks", []).append(key)
+    if len(atlases) > 1:
+        problems.append("textures come from more than one atlas (" + "; ".join(f"{a}: {', '.join(k)}" for a, k in sorted(atlases.items()))
+                        + "); the client rejects the model and draws a pink and black box. Put them all in one atlas.")
     for key, ref in tex.items():
         if ref.startswith("#"):
             continue
@@ -66,9 +84,9 @@ def check(ns, name, path):
         if full.startswith("minecraft:"):
             # a vanilla texture: it is in the game, not in our assets; it must be in an atlas the client stitches
             path = full.split(":", 1)[1]
-            if not path.startswith(ATLAS_FOLDERS) and full not in extra:
-                problems.append(f"texture {key} -> {ref} is a vanilla texture outside the items atlas; add it to "
-                                f"assets/minecraft/atlases/items.json or it draws pink and black")
+            if not path.startswith(ATLAS_FOLDERS) and full not in extra and full not in extra_blocks:
+                problems.append(f"texture {key} -> {ref} is a vanilla texture outside the item and block atlases; add "
+                                f"it to assets/minecraft/atlases/items.json (or blocks.json) or it draws pink and black")
             continue
         if not os.path.isfile(texture_file(ref)):
             problems.append(f"texture {key} -> {ref} has no PNG")

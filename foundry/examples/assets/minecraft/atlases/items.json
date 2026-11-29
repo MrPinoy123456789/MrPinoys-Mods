@@ -58,7 +58,7 @@
     },
     {
       "type": "minecraft:single",
-      "resource": "minecraft:entity/chest/normal"
+      "resource": "minecraft:block/lantern"
     },
     {
       "type": "minecraft:paletted_permutations",
