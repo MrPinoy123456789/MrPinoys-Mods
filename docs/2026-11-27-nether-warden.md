@@ -21,20 +21,39 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 - **Summon.** Right click any block of a Nether Fortress or Bastion with a Nether Warden Key, at y 50 or higher. Refused
   without room for its body above the spot (no low corridors), while another Warden fight runs, when the 49 by 49 arena touches kingdom land (Charter's public map), or for 30
   minutes after that same structure last woke. The key is used up. Five seconds of soul fire, then it rises.
-- **Boss.** A wither skeleton at scale 2.2 (about 5.3 blocks tall), named, with a purple boss bar. Always 600 health,
-  however many come (owner 2026-11-28: "Fixed, one set split"). Armour 10, no knockback taken, falls, walls and crowding never hurt it, explosions
-  hurt it at half, poison and wither never stay on it, fire never hurts it (a wither skeleton). Melee 11, which lands as
-  16 on Hard, knockback 1.5, speed 0.25, follow range 32, and its own Wither on hit. It holds a Soulrender that never drops.
+- **Raid boss** (owner 2026-11-28: "it needs to be much harder than the vanilla warden with mechanics", the raid boss
+  version). Built for 3 to 5 geared players. A wither skeleton at scale 2.2 (about 5.3 blocks tall), named, with a boss
+  bar. Always 1,500 health, however many come (the game caps a mob at 1,024, so it has 1,024 and every hit on it is
+  scaled by 1,024 / 1,500, which lasts exactly as long). Armour 10, no knockback at all, falls, walls and crowding never hurt it,
+  explosions hurt it at half, poison and wither never stay on it, fire never hurts it. Melee 20, which lands as about 30
+  on Hard (scaled by difficulty as usual), knockback 1.5, speed 0.25, follow range 32, and its own Wither on hit. It
+  holds a Soulrender that never drops.
 - **Leash.** A 24 block circle around the key spot. It walks back past 18 blocks (a new path once a second at most), is
   put back at the centre past 28 blocks or after 10 seconds outside, and drops any target outside the circle. If the
-  space fills up during the 5 second wake, it stays asleep and the key is spent. Leaving is always possible; the fight ends when nobody is in it for 10 seconds, or after
-  15 minutes.
-- **Specials**, every 5 seconds (3.5 in phase 2), chosen by distance, never the same twice in a row, each shown on the
-  ground first (1 to 2 seconds):
+  space fills up during the 5 second wake, it stays asleep and the key is spent. Leaving is always possible; the fight
+  ends when nobody is in it for 10 seconds, or after 15 minutes.
+- **Phase 1** (100 to 66 percent). Specials every 5 seconds, chosen by distance, never the same twice in a row, each
+  shown on the ground first (1 to 2 seconds):
   - **Soul Conduit**: a purple line toward a fighter out of sword reach (else the nearest), then a soul fire wave along it, 8 magic and Wither II for 3 s.
   - **Netherquake**: it leaps; a soul fire ring grows; 10 magic within 7 blocks, thrown back, burning 4 s.
-  - **Soul Summon** (every third pick, while under 6 minions): 2 race mobs, 3 in phase 2.
-  - **Rending Roar** (phase 2, at once and then every 45 s): Strength for 20 s, a tenth of its health back, 6 magic within 5 blocks, and more race mobs.
+  - **Soul Summon** (every third pick, while under 6 minions): 2 race mobs, 3 from phase 2.
+  - **Soul Boom**, on its own clock every 15 to 20 s in every phase: a charge sound and a pale blue line from the boss
+    through a fighter for 1.5 s, then a sonic beam along it, 12 damage that ignores armour to anyone on the line.
+- **Phase 2** (at 66 percent): a **soul shield**. The boss glows, a ring of soul fire turns about it, the boss bar turns
+  blue and reads "shielded. Break the Soul Anchors (N left)", and every hit on it is blocked (a spark and a clink, and
+  "The shield holds" over the hotbar). Four **Soul Anchors** appear 12 blocks out, small floating named blazes with 60
+  health that do nothing but stand, with a purple thread to the boss. Every 30 s the shield stands, each anchor still
+  up heals it 5 percent. The shield drops when all four are broken. Specials every 4 s, and **Rending Roar** joins (at
+  once and then every 45 s): Strength for 20 s, a tenth of its health back, 6 magic within 5 blocks, and more race
+  mobs. One huge hit can never skip the shield: it goes up at two thirds or below, once.
+- **Phase 3** (at 33 percent, only after the shield broke): **enraged**. The bar turns red, it moves faster (0.33) and
+  specials come every 2.5 s. Every 20 s a heartbeat sounds and 1 s later every fighter gets Darkness for 5 s. Every 8 s
+  a ring of soul fire grows under each fighter for 1.5 s, then hurts for 5 and burns for a second anyone still inside.
+- **Always.** A fighter more than 16 blocks from it for 5 s is warned ("The Warden's chains reach for you!", a chain
+  sound and a line to them) and pulled toward it a second later. If nobody hurts it for 10 s (shield down), it heals 2
+  percent a second until hit.
+- **Cleanup.** The boss, its minions and its anchors are tagged; every one is discarded when the fight ends, and any
+  that loads with no fight to own it (a crash or restart) is removed that tick. Nothing is kept past a restart.
 - **No harm to land.** No block is broken or lit, nothing explodes; burning only sets players alight.
 - **Loot: one set per kill**, however many fought (owner 2026-11-28): 1 or 2 netherite scrap always, an Ancient Ember
   at 15 percent, a Soul Shard at 10, the Trophy at 5. Each item goes whole to one fighter still in the circle who hurt
@@ -93,7 +112,7 @@ item icons, and the Trophy's Bedrock icon. `python tools/preview_model.py <model
 ## Cost
 
 No fight: one block use listener and one load listener. A fight: one controller tick, fighters read once a second from
-the level's player list, at most 6 minions. Race mobs: one tag check when a listed mob loads; one with displays ticks its
+the level's player list, at most 6 minions and 4 anchors. Race mobs: one tag check when a listed mob loads; one with displays ticks its
 display holder while it is loaded.
 
 ## Live checks owed
@@ -104,8 +123,9 @@ display holder while it is loaded.
    looks sit on the back, and the Hexer's hat sits on the witch's head (placed by guess).
 3. Bedrock: the boss shows as a big named wither skeleton holding the Soulrender, no errors in the Geyser log from the
    rig (Bedrock viewers are never sent it), and race mobs show as plain mobs with names.
-4. A real fight with 2 to 4 players in a fortress: pace, damage on Hard, the leash on fortress bridges, minions on
-   narrow bridges, and that nothing breaks or lights.
+4. A real fight with 3 to 5 geared players in a fortress: pace, damage on Hard (melee about 30, Soul Boom 12 through
+   armour), anchors reachable on fortress bridges (they float 12 blocks out and may hang over lava), the pull on
+   bridges, Darkness, and that nothing breaks or lights.
 5. The key refuses on kingdom land near a fortress, and the 30 minute cooldown holds for the whole fortress.
 
 ## Follow ups (not built)

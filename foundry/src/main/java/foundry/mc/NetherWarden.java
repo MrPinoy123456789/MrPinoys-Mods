@@ -5,11 +5,9 @@ import foundry.core.NetherWardenPlan.Attack;
 import foundry.core.RaceMobRules;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -30,6 +28,7 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -42,27 +41,37 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Nether Warden (owner spec and picks 2026-11-27; plan in {@link NetherWardenPlan}, notes in
- * docs/2026-11-27-nether-warden.md). A giant wither skeleton in crystal antlers, glowing ribs, pauldrons and a black
+ * The Nether Warden, a raid boss for 3 to 5 geared players (owner spec 2026-11-27; raid version 2026-11-28: "it needs to
+ * be much harder than the vanilla warden with mechanics"). Plan in {@link NetherWardenPlan}, notes in
+ * docs/2026-11-27-nether-warden.md. A giant wither skeleton in crystal antlers, glowing ribs, pauldrons and a black
  * banner ({@link MobRig}, Java only; Bedrock sees the giant named wither skeleton).
  *
  * <p><b>Summon.</b> A right click with a Nether Warden Key on any block of a Nether Fortress or a Bastion, at y 50 or
- * higher. One use event: nothing scans. Refused while another Warden fight runs, when the arena touches kingdom land
- * (Charter's public land map, the same check as the Cinder Warden), or for 30 minutes after that structure last woke.
+ * higher, with room for its body. One use event: nothing scans. Refused while another Warden fight runs, when the arena
+ * touches kingdom land (Charter's public map), or for 30 minutes after that structure last woke.
  *
- * <p><b>Fight.</b> One Nether Warden on the server at a time; its controller ticks only while the fight is on. The boss
- * walks and swings with its own wither skeleton AI (16 a hit on Hard, Wither on hit), is held to its arena by a leash,
- * and every few seconds the controller picks a special by the fighters' distances: Soul Conduit (a wave along a line),
- * Netherquake (a leap and a soul fire burst), Soul Summon (race mobs) and, at half health, Rending Roar. Every special
- * shows on the ground first, and hurts with magic damage credited to the boss. Nothing breaks, lights or explodes.
- * Leaving the arena is always possible: the boss never follows out, and the fight ends when nobody is left.
+ * <p><b>Fight.</b> 1,500 health, no knockback, about 30 a sword hit on Hard. One fight on the server; its controller ticks
+ * only while the fight is on.
+ * <ul>
+ *   <li><b>Phase 1</b> (above two thirds): Soul Conduit, Netherquake, Soul Summon, and Soul Boom on its own clock.</li>
+ *   <li><b>Phase 2</b> (at two thirds): a soul shield blocks every hit until the 4 Soul Anchors around the arena are
+ *   broken; every 30 s each anchor still standing heals it 5 percent. Rending Roar joins.</li>
+ *   <li><b>Phase 3</b> (a third, once the shield is broken): enraged. Quicker, Darkness every 20 s, soul fire rings.</li>
+ *   <li>Always: a fighter beyond 16 blocks for 5 s is pulled back to it; untouched for 10 s it heals 2 percent a second.</li>
+ * </ul>
+ * Every damaging move shows first (lines, rings or circles on the ground, a sound), and hurts with damage credited to the
+ * boss. Nothing breaks, lights or explodes. Leaving is always possible: it never follows out, and the fight ends when
+ * nobody is left, or after 15 minutes.
  *
- * <p><b>Loot.</b> Each fighter who hurt it and is in the arena at the end: 1 or 2 netherite scrap, and a roll each for an
- * Ancient Ember, a Soul Shard and the Trophy, straight into their inventory.
+ * <p><b>Loot.</b> One set per kill, each item to one fighter in the arena picked by damage dealt.
+ *
+ * <p><b>Cleanup.</b> The boss, minions and anchors carry a tag; any that load with no fight to own them (after a crash
+ * or restart) are removed at the end of that tick, and every one is discarded when a fight ends.
  */
 public final class NetherWarden {
     public static final String BOSS_TAG = "foundry.nether_warden";
     public static final String ADD_TAG = "foundry.nether_warden_add";
+    public static final String ANCHOR_NAME = "Soul Anchor";
 
     /** Whether a spot is in a Nether Fortress or a Bastion; returns the structure start, or null. A test may replace it. */
     public static StructureCheck structureCheck = NetherWarden::fortressAt;
@@ -76,17 +85,20 @@ public final class NetherWarden {
     /** Whether a kingdom holds land in a box; Charter's public map. A test may replace it. */
     public static CinderWarden.LandCheck landCheck = (d, x1, z1, x2, z2) -> CinderWarden.landCheck.held(d, x1, z1, x2, z2);
 
-    /** For tests: the boss and its minions stand still and it never attacks on its own, so other tests nearby are safe. */
+    /**
+     * For tests: the boss and its minions stand still, and nothing attacks or heals on its own clock (attacks, Soul
+     * Boom, rings, Darkness, the pull, the untouched heal), so other tests nearby are safe. The shield and anchors still work.
+     */
     public static boolean quiet;
 
     /** The lowest y a summon may be at. A test may lower it (gametest floors sit far below y 50). */
     public static int minY = NetherWardenPlan.MIN_Y;
 
     private static final Map<Long, Long> COOLING = new HashMap<>();
-    private static final List<net.minecraft.world.entity.Entity> STRAYS = new ArrayList<>();
+    private static final List<Entity> STRAYS = new ArrayList<>();
     private static Fight fight;
-    /** True while the boss is being hurt again at half for an explosion (so that hit is let through). */
-    private static boolean halving;
+    /** True while the boss is being hurt again at its scaled amount (so that hit is let through). */
+    private static boolean rescaling;
 
     private NetherWarden() {}
 
@@ -101,26 +113,32 @@ public final class NetherWarden {
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (fight == null || entity != fight.boss) return true;
+            if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
+            // the soul shield takes every hit while the anchors stand
+            if (fight.shieldUp) {
+                fight.shieldSpark(source);
+                return false;
+            }
             if (source.is(DamageTypeTags.IS_FALL)) return false;
             // a giant can brush a ceiling or be crowded; that never hurts it
             if (source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL) || source.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING)) {
                 return false;
             }
-            if (source.is(DamageTypeTags.IS_EXPLOSION) && !halving) {
-                // resistant to explosions: the same hit at half
-                halving = true;
-                try {
-                    entity.hurtServer(fight.level, source, amount / 2f);
-                } finally {
-                    halving = false;
-                }
-                return false;
+            if (rescaling) return true;
+            // 1,024 health (the game's cap) taking hits scaled to last as long as 1,500; explosions at half on top
+            float scaled = (float) (amount * NetherWardenPlan.damageScale() * (source.is(DamageTypeTags.IS_EXPLOSION) ? 0.5 : 1));
+            rescaling = true;
+            try {
+                entity.hurtServer(fight.level, source, scaled);
+            } finally {
+                rescaling = false;
             }
-            return true;
+            return false;
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (fight != null && entity == fight.boss && source.getEntity() instanceof ServerPlayer p && taken > 0) {
                 fight.damage.merge(p.getUUID(), (double) taken, Double::sum);
+                fight.lastHurt = fight.now();
             }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -129,7 +147,8 @@ public final class NetherWarden {
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             var tags = entity.entityTags();
             if (!tags.contains(BOSS_TAG) && !tags.contains(ADD_TAG)) return;
-            if (fight == null || (entity != fight.boss && !fight.adds.contains(entity))) STRAYS.add(entity);
+            // an entity of the fight that is on carries its tag from before it was added; anything else is left over
+            if (fight == null || !tags.contains(fight.ownTag)) STRAYS.add(entity);
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (fight != null && entity == fight.boss && !fight.boss.isDeadOrDying()) fight.end(Ending.LOST);
@@ -211,9 +230,29 @@ public final class NetherWarden {
         return fight == null ? List.of() : List.copyOf(fight.adds);
     }
 
+    /** Soul Anchors standing (for tests). */
+    public static List<Mob> anchors() {
+        return fight == null ? List.of() : List.copyOf(fight.anchors);
+    }
+
+    /** Whether the soul shield is up (for tests). */
+    public static boolean shielded() {
+        return fight != null && fight.shieldUp;
+    }
+
+    /** The phase the fight is in (for tests). */
+    public static int phase() {
+        return fight == null ? 0 : fight.phase;
+    }
+
     /** For tests: makes the fight that is on this many ticks old. */
     public static void age(int ticks) {
         if (fight != null) fight.startTick = fight.level.getServer().getTickCount() - ticks;
+    }
+
+    /** For tests: makes the anchors' next heal pulse due now. */
+    public static void pulseNow() {
+        if (fight != null && fight.shieldUp) fight.nextPulse = fight.now();
     }
 
     /** For tests: runs one special at once, on the current fighters. */
@@ -244,6 +283,7 @@ public final class NetherWarden {
             MobRig.Piece.model("kingdoms:nether_warden_pauldrons", 0, 18, 0, false, 1f, false));
 
     private static final DustParticleOptions SOUL_DUST = new DustParticleOptions(0x9A3CE6, 1.4f);
+    private static final DustParticleOptions BOOM_DUST = new DustParticleOptions(0x6FE3FF, 1.2f);
 
     private static final class Fight {
         final ServerLevel level;
@@ -254,21 +294,38 @@ public final class NetherWarden {
         MobRig.Rig rig;
         double maxHealth;
         final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.literal(NetherWardenPlan.NAME),
-                BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_10);
+                BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_6);
         /** Damage each player dealt to the boss, in the order they first hit it. */
         final Map<UUID, Double> damage = new java.util.LinkedHashMap<>();
         long outsideSince = -1;
         long nextRepath;
         final List<ServerPlayer> fighters = new ArrayList<>();
         final List<Mob> adds = new ArrayList<>();
+        final List<Mob> anchors = new ArrayList<>();
         final Random random = new Random();
         long lastFighterSeen;
+        long lastHurt;
         long nextAttack;
         long nextRoar;
+        long nextBoom;
+        long nextDarkness;
+        long nextRings;
         int picks;
         int phase = 1;
+        boolean shieldRaised;
+        boolean shieldUp;
+        long shieldTick;
+        long nextPulse;
+        long lastSpark;
         Attack last;
         Pending pending;
+        Pending boom;
+        Pending rings;
+        /** Fighters beyond the anti kite range, since when; and those marked to be pulled, when. */
+        final Map<UUID, Long> farSince = new HashMap<>();
+        final Map<UUID, Long> pulls = new HashMap<>();
+        /** Tag on everything this fight makes, put on before it is added, so the stray check knows it at once. */
+        final String ownTag = "foundry.nw." + UUID.randomUUID();
 
         Fight(ServerLevel level, BlockPos spot, long now) {
             this.level = level;
@@ -303,15 +360,21 @@ public final class NetherWarden {
             leash();
             boss.removeEffect(MobEffects.POISON);
             boss.removeEffect(MobEffects.WITHER);
-            bar.setProgress((float) Math.max(0, Math.min(1, boss.getHealth() / maxHealth)));
             adds.removeIf(a -> a.isRemoved() || !a.isAlive());
-            int nowPhase = NetherWardenPlan.phase(boss.getHealth() / maxHealth);
-            if (nowPhase != phase) {
-                phase = nowPhase;
-                nextRoar = now;
-                say("The Nether Warden roars. Its fire burns brighter.");
-            }
+            anchors.removeIf(a -> a.isRemoved() || !a.isAlive());
+            double frac = boss.getHealth() / maxHealth;
+            if (NetherWardenPlan.raiseShield(frac, shieldRaised)) raiseShield(now);
+            if (shieldUp) shieldTick(now);
+            // while the shield stands it is phase 2, even if the anchors have healed it back above two thirds
+            int nowPhase = shieldUp ? 2 : NetherWardenPlan.phase(frac, shieldRaised);
+            if (nowPhase != phase) enterPhase(nowPhase, now);
+            bar.setProgress((float) Math.max(0, Math.min(1, boss.getHealth() / maxHealth)));
             if (now % 4 == 0) handFire();
+            if (!quiet) {
+                regen(now);
+                antiKite(now);
+                timers(now);
+            }
             if (pending != null) {
                 if (now % 4 == 0) telegraph(pending);
                 if (now >= pending.at()) {
@@ -345,6 +408,228 @@ public final class NetherWarden {
             }
         }
 
+        void enterPhase(int nowPhase, long now) {
+            phase = nowPhase;
+            if (phase >= 2) nextRoar = now;
+            if (phase == 3) {
+                set(boss, Attributes.MOVEMENT_SPEED, NetherWardenPlan.ENRAGED_SPEED);
+                nextDarkness = now + NetherWardenPlan.DARKNESS_WARNING;
+                nextRings = now + 40;
+                nextAttack = Math.min(nextAttack, now + 20);
+                say("The Nether Warden is enraged.");
+                level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 2f, 0.7f);
+            }
+            barName();
+        }
+
+        void barName() {
+            String name = NetherWardenPlan.NAME;
+            if (shieldUp) {
+                name += ": shielded. Break the Soul Anchors (" + anchors.size() + " left)";
+            } else if (phase == 3) {
+                name += ": enraged";
+            }
+            bar.setName(Component.literal(name));
+            bar.setColor(shieldUp ? BossEvent.BossBarColor.BLUE : phase == 3 ? BossEvent.BossBarColor.RED : BossEvent.BossBarColor.PURPLE);
+        }
+
+        // ---- phase 2: the soul shield and its anchors ----
+
+        void raiseShield(long now) {
+            shieldRaised = true;
+            shieldUp = true;
+            shieldTick = now;
+            nextPulse = NetherWardenPlan.nextAnchorPulse(now);
+            boss.setGlowingTag(true);
+            for (int i = 0; i < NetherWardenPlan.ANCHORS; i++) {
+                double angle = Math.PI * 2 * i / NetherWardenPlan.ANCHORS + Math.PI / 4;
+                Vec3 at = new Vec3(centre.x + Math.cos(angle) * NetherWardenPlan.ANCHOR_RADIUS, centre.y + 1.5,
+                        centre.z + Math.sin(angle) * NetherWardenPlan.ANCHOR_RADIUS);
+                Mob anchor = makeAnchor(at);
+                if (anchor != null) anchors.add(anchor);
+            }
+            say("A soul shield wraps the Warden. Break the 4 Soul Anchors!");
+            level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 3f, 0.6f);
+            barName();
+        }
+
+        /** A Soul Anchor: a small floating blaze that does nothing but stand, glow and be broken. Bedrock sees a named blaze. */
+        Mob makeAnchor(Vec3 at) {
+            var mob = EntityTypes.BLAZE.create(level, EntitySpawnReason.EVENT);
+            if (mob == null) return null;
+            mob.addTag(ADD_TAG);
+            mob.addTag(ownTag);
+            mob.addTag(foundry.core.NetherMobRules.STAMPED);
+            mob.setCustomName(Component.literal(ANCHOR_NAME));
+            mob.setCustomNameVisible(true);
+            set(mob, Attributes.MAX_HEALTH, NetherWardenPlan.ANCHOR_HEALTH);
+            set(mob, Attributes.SCALE, 0.75);
+            set(mob, Attributes.KNOCKBACK_RESISTANCE, 1);
+            mob.setHealth((float) NetherWardenPlan.ANCHOR_HEALTH);
+            mob.setNoAi(true);
+            mob.setNoGravity(true);
+            mob.setGlowingTag(true);
+            mob.setPersistenceRequired();
+            for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0f);
+            mob.snapTo(at.x, at.y, at.z, 0, 0);
+            level.addFreshEntity(mob);
+            level.sendParticles(ParticleTypes.SOUL, at.x, at.y, at.z, 20, 0.4, 0.6, 0.4, 0.03);
+            return mob;
+        }
+
+        void shieldTick(long now) {
+            if (now % 5 == 0) {
+                double mid = boss.getBbHeight() * 0.5;
+                ring(ParticleTypes.SOUL_FIRE_FLAME, boss.position().add(0, mid, 0), 2.2, 16);
+                ring(SOUL_DUST, boss.position().add(0, mid * 1.6, 0), 1.6, 10);
+                ring(SOUL_DUST, boss.position().add(0, mid * 0.3, 0), 1.6, 10);
+            }
+            if (now % 10 == 0) {
+                for (Mob a : anchors) Effects.line(level, SOUL_DUST, a.position().add(0, 0.6, 0), boss.position().add(0, boss.getBbHeight() * 0.5, 0));
+            }
+            if (now % 20 == 0) barName();
+            if (anchors.isEmpty()) {
+                dropShield();
+                return;
+            }
+            if (now >= nextPulse) {
+                nextPulse = NetherWardenPlan.nextAnchorPulse(now);
+                float heal = (float) (maxHealth * NetherWardenPlan.anchorHeal(anchors.size()));
+                boss.heal(heal);
+                for (Mob a : anchors) Effects.line(level, ParticleTypes.SOUL_FIRE_FLAME, a.position().add(0, 0.6, 0),
+                        boss.position().add(0, boss.getBbHeight() * 0.5, 0));
+                level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2f, 0.6f);
+                say("The Soul Anchors feed the Warden.");
+            }
+        }
+
+        void dropShield() {
+            shieldUp = false;
+            // the untouched heal counts from the shield breaking, not from the last hit before it rose
+            lastHurt = now();
+            boss.setGlowingTag(false);
+            level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 3f, 0.6f);
+            level.sendParticles(ParticleTypes.SOUL, boss.getX(), boss.getY() + boss.getBbHeight() * 0.5, boss.getZ(), 40, 1.2, 1.5, 1.2, 0.05);
+            say("The soul shield breaks!");
+            barName();
+        }
+
+        /** A blocked hit on the shield shows a spark and a clink, at most twice a second. */
+        void shieldSpark(net.minecraft.world.damagesource.DamageSource source) {
+            long now = now();
+            if (now - lastSpark < 10) return;
+            lastSpark = now;
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, boss.getX(), boss.getY() + boss.getBbHeight() * 0.5, boss.getZ(),
+                    8, 0.8, 0.8, 0.8, 0.05);
+            level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.6f, 1.6f);
+            if (source.getEntity() instanceof ServerPlayer p) {
+                p.sendSystemMessage(Component.literal("The shield holds. Break the Soul Anchors."), true);
+            }
+        }
+
+        // ---- clocks: Soul Boom, Darkness, rings, the pull and the untouched heal ----
+
+        void regen(long now) {
+            if (shieldUp || boss.getHealth() >= maxHealth) return;
+            if (lastHurt == 0) lastHurt = now;
+            if (NetherWardenPlan.regenDue(lastHurt, now)) {
+                boss.heal((float) (maxHealth * NetherWardenPlan.REGEN_PER_SECOND));
+                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, boss.getX(), boss.getY() + boss.getBbHeight() * 0.6, boss.getZ(),
+                        4, 0.6, 0.6, 0.6, 0);
+            }
+        }
+
+        void antiKite(long now) {
+            if (now % 5 != 0) return;
+            for (ServerPlayer p : fighters) {
+                UUID id = p.getUUID();
+                if (pulls.containsKey(id)) continue;
+                if (p.distanceTo(boss) > NetherWardenPlan.KITE_RANGE) {
+                    farSince.putIfAbsent(id, now);
+                    if (NetherWardenPlan.kiteDue(farSince.get(id), now)) {
+                        pulls.put(id, now + NetherWardenPlan.KITE_WARNING);
+                        p.sendSystemMessage(Component.literal("The Warden's chains reach for you!"), true);
+                        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_BREAK, SoundSource.HOSTILE, 2f, 0.5f);
+                    }
+                } else {
+                    farSince.remove(id);
+                }
+            }
+            for (var it = pulls.entrySet().iterator(); it.hasNext(); ) {
+                var e = it.next();
+                ServerPlayer p = null;
+                for (ServerPlayer f : fighters) if (f.getUUID().equals(e.getKey())) p = f;
+                if (p == null || !p.isAlive()) {
+                    it.remove();
+                    continue;
+                }
+                Effects.line(level, SOUL_DUST, boss.position().add(0, boss.getBbHeight() * 0.5, 0), p.position().add(0, 1, 0));
+                if (now >= e.getValue()) {
+                    Vec3 toward = boss.position().subtract(p.position()).multiply(1, 0, 1);
+                    if (toward.lengthSqr() > 1e-4) {
+                        toward = toward.normalize().scale(NetherWardenPlan.KITE_PULL);
+                        p.push(toward.x, 0.5, toward.z);
+                        p.syncVelocity = true;
+                    }
+                    level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_FALL, SoundSource.HOSTILE, 2f, 0.6f);
+                    farSince.remove(e.getKey());
+                    it.remove();
+                }
+            }
+        }
+
+        void timers(long now) {
+            if (nextBoom == 0) nextBoom = now + NetherWardenPlan.BOOM_MIN;
+            if (boom == null && now >= nextBoom && !fighters.isEmpty()) {
+                List<Vec3> spots = beamSpots();
+                if (!spots.isEmpty()) {
+                    boom = new Pending(Attack.SOUL_BOOM, now + Attack.SOUL_BOOM.telegraph, spots);
+                    level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 3f, 0.8f);
+                }
+                nextBoom = now + NetherWardenPlan.BOOM_MIN + random.nextInt(NetherWardenPlan.BOOM_MAX - NetherWardenPlan.BOOM_MIN + 1);
+            }
+            if (boom != null) {
+                if (now % 2 == 0) telegraph(boom);
+                if (now >= boom.at()) {
+                    resolve(boom);
+                    boom = null;
+                }
+            }
+            if (phase != 3) return;
+            if (now == nextDarkness - NetherWardenPlan.DARKNESS_WARNING) {
+                for (ServerPlayer p : fighters) {
+                    level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.HOSTILE, 3f, 0.6f);
+                }
+            }
+            if (now >= nextDarkness) {
+                for (ServerPlayer p : fighters) p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, NetherWardenPlan.DARKNESS_TICKS, 0), boss);
+                nextDarkness = now + NetherWardenPlan.DARKNESS_EVERY;
+            }
+            if (rings == null && now >= nextRings && !fighters.isEmpty()) {
+                List<Vec3> spots = new ArrayList<>();
+                for (ServerPlayer p : fighters) spots.add(p.position());
+                rings = new Pending(Attack.SOUL_RINGS, now + Attack.SOUL_RINGS.telegraph, spots);
+                level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.HOSTILE, 3f, 0.6f);
+                nextRings = now + NetherWardenPlan.RINGS_EVERY;
+            }
+            if (rings != null) {
+                if (now % 4 == 0) telegraph(rings);
+                if (now >= rings.at()) {
+                    resolve(rings);
+                    rings = null;
+                }
+            }
+        }
+
+        /** The Soul Boom's line: from the boss toward a fighter, out to its full range. */
+        List<Vec3> beamSpots() {
+            ServerPlayer t = fighters.get(random.nextInt(fighters.size()));
+            Vec3 from = boss.position().add(0, boss.getBbHeight() * 0.6, 0);
+            Vec3 dir = t.position().add(0, 1, 0).subtract(from);
+            if (dir.lengthSqr() < 1e-4) return List.of();
+            return List.of(from, from.add(dir.normalize().scale(Attack.SOUL_BOOM.range)));
+        }
+
         void readFighters() {
             fighters.clear();
             for (ServerPlayer p : level.players()) {
@@ -372,6 +657,7 @@ public final class NetherWarden {
             }
             maxHealth = NetherWardenPlan.maxHealth();
             mob.addTag(BOSS_TAG);
+            mob.addTag(ownTag);
             mob.addTag(foundry.core.NetherMobRules.STAMPED);
             mob.setCustomName(Component.literal(NetherWardenPlan.NAME));
             mob.setCustomNameVisible(true);
@@ -382,6 +668,7 @@ public final class NetherWarden {
             set(mob, Attributes.FOLLOW_RANGE, NetherWardenPlan.FOLLOW_RANGE);
             set(mob, Attributes.ARMOR, NetherWardenPlan.ARMOUR);
             set(mob, Attributes.KNOCKBACK_RESISTANCE, 1);
+            set(mob, Attributes.EXPLOSION_KNOCKBACK_RESISTANCE, 1);
             set(mob, Attributes.SCALE, NetherWardenPlan.SCALE);
             set(mob, Attributes.SAFE_FALL_DISTANCE, 64);
             mob.setHealth((float) maxHealth);
@@ -394,8 +681,11 @@ public final class NetherWarden {
             boss = mob;
             level.addFreshEntity(mob);
             rig = MobRig.attach(mob, 32f, PIECES);
-            nextAttack = now() + 60;
+            long now = now();
+            nextAttack = now + 60;
             nextRoar = Long.MAX_VALUE;
+            lastHurt = now;
+            barName();
             for (ServerPlayer p : fighters) bar.addPlayer(p);
             level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WITHER_SKELETON_DEATH, SoundSource.HOSTILE, 3f, 0.4f);
             ring(ParticleTypes.SOUL, centre, 3, 30);
@@ -431,7 +721,7 @@ public final class NetherWarden {
             if (target instanceof ServerPlayer p && !fighters.contains(p)) boss.setTarget(null);
         }
 
-        /** Purple soul fire about its hands, more of it in phase 2. */
+        /** Purple soul fire about its hands, more of it each phase. */
         void handFire() {
             double yaw = Math.toRadians(boss.yBodyRot);
             double px = boss.getBbHeight() / 32;
@@ -440,7 +730,7 @@ public final class NetherWarden {
                 double x = boss.getX() + rx * 5 * px * side, z = boss.getZ() + rz * 5 * px * side;
                 level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, boss.getY() + 12 * px, z, phase, 0.15, 0.15, 0.15, 0.01);
             }
-            if (phase == 2) level.sendParticles(SOUL_DUST, boss.getX(), boss.getY() + 18 * px, boss.getZ(), 2, 0.4, 0.4, 0.4, 0);
+            if (phase >= 2) level.sendParticles(SOUL_DUST, boss.getX(), boss.getY() + 18 * px, boss.getZ(), phase, 0.4, 0.4, 0.4, 0);
         }
 
         ServerPlayer target() {
@@ -473,6 +763,12 @@ public final class NetherWarden {
                     int n = NetherWardenPlan.summonCount(phase, adds.size());
                     for (int i = 0; i < n; i++) spots.add(edgeSpot());
                 }
+                case SOUL_BOOM -> {
+                    if (!fighters.isEmpty()) spots.addAll(beamSpots());
+                }
+                case SOUL_RINGS -> {
+                    for (ServerPlayer p : fighters) spots.add(p.position());
+                }
             }
             return spots;
         }
@@ -499,6 +795,15 @@ public final class NetherWarden {
                     ring(SOUL_DUST, boss.position(), p.attack().radius, 24);
                     level.sendParticles(ParticleTypes.SCULK_SOUL, boss.getX(), boss.getY() + boss.getBbHeight() * 0.8, boss.getZ(),
                             3, 0.6, 0.4, 0.6, 0.02);
+                }
+                case SOUL_BOOM -> {
+                    if (p.spots().size() == 2) Effects.line(level, BOOM_DUST, p.spots().get(0), p.spots().get(1));
+                }
+                case SOUL_RINGS -> {
+                    for (Vec3 s : p.spots()) {
+                        ring(ParticleTypes.SOUL_FIRE_FLAME, s, p.attack().radius, 20);
+                        ring(SOUL_DUST, s, p.attack().radius * 0.5, 10);
+                    }
                 }
             }
         }
@@ -550,7 +855,40 @@ public final class NetherWarden {
                     for (int i = 0; i < NetherWardenPlan.summonCount(2, adds.size()); i++) spots.add(edgeSpot());
                     summon(spots);
                 }
+                case SOUL_BOOM -> {
+                    if (p.spots().size() < 2) return;
+                    Vec3 from = p.spots().get(0), to = p.spots().get(1);
+                    Vec3 step = to.subtract(from).normalize();
+                    for (double t = 0; t <= a.range; t += 2) {
+                        Vec3 at = from.add(step.scale(t));
+                        level.sendParticles(ParticleTypes.SONIC_BOOM, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+                    }
+                    for (ServerPlayer hit : new ArrayList<>(fighters)) {
+                        if (hit.isAlive() && nearBeam(from, to, hit.position().add(0, 1, 0), a.radius)) {
+                            // the Warden's own sonic hit: ignores armour, credited to the boss
+                            hit.hurtServer(level, level.damageSources().sonicBoom(boss), a.damage);
+                        }
+                    }
+                    level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 3f, 0.8f);
+                }
+                case SOUL_RINGS -> {
+                    for (Vec3 s : p.spots()) {
+                        ring(ParticleTypes.SOUL_FIRE_FLAME, s, a.radius, 32);
+                        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, s.x, s.y + 0.2, s.z, 20, a.radius / 2, 0.1, a.radius / 2, 0.02);
+                        for (ServerPlayer hit : near(s, a.radius)) {
+                            if (hurt(hit, a.damage)) hit.igniteForSeconds(NetherWardenPlan.RING_BURN_SECONDS);
+                        }
+                    }
+                }
             }
+        }
+
+        /** Whether a point is within {@code r} of the beam from {@code a} to {@code b}, in all three directions. */
+        static boolean nearBeam(Vec3 a, Vec3 b, Vec3 p, double r) {
+            Vec3 ab = b.subtract(a);
+            double len2 = ab.lengthSqr();
+            double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, p.subtract(a).dot(ab) / len2));
+            return a.add(ab.scale(t)).distanceToSqr(p) <= r * r;
         }
 
         void summon(List<Vec3> spots) {
@@ -558,9 +896,8 @@ public final class NetherWarden {
                 if (adds.size() >= NetherWardenPlan.MAX_ADDS) break;
                 var kind = RaceMobRules.byId(RaceMobRules.WARDEN_KINDS.get(random.nextInt(RaceMobRules.WARDEN_KINDS.size())));
                 if (kind.isEmpty()) continue;
-                Mob add = RaceMobs.spawn(level, kind.get(), s.x, s.y, s.z);
+                Mob add = RaceMobs.spawn(level, kind.get(), s.x, s.y, s.z, ADD_TAG, ownTag);
                 if (add == null) continue;
-                add.addTag(ADD_TAG);
                 add.setPersistenceRequired();
                 if (quiet) add.setNoAi(true);
                 if (!fighters.isEmpty()) add.setTarget(fighters.get(random.nextInt(fighters.size())));
@@ -606,6 +943,8 @@ public final class NetherWarden {
             rig = null;
             for (Mob add : adds) if (!add.isRemoved()) add.discard();
             adds.clear();
+            for (Mob anchor : anchors) if (!anchor.isRemoved()) anchor.discard();
+            anchors.clear();
             bar.removeAllPlayers();
         }
 

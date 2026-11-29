@@ -131,11 +131,15 @@ public final class RaceMobs {
         return out;
     }
 
-    /** Spawns a race mob of a kind at a spot, ready to fight, or null when the type will not make one. */
-    public static Mob spawn(ServerLevel level, Kind kind, double x, double y, double z) {
+    /**
+     * Spawns a race mob of a kind at a spot, ready to fight, or null when the type will not make one. Extra tags go on
+     * before it is added, so a load listener sees them (the Nether Warden's ownership tag).
+     */
+    public static Mob spawn(ServerLevel level, Kind kind, double x, double y, double z, String... tags) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(kind.base()));
         if (!(type.create(level, EntitySpawnReason.MOB_SUMMONED) instanceof Mob mob)) return null;
         mob.snapTo(x, y, z, RANDOM.nextFloat() * 360f, 0f);
+        for (String t : tags) mob.addTag(t);
         dress(mob, kind);
         level.addFreshEntity(mob);
         return mob;

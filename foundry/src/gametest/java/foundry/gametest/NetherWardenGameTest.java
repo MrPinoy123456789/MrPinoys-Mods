@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
  * with nothing left behind. The boss is kept quiet (no AI, no attacks of its own) so neighbouring tests are safe.
  */
 public final class NetherWardenGameTest {
-    @GameTest(maxTicks = 400)
+    @GameTest(maxTicks = 500)
     @SuppressWarnings("removal")
     public void aKeySummonsTheWardenAndTheFightEndsCleanly(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -82,11 +82,13 @@ public final class NetherWardenGameTest {
         }
         helper.runAfterDelay(NetherWardenPlan.START_DELAY + 5, () -> {
             Mob boss = NetherWarden.boss();
+            final java.util.List<Mob> adds = new java.util.ArrayList<>();
             try {
                 helper.assertTrue(boss != null && boss.isAlive(), "the Warden rose after the delay");
                 helper.assertValueEqual(boss.getCustomName().getString(), "Nether Warden", "name");
                 helper.assertTrue(boss.getType() == net.minecraft.world.entity.EntityTypes.WITHER_SKELETON, "a wither skeleton underneath");
-                helper.assertTrue(boss.getMaxHealth() == 600, "always 600 health: " + boss.getMaxHealth());
+                helper.assertTrue(boss.getMaxHealth() == 1024, "1,024 health (the game's cap): " + boss.getMaxHealth());
+                helper.assertTrue(boss.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) >= 1, "no knockback");
                 helper.assertTrue(Math.abs(boss.getAttributeValue(Attributes.SCALE) - NetherWardenPlan.SCALE) < 1e-6, "towering");
                 helper.assertTrue(Math.abs(boss.getAttributeValue(Attributes.ATTACK_KNOCKBACK) - 1.5) < 1e-6, "knockback 1.5");
                 helper.assertTrue(NetherWarden.rig() != null && NetherWarden.rig().size() == 4, "antlers, ribs, banner and pauldrons");
@@ -94,46 +96,109 @@ public final class NetherWardenGameTest {
                 helper.assertTrue(blade.getItem() == BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.WEAPON)),
                         "it wields the Soulrender");
                 float hp = boss.getHealth();
+                boss.hurtServer(level, level.damageSources().magic(), 15);
+                helper.assertTrue(Math.abs(hp - boss.getHealth() - 15 * NetherWardenPlan.damageScale()) < 0.01,
+                        "a hit (magic, so armour does not count) is scaled to last as long as 1,500 health: " + (hp - boss.getHealth()));
+                boss.setHealth(hp);
                 boss.hurtServer(level, level.damageSources().fall(), 50);
                 helper.assertTrue(boss.getHealth() == hp, "falling never hurts it");
                 NetherWarden.force(NetherWardenPlan.Attack.SOUL_SUMMON);
-                var adds = NetherWarden.adds();
+                adds.addAll(NetherWarden.adds());
                 helper.assertTrue(!adds.isEmpty(), "Soul Summon brings race mobs");
                 for (Mob add : adds) {
                     helper.assertTrue(add.entityTags().contains(RaceMobRules.TAG) && add.entityTags().contains(NetherWarden.ADD_TAG),
-                            "each is a race mobs of this fight");
+                            "each is a race mob of this fight");
                 }
-                boss.hurtServer(level, level.damageSources().playerAttack(player), 30);
-                boss.hurtServer(level, level.damageSources().playerAttack(player), 5000);
-                helper.assertFalse(NetherWarden.running(), "the fight ended on the kill");
-                int scrap = 0;
-                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-                    var s = player.getInventory().getItem(i);
-                    if (s.is(Items.NETHERITE_SCRAP)) scrap += s.getCount();
-                }
-                helper.assertTrue(scrap >= 1 && scrap <= 2, "the only fighter got the one set's 1 or 2 netherite scrap, got " + scrap);
-                var split = NetherWarden.lastSplit();
-                int lines = 0;
-                for (var e : split.values()) lines += e.size();
-                helper.assertTrue(split.size() <= 1 && split.keySet().stream().allMatch(id -> id.equals(player.getUUID())),
-                        "only fighters in the arena who dealt damage share it");
-                helper.assertTrue(lines >= 1 && lines <= 4, "one set, never more: " + lines);
-                for (Mob add : adds) helper.assertTrue(add.isRemoved(), "its minions go with it");
-                for (int i = 0; i < 9; i++) {
-                    helper.assertTrue(helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1)) == floor[i], "the floor is unchanged");
-                }
-                NetherWarden.resetCooling();
-                helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "a new fight starts once it is cool");
-                NetherWarden.age(NetherWardenPlan.MAX_TICKS);
+                // phase 2: down to 60 percent, the shield goes up on the next tick
+                boss.setHealth(1024 * 0.6f);
             } catch (RuntimeException e) {
                 restore.run();
                 throw e;
             }
             helper.runAfterDelay(2, () -> {
-                restore.run();
-                helper.assertFalse(NetherWarden.running(), "time up: the fight is over");
-                helper.assertTrue(NetherWarden.boss() == null, "and no boss is left");
-                helper.succeed();
+                try {
+                    helper.assertTrue(NetherWarden.shielded(), "at two thirds the soul shield goes up");
+                    for (Mob add : adds) helper.assertFalse(add.isRemoved(), "minions are kept, not swept up as strays");
+                    var anchors = NetherWarden.anchors();
+                    helper.assertValueEqual(anchors.size(), NetherWardenPlan.ANCHORS, "four Soul Anchors");
+                    for (Mob anchor : anchors) {
+                        helper.assertValueEqual(anchor.getCustomName().getString(), NetherWarden.ANCHOR_NAME, "anchor name");
+                        helper.assertTrue(anchor.entityTags().contains(NetherWarden.ADD_TAG), "anchors are tagged for cleanup");
+                        helper.assertTrue(anchor.getMaxHealth() == NetherWardenPlan.ANCHOR_HEALTH, "anchors have 60 health");
+                    }
+                    float before = boss.getHealth();
+                    boss.hurtServer(level, level.damageSources().playerAttack(player), 200);
+                    helper.assertTrue(boss.getHealth() == before, "the shield blocks every hit");
+                    // the anchors' first pulse: 30 s with all four standing heals 20 percent
+                    NetherWarden.pulseNow();
+                } catch (RuntimeException e) {
+                    restore.run();
+                    throw e;
+                }
+                helper.runAfterDelay(2, () -> {
+                    try {
+                        helper.assertTrue(boss.getHealth() >= 1024 * 0.8f - 1, "anchors left alone heal it 5 percent each: " + boss.getHealth());
+                        var anchors = NetherWarden.anchors();
+                        for (int i = 0; i < anchors.size() - 1; i++) {
+                            anchors.get(i).hurtServer(level, level.damageSources().playerAttack(player), 1000);
+                        }
+                    } catch (RuntimeException e) {
+                        restore.run();
+                        throw e;
+                    }
+                    helper.runAfterDelay(1, () -> {
+                        try {
+                            helper.assertTrue(NetherWarden.shielded(), "one anchor left: still shielded");
+                            float held = boss.getHealth();
+                            boss.hurtServer(level, level.damageSources().playerAttack(player), 100);
+                            helper.assertTrue(boss.getHealth() == held, "still blocks every hit");
+                            for (Mob anchor : NetherWarden.anchors()) anchor.hurtServer(level, level.damageSources().playerAttack(player), 1000);
+                        } catch (RuntimeException e) {
+                            restore.run();
+                            throw e;
+                        }
+                        helper.runAfterDelay(2, () -> {
+                            try {
+                                helper.assertFalse(NetherWarden.shielded(), "all four broken: the shield drops");
+                                float open = boss.getHealth();
+                                boss.hurtServer(level, level.damageSources().playerAttack(player), 30);
+                                helper.assertTrue(boss.getHealth() < open, "and it can be hurt again");
+                                boss.hurtServer(level, level.damageSources().playerAttack(player), 5000);
+                                helper.assertFalse(NetherWarden.running(), "the fight ended on the kill");
+                                int scrap = 0;
+                                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                                    var st = player.getInventory().getItem(i);
+                                    if (st.is(Items.NETHERITE_SCRAP)) scrap += st.getCount();
+                                }
+                                helper.assertTrue(scrap >= 1 && scrap <= 2, "the only fighter got the one set's 1 or 2 scrap, got " + scrap);
+                                var split = NetherWarden.lastSplit();
+                                int lines = 0;
+                                for (var e : split.values()) lines += e.size();
+                                helper.assertTrue(split.size() <= 1 && split.keySet().stream().allMatch(id -> id.equals(player.getUUID())),
+                                        "only fighters in the arena who dealt damage share it");
+                                helper.assertTrue(lines >= 1 && lines <= 4, "one set, never more: " + lines);
+                                for (Mob add : adds) helper.assertTrue(add.isRemoved(), "its minions go with it");
+                                helper.assertTrue(NetherWarden.anchors().isEmpty(), "no anchor is left");
+                                for (int i = 0; i < 9; i++) {
+                                    helper.assertTrue(helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1)) == floor[i],
+                                            "no block changed");
+                                }
+                                NetherWarden.resetCooling();
+                                helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "a new fight starts once it is cool");
+                                NetherWarden.age(NetherWardenPlan.MAX_TICKS);
+                            } catch (RuntimeException e) {
+                                restore.run();
+                                throw e;
+                            }
+                            helper.runAfterDelay(2, () -> {
+                                restore.run();
+                                helper.assertFalse(NetherWarden.running(), "time up: the fight is over");
+                                helper.assertTrue(NetherWarden.boss() == null, "and no boss is left");
+                                helper.succeed();
+                            });
+                        });
+                    });
+                });
             });
         });
     }

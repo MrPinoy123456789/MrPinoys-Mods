@@ -39,12 +39,17 @@ public final class NetherWardenPlan {
     /** Most minions alive at once. */
     public static final int MAX_ADDS = 6;
 
-    /** Base stats from the spec. Melee is set so a hit lands as 16 on the server's Hard difficulty (Hard is 1.5 times). */
-    public static final double BASE_HEALTH = 600;
-    public static final double MELEE = 11;
-    public static final double MELEE_ON_HARD = 16;
+    /**
+     * Raid boss stats (owner 2026-11-28: "it needs to be much harder than the vanilla warden with mechanics", the raid
+     * boss version, for 3 to 5 geared players). Melee is set so a hit lands as about 30 on Hard (Hard is 1.5 times).
+     */
+    public static final double BASE_HEALTH = 1500;
+    public static final double MELEE = 20;
+    public static final double MELEE_ON_HARD = 30;
     public static final double KNOCKBACK = 1.5;
     public static final double SPEED = 0.25;
+    /** Its speed once enraged (phase 3). */
+    public static final double ENRAGED_SPEED = 0.33;
     public static final double FOLLOW_RANGE = 32;
     public static final double ATTACK_RANGE = 5;
     public static final double ARMOUR = 10;
@@ -81,19 +86,98 @@ public final class NetherWardenPlan {
         return null;
     }
 
-    /** Health: always 600, however many come (owner 2026-11-28: "Fixed, one set split"). */
+    /** The game's own cap on max health: no mob can have more than this. */
+    public static final double HEALTH_CAP = 1024;
+
+    /**
+     * The health it is given: 1,024, the game's cap, however many come (owner 2026-11-28: 1,500, fixed). Every hit it
+     * takes is scaled by {@link #damageScale()}, so it takes as many hits as 1,500 would.
+     */
     public static double maxHealth() {
-        return BASE_HEALTH;
+        return Math.min(BASE_HEALTH, HEALTH_CAP);
     }
 
-    /** Phase 1 above half health, phase 2 at half or below. */
-    public static int phase(double healthFraction) {
-        return healthFraction > 0.5 ? 1 : 2;
+    /** What each hit on it is multiplied by, so 1,024 health lasts as long as 1,500. */
+    public static double damageScale() {
+        return maxHealth() / BASE_HEALTH;
+    }
+
+    /** Where the phases begin: phase 2 (the soul shield) at two thirds, phase 3 (enrage) at one third. */
+    public static final double SHIELD_AT = 2.0 / 3;
+    public static final double ENRAGE_AT = 1.0 / 3;
+
+    /**
+     * The phase for a health fraction: 1 above two thirds, 2 down to a third, 3 below. The shield must have been raised
+     * and broken before phase 3 counts, so one big hit can never skip the anchors.
+     */
+    public static int phase(double healthFraction, boolean shieldBroken) {
+        if (healthFraction > SHIELD_AT) return 1;
+        if (healthFraction > ENRAGE_AT || !shieldBroken) return 2;
+        return 3;
+    }
+
+    /** Whether the soul shield goes up now: it has not been raised yet and health is at two thirds or below. */
+    public static boolean raiseShield(double healthFraction, boolean raisedBefore) {
+        return !raisedBefore && healthFraction <= SHIELD_AT;
     }
 
     /** Ticks between special attacks in a phase (its sword swings come on top, from its own melee). */
     public static int interval(int phase) {
-        return phase == 1 ? 100 : 70;
+        return switch (phase) {
+            case 1 -> 100;
+            case 2 -> 80;
+            default -> 50;
+        };
+    }
+
+    /** Soul Shield (phase 2): this many Soul Anchors, this strong, this far from the arena centre. */
+    public static final int ANCHORS = 4;
+    public static final double ANCHOR_HEALTH = 60;
+    public static final double ANCHOR_RADIUS = 12;
+    /** Every 30 s the shield is up, each anchor still standing heals the boss 5 percent. */
+    public static final int ANCHOR_PULSE_TICKS = 600;
+    public static final double ANCHOR_HEAL = 0.05;
+
+    /** The share of its health the anchors heal at a pulse. */
+    public static double anchorHeal(int anchorsAlive) {
+        return Math.max(0, anchorsAlive) * ANCHOR_HEAL;
+    }
+
+    /** When the next anchor pulse is due, given the last one (or the moment the shield went up). */
+    public static long nextAnchorPulse(long last) {
+        return last + ANCHOR_PULSE_TICKS;
+    }
+
+    /** Soul Boom: every 15 to 20 s in every phase, a 1.5 s warning, then a beam that ignores armour. */
+    public static final int BOOM_MIN = 300;
+    public static final int BOOM_MAX = 400;
+
+    /** Phase 3: Darkness for 5 s every 20 s (a heartbeat 1 s before), and soul fire rings every 8 s. */
+    public static final int DARKNESS_EVERY = 400;
+    public static final int DARKNESS_TICKS = 100;
+    public static final int DARKNESS_WARNING = 20;
+    public static final int RINGS_EVERY = 160;
+    public static final int RING_BURN_SECONDS = 1;
+
+    /** Anti kite: a fighter more than 16 blocks away for 5 s is marked, and pulled to it 1 s later. */
+    public static final double KITE_RANGE = 16;
+    public static final int KITE_TICKS = 100;
+    public static final int KITE_WARNING = 20;
+    public static final double KITE_PULL = 1.6;
+
+    /** Whether a fighter far since {@code farSince} (or -1 when near) is pulled now. */
+    public static boolean kiteDue(long farSince, long now) {
+        return farSince >= 0 && now - farSince >= KITE_TICKS;
+    }
+
+    /** Untouched for 10 s, it heals 2 percent a second until hit. */
+    public static final int REGEN_AFTER = 200;
+    public static final double REGEN_PER_SECOND = 0.02;
+
+    /** Whether it heals this tick: untouched long enough, on a whole second since then. */
+    public static boolean regenDue(long lastHurt, long now) {
+        long quiet = now - lastHurt;
+        return quiet >= REGEN_AFTER && (quiet - REGEN_AFTER) % 20 == 0;
     }
 
     /** Ticks between Rending Roars once phase 2 has begun (the first comes the moment it does). */
@@ -106,8 +190,12 @@ public final class NetherWardenPlan {
         NETHERQUAKE(30, 10, 7, 0),
         /** Race mobs climb out of the ground at the arena's edge. */
         SOUL_SUMMON(30, 0, 0, 0),
-        /** Phase 2: Strength for 20 s, a tenth of its health back, a ring of soul flames 5 blocks out, and more race mobs. */
-        RENDING_ROAR(40, 6, 5, 0);
+        /** Phase 2 and 3: Strength for 20 s, a tenth of its health back, a ring of soul flames 5 blocks out, and more race mobs. */
+        RENDING_ROAR(40, 6, 5, 0),
+        /** On its own clock: a beam along a line to a fighter, 1.5 s of warning, 12 that ignores armour on each in its path. */
+        SOUL_BOOM(30, 12, 1.5, 32),
+        /** Phase 3, on its own clock: a soul fire ring under each fighter, 1.5 s of warning, 5 and a second of burning inside. */
+        SOUL_RINGS(30, 5, 3, 0);
 
         /** Ticks of warning before it lands. */
         public final int telegraph;
@@ -142,7 +230,7 @@ public final class NetherWardenPlan {
      * @param adds     minions alive now
      */
     public static Attack next(int phase, boolean roarDue, double nearest, int close, int picks, int adds, Attack last, Random random) {
-        if (phase == 2 && roarDue) return Attack.RENDING_ROAR;
+        if (phase >= 2 && roarDue) return Attack.RENDING_ROAR;
         List<Attack> options = new ArrayList<>();
         boolean room = adds < MAX_ADDS;
         if (room && picks % 3 == 2) options.add(Attack.SOUL_SUMMON);

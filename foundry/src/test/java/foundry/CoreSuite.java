@@ -1927,18 +1927,42 @@ public final class CoreSuite {
         check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 9) == foundry.core.NetherWardenPlan.Refusal.COOLING, "cools down");
         check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NO_ROOM, "never in a low corridor");
         check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 0) == null, "otherwise it starts");
-        check(foundry.core.NetherWardenPlan.maxHealth() == 600, "always 600 health, however many come");
+        check(foundry.core.NetherWardenPlan.maxHealth() == 1024, "1,024 health, the game's cap, however many come");
+        check(Math.abs(foundry.core.NetherWardenPlan.maxHealth() / foundry.core.NetherWardenPlan.damageScale() - 1500) < 1e-6,
+                "with every hit scaled, it lasts as long as 1,500 health");
         check(Math.abs(foundry.core.NetherWardenPlan.MELEE * 1.5 - foundry.core.NetherWardenPlan.MELEE_ON_HARD) <= 0.6,
-                "a melee hit lands as about 16 on Hard");
-        check(foundry.core.NetherWardenPlan.phase(1) == 1 && foundry.core.NetherWardenPlan.phase(0.51) == 1
-                && foundry.core.NetherWardenPlan.phase(0.5) == 2, "phase 2 at half health");
-        check(foundry.core.NetherWardenPlan.interval(2) < foundry.core.NetherWardenPlan.interval(1), "phase 2 is quicker");
+                "a melee hit lands as about 30 on Hard");
+        check(foundry.core.NetherWardenPlan.phase(1, false) == 1 && foundry.core.NetherWardenPlan.phase(0.67, false) == 1
+                && foundry.core.NetherWardenPlan.phase(0.66, false) == 2 && foundry.core.NetherWardenPlan.phase(0.34, true) == 2
+                && foundry.core.NetherWardenPlan.phase(0.33, true) == 3, "phases at two thirds and one third");
+        check(foundry.core.NetherWardenPlan.phase(0.1, false) == 2, "no enrage before the shield has been broken");
+        check(foundry.core.NetherWardenPlan.raiseShield(0.66, false) && !foundry.core.NetherWardenPlan.raiseShield(0.66, true)
+                && !foundry.core.NetherWardenPlan.raiseShield(0.7, false) && foundry.core.NetherWardenPlan.raiseShield(0.05, false),
+                "the shield goes up once, at two thirds or below, even after a huge hit");
+        check(foundry.core.NetherWardenPlan.interval(3) < foundry.core.NetherWardenPlan.interval(2)
+                && foundry.core.NetherWardenPlan.interval(2) < foundry.core.NetherWardenPlan.interval(1), "each phase is quicker");
+        check(Math.abs(foundry.core.NetherWardenPlan.anchorHeal(4) - 0.2) < 1e-9 && foundry.core.NetherWardenPlan.anchorHeal(0) == 0,
+                "each anchor left standing heals 5 percent a pulse");
+        check(foundry.core.NetherWardenPlan.nextAnchorPulse(100) == 700, "a pulse every 30 s");
+        check(!foundry.core.NetherWardenPlan.kiteDue(-1, 500) && !foundry.core.NetherWardenPlan.kiteDue(0, 99)
+                && foundry.core.NetherWardenPlan.kiteDue(0, 100), "pulled after 5 s beyond 16 blocks");
+        check(!foundry.core.NetherWardenPlan.regenDue(0, 199) && foundry.core.NetherWardenPlan.regenDue(0, 200)
+                && !foundry.core.NetherWardenPlan.regenDue(0, 210) && foundry.core.NetherWardenPlan.regenDue(0, 220),
+                "untouched 10 s, it heals once a second");
+        check(foundry.core.NetherWardenPlan.BOOM_MIN == 300 && foundry.core.NetherWardenPlan.BOOM_MAX == 400, "Soul Boom every 15 to 20 s");
         var random = new java.util.Random(3);
         var A = foundry.core.NetherWardenPlan.Attack.class;
         check(foundry.core.NetherWardenPlan.next(2, true, 10, 0, 0, 0, null, random) == foundry.core.NetherWardenPlan.Attack.RENDING_ROAR,
                 "phase 2 roars when a roar is due");
         check(foundry.core.NetherWardenPlan.next(1, true, 10, 0, 0, 0, null, random) != foundry.core.NetherWardenPlan.Attack.RENDING_ROAR,
                 "never a roar in phase 1");
+        check(foundry.core.NetherWardenPlan.next(3, true, 10, 0, 0, 0, null, random) == foundry.core.NetherWardenPlan.Attack.RENDING_ROAR,
+                "it roars in phase 3 too");
+        for (int i = 0; i < 200; i++) {
+            var a = foundry.core.NetherWardenPlan.next(1 + i % 3, false, i % 20, i % 4, i, i % 7, null, random);
+            check(a != foundry.core.NetherWardenPlan.Attack.SOUL_BOOM && a != foundry.core.NetherWardenPlan.Attack.SOUL_RINGS,
+                    "Soul Boom and the rings keep their own clocks");
+        }
         for (int i = 0; i < 40; i++) {
             check(foundry.core.NetherWardenPlan.next(1, false, 15, 0, 0, 0, null, random) == foundry.core.NetherWardenPlan.Attack.SOUL_CONDUIT,
                     "a far fighter gets the Soul Conduit");
