@@ -31,6 +31,8 @@ public final class VoteBook {
         public List<String> crates = new ArrayList<>();
         /** Player key to the UTC day (epoch day) the all sites bonus was last paid. */
         public Map<String, Long> bonusDay = new LinkedHashMap<>();
+        /** Player key to Valor owed for votes made while offline (owner, 2026-11-29: "10 valor per vote and keys"). */
+        public Map<String, Long> owedValor = new LinkedHashMap<>();
     }
 
     private final State state;
@@ -42,6 +44,7 @@ public final class VoteBook {
         if (state.owed == null) state.owed = new LinkedHashMap<>();
         if (state.crates == null) state.crates = new ArrayList<>();
         if (state.bonusDay == null) state.bonusDay = new LinkedHashMap<>();
+        if (state.owedValor == null) state.owedValor = new LinkedHashMap<>();
         this.dirty = dirty == null ? () -> { } : dirty;
     }
 
@@ -142,6 +145,11 @@ public final class VoteBook {
             state.owed.merge(toUuid, owed, Integer::sum);
             changed = true;
         }
+        Long valor = state.owedValor.remove(fromName);
+        if (valor != null) {
+            state.owedValor.merge(toUuid, valor, Long::sum);
+            changed = true;
+        }
         Long bonus = state.bonusDay.remove(fromName);
         if (bonus != null) {
             state.bonusDay.merge(toUuid, bonus, Math::max);
@@ -172,7 +180,26 @@ public final class VoteBook {
     }
 
     public synchronized boolean knows(String player) {
-        return state.lastVote.containsKey(player) || state.owed.containsKey(player);
+        return state.lastVote.containsKey(player) || state.owed.containsKey(player) || state.owedValor.containsKey(player);
+    }
+
+    /** Valor for a player who is offline, paid with their keys at the next login. */
+    public synchronized void oweValor(String player, long valor) {
+        if (player == null || player.isEmpty() || valor <= 0) return;
+        state.owedValor.merge(player, valor, Long::sum);
+        dirty.run();
+    }
+
+    /** The Valor owed to this player, now taken off the book. */
+    public synchronized long takeOwedValor(String player) {
+        Long n = state.owedValor.remove(player);
+        if (n == null) return 0;
+        dirty.run();
+        return n;
+    }
+
+    public synchronized long owedValor(String player) {
+        return state.owedValor.getOrDefault(player, 0L);
     }
 
     /** The saved shape, written while the lock is held so a half changed state is never saved. */

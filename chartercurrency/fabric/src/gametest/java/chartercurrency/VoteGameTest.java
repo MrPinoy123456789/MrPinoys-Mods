@@ -171,6 +171,38 @@ public final class VoteGameTest {
     }
 
     @GameTest
+    public void aVotePaysTenValorOnce(GameTestHelper helper) {
+        Services s = Services.current;
+        Votes votes = s.votes;
+        long now = System.currentTimeMillis();
+        helper.assertTrue(votes.config.valorPerVote == 10, "valorPerVote is not 10 by default");
+        // Offline: the Valor is owed with the key, once a site a day.
+        String away = "VoteVal" + (now % 1000000);
+        String key = VoteBook.nameKey(away);
+        votes.vote(new VoteProtocol.Vote("MCSL", away, "", ""), now);
+        votes.vote(new VoteProtocol.Vote("MCSL", away, "", ""), now + 1000);
+        helper.assertTrue(votes.book.owed(key) == 1 && votes.book.owedValor(key) == 10,
+                "An offline vote did not owe 10 Valor once: " + votes.book.owedValor(key));
+        // At login it is paid once, as a normal Valor deposit (lifetime Valor counts it).
+        @SuppressWarnings("removal")
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        p.getInventory().clearContent();
+        String mine = VoteBook.uuidKey(p.getUUID());
+        votes.book.oweValor(mine, 10);
+        long had = s.economy.getBalance(p.getUUID(), s.valor());
+        long life = s.lifetimeValor.of(p.getUUID());
+        votes.joined(p);
+        votes.joined(p);
+        helper.assertTrue(s.economy.getBalance(p.getUUID(), s.valor()) == had + 10 && votes.book.owedValor(mine) == 0
+                        && s.lifetimeValor.of(p.getUUID()) == life + 10,
+                "Owed vote Valor was not paid once at login");
+        // Online: the same payout the vote makes at once.
+        votes.payValor(p, 10);
+        helper.assertTrue(s.economy.getBalance(p.getUUID(), s.valor()) == had + 20, "Vote Valor was not paid online");
+        helper.succeed();
+    }
+
+    @GameTest
     public void javaAndBedrockNamesStayApart(GameTestHelper helper) {
         Services s = Services.current;
         Votes votes = s.votes;

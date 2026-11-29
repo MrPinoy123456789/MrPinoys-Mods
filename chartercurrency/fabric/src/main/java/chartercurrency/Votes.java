@@ -80,6 +80,8 @@ final class Votes {
         /** Version 2 tokens by list service name; "default" only for a listed site with no token of its own. */
         Map<String, String> tokens = new LinkedHashMap<>();
         int remindMinutes = 30;
+        /** Valor for every counted vote, beside its key (owner, 2026-11-29). The bonus key pays none. */
+        long valorPerVote = 10;
         List<Site> sites = new ArrayList<>();
     }
 
@@ -207,6 +209,7 @@ final class Votes {
         if (c.sites == null) c.sites = new ArrayList<>();
         c.sites.removeIf(site -> site == null || site.name == null || site.name.isBlank());
         c.remindMinutes = Math.max(0, c.remindMinutes);
+        c.valorPerVote = Math.max(0, c.valorPerVote);
         config = c;
         CrateFile crate = read(dir.resolve("vote_crate.json"), CrateFile.class, Votes::defaultCrate, false);
         List<VoteBook.Prize> table = new ArrayList<>();
@@ -489,6 +492,7 @@ final class Votes {
         }
         boolean bonus = listed.shown() && book.bonusDue(who, shownNames(), now);
         int keys = bonus ? 2 : 1;
+        long valor = config.valorPerVote;
         String name = VoteProtocol.printable(vote.username());
         s.log.tx(name + " voted on " + listed.name + (bonus ? ", all sites bonus" : ""),
                 Analytics.Event.of("vote").put("username", name).put("site", listed.name).put("bonus", bonus));
@@ -496,12 +500,15 @@ final class Votes {
                 : server.getPlayerList().getPlayer(UUID.fromString(who.substring(5))) : null;
         if (online == null) {
             book.owe(who, keys);
+            book.oweValor(who, valor);
             stateFile.flushNow();
             return true;
         }
         stateFile.flushNow();
         giveKeys(online, keys);
-        online.sendSystemMessage(Messages.good("Thanks for voting on " + listed.name + "! Here's a Vote Key."));
+        payValor(online, valor);
+        online.sendSystemMessage(Messages.good("Thanks for voting on " + listed.name + "! Here's a Vote Key"
+                + (valor > 0 ? " and " + valor + " Valor." : ".")));
         if (bonus) {
             online.sendSystemMessage(Messages.good("All " + shownNames().size() + " sites today! Bonus Vote Key."));
         }
@@ -532,11 +539,35 @@ final class Votes {
             if (s.names.resolve(plain).isEmpty()) book.adopt(VoteBook.nameKey(plain), mine);
         }
         int owed = book.takeOwed(mine);
+        long valor = book.takeOwedValor(mine);
         stateFile.flushNow();
-        if (owed <= 0) return;
+        if (owed <= 0 && valor <= 0) return;
         giveKeys(player, owed);
-        player.sendSystemMessage(Messages.good(owed == 1 ? "Here's your Vote Key from voting while you were away."
-                : "Here are your " + owed + " Vote Keys from voting while you were away."));
+        payValor(player, valor);
+        String keys = owed <= 0 ? "" : owed == 1 ? "your Vote Key" : "your " + owed + " Vote Keys";
+        String coin = valor <= 0 ? "" : valor + " Valor";
+        String what = keys.isEmpty() ? coin : coin.isEmpty() ? keys : keys + " and " + coin;
+        player.sendSystemMessage(Messages.good("Here " + (owed == 1 && valor <= 0 ? "is " : "are ") + what
+                + " from voting while you were away."));
+    }
+
+    /**
+     * Valor for a vote, through the normal deposit: it counts toward lifetime Valor and is a {@code valor_earn} line
+     * (source "vote") in the ledger and analytics, as other Valor earnings are. Earn caps belong to
+     * {@code chartercurrency earn} sources and do not cover this.
+     */
+    void payValor(ServerPlayer player, long valor) {
+        if (valor <= 0) return;
+        String name = player.getName().getString();
+        var r = s.economy.deposit(player.getUUID(), s.valor(), valor);
+        if (!r.ok()) {
+            CharterCurrencyMod.LOG.error("Voting: {} Valor for {} could not be paid: {}", valor, name, r.status());
+            return;
+        }
+        s.log.tx(name + " earned " + valor + " Valor from vote (balance " + r.actorBalance() + ")",
+                Analytics.Event.of(Analytics.VALOR_EARN).player(player.getUUID(), name).currency("valor")
+                        .amount(valor).balanceAfter(r.actorBalance()).put("source", "vote"));
+        s.flushMoney.run();
     }
 
     /** Keys in stacks of at most 64; what does not fit drops at the player's feet. */
@@ -786,9 +817,11 @@ final class Votes {
             }
             source.sendSuccess(() -> line, false);
         }
+        long valor = config.valorPerVote;
+        String each = "1 Vote Key" + (valor > 0 ? " and " + valor + " Valor" : "");
         source.sendSuccess(() -> Messages.body(sites.size() > 1
-                ? "1 Vote Key a site a day, plus 1 for all " + sites.size() + " in one UTC day. Open them at the Vote Crate at spawn."
-                : "1 Vote Key a day. Open it at the Vote Crate at spawn."), false);
+                ? each + " a site a day, plus 1 key for all " + sites.size() + " in one UTC day. Open keys at the Vote Crate at spawn."
+                : each + " a day. Open keys at the Vote Crate at spawn."), false);
         return 1;
     }
 

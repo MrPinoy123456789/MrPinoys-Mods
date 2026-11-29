@@ -450,8 +450,10 @@ Owner, 2026-11-29: one vote pays one Vote Key; all shown sites in one UTC day pa
   `/vote admin reload`. The key pair is `vote/private.key` (base64 PKCS8) and `vote/public.key` (base64 X.509, what
   the list sites take). A new pair is made only when both are missing; one file alone keeps the listener off.
 - A vote counts only from a site in `vote.json`, matched by its Votifier service name (any case), once a site a player
-  in 24 hours. Votes from unknown service names are dropped. An online player gets the key at once, an offline one at
-  the next login. Java "Bob" and Bedrock ".bob" are two players.
+  in 24 hours. Votes from unknown service names are dropped. Each counted vote pays a Vote Key and `valorPerVote`
+  Valor (10; owner, 2026-11-29: "10 valor per vote and keys"); the bonus key pays no Valor. An online player is paid
+  at once, an offline one at the next login. Vote Valor is a normal deposit: it counts toward lifetime Valor and is a
+  `valor_earn` line with source `vote`. Java "Bob" and Bedrock ".bob" are two players.
 - The Vote Key is a glinting tripwire hook that never places. It opens the Vote Crate staff place at spawn
   (`/vote admin crate add <pos>`). Prizes are `vote_crate.json`; rare ones (`announce`) are told to the server.
 - The listener allows 4 connections an address, 16 at once, and 5 seconds a connection.
@@ -465,7 +467,7 @@ Owner, 2026-11-29: one vote pays one Vote Key; all shown sites in one UTC day pa
 | `/vote admin reload`, `status` | Read vote.json and vote_crate.json again; listener state |
 
 `vote.json`: `enabled`, `host`, `port` (25590), `tokens` (v2, by service name, `default` only for a site with none),
-`remindMinutes` (30, 0 is off), `sites` (`name`, `service`, `url`; a blank url hides the site). `vote_crate.json`:
+`remindMinutes` (30, 0 is off), `valorPerVote` (10), `sites` (`name`, `service`, `url`; a blank url hides the site). `vote_crate.json`:
 `prizes`, each a `weight` and one of `sovereigns`, `valor`, `item` with `count`, `enchantment` with `minLevel` and
 `maxLevel` (an enchanted book; skipped when no mod adds it), or `armour` (`diamond` or `netherite`: a random piece with
 a random vanilla trim), plus `name` and `announce`. State is `vote_state.json`.
