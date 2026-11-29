@@ -39,7 +39,6 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -219,6 +218,12 @@ final class Votes {
                 CharterCurrencyMod.LOG.warn("vote_crate.json: {} is not an item, prize left out", p.item);
                 continue;
             }
+            boolean pays = p.sovereigns > 0 || p.valor > 0 || (p.item != null && !p.item.isBlank())
+                    || (p.enchantment != null && !p.enchantment.isBlank()) || (p.armour != null && !p.armour.isBlank());
+            if (!pays) {
+                CharterCurrencyMod.LOG.warn("vote_crate.json: a prize line pays nothing (weight {}), left out", p.weight);
+                continue;
+            }
             if (p.armour != null && !p.armour.isBlank() && armourPieces(p.armour).isEmpty()) {
                 CharterCurrencyMod.LOG.warn("vote_crate.json: armour \"{}\" is not diamond or netherite, prize left out", p.armour);
                 continue;
@@ -364,20 +369,9 @@ final class Votes {
                 }
                 return InteractionResult.CONSUME;
             }
-            if (!isKey(held)) return InteractionResult.PASS;
-            // A Vote Key is a tripwire hook underneath. Doors, chests and the rest still work with it in hand; it
-            // only never places, so it is never lost as a plain hook.
-            BlockState state = level.getBlockState(pos);
-            if (!sp.isSecondaryUseActive()) {
-                InteractionResult used = state.useItemOn(held, level, sp, hand, hit);
-                if (used.consumesAction()) return used;
-                if (used == InteractionResult.TRY_WITH_EMPTY_HAND && hand == InteractionHand.MAIN_HAND) {
-                    InteractionResult bare = state.useWithoutItem(level, sp, hit);
-                    if (bare.consumesAction()) return bare;
-                }
-            }
-            sp.sendOverlayMessage(Component.literal("Use it on the Vote Crate at spawn").withStyle(ChatFormatting.GOLD));
-            return InteractionResult.FAIL;
+            // Every other block is left to vanilla and Charter's land protection, key in hand or not (review
+            // 2026-11-29). A Vote Key is only kept from being placed, by VoteKeyPlaceMixin.
+            return InteractionResult.PASS;
         });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) ->
                 !book.isCrate(at(level, pos)) || Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(
@@ -543,7 +537,12 @@ final class Votes {
         stateFile.flushNow();
         if (owed <= 0 && valor <= 0) return;
         giveKeys(player, owed);
-        payValor(player, valor);
+        if (valor > 0 && !payValor(player, valor)) {
+            book.oweValor(mine, valor);
+            stateFile.flushNow();
+            valor = 0;
+        }
+        if (owed <= 0 && valor <= 0) return;
         String keys = owed <= 0 ? "" : owed == 1 ? "your Vote Key" : "your " + owed + " Vote Keys";
         String coin = valor <= 0 ? "" : valor + " Valor";
         String what = keys.isEmpty() ? coin : coin.isEmpty() ? keys : keys + " and " + coin;
@@ -556,18 +555,19 @@ final class Votes {
      * (source "vote") in the ledger and analytics, as other Valor earnings are. Earn caps belong to
      * {@code chartercurrency earn} sources and do not cover this.
      */
-    void payValor(ServerPlayer player, long valor) {
-        if (valor <= 0) return;
+    boolean payValor(ServerPlayer player, long valor) {
+        if (valor <= 0) return true;
         String name = player.getName().getString();
         var r = s.economy.deposit(player.getUUID(), s.valor(), valor);
         if (!r.ok()) {
             CharterCurrencyMod.LOG.error("Voting: {} Valor for {} could not be paid: {}", valor, name, r.status());
-            return;
+            return false;
         }
         s.log.tx(name + " earned " + valor + " Valor from vote (balance " + r.actorBalance() + ")",
                 Analytics.Event.of(Analytics.VALOR_EARN).player(player.getUUID(), name).currency("valor")
                         .amount(valor).balanceAfter(r.actorBalance()).put("source", "vote"));
         s.flushMoney.run();
+        return true;
     }
 
     /** Keys in stacks of at most 64; what does not fit drops at the player's feet. */
@@ -649,7 +649,7 @@ final class Votes {
             stored.set(holder, lvl);
             book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
             give(player, book);
-            return "a " + net.minecraft.world.item.enchantment.Enchantment.getFullname(holder, lvl).getString() + " book";
+            return "a " + bookName(holder, lvl) + " book";
         }
         if (prize.isArmour()) {
             List<Item> pieces = armourPieces(prize.armour());
@@ -672,10 +672,35 @@ final class Votes {
         if (prize.valor() > 0) s.economy.deposit(player.getUUID(), s.valor(), prize.valor());
         if (prize.item() != null && !prize.item().isBlank()) {
             Item item = item(prize.item());
-            if (item != null) give(player, new ItemStack(item, Math.min(prize.count(), new ItemStack(item).getMaxStackSize())));
+            if (item != null) {
+                ItemStack stack = new ItemStack(item, Math.min(prize.count(), new ItemStack(item).getMaxStackSize()));
+                if (stack.getCount() < prize.count()) what = stack.getCount() + " " + stack.getHoverName().getString();
+                give(player, stack);
+            }
         }
         s.flushMoney.run();
         return what;
+    }
+
+    /**
+     * "Tunnel II": the enchantment's own name, or, when the server has no text for it (a mod's name key with no
+     * server side language), its id in words. The level only for enchantments with more than one.
+     */
+    static String bookName(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> holder, int level) {
+        String name = holder.value().description().getString();
+        if (name.isBlank() || (name.indexOf(' ') < 0 && name.contains("."))) {
+            String path = holder.unwrapKey().map(k -> k.identifier().getPath()).orElse("enchantment");
+            StringBuilder b = new StringBuilder();
+            for (String w : path.split("_")) {
+                if (w.isEmpty()) continue;
+                if (b.length() > 0) b.append(' ');
+                b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+            }
+            name = b.toString();
+        }
+        if (holder.value().getMaxLevel() <= 1 && level <= 1) return name;
+        String[] roman = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return name + " " + (level >= 1 && level <= 10 ? roman[level - 1] : String.valueOf(level));
     }
 
     private static void give(ServerPlayer player, ItemStack stack) {

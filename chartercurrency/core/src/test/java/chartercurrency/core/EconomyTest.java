@@ -2237,8 +2237,28 @@ public final class EconomyTest {
                 cut = r == -1;
             }
             long took = System.currentTimeMillis() - start;
-            check("vote listener: a slow sender is closed by the 5 second deadline, not held per read (" + took + " ms)",
-                    cut && took >= VoteListener.DEADLINE_MS - 500 && took < 8000);
+            check("vote listener: a slow sender is closed by the 2 second deadline from accept, not held per read ("
+                    + took + " ms)", cut && took >= VoteListener.DEADLINE_MS - 500 && took < VoteListener.DEADLINE_MS + 2500);
+
+            // Review M: idle connections do not starve the next one; each has its own worker.
+            java.util.List<java.net.Socket> sitting = new java.util.ArrayList<>();
+            try {
+                for (int i = 0; i < 3; i++) sitting.add(new java.net.Socket("127.0.0.1", l.port));
+                Thread.sleep(100);
+                long asked = System.currentTimeMillis();
+                try (java.net.Socket next = new java.net.Socket("127.0.0.1", l.port)) {
+                    next.setSoTimeout(1500);
+                    String hello = readLine(next);
+                    check("vote listener: three idle connections do not hold up a fourth",
+                            hello.startsWith("VOTIFIER 2 ") && System.currentTimeMillis() - asked < 500);
+                }
+            } finally {
+                for (java.net.Socket s : sitting) s.close();
+            }
+            long settle = System.currentTimeMillis() + 3000;
+            while (l.openFrom(java.net.InetAddress.getByName("127.0.0.1")) > 0 && System.currentTimeMillis() < settle) {
+                Thread.sleep(50);
+            }
 
             // From one address, at most 4 at once: the 5th is closed without a greeting.
             java.util.List<java.net.Socket> idle = new java.util.ArrayList<>();
@@ -2263,7 +2283,11 @@ public final class EconomyTest {
             } finally {
                 for (java.net.Socket s : idle) s.close();
             }
-            Thread.sleep(300);
+            long waited = System.currentTimeMillis() + 3000;
+            while (l.openFrom(java.net.InetAddress.getByName("127.0.0.1")) > 0 && System.currentTimeMillis() < waited) {
+                Thread.sleep(50);
+            }
+            check("vote listener: the per address count goes back to 0", l.openFrom(java.net.InetAddress.getByName("127.0.0.1")) == 0);
             got.clear();
             try (java.net.Socket c = new java.net.Socket("127.0.0.1", l.port)) {
                 c.setSoTimeout(3000);

@@ -171,6 +171,39 @@ public final class VoteGameTest {
     }
 
     @GameTest
+    public void aKeyInHandUsesBlocksAsAnyItemDoesAndNeverPlaces(GameTestHelper helper) {
+        @SuppressWarnings("removal")
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        p.setGameMode(GameType.SURVIVAL);
+        p.getInventory().clearContent();
+        p.setItemInHand(InteractionHand.MAIN_HAND, Votes.key());
+        var level = helper.getLevel();
+        // A door: the full vanilla click opens it with a key in hand.
+        BlockPos door = helper.absolutePos(new BlockPos(1, 2, 1));
+        level.setBlock(door, Blocks.OAK_DOOR.defaultBlockState(), 2);
+        level.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
+        var doorHit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(door),
+                net.minecraft.core.Direction.NORTH, door, false);
+        // Review HIGH: the early phase hands every non-crate block on, so Charter's land guard (default phase) decides.
+        var early = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker()
+                .interact(p, level, InteractionHand.MAIN_HAND, doorHit);
+        helper.assertTrue(early == net.minecraft.world.InteractionResult.PASS, "A key on a plain block did not pass: " + early);
+        p.gameMode.useItemOn(p, level, p.getMainHandItem(), InteractionHand.MAIN_HAND, doorHit);
+        helper.assertTrue(level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN),
+                "A door did not open with a key in hand");
+        // Stone: nothing to use, so vanilla would place the hook; the key is kept and nothing is placed.
+        BlockPos stone = helper.absolutePos(new BlockPos(3, 2, 3));
+        level.setBlockAndUpdate(stone, Blocks.STONE.defaultBlockState());
+        var stoneHit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(stone)
+                .add(0.5, 0, 0), net.minecraft.core.Direction.EAST, stone, false);
+        p.gameMode.useItemOn(p, level, p.getMainHandItem(), InteractionHand.MAIN_HAND, stoneHit);
+        helper.assertTrue(!level.getBlockState(stone.east()).is(Blocks.TRIPWIRE_HOOK) && keys(p) == 1,
+                "A Vote Key was placed as a hook");
+        helper.succeed();
+    }
+
+    @GameTest
     public void aVotePaysTenValorOnce(GameTestHelper helper) {
         Services s = Services.current;
         Votes votes = s.votes;
@@ -199,6 +232,9 @@ public final class VoteGameTest {
         // Online: the same payout the vote makes at once.
         votes.payValor(p, 10);
         helper.assertTrue(s.economy.getBalance(p.getUUID(), s.valor()) == had + 20, "Vote Valor was not paid online");
+        helper.assertTrue(Votes.bookName(Votes.enchantment(helper.getLevel(), "minecraft:wind_burst"), 1).equals("Wind Burst I")
+                && Votes.bookName(Votes.enchantment(helper.getLevel(), "minecraft:sharpness"), 2).equals("Sharpness II"),
+                "A book name is not plain words: " + Votes.bookName(Votes.enchantment(helper.getLevel(), "minecraft:wind_burst"), 1));
         helper.succeed();
     }
 

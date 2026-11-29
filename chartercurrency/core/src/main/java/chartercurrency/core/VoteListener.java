@@ -13,27 +13,23 @@ import java.security.PrivateKey;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
- * The Votifier socket (review 2026-11-29: a slow or flooding sender must never hold the server). One thread accepts;
- * two read. Each connection has one deadline for the whole exchange ({@link #DEADLINE_MS}), at most
- * {@link #MAX_IN_FLIGHT} are open or waiting at once and at most {@link #MAX_PER_IP} from one address; anything over
- * is closed at once. The read queue is bounded and refuses when full. An accept error waits a moment before the next
- * try, so a broken socket never spins a core.
+ * The Votifier socket (reviews 2026-11-29: a slow or flooding sender must never hold the server). One thread accepts;
+ * each open connection gets its own virtual thread, so none waits behind another. Each has one deadline for the whole
+ * exchange, counted from accept ({@link #DEADLINE_MS}); at most {@link #MAX_IN_FLIGHT} are open at once and at most
+ * {@link #MAX_PER_IP} from one address, and anything over is closed at once. An accept error waits a moment before
+ * the next try, so a broken socket never spins a core.
  */
 public final class VoteListener {
 
-    public static final int DEADLINE_MS = 5000;
+    public static final int DEADLINE_MS = 2000;
     public static final int MAX_IN_FLIGHT = 16;
     public static final int MAX_PER_IP = 4;
-    private static final int QUEUE = 8;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public final String host;
@@ -43,9 +39,11 @@ public final class VoteListener {
     private final Consumer<VoteProtocol.Vote> sink;
     private final Consumer<String> warn;
     private final ServerSocket socket;
-    private final ThreadPoolExecutor pool;
+    private final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newThreadPerTaskExecutor(
+            Thread.ofVirtual().name("chartercurrency-votifier-", 0).factory());
     private final AtomicInteger inFlight = new AtomicInteger();
-    private final Map<InetAddress, AtomicInteger> perIp = new ConcurrentHashMap<>();
+    /** Open connections by address; changed only inside {@code compute}, so a count is never lost. */
+    private final Map<InetAddress, Integer> perIp = new ConcurrentHashMap<>();
     /** For tests: connections closed because a cap or the queue was full. */
     public final AtomicInteger refused = new AtomicInteger();
 
@@ -56,11 +54,6 @@ public final class VoteListener {
         this.tokens = tokens;
         this.sink = sink;
         this.warn = warn;
-        this.pool = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE), r -> {
-            Thread t = new Thread(r, "chartercurrency-votifier");
-            t.setDaemon(true);
-            return t;
-        }, new ThreadPoolExecutor.AbortPolicy());
         this.socket = new ServerSocket();
         socket.bind(new InetSocketAddress(host, port), 32);
         this.port = socket.getLocalPort();
@@ -90,31 +83,38 @@ public final class VoteListener {
                 }
                 continue;
             }
+            long deadline = System.currentTimeMillis() + DEADLINE_MS;
             InetAddress from = c.getInetAddress();
-            AtomicInteger ip = perIp.computeIfAbsent(from, x -> new AtomicInteger());
-            if (inFlight.incrementAndGet() > MAX_IN_FLIGHT | ip.incrementAndGet() > MAX_PER_IP) {
-                release(from, ip);
+            int open = inFlight.incrementAndGet();
+            int fromHere = perIp.merge(from, 1, Integer::sum);
+            if (open > MAX_IN_FLIGHT || fromHere > MAX_PER_IP) {
+                release(from);
                 refuse(c);
                 continue;
             }
             try {
                 pool.execute(() -> {
                     try {
-                        handle(c);
+                        handle(c, deadline);
                     } finally {
-                        release(from, ip);
+                        release(from);
                     }
                 });
-            } catch (RejectedExecutionException full) {
-                release(from, ip);
+            } catch (RejectedExecutionException closed) {
+                release(from);
                 refuse(c);
             }
         }
     }
 
-    private void release(InetAddress from, AtomicInteger ip) {
+    private void release(InetAddress from) {
         inFlight.decrementAndGet();
-        if (ip.decrementAndGet() <= 0) perIp.remove(from, ip);
+        perIp.compute(from, (k, n) -> n == null || n <= 1 ? null : n - 1);
+    }
+
+    /** For tests: open connections from this address. */
+    public int openFrom(InetAddress from) {
+        return perIp.getOrDefault(from, 0);
     }
 
     private void refuse(Socket c) {
@@ -135,9 +135,8 @@ public final class VoteListener {
         pool.shutdownNow();
     }
 
-    /** One exchange, all of it inside one deadline. */
-    void handle(Socket c) {
-        long deadline = System.currentTimeMillis() + DEADLINE_MS;
+    /** One exchange, all of it inside the deadline set at accept. */
+    void handle(Socket c, long deadline) {
         try (c) {
             OutputStream out = c.getOutputStream();
             InputStream in = c.getInputStream();
