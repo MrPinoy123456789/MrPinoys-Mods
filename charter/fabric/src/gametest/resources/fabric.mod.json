@@ -9,7 +9,8 @@
   "entrypoints": {
     "main": [
       "charter.gametest.ShieldOffForGametests",
-      "charter.gametest.ClickProbe"
+      "charter.gametest.ClickProbe",
+      "charter.gametest.FurnitureStubs"
     ],
     "fabric-gametest": [
       "charter.gametest.SpikeGameTest",
@@ -99,6 +100,7 @@
       "charter.gametest.DiscordRaceRolesGameTest",
       "charter.gametest.DropKeepProtectionGameTest",
       "charter.gametest.CreeperBlockDamageGameTest",
+      "charter.gametest.SpawnStationsSeatsGameTest",
       "charter.gametest.OutpostNoEntryGameTest",
       "charter.gametest.JuggernautArenaGameTest",
       "charter.gametest.FriendlyAreaGameTest",

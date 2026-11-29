@@ -66,6 +66,23 @@ public final class GuestActs {
     private GuestActs() {
     }
 
+    /**
+     * Furniture another mod draws that a right click only uses (owner, 2026-11-29: "people need 'builder' just to sit on
+     * cushions", "people can't use any of my stations in spawn"): any Foundry furniture piece or station (the Forge, the
+     * Enchant Stripper, a bank strongbox) and a Decor bar stool. Known by class name, so Charter needs neither jar.
+     * Breaking, placing and sneak clicks with an item stay with the usual rules.
+     */
+    public static boolean furnitureUse(BlockState state) {
+        for (Class<?> c = state.getBlock().getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            String name = c.getName();
+            if (name.equals(FOUNDRY_FURNITURE) || name.equals(DECOR_STOOL)) return true;
+        }
+        return false;
+    }
+
+    private static final String FOUNDRY_FURNITURE = "foundry.mc.FurnitureBlock";
+    private static final String DECOR_STOOL = "decor.StoolBlock";
+
     /** Doors, trapdoors, gates, buttons, levers and the crafting stations. */
     public static boolean isDoorOrSwitch(BlockState state) {
         return state.is(BlockTags.DOORS) || state.is(BlockTags.TRAPDOORS) || state.is(BlockTags.FENCE_GATES)

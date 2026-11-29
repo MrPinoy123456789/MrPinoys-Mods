@@ -370,12 +370,14 @@ public final class SpawnRules {
         }
     }
 
-    /** Whether the allowlist names this block. A waxed sign may always be read: its click commands run, nothing changes. */
+    /** Whether the allowlist names this block, or it is Foundry furniture or a Decor seat. A waxed sign may always be read: its click commands run, nothing changes. */
     public static boolean allowedUse(Level level, BlockPos pos, BlockState state) {
         SpawnRuleSet r = live();
         if (r == null) return true;
         parseUse(r);
         if (USE_BLOCKS.contains(state.getBlock())) return true;
+        // Foundry furniture and stations and Decor seats are used by everyone in spawn and build areas, as a door is.
+        if (GuestActs.furnitureUse(state)) return true;
         for (TagKey<Block> tag : USE_TAGS) {
             if (state.is(tag)) return true;
         }
