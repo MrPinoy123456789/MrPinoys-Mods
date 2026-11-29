@@ -119,7 +119,9 @@ public final class NetherWarden {
             return true;
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-            if (fight != null && entity == fight.boss && source.getEntity() instanceof ServerPlayer p) fight.hurtBy.add(p.getUUID());
+            if (fight != null && entity == fight.boss && source.getEntity() instanceof ServerPlayer p && taken > 0) {
+                fight.damage.merge(p.getUUID(), (double) taken, Double::sum);
+            }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (fight != null && entity == fight.boss) fight.end(Ending.WIN);
@@ -197,6 +199,13 @@ public final class NetherWarden {
         return fight == null ? null : fight.rig;
     }
 
+    /** For tests: who got what at the last win. */
+    static Map<UUID, List<NetherWardenPlan.Prize>> lastSplit = Map.of();
+
+    public static Map<UUID, List<NetherWardenPlan.Prize>> lastSplit() {
+        return lastSplit;
+    }
+
     /** Minions alive (for tests). */
     public static List<Mob> adds() {
         return fight == null ? List.of() : List.copyOf(fight.adds);
@@ -244,10 +253,12 @@ public final class NetherWarden {
         Mob boss;
         MobRig.Rig rig;
         double maxHealth;
-        int fightersAtStart;
         final ServerBossEvent bar = new ServerBossEvent(UUID.randomUUID(), Component.literal(NetherWardenPlan.NAME),
                 BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_10);
-        final Set<UUID> hurtBy = new HashSet<>();
+        /** Damage each player dealt to the boss, in the order they first hit it. */
+        final Map<UUID, Double> damage = new java.util.LinkedHashMap<>();
+        long outsideSince = -1;
+        long nextRepath;
         final List<ServerPlayer> fighters = new ArrayList<>();
         final List<Mob> adds = new ArrayList<>();
         final Random random = new Random();
@@ -353,8 +364,13 @@ public final class NetherWarden {
                 return;
             }
             readFighters();
-            fightersAtStart = Math.max(1, fighters.size());
-            maxHealth = NetherWardenPlan.maxHealth(fighters.size());
+            if (!roomFor(level, spot)) {
+                // something filled the space during the delay: it stays asleep rather than wake in a wall
+                say("Not enough room. The Nether Warden stays asleep.");
+                end(Ending.LOST);
+                return;
+            }
+            maxHealth = NetherWardenPlan.maxHealth();
             mob.addTag(BOSS_TAG);
             mob.addTag(foundry.core.NetherMobRules.STAMPED);
             mob.setCustomName(Component.literal(NetherWardenPlan.NAME));
@@ -389,12 +405,27 @@ public final class NetherWarden {
         void leash() {
             double dx = boss.getX() - centre.x, dz = boss.getZ() - centre.z;
             double d = Math.sqrt(dx * dx + dz * dz);
-            if (d > NetherWardenPlan.LEASH_SNAP || Math.abs(boss.getY() - centre.y) > NetherWardenPlan.ARENA_BELOW + 4) {
-                boss.teleportTo(centre.x, centre.y, centre.z);
-                boss.setTarget(null);
-            } else if (d > NetherWardenPlan.LEASH_WALK) {
-                boss.setTarget(null);
-                boss.getNavigation().moveTo(centre.x, centre.y, centre.z, 1.2);
+            long now = now();
+            boolean far = d > NetherWardenPlan.LEASH_SNAP || Math.abs(boss.getY() - centre.y) > NetherWardenPlan.ARENA_BELOW + 4;
+            boolean out = d > NetherWardenPlan.LEASH_WALK;
+            if (!out && !far) {
+                outsideSince = -1;
+            } else {
+                if (outsideSince < 0) outsideSince = now;
+                if (far || now - outsideSince >= NetherWardenPlan.LEASH_STUCK_TICKS) {
+                    // dragged far, or stuck outside too long: put back at the centre
+                    boss.getNavigation().stop();
+                    boss.teleportTo(centre.x, centre.y, centre.z);
+                    boss.setTarget(null);
+                    outsideSince = -1;
+                } else {
+                    boss.setTarget(null);
+                    // a new path only when the last one is done, or once a second
+                    if (boss.getNavigation().isDone() || now >= nextRepath) {
+                        boss.getNavigation().moveTo(centre.x, centre.y, centre.z, 1.2);
+                        nextRepath = now + NetherWardenPlan.LEASH_REPATH_TICKS;
+                    }
+                }
             }
             LivingEntity target = boss.getTarget();
             if (target instanceof ServerPlayer p && !fighters.contains(p)) boss.setTarget(null);
@@ -564,14 +595,8 @@ public final class NetherWarden {
             fight = null;
             readFighters();
             if (how == Ending.WIN) {
-                for (ServerPlayer p : fighters) {
-                    if (!hurtBy.contains(p.getUUID())) continue;
-                    for (var prize : NetherWardenPlan.loot(fightersAtStart, random)) {
-                        ItemStack stack = RaceMobs.stack(prize.item(), prize.count());
-                        if (!stack.isEmpty()) p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
-                    }
-                }
                 say("The Nether Warden falls. Its soul fire goes out.");
+                giveLoot();
             } else {
                 say(age() >= NetherWardenPlan.MAX_TICKS ? "The Nether Warden loses interest and sinks into the dark."
                         : "The Nether Warden sinks back into the dark.");
@@ -582,6 +607,33 @@ public final class NetherWarden {
             for (Mob add : adds) if (!add.isRemoved()) add.discard();
             adds.clear();
             bar.removeAllPlayers();
+        }
+
+        /**
+         * One set of loot for the kill, each item to one fighter still in the arena, picked by the damage they dealt
+         * (owner 2026-11-28: "Fixed, one set split"). Every fighter who dealt damage is told what they got.
+         */
+        void giveLoot() {
+            Map<UUID, Double> inArena = new java.util.LinkedHashMap<>();
+            Map<UUID, ServerPlayer> byId = new HashMap<>();
+            for (ServerPlayer p : fighters) byId.put(p.getUUID(), p);
+            for (var e : damage.entrySet()) if (byId.containsKey(e.getKey())) inArena.put(e.getKey(), e.getValue());
+            var set = NetherWardenPlan.lootSet(random);
+            var split = NetherWardenPlan.split(set, inArena, random);
+            lastSplit = new java.util.LinkedHashMap<>(split);
+            for (UUID id : inArena.keySet()) {
+                ServerPlayer p = byId.get(id);
+                var mine = split.getOrDefault(id, List.of());
+                List<String> names = new ArrayList<>();
+                for (var prize : mine) {
+                    ItemStack stack = RaceMobs.stack(prize.item(), prize.count());
+                    if (stack.isEmpty()) continue;
+                    names.add((prize.count() > 1 ? prize.count() + " " : "") + stack.getHoverName().getString());
+                    p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
+                }
+                p.sendSystemMessage(Component.literal(names.isEmpty() ? "The loot went to the others this time."
+                        : "Your share: " + String.join(", ", names) + "."), false);
+            }
         }
 
         void say(String text) {

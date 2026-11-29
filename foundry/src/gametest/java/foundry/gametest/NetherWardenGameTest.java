@@ -86,7 +86,7 @@ public final class NetherWardenGameTest {
                 helper.assertTrue(boss != null && boss.isAlive(), "the Warden rose after the delay");
                 helper.assertValueEqual(boss.getCustomName().getString(), "Nether Warden", "name");
                 helper.assertTrue(boss.getType() == net.minecraft.world.entity.EntityTypes.WITHER_SKELETON, "a wither skeleton underneath");
-                helper.assertTrue(boss.getMaxHealth() >= 600 && boss.getMaxHealth() <= 1200, "600 health or more: " + boss.getMaxHealth());
+                helper.assertTrue(boss.getMaxHealth() == 600, "always 600 health: " + boss.getMaxHealth());
                 helper.assertTrue(Math.abs(boss.getAttributeValue(Attributes.SCALE) - NetherWardenPlan.SCALE) < 1e-6, "towering");
                 helper.assertTrue(Math.abs(boss.getAttributeValue(Attributes.ATTACK_KNOCKBACK) - 1.5) < 1e-6, "knockback 1.5");
                 helper.assertTrue(NetherWarden.rig() != null && NetherWarden.rig().size() == 4, "antlers, ribs, banner and pauldrons");
@@ -111,7 +111,13 @@ public final class NetherWardenGameTest {
                     var s = player.getInventory().getItem(i);
                     if (s.is(Items.NETHERITE_SCRAP)) scrap += s.getCount();
                 }
-                helper.assertTrue(scrap >= 1 && scrap <= 2, "the fighter got 1 or 2 netherite scrap, got " + scrap);
+                helper.assertTrue(scrap >= 1 && scrap <= 2, "the only fighter got the one set's 1 or 2 netherite scrap, got " + scrap);
+                var split = NetherWarden.lastSplit();
+                int lines = 0;
+                for (var e : split.values()) lines += e.size();
+                helper.assertTrue(split.size() <= 1 && split.keySet().stream().allMatch(id -> id.equals(player.getUUID())),
+                        "only fighters in the arena who dealt damage share it");
+                helper.assertTrue(lines >= 1 && lines <= 4, "one set, never more: " + lines);
                 for (Mob add : adds) helper.assertTrue(add.isRemoved(), "its minions go with it");
                 for (int i = 0; i < 9; i++) {
                     helper.assertTrue(helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1)) == floor[i], "the floor is unchanged");

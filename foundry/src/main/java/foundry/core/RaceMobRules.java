@@ -44,7 +44,12 @@ public final class RaceMobRules {
 
     /** One kind: the vanilla mob it is made from (for the Warden's summons), name, size, looks, weapon, extra health and trait. */
     public record Kind(String id, String race, String base, String name, double scale, String head, String back,
-                       String weapon, double bonusHealth, Trait trait) {}
+                       String weapon, double bonusHealth, Trait trait) {
+        /** Whether a player's kill can drop a Soul Shard: every kind but the Drakari Wight (wither skeleton farms). */
+        public boolean dropsShard() {
+            return !base.equals("minecraft:wither_skeleton");
+        }
+    }
 
     public static final List<Kind> KINDS = List.of(
             new Kind("skeletal_dwarf", "azrak", "minecraft:skeleton", "Skeletal Dwarf", 0.8, "kingdoms:dwarf_beard", null,

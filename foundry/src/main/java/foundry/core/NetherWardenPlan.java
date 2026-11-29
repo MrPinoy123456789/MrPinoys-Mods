@@ -21,6 +21,10 @@ public final class NetherWardenPlan {
     /** The boss walks back when it is pulled this far from the spot, and is put back when it gets this far. */
     public static final double LEASH_WALK = 18;
     public static final double LEASH_SNAP = 28;
+    /** Outside the leash this long (ten seconds), it is put back at the centre. */
+    public static final int LEASH_STUCK_TICKS = 200;
+    /** While walking back, a new path at most once a second (unless the last one is done). */
+    public static final int LEASH_REPATH_TICKS = 20;
     /** The lowest a summon may be. */
     public static final int MIN_Y = 50;
 
@@ -77,9 +81,9 @@ public final class NetherWardenPlan {
         return null;
     }
 
-    /** Health: 600 for one or two fighters, 150 more for each after that, 1200 at most. */
-    public static double maxHealth(int fighters) {
-        return Math.min(1200, BASE_HEALTH + 150 * Math.max(0, fighters - 2));
+    /** Health: always 600, however many come (owner 2026-11-28: "Fixed, one set split"). */
+    public static double maxHealth() {
+        return BASE_HEALTH;
     }
 
     /** Phase 1 above half health, phase 2 at half or below. */
@@ -157,7 +161,7 @@ public final class NetherWardenPlan {
         return Math.max(0, Math.min(phase == 1 ? 2 : 3, MAX_ADDS - alive));
     }
 
-    /** One prize line for one fighter. */
+    /** One prize line: an item and how many. */
     public record Prize(String item, int count) {}
 
     public static final String SCRAP = "minecraft:netherite_scrap";
@@ -167,28 +171,47 @@ public final class NetherWardenPlan {
     public static final String KEY = "kingdoms:nether_warden_key";
     public static final String WEAPON = "kingdoms:soulrender";
 
-    /** Chance of an Ancient Ember: 15 percent for a lone fighter, rising 5 a fighter to 30 for four or more. */
-    public static double emberChance(int fighters) {
-        return Math.min(0.30, 0.15 + 0.05 * Math.max(0, fighters - 1));
-    }
-
-    /** Chance of a Soul Shard: 10 percent alone, up to 20 for a group (the spec's 10 to 20). */
-    public static double shardChance(int fighters) {
-        return Math.min(0.20, 0.10 + 0.0333 * Math.max(0, fighters - 1));
-    }
-
+    /** Chances in the one set a kill gives (the spec's low end, the same however many fought). */
+    public static final double EMBER_CHANCE = 0.15;
+    public static final double SHARD_CHANCE = 0.10;
     public static final double TROPHY_CHANCE = 0.05;
 
     /**
-     * The prizes for one fighter who hurt it and stayed to the end: 1 or 2 netherite scrap always, and a roll each for the
-     * Ancient Ember, a Soul Shard and the Trophy. No gold, no coin.
+     * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"): 1 or 2 netherite scrap always, and a
+     * roll each for the Ancient Ember, a Soul Shard and the Trophy. No gold, no coin.
      */
-    public static List<Prize> loot(int fighters, Random random) {
+    public static List<Prize> lootSet(Random random) {
         List<Prize> out = new ArrayList<>();
         out.add(new Prize(SCRAP, 1 + random.nextInt(2)));
-        if (random.nextDouble() < emberChance(fighters)) out.add(new Prize(ANCIENT_EMBER, 1));
-        if (random.nextDouble() < shardChance(fighters)) out.add(new Prize(SOUL_SHARD, 1));
+        if (random.nextDouble() < EMBER_CHANCE) out.add(new Prize(ANCIENT_EMBER, 1));
+        if (random.nextDouble() < SHARD_CHANCE) out.add(new Prize(SOUL_SHARD, 1));
         if (random.nextDouble() < TROPHY_CHANCE) out.add(new Prize(TROPHY, 1));
+        return out;
+    }
+
+    /**
+     * Splits one set among the fighters: each prize line goes whole to one fighter, picked at random weighted by the
+     * damage they dealt. Fighters with no damage (or none at all) get nothing; every prize goes to someone when anyone
+     * dealt damage, and no prize is ever given twice.
+     *
+     * @param damage damage dealt by each fighter still in the arena, in a stable order
+     */
+    public static <K> java.util.Map<K, List<Prize>> split(List<Prize> set, java.util.Map<K, Double> damage, Random random) {
+        java.util.Map<K, List<Prize>> out = new java.util.LinkedHashMap<>();
+        double total = 0;
+        for (double d : damage.values()) if (d > 0) total += d;
+        if (total <= 0) return out;
+        for (Prize p : set) {
+            double pick = random.nextDouble() * total;
+            K winner = null;
+            for (var e : damage.entrySet()) {
+                if (e.getValue() <= 0) continue;
+                winner = e.getKey();
+                pick -= e.getValue();
+                if (pick < 0) break;
+            }
+            out.computeIfAbsent(winner, k -> new ArrayList<>()).add(p);
+        }
         return out;
     }
 

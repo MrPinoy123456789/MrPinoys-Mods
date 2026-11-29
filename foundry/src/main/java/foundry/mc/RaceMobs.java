@@ -99,6 +99,9 @@ public final class RaceMobs {
             if (!(entity instanceof Mob mob) || !mob.entityTags().contains(RaceMobRules.TAG)) return;
             // the Warden's minions never drop a shard (owner 2026-11-27), so a long fight is not a key farm
             if (mob.entityTags().contains(NetherWarden.ADD_TAG)) return;
+            // nor a Drakari Wight: fortress wither skeleton farms would make it a key engine (master's call 2026-11-28)
+            Kind dead = kindOf(mob);
+            if (dead != null && !dead.dropsShard()) return;
             if (!(source.getEntity() instanceof ServerPlayer)) return;
             if (!(mob.level() instanceof ServerLevel level)) return;
             if (RANDOM.nextDouble() < RaceMobRules.SHARD_CHANCE) {

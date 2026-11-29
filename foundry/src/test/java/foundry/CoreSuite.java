@@ -1927,9 +1927,7 @@ public final class CoreSuite {
         check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 9) == foundry.core.NetherWardenPlan.Refusal.COOLING, "cools down");
         check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NO_ROOM, "never in a low corridor");
         check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 0) == null, "otherwise it starts");
-        check(foundry.core.NetherWardenPlan.maxHealth(1) == 600 && foundry.core.NetherWardenPlan.maxHealth(2) == 600
-                && foundry.core.NetherWardenPlan.maxHealth(4) == 900 && foundry.core.NetherWardenPlan.maxHealth(20) == 1200,
-                "600 health from the spec, more for a bigger group, 1200 at most");
+        check(foundry.core.NetherWardenPlan.maxHealth() == 600, "always 600 health, however many come");
         check(Math.abs(foundry.core.NetherWardenPlan.MELEE * 1.5 - foundry.core.NetherWardenPlan.MELEE_ON_HARD) <= 0.6,
                 "a melee hit lands as about 16 on Hard");
         check(foundry.core.NetherWardenPlan.phase(1) == 1 && foundry.core.NetherWardenPlan.phase(0.51) == 1
@@ -1955,24 +1953,39 @@ public final class CoreSuite {
         check(foundry.core.NetherWardenPlan.summonCount(1, 0) == 2 && foundry.core.NetherWardenPlan.summonCount(2, 0) == 3
                 && foundry.core.NetherWardenPlan.summonCount(2, 5) == 1 && foundry.core.NetherWardenPlan.summonCount(2, 6) == 0,
                 "two minions, three in phase 2, never past six");
-        check(Math.abs(foundry.core.NetherWardenPlan.emberChance(1) - 0.15) < 1e-9
-                && Math.abs(foundry.core.NetherWardenPlan.emberChance(9) - 0.30) < 1e-9, "Ancient Ember 15 to 30 percent");
-        check(Math.abs(foundry.core.NetherWardenPlan.shardChance(1) - 0.10) < 1e-9
-                && Math.abs(foundry.core.NetherWardenPlan.shardChance(9) - 0.20) < 1e-9, "Soul Shard 10 to 20 percent");
-        int trophies = 0, embers = 0;
+        // one set per kill, split by damage (owner 2026-11-28: "Fixed, one set split")
+        int trophies = 0, embers = 0, altWins = 0, altItems = 0;
         var lr = new java.util.Random(1);
         for (int i = 0; i < 20000; i++) {
-            var loot = foundry.core.NetherWardenPlan.loot(4, lr);
-            var scrap = loot.get(0);
+            var set = foundry.core.NetherWardenPlan.lootSet(lr);
+            var scrap = set.get(0);
             check(scrap.item().equals("minecraft:netherite_scrap") && scrap.count() >= 1 && scrap.count() <= 2, "1 or 2 scrap always");
-            for (var prize : loot) {
+            check(set.size() <= 4 && set.stream().map(foundry.core.NetherWardenPlan.Prize::item).distinct().count() == set.size(),
+                    "one set: each prize at most once");
+            for (var prize : set) {
                 check(!prize.item().contains("gold") && !prize.item().contains("coin"), "no gold or coin in the loot");
                 if (prize.item().equals(foundry.core.NetherWardenPlan.TROPHY)) trophies++;
                 if (prize.item().equals(foundry.core.NetherWardenPlan.ANCIENT_EMBER)) embers++;
             }
+            var damage = new java.util.LinkedHashMap<String, Double>();
+            damage.put("main", 599.0);
+            damage.put("alt", 1.0);
+            damage.put("idle", 0.0);
+            var split = foundry.core.NetherWardenPlan.split(set, damage, lr);
+            int given = 0;
+            for (var e : split.entrySet()) given += e.getValue().size();
+            check(given == set.size(), "every prize of the set goes to exactly one fighter, never more than one set");
+            check(!split.containsKey("idle"), "a fighter who dealt no damage gets nothing");
+            if (split.containsKey("alt")) {
+                altWins++;
+                altItems += split.get("alt").size();
+            }
         }
         check(trophies > 800 && trophies < 1200, "the Trophy about 5 percent, got " + trophies + " in 20000");
-        check(embers > 5500 && embers < 6500, "a group of four gets an Ember about 30 percent, got " + embers);
+        check(embers > 2600 && embers < 3400, "an Ember about 15 percent a kill, got " + embers);
+        check(altWins > 0 && altWins < 200, "a 1 damage alt wins only by weight (about 1 in 600 a prize), got " + altWins);
+        check(foundry.core.NetherWardenPlan.split(java.util.List.of(new foundry.core.NetherWardenPlan.Prize("x", 1)),
+                new java.util.LinkedHashMap<String, Double>(), lr).isEmpty(), "nobody dealt damage: nobody gets anything");
         check(foundry.core.NetherWardenPlan.inArena(0, 64, 0, 23, 64, 0) && !foundry.core.NetherWardenPlan.inArena(0, 64, 0, 25, 64, 0),
                 "the arena is a 24 block circle");
         check(foundry.core.NetherWardenPlan.nearLine(0, 0, 10, 0, 5, 1, 1.6) && !foundry.core.NetherWardenPlan.nearLine(0, 0, 10, 0, 5, 3, 1.6)
@@ -2003,6 +2016,7 @@ public final class CoreSuite {
             check(k.isPresent() && !k.get().base().equals("minecraft:drowned") && !k.get().base().equals("minecraft:witch"),
                     id + " can stand in the Nether");
         }
+        for (var k : kinds) check(k.dropsShard() == !k.id().equals("drakari_wight"), k.id() + " shard rule (never the Drakari Wight)");
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("deep")).get().id().equals("skeletal_dwarf"),
                 "deep skeletons become dwarves");
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("forest")).get().id().equals("rogue_fae"),
