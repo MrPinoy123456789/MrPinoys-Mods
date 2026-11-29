@@ -572,6 +572,13 @@ public final class DiscordBridge {
         return code;
     }
 
+    /** A brand new code the player asked for; the old one stops working. Logged as one join flow line. */
+    private static String asked(PlayerId id, String step) {
+        String code = links.issue(id, System.currentTimeMillis());
+        flow(id, step + ", code new (asked)");
+        return code;
+    }
+
     /**
      * The two steps to link, with this player's code (their live one when it has time left, so the code they read at
      * login still works at a refused join) and the invite. Null while joining needs no link or they are linked.
@@ -1031,10 +1038,10 @@ public final class DiscordBridge {
         return on() && gate != null && !gate.isMuted(player);
     }
 
-    /** The player's one-use link code (their live one kept, else a new one), or null while Discord is off. */
+    /** A brand new one-use link code (the old one stops working), or null while Discord is off. */
     public static String newCode(PlayerId player) {
         if (!on()) return null;
-        return code(player, "link page in the Charter book");
+        return asked(player, "link page in the Charter book");
     }
 
     public static int codeMinutes() {
@@ -1399,7 +1406,7 @@ public final class DiscordBridge {
         return 1;
     }
 
-    /** /charter discord link: the player's live code given back and extended, or a new one when they have none. */
+    /** /charter discord link: a brand new code, so a player whose code leaked can cancel it. */
     private static int issueCode(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!on()) {
@@ -1408,7 +1415,7 @@ public final class DiscordBridge {
         }
         String url = webUrlFor(new PlayerId(player.getUUID()));
         if (url != null) player.sendSystemMessage(webLine(url));
-        String code = code(new PlayerId(player.getUUID()), "/charter discord link");
+        String code = asked(new PlayerId(player.getUUID()), "/charter discord link");
         player.sendSystemMessage(Component.literal(Text.get(url != null ? "discord.code.intro_or" : "discord.code.intro")).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" " + code + " ").withStyle(s -> s.withColor(ChatFormatting.GOLD).withBold(true)
                         .withClickEvent(new ClickEvent.CopyToClipboard(code))

@@ -129,9 +129,18 @@ public final class LinkToJoinTest {
         check("code: the code still links after the second login", book.redeem("999000111", login, 60 * min).kind() == LinkBook.Redeemed.LINKED);
 
         PlayerId q = new PlayerId(UUID.randomUUID());
-        String asked = book.issue(q, 0);
-        check("code: /charter discord link again gives the same code", book.issue(q, 10 * min).equals(asked));
+        String asked = book.codeFor(q, 0);
+        check("code: /discord or a refused join gives the same code", book.codeFor(q, 10 * min).equals(asked));
         check("code: and pushes its life out a full lifetime", book.redeem("999000222", asked, 39 * min).kind() == LinkBook.Redeemed.LINKED);
+
+        // /charter discord link and the book's Link button: a brand new code, so a leaked one can be cancelled.
+        PlayerId s = new PlayerId(UUID.randomUUID());
+        String leaked = book.codeFor(s, 0);
+        String renewed = book.issue(s, 1 * min);
+        check("code: asking for a code gives a brand new one", !renewed.equals(leaked));
+        check("code: the leaked one stops working", book.redeem("999000444", leaked, 2 * min).kind() == LinkBook.Redeemed.NO_SUCH_CODE);
+        check("code: the passive paths then show the new one", book.codeFor(s, 3 * min).equals(renewed));
+        check("code: and it links", book.redeem("999000555", renewed, 4 * min).kind() == LinkBook.Redeemed.LINKED);
 
         PlayerId r = new PlayerId(UUID.randomUUID());
         String old = book.issue(r, 0);

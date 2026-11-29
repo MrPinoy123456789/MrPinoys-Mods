@@ -99,8 +99,9 @@ final class DiscordTest {
 
         String first = links.issue(alice, 0);
         String second = links.issue(alice, 0);
-        check("link: asking again gives the same code", second.equals(first));
-        check("link: and it works", links.redeem("444", first, 1).kind() == LinkBook.Redeemed.LINKED);
+        check("link: asking for a code gives a brand new one", !second.equals(first));
+        check("link: the old one stops working", links.redeem("444", first, 1).kind() == LinkBook.Redeemed.NO_SUCH_CODE);
+        check("link: the new code works", links.redeem("444", second, 1).kind() == LinkBook.Redeemed.LINKED);
     }
 
     static void wrongCodesSlowAnAccountDown() {
@@ -304,6 +305,10 @@ final class DiscordTest {
         var clash = book.plan(List.of(azurius), List.of(azRace, goblin, skarn, drakari), names).create();
         check("races: a role another entry holds is never taken by name", book.adoptNamed(clash, names).size() == 1
                 && book.role(charter.mc.discord.RoleBook.raceKey(dr)) == null);
+
+        check("races: a create that never failed is made", charter.mc.discord.RoleSyncAccess.createDue(null, 0));
+        check("races: a failed create waits", !charter.mc.discord.RoleSyncAccess.createDue(1_000L, 1_000L + 9 * MINUTE));
+        check("races: and is tried again after 10 minutes", charter.mc.discord.RoleSyncAccess.createDue(1_000L, 1_000L + 10 * MINUTE));
 
         charter.mc.discord.RoleBook kingdomsOnly = new charter.mc.discord.RoleBook();
         kingdomsOnly.limitTo(List.of("kingdoms"));

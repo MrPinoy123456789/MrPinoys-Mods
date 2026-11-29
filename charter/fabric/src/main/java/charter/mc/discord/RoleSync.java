@@ -49,7 +49,14 @@ public final class RoleSync {
     private volatile Map<String, Integer> positionById = Map.of();
     private final Set<String> told = ConcurrentHashMap.newKeySet();
     /** Roles Discord refused to make (or never answered for): not tried again until the server restarts. */
-    private final Set<String> failedCreates = ConcurrentHashMap.newKeySet();
+    /** When each role create last failed: skipped for {@link #CREATE_RETRY_MILLIS}, then tried again. */
+    private final java.util.Map<String, Long> failedCreates = new ConcurrentHashMap<>();
+    static final long CREATE_RETRY_MILLIS = 10 * 60_000L;
+
+    /** True when a create that failed at {@code failedAt} (null: never failed) may be tried again at {@code now}. */
+    static boolean createDue(Long failedAt, long now) {
+        return failedAt == null || now - failedAt >= CREATE_RETRY_MILLIS;
+    }
     private final AtomicBoolean reconciling = new AtomicBoolean();
     private final Map<PlayerId, Set<String>> pushed = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<Job> queue = new ConcurrentLinkedQueue<>();
@@ -193,7 +200,8 @@ public final class RoleSync {
             info.accept("Discord role sync took over " + (plan.create().size() - creates.size()) + " existing role(s) by name.");
         }
         creates = new ArrayList<>(creates);
-        creates.removeIf(c -> failedCreates.contains(c.key()));
+        long now = System.currentTimeMillis();
+        creates.removeIf(c -> !createDue(failedCreates.get(c.key()), now));
         if (creates.isEmpty() && plan.rename().isEmpty()) return;
         if (dryRun) {
             for (RoleBook.Create c : creates) {
@@ -217,10 +225,11 @@ public final class RoleSync {
                     if (made == null) {
                         // Refused, or no answer: never retried every sweep. The roles are read again below, so a create
                         // that did go through is taken by name on the next pass.
-                        failedCreates.add(c.key());
-                        warn.accept("Discord role sync could not make the role " + c.name() + "; it is not tried again until the server restarts.");
+                        failedCreates.put(c.key(), System.currentTimeMillis());
+                        warn.accept("Discord role sync could not make the role " + c.name() + "; it is tried again in 10 minutes.");
                         return CompletableFuture.completedFuture(null);
                     }
+                    failedCreates.remove(c.key());
                     count[0]++;
                     book.put(c.key(), made, c.source());
                     info.accept("Discord role sync made the role " + c.name() + ".");

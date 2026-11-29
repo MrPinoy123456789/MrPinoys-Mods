@@ -143,11 +143,19 @@ public final class LinkBook {
     // ---- codes ----
 
     /**
-     * The player's code. One code per player: a live one is given back with its life pushed out to a full lifetime
-     * from now, so a code a player read (at login, at a refused join, from /charter discord link) keeps working. A new
-     * code only when they have none or it ran out.
+     * A brand new code for the player; any code they held stops working. For an explicit ask (/charter discord link,
+     * the book's Link button), so a player whose code leaked can cancel it.
      */
     public String issue(PlayerId player, long now) {
+        codes.values().removeIf(p -> p.player().equals(player) || p.expiresAt() <= now);
+        return fresh(player, now);
+    }
+
+    /**
+     * The player's live code with its life pushed out to a full lifetime from now, else a new one. For the passive
+     * paths (login steps, a refused join, /discord), so a code a player read keeps working.
+     */
+    public String codeFor(PlayerId player, long now) {
         codes.values().removeIf(p -> p.expiresAt() <= now);
         for (var e : codes.entrySet()) {
             if (e.getValue().player().equals(player)) {
@@ -155,6 +163,10 @@ public final class LinkBook {
                 return e.getKey();
             }
         }
+        return fresh(player, now);
+    }
+
+    private String fresh(PlayerId player, long now) {
         String code;
         do {
             StringBuilder b = new StringBuilder(CODE_LENGTH);
@@ -163,11 +175,6 @@ public final class LinkBook {
         } while (codes.containsKey(code));
         codes.put(code, new Pending(player, now + codeLifetimeMillis));
         return code;
-    }
-
-    /** The same as {@link #issue}: the player's live code, kept and extended, or a new one. */
-    public String codeFor(PlayerId player, long now) {
-        return issue(player, now);
     }
 
     /** True when the player holds a code that has not run out: asking again gives that same code back. */
