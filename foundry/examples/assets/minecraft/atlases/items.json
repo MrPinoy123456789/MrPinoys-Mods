@@ -57,10 +57,6 @@
       "resource": "kingdoms:entity/equipment/humanoid/goblin_helm_4"
     },
     {
-      "type": "minecraft:single",
-      "resource": "minecraft:block/lantern"
-    },
-    {
       "type": "minecraft:paletted_permutations",
       "palette_key": "minecraft:trim_base",
       "permutations": {

@@ -74,6 +74,12 @@ def check(ns, name, path):
             atlases.setdefault("items", []).append(key)
         elif full in extra_blocks or path.startswith("block/"):
             atlases.setdefault("blocks", []).append(key)
+    # A block texture added to the items atlas wins over the blocks atlas copy everywhere, so the vanilla block models
+    # that use it are rejected and draw the missing block (review, 29 Nov: block/lantern broke every placed lantern).
+    for ref in sorted(extra):
+        if ref.startswith("minecraft:block/"):
+            problems.append(f"{ref} is in assets/minecraft/atlases/items.json; the vanilla blocks that use it would draw "
+                            f"pink and black. Use an item texture or our own copy instead.")
     if len(atlases) > 1:
         problems.append("textures come from more than one atlas (" + "; ".join(f"{a}: {', '.join(k)}" for a, k in sorted(atlases.items()))
                         + "); the client rejects the model and draws a pink and black box. Put them all in one atlas.")

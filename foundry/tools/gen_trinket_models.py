@@ -1705,11 +1705,6 @@ def write_helmets(head_items):
         sources.append({"type": "minecraft:single", "resource": shell_texture(mat)})
         if mat == "leather":
             sources.append({"type": "minecraft:single", "resource": "minecraft:entity/equipment/humanoid/leather_overlay"})
-    # A Goblin Helm scrap drawn from a block texture (the lantern) joins the items atlas too: the client rejects a model
-    # whose textures span two atlases and draws a pink and black box, and it looks in the items atlas first.
-    for scrap in HELM_SCRAP_TEXTURE.values():
-        if scrap.startswith("minecraft:block/"):
-            sources.append({"type": "minecraft:single", "resource": scrap})
     sources.append(trim_atlas_source())
     for head, head_elements in head_items.items():
         for mat in HELMET_MATERIALS:
