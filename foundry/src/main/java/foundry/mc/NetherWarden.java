@@ -47,11 +47,11 @@ import net.minecraft.world.phys.Vec3;
  * banner ({@link MobRig}, Java only; Bedrock sees the giant named wither skeleton).
  *
  * <p><b>Summon.</b> A right click with a Nether Warden Key on any block of a Nether Fortress or a Bastion, at y 50 or
- * higher, with room for its body. One use event: nothing scans. Refused while another Warden fight runs, when the arena
- * touches kingdom land (Charter's public map), or for 30 minutes after that structure last woke.
+ * higher, with room for its body. One use event: nothing scans. Refused only when the arena touches kingdom land
+ * (Charter's public map). No limit on how many fights run and no cooldown, like summoning a wither (owner 2026-11-28).
  *
- * <p><b>Fight.</b> 1,500 health, no knockback, about 30 a sword hit on Hard. One fight on the server; its controller ticks
- * only while the fight is on.
+ * <p><b>Fight.</b> 1,500 health, no knockback, about 30 a sword hit on Hard. Each fight has its own controller, ticking
+ * only while that fight is on.
  * <ul>
  *   <li><b>Phase 1</b> (above two thirds): Soul Conduit, Netherquake, Soul Summon, and Soul Boom on its own clock.</li>
  *   <li><b>Phase 2</b> (at two thirds): a soul shield blocks every hit until the 4 Soul Anchors around the arena are
@@ -94,9 +94,9 @@ public final class NetherWarden {
     /** The lowest y a summon may be at. A test may lower it (gametest floors sit far below y 50). */
     public static int minY = NetherWardenPlan.MIN_Y;
 
-    private static final Map<Long, Long> COOLING = new HashMap<>();
     private static final List<Entity> STRAYS = new ArrayList<>();
-    private static Fight fight;
+    /** Every fight that is on, oldest first. */
+    private static final List<Fight> FIGHTS = new ArrayList<>();
     /** True while the boss is being hurt again at its scaled amount (so that hit is let through). */
     private static boolean rescaling;
 
@@ -112,7 +112,8 @@ public final class NetherWarden {
             return refused == null ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            if (fight == null || entity != fight.boss) return true;
+            Fight fight = byBoss(entity);
+            if (fight == null) return true;
             if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
             // the soul shield takes every hit while the anchors stand
             if (fight.shieldUp) {
@@ -136,22 +137,26 @@ public final class NetherWarden {
             return false;
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-            if (fight != null && entity == fight.boss && source.getEntity() instanceof ServerPlayer p && taken > 0) {
+            Fight fight = byBoss(entity);
+            if (fight != null && source.getEntity() instanceof ServerPlayer p && taken > 0) {
                 fight.damage.merge(p.getUUID(), (double) taken, Double::sum);
                 fight.lastHurt = fight.now();
             }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (fight != null && entity == fight.boss) fight.end(Ending.WIN);
+            Fight fight = byBoss(entity);
+            if (fight != null) fight.end(Ending.WIN);
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             var tags = entity.entityTags();
             if (!tags.contains(BOSS_TAG) && !tags.contains(ADD_TAG)) return;
-            // an entity of the fight that is on carries its tag from before it was added; anything else is left over
-            if (fight == null || !tags.contains(fight.ownTag)) STRAYS.add(entity);
+            // an entity of a fight that is on carries its tag from before it was added; anything else is left over
+            for (Fight f : FIGHTS) if (tags.contains(f.ownTag)) return;
+            STRAYS.add(entity);
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
-            if (fight != null && entity == fight.boss && !fight.boss.isDeadOrDying()) fight.end(Ending.LOST);
+            Fight fight = byBoss(entity);
+            if (fight != null && !fight.boss.isDeadOrDying()) fight.end(Ending.LOST);
         });
     }
 
@@ -163,16 +168,14 @@ public final class NetherWarden {
     public static NetherWardenPlan.Refusal trySummon(ServerPlayer player, ServerLevel level, BlockPos spot, ItemStack key) {
         long now = level.getServer().getTickCount();
         Long structure = structureCheck.at(level, spot);
-        long cooling = structure == null ? 0
-                : Math.max(0, COOLING.getOrDefault(structure, Long.MIN_VALUE / 2) + NetherWardenPlan.SPOT_COOLDOWN - now);
         int r = (int) NetherWardenPlan.ARENA_RADIUS;
-        boolean held = structure != null && fight == null && landCheck.held(level.dimension().identifier().toString(),
+        boolean high = spot.getY() >= minY, room = high && structure != null && roomFor(level, spot);
+        boolean held = room && landCheck.held(level.dimension().identifier().toString(),
                 spot.getX() - r, spot.getZ() - r, spot.getX() + r, spot.getZ() + r);
-        var refused = NetherWardenPlan.refusal(structure != null, spot.getY() >= minY, roomFor(level, spot), fight != null, held, cooling);
+        var refused = NetherWardenPlan.refusal(structure != null, high, room, held);
         if (refused != null) return refused;
         if (!player.isCreative()) key.shrink(1);
-        fight = new Fight(level, spot, now);
-        COOLING.put(structure, now);
+        FIGHTS.add(new Fight(level, spot, now));
         for (ServerPlayer p : level.players()) {
             if (p.distanceToSqr(Vec3.atCenterOf(spot)) <= 64 * 64) {
                 p.sendSystemMessage(Component.literal("The key turns. Something old is waking up."), false);
@@ -201,20 +204,38 @@ public final class NetherWarden {
             for (var e : STRAYS) if (!e.isRemoved()) e.discard();
             STRAYS.clear();
         }
-        if (fight != null) fight.tick();
+        for (Fight f : new ArrayList<>(FIGHTS)) f.tick();
+    }
+
+    /** The fight whose boss this is, or null. */
+    private static Fight byBoss(Entity entity) {
+        for (Fight f : FIGHTS) if (f.boss == entity) return f;
+        return null;
+    }
+
+    /** The newest fight, which the test hooks below act on, or null. */
+    private static Fight latest() {
+        return FIGHTS.isEmpty() ? null : FIGHTS.get(FIGHTS.size() - 1);
     }
 
     public static boolean running() {
-        return fight != null;
+        return !FIGHTS.isEmpty();
     }
 
-    /** The boss of the fight that is on, or null (for tests). */
+    /** How many fights are on. */
+    public static int fights() {
+        return FIGHTS.size();
+    }
+
+    /** The boss of the newest fight, or null (for tests). */
     public static Mob boss() {
+        Fight fight = latest();
         return fight == null ? null : fight.boss;
     }
 
     /** The rig on the boss, or null (for tests). */
     public static MobRig.Rig rig() {
+        Fight fight = latest();
         return fight == null ? null : fight.rig;
     }
 
@@ -227,47 +248,48 @@ public final class NetherWarden {
 
     /** Minions alive (for tests). */
     public static List<Mob> adds() {
+        Fight fight = latest();
         return fight == null ? List.of() : List.copyOf(fight.adds);
     }
 
     /** Soul Anchors standing (for tests). */
     public static List<Mob> anchors() {
+        Fight fight = latest();
         return fight == null ? List.of() : List.copyOf(fight.anchors);
     }
 
     /** Whether the soul shield is up (for tests). */
     public static boolean shielded() {
+        Fight fight = latest();
         return fight != null && fight.shieldUp;
     }
 
     /** The phase the fight is in (for tests). */
     public static int phase() {
+        Fight fight = latest();
         return fight == null ? 0 : fight.phase;
     }
 
-    /** For tests: makes the fight that is on this many ticks old. */
+    /** For tests: makes every fight that is on this many ticks old. */
     public static void age(int ticks) {
-        if (fight != null) fight.startTick = fight.level.getServer().getTickCount() - ticks;
+        for (Fight f : FIGHTS) f.startTick = f.level.getServer().getTickCount() - ticks;
     }
 
     /** For tests: makes the anchors' next heal pulse due now. */
     public static void pulseNow() {
+        Fight fight = latest();
         if (fight != null && fight.shieldUp) fight.nextPulse = fight.now();
     }
 
     /** For tests: runs one special at once, on the current fighters. */
     public static void force(Attack attack) {
+        Fight fight = latest();
         if (fight != null && fight.boss != null) fight.resolve(new Pending(attack, 0, fight.spotsFor(attack)));
     }
 
-    public static void resetCooling() {
-        COOLING.clear();
-    }
-
     static void clear() {
-        if (fight != null) fight.end(Ending.LOST);
-        fight = null;
-        COOLING.clear();
+        for (Fight f : new ArrayList<>(FIGHTS)) f.end(Ending.LOST);
+        FIGHTS.clear();
         STRAYS.clear();
     }
 
@@ -928,8 +950,7 @@ public final class NetherWarden {
         }
 
         void end(Ending how) {
-            if (fight != this) return;
-            fight = null;
+            if (!FIGHTS.remove(this)) return;
             readFighters();
             if (how == Ending.WIN) {
                 say("The Nether Warden falls. Its soul fire goes out.");

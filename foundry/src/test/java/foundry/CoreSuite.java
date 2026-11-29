@@ -1918,15 +1918,14 @@ public final class CoreSuite {
     private static void netherWardenPlan() {
         var P = foundry.core.NetherWardenPlan.class;
         var R = foundry.core.NetherWardenPlan.Refusal.class;
-        check(foundry.core.NetherWardenPlan.refusal(false, true, true, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NOT_FORTRESS,
+        check(foundry.core.NetherWardenPlan.refusal(false, true, true, false) == foundry.core.NetherWardenPlan.Refusal.NOT_FORTRESS,
                 "only in a fortress or bastion");
-        check(foundry.core.NetherWardenPlan.refusal(true, false, true, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.TOO_LOW, "y 50 or higher");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, true, true, false, 0) == foundry.core.NetherWardenPlan.Refusal.RUNNING, "one at a time");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, true, 0) == foundry.core.NetherWardenPlan.Refusal.KINGDOM_LAND,
+        check(foundry.core.NetherWardenPlan.refusal(true, false, true, false) == foundry.core.NetherWardenPlan.Refusal.TOO_LOW, "y 50 or higher");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false) == foundry.core.NetherWardenPlan.Refusal.NO_ROOM, "never in a low corridor");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true, true) == foundry.core.NetherWardenPlan.Refusal.KINGDOM_LAND,
                 "never on kingdom land");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 9) == foundry.core.NetherWardenPlan.Refusal.COOLING, "cools down");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false, false, 0) == foundry.core.NetherWardenPlan.Refusal.NO_ROOM, "never in a low corridor");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false, false, 0) == null, "otherwise it starts");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false) == null, "otherwise it starts, however many are awake");
+        check(foundry.core.NetherWardenPlan.Refusal.values().length == 4, "no limit and no cooldown, like a wither");
         check(foundry.core.NetherWardenPlan.maxHealth() == 1024, "1,024 health, the game's cap, however many come");
         check(Math.abs(foundry.core.NetherWardenPlan.maxHealth() / foundry.core.NetherWardenPlan.damageScale() - 1500) < 1e-6,
                 "with every hit scaled, it lasts as long as 1,500 health");

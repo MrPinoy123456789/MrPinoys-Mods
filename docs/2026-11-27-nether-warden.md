@@ -19,8 +19,9 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 ## The fight
 
 - **Summon.** Right click any block of a Nether Fortress or Bastion with a Nether Warden Key, at y 50 or higher. Refused
-  without room for its body above the spot (no low corridors), while another Warden fight runs, when the 49 by 49 arena touches kingdom land (Charter's public map), or for 30
-  minutes after that same structure last woke. The key is used up. Five seconds of soul fire, then it rises.
+  without room for its body above the spot (no low corridors), or when the 49 by 49 arena touches kingdom land
+  (Charter's public map). No limit on how many are awake and no cooldown, like summoning a wither (owner 2026-11-28).
+  The key is used up. Five seconds of soul fire, then it rises.
 - **Raid boss** (owner 2026-11-28: "it needs to be much harder than the vanilla warden with mechanics", the raid boss
   version). Built for 3 to 5 geared players. A wither skeleton at scale 2.2 (about 5.3 blocks tall), named, with a boss
   bar. Always 1,500 health, however many come (the game caps a mob at 1,024, so it has 1,024 and every hit on it is
@@ -41,7 +42,7 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
     through a fighter for 1.5 s, then a sonic beam along it, 12 damage that ignores armour to anyone on the line.
 - **Phase 2** (at 66 percent): a **soul shield**. The boss glows, a ring of soul fire turns about it, the boss bar turns
   blue and reads "shielded. Break the Soul Anchors (N left)", and every hit on it is blocked (a spark and a clink, and
-  "The shield holds" over the hotbar). Four **Soul Anchors** appear 12 blocks out, small floating named blazes with 60
+  "The shield holds" over the hotbar). Four **Soul Anchors** appear 12 blocks out, small floating named blazes (they drop blaze rods, owner fine with it) with 60
   health that do nothing but stand, with a purple thread to the boss. Every 30 s the shield stands, each anchor still
   up heals it 5 percent. The shield drops when all four are broken. Specials every 4 s, and **Rending Roar** joins (at
   once and then every 45 s): Strength for 20 s, a tenth of its health back, 6 magic within 5 blocks, and more race
@@ -126,7 +127,7 @@ display holder while it is loaded.
 4. A real fight with 3 to 5 geared players in a fortress: pace, damage on Hard (melee about 30, Soul Boom 12 through
    armour), anchors reachable on fortress bridges (they float 12 blocks out and may hang over lava), the pull on
    bridges, Darkness, and that nothing breaks or lights.
-5. The key refuses on kingdom land near a fortress, and the 30 minute cooldown holds for the whole fortress.
+5. The key refuses on kingdom land near a fortress, and two Wardens awake at once each keep their own fighters, bar and loot.
 
 ## Follow ups (not built)
 

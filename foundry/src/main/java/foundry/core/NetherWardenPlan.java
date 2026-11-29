@@ -34,8 +34,6 @@ public final class NetherWardenPlan {
     public static final int MAX_TICKS = 18_000;
     /** A fight ends as lost when nobody has been in the arena for ten seconds. */
     public static final int WIPE_TICKS = 200;
-    /** Ticks before the same fortress wakes again: thirty minutes. */
-    public static final long SPOT_COOLDOWN = 36_000;
     /** Most minions alive at once. */
     public static final int MAX_ADDS = 6;
 
@@ -58,14 +56,12 @@ public final class NetherWardenPlan {
     public static final double BASE_WIDTH = 0.7;
     public static final double BASE_HEIGHT = 2.4;
 
-    /** Why a summon was refused. */
+    /** Why a summon was refused. No limit on fights and no cooldown, like summoning a wither (owner 2026-11-28). */
     public enum Refusal {
         NOT_FORTRESS("The key only turns in a Nether Fortress or a Bastion."),
         TOO_LOW("Too deep. Climb above y 50."),
         NO_ROOM("Not enough room. Find open ground."),
-        RUNNING("The Nether Warden is already awake somewhere. Wait for that fight to end."),
-        KINGDOM_LAND("Kingdom land. The Warden will not wake here."),
-        COOLING("This place still smoulders. Try again later.");
+        KINGDOM_LAND("Kingdom land. The Warden will not wake here.");
 
         public final String message;
 
@@ -75,14 +71,11 @@ public final class NetherWardenPlan {
     }
 
     /** The first reason to refuse a summon, or null when it may start. */
-    public static Refusal refusal(boolean inStructure, boolean highEnough, boolean room, boolean fightRunning, boolean landHeld,
-                                  long cooldownLeft) {
+    public static Refusal refusal(boolean inStructure, boolean highEnough, boolean room, boolean landHeld) {
         if (!inStructure) return Refusal.NOT_FORTRESS;
         if (!highEnough) return Refusal.TOO_LOW;
         if (!room) return Refusal.NO_ROOM;
-        if (fightRunning) return Refusal.RUNNING;
         if (landHeld) return Refusal.KINGDOM_LAND;
-        if (cooldownLeft > 0) return Refusal.COOLING;
         return null;
     }
 

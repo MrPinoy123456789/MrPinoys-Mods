@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The Nether Warden (2026-11-27), in one test because there is only one Warden fight on the server: the key is refused
- * outside a fortress, too low and on kingdom land, starts in a fortress, refuses a second, raises a giant named wither
+ * outside a fortress, too low and on kingdom land, starts in a fortress, raises a giant named wither
  * skeleton with its four piece rig and the Soulrender, shrugs off a fall, calls race mobs, ends on a kill with scrap for
  * the fighter who hurt it and its minions gone, leaves every block as it was, and a second fight ends on the time limit
  * with nothing left behind. The boss is kept quiet (no AI, no attacks of its own) so neighbouring tests are safe.
@@ -50,9 +50,7 @@ public final class NetherWardenGameTest {
             NetherWarden.landCheck = landBefore;
             NetherWarden.minY = minYBefore;
             NetherWarden.quiet = false;
-            NetherWarden.resetCooling();
         };
-        NetherWarden.resetCooling();
         NetherWarden.quiet = true;
         try {
             NetherWarden.structureCheck = (l, p) -> null;
@@ -74,8 +72,7 @@ public final class NetherWardenGameTest {
             helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "wild fortress: it starts");
             helper.assertValueEqual(keys.getCount(), player.isCreative() ? 2 : 1, "the key is used up");
             helper.assertTrue(NetherWarden.running(), "a fight is on");
-            helper.assertTrue(NetherWarden.trySummon(player, level, spot.east(3), keys) == NetherWardenPlan.Refusal.RUNNING,
-                    "a second summon waits");
+            helper.assertValueEqual(NetherWarden.fights(), 1, "one fight on");
         } catch (RuntimeException e) {
             restore.run();
             throw e;
@@ -183,8 +180,10 @@ public final class NetherWardenGameTest {
                                     helper.assertTrue(helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1)) == floor[i],
                                             "no block changed");
                                 }
-                                NetherWarden.resetCooling();
-                                helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "a new fight starts once it is cool");
+                                // no limit and no cooldown, like a wither: two more start at once, in the same fortress
+                                helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "a new fight starts at once");
+                                helper.assertTrue(NetherWarden.trySummon(player, level, spot.east(3), keys) == null, "and another beside it");
+                                helper.assertValueEqual(NetherWarden.fights(), 2, "two fights on at once");
                                 NetherWarden.age(NetherWardenPlan.MAX_TICKS);
                             } catch (RuntimeException e) {
                                 restore.run();
@@ -192,7 +191,7 @@ public final class NetherWardenGameTest {
                             }
                             helper.runAfterDelay(2, () -> {
                                 restore.run();
-                                helper.assertFalse(NetherWarden.running(), "time up: the fight is over");
+                                helper.assertFalse(NetherWarden.running(), "time up: both fights are over");
                                 helper.assertTrue(NetherWarden.boss() == null, "and no boss is left");
                                 helper.succeed();
                             });
