@@ -230,6 +230,11 @@ public final class CharterCurrencyMod implements ModInitializer {
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> valorTag.left(handler.getPlayer()));
 
+        // Voting (owner, 2026-11-29): off until vote.json says enabled.
+        Votes votes = new Votes(services, configDir, new java.util.Random());
+        services.votes = votes;
+        votes.register();
+
         EconomyService service = economy;
         EconomyApi.Holder.set(service, leaderboard, currencies, catalog);
 
@@ -243,6 +248,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.turnIns.registerCommands(dispatcher);
             services.enderTabs.registerCommands(dispatcher);
             services.rounds.registerCommands(dispatcher);
+            votes.registerCommands(dispatcher);
             new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
             new ShopCommands(service, catalog, log, settings).register(dispatcher);
@@ -270,6 +276,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.orders.seen(player);
             services.rounds.joined(player);
             valorTag.changed(player.getUUID());
+            votes.joined(player);
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -278,6 +285,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.orders.tick(server);
             services.turnIns.tick(server);
             services.rounds.tick(server);
+            votes.tick(server);
             // Coin from an older release (other lore) would not stack with new coin, so
             // carried coin is brought up to date every few seconds. Unchanged stacks cost
             // one comparison each.
@@ -296,6 +304,7 @@ public final class CharterCurrencyMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             SaveAlarm.server = null;
             valorTag.stopping();
+            votes.stopping();
             LOG.info("Flushing economy before shutdown");
             economy.shutdown();
             store.close();
@@ -333,6 +342,7 @@ public final class CharterCurrencyMod implements ModInitializer {
                     catalog.size(), kingdoms.activeName());
             analytics.started(server);
             valorTag.started(server);
+            votes.started(server);
             // The shop is loaded now, so a turn-in the shop undersells can be named.
             services.turnIns.reload(server);
         });

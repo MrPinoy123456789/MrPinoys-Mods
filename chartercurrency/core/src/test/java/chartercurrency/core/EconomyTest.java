@@ -103,6 +103,7 @@ public final class EconomyTest {
         serverRounds();
         happyHour();
         lifetimeValor();
+        votes();
         dungeonIncome();
         playerTextInSovereigns();
         typedAmounts();
@@ -2050,6 +2051,118 @@ public final class EconomyTest {
                 book.stat(PlayerBook.incomeStat("dungeon"), 100, 1) == 28160
                         && book.stat(PlayerBook.incomeStat("dungeon"), 100, 7) == 28224);
         check("the sources with income are listed", book.incomeSources().equals(new java.util.TreeSet<>(List.of("dungeon"))));
+    }
+
+    private static void votes() {
+        try {
+            java.security.KeyPair keys = VoteProtocol.newKeys();
+            javax.crypto.Cipher rsa = javax.crypto.Cipher.getInstance("RSA/ECB/PKCS1Padding");
+            rsa.init(javax.crypto.Cipher.ENCRYPT_MODE, keys.getPublic());
+            byte[] block = rsa.doFinal("VOTE\nminecraft-server-list.com\nBob\n1.2.3.4\n1764400000\n"
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            VoteProtocol.Vote v1 = VoteProtocol.parseV1(block, VoteProtocol.privateKey(VoteProtocol.encode(keys.getPrivate())));
+            check("votifier v1: a sample block decrypts to its vote", block.length == VoteProtocol.V1_BLOCK
+                    && v1.service().equals("minecraft-server-list.com") && v1.username().equals("Bob")
+                    && v1.address().equals("1.2.3.4"));
+            java.security.KeyPair other = VoteProtocol.newKeys();
+            boolean wrongKey = false;
+            try {
+                VoteProtocol.parseV1(block, other.getPrivate());
+            } catch (Exception e) {
+                wrongKey = true;
+            }
+            check("votifier v1: a block for another key is refused", wrongKey);
+            String pubText = VoteProtocol.encode(keys.getPublic());
+            String pem = "-----BEGIN PRIVATE KEY-----" + (char) 10 + VoteProtocol.encode(keys.getPrivate()).replaceAll("(.{64})", "$1" + (char) 10)
+                    + (char) 10 + "-----END PRIVATE KEY-----" + (char) 10;
+            check("votifier keys: a classic key pair loads, PEM wrapped too, and is known as a pair",
+                    VoteProtocol.pair(VoteProtocol.publicKey(pubText), VoteProtocol.privateKey(pem))
+                            && !VoteProtocol.pair(other.getPublic(), keys.getPrivate()));
+            check("votifier: the greeting carries the challenge, and the v2 magic is 0x733A",
+                    VoteProtocol.greeting("abc").equals("VOTIFIER 2 abc\n") && VoteProtocol.isV2(0x733A) && !VoteProtocol.isV2(0x1234));
+
+            String payload = "{\"serviceName\":\"TopG\",\"username\":\".Ann\",\"address\":\"5.6.7.8\","
+                    + "\"timestamp\":1764400000000,\"challenge\":\"c0ffee\"}";
+            String sig = java.util.Base64.getEncoder().encodeToString(VoteProtocol.hmac("secret", payload));
+            String msg = "{\"payload\":\"" + VoteProtocol.escape(payload) + "\",\"signature\":\"" + sig + "\"}";
+            VoteProtocol.Vote v2 = VoteProtocol.parseV2(msg, Map.of("default", "secret"), "c0ffee");
+            check("votifier v2: a signed sample reads, the default token signs it", v2.service().equals("TopG")
+                    && v2.username().equals(".Ann") && v2.timestamp().equals("1764400000000"));
+            check("votifier v2: a service's own token wins over default",
+                    VoteProtocol.parseV2(msg, Map.of("TopG", "secret", "default", "nope"), "c0ffee").username().equals(".Ann"));
+            String[] refusals = {"badtoken", "badchallenge", "tampered"};
+            int refused = 0;
+            for (String r : refusals) {
+                try {
+                    switch (r) {
+                        case "badtoken" -> VoteProtocol.parseV2(msg, Map.of("default", "other"), "c0ffee");
+                        case "badchallenge" -> VoteProtocol.parseV2(msg, Map.of("default", "secret"), "beef");
+                        default -> VoteProtocol.parseV2(msg.replace("Ann", "Eve"), Map.of("default", "secret"), "c0ffee");
+                    }
+                } catch (Exception e) {
+                    refused++;
+                }
+            }
+            check("votifier v2: a wrong token, a wrong challenge or a changed payload is refused", refused == 3);
+            check("votifier: the flat JSON reader takes escapes and refuses nesting",
+                    VoteProtocol.flatJson("{\"a\":\"x\\\"y\\u0041\",\"n\":12,\"z\":null}").get("a").equals("x\"yA")
+                            && "12".equals(VoteProtocol.flatJson("{\"n\": 12}").get("n")) && threw(() -> VoteProtocol.flatJson("{\"a\":{}}")));
+        } catch (Exception e) {
+            check("votifier: no exception in the protocol tests (" + e + ")", false);
+        }
+
+        VoteBook book = new VoteBook(null, () -> { });
+        long t = 1_764_400_000_000L;
+        check("votes: the first vote a site counts, again inside 24 hours does not",
+                book.count("Bob", "MSL", t) && !book.count("bob", "MSL", t + VoteBook.DAY_MS - 1)
+                        && book.count("Bob", "Other", t + 1));
+        check("votes: 24 hours on it counts again, and the wait is told", book.waitLeft("Bob", "MSL", t + 1000)
+                == VoteBook.DAY_MS - 1000 && book.count("Bob", "MSL", t + VoteBook.DAY_MS) && !book.votedToday("Ann", "MSL", t));
+        check("votes: a Bedrock name matches without its dot", VoteBook.key(".Ann").equals("ann")
+                && book.count(".Ann", "MSL", t) && book.votedToday("Ann", "MSL", t)
+                && book.votedAll("Bob", List.of("MSL", "Other"), t + VoteBook.DAY_MS + 2) == false
+                && book.votedAll("Bob", List.of("MSL"), t + VoteBook.DAY_MS + 2));
+        VoteBook days = new VoteBook(null, () -> { });
+        long noon = 20_000L * VoteBook.DAY_MS + VoteBook.DAY_MS / 2;
+        days.count("Eve", "A", noon);
+        check("votes: the all sites bonus waits for every site that day", !days.bonusDue("Eve", List.of("A", "B"), noon)
+                && days.doneToday("Eve", List.of("A", "B"), noon) == 1);
+        days.count("Eve", "B", noon + 1000);
+        check("votes: the all sites bonus pays once a UTC day", days.bonusDue("Eve", List.of("A", "B"), noon + 1000)
+                && !days.bonusDue("Eve", List.of("A", "B"), noon + 2000));
+        check("votes: no bonus with one site", days.count("Fay", "A", noon) && !days.bonusDue("Fay", List.of("A"), noon));
+        check("votes: yesterday's votes do not count toward today", days.doneToday("Eve", List.of("A", "B"),
+                noon + VoteBook.DAY_MS) == 0);
+        book.owe("Cam", 1);
+        book.owe("cam", 1);
+        check("votes: keys owed while offline add up and are paid once", book.owed("CAM") == 2 && book.takeOwed("Cam") == 2
+                && book.takeOwed("Cam") == 0);
+        VoteBook.State saved = new VoteBook.State();
+        saved.owed.put("dee", 3);
+        saved.crates = null;
+        VoteBook back = new VoteBook(saved, () -> { });
+        check("votes: the offline queue survives a restart", back.takeOwed("Dee") == 3 && back.crates().isEmpty());
+        List<VoteBook.Prize> table = List.of(new VoteBook.Prize(3, 10, 0, null, 1, "a"),
+                new VoteBook.Prize(1, 0, 5, null, 1, "b"), new VoteBook.Prize(0, 999, 0, null, 1, "never"));
+        java.util.Random dice = new java.util.Random(7);
+        int a = 0;
+        int never = 0;
+        for (int i = 0; i < 4000; i++) {
+            VoteBook.Prize p = VoteBook.pick(table, dice);
+            if (p.name().equals("a")) a++;
+            if (p.name().equals("never")) never++;
+        }
+        check("votes: the crate picks by weight, and a weight of 0 never", never == 0 && a > 2800 && a < 3200
+                && VoteBook.pick(List.of(), dice) == null);
+    }
+
+    private static boolean threw(Runnable r) {
+        try {
+            r.run();
+            return false;
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     private static void lifetimeValor() {

@@ -32,7 +32,8 @@
       "chartercurrency.FlushOkGameTest",
       "chartercurrency.SaveFailGameTest",
       "chartercurrency.RenownShopGameTest",
-      "chartercurrency.LifetimeValorGameTest"
+      "chartercurrency.LifetimeValorGameTest",
+      "chartercurrency.VoteGameTest"
     ]
   },
   "depends": {

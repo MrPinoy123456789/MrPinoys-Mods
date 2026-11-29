@@ -39,6 +39,8 @@ final class Services {
     /** Every Valor paid in, per player (owner, 2026-11-26). */
     volatile chartercurrency.core.LifetimeValor lifetimeValor;
     volatile LifetimeValorTag valorTag;
+    /** Voting and the Vote Crate (owner, 2026-11-29). */
+    volatile Votes votes;
     /** The Banks; set once the mod has wired them, null before. */
     BankSites banks;
     BankStation station;
