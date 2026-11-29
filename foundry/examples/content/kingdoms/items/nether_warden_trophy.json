@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:nether_warden_trophy",
+  "display_name": "Nether Warden Trophy",
+  "lore": [
+    "Proof you were there when it fell.",
+    "Place it anywhere."
+  ],
+  "base_item": "minecraft:paper",
+  "model": "kingdoms:item/boss/nether_warden_trophy",
+  "stack_size": 1,
+  "rarity": "epic"
+}

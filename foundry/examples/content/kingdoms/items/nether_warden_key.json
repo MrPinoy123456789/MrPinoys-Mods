@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:nether_warden_key",
+  "display_name": "Nether Warden Key",
+  "lore": [
+    "Right click a block in a Nether Fortress or a Bastion, above y 50.",
+    "The Nether Warden wakes. Bring friends.",
+    "Not on kingdom land.",
+    "Craft: a wither skeleton skull, 4 Soul Shards and a netherite scrap."
+  ],
+  "base_item": "minecraft:paper",
+  "texture": "kingdoms:item/nether_warden_key",
+  "stack_size": 16,
+  "glint": true,
+  "rarity": "epic"
+}

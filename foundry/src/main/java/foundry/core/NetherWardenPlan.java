@@ -1,0 +1,209 @@
+package foundry.core;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * The Nether Warden fight (owner spec and picks 2026-11-27, docs/2026-11-27-nether-warden.md), the parts that need no
+ * Minecraft: when a summon is refused, the boss's stats and health, its two phases, which attack it picks from the
+ * fighters' distances, the minions and the loot. Pure, so it can be tested; the fight itself is foundry.mc.NetherWarden.
+ */
+public final class NetherWardenPlan {
+    private NetherWardenPlan() {}
+
+    public static final String NAME = "Nether Warden";
+
+    /** Arena: a circle this wide around the summon spot, from this far below to this far above. */
+    public static final double ARENA_RADIUS = 24;
+    public static final double ARENA_BELOW = 8;
+    public static final double ARENA_ABOVE = 20;
+    /** The boss walks back when it is pulled this far from the spot, and is put back when it gets this far. */
+    public static final double LEASH_WALK = 18;
+    public static final double LEASH_SNAP = 28;
+    /** The lowest a summon may be. */
+    public static final int MIN_Y = 50;
+
+    /** Ticks from the key going in to the boss rising, so players can step back. */
+    public static final int START_DELAY = 100;
+    /** A fight ends as lost after fifteen minutes. */
+    public static final int MAX_TICKS = 18_000;
+    /** A fight ends as lost when nobody has been in the arena for ten seconds. */
+    public static final int WIPE_TICKS = 200;
+    /** Ticks before the same fortress wakes again: thirty minutes. */
+    public static final long SPOT_COOLDOWN = 36_000;
+    /** Most minions alive at once. */
+    public static final int MAX_ADDS = 6;
+
+    /** Base stats from the spec. Melee is set so a hit lands as 16 on the server's Hard difficulty (Hard is 1.5 times). */
+    public static final double BASE_HEALTH = 600;
+    public static final double MELEE = 11;
+    public static final double MELEE_ON_HARD = 16;
+    public static final double KNOCKBACK = 1.5;
+    public static final double SPEED = 0.25;
+    public static final double FOLLOW_RANGE = 32;
+    public static final double ATTACK_RANGE = 5;
+    public static final double ARMOUR = 10;
+    public static final double SCALE = 2.2;
+    /** A wither skeleton's size at scale 1: the boss needs this times {@link #SCALE} clear above the spot. */
+    public static final double BASE_WIDTH = 0.7;
+    public static final double BASE_HEIGHT = 2.4;
+
+    /** Why a summon was refused. */
+    public enum Refusal {
+        NOT_FORTRESS("The key only turns in a Nether Fortress or a Bastion."),
+        TOO_LOW("Too deep. Climb above y 50."),
+        NO_ROOM("Not enough room. Find open ground."),
+        RUNNING("The Nether Warden is already awake somewhere. Wait for that fight to end."),
+        KINGDOM_LAND("Kingdom land. The Warden will not wake here."),
+        COOLING("This place still smoulders. Try again later.");
+
+        public final String message;
+
+        Refusal(String message) {
+            this.message = message;
+        }
+    }
+
+    /** The first reason to refuse a summon, or null when it may start. */
+    public static Refusal refusal(boolean inStructure, boolean highEnough, boolean room, boolean fightRunning, boolean landHeld,
+                                  long cooldownLeft) {
+        if (!inStructure) return Refusal.NOT_FORTRESS;
+        if (!highEnough) return Refusal.TOO_LOW;
+        if (!room) return Refusal.NO_ROOM;
+        if (fightRunning) return Refusal.RUNNING;
+        if (landHeld) return Refusal.KINGDOM_LAND;
+        if (cooldownLeft > 0) return Refusal.COOLING;
+        return null;
+    }
+
+    /** Health: 600 for one or two fighters, 150 more for each after that, 1200 at most. */
+    public static double maxHealth(int fighters) {
+        return Math.min(1200, BASE_HEALTH + 150 * Math.max(0, fighters - 2));
+    }
+
+    /** Phase 1 above half health, phase 2 at half or below. */
+    public static int phase(double healthFraction) {
+        return healthFraction > 0.5 ? 1 : 2;
+    }
+
+    /** Ticks between special attacks in a phase (its sword swings come on top, from its own melee). */
+    public static int interval(int phase) {
+        return phase == 1 ? 100 : 70;
+    }
+
+    /** Ticks between Rending Roars once phase 2 has begun (the first comes the moment it does). */
+    public static final int ROAR_EVERY = 900;
+
+    public enum Attack {
+        /** A wave of soul energy along a line to the target, up to 24 blocks: a hit and Wither II for 3 s on each in its path. */
+        SOUL_CONDUIT(20, 8, 1.6, 24),
+        /** It leaps and slams: soul fire bursts out 7 blocks, a hit, thrown back, burning 4 s. */
+        NETHERQUAKE(30, 10, 7, 0),
+        /** Race mobs climb out of the ground at the arena's edge. */
+        SOUL_SUMMON(30, 0, 0, 0),
+        /** Phase 2: Strength for 20 s, a tenth of its health back, a ring of soul flames 5 blocks out, and more race mobs. */
+        RENDING_ROAR(40, 6, 5, 0);
+
+        /** Ticks of warning before it lands. */
+        public final int telegraph;
+        public final float damage;
+        public final double radius;
+        public final double range;
+
+        Attack(int telegraph, float damage, double radius, double range) {
+            this.telegraph = telegraph;
+            this.damage = damage;
+            this.radius = radius;
+            this.range = range;
+        }
+    }
+
+    /** Ticks of Wither the Conduit gives, and its level (II). */
+    public static final int CONDUIT_WITHER_TICKS = 60;
+    public static final int CONDUIT_WITHER_AMP = 1;
+    public static final int QUAKE_BURN_SECONDS = 4;
+    public static final int ROAR_STRENGTH_TICKS = 400;
+    public static final double ROAR_HEAL = 0.1;
+
+    /**
+     * Picks the next special attack. Phase 2 roars first whenever a roar is due. Then by distance: two or more
+     * fighters within the quake's reach, or the nearest within 4 blocks, gets a Netherquake; a fighter out of melee reach
+     * (or nobody near) gets a Soul Conduit; every third pick calls minions while there is room. Never the same attack
+     * twice in a row when there is a choice.
+     *
+     * @param nearest  blocks from the boss to the nearest fighter
+     * @param close    fighters within the Netherquake's radius
+     * @param picks    attacks picked so far this fight
+     * @param adds     minions alive now
+     */
+    public static Attack next(int phase, boolean roarDue, double nearest, int close, int picks, int adds, Attack last, Random random) {
+        if (phase == 2 && roarDue) return Attack.RENDING_ROAR;
+        List<Attack> options = new ArrayList<>();
+        boolean room = adds < MAX_ADDS;
+        if (room && picks % 3 == 2) options.add(Attack.SOUL_SUMMON);
+        if (close >= 2 || nearest <= 4) options.add(Attack.NETHERQUAKE);
+        if (nearest > ATTACK_RANGE || options.isEmpty()) options.add(Attack.SOUL_CONDUIT);
+        options.remove(last);
+        if (options.isEmpty()) {
+            // only the last one fits: take the other damaging attack instead
+            return last == Attack.SOUL_CONDUIT ? Attack.NETHERQUAKE : Attack.SOUL_CONDUIT;
+        }
+        return options.get(random.nextInt(options.size()));
+    }
+
+    /** Minions a call brings: two in phase 1, three in phase 2, never past the cap. */
+    public static int summonCount(int phase, int alive) {
+        return Math.max(0, Math.min(phase == 1 ? 2 : 3, MAX_ADDS - alive));
+    }
+
+    /** One prize line for one fighter. */
+    public record Prize(String item, int count) {}
+
+    public static final String SCRAP = "minecraft:netherite_scrap";
+    public static final String SOUL_SHARD = "kingdoms:soul_shard";
+    public static final String ANCIENT_EMBER = "kingdoms:ancient_ember";
+    public static final String TROPHY = "kingdoms:nether_warden_trophy";
+    public static final String KEY = "kingdoms:nether_warden_key";
+    public static final String WEAPON = "kingdoms:soulrender";
+
+    /** Chance of an Ancient Ember: 15 percent for a lone fighter, rising 5 a fighter to 30 for four or more. */
+    public static double emberChance(int fighters) {
+        return Math.min(0.30, 0.15 + 0.05 * Math.max(0, fighters - 1));
+    }
+
+    /** Chance of a Soul Shard: 10 percent alone, up to 20 for a group (the spec's 10 to 20). */
+    public static double shardChance(int fighters) {
+        return Math.min(0.20, 0.10 + 0.0333 * Math.max(0, fighters - 1));
+    }
+
+    public static final double TROPHY_CHANCE = 0.05;
+
+    /**
+     * The prizes for one fighter who hurt it and stayed to the end: 1 or 2 netherite scrap always, and a roll each for the
+     * Ancient Ember, a Soul Shard and the Trophy. No gold, no coin.
+     */
+    public static List<Prize> loot(int fighters, Random random) {
+        List<Prize> out = new ArrayList<>();
+        out.add(new Prize(SCRAP, 1 + random.nextInt(2)));
+        if (random.nextDouble() < emberChance(fighters)) out.add(new Prize(ANCIENT_EMBER, 1));
+        if (random.nextDouble() < shardChance(fighters)) out.add(new Prize(SOUL_SHARD, 1));
+        if (random.nextDouble() < TROPHY_CHANCE) out.add(new Prize(TROPHY, 1));
+        return out;
+    }
+
+    /** Whether a spot counts as inside the arena around {@code (cx, cy, cz)}. */
+    public static boolean inArena(double cx, double cy, double cz, double x, double y, double z) {
+        double dx = x - cx, dz = z - cz;
+        return dx * dx + dz * dz <= ARENA_RADIUS * ARENA_RADIUS && y >= cy - ARENA_BELOW && y <= cy + ARENA_ABOVE;
+    }
+
+    /** Whether a spot on a line from {@code (ax, az)} to {@code (bx, bz)} passes within {@code r} of {@code (px, pz)}, across the ground. */
+    public static boolean nearLine(double ax, double az, double bx, double bz, double px, double pz, double r) {
+        double dx = bx - ax, dz = bz - az;
+        double len2 = dx * dx + dz * dz;
+        double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
+        double qx = ax + t * dx - px, qz = az + t * dz - pz;
+        return qx * qx + qz * qz <= r * r;
+    }
+}

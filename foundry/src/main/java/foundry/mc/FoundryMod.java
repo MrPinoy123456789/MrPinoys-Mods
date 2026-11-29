@@ -224,6 +224,8 @@ public final class FoundryMod implements ModInitializer {
         KillPowers.register();
         NetherMobs.register();
         CinderWarden.register();
+        NetherWarden.register();
+        RaceMobs.register();
         Hints.register();
         Stations.register();
         MerfolkBlocks.register();
@@ -250,6 +252,7 @@ public final class FoundryMod implements ModInitializer {
             IncendiumSwap.tick(server);
             NetherMobs.tick(server);
             CinderWarden.tick(server);
+            NetherWarden.tick(server);
             Quickdraw.tick(server);
             AbilityBar.tick(server);
             Bolts.tick(server);
@@ -305,6 +308,8 @@ public final class FoundryMod implements ModInitializer {
             IncendiumRevival.clear();
             NetherMobs.clear();
             CinderWarden.clear();
+            NetherWarden.clear();
+            RaceMobs.clear();
             Quickdraw.clear();
             AbilityBar.clear();
             Gate.clear();

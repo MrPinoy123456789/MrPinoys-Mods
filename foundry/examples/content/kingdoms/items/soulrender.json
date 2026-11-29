@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:soulrender",
+  "display_name": "Soulrender",
+  "lore": [
+    "Right click: Soul Conduit, a wave of soul fire.",
+    "  6 damage and Wither II for 3s. 10s recharge.",
+    "Hits like netherite. Any race can wield it.",
+    "Craft: a netherite sword and 3 Ancient Embers."
+  ],
+  "base_item": "minecraft:netherite_sword",
+  "texture": "kingdoms:item/soulrender",
+  "stack_size": 1,
+  "durability": 2031,
+  "glint": true,
+  "rarity": "epic",
+  "attack_damage": 8,
+  "attack_speed": 1.6,
+  "enchantable": {
+    "value": 15,
+    "as": [
+      "minecraft:enchantable/melee_weapon",
+      "minecraft:enchantable/sword",
+      "minecraft:enchantable/durability",
+      "minecraft:enchantable/fire_aspect",
+      "excellentenchants:swords_axes"
+    ]
+  },
+  "handheld": true,
+  "mechanics": [
+    {
+      "name": "Soul Conduit",
+      "trigger": "on_use",
+      "cooldown_ticks": 200,
+      "actions": [
+        {
+          "type": "play_sound",
+          "sound": "minecraft:entity.wither.shoot",
+          "volume": 0.8,
+          "pitch": 0.8
+        },
+        {
+          "type": "launch_bolt",
+          "tag": "soul_conduit",
+          "range": 16,
+          "speed": 1.2,
+          "particle": "minecraft:soul_fire_flame",
+          "colour": "#9A3CE6"
+        }
+      ]
+    },
+    {
+      "trigger": "on_bolt_hit",
+      "tag": "soul_conduit",
+      "actions": [
+        {
+          "type": "damage",
+          "amount": 6,
+          "target": "hit"
+        },
+        {
+          "type": "apply_effect",
+          "effect": "minecraft:wither",
+          "duration": 60,
+          "amplifier": 1,
+          "target": "hit",
+          "only_hurt": true
+        },
+        {
+          "type": "particle_shape",
+          "shape": "burst",
+          "count": 14,
+          "radius": 0.6,
+          "particle": "minecraft:soul_fire_flame",
+          "target": "hit"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "textures": {
+    "o": "kingdoms:item/boss/nw_obsidian",
+    "c": "kingdoms:item/boss/nw_crystal",
+    "particle": "kingdoms:item/boss/nw_obsidian"
+  },
+  "elements": [
+    {
+      "from": [
+        0.5,
+        5,
+        5
+      ],
+      "to": [
+        5.5,
+        7.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#o"
+        },
+        "south": {
+          "texture": "#o"
+        },
+        "east": {
+          "texture": "#o"
+        },
+        "west": {
+          "texture": "#o"
+        },
+        "up": {
+          "texture": "#o"
+        },
+        "down": {
+          "texture": "#o"
+        }
+      }
+    },
+    {
+      "from": [
+        2.0,
+        7.5,
+        6.5
+      ],
+      "to": [
+        4.0,
+        11,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#c"
+        },
+        "south": {
+          "texture": "#c"
+        },
+        "east": {
+          "texture": "#c"
+        },
+        "west": {
+          "texture": "#c"
+        },
+        "up": {
+          "texture": "#c"
+        },
+        "down": {
+          "texture": "#c"
+        }
+      },
+      "rotation": {
+        "angle": 22.5,
+        "axis": "z",
+        "origin": [
+          3,
+          7.5,
+          7.5
+        ]
+      }
+    },
+    {
+      "from": [
+        2.4,
+        7.5,
+        9
+      ],
+      "to": [
+        3.6,
+        9.5,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#c"
+        },
+        "south": {
+          "texture": "#c"
+        },
+        "east": {
+          "texture": "#c"
+        },
+        "west": {
+          "texture": "#c"
+        },
+        "up": {
+          "texture": "#c"
+        },
+        "down": {
+          "texture": "#c"
+        }
+      },
+      "rotation": {
+        "angle": 22.5,
+        "axis": "z",
+        "origin": [
+          3,
+          7.5,
+          9.6
+        ]
+      }
+    },
+    {
+      "from": [
+        10.5,
+        5,
+        5
+      ],
+      "to": [
+        15.5,
+        7.5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#o"
+        },
+        "south": {
+          "texture": "#o"
+        },
+        "east": {
+          "texture": "#o"
+        },
+        "west": {
+          "texture": "#o"
+        },
+        "up": {
+          "texture": "#o"
+        },
+        "down": {
+          "texture": "#o"
+        }
+      }
+    },
+    {
+      "from": [
+        12.0,
+        7.5,
+        6.5
+      ],
+      "to": [
+        14.0,
+        11,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#c"
+        },
+        "south": {
+          "texture": "#c"
+        },
+        "east": {
+          "texture": "#c"
+        },
+        "west": {
+          "texture": "#c"
+        },
+        "up": {
+          "texture": "#c"
+        },
+        "down": {
+          "texture": "#c"
+        }
+      },
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          13,
+          7.5,
+          7.5
+        ]
+      }
+    },
+    {
+      "from": [
+        12.4,
+        7.5,
+        9
+      ],
+      "to": [
+        13.6,
+        9.5,
+        10.2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#c"
+        },
+        "south": {
+          "texture": "#c"
+        },
+        "east": {
+          "texture": "#c"
+        },
+        "west": {
+          "texture": "#c"
+        },
+        "up": {
+          "texture": "#c"
+        },
+        "down": {
+          "texture": "#c"
+        }
+      },
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          13,
+          7.5,
+          9.6
+        ]
+      }
+    }
+  ],
+  "display": {
+    "fixed": {
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

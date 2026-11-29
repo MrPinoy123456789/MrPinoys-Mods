@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:soulrender",
+  "type": "shapeless",
+  "ingredients": [
+    "minecraft:netherite_sword",
+    "kingdoms:ancient_ember",
+    "kingdoms:ancient_ember",
+    "kingdoms:ancient_ember"
+  ],
+  "result": "kingdoms:soulrender"
+}
