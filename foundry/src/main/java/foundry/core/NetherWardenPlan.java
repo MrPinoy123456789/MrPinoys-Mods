@@ -104,7 +104,8 @@ public final class NetherWardenPlan {
      * and broken before phase 3 counts, so one big hit can never skip the anchors.
      */
     public static int phase(double healthFraction, boolean shieldBroken) {
-        if (healthFraction > SHIELD_AT) return 1;
+        // once the shield has been raised it never goes back to phase 1, even healed above two thirds
+        if (healthFraction > SHIELD_AT) return shieldBroken ? 2 : 1;
         if (healthFraction > ENRAGE_AT || !shieldBroken) return 2;
         return 3;
     }
@@ -156,7 +157,22 @@ public final class NetherWardenPlan {
     public static final double KITE_RANGE = 16;
     public static final int KITE_TICKS = 100;
     public static final int KITE_WARNING = 20;
-    public static final double KITE_PULL = 1.6;
+    public static final double KITE_PULL = 2.2;
+
+    /** The pull's lift, and how far short of the boss it aims to land them. */
+    public static final double PULL_LIFT = 0.45;
+    public static final double PULL_SHORT = 3;
+    /** Blocks a push of 1 carries a player across the ground in a pull's hop (air drag 0.91 a tick, about 12 ticks up). */
+    public static final double PULL_CARRY = 7.3;
+
+    /**
+     * The pull's speed for a fighter this far from the boss across the ground: enough to land them about 3 blocks short
+     * of it, never more than {@link #KITE_PULL}; 0 (no pull) within a block, where there is no direction to pull.
+     */
+    public static double pullSpeed(double horizontal) {
+        if (horizontal < 1) return 0;
+        return Math.min(KITE_PULL, Math.max(0, horizontal - PULL_SHORT) / PULL_CARRY);
+    }
 
     /** Whether a fighter far since {@code farSince} (or -1 when near) is pulled now. */
     public static boolean kiteDue(long farSince, long now) {

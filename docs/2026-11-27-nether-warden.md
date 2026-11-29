@@ -42,7 +42,9 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
     through a fighter for 1.5 s, then a sonic beam along it, 12 damage that ignores armour to anyone on the line.
 - **Phase 2** (at 66 percent): a **soul shield**. The boss glows, a ring of soul fire turns about it, the boss bar turns
   blue and reads "shielded. Break the Soul Anchors (N left)", and every hit on it is blocked (a spark and a clink, and
-  "The shield holds" over the hotbar). Four **Soul Anchors** appear 12 blocks out, small floating named blazes (they drop blaze rods, owner fine with it) with 60
+  "The shield holds" over the hotbar). Four **Soul Anchors** appear about 12 blocks out, small named blazes (they drop blaze rods, owner fine with it) standing
+  on the nearest solid, non lava ground with 2 blocks of air, falling back toward the centre (never over the lava sea or
+  inside netherrack; walls, falls and crowding never hurt them), with 60
   health that do nothing but stand, with a purple thread to the boss. Every 30 s the shield stands, each anchor still
   up heals it 5 percent. The shield drops when all four are broken. Specials every 4 s, and **Rending Roar** joins (at
   once and then every 45 s): Strength for 20 s, a tenth of its health back, 6 magic within 5 blocks, and more race
@@ -50,9 +52,11 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 - **Phase 3** (at 33 percent, only after the shield broke): **enraged**. The bar turns red, it moves faster (0.33) and
   specials come every 2.5 s. Every 20 s a heartbeat sounds and 1 s later every fighter gets Darkness for 5 s. Every 8 s
   a ring of soul fire grows under each fighter for 1.5 s, then hurts for 5 and burns for a second anyone still inside.
-- **Always.** A fighter more than 16 blocks from it for 5 s is warned ("The Warden's chains reach for you!", a chain
-  sound and a line to them) and pulled toward it a second later. If nobody hurts it for 10 s (shield down), it heals 2
+- **Always.** A fighter more than 16 blocks from it across the ground for 5 s is warned ("The Warden's chains reach for you!", a chain
+  sound and a line to them) and pulled toward it a second later: only from the ground, never when straight above or below it, with a hop sized to
+  land about 3 blocks short of it (capped), and only if still in the arena. If nobody hurts it for 10 s (shield down), it heals 2
   percent a second until hit.
+- **No vanilla drops** from the boss or its minions (no skulls, bones or coal); the loot set is the reward.
 - **Cleanup.** The boss, its minions and its anchors are tagged; every one is discarded when the fight ends, and any
   that loads with no fight to own it (a crash or restart) is removed that tick. Nothing is kept past a restart.
 - **No harm to land.** No block is broken or lit, nothing explodes; burning only sets players alight.

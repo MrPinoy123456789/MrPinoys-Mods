@@ -72,6 +72,9 @@ public final class NetherWarden {
     public static final String BOSS_TAG = "foundry.nether_warden";
     public static final String ADD_TAG = "foundry.nether_warden_add";
     public static final String ANCHOR_NAME = "Soul Anchor";
+    public static final String ANCHOR_TAG = "foundry.nether_warden_anchor";
+    /** Tag that stops a mob's loot table dropping anything (foundry.mixin.NoLootDrops): the boss and its minions. */
+    public static final String NO_LOOT_TAG = "foundry.no_loot";
 
     /** Whether a spot is in a Nether Fortress or a Bastion; returns the structure start, or null. A test may replace it. */
     public static StructureCheck structureCheck = NetherWarden::fortressAt;
@@ -112,6 +115,11 @@ public final class NetherWarden {
             return refused == null ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (entity.entityTags().contains(ANCHOR_TAG)) {
+                // an anchor is only ever broken by a fighter: never by a wall, a fall or a crowd
+                return !(source.is(DamageTypeTags.IS_FALL) || source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
+                        || source.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING));
+            }
             Fight fight = byBoss(entity);
             if (fight == null) return true;
             if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return true;
@@ -151,7 +159,12 @@ public final class NetherWarden {
             var tags = entity.entityTags();
             if (!tags.contains(BOSS_TAG) && !tags.contains(ADD_TAG)) return;
             // an entity of a fight that is on carries its tag from before it was added; anything else is left over
-            for (Fight f : FIGHTS) if (tags.contains(f.ownTag)) return;
+            for (Fight f : FIGHTS) {
+                if (!tags.contains(f.ownTag)) continue;
+                // a minion or anchor that unloaded and loaded again is a new object: it takes the old one's place
+                if (entity instanceof Mob m && entity != f.boss) f.reloaded(m, tags.contains(ANCHOR_TAG));
+                return;
+            }
             STRAYS.add(entity);
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
@@ -382,8 +395,8 @@ public final class NetherWarden {
             leash();
             boss.removeEffect(MobEffects.POISON);
             boss.removeEffect(MobEffects.WITHER);
-            adds.removeIf(a -> a.isRemoved() || !a.isAlive());
-            anchors.removeIf(a -> a.isRemoved() || !a.isAlive());
+            adds.removeIf(Fight::gone);
+            anchors.removeIf(Fight::gone);
             double frac = boss.getHealth() / maxHealth;
             if (NetherWardenPlan.raiseShield(frac, shieldRaised)) raiseShield(now);
             if (shieldUp) shieldTick(now);
@@ -465,14 +478,54 @@ public final class NetherWarden {
             boss.setGlowingTag(true);
             for (int i = 0; i < NetherWardenPlan.ANCHORS; i++) {
                 double angle = Math.PI * 2 * i / NetherWardenPlan.ANCHORS + Math.PI / 4;
-                Vec3 at = new Vec3(centre.x + Math.cos(angle) * NetherWardenPlan.ANCHOR_RADIUS, centre.y + 1.5,
-                        centre.z + Math.sin(angle) * NetherWardenPlan.ANCHOR_RADIUS);
+                Vec3 at = standingSpot(angle);
                 Mob anchor = makeAnchor(at);
-                if (anchor != null) anchors.add(anchor);
+                if (anchor != null && !anchors.contains(anchor)) anchors.add(anchor);
             }
             say("A soul shield wraps the Warden. Break the 4 Soul Anchors!");
             level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 3f, 0.6f);
             barName();
+        }
+
+        /**
+         * Where an anchor stands: the nearest spot to the point {@code ANCHOR_RADIUS} out at this angle with two blocks of
+         * air above a solid block that is not lava, inside the arena; when there is none there, the same is tried closer
+         * to the centre, and at last the centre itself. So it is never over the lava sea or inside netherrack.
+         */
+        Vec3 standingSpot(double angle) {
+            for (double r = NetherWardenPlan.ANCHOR_RADIUS; r >= 0; r -= 3) {
+                int tx = (int) Math.floor(centre.x + Math.cos(angle) * r), tz = (int) Math.floor(centre.z + Math.sin(angle) * r);
+                BlockPos best = null;
+                double bestD = Double.MAX_VALUE;
+                int cy = (int) Math.floor(centre.y);
+                for (int dx = -3; dx <= 3; dx++) {
+                    for (int dz = -3; dz <= 3; dz++) {
+                        for (int dy = 4; dy >= -6; dy--) {
+                            BlockPos feet = new BlockPos(tx + dx, cy + dy, tz + dz);
+                            if (!NetherWardenPlan.inArena(centre.x, centre.y, centre.z, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5)) continue;
+                            if (!standable(feet)) continue;
+                            double d = dx * dx + dz * dz + 0.25 * dy * dy;
+                            if (d < bestD) {
+                                bestD = d;
+                                best = feet;
+                            }
+                        }
+                    }
+                }
+                if (best != null) return Vec3.atBottomCenterOf(best);
+            }
+            return centre;
+        }
+
+        /** Two blocks of air (no fluid) at and above {@code feet}, on a solid top that is not lava. */
+        boolean standable(BlockPos feet) {
+            BlockPos below = feet.below();
+            var ground = level.getBlockState(below);
+            if (!ground.isFaceSturdy(level, below, net.minecraft.core.Direction.UP) || !level.getFluidState(below).isEmpty()) return false;
+            for (BlockPos p : new BlockPos[] {feet, feet.above()}) {
+                if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty() || !level.getFluidState(p).isEmpty()) return false;
+            }
+            return true;
         }
 
         /** A Soul Anchor: a small floating blaze that does nothing but stand, glow and be broken. Bedrock sees a named blaze. */
@@ -480,6 +533,7 @@ public final class NetherWarden {
             var mob = EntityTypes.BLAZE.create(level, EntitySpawnReason.EVENT);
             if (mob == null) return null;
             mob.addTag(ADD_TAG);
+            mob.addTag(ANCHOR_TAG);
             mob.addTag(ownTag);
             mob.addTag(foundry.core.NetherMobRules.STAMPED);
             mob.setCustomName(Component.literal(ANCHOR_NAME));
@@ -566,7 +620,7 @@ public final class NetherWarden {
             for (ServerPlayer p : fighters) {
                 UUID id = p.getUUID();
                 if (pulls.containsKey(id)) continue;
-                if (p.distanceTo(boss) > NetherWardenPlan.KITE_RANGE) {
+                if (horizontal(p) > NetherWardenPlan.KITE_RANGE) {
                     farSince.putIfAbsent(id, now);
                     if (NetherWardenPlan.kiteDue(farSince.get(id), now)) {
                         pulls.put(id, now + NetherWardenPlan.KITE_WARNING);
@@ -577,6 +631,10 @@ public final class NetherWarden {
                     farSince.remove(id);
                 }
             }
+            // fighters read afresh before anyone is pulled, so a player who just left the arena is let go
+            boolean due = false;
+            for (long at : pulls.values()) if (now >= at) due = true;
+            if (due) readFighters();
             for (var it = pulls.entrySet().iterator(); it.hasNext(); ) {
                 var e = it.next();
                 ServerPlayer p = null;
@@ -588,9 +646,11 @@ public final class NetherWarden {
                 Effects.line(level, SOUL_DUST, boss.position().add(0, boss.getBbHeight() * 0.5, 0), p.position().add(0, 1, 0));
                 if (now >= e.getValue()) {
                     Vec3 toward = boss.position().subtract(p.position()).multiply(1, 0, 1);
-                    if (toward.lengthSqr() > 1e-4) {
-                        toward = toward.normalize().scale(NetherWardenPlan.KITE_PULL);
-                        p.push(toward.x, 0.5, toward.z);
+                    double speed = NetherWardenPlan.pullSpeed(toward.length());
+                    // only from the ground, and only when it would land them near the boss
+                    if (p.onGround() && speed > 0) {
+                        toward = toward.normalize().scale(speed);
+                        p.push(toward.x, NetherWardenPlan.PULL_LIFT, toward.z);
                         p.syncVelocity = true;
                     }
                     level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.CHAIN_FALL, SoundSource.HOSTILE, 2f, 0.6f);
@@ -598,6 +658,27 @@ public final class NetherWarden {
                     it.remove();
                 }
             }
+        }
+
+        /** A fighter's distance from the boss across the ground. */
+        double horizontal(ServerPlayer p) {
+            double dx = p.getX() - boss.getX(), dz = p.getZ() - boss.getZ();
+            return Math.sqrt(dx * dx + dz * dz);
+        }
+
+        /** A minion or anchor that was reloaded: the new object takes the old one's place in its list. */
+        void reloaded(Mob m, boolean anchor) {
+            List<Mob> list = anchor ? anchors : adds;
+            // the first load of a new one lands here too, before the code that made it adds it (which then skips it)
+            list.removeIf(old -> old != m && old.getUUID().equals(m.getUUID()));
+            if (!list.contains(m)) list.add(m);
+        }
+
+        /** Dead, or removed for good; a minion or anchor whose chunk unloaded stays on the list until it loads again. */
+        static boolean gone(Mob m) {
+            if (m.isDeadOrDying()) return true;
+            var reason = m.getRemovalReason();
+            return reason != null && reason.shouldDestroy();
         }
 
         void timers(long now) {
@@ -680,6 +761,7 @@ public final class NetherWarden {
             maxHealth = NetherWardenPlan.maxHealth();
             mob.addTag(BOSS_TAG);
             mob.addTag(ownTag);
+            mob.addTag(NO_LOOT_TAG);
             mob.addTag(foundry.core.NetherMobRules.STAMPED);
             mob.setCustomName(Component.literal(NetherWardenPlan.NAME));
             mob.setCustomNameVisible(true);
@@ -732,8 +814,8 @@ public final class NetherWarden {
                     outsideSince = -1;
                 } else {
                     boss.setTarget(null);
-                    // a new path only when the last one is done, or once a second
-                    if (boss.getNavigation().isDone() || now >= nextRepath) {
+                    // a new path once a second at most, so an unreachable centre is not searched every tick
+                    if (now >= nextRepath) {
                         boss.getNavigation().moveTo(centre.x, centre.y, centre.z, 1.2);
                         nextRepath = now + NetherWardenPlan.LEASH_REPATH_TICKS;
                     }
@@ -918,12 +1000,12 @@ public final class NetherWarden {
                 if (adds.size() >= NetherWardenPlan.MAX_ADDS) break;
                 var kind = RaceMobRules.byId(RaceMobRules.WARDEN_KINDS.get(random.nextInt(RaceMobRules.WARDEN_KINDS.size())));
                 if (kind.isEmpty()) continue;
-                Mob add = RaceMobs.spawn(level, kind.get(), s.x, s.y, s.z, ADD_TAG, ownTag);
+                Mob add = RaceMobs.spawn(level, kind.get(), s.x, s.y, s.z, ADD_TAG, ownTag, NO_LOOT_TAG);
                 if (add == null) continue;
                 add.setPersistenceRequired();
                 if (quiet) add.setNoAi(true);
                 if (!fighters.isEmpty()) add.setTarget(fighters.get(random.nextInt(fighters.size())));
-                adds.add(add);
+                if (!adds.contains(add)) adds.add(add);
                 level.sendParticles(ParticleTypes.SOUL, s.x, s.y + 0.5, s.z, 10, 0.3, 0.5, 0.3, 0.02);
             }
         }

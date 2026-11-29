@@ -1935,6 +1935,12 @@ public final class CoreSuite {
                 && foundry.core.NetherWardenPlan.phase(0.66, false) == 2 && foundry.core.NetherWardenPlan.phase(0.34, true) == 2
                 && foundry.core.NetherWardenPlan.phase(0.33, true) == 3, "phases at two thirds and one third");
         check(foundry.core.NetherWardenPlan.phase(0.1, false) == 2, "no enrage before the shield has been broken");
+        check(foundry.core.NetherWardenPlan.phase(0.95, true) == 2, "healed above two thirds after the shield, it stays in phase 2");
+        check(foundry.core.NetherWardenPlan.pullSpeed(0.5) == 0, "no pull straight above or below the boss");
+        check(foundry.core.NetherWardenPlan.pullSpeed(3) == 0, "no pull when already close");
+        check(Math.abs(foundry.core.NetherWardenPlan.pullSpeed(17) * foundry.core.NetherWardenPlan.PULL_CARRY - 14) < 1e-9,
+                "17 blocks out lands about 3 short of it");
+        check(foundry.core.NetherWardenPlan.pullSpeed(200) == foundry.core.NetherWardenPlan.KITE_PULL, "the pull is capped");
         check(foundry.core.NetherWardenPlan.raiseShield(0.66, false) && !foundry.core.NetherWardenPlan.raiseShield(0.66, true)
                 && !foundry.core.NetherWardenPlan.raiseShield(0.7, false) && foundry.core.NetherWardenPlan.raiseShield(0.05, false),
                 "the shield goes up once, at two thirds or below, even after a huge hit");

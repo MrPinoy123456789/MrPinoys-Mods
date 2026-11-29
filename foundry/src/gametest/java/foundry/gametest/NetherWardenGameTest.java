@@ -122,6 +122,13 @@ public final class NetherWardenGameTest {
                         helper.assertValueEqual(anchor.getCustomName().getString(), NetherWarden.ANCHOR_NAME, "anchor name");
                         helper.assertTrue(anchor.entityTags().contains(NetherWarden.ADD_TAG), "anchors are tagged for cleanup");
                         helper.assertTrue(anchor.getMaxHealth() == NetherWardenPlan.ANCHOR_HEALTH, "anchors have 60 health");
+                        var under = anchor.blockPosition().below();
+                        helper.assertTrue(level.getBlockState(under).isFaceSturdy(level, under, net.minecraft.core.Direction.UP),
+                                "each anchor stands on solid ground, never over lava or in a wall");
+                        float ah = anchor.getHealth();
+                        anchor.hurtServer(level, level.damageSources().inWall(), 10);
+                        anchor.hurtServer(level, level.damageSources().fall(), 10);
+                        helper.assertTrue(anchor.getHealth() == ah, "walls and falls never break an anchor");
                     }
                     float before = boss.getHealth();
                     boss.hurtServer(level, level.damageSources().playerAttack(player), 200);
@@ -176,6 +183,12 @@ public final class NetherWardenGameTest {
                                 helper.assertTrue(lines >= 1 && lines <= 4, "one set, never more: " + lines);
                                 for (Mob add : adds) helper.assertTrue(add.isRemoved(), "its minions go with it");
                                 helper.assertTrue(NetherWarden.anchors().isEmpty(), "no anchor is left");
+                                var box = new net.minecraft.world.phys.AABB(spot).inflate(8);
+                                for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) {
+                                    var it = item.getItem();
+                                    helper.assertFalse(it.is(Items.BONE) || it.is(Items.COAL) || it.is(Items.WITHER_SKELETON_SKULL),
+                                            "the boss drops no vanilla loot: " + it);
+                                }
                                 for (int i = 0; i < 9; i++) {
                                     helper.assertTrue(helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1)) == floor[i],
                                             "no block changed");
