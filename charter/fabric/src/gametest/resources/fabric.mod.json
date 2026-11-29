@@ -96,6 +96,7 @@
       "charter.gametest.BuildAreaWandGameTest",
       "charter.gametest.AreaPvpGameTest",
       "charter.gametest.FrontierGameTest",
+      "charter.gametest.DiscordRaceRolesGameTest",
       "charter.gametest.DropKeepProtectionGameTest",
       "charter.gametest.CreeperBlockDamageGameTest",
       "charter.gametest.OutpostNoEntryGameTest",

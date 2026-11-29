@@ -47,8 +47,14 @@ public final class RoleBook {
     public record Kingdom(OrgId id, String name, int colour, List<Ranks.Rank> ranks) {
     }
 
-    /** A race (a kingdom's own, or a race with no kingdom). */
-    public record Race(OrgId id, String name) {
+    /**
+     * A race (a kingdom's own, or a race with no kingdom). Colour -1 for none. Only a race with no kingdom (Goblin, Skarn,
+     * Drakari) gets a role made for it; a kingdom's race keeps the role staff set up (Human, Dwarfs, Merfolk).
+     */
+    public record Race(OrgId id, String name, int colour, boolean kingdomless) {
+        public Race(OrgId id, String name) {
+            this(id, name, -1, false);
+        }
     }
 
     /** A Discord role as the server lists it. */
@@ -240,17 +246,7 @@ public final class RoleBook {
      * as a seat title (King, Queen).
      */
     public synchronized void adopt(RoleMap map, List<Kingdom> kingdoms, List<Race> races, List<GuildRole> guild) {
-        Map<String, String> byName = new LinkedHashMap<>();
-        Set<String> ids = new LinkedHashSet<>();
-        for (GuildRole r : guild) {
-            byName.putIfAbsent(RoleMap.lower(r.name()), r.id());
-            ids.add(r.id());
-        }
-        java.util.function.Function<String, String> resolve = ref -> {
-            if (ref == null || ref.isBlank()) return null;
-            String s = ref.strip();
-            return ids.contains(s) ? s : byName.get(RoleMap.lower(s));
-        };
+        java.util.function.Function<String, String> resolve = resolver(guild);
         for (Kingdom k : kingdoms) {
             String kr = resolve.apply(RoleMap.find(map.kingdoms, k.name()));
             if (kr != null) entries.putIfAbsent(kingdomKey(k.id()), new Entry(kr, k.name()));
@@ -265,16 +261,51 @@ public final class RoleBook {
                 else entries.putIfAbsent(titleKey(k.id(), e.getKey()), new Entry(role, e.getKey().strip() + "|" + k.name()));
             }
         }
-        for (Race r : races) {
-            String role = resolve.apply(RoleMap.find(map.races, r.name()));
-            if (role != null) entries.putIfAbsent(raceKey(r.id()), new Entry(role, r.name()));
-        }
+        adoptRaces(map, races, resolve);
         String[][] specials = {{"mercenary", map.mercenary}, {"commoners", map.commoners}, {"prisoner", map.prisoner}, {"executed", map.executed}};
         for (String[] s : specials) {
             String role = resolve.apply(s[1]);
             if (role != null) entries.putIfAbsent(specialKey(s[0]), new Entry(role, s[0]));
         }
         adopted = true;
+    }
+
+    /** A role named by id or by name (any case), as the server has it, or null. */
+    private static java.util.function.Function<String, String> resolver(List<GuildRole> guild) {
+        Map<String, String> byName = new LinkedHashMap<>();
+        Set<String> ids = new LinkedHashSet<>();
+        for (GuildRole r : guild) {
+            byName.putIfAbsent(RoleMap.lower(r.name()), r.id());
+            ids.add(r.id());
+        }
+        return ref -> {
+            if (ref == null || ref.isBlank()) return null;
+            String s = ref.strip();
+            return ids.contains(s) ? s : byName.get(RoleMap.lower(s));
+        };
+    }
+
+    /**
+     * Races added after the first adoption (owner, 2026-11-29: Goblins were never tagged): each race the book has no
+     * role for takes the role {@code discord-roles.json} names for it, and a race with no kingdom also takes a role
+     * staff made by hand with the race's own name, so it is adopted rather than made twice. True when one was added.
+     */
+    public synchronized boolean adoptRaces(RoleMap map, List<Race> races, List<GuildRole> guild) {
+        return adoptRaces(map, races, resolver(guild));
+    }
+
+    private boolean adoptRaces(RoleMap map, List<Race> races, java.util.function.Function<String, String> resolve) {
+        boolean added = false;
+        for (Race r : races) {
+            String key = raceKey(r.id());
+            if (entries.containsKey(key)) continue;
+            String role = resolve.apply(RoleMap.find(map.races, r.name()));
+            if (role == null && r.kingdomless()) role = resolve.apply(r.name());
+            if (role == null) continue;
+            entries.put(key, new Entry(role, r.name()));
+            added = true;
+        }
+        return added;
     }
 
     // ---- keeping up with Charter ----
@@ -285,6 +316,14 @@ public final class RoleBook {
      * for the top rank. A role deleted by hand in Discord is made again.
      */
     public synchronized Plan plan(List<Kingdom> kingdoms, Map<String, String> guildNames) {
+        return plan(kingdoms, List.of(), guildNames);
+    }
+
+    /**
+     * The same, and a role named after every race with no kingdom that has none, in the race's colour; renamed when the
+     * race is. A kingdom's own race is left as staff set it up.
+     */
+    public synchronized Plan plan(List<Kingdom> kingdoms, List<Race> races, Map<String, String> guildNames) {
         List<Create> create = new ArrayList<>();
         List<Rename> rename = new ArrayList<>();
         Set<String> live = new LinkedHashSet<>();
@@ -314,6 +353,14 @@ public final class RoleBook {
                 }
             }
             for (String key : entries.keySet()) if (key.startsWith("title:" + k.id().value() + ":")) live.add(key);
+        }
+        for (Race r : races) {
+            if (!r.kingdomless()) continue;
+            String key = raceKey(r.id());
+            Entry e = entries.get(key);
+            String role = e == null || !guildNames.containsKey(e.role()) ? null : e.role();
+            if (role == null) create.add(new Create(key, r.name(), r.colour(), null, r.name()));
+            else if (!e.source().equals(r.name())) rename.add(new Rename(key, role, guildNames.get(role), r.name(), r.name()));
         }
         List<String> gone = new ArrayList<>();
         for (String key : entries.keySet()) {

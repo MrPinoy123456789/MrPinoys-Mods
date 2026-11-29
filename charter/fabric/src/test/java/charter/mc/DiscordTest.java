@@ -54,6 +54,7 @@ final class DiscordTest {
         staffPasteDiscordIds();
         rolesFollowCharter();
         rolesByCharterId();
+        rolesForKingdomlessRaces();
         theBookOnDiscord();
         inboxAndMembersGoBack();
         ranksOnDiscord();
@@ -247,6 +248,53 @@ final class DiscordTest {
         check("config: the book is off until turned on", !new DiscordConfig().book && new DiscordConfig().staffRoleId.isEmpty());
         check("book: its commands are only offered when on",
                 DiscordMessages.commands(false).size() == 3 && DiscordMessages.commands(true).size() == 7);
+    }
+
+    /** Owner, 2026-11-29: Goblins were never tagged. A race with no kingdom gets a role; the kingdom races are left alone. */
+    static void rolesForKingdomlessRaces() {
+        charter.mc.discord.RoleMap map = charter.mc.discord.RoleMap.kingdomsOfFantasy();
+        OrgId az = new OrgId(UUID.nameUUIDFromBytes("azurius".getBytes(StandardCharsets.UTF_8)));
+        OrgId gob = new OrgId(UUID.nameUUIDFromBytes("goblin".getBytes(StandardCharsets.UTF_8)));
+        OrgId sk = new OrgId(UUID.nameUUIDFromBytes("skarn".getBytes(StandardCharsets.UTF_8)));
+        var azurius = new charter.mc.discord.RoleBook.Kingdom(az, "Azurius", 0x89CFF0, List.of(new charter.org.Ranks.Rank("commoner", "Commoner")));
+        var azRace = new charter.mc.discord.RoleBook.Race(az, "Azurius", 0x89CFF0, false);
+        var goblin = new charter.mc.discord.RoleBook.Race(gob, "Goblin", 0x55AA33, true);
+        var skarn = new charter.mc.discord.RoleBook.Race(sk, "Skarn", -1, true);
+        List<charter.mc.discord.RoleBook.GuildRole> guild = List.of(new charter.mc.discord.RoleBook.GuildRole("10", "Azurius", 64),
+                new charter.mc.discord.RoleBook.GuildRole("11", "Merfolk", 46), new charter.mc.discord.RoleBook.GuildRole("15", "Commoners", 10));
+        Map<String, String> names = new java.util.HashMap<>();
+        for (var g : guild) names.put(g.id(), g.name());
+        charter.mc.discord.RoleBook book = new charter.mc.discord.RoleBook();
+        // The first run knew only the kingdom race; Goblin and Skarn came later (createrace).
+        book.adopt(map, List.of(azurius), List.of(azRace), guild);
+        var plan = book.plan(List.of(azurius), List.of(azRace, goblin, skarn), names);
+        check("races: a race with no kingdom gets a role named after it, in its colour",
+                plan.create().stream().anyMatch(c -> c.key().equals(charter.mc.discord.RoleBook.raceKey(gob)) && c.name().equals("Goblin") && c.colour() == 0x55AA33)
+                        && plan.create().stream().anyMatch(c -> c.name().equals("Skarn")));
+        check("races: a kingdom's race is left as staff set it up",
+                "11".equals(book.role(charter.mc.discord.RoleBook.raceKey(az))) && plan.create().stream().noneMatch(c -> c.key().equals(charter.mc.discord.RoleBook.raceKey(az)))
+                        && plan.rename().isEmpty());
+
+        // Staff made a Goblin role by hand: it is adopted on the next pass, not made twice.
+        var handMade = new java.util.ArrayList<>(guild);
+        handMade.add(new charter.mc.discord.RoleBook.GuildRole("20", "goblin", 40));
+        names.put("20", "goblin");
+        check("races: a hand-made role with the race's name is adopted", book.adoptRaces(map, List.of(azRace, goblin, skarn), handMade)
+                && "20".equals(book.role(charter.mc.discord.RoleBook.raceKey(gob))) && book.role(charter.mc.discord.RoleBook.raceKey(sk)) == null);
+        var after = book.plan(List.of(azurius), List.of(azRace, goblin, skarn), names);
+        check("races: the adopted role is not made again", after.create().size() == 1 && after.create().get(0).name().equals("Skarn"));
+        check("races: adopting again changes nothing", !book.adoptRaces(map, List.of(azRace, goblin, skarn), handMade));
+        var renamed = book.plan(List.of(azurius), List.of(azRace, new charter.mc.discord.RoleBook.Race(gob, "Goblins", 0x55AA33, true), skarn), names);
+        check("races: a renamed race renames its role", renamed.rename().size() == 1 && renamed.rename().get(0).role().equals("20")
+                && renamed.rename().get(0).to().equals("Goblins"));
+        var goblinPlayer = new charter.mc.discord.RoleBook.Who(null, gob, null, null, false, true, false, false);
+        check("races: a Goblin is given the Goblin role", book.wanted(goblinPlayer).contains("20"));
+
+        charter.mc.discord.RoleBook kingdomsOnly = new charter.mc.discord.RoleBook();
+        kingdomsOnly.limitTo(List.of("kingdoms"));
+        kingdomsOnly.adopt(map, List.of(azurius), List.of(azRace), guild);
+        check("races: no race role is made when races are not synced",
+                kingdomsOnly.plan(List.of(azurius), List.of(azRace, goblin), names).create().isEmpty());
     }
 
     static void rolesByCharterId() throws Exception {

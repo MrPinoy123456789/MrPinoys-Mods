@@ -1190,10 +1190,12 @@ public final class DiscordBridge {
     }
 
     /** Every race a player can have: kingdoms' own and those with no kingdom. */
-    static java.util.List<RoleBook.Race> races(CharterRuntime rt) {
+    public static java.util.List<RoleBook.Race> races(CharterRuntime rt) {
         java.util.List<RoleBook.Race> out = new java.util.ArrayList<>();
         for (var org : rt.state.orgs()) {
-            if (org.isTopLevel() && org.exists() && !org.npc) out.add(new RoleBook.Race(org.id, org.name()));
+            if (!org.isTopLevel() || !org.exists() || org.npc) continue;
+            int colour = charter.mc.map.MapView.parseColour(rt.knobs.tagColors.get(charter.mc.map.MapView.colourKey(org.name())));
+            out.add(new RoleBook.Race(org.id, org.name(), colour, org.raceOnly && !org.adminKingdom));
         }
         return out;
     }
@@ -1204,7 +1206,7 @@ public final class DiscordBridge {
         if (r == null || !r.ready() || links == null || !CharterServer.running()) return;
         CharterRuntime rt = CharterServer.runtime();
         r.adoptIfNew(kingdoms(rt), races(rt));
-        r.reconcile(kingdoms(rt));
+        r.reconcile(kingdoms(rt), races(rt));
         for (var e : links.all().entrySet()) r.offer(e.getKey(), e.getValue(), facts(rt, e.getKey()), false, null);
     }
 

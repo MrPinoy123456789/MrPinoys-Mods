@@ -158,7 +158,15 @@ public final class RoleSync {
 
     /** On the server thread, once the roles are read: on the very first run, fill the book from the names file. */
     public void adoptIfNew(List<RoleBook.Kingdom> kingdoms, List<RoleBook.Race> races) {
-        if (!ready() || book.adopted()) return;
+        if (!ready()) return;
+        if (book.adopted()) {
+            // A race made after the first run (createrace) still takes the role named for it, or one made by hand.
+            if (book.adoptRaces(map, races, guildRoles())) {
+                book.save(bookDir, warn);
+                info.accept("Discord role sync adopted a role for a new race.");
+            }
+            return;
+        }
         book.adopt(map, kingdoms, races, guildRoles());
         book.save(bookDir, warn);
         info.accept("Discord role sync adopted " + book.size() + " roles from " + RoleMap.FILE_NAME + " by id.");
@@ -169,10 +177,10 @@ public final class RoleSync {
      * rank was renamed in Charter. A dry run only logs it (each change once). Roles are never deleted; a kingdom or
      * rank that is gone keeps its role, with one log line.
      */
-    public void reconcile(List<RoleBook.Kingdom> kingdoms) {
+    public void reconcile(List<RoleBook.Kingdom> kingdoms, List<RoleBook.Race> races) {
         if (!ready() || !book.adopted()) return;
         if (book.shareTitles(kingdoms)) book.save(bookDir, warn);
-        RoleBook.Plan plan = book.plan(kingdoms, nameById);
+        RoleBook.Plan plan = book.plan(kingdoms, races, nameById);
         for (String key : plan.gone()) {
             if (told.add("gone:" + key)) info.accept("Discord role sync: " + key + " is gone from Charter; its role " + name(book.role(key)) + " is left for staff.");
         }
