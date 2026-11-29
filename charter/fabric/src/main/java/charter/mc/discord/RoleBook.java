@@ -394,6 +394,34 @@ public final class RoleBook {
         return changed;
     }
 
+    /**
+     * Before roles are made: a server role that already has the name a new role would get, and that no entry holds, is
+     * taken instead of making a second one. That covers a create Discord carried out whose reply was lost, and a role
+     * staff made by hand. Bookkeeping only, so it runs in a dry run too. Returns the roles still to make.
+     */
+    public synchronized List<Create> adoptNamed(List<Create> creates, Map<String, String> guildNames) {
+        Set<String> held = new java.util.HashSet<>();
+        for (Entry e : entries.values()) held.add(e.role());
+        Map<String, String> byId = new java.util.TreeMap<>(guildNames);
+        List<Create> left = new ArrayList<>();
+        for (Create c : creates) {
+            String found = null;
+            for (var g : byId.entrySet()) {
+                if (!held.contains(g.getKey()) && RoleMap.lower(g.getValue()).equals(RoleMap.lower(c.name()))) {
+                    found = g.getKey();
+                    break;
+                }
+            }
+            if (found == null) {
+                left.add(c);
+                continue;
+            }
+            entries.put(c.key(), new Entry(found, c.source()));
+            held.add(found);
+        }
+        return left;
+    }
+
     /** After a rename went through: the entry now stands for the new name. */
     public synchronized void renamed(String key, String source) {
         Entry e = entries.get(key);

@@ -290,6 +290,19 @@ final class DiscordTest {
         var goblinPlayer = new charter.mc.discord.RoleBook.Who(null, gob, null, null, false, true, false, false);
         check("races: a Goblin is given the Goblin role", book.wanted(goblinPlayer).contains("20"));
 
+        // A create whose reply timed out: the role exists on the server but the book never heard. It is taken by name.
+        var lost = book.plan(List.of(azurius), List.of(azRace, goblin, skarn), names).create();
+        names.put("21", "Skarn");
+        var left = book.adoptNamed(lost, names);
+        check("races: a role made but never answered for is taken by name, not made twice", left.isEmpty()
+                && "21".equals(book.role(charter.mc.discord.RoleBook.raceKey(sk))));
+        check("races: nothing is left to make after it", book.plan(List.of(azurius), List.of(azRace, goblin, skarn), names).create().isEmpty());
+        OrgId dr = new OrgId(UUID.nameUUIDFromBytes("drakari".getBytes(StandardCharsets.UTF_8)));
+        var drakari = new charter.mc.discord.RoleBook.Race(dr, "Merfolk", -1, true);
+        var clash = book.plan(List.of(azurius), List.of(azRace, goblin, skarn, drakari), names).create();
+        check("races: a role another entry holds is never taken by name", book.adoptNamed(clash, names).size() == 1
+                && book.role(charter.mc.discord.RoleBook.raceKey(dr)) == null);
+
         charter.mc.discord.RoleBook kingdomsOnly = new charter.mc.discord.RoleBook();
         kingdomsOnly.limitTo(List.of("kingdoms"));
         kingdomsOnly.adopt(map, List.of(azurius), List.of(azRace), guild);

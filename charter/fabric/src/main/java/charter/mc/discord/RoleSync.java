@@ -48,6 +48,8 @@ public final class RoleSync {
     private volatile Map<String, String> nameById = Map.of();
     private volatile Map<String, Integer> positionById = Map.of();
     private final Set<String> told = ConcurrentHashMap.newKeySet();
+    /** Roles Discord refused to make (or never answered for): not tried again until the server restarts. */
+    private final Set<String> failedCreates = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean reconciling = new AtomicBoolean();
     private final Map<PlayerId, Set<String>> pushed = new ConcurrentHashMap<>();
     private final ConcurrentLinkedQueue<Job> queue = new ConcurrentLinkedQueue<>();
@@ -184,9 +186,17 @@ public final class RoleSync {
         for (String key : plan.gone()) {
             if (told.add("gone:" + key)) info.accept("Discord role sync: " + key + " is gone from Charter; its role " + name(book.role(key)) + " is left for staff.");
         }
-        if (plan.empty()) return;
+        // A role that already exists by name is taken, not made twice (a create whose reply timed out made it).
+        List<RoleBook.Create> creates = book.adoptNamed(plan.create(), nameById);
+        if (creates.size() < plan.create().size()) {
+            book.save(bookDir, warn);
+            info.accept("Discord role sync took over " + (plan.create().size() - creates.size()) + " existing role(s) by name.");
+        }
+        creates = new ArrayList<>(creates);
+        creates.removeIf(c -> failedCreates.contains(c.key()));
+        if (creates.isEmpty() && plan.rename().isEmpty()) return;
         if (dryRun) {
-            for (RoleBook.Create c : plan.create()) {
+            for (RoleBook.Create c : creates) {
                 if (told.add("create:" + c.key() + ":" + c.name())) info.accept("Discord roles (dry run): would make the role " + c.name() + ".");
             }
             for (RoleBook.Rename r : plan.rename()) {
@@ -197,14 +207,20 @@ public final class RoleSync {
         if (!reconciling.compareAndSet(false, true)) return;
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         int[] count = {nameById.size()};
-        for (RoleBook.Create c : plan.create()) {
+        for (RoleBook.Create c : creates) {
             chain = chain.thenCompose(x -> {
                 if (count[0] >= RoleBook.ROLE_CAP) {
                     if (told.add("cap")) warn.accept("Discord role sync: the server has " + count[0] + " roles; no new ones past " + RoleBook.ROLE_CAP + ".");
                     return CompletableFuture.completedFuture(null);
                 }
                 return rest.createRole(guild, c.name(), c.colour()).thenCompose(made -> {
-                    if (made == null) return CompletableFuture.completedFuture(null);
+                    if (made == null) {
+                        // Refused, or no answer: never retried every sweep. The roles are read again below, so a create
+                        // that did go through is taken by name on the next pass.
+                        failedCreates.add(c.key());
+                        warn.accept("Discord role sync could not make the role " + c.name() + "; it is not tried again until the server restarts.");
+                        return CompletableFuture.completedFuture(null);
+                    }
                     count[0]++;
                     book.put(c.key(), made, c.source());
                     info.accept("Discord role sync made the role " + c.name() + ".");
