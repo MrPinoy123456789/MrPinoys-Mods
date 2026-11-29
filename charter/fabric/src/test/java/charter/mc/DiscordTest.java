@@ -66,6 +66,8 @@ final class DiscordTest {
         aMemberWithoutThePowerCannotAnswer();
         interactionsLinkAndAnswer();
         unlinkedRepliesNameTheAddress();
+        everyLinkTryIsLogged();
+        theKingdomSideIsLogged();
         aLongQueueShowsFiveRows();
         configIsOffUntilTurnedOn();
         noticesAreNotSpam();
@@ -97,8 +99,8 @@ final class DiscordTest {
 
         String first = links.issue(alice, 0);
         String second = links.issue(alice, 0);
-        check("link: a new code replaces the player's old one", links.redeem("444", first, 1).kind() == LinkBook.Redeemed.NO_SUCH_CODE);
-        check("link: the new code works", links.redeem("444", second, 1).kind() == LinkBook.Redeemed.LINKED);
+        check("link: asking again gives the same code", second.equals(first));
+        check("link: and it works", links.redeem("444", first, 1).kind() == LinkBook.Redeemed.LINKED);
     }
 
     static void wrongCodesSlowAnAccountDown() {
@@ -796,6 +798,57 @@ final class DiscordTest {
         DiscordInteractions blank = new DiscordInteractions(links, w::desk, w.describe::player, w.clock, () -> { }).withAddress(() -> "");
         check("address: none set leaves the reply as it was",
                 content(blank.handle(command("103", true, "requests", Map.of()))).equals(Text.get("discord.not_linked")));
+    }
+
+    static void theKingdomSideIsLogged() {
+        World w = new World();
+        List<String> log = new ArrayList<>();
+        w.state.history.listen(e -> charter.mc.JoinFlow.at(w.state.history.entries(), w.state.history.size() - 1, w.describe).ifPresent(log::add));
+        w.apply(w.carol);
+        check("flow: asking to join is logged", log.equals(List.of("[Join flow] Carol: asked to join Oakvale")));
+        w.desk().answer(w.lord, w.org, w.carol, true);
+        check("flow: an accepted request names who accepted", log.contains("[Join flow] Carol: request to join Oakvale accepted by Lord"));
+        check("flow: and the join follows", log.get(log.size() - 1).startsWith("[Join flow] Carol: joined Oakvale, "));
+        log.clear();
+        w.apply(w.dave);
+        w.desk().answer(w.lord, w.org, w.dave, false);
+        check("flow: a denied request names who denied", log.contains("[Join flow] Dave: request to join Oakvale denied by Lord"));
+        check("flow: one line per step", log.size() == 2);
+    }
+
+    static void everyLinkTryIsLogged() {
+        World w = new World();
+        LinkBook links = book();
+        java.util.List<String> log = new java.util.ArrayList<>();
+        DiscordInteractions bot = new DiscordInteractions(links, w::desk, w.describe::player, w.clock, () -> { }).withLog(log::add);
+        bot.handle(command("100", true, "link", Map.of("code", "ZZZZZZ")));
+        check("log: a wrong code is one join flow line with the account", log.size() == 1
+                && log.get(0).equals("[Join flow] Discord 100: /link in a server channel, NO_SUCH_CODE"));
+        bot.handle(command("100", false, "link", Map.of("code", "ZZZZZZ")));
+        check("log: a try in a DM says so", log.get(1).equals("[Join flow] Discord 100: /link in a DM, NO_SUCH_CODE"));
+        log.remove(1);
+        String late = links.issue(w.carol, w.clock.now());
+        w.clock.advance(11 * MINUTE);
+        bot.handle(command("101", true, "link", Map.of("code", late)));
+        check("log: a code that ran out names the player", log.get(1).contains("101") && log.get(1).contains(w.describe.player(w.carol))
+                && log.get(1).endsWith("EXPIRED"));
+        String good = links.issue(w.lord, w.clock.now());
+        bot.handle(command("102", true, "link", Map.of("code", good)));
+        check("log: a link names the player", log.get(2).equals("[Join flow] Lord (Discord 102): /link in a server channel, LINKED"));
+        check("log: every line carries the tag", log.stream().allMatch(l -> l.startsWith(charter.mc.JoinFlow.PREFIX)));
+        check("log: a code step says kept or new", charter.mc.JoinFlow.code(true).equals("code kept (extended)")
+                && charter.mc.JoinFlow.code(false).equals("code new"));
+        check("log: who without a Discord account is the name", charter.mc.JoinFlow.who("Bob", null).equals("Bob"));
+        for (int i = 0; i < 5; i++) bot.handle(command("103", true, "link", Map.of("code", "WRONG" + i)));
+        bot.handle(command("103", true, "link", Map.of("code", "WRONGX")));
+        check("log: too many tries is logged", log.get(log.size() - 1).endsWith("SLOW_DOWN"));
+        check("log: no code is ever written down", log.stream().noneMatch(l -> l.contains(late) || l.contains(good) || l.contains("ZZZZZZ")
+                || l.contains("WRONG")));
+        for (String key : java.util.List.of("discord.link.wrong", "discord.link.expired")) {
+            String t = Text.get(key);
+            check("log: " + key + " sends them to /charter discord link", t.endsWith("Type /charter discord link in game for your code."));
+            check("log: " + key + " has no dash punctuation", !t.contains("\u2014") && !t.contains("--"));
+        }
     }
 
     static void interactionsLinkAndAnswer() {

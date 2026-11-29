@@ -47,7 +47,7 @@ public final class LinkBook {
 
     public enum Redeemed { LINKED, NO_SUCH_CODE, EXPIRED, SLOW_DOWN }
 
-    /** What redeeming a code did, and for which player when it linked. */
+    /** What redeeming a code did, and for which player when it linked or ran out (null otherwise). */
     public record Result(Redeemed kind, PlayerId player) {
     }
 
@@ -142,9 +142,19 @@ public final class LinkBook {
 
     // ---- codes ----
 
-    /** A fresh code for the player; any code they were given before stops working. */
+    /**
+     * The player's code. One code per player: a live one is given back with its life pushed out to a full lifetime
+     * from now, so a code a player read (at login, at a refused join, from /charter discord link) keeps working. A new
+     * code only when they have none or it ran out.
+     */
     public String issue(PlayerId player, long now) {
-        codes.values().removeIf(p -> p.player().equals(player) || p.expiresAt() <= now);
+        codes.values().removeIf(p -> p.expiresAt() <= now);
+        for (var e : codes.entrySet()) {
+            if (e.getValue().player().equals(player)) {
+                e.setValue(new Pending(player, now + codeLifetimeMillis));
+                return e.getKey();
+            }
+        }
         String code;
         do {
             StringBuilder b = new StringBuilder(CODE_LENGTH);
@@ -155,16 +165,15 @@ public final class LinkBook {
         return code;
     }
 
-    /**
-     * The player's live code when it has at least half its life left, else a fresh one. The login steps and the join
-     * refusal both show a code; reusing it keeps the one a player already read working.
-     */
+    /** The same as {@link #issue}: the player's live code, kept and extended, or a new one. */
     public String codeFor(PlayerId player, long now) {
-        for (var e : codes.entrySet()) {
-            Pending p = e.getValue();
-            if (p.player().equals(player) && p.expiresAt() - now >= codeLifetimeMillis / 2) return e.getKey();
-        }
         return issue(player, now);
+    }
+
+    /** True when the player holds a code that has not run out: asking again gives that same code back. */
+    public boolean hasCode(PlayerId player, long now) {
+        for (Pending p : codes.values()) if (p.player().equals(player) && p.expiresAt() > now) return true;
+        return false;
     }
 
     /** The Discord account sends a code. A code works once. */
@@ -183,7 +192,7 @@ public final class LinkBook {
             return new Result(Redeemed.NO_SUCH_CODE, null);
         }
         codes.remove(code);
-        if (pending.expiresAt() <= now) return new Result(Redeemed.EXPIRED, null);
+        if (pending.expiresAt() <= now) return new Result(Redeemed.EXPIRED, pending.player());
         wrong.remove(discordUser);
         link(pending.player(), discordUser);
         return new Result(Redeemed.LINKED, pending.player());

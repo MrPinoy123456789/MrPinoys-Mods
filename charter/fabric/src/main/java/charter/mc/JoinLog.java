@@ -86,7 +86,7 @@ public final class JoinLog {
     }
 
     /** A person's name from a history actor: {@code player:<uuid>} or {@code admin:<name>}. */
-    private static String name(String actor, Describe describe) {
+    static String name(String actor, Describe describe) {
         String rest = actor.substring(actor.indexOf(':') + 1);
         if (!actor.startsWith("player:")) return rest;
         try {

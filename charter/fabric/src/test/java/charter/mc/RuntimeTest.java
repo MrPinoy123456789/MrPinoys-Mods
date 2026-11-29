@@ -246,7 +246,7 @@ final class RuntimeTest {
         check("join log: another kingdom's list is empty",
                 JoinLog.recent(rt.state.history, rt.describe, new OrgId(java.util.UUID.randomUUID()), null, 10).isEmpty());
         check("join log: each join reaches the server log as it happens",
-                logged.stream().anyMatch(l -> l.startsWith("[Join] ") && l.endsWith("Bob joined Oakvale: added by op Moss")));
+                logged.contains("[Join flow] Bob: joined Oakvale, added by op Moss"));
     }
 
     static void claimIndexFollowsTheLand() {

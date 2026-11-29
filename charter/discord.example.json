@@ -3,7 +3,7 @@
   "botToken": "",
   "guildId": "PASTE_YOUR_DISCORD_SERVER_ID_HERE",
   "notifyJoinRequests": true,
-  "linkCodeMinutes": 10,
+  "linkCodeMinutes": 30,
   "inviteUrl": "https://discord.gg/mDDWyQ9Mu8",
   "javaAddress": "",
   "bedrockAddress": "",

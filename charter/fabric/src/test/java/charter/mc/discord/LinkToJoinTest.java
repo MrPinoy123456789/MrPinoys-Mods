@@ -117,16 +117,30 @@ public final class LinkToJoinTest {
     }
 
     private static void theCodeIsKept() {
-        LinkBook book = new LinkBook(new java.util.Random(7), 10 * 60_000L);
+        long min = 60_000L;
+        LinkBook book = new LinkBook(new java.util.Random(7), 30 * min);
         PlayerId p = new PlayerId(UUID.randomUUID());
+        check("code: a player starts with no code", !book.hasCode(p, 0));
         String login = book.codeFor(p, 0);
-        check("code: the refusal shows the code the login showed", book.codeFor(p, 4 * 60_000L).equals(login));
-        String later = book.codeFor(p, 6 * 60_000L);
-        check("code: one past half its life is swapped for a fresh one", !later.equals(login));
-        check("code: and the fresh one works", book.redeem("999000111", later, 6 * 60_000L).kind() == LinkBook.Redeemed.LINKED);
+        check("code: a first login issues a code", book.hasCode(p, 0));
+        // BloodOX, 2026-11-29: logged in, wrote the code down, rejoined minutes later.
+        check("code: a rejoin keeps the same code", book.codeFor(p, 8 * min).equals(login));
+        check("code: late in its life it is still the same code", book.codeFor(p, 35 * min).equals(login));
+        check("code: the code still links after the second login", book.redeem("999000111", login, 60 * min).kind() == LinkBook.Redeemed.LINKED);
+
         PlayerId q = new PlayerId(UUID.randomUUID());
         String asked = book.issue(q, 0);
-        check("code: /charter discord link still gives a fresh code", !book.issue(q, 0).equals(asked));
+        check("code: /charter discord link again gives the same code", book.issue(q, 10 * min).equals(asked));
+        check("code: and pushes its life out a full lifetime", book.redeem("999000222", asked, 39 * min).kind() == LinkBook.Redeemed.LINKED);
+
+        PlayerId r = new PlayerId(UUID.randomUUID());
+        String old = book.issue(r, 0);
+        check("code: a code past its life is not live", !book.hasCode(r, 30 * min));
+        String fresh = book.codeFor(r, 30 * min);
+        check("code: an expired code is replaced", !fresh.equals(old));
+        check("code: the old one no longer links", book.redeem("999000333", old, 31 * min).kind() == LinkBook.Redeemed.NO_SUCH_CODE);
+        check("code: the new one links", book.redeem("999000333", fresh, 31 * min).kind() == LinkBook.Redeemed.LINKED);
+        check("code: each player keeps their own code", !login.equals(asked) && !asked.equals(fresh));
     }
 
     private static void aRefusedJoinShowsTheSteps() {

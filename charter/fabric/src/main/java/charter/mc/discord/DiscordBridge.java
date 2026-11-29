@@ -184,7 +184,7 @@ public final class DiscordBridge {
         WhatsOn.start(linksDir);
         HappyHourPing.start(linksDir);
         TagsChannel.start(linksDir);
-        charter.mc.ActAs.linkSteps = DiscordBridge::linkStepsFor;
+        charter.mc.ActAs.linkSteps = id -> linkSteps(id, "join refused, no Discord link, shown link steps");
         if (!config.roleMode().equals("off")) {
             RoleMap map = RoleMap.readOrCreate(configDir, CharterMod.LOG::info, CharterMod.LOG::warn);
             if (map != null) {
@@ -203,7 +203,7 @@ public final class DiscordBridge {
         interactions = new DiscordInteractions(links, DiscordBridge::desk,
                 id -> CharterServer.running() ? CharterServer.runtime().describe.player(id) : Text.get("name.someone"),
                 System::currentTimeMillis, DiscordBridge::linksChanged).withExtras(DiscordBridge::bookPages)
-                .withLinkedLine(DiscordBridge::justLinked).withAddress(DiscordBridge::addressLine);
+                .withLinkedLine(DiscordBridge::justLinked).withAddress(DiscordBridge::addressLine).withLog(CharterMod.LOG::info);
         startedAt = System.currentTimeMillis();
         CharterServer.runtime().state.history.listen(entry -> {
             if (entry.event() instanceof OrgEvents.Asked asked) toldOfRequest(asked);
@@ -516,17 +516,22 @@ public final class DiscordBridge {
             PlayerId id = new PlayerId(p.getUUID());
             WebLink.Swap swap = web == null ? null : web.swapFor(id, System.currentTimeMillis());
             if (swap != null) p.sendSystemMessage(swapLine(swap.username(), links.discordOf(id).orElse("")));
-            if (links.discordOf(id).isPresent()) payLinkReward(server, p);
-            else if (needsSteps(p)) {
+            if (links.discordOf(id).isPresent()) {
+                flow(id, "login, already linked");
+                payLinkReward(server, p);
+            } else if (needsSteps(p)) {
                 String url = webUrlFor(id);
-                if (url == null) p.sendSystemMessage(stepsLine(linkStepsFor(id)));
+                if (url == null) p.sendSystemMessage(stepsLine(linkSteps(id, "login, shown link steps")));
                 else {
                     // The web link first, the code as the fallback for anyone who would rather type /link.
                     p.sendSystemMessage(webLine(url));
-                    p.sendSystemMessage(Component.literal(orCode(config.inviteUrl, links.codeFor(id, System.currentTimeMillis())))
+                    p.sendSystemMessage(Component.literal(orCode(config.inviteUrl, code(id, "login, shown the web link and link steps")))
                             .withStyle(ChatFormatting.GRAY));
                 }
-            } else if (config.linkTip) p.sendSystemMessage(linkTip(config.linkRewardValor));
+            } else {
+                flow(id, "login, not linked, no link steps (" + noStepsWhy(p) + ")");
+                if (config.linkTip) p.sendSystemMessage(linkTip(config.linkRewardValor));
+            }
         }
     }
 
@@ -540,13 +545,45 @@ public final class DiscordBridge {
         return links.discordOf(id).isEmpty() && CharterServer.runtime().state.membership(id).isEmpty();
     }
 
+    /** Why a player who is not linked was not shown the link steps at login. */
+    private static String noStepsWhy(ServerPlayer p) {
+        if (!gateOn()) return "joining needs no link";
+        if (charter.mc.CharterPerms.admin(p)) return "admin";
+        return "in a kingdom";
+    }
+
+    /** The player's name, and their Discord account when linked, for a join flow line. */
+    private static String who(PlayerId id) {
+        String name = CharterServer.running() ? CharterServer.runtime().describe.player(id) : id.value().toString();
+        return charter.mc.JoinFlow.who(name, links == null ? null : links.discordOf(id).orElse(null));
+    }
+
+    /** One join flow line in the server log. */
+    private static void flow(PlayerId id, String step) {
+        CharterMod.LOG.info(charter.mc.JoinFlow.line(who(id), step));
+    }
+
+    /** The player's code for this step (kept or new), logged as one join flow line. Never logs the code. */
+    private static String code(PlayerId id, String step) {
+        long now = System.currentTimeMillis();
+        boolean kept = links.hasCode(id, now);
+        String code = links.codeFor(id, now);
+        flow(id, step + ", " + charter.mc.JoinFlow.code(kept));
+        return code;
+    }
+
     /**
      * The two steps to link, with this player's code (their live one when it has time left, so the code they read at
      * login still works at a refused join) and the invite. Null while joining needs no link or they are linked.
      */
     public static String linkStepsFor(PlayerId player) {
+        return linkSteps(player, "shown link steps");
+    }
+
+    /** As {@link #linkStepsFor}, logging the step as one join flow line. */
+    private static String linkSteps(PlayerId player, String step) {
         if (!gateOn() || links.discordOf(player).isPresent()) return null;
-        String code = links.codeFor(player, System.currentTimeMillis());
+        String code = code(player, step);
         String url = webUrlFor(player);
         return url == null ? steps(config.inviteUrl, code) : webSteps(url, code, config.inviteUrl);
     }
@@ -581,7 +618,7 @@ public final class DiscordBridge {
     private static int invite(CommandContext<CommandSourceStack> ctx) {
         ServerPlayer player = ctx.getSource().getPlayer();
         String code = player != null && on() && links.discordOf(new PlayerId(player.getUUID())).isEmpty()
-                ? links.codeFor(new PlayerId(player.getUUID()), System.currentTimeMillis()) : "";
+                ? code(new PlayerId(player.getUUID()), "/discord, shown the invite") : "";
         java.util.List<String> lines = inviteLines(config.inviteUrl, addressLine(), code);
         ctx.getSource().sendSuccess(() -> stepsLine(lines.get(0)), false);
         for (String l : lines.subList(1, lines.size())) {
@@ -715,6 +752,8 @@ public final class DiscordBridge {
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
             CharterMod.LOG.warn("Discord link reward not paid to {}: {}", player.getGameProfile().name(), e.getMessage());
         }
+        CharterMod.LOG.info(charter.mc.JoinFlow.line(charter.mc.JoinFlow.who(player.getGameProfile().name(), links.discordOf(id).orElse(null)),
+                result > 0 ? "link reward paid (" + config.linkRewardValor + " Valor)" : "link reward not paid, still owed"));
         if (result <= 0) {
             if (rewardWarned.add(command.split(" ")[0])) CharterMod.LOG.warn("Discord link reward command did nothing: {}", command);
             // Just linked and the reward did not pay: the plain next step, so they still know what to do.
@@ -828,7 +867,9 @@ public final class DiscordBridge {
     /** Finishes one web link here, then the DM and the roles. */
     private static void applyWeb(MinecraftServer server, PlayerId player, String discord, String username, boolean confirmed) {
         Finished f = finishWebLink(server, links, config, web, player, discord, username, confirmed, DiscordBridge::saveLinks);
-        CharterMod.LOG.info("Web link: {} and Discord {}: {}.", player.value(), discord, f.linked() ? "linked" : f.dm() == null ? "already linked" : "not linked");
+        String name = CharterServer.running() ? CharterServer.runtime().describe.player(player) : player.value().toString();
+        CharterMod.LOG.info(charter.mc.JoinFlow.line(charter.mc.JoinFlow.who(name, discord),
+                "web link, " + (f.linked() ? "LINKED" : f.dm() == null ? "already linked" : "not linked")));
         DiscordRest r = rest;
         if (r != null && f.dm() != null) r.directMessage(discord, DiscordMessages.text(f.dm()));
         RoleSync sync = roles;
@@ -990,10 +1031,10 @@ public final class DiscordBridge {
         return on() && gate != null && !gate.isMuted(player);
     }
 
-    /** A fresh one-use link code, or null while Discord is off. */
+    /** The player's one-use link code (their live one kept, else a new one), or null while Discord is off. */
     public static String newCode(PlayerId player) {
         if (!on()) return null;
-        return links.issue(player, System.currentTimeMillis());
+        return code(player, "link page in the Charter book");
     }
 
     public static int codeMinutes() {
@@ -1084,6 +1125,7 @@ public final class DiscordBridge {
         var hadOther = links.discordOf(player);
         var otherPlayer = links.playerOf(discord);
         links.link(player, discord);
+        flow(player, "linked by staff (" + ctx.getSource().getTextName() + ")");
         linksChanged();
         adminSaid(ctx, Text.get("admin.discord.linked", "player", name, "discord", discord));
         syncOne(ctx, player, true);
@@ -1357,6 +1399,7 @@ public final class DiscordBridge {
         return 1;
     }
 
+    /** /charter discord link: the player's live code given back and extended, or a new one when they have none. */
     private static int issueCode(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!on()) {
@@ -1365,7 +1408,7 @@ public final class DiscordBridge {
         }
         String url = webUrlFor(new PlayerId(player.getUUID()));
         if (url != null) player.sendSystemMessage(webLine(url));
-        String code = links.issue(new PlayerId(player.getUUID()), System.currentTimeMillis());
+        String code = code(new PlayerId(player.getUUID()), "/charter discord link");
         player.sendSystemMessage(Component.literal(Text.get(url != null ? "discord.code.intro_or" : "discord.code.intro")).withStyle(ChatFormatting.AQUA)
                 .append(Component.literal(" " + code + " ").withStyle(s -> s.withColor(ChatFormatting.GOLD).withBold(true)
                         .withClickEvent(new ClickEvent.CopyToClipboard(code))

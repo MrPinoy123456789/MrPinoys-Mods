@@ -38,6 +38,14 @@ public final class DiscordInteractions {
 
     /** The reply to a good /link, for the player just linked; run before the links are saved and rewards paid. */
     private Function<PlayerId, String> linkedLine;
+    private java.util.function.Consumer<String> log = l -> {
+    };
+
+    /** Where each /link try is written down (the server log). */
+    public DiscordInteractions withLog(java.util.function.Consumer<String> log) {
+        this.log = log;
+        return this;
+    }
 
     public DiscordInteractions withLinkedLine(Function<PlayerId, String> line) {
         this.linkedLine = line;
@@ -100,15 +108,15 @@ public final class DiscordInteractions {
             if (taken != null) return taken;
         }
         return switch (type(interaction)) {
-            case TYPE_COMMAND -> command(user, string(data, "name"), data);
+            case TYPE_COMMAND -> command(user, string(data, "name"), data, interaction.has("guild_id") || interaction.has("member") ? "a server channel" : "a DM");
             case TYPE_COMPONENT -> click(user, string(data, "custom_id"));
             default -> DiscordMessages.text(Text.get("discord.unknown"));
         };
     }
 
-    private JsonObject command(String user, String name, JsonObject data) {
+    private JsonObject command(String user, String name, JsonObject data, String where) {
         return switch (name == null ? "" : name) {
-            case "link" -> link(user, option(data, "code"));
+            case "link" -> link(user, option(data, "code"), where);
             case "unlink" -> DiscordMessages.text(changed(links.unlinkDiscord(user)) ? Text.get("discord.unlinked") : unlinked(Text.get("discord.not_linked")));
             case "requests" -> list(user, null);
             default -> DiscordMessages.text(Text.get("discord.unknown"));
@@ -120,8 +128,11 @@ public final class DiscordInteractions {
         return changed;
     }
 
-    private JsonObject link(String user, String code) {
+    private JsonObject link(String user, String code, String where) {
         LinkBook.Result result = links.redeem(user, code, clock.now());
+        // Every try, never the code itself.
+        String who = result.player() != null ? charter.mc.JoinFlow.who(names.apply(result.player()), user) : "Discord " + user;
+        log.accept(charter.mc.JoinFlow.line(who, "/link in " + where + ", " + result.kind()));
         return DiscordMessages.text(switch (result.kind()) {
             case LINKED -> {
                 String line = linkedLine != null ? linkedLine.apply(result.player()) : Text.get("discord.linked", "player", names.apply(result.player()));

@@ -158,7 +158,7 @@ public final class DiscordConfig {
      */
     public String tagsChannelId = "";
     /** How long a link code from {@code /charter discord link} works. */
-    public int linkCodeMinutes = 10;
+    public int linkCodeMinutes = 30;
     /**
      * One click linking: the link page's address (the Worker in {@code tools/linkweb}), such as
      * {@code https://link.example.com}, with no slash at the end. Players get {@code <webLinkUrl>/<token>} beside their

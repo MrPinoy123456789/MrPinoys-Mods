@@ -303,7 +303,11 @@ public final class RoleSync {
     private CompletableFuture<Report> run(Job job) {
         return rest.member(guild, job.discord()).thenCompose(member -> {
             if (member == null || !member.isJsonObject() || !member.getAsJsonObject().has("roles")) {
-                if (job.player() != null) pushed.put(job.player(), job.wanted());
+                if (job.player() != null) {
+                    pushed.put(job.player(), job.wanted());
+                    info.accept(charter.mc.JoinFlow.line(charter.mc.JoinFlow.who(nameOf.apply(job.player()), job.discord()),
+                            "roles not synced, not in the Discord server"));
+                }
                 return CompletableFuture.completedFuture(new Report(Result.NOT_MEMBER, List.of(), List.of()));
             }
             Set<String> held = new LinkedHashSet<>();
@@ -320,7 +324,7 @@ public final class RoleSync {
             String who = job.discord();
             String label = (job.player() == null ? "" : nameOf.apply(job.player()) + " ") + "(" + who + ")";
             if (dryRun && !job.real()) {
-                info.accept("Discord roles (dry run) for " + label + ": add " + list(added) + "; remove " + list(removed) + ".");
+                info.accept((job.player() == null ? "" : charter.mc.JoinFlow.PREFIX) + "Discord roles (dry run) for " + label + ": add " + list(added) + "; remove " + list(removed) + ".");
                 if (job.player() != null) pushed.put(job.player(), job.wanted());
                 return CompletableFuture.completedFuture(new Report(Result.WOULD_CHANGE, added, removed));
             }
@@ -330,7 +334,7 @@ public final class RoleSync {
             return chain.thenApply(ok -> {
                 if (job.player() != null && ok) pushed.put(job.player(), job.wanted());
                 if (job.player() != null && !ok) pushed.remove(job.player());
-                info.accept("Discord roles for " + label + ": added " + list(added) + "; removed " + list(removed) + ".");
+                info.accept((job.player() == null ? "" : charter.mc.JoinFlow.PREFIX) + "Discord roles for " + label + ": added " + list(added) + "; removed " + list(removed) + ".");
                 return new Report(ok ? Result.CHANGED : Result.FAILED, added, removed);
             });
         });
