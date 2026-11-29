@@ -3,7 +3,7 @@
     "0": "kingdoms:item/worn/goblin_ears_redcap",
     "1": "kingdoms:entity/equipment/humanoid/goblin_helm_4",
     "particle": "kingdoms:entity/equipment/humanoid/goblin_helm_4",
-    "2": "minecraft:block/lantern"
+    "2": "kingdoms:item/worn/goblin_lantern"
   },
   "elements": [
     {

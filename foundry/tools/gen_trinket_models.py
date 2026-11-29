@@ -1530,9 +1530,11 @@ HELMET_UV = {
 
 # The scrap on each Goblin Helm (owner, 2026-11-28: "each piece should have a funny scrap in recipe and design", then
 # "built from that item's own vanilla texture"): the model points at the client's own vanilla texture as #2, so the
-# scrap is the real item's paint and nothing of Mojang's is copied into the pack.
+# scrap is the real item's paint. The lantern is the exception: its block texture next to item textures makes the
+# client reject the model (a pink and black box), and adding it to the items atlas breaks every placed lantern, so
+# the pack carries its own copy, textures/item/worn/goblin_lantern.png (owner, 2026-11-29: "Copy the lantern").
 HELM_SCRAP_TEXTURE = {"goblin_helm_1": "minecraft:item/bowl", "goblin_helm_2": "minecraft:item/bucket",
-                      "goblin_helm_3": "minecraft:item/clock_00", "goblin_helm_4": "minecraft:block/lantern"}
+                      "goblin_helm_3": "minecraft:item/clock_00", "goblin_helm_4": "kingdoms:item/worn/goblin_lantern"}
 
 
 def helm_textures(mat):
