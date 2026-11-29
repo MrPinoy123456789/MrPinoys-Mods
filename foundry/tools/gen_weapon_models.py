@@ -137,6 +137,85 @@ g.MATERIALS.update({
 })
 
 
+# ---- the Crown Mace's finer materials (owner, 2026-11-29: "just make the existing crown mace higher fidelity") ----
+# The same colours as before, painted without noise: a smooth light to dark ramp down each face with a one texel
+# bevel, faceted gems with a highlight, and a neat diagonal wrap on the grip.
+
+def _ramp(base, top=28, bottom=-30, bevel=26):
+    def paint(w, h, rng):
+        c = g.rgb(base)
+        img = Image.new("RGBA", (w, h))
+        for y in range(h):
+            t = y / max(h - 1, 1)
+            for x in range(w):
+                k = top * (1 - t) + bottom * t
+                if w >= 3 and h >= 3:
+                    if y == 0:
+                        k += bevel
+                    elif y == h - 1:
+                        k -= bevel
+                    elif x == 0:
+                        k += bevel // 2
+                    elif x == w - 1:
+                        k -= bevel // 2
+                img.putpixel((x, y), g.tint(c, int(k)) + (255,))
+        return img
+    return paint
+
+
+def _gem(base, deep, shine):
+    """A cut gem: lighter toward the middle, facet lines on the diagonals, a dark girdle at the edge and a highlight up
+    and to the left."""
+    def paint(w, h, rng):
+        c, dk, hi = g.rgb(base), g.rgb(deep), g.rgb(shine)
+        img = Image.new("RGBA", (w, h))
+        cx, cy = (w - 1) / 2, (h - 1) / 2
+        for y in range(h):
+            for x in range(w):
+                dx, dy = abs(x - cx) / max(cx, 1), abs(y - cy) / max(cy, 1)
+                d = max(dx, dy)
+                col = g.mix(c, dk, min(1.0, d * 0.9))
+                if abs(dx - dy) < 0.12 and d > 0.25:
+                    col = g.tint(col, -26)
+                if d > 0.86:
+                    col = g.tint(dk, -10)
+                img.putpixel((x, y), col + (255,))
+        hx, hy = max(1, int(w * 0.28)), max(1, int(h * 0.28))
+        for x, y in ((hx, hy), (hx + 1, hy), (hx, hy + 1)):
+            if 0 <= x < w and 0 <= y < h:
+                img.putpixel((x, y), hi + (255,))
+        return img
+    return paint
+
+
+def _wrap(light, dark):
+    """A grip wound with a strap: diagonal bands, a dark seam between them, lighter toward the top."""
+    def paint(w, h, rng):
+        a, b = g.rgb(light), g.rgb(dark)
+        img = Image.new("RGBA", (w, h))
+        for y in range(h):
+            for x in range(w):
+                band = (x + y) % 6
+                col = a if band < 4 else b
+                if band == 3:
+                    col = g.tint(a, 22)
+                k = int(14 * (1 - y / max(h - 1, 1))) - 7
+                img.putpixel((x, y), g.tint(col, k) + (255,))
+        return img
+    return paint
+
+
+g.MATERIALS.update({
+    "crown_gold_hi": dict(paint=_ramp("#e8b52c")),
+    "crown_gold_dark_hi": dict(paint=_ramp("#a8701a", top=22, bottom=-26, bevel=20)),
+    "crown_setting_hi": dict(paint=_ramp("#c48a20", top=16, bottom=-20, bevel=18)),
+    "royal_grip_hi": dict(paint=_wrap("#8470be", "#5e4c96")),
+    "royal_grip_dark_hi": dict(paint=_ramp("#463870", top=18, bottom=-18, bevel=16)),
+    "ruby_hi": dict(paint=_gem("#e03246", "#7a1022", "#ffd0d6")),
+    "emerald_hi": dict(paint=_gem("#2cc858", "#0c6a2c", "#d6ffe0")),
+})
+
+
 def box(x0, x1, y0, y1, mat, d=0.8, z=8.0):
     """A cube across x from x0 to x1, up y from y0 to y1, d deep on each side of z."""
     return g.part((x0, y0, z - d), (x1, y1, z + d), mat)
@@ -595,29 +674,61 @@ def quake_maul():
 def crown_mace():
     """The season champion's mace, after the Discord icon: a gold pommel, a purple wrapped haft, a gold collar and a
     vanilla mace's heavy gold head with a crown fused on top, its points standing up, a ruby on one face and an emerald
-    on the other."""
+    on the other. The same boxes as on 9 Nov, in finer materials (2026-11-29), each gem set in a thin gold setting."""
     parts = [
-        box(7.3, 8.7, -3, 10.6, "royal_grip", 0.7),                                    # the haft
-        box(7.1, 8.9, -1.0, 0.0, "royal_grip_dark", 0.9), box(7.1, 8.9, 3.0, 4.0, "royal_grip_dark", 0.9),
-        box(7.1, 8.9, 7.0, 8.0, "royal_grip_dark", 0.9),                               # the wraps
-        box(6.7, 9.3, -4.0, -2.4, "crown_gold", 1.3),                                  # the pommel
-        box(7.3, 8.7, -4.6, -4.0, "crown_gold_dark", 0.7),
-        box(6.6, 9.4, 9.8, 11.0, "crown_gold_dark", 1.25),                             # the collar
-        box(5.0, 11.0, 11.0, 16.0, "crown_gold", 2.6),                                 # the head
-        box(4.7, 11.3, 11.0, 11.8, "crown_gold_dark", 2.9),                            # its rim
-        box(4.4, 11.6, 15.6, 16.6, "crown_gold_dark", 3.0),                            # the crown's band
-        g.part((6.0, 12.4, 10.55), (10.0, 14.8, 10.85), "ruby"),                        # a ruby on the front face
-        g.part((6.6, 12.9, 5.15), (9.4, 14.3, 5.45), "emerald"),                        # an emerald on the back
+        box(7.3, 8.7, -3, 10.6, "royal_grip_hi", 0.7),                                 # the haft
+        box(7.1, 8.9, -1.0, 0.0, "royal_grip_dark_hi", 0.9), box(7.1, 8.9, 3.0, 4.0, "royal_grip_dark_hi", 0.9),
+        box(7.1, 8.9, 7.0, 8.0, "royal_grip_dark_hi", 0.9),                            # the wraps
+        box(6.7, 9.3, -4.0, -2.4, "crown_gold_hi", 1.3),                               # the pommel
+        box(7.3, 8.7, -4.6, -4.0, "crown_gold_dark_hi", 0.7),
+        box(6.6, 9.4, 9.8, 11.0, "crown_gold_dark_hi", 1.25),                          # the collar
+        box(5.0, 11.0, 11.0, 16.0, "crown_gold_hi", 2.6),                              # the head
+        box(4.7, 11.3, 11.0, 11.8, "crown_gold_dark_hi", 2.9),                         # its rim
+        box(4.4, 11.6, 15.6, 16.6, "crown_gold_dark_hi", 3.0),                         # the crown's band
+        g.part((5.7, 12.1, 10.6), (10.3, 15.1, 10.75), "crown_setting_hi"),             # the ruby's setting
+        g.part((6.0, 12.4, 10.55), (10.0, 14.8, 10.85), "ruby_hi"),                     # a ruby on the front face
+        g.part((6.3, 12.6, 5.25), (9.7, 14.6, 5.4), "crown_setting_hi"),                # the emerald's setting
+        g.part((6.6, 12.9, 5.15), (9.4, 14.3, 5.45), "emerald_hi"),                     # an emerald on the back
     ]
     # the crown's points along the front and back edges, and one on each side
     for x0, x1, top in ((4.4, 5.8, 19.0), (7.3, 8.7, 19.6), (10.2, 11.6, 19.0)):
         for z0, z1 in ((8.0 - 3.0, 8.0 - 2.0), (8.0 + 2.0, 8.0 + 3.0)):
-            parts.append(g.part((x0, 16.6, z0), (x1, top, z1), "crown_gold"))
-            parts.append(g.part((x0 + 0.3, top - 0.6, z0 - 0.1), (x1 - 0.3, top, z1 + 0.1), "crown_gold_dark"))
+            parts.append(g.part((x0, 16.6, z0), (x1, top, z1), "crown_gold_hi"))
+            parts.append(g.part((x0 + 0.3, top - 0.6, z0 - 0.1), (x1 - 0.3, top, z1 + 0.1), "crown_gold_dark_hi"))
     for x0, x1 in ((4.4, 5.4), (10.6, 11.6)):
-        parts.append(g.part((x0, 16.6, 7.2), (x1, 18.4, 8.8), "crown_gold"))
-    parts.append(g.part((7.6, 18.6, 7.6), (8.4, 19.4, 8.4), "ruby"))                   # a jewel on the top point
+        parts.append(g.part((x0, 16.6, 7.2), (x1, 18.4, 8.8), "crown_gold_hi"))
+    parts.append(g.part((7.6, 18.6, 7.6), (8.4, 19.4, 8.4), "ruby_hi"))                # a jewel on the top point
     return parts
+
+
+def crown_mace_model():
+    """The Crown Mace at twice the usual texel density, so its gold ramps and gems read crisply."""
+    elements, texture = g.bake("crown_mace", crown_mace(), density=8)
+    for el in elements:
+        el["rotation"] = {"origin": [8, 8, 8], "axis": "z", "angle": -45}
+    return {"parent": "minecraft:item/handheld_mace",
+            "textures": {"0": "kingdoms:item/held/crown_mace", "particle": "kingdoms:item/held/crown_mace"},
+            "elements": elements}, texture
+
+
+def dulled(img):
+    """The retired trophy's texture: the gold dulled toward bronze, the gems darkened."""
+    out = img.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, gg, b, a = px[x, y]
+            if a == 0:
+                continue
+            if r > gg > b and r - b > 60:            # gold
+                grey = (r + gg + b) // 3
+                r, gg, b = (int(v * 0.55 + grey * 0.45 * 0.92) for v in (r, gg, b))
+            elif r > 120 and gg < 90:                # ruby
+                r, gg, b = r // 2, gg // 2, b // 2
+            elif gg > r and gg > b:                  # emerald
+                r, gg, b = int(r * 0.7), int(gg * 0.62), int(b * 0.7)
+            px[x, y] = (r, gg, b, a)
+    return out
 
 
 def thornglaive():
@@ -1402,6 +1513,16 @@ def war_drum_icon():
 
 
 # Bedrock icons drawn by hand, where the model's detail is finer than 16 by 16 can show.
+def write_retired_crown_mace(m, tex):
+    """The retired trophy: the Crown Mace's model with its texture dulled (its own model, so the live one is untouched)."""
+    r = json.loads(json.dumps(m))
+    r["textures"] = {"0": "kingdoms:item/held/crown_mace_retired", "particle": "kingdoms:item/held/crown_mace_retired"}
+    with open(os.path.join(MODELS, "crown_mace_retired.json"), "w", encoding="utf8", newline="\n") as f:
+        json.dump(r, f, indent=1)
+        f.write("\n")
+    dulled(tex).save(os.path.join(TEXTURES, "crown_mace_retired.png"))
+
+
 def crown_mace_icon():
     """The Crown Mace's icon is the server's own 16 by 16 pixel art (docs/art/crown-mace-icon-16.png on the design
     branch, copied to tools/art), not one drawn from the model."""
@@ -1415,10 +1536,11 @@ def own_icon(name):
 
 
 RUNESTEEL_HELD = ["runesteel_sword", "runesteel_axe", "runesteel_warhammer", "rune_knuckles", "axe_of_dwarven_lords"]
-HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon, "war_drum": war_drum_icon,
+HAND_DRAWN_ICONS = {"tide_net": tide_net_icon, "crown_mace": crown_mace_icon,
+                    "crown_mace_retired": lambda: dulled(crown_mace_icon()), "war_drum": war_drum_icon,
                     **{n: own_icon(n) for n in RUNESTEEL_HELD}}
 # Items that share another's look, so their Bedrock icon is a copy of it: the retired Crown Mace is the same trophy.
-SAME_ICON = {"crown_mace_retired": "crown_mace"}
+SAME_ICON = {}  # the retired Crown Mace has its own dulled icon now
 
 
 def upright_model(name, parts, parent, display):
@@ -1448,7 +1570,7 @@ SINGLES = {"tide_net": lambda: model("tide_net", tide_net()), "stoneward": lambd
            "glimmerlance": lambda: model("glimmerlance", glimmerlance(), "minecraft:item/spear_in_hand", 45),
            "arquebus": lambda: model("arquebus", arquebus(), "minecraft:item/crossbow", 45),
            "quake_maul": lambda: model("quake_maul", quake_maul(), "minecraft:item/handheld_mace"),
-           "crown_mace": lambda: model("crown_mace", crown_mace(), "minecraft:item/handheld_mace"),
+           "crown_mace": crown_mace_model,
            "thornglaive": lambda: model("thornglaive", thornglaive()),
            "sticky_shiv": lambda: model("sticky_shiv", sticky_shiv()),
            "clanger": lambda: model("clanger", clanger(), "minecraft:item/handheld_mace"),
@@ -1485,6 +1607,8 @@ def main():
             f.write("\n")
         tex.save(os.path.join(TEXTURES, name + ".png"))
         print(name, len(m["elements"]), "elements,", f"{tex.width}x{tex.height}")
+        if name == "crown_mace":
+            write_retired_crown_mace(m, tex)
     # Pieces drawn as real blocks (furniture block_model): the same model as a block model, its texture in the block folder
     for name in BLOCK_MODELS:
         with open(os.path.join(MODELS, name + ".json"), encoding="utf8") as f:
@@ -1501,6 +1625,7 @@ def main():
     os.makedirs(BEDROCK_ICONS, exist_ok=True)
     for name in SINGLES:
         (HAND_DRAWN_ICONS[name]() if name in HAND_DRAWN_ICONS else bedrock_icon(name)).save(os.path.join(BEDROCK_ICONS, name + ".png"))
+    HAND_DRAWN_ICONS["crown_mace_retired"]().save(os.path.join(BEDROCK_ICONS, "crown_mace_retired.png"))
     for name, like in SAME_ICON.items():
         Image.open(os.path.join(BEDROCK_ICONS, like + ".png")).save(os.path.join(BEDROCK_ICONS, name + ".png"))
     print(len(SINGLES) + len(SAME_ICON), "Bedrock icons in", os.path.normpath(BEDROCK_ICONS))

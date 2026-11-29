@@ -7,7 +7,7 @@
     "Its call has gone quiet."
   ],
   "base_item": "minecraft:mace",
-  "model": "kingdoms:item/held/crown_mace",
+  "model": "kingdoms:item/held/crown_mace_retired",
   "stack_size": 1,
   "rarity": "epic",
   "enchantable": {
