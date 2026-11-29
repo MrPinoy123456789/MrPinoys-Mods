@@ -65,16 +65,37 @@ public final class VoteProtocol {
         if (payload == null || signature == null) throw new IllegalArgumentException("no payload or signature");
         Map<String, String> p = flatJson(payload);
         String service = p.getOrDefault("serviceName", "");
-        String token = tokens.getOrDefault(service, tokens.get("default"));
-        if (token == null || token.isBlank()) throw new IllegalArgumentException("no token for " + service);
+        String token = token(tokens, service);
+        if (token == null || token.isBlank()) throw new IllegalArgumentException("no token for " + printable(service));
         byte[] want = hmac(token, payload);
         byte[] got = Base64.getDecoder().decode(signature);
-        if (!MessageDigest.isEqual(want, got)) throw new IllegalArgumentException("bad signature from " + service);
+        if (!MessageDigest.isEqual(want, got)) throw new IllegalArgumentException("bad signature from " + printable(service));
         if (challenge == null || !challenge.equals(p.get("challenge"))) {
-            throw new IllegalArgumentException("wrong challenge from " + service);
+            throw new IllegalArgumentException("wrong challenge from " + printable(service));
         }
         return vote(service, p.getOrDefault("username", ""), p.getOrDefault("address", ""),
                 p.getOrDefault("timestamp", ""));
+    }
+
+    /**
+     * The token a service signs with (review 2026-11-29): its own, matched in any case, when it has one; "default"
+     * only for a service with none, so the default token can never speak for a site that has its own.
+     */
+    public static String token(Map<String, String> tokens, String service) {
+        if (tokens == null) return null;
+        for (Map.Entry<String, String> e : tokens.entrySet()) {
+            if (e.getKey() != null && !e.getKey().equalsIgnoreCase("default") && e.getKey().equalsIgnoreCase(service)) {
+                return e.getValue();
+            }
+        }
+        return tokens.get("default");
+    }
+
+    /** Text from a packet, safe for a log line: control characters gone, at most 64 characters. */
+    public static String printable(String s) {
+        if (s == null) return "";
+        String clean = s.replaceAll("\\p{Cntrl}", "");
+        return clean.length() > 64 ? clean.substring(0, 64) + "..." : clean;
     }
 
     private static Vote vote(String service, String username, String address, String timestamp) {

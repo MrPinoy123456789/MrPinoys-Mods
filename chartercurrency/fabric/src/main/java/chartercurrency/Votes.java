@@ -2,6 +2,7 @@ package chartercurrency;
 
 import chartercurrency.core.Analytics;
 import chartercurrency.core.VoteBook;
+import chartercurrency.core.VoteListener;
 import chartercurrency.core.VoteProtocol;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -38,49 +39,45 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
-import java.io.DataInputStream;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.PrivateKey;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.function.Consumer;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Voting (owner, 2026-11-29: our vote flow with rewards, one vote pays one Vote Key). A Votifier listener (version 1
- * RSA and version 2 token, so any list works) on its own port, off until {@code vote.json} says {@code "enabled": true}.
- * A counted vote gives an online player a Vote Key at once and an offline one at their next login. One vote a site a
- * player in 24 hours counts. A Vote Key opens the Vote Crate staff place at spawn; its prizes are
- * {@code vote_crate.json}. {@code /vote} lists every site with its link, and a reminder every
- * {@code remindMinutes} reaches only players who have not voted on every site today.
+ * RSA and version 2 token) on its own port, off until {@code vote.json} says {@code "enabled": true}. A vote counts
+ * only from a site listed in vote.json, once a site a player in 24 hours: an online player gets the Vote Key at once,
+ * an offline one at their next login. All shown sites in one UTC day pay one bonus key (two or more sites only). A
+ * Vote Key opens the Vote Crate staff place at spawn; its prizes are {@code vote_crate.json}. {@code /vote} lists every
+ * shown site with its link, and a reminder every {@code remindMinutes} reaches players with a site left.
  */
 final class Votes {
 
     static final String KEY_TAG = "chartercurrency_vote_key";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final SecureRandom RANDOM = new SecureRandom();
+    /** A warning of one kind at most this often; the rest are counted and said with the next one. */
+    private static final long WARN_EVERY_MS = 60_000;
 
     /** {@code vote.json}. */
     static final class Config {
         boolean enabled = false;
         String host = "0.0.0.0";
         int port = 25590;
-        /** Version 2 tokens by list service name; "default" for any list without its own. */
+        /** Version 2 tokens by list service name; "default" only for a listed site with no token of its own. */
         Map<String, String> tokens = new LinkedHashMap<>();
         int remindMinutes = 30;
         List<Site> sites = new ArrayList<>();
@@ -114,24 +111,63 @@ final class Votes {
         List<PrizeLine> prizes = new ArrayList<>();
     }
 
+    /**
+     * One line of vote_crate.json: a weight, then one kind of prize. {@code sovereigns} (whole Gold Sovereigns),
+     * {@code valor}, {@code item} with {@code count}, {@code enchantment} (an enchanted book, level {@code minLevel} to
+     * {@code maxLevel}) or {@code armour} ("diamond" or "netherite": one random piece with a random vanilla trim).
+     * {@code name} is what the chat line says (books and armour say what dropped); {@code announce} tells everyone.
+     */
     static final class PrizeLine {
         int weight;
         long sovereigns;
         long valor;
         String item;
         int count;
+        String enchantment;
+        int minLevel;
+        int maxLevel;
+        String armour;
+        boolean announce;
         String name;
 
         PrizeLine() {
         }
 
-        PrizeLine(int weight, long sovereigns, long valor, String item, int count, String name) {
-            this.weight = weight;
-            this.sovereigns = sovereigns;
-            this.valor = valor;
-            this.item = item;
-            this.count = count;
-            this.name = name;
+        static PrizeLine coin(int weight, long sovereigns, boolean announce) {
+            PrizeLine p = new PrizeLine();
+            p.weight = weight;
+            p.sovereigns = sovereigns;
+            p.announce = announce;
+            p.name = String.format(java.util.Locale.ROOT, "%,d Sovereigns", sovereigns);
+            return p;
+        }
+
+        static PrizeLine item(int weight, String item, int count, String name, boolean announce) {
+            PrizeLine p = new PrizeLine();
+            p.weight = weight;
+            p.item = item;
+            p.count = count;
+            p.name = name;
+            p.announce = announce;
+            return p;
+        }
+
+        static PrizeLine book(int weight, String enchantment, int min, int max, boolean announce) {
+            PrizeLine p = new PrizeLine();
+            p.weight = weight;
+            p.enchantment = enchantment;
+            p.minLevel = min;
+            p.maxLevel = max;
+            p.announce = announce;
+            return p;
+        }
+
+        static PrizeLine armour(int weight, String tier, boolean announce) {
+            PrizeLine p = new PrizeLine();
+            p.weight = weight;
+            p.armour = tier;
+            p.announce = announce;
+            return p;
         }
     }
 
@@ -141,10 +177,11 @@ final class Votes {
     final VoteBook book;
     private final OrderBoardDisplays labels = new OrderBoardDisplays("chartercurrency_vote_crate");
     private final Random dice;
+    private final Map<String, long[]> warned = new ConcurrentHashMap<>();
     volatile Config config = new Config();
     volatile List<VoteBook.Prize> prizes = List.of();
     private volatile MinecraftServer server;
-    private volatile Listener listener;
+    private volatile VoteListener listener;
     private long ticks;
 
     Votes(Services services, Path configDir, Random dice) {
@@ -153,7 +190,7 @@ final class Votes {
         this.dice = dice;
         this.stateFile = new JsonStateFile<>(configDir, "vote_state.json", VoteBook.State.class);
         this.book = new VoteBook(stateFile.load(), stateFile::markDirty);
-        stateFile.bind(() -> JsonStateFile.toJson(book.locked()));
+        stateFile.bind(() -> book.locked(JsonStateFile::toJson));
         reload();
     }
 
@@ -161,12 +198,17 @@ final class Votes {
 
     /** Reads vote.json and vote_crate.json, writing either with its defaults when missing. */
     final synchronized String reload() {
-        Config c = read(dir.resolve("vote.json"), Config.class, Votes::defaultConfig);
-        if (c.tokens == null) c.tokens = new LinkedHashMap<>();
+        Config c = read(dir.resolve("vote.json"), Config.class, Votes::defaultConfig, true);
+        Map<String, String> tokens = new LinkedHashMap<>();
+        if (c.tokens != null) c.tokens.forEach((k, v) -> {
+            if (k != null && v != null && !v.isBlank()) tokens.put(k, v);
+        });
+        c.tokens = tokens;
         if (c.sites == null) c.sites = new ArrayList<>();
+        c.sites.removeIf(site -> site == null || site.name == null || site.name.isBlank());
         c.remindMinutes = Math.max(0, c.remindMinutes);
         config = c;
-        CrateFile crate = read(dir.resolve("vote_crate.json"), CrateFile.class, Votes::defaultCrate);
+        CrateFile crate = read(dir.resolve("vote_crate.json"), CrateFile.class, Votes::defaultCrate, false);
         List<VoteBook.Prize> table = new ArrayList<>();
         if (crate.prizes != null) for (PrizeLine p : crate.prizes) {
             if (p == null || p.weight <= 0) continue;
@@ -174,21 +216,26 @@ final class Votes {
                 CharterCurrencyMod.LOG.warn("vote_crate.json: {} is not an item, prize left out", p.item);
                 continue;
             }
+            if (p.armour != null && !p.armour.isBlank() && armourPieces(p.armour).isEmpty()) {
+                CharterCurrencyMod.LOG.warn("vote_crate.json: armour \"{}\" is not diamond or netherite, prize left out", p.armour);
+                continue;
+            }
             table.add(new VoteBook.Prize(p.weight, Math.max(0, p.sovereigns), Math.max(0, p.valor), p.item,
-                    Math.max(1, p.count), p.name));
+                    Math.max(1, p.count), p.name, p.enchantment, p.minLevel, p.maxLevel, p.armour, p.announce));
         }
         prizes = List.copyOf(table);
         restartListener();
-        return (c.enabled ? "Voting on, port " + c.port : "Voting off") + ", " + shownSites().size() + " of " + c.sites.size() + " sites shown, "
-                + table.size() + " crate prizes.";
+        return (c.enabled ? "Voting on, port " + c.port : "Voting off") + ", " + shownSites().size() + " of "
+                + c.sites.size() + " sites shown, " + table.size() + " crate prizes.";
     }
 
-    private <T> T read(Path file, Class<T> type, java.util.function.Supplier<T> defaults) {
+    private <T> T read(Path file, Class<T> type, java.util.function.Supplier<T> defaults, boolean secret) {
         try {
             if (!Files.exists(file)) {
                 T d = defaults.get();
                 Files.createDirectories(file.getParent());
                 Files.writeString(file, GSON.toJson(d) + "\n", StandardCharsets.UTF_8);
+                if (secret) ownerOnly(file);
                 return d;
             }
             T read = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), type);
@@ -199,12 +246,21 @@ final class Votes {
         }
     }
 
+    /** rw for the owner only, where the file system has POSIX permissions (the Linux host does). */
+    static void ownerOnly(Path file) {
+        try {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+        } catch (UnsupportedOperationException | java.io.IOException notPosix) {
+            // Windows test machines: left as the folder gives it.
+        }
+    }
+
     static Config defaultConfig() {
         Config c = new Config();
         c.tokens.put("default", token());
-        // The owner's three lists (2026-11-29), in this order. Service names are each list's own domain, as they send
-        // them; a vote with a name not listed here still pays its key and the log names it, so a wrong one is fixed
-        // here by hand.
+        // The owner's three lists (2026-11-29), in this order. MCSL is what Minecraft-Server-List.com sends; the other
+        // two are each list's own domain. A vote with a name not listed here is dropped and logged, so a wrong one
+        // is fixed here by hand.
         c.sites.add(new Site("Minecraft-Server-List.com", "https://minecraft-server-list.com/server/525286/#vote",
                 "MCSL"));
         c.sites.add(new Site("MinecraftServers.org", "https://minecraftservers.org/vote/696696", "minecraftservers.org"));
@@ -212,23 +268,31 @@ final class Votes {
         return c;
     }
 
-    /**
-     * The proposed crate (owner to tune). In Gold Sovereigns a key is worth about 17 on average plus a little Valor
-     * and an item now and then: small next to the 2,000 a minting player makes in a day, with a rare 500.
-     */
+    /** The owner's crate (2026-11-29), weights out of 100. No Valor prizes. */
     static CrateFile defaultCrate() {
         CrateFile f = new CrateFile();
-        f.prizes.add(new PrizeLine(40, 10, 0, null, 0, "10 Sovereigns"));
-        f.prizes.add(new PrizeLine(15, 25, 0, null, 0, "25 Sovereigns"));
-        f.prizes.add(new PrizeLine(4, 100, 0, null, 0, "100 Sovereigns"));
-        f.prizes.add(new PrizeLine(1, 500, 0, null, 0, "500 Sovereigns"));
-        f.prizes.add(new PrizeLine(15, 0, 5, null, 0, "5 Valor"));
-        f.prizes.add(new PrizeLine(5, 0, 15, null, 0, "15 Valor"));
-        f.prizes.add(new PrizeLine(6, 0, 0, "minecraft:experience_bottle", 16, "16 Bottles o' Enchanting"));
-        f.prizes.add(new PrizeLine(5, 0, 0, "minecraft:golden_carrot", 8, "8 Golden Carrots"));
-        f.prizes.add(new PrizeLine(5, 0, 0, "minecraft:ender_pearl", 4, "4 Ender Pearls"));
-        f.prizes.add(new PrizeLine(4, 0, 0, "minecraft:name_tag", 1, "a Name Tag"));
+        f.prizes.add(PrizeLine.coin(36, 50, false));
+        f.prizes.add(PrizeLine.coin(14, 125, false));
+        f.prizes.add(PrizeLine.coin(4, 500, false));
+        f.prizes.add(PrizeLine.coin(1, 2500, true));
+        f.prizes.add(PrizeLine.item(10, "minecraft:experience_bottle", 32, "32 Bottles o' Enchanting", false));
+        f.prizes.add(PrizeLine.item(9, "minecraft:golden_carrot", 16, "16 Golden Carrots", false));
+        f.prizes.add(PrizeLine.item(8, "minecraft:breeze_rod", 16, "16 Breeze Rods", false));
+        f.prizes.add(PrizeLine.book(6, "excellentenchants:tunnel", 1, 2, false));
+        f.prizes.add(PrizeLine.armour(8, "diamond", false));
+        f.prizes.add(PrizeLine.book(2, "minecraft:wind_burst", 1, 1, true));
+        f.prizes.add(PrizeLine.armour(1, "netherite", true));
+        f.prizes.add(PrizeLine.item(1, "minecraft:shulker_box", 1, "a Shulker Box", true));
         return f;
+    }
+
+    static List<Item> armourPieces(String tier) {
+        return switch (tier == null ? "" : tier.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "diamond" -> List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS);
+            case "netherite" -> List.of(Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS,
+                    Items.NETHERITE_BOOTS);
+            default -> List.of();
+        };
     }
 
     private static String token() {
@@ -241,25 +305,15 @@ final class Votes {
     Site site(String service) {
         if (service == null || service.isBlank()) return null;
         for (Site site : config.sites) {
-            if (site != null && site.service != null && site.service.trim().equalsIgnoreCase(service.trim())) return site;
+            if (site.service != null && site.service.trim().equalsIgnoreCase(service.trim())) return site;
         }
         return null;
-    }
-
-    /**
-     * The key the 24 hour rule counts by: the listed site's name, else the service name itself (so an unknown list
-     * still pays once a day, and counts toward no site).
-     */
-    String siteKey(String service) {
-        Site site = site(service);
-        return site != null ? site.name
-                : "service:" + (service == null || service.isBlank() ? "unknown" : service.trim().toLowerCase(Locale.ROOT));
     }
 
     /** The sites players see: those with a vote page set. */
     List<Site> shownSites() {
         List<Site> out = new ArrayList<>();
-        for (Site site : config.sites) if (site != null && site.shown()) out.add(site);
+        for (Site site : config.sites) if (site.shown()) out.add(site);
         return out;
     }
 
@@ -267,6 +321,23 @@ final class Votes {
         List<String> out = new ArrayList<>();
         for (Site site : shownSites()) out.add(site.name);
         return out;
+    }
+
+    /** A warning, at most once a minute for each kind; the ones held back are counted into the next. */
+    void warn(String kind, String line) {
+        long now = System.currentTimeMillis();
+        long[] slot = warned.computeIfAbsent(kind, k -> new long[]{0, 0});
+        synchronized (slot) {
+            if (now - slot[0] < WARN_EVERY_MS) {
+                slot[1]++;
+                return;
+            }
+            long held = slot[1];
+            slot[0] = now;
+            slot[1] = 0;
+            CharterCurrencyMod.LOG.warn("Voting: {}{}", line.replaceAll("\\p{Cntrl}", ""),
+                    held > 0 ? " (and " + held + " more like it in the last minute)" : "");
+        }
     }
 
     // ---- lifecycle ----
@@ -279,19 +350,31 @@ final class Votes {
             BlockPos pos = hit.getBlockPos();
             ItemStack held = sp.getItemInHand(hand);
             if (book.isCrate(at(level, pos))) {
-                if (isKey(held)) {
-                    open(sp, held, (ServerLevel) level, pos);
-                } else if (hand == InteractionHand.MAIN_HAND && !isKey(sp.getOffhandItem())) {
-                    sp.sendSystemMessage(Messages.body("Needs a Vote Key. ").append(link("/vote", "/vote", true)));
+                // The main hand answers for both: a key in either hand opens, so an off hand key is never stopped.
+                if (hand == InteractionHand.MAIN_HAND) {
+                    ItemStack key = isKey(held) ? held : isKey(sp.getOffhandItem()) ? sp.getOffhandItem() : null;
+                    if (key != null) {
+                        open(sp, key, (ServerLevel) level, pos);
+                    } else {
+                        sp.sendSystemMessage(Messages.body("Needs a Vote Key. ").append(link("/vote", "/vote", true)));
+                    }
                 }
                 return InteractionResult.CONSUME;
             }
-            // A Vote Key is a tripwire hook underneath: never placed, so it is never lost as a plain hook.
-            if (isKey(held)) {
-                sp.sendOverlayMessage(Component.literal("Use it on the Vote Crate at spawn").withStyle(ChatFormatting.GOLD));
-                return InteractionResult.CONSUME;
+            if (!isKey(held)) return InteractionResult.PASS;
+            // A Vote Key is a tripwire hook underneath. Doors, chests and the rest still work with it in hand; it
+            // only never places, so it is never lost as a plain hook.
+            BlockState state = level.getBlockState(pos);
+            if (!sp.isSecondaryUseActive()) {
+                InteractionResult used = state.useItemOn(held, level, sp, hand, hit);
+                if (used.consumesAction()) return used;
+                if (used == InteractionResult.TRY_WITH_EMPTY_HAND && hand == InteractionHand.MAIN_HAND) {
+                    InteractionResult bare = state.useWithoutItem(level, sp, hit);
+                    if (bare.consumesAction()) return bare;
+                }
             }
-            return InteractionResult.PASS;
+            sp.sendOverlayMessage(Component.literal("Use it on the Vote Crate at spawn").withStyle(ChatFormatting.GOLD));
+            return InteractionResult.FAIL;
         });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) ->
                 !book.isCrate(at(level, pos)) || Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(
@@ -305,7 +388,7 @@ final class Votes {
     }
 
     void stopping() {
-        Listener l = listener;
+        VoteListener l = listener;
         listener = null;
         if (l != null) l.close();
         server = null;
@@ -313,18 +396,25 @@ final class Votes {
     }
 
     private synchronized void restartListener() {
-        Listener old = listener;
+        VoteListener old = listener;
         Config c = config;
         if (old != null && c.enabled && old.port == c.port && old.host.equals(c.host)) {
-            old.tokens = Map.copyOf(c.tokens);
+            old.tokens(Map.copyOf(c.tokens));
             return;
         }
         if (old != null) old.close();
         listener = null;
         if (!c.enabled || server == null) return;
+        PrivateKey key;
         try {
-            PrivateKey key = keys();
-            Listener l = new Listener(c.host, c.port, key, Map.copyOf(c.tokens), this::received);
+            key = keys();
+        } catch (Exception e) {
+            CharterCurrencyMod.LOG.error("Voting: the listener stays off: {}", e.getMessage());
+            return;
+        }
+        try {
+            VoteListener l = new VoteListener(c.host, c.port, key, Map.copyOf(c.tokens), this::received,
+                    line -> warn("refused", "a connection was refused: " + line));
             l.start();
             listener = l;
             CharterCurrencyMod.LOG.info("Voting: Votifier listening on {}:{} (public key in {})", c.host, c.port,
@@ -334,18 +424,31 @@ final class Votes {
         }
     }
 
-    /** The RSA key pair in config/chartercurrency/vote/, made on first use. */
+    /**
+     * The RSA key pair in config/chartercurrency/vote/ (staff may put the classic Votifier pair there: base64 PKCS8
+     * private.key, base64 X.509 public.key). Made only when both files are missing; one file alone is an error, never
+     * replaced, so a pair staff placed is never overwritten.
+     */
     PrivateKey keys() throws Exception {
-        Path folder = dir.resolve("vote");
+        return keys(dir.resolve("vote"));
+    }
+
+    static PrivateKey keys(Path folder) throws Exception {
         Path pub = folder.resolve("public.key");
         Path priv = folder.resolve("private.key");
-        if (!Files.exists(priv) || !Files.exists(pub)) {
+        boolean hasPub = Files.exists(pub);
+        boolean hasPriv = Files.exists(priv);
+        if (hasPub != hasPriv) {
+            throw new IllegalStateException("only " + (hasPub ? pub : priv) + " exists; put both key files there, or "
+                    + "neither for a new pair");
+        }
+        if (!hasPriv) {
             Files.createDirectories(folder);
             var pair = VoteProtocol.newKeys();
-            Files.writeString(pub, VoteProtocol.encode(pair.getPublic()) + "\n", StandardCharsets.UTF_8);
             Files.writeString(priv, VoteProtocol.encode(pair.getPrivate()) + "\n", StandardCharsets.UTF_8);
+            ownerOnly(priv);
+            Files.writeString(pub, VoteProtocol.encode(pair.getPublic()) + "\n", StandardCharsets.UTF_8);
         }
-        // Staff may put the classic Votifier key pair here instead (base64 PKCS8 private, base64 X.509 public).
         PrivateKey key = VoteProtocol.privateKey(Files.readString(priv, StandardCharsets.UTF_8));
         if (!VoteProtocol.pair(VoteProtocol.publicKey(Files.readString(pub, StandardCharsets.UTF_8)), key)) {
             CharterCurrencyMod.LOG.error("Voting: {} and {} are not one key pair; version 1 votes will not decrypt", pub, priv);
@@ -361,32 +464,44 @@ final class Votes {
         if (at != null) at.execute(() -> vote(vote, System.currentTimeMillis()));
     }
 
+    /** The record key for a voted name: the account's UUID when the server knows it, else the name. */
+    String who(String voted) {
+        String account = VoteBook.account(voted, n -> onlineExact(n) != null || s.names.resolve(n).isPresent());
+        ServerPlayer online = onlineExact(account);
+        if (online != null) return VoteBook.uuidKey(online.getUUID());
+        return s.names.resolve(account).map(VoteBook::uuidKey).orElse(VoteBook.nameKey(account));
+    }
+
     /** Counts one vote and pays its key. Server thread. Returns true when it was counted. */
     boolean vote(VoteProtocol.Vote vote, long now) {
-        String site = siteKey(vote.service());
-        if (!book.count(vote.username(), site, now)) {
-            CharterCurrencyMod.LOG.info("Voting: {} voted on {} ({}) again inside 24 hours, not counted",
-                    vote.username(), site, vote.service());
+        Site listed = site(vote.service());
+        if (listed == null) {
+            // Not a listed site: no key, no record (review 2026-11-29: a made up service name must not mint keys).
+            warn("unknown", "service name \"" + VoteProtocol.printable(vote.service()) + "\" is not in vote.json; vote for "
+                    + VoteProtocol.printable(vote.username()) + " dropped");
             return false;
         }
-        if (site(vote.service()) == null) {
-            CharterCurrencyMod.LOG.warn("Voting: service name \"{}\" is not in vote.json; its vote pays a key but counts "
-                    + "toward no site", vote.service());
+        String who = who(vote.username());
+        if (!book.count(who, listed.name, now)) {
+            CharterCurrencyMod.LOG.info("Voting: {} voted on {} again inside 24 hours, not counted",
+                    VoteProtocol.printable(vote.username()), listed.name);
+            return false;
         }
-        boolean bonus = book.bonusDue(vote.username(), shownNames(), now);
-        s.log.tx(vote.username() + " voted on " + site + " (" + vote.service() + ")" + (bonus ? ", all sites bonus" : ""),
-                Analytics.Event.of("vote").put("username", vote.username()).put("site", site)
-                        .put("service", vote.service()));
+        boolean bonus = listed.shown() && book.bonusDue(who, shownNames(), now);
         int keys = bonus ? 2 : 1;
-        ServerPlayer online = online(vote.username());
+        String name = VoteProtocol.printable(vote.username());
+        s.log.tx(name + " voted on " + listed.name + (bonus ? ", all sites bonus" : ""),
+                Analytics.Event.of("vote").put("username", name).put("site", listed.name).put("bonus", bonus));
+        ServerPlayer online = who.startsWith("uuid:") ? server == null ? null
+                : server.getPlayerList().getPlayer(UUID.fromString(who.substring(5))) : null;
         if (online == null) {
-            book.owe(vote.username(), keys);
+            book.owe(who, keys);
+            stateFile.flushNow();
             return true;
         }
+        stateFile.flushNow();
         giveKeys(online, keys);
-        Site named = site(vote.service());
-        online.sendSystemMessage(Messages.good("Thanks for voting" + (named != null ? " on " + named.name : "")
-                + "! Here's a Vote Key."));
+        online.sendSystemMessage(Messages.good("Thanks for voting on " + listed.name + "! Here's a Vote Key."));
         if (bonus) {
             online.sendSystemMessage(Messages.good("All " + shownNames().size() + " sites today! Bonus Vote Key."));
         }
@@ -394,30 +509,45 @@ final class Votes {
         return true;
     }
 
-    /** The online player a list's username names, Bedrock (Floodgate's "." prefix) included. */
-    ServerPlayer online(String username) {
+    /** The online player with exactly this name, any case. */
+    ServerPlayer onlineExact(String name) {
         MinecraftServer at = server;
-        if (at == null) return null;
-        String want = VoteBook.key(username);
+        if (at == null || name == null || name.isBlank()) return null;
         for (ServerPlayer p : at.getPlayerList().getPlayers()) {
-            if (VoteBook.key(p.getName().getString()).equals(want)) return p;
+            if (p.getName().getString().equalsIgnoreCase(name)) return p;
         }
         return null;
     }
 
-    /** On join: keys owed from votes made while away. */
+    /**
+     * On join: what was kept under this name moves to the UUID, and the keys owed are paid. A Bedrock player
+     * (".name") also takes what was kept under the name without the dot, when no Java account has that name.
+     */
     void joined(ServerPlayer player) {
-        int owed = book.takeOwed(player.getName().getString());
+        String name = player.getName().getString();
+        String mine = VoteBook.uuidKey(player.getUUID());
+        book.adopt(VoteBook.nameKey(name), mine);
+        if (name.startsWith(".") || name.startsWith("*")) {
+            String plain = name.substring(1);
+            if (s.names.resolve(plain).isEmpty()) book.adopt(VoteBook.nameKey(plain), mine);
+        }
+        int owed = book.takeOwed(mine);
+        stateFile.flushNow();
         if (owed <= 0) return;
         giveKeys(player, owed);
         player.sendSystemMessage(Messages.good(owed == 1 ? "Here's your Vote Key from voting while you were away."
                 : "Here are your " + owed + " Vote Keys from voting while you were away."));
     }
 
+    /** Keys in stacks of at most 64; what does not fit drops at the player's feet. */
     void giveKeys(ServerPlayer player, int count) {
-        ItemStack keys = key();
-        keys.setCount(Math.max(1, count));
-        if (!player.getInventory().add(keys) && !keys.isEmpty()) player.drop(keys, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        for (int n : VoteBook.stacks(count)) {
+            ItemStack keys = key();
+            keys.setCount(n);
+            if (!player.getInventory().add(keys) && !keys.isEmpty()) {
+                player.drop(keys, false, net.minecraft.util.Prediction.SERVER_ONLY);
+            }
+        }
     }
 
     // ---- the key ----
@@ -448,15 +578,22 @@ final class Votes {
 
     /** Takes one key and pays one prize. Server thread. Returns the prize, or null when nothing was paid. */
     VoteBook.Prize open(ServerPlayer player, ItemStack held, ServerLevel level, BlockPos pos) {
-        VoteBook.Prize prize = VoteBook.pick(prizes, dice);
+        // A book whose enchantment is not on this server (its mod missing) is never drawn.
+        List<VoteBook.Prize> live = new ArrayList<>();
+        for (VoteBook.Prize p : prizes) if (!p.isBook() || enchantment(level, p.enchantment()) != null) live.add(p);
+        VoteBook.Prize prize = VoteBook.pick(live, dice);
         if (prize == null) {
             player.sendSystemMessage(Messages.bad("The Vote Crate is empty right now. Keep your key."));
             return null;
         }
         held.shrink(1);
-        pay(player, prize);
-        String what = prize.name() != null && !prize.name().isBlank() ? prize.name() : describe(prize);
+        String what = pay(player, level, prize);
         player.sendSystemMessage(Messages.good("Vote Crate: " + what + "!"));
+        if (prize.announce()) {
+            Component all = Component.literal(player.getName().getString() + " won " + what + " from the Vote Crate!")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE);
+            for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) p.sendSystemMessage(all);
+        }
         level.playSound(null, pos, SoundEvents.ENDER_CHEST_OPEN, SoundSource.BLOCKS, 0.8f, 1.2f);
         level.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.6f);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5,
@@ -468,8 +605,29 @@ final class Votes {
         return prize;
     }
 
-    private void pay(ServerPlayer player, VoteBook.Prize prize) {
+    /** Pays one prize and says what it was, as the chat line names it. */
+    private String pay(ServerPlayer player, ServerLevel level, VoteBook.Prize prize) {
         String name = player.getName().getString();
+        String what = prize.name() != null && !prize.name().isBlank() ? prize.name() : describe(prize);
+        if (prize.isBook()) {
+            var holder = enchantment(level, prize.enchantment());
+            int lvl = prize.level(dice);
+            ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+            var stored = new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(
+                    net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+            stored.set(holder, lvl);
+            book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
+            give(player, book);
+            return "a " + net.minecraft.world.item.enchantment.Enchantment.getFullname(holder, lvl).getString() + " book";
+        }
+        if (prize.isArmour()) {
+            List<Item> pieces = armourPieces(prize.armour());
+            ItemStack piece = new ItemStack(pieces.get(dice.nextInt(pieces.size())));
+            var trim = trim(level);
+            if (trim != null) piece.set(DataComponents.TRIM, trim);
+            give(player, piece);
+            return "a " + (trim != null ? "trimmed " : "") + piece.getHoverName().getString();
+        }
         if (prize.sovereigns() > 0) {
             long marks = prize.sovereigns() * chartercurrency.core.Wallet.MARKS_PER_SOVEREIGN;
             var r = s.economy.deposit(player.getUUID(), s.coin(), marks);
@@ -483,12 +641,36 @@ final class Votes {
         if (prize.valor() > 0) s.economy.deposit(player.getUUID(), s.valor(), prize.valor());
         if (prize.item() != null && !prize.item().isBlank()) {
             Item item = item(prize.item());
-            if (item != null) {
-                ItemStack stack = new ItemStack(item, Math.min(prize.count(), new ItemStack(item).getMaxStackSize()));
-                if (!player.getInventory().add(stack) && !stack.isEmpty()) player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
-            }
+            if (item != null) give(player, new ItemStack(item, Math.min(prize.count(), new ItemStack(item).getMaxStackSize())));
         }
         s.flushMoney.run();
+        return what;
+    }
+
+    private static void give(ServerPlayer player, ItemStack stack) {
+        if (!player.getInventory().add(stack) && !stack.isEmpty()) {
+            player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
+    }
+
+    /** An enchantment by id from this server's registry, or null when no mod adds it. */
+    static net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment(ServerLevel level, String id) {
+        Identifier key = id == null ? null : Identifier.tryParse(id);
+        if (key == null) return null;
+        return level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, key))
+                .orElse(null);
+    }
+
+    /** A random vanilla trim: any vanilla pattern with any vanilla material. Null if there are none. */
+    net.minecraft.world.item.equipment.trim.ArmorTrim trim(ServerLevel level) {
+        var patterns = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN)
+                .listElements().filter(h -> h.key().identifier().getNamespace().equals("minecraft")).toList();
+        var materials = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL)
+                .listElements().filter(h -> h.key().identifier().getNamespace().equals("minecraft")).toList();
+        if (patterns.isEmpty() || materials.isEmpty()) return null;
+        return new net.minecraft.world.item.equipment.trim.ArmorTrim(materials.get(dice.nextInt(materials.size())),
+                patterns.get(dice.nextInt(patterns.size())));
     }
 
     private static String describe(VoteBook.Prize p) {
@@ -517,23 +699,23 @@ final class Votes {
         if (++ticks % (minutes * 1200L) != 0) return;
         long now = System.currentTimeMillis();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            Component line = reminder(p.getName().getString(), now);
+            Component line = reminder(VoteBook.uuidKey(p.getUUID()), now);
             if (line != null) p.sendSystemMessage(line);
         }
     }
 
-    /** The reminder line for this player, or null when there is no site they can vote on right now. */
-    Component reminder(String name, long now) {
+    /** The reminder line for this player's record, or null when there is no site they can vote on right now. */
+    Component reminder(String who, long now) {
         List<Site> sites = shownSites();
         Site next = null;
         for (Site site : sites) {
-            if (book.waitLeft(name, site.name, now) == 0) {
+            if (book.waitLeft(who, site.name, now) == 0) {
                 next = site;
                 break;
             }
         }
         if (next == null) return null;
-        int done = book.doneToday(name, shownNames(), now);
+        int done = book.doneToday(who, shownNames(), now);
         MutableComponent line = Component.literal("VOTE ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
         if (sites.size() > 1) {
             line.append(Component.literal("on every site for a Vote Key each, plus a bonus key! " + done + "/"
@@ -572,7 +754,6 @@ final class Votes {
                                 .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
                                         .executes(ctx -> keyCommand(ctx, IntegerArgumentType.getInteger(ctx, "count"))))))
                         .then(Commands.literal("test").then(Commands.argument("player", StringArgumentType.word())
-                                .executes(ctx -> test(ctx, "test"))
                                 .then(Commands.argument("service", StringArgumentType.greedyString())
                                         .executes(ctx -> test(ctx, StringArgumentType.getString(ctx, "service"))))))
                         .then(Commands.literal("reload").executes(ctx -> {
@@ -585,17 +766,18 @@ final class Votes {
 
     private int menu(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
-        String name = source.getPlayer() != null ? source.getPlayer().getName().getString() : source.getTextName();
+        ServerPlayer player = source.getPlayer();
+        String who = player != null ? VoteBook.uuidKey(player.getUUID()) : VoteBook.nameKey(source.getTextName());
         long now = System.currentTimeMillis();
         List<Site> sites = shownSites();
         if (sites.isEmpty()) {
             source.sendSuccess(() -> Messages.body("No vote sites yet."), false);
             return 1;
         }
-        int done = book.doneToday(name, shownNames(), now);
+        int done = book.doneToday(who, shownNames(), now);
         source.sendSuccess(() -> Messages.title("Vote for The Lost Realm  " + done + "/" + sites.size() + " today"), false);
         for (Site site : sites) {
-            long wait = book.waitLeft(name, site.name, now);
+            long wait = book.waitLeft(who, site.name, now);
             MutableComponent line = Component.literal(" " + site.name + "  ").withStyle(ChatFormatting.WHITE);
             if (wait > 0) {
                 line.append(Component.literal("Voted. Again in " + clock(wait)).withStyle(ChatFormatting.GREEN));
@@ -615,7 +797,7 @@ final class Votes {
         return minutes >= 60 ? (minutes / 60) + "h " + (minutes % 60) + "m" : minutes + "m";
     }
 
-    private int crate(CommandContext<CommandSourceStack> ctx, boolean add) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private int crate(CommandContext<CommandSourceStack> ctx, boolean add) {
         ServerLevel level = ctx.getSource().getLevel();
         BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
         String at = at(level, pos);
@@ -653,123 +835,20 @@ final class Votes {
     }
 
     private int test(CommandContext<CommandSourceStack> ctx, String service) {
-        String who = StringArgumentType.getString(ctx, "player");
-        boolean counted = vote(new VoteProtocol.Vote(service, who, "127.0.0.1", String.valueOf(System.currentTimeMillis())),
+        String player = StringArgumentType.getString(ctx, "player");
+        boolean counted = vote(new VoteProtocol.Vote(service, player, "127.0.0.1", String.valueOf(System.currentTimeMillis())),
                 System.currentTimeMillis());
-        ctx.getSource().sendSuccess(() -> counted ? Messages.good("Test vote for " + who + " on " + siteKey(service) + " counted.")
-                : Messages.bad("Already counted for " + who + " on " + siteKey(service) + " in the last 24 hours."), true);
+        ctx.getSource().sendSuccess(() -> counted ? Messages.good("Test vote for " + player + " on " + service + " counted.")
+                : Messages.bad("Not counted: " + service + " is not a listed service, or " + player
+                + " voted there in the last 24 hours."), true);
         return counted ? 1 : 0;
     }
 
     private int status(CommandContext<CommandSourceStack> ctx) {
         Config c = config;
-        Listener l = listener;
+        VoteListener l = listener;
         ctx.getSource().sendSuccess(() -> Messages.body((c.enabled ? "On" : "Off") + ", " + c.host + ":" + c.port
-                + (l != null ? " (listening)" : " (not listening)") + ". Public key: config/chartercurrency/vote/public.key"), false);
+                + (l != null ? " (listening)" : " (not listening)") + ". Keys: config/chartercurrency/vote/"), false);
         return 1;
-    }
-
-    // ---- the Votifier listener ----
-
-    /** One thread accepts; a small pool reads each connection with a 5 second timeout. */
-    static final class Listener {
-        final String host;
-        final int port;
-        private final PrivateKey key;
-        volatile Map<String, String> tokens;
-        private final Consumer<VoteProtocol.Vote> sink;
-        private final ServerSocket socket;
-        private final ExecutorService pool = Executors.newFixedThreadPool(2, r -> {
-            Thread t = new Thread(r, "chartercurrency-votifier");
-            t.setDaemon(true);
-            return t;
-        });
-
-        Listener(String host, int port, PrivateKey key, Map<String, String> tokens, Consumer<VoteProtocol.Vote> sink)
-                throws IOException {
-            this.host = host;
-            this.port = port;
-            this.key = key;
-            this.tokens = tokens;
-            this.sink = sink;
-            this.socket = new ServerSocket();
-            socket.bind(new InetSocketAddress(host, port), 16);
-        }
-
-        int boundPort() {
-            return socket.getLocalPort();
-        }
-
-        void start() {
-            Thread accept = new Thread(() -> {
-                while (!socket.isClosed()) {
-                    try {
-                        Socket c = socket.accept();
-                        pool.submit(() -> handle(c));
-                    } catch (IOException closed) {
-                        if (socket.isClosed()) return;
-                    } catch (RuntimeException rejected) {
-                        // The pool is shut; the socket is closing too.
-                    }
-                }
-            }, "chartercurrency-votifier-accept");
-            accept.setDaemon(true);
-            accept.start();
-        }
-
-        void close() {
-            try {
-                socket.close();
-            } catch (IOException ignored) {
-                // closing anyway
-            }
-            pool.shutdownNow();
-        }
-
-        private void handle(Socket c) {
-            try (c) {
-                c.setSoTimeout(5000);
-                OutputStream out = c.getOutputStream();
-                String challenge = challenge();
-                out.write(VoteProtocol.greeting(challenge).getBytes(StandardCharsets.UTF_8));
-                out.flush();
-                DataInputStream in = new DataInputStream(c.getInputStream());
-                int b1 = in.read();
-                int b2 = in.read();
-                if (b1 < 0 || b2 < 0) return;
-                VoteProtocol.Vote vote;
-                if (VoteProtocol.isV2((b1 << 8) | b2)) {
-                    int length = in.readUnsignedShort();
-                    if (length <= 0 || length > 8192) throw new IOException("v2 message of " + length + " bytes");
-                    byte[] body = new byte[length];
-                    in.readFully(body);
-                    try {
-                        vote = VoteProtocol.parseV2(new String(body, StandardCharsets.UTF_8), tokens, challenge);
-                    } catch (Exception bad) {
-                        out.write(VoteProtocol.error(bad.getMessage()).getBytes(StandardCharsets.UTF_8));
-                        throw bad;
-                    }
-                    out.write(VoteProtocol.ok().getBytes(StandardCharsets.UTF_8));
-                    out.flush();
-                } else {
-                    byte[] block = new byte[VoteProtocol.V1_BLOCK];
-                    block[0] = (byte) b1;
-                    block[1] = (byte) b2;
-                    in.readFully(block, 2, VoteProtocol.V1_BLOCK - 2);
-                    vote = VoteProtocol.parseV1(block, key);
-                }
-                CharterCurrencyMod.LOG.info("Voting: vote from {} for {}", vote.service(), vote.username());
-                sink.accept(vote);
-            } catch (Exception e) {
-                CharterCurrencyMod.LOG.warn("Voting: a connection from {} was refused: {}", c.getRemoteSocketAddress(),
-                        e.toString());
-            }
-        }
-
-        private static String challenge() {
-            byte[] b = new byte[16];
-            RANDOM.nextBytes(b);
-            return java.util.HexFormat.of().formatHex(b);
-        }
     }
 }

@@ -2107,6 +2107,19 @@ public final class EconomyTest {
             check("votifier: the flat JSON reader takes escapes and refuses nesting",
                     VoteProtocol.flatJson("{\"a\":\"x\\\"y\\u0041\",\"n\":12,\"z\":null}").get("a").equals("x\"yA")
                             && "12".equals(VoteProtocol.flatJson("{\"n\": 12}").get("n")) && threw(() -> VoteProtocol.flatJson("{\"a\":{}}")));
+            // Review H2: the default token never speaks for a site with a token of its own, in any case.
+            boolean stolen = false;
+            try {
+                VoteProtocol.parseV2(msg, Map.of("topg", "own", "default", "secret"), "c0ffee");
+            } catch (Exception e) {
+                stolen = true;
+            }
+            check("votifier v2: a site with its own token refuses one signed with default", stolen
+                    && "own".equals(VoteProtocol.token(Map.of("TOPG", "own", "default", "d"), "TopG"))
+                    && "d".equals(VoteProtocol.token(Map.of("other", "o", "default", "d"), "TopG")));
+            check("votifier: packet text is made safe for the log", VoteProtocol.printable("Bo" + (char) 10 + "b" + (char) 27 + "[31m")
+                    .equals("Bob[31m") && VoteProtocol.printable("x".repeat(100)).length() == 67);
+            voteListener(keys);
         } catch (Exception e) {
             check("votifier: no exception in the protocol tests (" + e + ")", false);
         }
@@ -2114,14 +2127,34 @@ public final class EconomyTest {
         VoteBook book = new VoteBook(null, () -> { });
         long t = 1_764_400_000_000L;
         check("votes: the first vote a site counts, again inside 24 hours does not",
-                book.count("Bob", "MSL", t) && !book.count("bob", "MSL", t + VoteBook.DAY_MS - 1)
+                book.count("Bob", "MSL", t) && !book.count("Bob", "MSL", t + VoteBook.DAY_MS - 1)
                         && book.count("Bob", "Other", t + 1));
         check("votes: 24 hours on it counts again, and the wait is told", book.waitLeft("Bob", "MSL", t + 1000)
-                == VoteBook.DAY_MS - 1000 && book.count("Bob", "MSL", t + VoteBook.DAY_MS) && !book.votedToday("Ann", "MSL", t));
-        check("votes: a Bedrock name matches without its dot", VoteBook.key(".Ann").equals("ann")
-                && book.count(".Ann", "MSL", t) && book.votedToday("Ann", "MSL", t)
-                && book.votedAll("Bob", List.of("MSL", "Other"), t + VoteBook.DAY_MS + 2) == false
+                == VoteBook.DAY_MS - 1000 && book.count("Bob", "MSL", t + VoteBook.DAY_MS) && !book.votedToday("Ann", "MSL", t)
+                && !book.votedAll("Bob", List.of("MSL", "Other"), t + VoteBook.DAY_MS + 2)
                 && book.votedAll("Bob", List.of("MSL"), t + VoteBook.DAY_MS + 2));
+        // Review M3: Java "Bob" and Bedrock ".bob" are two players.
+        java.util.Set<String> accounts = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        accounts.addAll(List.of("Bob", ".bob", ".Cid"));
+        check("votes: a plain name is the Java account when there is one, the dot is kept, and a dotless Bedrock "
+                        + "name finds its account only when no Java one has it",
+                VoteBook.account("bob", accounts::contains).equals("bob") && VoteBook.account(".bob", accounts::contains).equals(".bob")
+                        && VoteBook.account("cid", accounts::contains).equals(".cid")
+                        && VoteBook.account("Dan", accounts::contains).equals("Dan")
+                        && !VoteBook.nameKey(".bob").equals(VoteBook.nameKey("bob")));
+        VoteBook moves = new VoteBook(null, () -> { });
+        UUID cid = UUID.randomUUID();
+        moves.count(VoteBook.nameKey("cid"), "MSL", t);
+        moves.owe(VoteBook.nameKey("cid"), 2);
+        moves.count(VoteBook.uuidKey(cid), "MSL", t - 5);
+        moves.owe(VoteBook.uuidKey(cid), 1);
+        moves.adopt(VoteBook.nameKey("cid"), VoteBook.uuidKey(cid));
+        check("votes: a name record moves to the UUID at login, the later vote kept, keys added",
+                moves.waitLeft(VoteBook.uuidKey(cid), "MSL", t) == VoteBook.DAY_MS && moves.owed(VoteBook.uuidKey(cid)) == 3
+                        && !moves.knows(VoteBook.nameKey("cid")));
+        check("votes: owed keys come in stacks of 64", VoteBook.stacks(130).equals(List.of(64, 64, 2))
+                && VoteBook.stacks(0).isEmpty() && VoteBook.stacks(64).equals(List.of(64)));
+        check("votes: the saved state is written under the lock", book.locked(st -> st.lastVote.containsKey("Bob")));
         VoteBook days = new VoteBook(null, () -> { });
         long noon = 20_000L * VoteBook.DAY_MS + VoteBook.DAY_MS / 2;
         days.count("Eve", "A", noon);
@@ -2133,12 +2166,12 @@ public final class EconomyTest {
         check("votes: no bonus with one site", days.count("Fay", "A", noon) && !days.bonusDue("Fay", List.of("A"), noon));
         check("votes: yesterday's votes do not count toward today", days.doneToday("Eve", List.of("A", "B"),
                 noon + VoteBook.DAY_MS) == 0);
-        book.owe("Cam", 1);
-        book.owe("cam", 1);
-        check("votes: keys owed while offline add up and are paid once", book.owed("CAM") == 2 && book.takeOwed("Cam") == 2
-                && book.takeOwed("Cam") == 0);
+        book.owe("name:cam", 1);
+        book.owe("name:cam", 1);
+        check("votes: keys owed while offline add up and are paid once", book.owed("name:cam") == 2
+                && book.takeOwed("name:cam") == 2 && book.takeOwed("name:cam") == 0);
         VoteBook.State saved = new VoteBook.State();
-        saved.owed.put("dee", 3);
+        saved.owed.put("Dee", 3);
         saved.crates = null;
         VoteBook back = new VoteBook(saved, () -> { });
         check("votes: the offline queue survives a restart", back.takeOwed("Dee") == 3 && back.crates().isEmpty());
@@ -2154,6 +2187,98 @@ public final class EconomyTest {
         }
         check("votes: the crate picks by weight, and a weight of 0 never", never == 0 && a > 2800 && a < 3200
                 && VoteBook.pick(List.of(), dice) == null);
+    }
+
+    /** Review H1: the Votifier socket on 127.0.0.1, port 0, with real connections. */
+    private static void voteListener(java.security.KeyPair keys) throws Exception {
+        java.util.List<VoteProtocol.Vote> got = new java.util.concurrent.CopyOnWriteArrayList<>();
+        VoteListener l = new VoteListener("127.0.0.1", 0, keys.getPrivate(), Map.of(), got::add, line -> { });
+        l.start();
+        try {
+            // A v1 vote end to end.
+            try (java.net.Socket c = new java.net.Socket("127.0.0.1", l.port)) {
+                c.setSoTimeout(3000);
+                readLine(c);
+                javax.crypto.Cipher rsa = javax.crypto.Cipher.getInstance("RSA/ECB/PKCS1Padding");
+                rsa.init(javax.crypto.Cipher.ENCRYPT_MODE, keys.getPublic());
+                c.getOutputStream().write(rsa.doFinal(("VOTE" + (char) 10 + "MCSL" + (char) 10 + "Bob" + (char) 10
+                        + "1.2.3.4" + (char) 10 + "1" + (char) 10).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                c.getOutputStream().flush();
+                long until = System.currentTimeMillis() + 3000;
+                while (got.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(20);
+            }
+            check("vote listener: a v1 vote arrives", got.size() == 1 && got.get(0).username().equals("Bob"));
+
+            // A slow sender, one byte a second, is cut at the one deadline for the whole exchange.
+            long start = System.currentTimeMillis();
+            boolean cut;
+            try (java.net.Socket slow = new java.net.Socket("127.0.0.1", l.port)) {
+                slow.setSoTimeout(12000);
+                readLine(slow);
+                Thread drip = new Thread(() -> {
+                    try {
+                        for (int i = 0; i < 12; i++) {
+                            slow.getOutputStream().write(1);
+                            slow.getOutputStream().flush();
+                            Thread.sleep(1000);
+                        }
+                    } catch (Exception closed) {
+                        // the server closed it
+                    }
+                });
+                drip.setDaemon(true);
+                drip.start();
+                int r;
+                try {
+                    r = slow.getInputStream().read();
+                } catch (java.io.IOException reset) {
+                    r = -1;
+                }
+                cut = r == -1;
+            }
+            long took = System.currentTimeMillis() - start;
+            check("vote listener: a slow sender is closed by the 5 second deadline, not held per read (" + took + " ms)",
+                    cut && took >= VoteListener.DEADLINE_MS - 500 && took < 8000);
+
+            // From one address, at most 4 at once: the 5th is closed without a greeting.
+            java.util.List<java.net.Socket> idle = new java.util.ArrayList<>();
+            int before = l.refused.get();
+            try {
+                for (int i = 0; i < VoteListener.MAX_PER_IP; i++) {
+                    java.net.Socket s = new java.net.Socket("127.0.0.1", l.port);
+                    idle.add(s);
+                }
+                Thread.sleep(200);
+                java.net.Socket extra = new java.net.Socket("127.0.0.1", l.port);
+                extra.setSoTimeout(2000);
+                int first;
+                try {
+                    first = extra.getInputStream().read();
+                } catch (java.io.IOException reset) {
+                    first = -1;
+                }
+                extra.close();
+                check("vote listener: a fifth connection from one address is refused at once",
+                        first == -1 && l.refused.get() > before);
+            } finally {
+                for (java.net.Socket s : idle) s.close();
+            }
+            Thread.sleep(300);
+            got.clear();
+            try (java.net.Socket c = new java.net.Socket("127.0.0.1", l.port)) {
+                c.setSoTimeout(3000);
+                check("vote listener: answers again once those close", readLine(c).startsWith("VOTIFIER 2 "));
+            }
+        } finally {
+            l.close();
+        }
+    }
+
+    private static String readLine(java.net.Socket c) throws java.io.IOException {
+        StringBuilder b = new StringBuilder();
+        int ch;
+        while ((ch = c.getInputStream().read()) >= 0 && ch != 10) b.append((char) ch);
+        return b.toString();
     }
 
     private static boolean threw(Runnable r) {

@@ -1,6 +1,7 @@
 package chartercurrency;
 
 import chartercurrency.core.VoteBook;
+import chartercurrency.core.VoteListener;
 import chartercurrency.core.VoteProtocol;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -11,12 +12,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Voting (owner, 2026-11-29): a counted vote pays a Vote Key (offline: at the next login), the same site again inside
- * 24 hours pays nothing, and a key opens the Vote Crate for one prize. Also a real Votifier v2 connection on a free
- * port, end to end.
+ * 24 hours pays nothing, all shown sites in a day pay a bonus key, and a key opens the Vote Crate for one prize. Plus
+ * the review fixes of 2026-11-29: unknown services pay nothing, Java and Bedrock names stay apart, one key file alone
+ * is refused, keys come in stacks of 64, an off hand key opens the crate, and a real Votifier v2 connection.
  */
 public final class VoteGameTest {
 
@@ -29,6 +34,13 @@ public final class VoteGameTest {
         return n;
     }
 
+    private static ItemStack firstKey(ServerPlayer p) {
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            if (Votes.isKey(p.getInventory().getItem(i))) return p.getInventory().getItem(i);
+        }
+        return ItemStack.EMPTY;
+    }
+
     @GameTest
     public void aVotePaysAKeyAndTheKeyOpensTheCrate(GameTestHelper helper) {
         Services s = Services.current;
@@ -39,27 +51,42 @@ public final class VoteGameTest {
         p.getInventory().clearContent();
         List<VoteBook.Prize> before = votes.prizes;
         try {
-            // Offline: a name nobody online has is owed its key, once a site a day.
             long now = System.currentTimeMillis();
             String away = "VoteAway" + (now % 100000);
+            String awayKey = VoteBook.nameKey(away);
             helper.assertTrue(votes.vote(new VoteProtocol.Vote("MCSL", away, "", ""), now)
-                            && votes.book.owed(away) == 1, "An offline vote was not owed");
-            helper.assertTrue(!votes.vote(new VoteProtocol.Vote("Mcsl", away, "", ""), now + 1000)
-                            && votes.book.owed(away) == 1, "A second vote on the same site inside 24 hours counted");
-            helper.assertTrue(votes.siteKey("mcsl").equals("Minecraft-Server-List.com")
-                    && votes.siteKey("minecraftservers.org").equals("MinecraftServers.org")
-                    && votes.siteKey("Some Other List").equals("service:some other list")
-                    && votes.shownNames().equals(List.of("Minecraft-Server-List.com", "MinecraftServers.org", "Minecraft-MP.com")),
-                    "Sites did not match by exact service name, or a site with no url showed");
-            // An unknown list still pays, once a day, and counts toward no site.
-            helper.assertTrue(votes.vote(new VoteProtocol.Vote("Some Other List", away, "", ""), now)
-                    && votes.book.owed(away) == 2, "An unknown list's vote did not pay");
+                    && votes.book.owed(awayKey) == 1, "An offline vote was not owed");
+            helper.assertTrue(!votes.vote(new VoteProtocol.Vote("mcsl", away, "", ""), now + 1000)
+                    && votes.book.owed(awayKey) == 1, "A second vote on the same site inside 24 hours counted");
+            helper.assertTrue(votes.site("minecraftservers.org").name.equals("MinecraftServers.org")
+                            && votes.shownNames().equals(List.of("Minecraft-Server-List.com", "MinecraftServers.org", "Minecraft-MP.com")),
+                    "The shipped sites did not match by service name");
 
-            // Login pays what is owed to this name.
-            votes.book.owe(p.getName().getString(), 2);
+            // Review H2: an unknown service name pays nothing and leaves no record.
+            String forger = "VoteForger" + (now % 100000);
+            for (int i = 0; i < 5; i++) {
+                helper.assertTrue(!votes.vote(new VoteProtocol.Vote("made-up-" + i, forger, "", ""), now),
+                        "A vote from an unknown service counted");
+            }
+            helper.assertTrue(!votes.book.knows(VoteBook.nameKey(forger)) && votes.book.owed(VoteBook.nameKey(forger)) == 0,
+                    "An unknown service grew the vote records");
+
+            // Login pays what is owed, in stacks of 64 (review M5).
+            String mine = VoteBook.uuidKey(p.getUUID());
+            votes.book.owe(mine, 130);
             votes.joined(p);
-            helper.assertTrue(keys(p) == 2 && votes.book.owed(p.getName().getString()) == 0,
-                    "Owed keys were not paid at login: " + keys(p));
+            int stacks = 0;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+                ItemStack st = p.getInventory().getItem(i);
+                if (Votes.isKey(st)) {
+                    stacks++;
+                    helper.assertTrue(st.getCount() <= 64, "A key stack over 64");
+                }
+            }
+            helper.assertTrue(keys(p) == 130 && stacks == 3 && votes.book.owed(mine) == 0,
+                    "Owed keys were not paid at login in stacks: " + keys(p) + " in " + stacks);
+            p.getInventory().clearContent();
+            votes.giveKeys(p, 2);
 
             // The crate: one key, one prize, the key gone.
             BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
@@ -79,38 +106,64 @@ public final class VoteGameTest {
             votes.open(p, key, helper.getLevel(), pos);
             helper.assertTrue(keys(p) == 0 && p.getInventory().countItem(net.minecraft.world.item.Items.NAME_TAG) == 1,
                     "An item prize was not given");
+
+            // The owner's prize kinds: an enchanted book, trimmed armour; a book whose enchantment no mod adds is never drawn.
+            p.getInventory().clearContent();
+            votes.giveKeys(p, 3);
+            votes.prizes = List.of(new VoteBook.Prize(1, 0, 0, null, 1, null, "minecraft:wind_burst", 1, 1, null, true));
+            votes.open(p, firstKey(p), helper.getLevel(), pos);
+            boolean book = false;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+                ItemStack st = p.getInventory().getItem(i);
+                var stored = st.get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+                if (st.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && stored != null
+                        && stored.getLevel(Votes.enchantment(helper.getLevel(), "minecraft:wind_burst")) == 1) book = true;
+            }
+            helper.assertTrue(book && keys(p) == 2, "The Wind Burst book was not given");
+            votes.prizes = List.of(new VoteBook.Prize(1, 0, 0, null, 1, null, null, 0, 0, "diamond", false));
+            votes.open(p, firstKey(p), helper.getLevel(), pos);
+            boolean trimmed = false;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+                ItemStack st = p.getInventory().getItem(i);
+                if (Votes.armourPieces("diamond").contains(st.getItem())
+                        && st.get(net.minecraft.core.component.DataComponents.TRIM) != null) trimmed = true;
+            }
+            helper.assertTrue(trimmed && keys(p) == 1, "A trimmed diamond armour piece was not given");
+            votes.prizes = List.of(new VoteBook.Prize(1, 0, 0, null, 1, null, "nomod:nothing", 1, 2, null, false));
+            helper.assertTrue(votes.open(p, firstKey(p), helper.getLevel(), pos) == null && keys(p) == 1,
+                    "A book with no such enchantment was drawn, or took a key");
+            helper.assertTrue(Votes.defaultCrate().prizes.stream().mapToInt(l -> l.weight).sum() == 100
+                            && Votes.defaultCrate().prizes.stream().noneMatch(l -> l.valor > 0),
+                    "The owner's table does not add to 100, or has a Valor prize");
+            p.getInventory().clearContent();
+            votes.giveKeys(p, 1);
+            key = firstKey(p);
+
+            // An off hand key opens the crate through the real click, main hand empty.
+            votes.prizes = List.of(new VoteBook.Prize(1, 10, 0, null, 1, "10 Sovereigns"));
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            p.setItemInHand(InteractionHand.OFF_HAND, Votes.key());
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),
+                    net.minecraft.core.Direction.UP, pos, false);
+            var result = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker()
+                    .interact(p, helper.getLevel(), InteractionHand.MAIN_HAND, hit);
+            helper.assertTrue(result.consumesAction() && p.getOffhandItem().isEmpty(),
+                    "An off hand key did not open the crate");
             votes.prizes = List.of();
             p.setItemInHand(InteractionHand.MAIN_HAND, Votes.key());
             helper.assertTrue(votes.open(p, p.getMainHandItem(), helper.getLevel(), pos) == null && keys(p) == 1,
                     "An empty crate took a key");
-            helper.assertTrue(votes.reminder(p.getName().getString() + "x", now) != null
-                    && votes.reminder(away, now) != null, "The reminder missed a player with a site left");
-            // The shipped config: all three sites in one day pays the bonus key, and the reminder stops.
-            helper.assertTrue(votes.vote(new VoteProtocol.Vote("minecraftservers.org", away, "", ""), now + 2000)
-                            && votes.book.owed(away) == 3 && votes.reminder(away, now + 2500) != null,
-                    "Two of three sites paid the bonus, or the reminder stopped: " + votes.book.owed(away));
-            helper.assertTrue(votes.vote(new VoteProtocol.Vote("minecraft-mp.com", away, "", ""), now + 3000)
-                            && votes.book.owed(away) == 5 && votes.reminder(away, now + 4000) == null,
-                    "All three shipped sites did not pay a key and the bonus: " + votes.book.owed(away));
             votes.book.removeCrate(Votes.at(helper.getLevel(), pos));
 
-            // All sites in one day: one bonus key, once; never with a single site.
-            Votes.Config was = votes.config;
-            Votes.Config two = new Votes.Config();
-            two.sites.add(new Votes.Site("Alpha", "https://a.example/vote", "alpha.example"));
-            two.sites.add(new Votes.Site("Beta", "https://b.example/vote", "beta.example"));
-            two.sites.add(new Votes.Site("Hidden", "", "hidden.example"));
-            votes.config = two;
-            try {
-                String bonus = "VoteBonus" + (now % 100000);
-                votes.vote(new VoteProtocol.Vote("alpha.example", bonus, "", ""), now);
-                helper.assertTrue(votes.book.owed(bonus) == 1, "One site paid more than a key");
-                votes.vote(new VoteProtocol.Vote("beta.example", bonus, "", ""), now + 1000);
-                helper.assertTrue(votes.book.owed(bonus) == 3, "All sites in a day did not pay the bonus key: " + votes.book.owed(bonus));
-                helper.assertTrue(votes.reminder(bonus, now + 2000) == null, "The reminder went to a player done for the day");
-            } finally {
-                votes.config = was;
-            }
+            // The shipped config: all three sites in one day pays the bonus key, and the reminder stops.
+            helper.assertTrue(votes.reminder(VoteBook.uuidKey(UUID.randomUUID()), now) != null
+                    && votes.reminder(awayKey, now) != null, "The reminder missed a player with a site left");
+            helper.assertTrue(votes.vote(new VoteProtocol.Vote("minecraftservers.org", away, "", ""), now + 2000)
+                            && votes.book.owed(awayKey) == 2 && votes.reminder(awayKey, now + 2500) != null,
+                    "Two of three sites paid the bonus, or the reminder stopped: " + votes.book.owed(awayKey));
+            helper.assertTrue(votes.vote(new VoteProtocol.Vote("minecraft-mp.com", away, "", ""), now + 3000)
+                            && votes.book.owed(awayKey) == 4 && votes.reminder(awayKey, now + 4000) == null,
+                    "All three shipped sites did not pay a key and the bonus: " + votes.book.owed(awayKey));
         } finally {
             votes.prizes = before;
         }
@@ -118,12 +171,55 @@ public final class VoteGameTest {
     }
 
     @GameTest
+    public void javaAndBedrockNamesStayApart(GameTestHelper helper) {
+        Services s = Services.current;
+        Votes votes = s.votes;
+        long now = System.currentTimeMillis();
+        String base = "Vb" + (now % 1000000);
+        UUID java = UUID.randomUUID();
+        UUID bedrock = UUID.randomUUID();
+        s.names.see(java, base);
+        s.names.see(bedrock, "." + base.toLowerCase());
+        // "base" is the Java account; ".base" (with the dot) is the Bedrock one.
+        votes.vote(new VoteProtocol.Vote("MCSL", base, "", ""), now);
+        votes.vote(new VoteProtocol.Vote("MCSL", "." + base, "", ""), now);
+        helper.assertTrue(votes.book.owed(VoteBook.uuidKey(java)) == 1 && votes.book.owed(VoteBook.uuidKey(bedrock)) == 1,
+                "Java and Bedrock votes shared one record");
+        // A Bedrock player who typed their name without the dot, with no Java account of that name.
+        String solo = "Vs" + (now % 1000000);
+        UUID soloId = UUID.randomUUID();
+        s.names.see(soloId, "." + solo);
+        votes.vote(new VoteProtocol.Vote("MCSL", solo, "", ""), now);
+        helper.assertTrue(votes.book.owed(VoteBook.uuidKey(soloId)) == 1, "A dotless Bedrock vote did not find its account");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oneKeyFileAloneKeepsTheListenerOff(GameTestHelper helper) throws Exception {
+        Path folder = Files.createTempDirectory("cc-vote-keys");
+        Files.writeString(folder.resolve("public.key"), "AAAA\n");
+        boolean refused = false;
+        try {
+            Votes.keys(folder);
+        } catch (IllegalStateException e) {
+            refused = true;
+        }
+        helper.assertTrue(refused && !Files.exists(folder.resolve("private.key"))
+                        && Files.readString(folder.resolve("public.key")).equals("AAAA\n"),
+                "One key file was replaced or a new pair was made");
+        Path fresh = Files.createTempDirectory("cc-vote-keys-new");
+        helper.assertTrue(Votes.keys(fresh) != null && Files.exists(fresh.resolve("private.key"))
+                && Files.exists(fresh.resolve("public.key")), "A new pair was not made with both files missing");
+        helper.succeed();
+    }
+
+    @GameTest
     public void aRealVotifierTwoConnectionCounts(GameTestHelper helper) throws Exception {
         java.util.concurrent.atomic.AtomicReference<VoteProtocol.Vote> got = new java.util.concurrent.atomic.AtomicReference<>();
-        Votes.Listener l = new Votes.Listener("127.0.0.1", 0, VoteProtocol.newKeys().getPrivate(),
-                java.util.Map.of("default", "tok"), got::set);
+        VoteListener l = new VoteListener("127.0.0.1", 0, VoteProtocol.newKeys().getPrivate(),
+                java.util.Map.of("TestList", "tok"), got::set, line -> { });
         l.start();
-        try (java.net.Socket c = new java.net.Socket("127.0.0.1", l.boundPort())) {
+        try (java.net.Socket c = new java.net.Socket("127.0.0.1", l.port)) {
             c.setSoTimeout(5000);
             var in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
             String hello = in.readLine();

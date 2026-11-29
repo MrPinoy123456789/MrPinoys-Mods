@@ -442,6 +442,34 @@ Sovereigns paid straight into the seller's account. No rotation, no kingdom, no 
   (`X sold 64 Iron ingots at spawn for 200 Sovereigns`, analytics `spawn_turn_in`). Counts are in `buyer_state.json`,
   sites in `buyer_sites.json`.
 
+## Voting
+
+Owner, 2026-11-29: one vote pays one Vote Key; all shown sites in one UTC day pay one bonus key (two or more sites).
+
+- A Votifier listener (v1 RSA, v2 token) on its own port, off until `vote.json` says `"enabled": true`, then
+  `/vote admin reload`. The key pair is `vote/private.key` (base64 PKCS8) and `vote/public.key` (base64 X.509, what
+  the list sites take). A new pair is made only when both are missing; one file alone keeps the listener off.
+- A vote counts only from a site in `vote.json`, matched by its Votifier service name (any case), once a site a player
+  in 24 hours. Votes from unknown service names are dropped. An online player gets the key at once, an offline one at
+  the next login. Java "Bob" and Bedrock ".bob" are two players.
+- The Vote Key is a glinting tripwire hook that never places. It opens the Vote Crate staff place at spawn
+  (`/vote admin crate add <pos>`). Prizes are `vote_crate.json`; rare ones (`announce`) are told to the server.
+- The listener allows 4 connections an address, 16 at once, and 5 seconds a connection.
+
+| Command | Does |
+|---|---|
+| `/vote` | Each shown site, its link and today's count |
+| `/vote admin crate add\|remove <pos>`, `crate list` | Place, remove, list Vote Crates |
+| `/vote admin key <player> [count]` | Give Vote Keys |
+| `/vote admin test <player> <service>` | A test vote through the real path |
+| `/vote admin reload`, `status` | Read vote.json and vote_crate.json again; listener state |
+
+`vote.json`: `enabled`, `host`, `port` (25590), `tokens` (v2, by service name, `default` only for a site with none),
+`remindMinutes` (30, 0 is off), `sites` (`name`, `service`, `url`; a blank url hides the site). `vote_crate.json`:
+`prizes`, each a `weight` and one of `sovereigns`, `valor`, `item` with `count`, `enchantment` with `minLevel` and
+`maxLevel` (an enchanted book; skipped when no mod adds it), or `armour` (`diamond` or `netherite`: a random piece with
+a random vanilla trim), plus `name` and `announce`. State is `vote_state.json`.
+
 ## Setting up a server
 
 1. Drop `chartercurrency-0.1.0.jar` in `mods/` next to Fabric API (and Charter, if used).
