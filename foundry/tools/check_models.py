@@ -32,11 +32,13 @@ ATLAS_FOLDERS = ("item/", "block/")
 
 def models():
     for ns in sorted(os.listdir(ASSETS)):
-        folder = os.path.join(ASSETS, ns, "models", "item", "worn")
-        if os.path.isdir(folder):
-            for name in sorted(os.listdir(folder)):
-                if name.endswith(".json"):
-                    yield ns, name[:-5], os.path.join(folder, name)
+        # worn looks, and the boss rigs (the Nether Warden's banner failed to bake live on 2026-11-30)
+        for sub in ("worn", "boss"):
+            folder = os.path.join(ASSETS, ns, "models", "item", sub)
+            if os.path.isdir(folder):
+                for name in sorted(os.listdir(folder)):
+                    if name.endswith(".json"):
+                        yield ns, name[:-5], os.path.join(folder, name)
 
 
 def extra_atlas_textures(atlas="items"):

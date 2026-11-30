@@ -178,10 +178,34 @@ def icon_sword():
 
 # ---- models ----
 
+def face_uv(face, f, t):
+    """The face's uv: the one the game would derive from the cuboid's bounds, kept inside 0 to 16.
+
+    Every face gets one written out. Left to the game, a cuboid that reaches outside the 0 to 16 block (the banner hangs
+    to y -8) derives a uv past the texture's edge, and the 26.3 client then refuses to bake the whole model ("Cannot
+    compute translucency out of bounds") and draws a pink and black box instead (live, 2026-11-30).
+    """
+    (x1, y1, z1), (x2, y2, z2) = f, t
+    uv = {
+        "down": [x1, 16 - z2, x2, 16 - z1],
+        "up": [x1, z1, x2, z2],
+        "north": [16 - x2, 16 - y2, 16 - x1, 16 - y1],
+        "south": [x1, 16 - y2, x2, 16 - y1],
+        "west": [z1, 16 - y2, z2, 16 - y1],
+        "east": [16 - z2, 16 - y2, 16 - z1, 16 - y1],
+    }[face]
+    out = [round(min(16.0, max(0.0, v)), 4) for v in uv]
+    # never an empty rectangle: a sliver kept fully outside collapses to the nearest edge texel
+    for a, b in ((0, 2), (1, 3)):
+        if out[a] == out[b]:
+            out[a], out[b] = (15.0, 16.0) if out[a] >= 16 else (out[a], out[a] + 1.0)
+    return out
+
+
 def el(f, t, tex, rot=None):
     faces = {}
     for face in ("north", "south", "east", "west", "up", "down"):
-        faces[face] = {"texture": "#" + tex}
+        faces[face] = {"texture": "#" + tex, "uv": face_uv(face, f, t)}
     e = {"from": list(f), "to": list(t), "faces": faces}
     if rot:
         e["rotation"] = rot
