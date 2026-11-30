@@ -2061,6 +2061,17 @@ public final class CoreSuite {
                     id + " can stand in the Nether");
         }
         for (var k : kinds) check(k.dropsShard() == !k.id().equals("drakari_wight"), k.id() + " shard rule (never the Drakari Wight)");
+        // owner 2026-11-30: each holds its race's own weapon (a witch only throws potions), a Warden minion a tier better
+        for (var k : kinds) {
+            boolean witch = k.base().equals("minecraft:witch");
+            check(witch == (k.weapon() == null), k.id() + " holds its race weapon unless a witch");
+            if (k.weapon() == null) continue;
+            check(k.weapon().startsWith("kingdoms:"), k.id() + " holds a Foundry race weapon");
+            check(foundry.core.RaceMobRules.weaponFor(k, false).equals(k.weapon() + "_1")
+                    && foundry.core.RaceMobRules.weaponFor(k, true).equals(k.weapon() + "_2"), k.id() + " weapon tiers");
+            check(java.nio.file.Files.isRegularFile(java.nio.file.Path.of("examples/content/kingdoms/items",
+                    foundry.core.RaceMobRules.weaponFor(k, false).substring("kingdoms:".length()) + ".json")), k.id() + " weapon exists");
+        }
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("deep")).get().id().equals("skeletal_dwarf"),
                 "deep skeletons become dwarves");
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("forest")).get().id().equals("rogue_fae"),

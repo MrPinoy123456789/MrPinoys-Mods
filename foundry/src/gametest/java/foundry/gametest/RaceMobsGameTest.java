@@ -124,4 +124,87 @@ public final class RaceMobsGameTest {
         level.addFreshEntity(m);
         return m;
     }
+    /**
+     * Owner 2026-11-30: race mobs hold their race weapons. Every kind but the witch holds its race's weapon, tier 1 in the
+     * wild and tier 2 for a Nether Warden minion, marked, with no drop chance, and none of them can pick up loot.
+     */
+    @GameTest(maxTicks = 20)
+    @SuppressWarnings("removal")
+    public void raceMobsHoldTheirRaceWeapons(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(new Vec3(2.5, 2, 2.5));
+        for (var kind : RaceMobRules.KINDS) {
+            for (boolean minion : new boolean[] {false, true}) {
+                Mob mob = minion ? RaceMobs.spawn(level, kind, at.x, at.y, at.z, foundry.mc.NetherWarden.ADD_TAG)
+                        : RaceMobs.spawn(level, kind, at.x, at.y, at.z);
+                mob.setNoAi(true);
+                String want = RaceMobRules.weaponFor(kind, minion);
+                var held = mob.getItemBySlot(EquipmentSlot.MAINHAND);
+                if (want == null) {
+                    helper.assertTrue(held.isEmpty() || !RaceMobs.isMobWeapon(held), kind.id() + " holds no race weapon");
+                } else {
+                    helper.assertValueEqual(BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), want, kind.id() + (minion ? " minion" : "") + " weapon");
+                    helper.assertTrue(RaceMobs.isMobWeapon(held), kind.id() + " weapon is marked");
+                    helper.assertTrue(mob.getDropChances().byEquipment(EquipmentSlot.MAINHAND) == 0f, kind.id() + " weapon never drops");
+                }
+                helper.assertFalse(mob.canPickUpLoot(), kind.id() + " cannot pick up loot");
+                mob.discard();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** A race mob's blow is its weapon's: a Skeletal Dwarf with its pick hits an iron golem for the pick's damage. */
+    @GameTest(maxTicks = 20)
+    @SuppressWarnings("removal")
+    public void aRaceMobHitsWithItsWeapon(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(new Vec3(2.5, 2, 2.5));
+        Mob dwarf = RaceMobs.spawn(level, RaceMobRules.byId("skeletal_dwarf").orElseThrow(), at.x, at.y, at.z);
+        dwarf.setNoAi(true);
+        // the held weapon's attributes take hold at the mob's next tick; take them now
+        RaceArmsGameTest.ready(dwarf);
+        var plain = EntityTypes.SKELETON.create(level, EntitySpawnReason.COMMAND);
+        double bare = plain.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        double armed = dwarf.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        helper.assertTrue(armed >= bare + 5, "the pick's damage counts: " + armed + " against a bare " + bare);
+        var golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(3.5, 2, 2.5));
+        float before = golem.getHealth();
+        helper.assertTrue(dwarf.doHurtTarget(level, golem), "the blow did not land");
+        float dealt = before - golem.getHealth();
+        helper.assertTrue(Math.abs(dealt - armed) < 0.51, "the blow dealt " + dealt + ", the weapon's " + armed);
+        dwarf.discard();
+        golem.discard();
+        helper.succeed();
+    }
+
+    /** Killed by a player, no race mob drops its weapon; and a marked weapon put on the ground is taken away at once. */
+    @GameTest(maxTicks = 40)
+    @SuppressWarnings("removal")
+    public void raceMobWeaponsNeverDrop(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(new Vec3(2.5, 2, 2.5));
+        var player = helper.makeMockServerPlayerInLevel();
+        java.util.Set<net.minecraft.world.item.Item> weapons = new java.util.HashSet<>();
+        for (var kind : RaceMobRules.KINDS) {
+            Mob mob = RaceMobs.spawn(level, kind, at.x, at.y, at.z);
+            mob.setNoAi(true);
+            if (!mob.getMainHandItem().isEmpty()) weapons.add(mob.getMainHandItem().getItem());
+            mob.hurtServer(level, level.damageSources().playerAttack(player), 1000);
+        }
+        // a marked weapon reaching the ground by any route is removed as it lands
+        Mob spare = RaceMobs.spawn(level, RaceMobRules.byId("goblin_raider").orElseThrow(), at.x, at.y, at.z);
+        var loose = new ItemEntity(level, at.x, at.y + 1, at.z, spare.getMainHandItem().copy());
+        spare.discard();
+        level.addFreshEntity(loose);
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(loose.isRemoved(), "a loose race mob weapon was left on the ground");
+            for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(at, at).inflate(6))) {
+                helper.assertFalse(RaceMobs.isMobWeapon(drop.getItem()), "a race weapon dropped: " + drop.getItem());
+                helper.assertFalse(weapons.contains(drop.getItem().getItem()), "a race weapon dropped: " + drop.getItem());
+            }
+            helper.assertTrue(weapons.size() >= 7, "seven kinds hold a weapon: " + weapons);
+            helper.succeed();
+        });
+    }
 }

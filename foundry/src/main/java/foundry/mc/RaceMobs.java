@@ -45,6 +45,12 @@ import net.minecraft.world.phys.Vec3;
  *   <li><b>Minions.</b> The Nether Warden calls them with {@link #spawn}.</li>
  *   <li><b>Looks.</b> The head look sits in the head slot; back looks (and a witch's hat) ride as displays
  *   ({@link MobRig}), put back each time the mob loads. Nothing it wears or holds ever drops.</li>
+ *   <li><b>Weapons.</b> It holds its race's own Foundry weapon (owner 2026-11-30), tier 1 in the wild and tier 2 when
+ *   the Nether Warden calls it, and its melee blow is that weapon's: the weapon's attack damage counts through its
+ *   attribute modifiers. A weapon's abilities never fire for a mob (they are for a player's hand). The weapon is marked
+ *   ({@link #MOB_WEAPON}) and never drops: every slot's drop chance is 0, the mob cannot pick up loot (so it never
+ *   swaps the weapon for something else), and any marked weapon that reaches the ground by some other route is removed
+ *   as it lands. A race mob from before this is armed when it next loads.</li>
  *   <li><b>Traits.</b> Set once when it is made (size, health, knockback, a lasting effect), and on its hits.</li>
  *   <li><b>Drops.</b> Its own vanilla drops; killed by a player, 1 in 20 also drops a Soul Shard (never a Warden minion).</li>
  * </ul>
@@ -55,6 +61,8 @@ public final class RaceMobs {
     private RaceMobs() {}
 
     private static final String KIND_PREFIX = "foundry.race_mob.";
+    /** Marks a race mob's weapon (in the stack's custom data), so it can never be taken from the world. */
+    public static final String MOB_WEAPON = "foundry_race_mob_weapon";
     private static final Map<UUID, MobRig.Rig> RIGS = new HashMap<>();
     private static final Random RANDOM = new Random();
     /** The wild roll. A test may replace it to force or stop a swap. */
@@ -64,11 +72,20 @@ public final class RaceMobs {
 
     static void register() {
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            // a race mob's weapon on the ground by any route: it is not the players' to take
+            if (entity instanceof net.minecraft.world.entity.item.ItemEntity drop && isMobWeapon(drop.getItem())) {
+                drop.discard();
+                return;
+            }
             if (!(entity instanceof Mob mob)) return;
             var tags = mob.entityTags();
             if (tags.contains(RaceMobRules.TAG)) {
                 Kind kind = kindOf(mob);
-                if (kind != null) rig(mob, kind);
+                if (kind != null) {
+                    rig(mob, kind);
+                    // a race mob from before the weapons (or one whose hand was emptied) is armed again
+                    if (!isMobWeapon(mob.getMainHandItem())) arm(mob, kind);
+                }
                 return;
             }
             if (!tags.contains(RaceMobRules.NATURAL)) return;
@@ -173,11 +190,30 @@ public final class RaceMobs {
             ItemStack look = stack(kind.head(), 1);
             if (!look.isEmpty()) mob.setItemSlot(EquipmentSlot.HEAD, HeadVisual.marked(look));
         }
-        if (kind.weapon() != null) {
-            Item w = BuiltInRegistries.ITEM.getValue(Identifier.parse(kind.weapon()));
-            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(w));
-        }
+        arm(mob, kind);
         for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0f);
+    }
+
+    /**
+     * Puts the kind's race weapon in the mob's hand, marked and never droppable, and stops the mob picking up loot (a mob
+     * that picks up a better item swaps it into its hand). A Warden minion holds a tier better.
+     */
+    public static void arm(Mob mob, Kind kind) {
+        mob.setCanPickUpLoot(false);
+        String id = RaceMobRules.weaponFor(kind, mob.entityTags().contains(NetherWarden.ADD_TAG));
+        if (id == null) return;
+        ItemStack weapon = stack(id, 1);
+        if (weapon.isEmpty()) return;
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, weapon,
+                t -> t.putBoolean(MOB_WEAPON, true));
+        mob.setItemSlot(EquipmentSlot.MAINHAND, weapon);
+        mob.setDropChance(EquipmentSlot.MAINHAND, 0f);
+    }
+
+    /** True for a race mob's weapon (marked when it was put in the mob's hand). */
+    public static boolean isMobWeapon(ItemStack stack) {
+        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().getBooleanOr(MOB_WEAPON, false);
     }
 
     /** A trait on a race mob's hit (melee, or its arrow or trident). */

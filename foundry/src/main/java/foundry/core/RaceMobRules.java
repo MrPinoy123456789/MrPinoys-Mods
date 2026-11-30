@@ -42,7 +42,12 @@ public final class RaceMobRules {
         HEX
     }
 
-    /** One kind: the vanilla mob it is made from (for the Warden's summons), name, size, looks, weapon, extra health and trait. */
+    /**
+     * One kind: the vanilla mob it is made from (for the Warden's summons), name, size, looks, weapon, extra health and
+     * trait. The weapon is its race's own Foundry weapon (owner 2026-11-30: "we should give them their race weapons and
+     * attack with those ... Don't drop race weapons"), named without its tier ({@link #weaponFor} adds it), or null for
+     * a mob that cannot fight with one (a witch only throws potions).
+     */
     public record Kind(String id, String race, String base, String name, double scale, String head, String back,
                        String weapon, double bonusHealth, Trait trait) {
         /** Whether a player's kill can drop a Soul Shard: every kind but the Drakari Wight (wither skeleton farms). */
@@ -53,21 +58,30 @@ public final class RaceMobRules {
 
     public static final List<Kind> KINDS = List.of(
             new Kind("skeletal_dwarf", "azrak", "minecraft:skeleton", "Skeletal Dwarf", 0.8, "kingdoms:dwarf_beard", null,
-                    "minecraft:stone_axe", 4, Trait.STURDY),
+                    "kingdoms:azrak_pick", 4, Trait.STURDY),
             new Kind("goblin_raider", "goblin", "minecraft:zombie", "Goblin Raider", 0.75, "kingdoms:goblin_ears",
-                    "kingdoms:goblin_sack", "minecraft:stone_sword", 0, Trait.PULL),
+                    "kingdoms:goblin_sack", "kingdoms:goblin_snaghook", 0, Trait.PULL),
             new Kind("drowned_merfolk", "azurius", "minecraft:drowned", "Drowned Merfolk", 1.0, "kingdoms:merfolk_fins",
-                    "kingdoms:dorsal_fin", "minecraft:trident", 0, Trait.SWIM),
+                    "kingdoms:dorsal_fin", "kingdoms:azurius_trident", 0, Trait.SWIM),
             new Kind("zombie_fairy", "everdelle", "minecraft:zombie", "Zombie Fairy", 0.75, null, "kingdoms:fairy_wings",
-                    null, 0, Trait.GLIDE),
+                    "kingdoms:everdelle_wand", 0, Trait.GLIDE),
             new Kind("rogue_fae", "faeloria", "minecraft:skeleton", "Rogue Fae", 0.9, "kingdoms:antler_circlet",
-                    "kingdoms:fae_wings", null, 0, Trait.SLOW),
+                    "kingdoms:fae_wings", "kingdoms:faeloria_staff", 0, Trait.SLOW),
             new Kind("drakari_wight", "drakari", "minecraft:wither_skeleton", "Drakari Wight", 1.0, "kingdoms:drakari_crest", null,
-                    "minecraft:stone_sword", 6, Trait.IGNITE),
+                    "kingdoms:drakari_claws", 6, Trait.IGNITE),
             new Kind("skarn_reaver", "skarn", "minecraft:zombie", "Skarn Reaver", 1.1, "kingdoms:skarn_helm", null,
-                    "minecraft:iron_axe", 6, Trait.HEAVY),
+                    "kingdoms:skarn_harpoon", 6, Trait.HEAVY),
             new Kind("sheldorian_hexer", "shel_dorian", "minecraft:witch", "Shel'dorian Hexer", 1.0, "kingdoms:sheldorian_hat",
                     "kingdoms:sheldorian_wings", null, 0, Trait.HEX));
+
+    /** The race weapon's tier a wild race mob holds, and the tier the Nether Warden's minions hold. */
+    public static final int WILD_WEAPON_TIER = 1;
+    public static final int MINION_WEAPON_TIER = 2;
+
+    /** The race weapon item a race mob of this kind holds (a Warden minion a tier better), or null for none. */
+    public static String weaponFor(Kind kind, boolean minion) {
+        return kind.weapon() == null ? null : kind.weapon() + "_" + (minion ? MINION_WEAPON_TIER : WILD_WEAPON_TIER);
+    }
 
     /** The kinds the Nether Warden calls up: ones that can stand in the Nether. */
     public static final List<String> WARDEN_KINDS = List.of("skeletal_dwarf", "goblin_raider", "zombie_fairy",
