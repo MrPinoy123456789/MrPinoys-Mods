@@ -1060,7 +1060,8 @@ public final class NetherWarden {
                 var mine = split.getOrDefault(id, List.of());
                 List<String> names = new ArrayList<>();
                 for (var prize : mine) {
-                    ItemStack stack = RaceMobs.stack(prize.item(), prize.count());
+                    ItemStack stack = NetherWardenPlan.ARMOUR_PRIZE.equals(prize.item()) ? armourPiece()
+                            : RaceMobs.stack(prize.item(), prize.count());
                     if (stack.isEmpty()) continue;
                     names.add((prize.count() > 1 ? prize.count() + " " : "") + stack.getHoverName().getString());
                     p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
@@ -1073,6 +1074,30 @@ public final class NetherWarden {
                 p.sendSystemMessage(Component.literal(names.isEmpty() ? "The loot went to the others this time."
                         : "Your share: " + String.join(", ", names) + "."), false);
             }
+        }
+
+        /**
+         * The armour prize: a random netherite helmet, chestplate, leggings or boots, with a random vanilla trim (any
+         * pattern, any material) and enchants rolled as an enchanting table does at level 30, from the enchanting table's
+         * own list, so never a curse or a treasure enchant.
+         */
+        ItemStack armourPiece() {
+            var pieces = NetherWardenPlan.ARMOUR_PIECES;
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                    net.minecraft.resources.Identifier.parse(pieces.get(random.nextInt(pieces.size()))));
+            ItemStack stack = new ItemStack(item);
+            var access = level.registryAccess();
+            var rnd = net.minecraft.util.RandomSource.create(random.nextLong());
+            var patterns = access.lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN).listElements().toList();
+            var materials = access.lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL).listElements().toList();
+            if (!patterns.isEmpty() && !materials.isEmpty()) {
+                stack.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.equipment.trim.ArmorTrim(
+                        materials.get(random.nextInt(materials.size())), patterns.get(random.nextInt(patterns.size()))));
+            }
+            var table = access.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .get(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE);
+            return net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(rnd, stack,
+                    NetherWardenPlan.ARMOUR_ENCHANT_LEVEL, access, table);
         }
 
         /** Pays Sovereigns into a fighter's bank through Charter Currency's console command, as income from "warden". */

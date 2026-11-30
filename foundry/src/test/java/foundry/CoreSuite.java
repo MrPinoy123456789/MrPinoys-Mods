@@ -1989,8 +1989,9 @@ public final class CoreSuite {
             var set = foundry.core.NetherWardenPlan.lootSet(lr);
             var want = new java.util.LinkedHashMap<String, Integer>();
             for (var prize : set) want.merge(prize.item(), prize.count(), Integer::sum);
-            check(want.get("minecraft:netherite_ingot") == 2 && want.get(foundry.core.NetherWardenPlan.ANCIENT_EMBER) == 3
-                    && want.get(foundry.core.NetherWardenPlan.SOUL_SHARD) == 4, "2 ingots, 3 Embers and 4 Shards every kill");
+            check(want.get("minecraft:netherite_ingot") == 2 && want.get(foundry.core.NetherWardenPlan.ANCIENT_EMBER) == 1
+                    && want.get(foundry.core.NetherWardenPlan.SOUL_SHARD) == 4 && want.get(foundry.core.NetherWardenPlan.ARMOUR_PRIZE) == 1,
+                    "2 ingots, 1 Ember, 4 Shards and one armour piece every kill");
             check(set.stream().noneMatch(p -> p.item().contains("gold") || p.item().contains("coin")),
                     "no gold item in the loot (coin is paid apart)");
             if (want.containsKey(foundry.core.NetherWardenPlan.TROPHY)) trophies++;

@@ -168,9 +168,24 @@ public final class NetherWardenGameTest {
                                 var ember = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.ANCIENT_EMBER));
                                 var shard = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.SOUL_SHARD));
                                 var inv = player.getInventory();
-                                helper.assertTrue(inv.countItem(Items.NETHERITE_INGOT) == 2 && inv.countItem(ember) == 3 && inv.countItem(shard) == 4,
-                                        "the only fighter got the whole big haul: 2 ingots, 3 Embers, 4 Shards, got "
+                                helper.assertTrue(inv.countItem(Items.NETHERITE_INGOT) == 2 && inv.countItem(ember) == 1 && inv.countItem(shard) == 4,
+                                        "the only fighter got the whole big haul: 2 ingots, 1 Ember, 4 Shards, got "
                                                 + inv.countItem(Items.NETHERITE_INGOT) + " " + inv.countItem(ember) + " " + inv.countItem(shard));
+                                int pieces = 0;
+                                for (int i = 0; i < inv.getContainerSize(); i++) {
+                                    var st = inv.getItem(i);
+                                    if (!(st.is(Items.NETHERITE_HELMET) || st.is(Items.NETHERITE_CHESTPLATE) || st.is(Items.NETHERITE_LEGGINGS)
+                                            || st.is(Items.NETHERITE_BOOTS))) continue;
+                                    pieces++;
+                                    helper.assertTrue(st.get(net.minecraft.core.component.DataComponents.TRIM) != null, "the armour piece is trimmed");
+                                    var ench = st.getEnchantments();
+                                    helper.assertTrue(!ench.isEmpty(), "and enchanted");
+                                    for (var e : ench.keySet()) {
+                                        helper.assertFalse(e.is(net.minecraft.tags.EnchantmentTags.CURSE), "never a curse: " + e);
+                                        helper.assertFalse(e.is(net.minecraft.tags.EnchantmentTags.TREASURE), "never a treasure enchant: " + e);
+                                    }
+                                }
+                                helper.assertValueEqual(pieces, 1, "one netherite armour piece");
                                 helper.assertTrue(NetherWarden.lastCoin().getOrDefault(player.getUUID(), 0) == NetherWardenPlan.COIN
                                         && NetherWarden.lastCoin().size() == 1, "and all 500 Sovereigns: " + NetherWarden.lastCoin());
                                 var split = NetherWarden.lastSplit();

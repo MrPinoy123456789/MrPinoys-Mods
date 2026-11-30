@@ -268,6 +268,12 @@ public final class NetherWardenPlan {
     public static final String WEAPON = "kingdoms:soulrender";
 
     public static final String INGOT = "minecraft:netherite_ingot";
+    /** Stands for one random netherite armour piece, trimmed and enchanted when it is given (foundry.mc.NetherWarden). */
+    public static final String ARMOUR_PRIZE = "foundry:warden_armour";
+    /** The four pieces the armour prize picks from, and the enchanting table level its enchants are rolled at. */
+    public static final List<String> ARMOUR_PIECES = List.of("minecraft:netherite_helmet", "minecraft:netherite_chestplate",
+            "minecraft:netherite_leggings", "minecraft:netherite_boots");
+    public static final int ARMOUR_ENCHANT_LEVEL = 30;
 
     /** The Trophy's chance in the one set a kill gives, the same however many fought. */
     public static final double TROPHY_CHANCE = 0.25;
@@ -276,14 +282,16 @@ public final class NetherWardenPlan {
 
     /**
      * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"; 2026-11-30: "Big haul", since a key is
-     * hard to get): 2 netherite ingots, 3 Ancient Embers and 4 Soul Shards every kill, the Trophy at 25 percent, and
-     * {@link #COIN} Sovereigns paid apart ({@link #coinShares}). No gold item.
+     * hard to get, then "only drop 1 ancient ember each time" and "a random trimmed piece of netherite armour with random
+     * enchants"): 2 netherite ingots, 1 Ancient Ember, 4 Soul Shards and one {@link #ARMOUR_PRIZE} piece every kill, the Trophy
+     * at 25 percent, and {@link #COIN} Sovereigns paid apart ({@link #coinShares}). No gold item.
      */
     public static List<Prize> lootSet(Random random) {
         List<Prize> out = new ArrayList<>();
         out.add(new Prize(INGOT, 2));
-        out.add(new Prize(ANCIENT_EMBER, 3));
+        out.add(new Prize(ANCIENT_EMBER, 1));
         out.add(new Prize(SOUL_SHARD, 4));
+        out.add(new Prize(ARMOUR_PRIZE, 1));
         if (random.nextDouble() < TROPHY_CHANCE) out.add(new Prize(TROPHY, 1));
         return out;
     }
