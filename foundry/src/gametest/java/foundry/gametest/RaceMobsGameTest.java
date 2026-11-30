@@ -207,4 +207,106 @@ public final class RaceMobsGameTest {
             helper.succeed();
         });
     }
+    @SuppressWarnings("removal")
+    private static net.minecraft.server.level.ServerPlayer standing(GameTestHelper helper, double x, double z) {
+        var p = helper.makeMockServerPlayerInLevel();
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        var at = helper.absoluteVec(new Vec3(x, 2, z));
+        p.snapTo(at.x, at.y, at.z, 0f, 0f);
+        return p;
+    }
+
+    private static Mob still(GameTestHelper helper, String kind, double x, double z, String... tags) {
+        Vec3 at = helper.absoluteVec(new Vec3(x, 2, z));
+        Mob mob = RaceMobs.spawn(helper.getLevel(), RaceMobRules.byId(kind).orElseThrow(), at.x, at.y, at.z, tags);
+        mob.setNoAi(true);
+        return mob;
+    }
+
+    /**
+     * Owner 2026-11-30, "Hooks pull players": a Goblin Raider hooks a player in reach and drags them toward it, then waits
+     * out its cooldown; it will not pull through a low wall in the way, onto lava, or on kingdom land.
+     */
+    @GameTest(maxTicks = 20)
+    public void aHookPullsAPlayerOnlyWhenItIsSafe(GameTestHelper helper) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 1, z), net.minecraft.world.level.block.Blocks.STONE);
+        var saved = RaceMobs.landCheck;
+        try {
+            RaceMobs.landCheck = (d, x1, z1, x2, z2) -> false;
+            Mob goblin = still(helper, "goblin_raider", 1.5, 0.5);
+            var p = standing(helper, 6.5, 0.5);
+            String why = foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, true);
+            helper.assertTrue(why == null, "the hook did not pull: " + why + " (" + p.gameMode.getGameModeForPlayer() + ")");
+            helper.assertTrue(p.getDeltaMovement().x < -0.3, "the pull is not toward the goblin: " + p.getDeltaMovement());
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, false), "cooldown", "a second pull inside the cooldown");
+            // a low wall across the path: the goblin sees over it, the player's feet would hit it
+            Mob walled = still(helper, "goblin_raider", 1.5, 2.5);
+            var p2 = standing(helper, 6.5, 2.5);
+            helper.setBlock(new BlockPos(4, 2, 2), net.minecraft.world.level.block.Blocks.STONE);
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(walled, p2, false), "a wall in the way", "a pull through a wall");
+            // lava where the pull would leave them
+            Mob over = still(helper, "skarn_reaver", 1.5, 4.5);
+            var p3 = standing(helper, 6.5, 4.5);
+            helper.setBlock(new BlockPos(3, 2, 4), net.minecraft.world.level.block.Blocks.LAVA);
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(over, p3, false), "no safe landing", "a pull onto lava");
+            helper.setBlock(new BlockPos(3, 2, 4), net.minecraft.world.level.block.Blocks.AIR);
+            // kingdom land
+            RaceMobs.landCheck = (d, x1, z1, x2, z2) -> true;
+            Mob claimed = still(helper, "goblin_raider", 1.5, 6.5);
+            var p4 = standing(helper, 6.5, 6.5);
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(claimed, p4, false), "kingdom land", "a pull on kingdom land");
+            for (Mob m : new Mob[] {goblin, walled, over, claimed}) m.discard();
+        } finally {
+            RaceMobs.landCheck = saved;
+        }
+        helper.succeed();
+    }
+
+    /** "Drakari venom": a Drakari Wight's claws poison, short in the wild and longer for a Warden minion. */
+    @GameTest(maxTicks = 20)
+    public void drakariClawsPoisonByTier(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Mob wild = still(helper, "drakari_wight", 1.5, 1.5);
+        Mob minion = still(helper, "drakari_wight", 1.5, 5.5, foundry.mc.NetherWarden.ADD_TAG);
+        RaceArmsGameTest.ready(wild);
+        RaceArmsGameTest.ready(minion);
+        var a = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(3.5, 2, 1.5));
+        var b = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(3.5, 2, 5.5));
+        helper.assertTrue(wild.doHurtTarget(level, a) && minion.doHurtTarget(level, b), "the claws did not land");
+        var pa = a.getEffect(MobEffects.POISON);
+        var pb = b.getEffect(MobEffects.POISON);
+        helper.assertTrue(pa != null && pa.getDuration() <= RaceMobRules.VENOM_WILD_TICKS && pa.getDuration() > RaceMobRules.VENOM_WILD_TICKS - 5
+                && pa.getAmplifier() == 0, "wild venom: " + pa);
+        helper.assertTrue(pb != null && pb.getDuration() > RaceMobRules.VENOM_WILD_TICKS && pb.getAmplifier() == 0, "minion venom: " + pb);
+        for (var e : new net.minecraft.world.entity.LivingEntity[] {wild, minion, a, b}) e.discard();
+        helper.succeed();
+    }
+
+    /**
+     * "Ranged bolts": a Rogue Fae's staff bolt strikes for the staff's damage with the staff's poison and the Fae's own
+     * Slow; a bolt that meets a glass wall stops there, leaving the target and the glass as they were.
+     */
+    @GameTest(maxTicks = 40)
+    public void aRogueFaeShootsItsStaffBolt(GameTestHelper helper) {
+        Mob fae = still(helper, "rogue_fae", 1.5, 1.5);
+        Mob blocked = still(helper, "rogue_fae", 1.5, 5.5);
+        // the golems stand clear of the structure's edge (one too close takes wall damage)
+        var target = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(6.0, 2, 1.5));
+        var safe = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(6.0, 2, 5.5));
+        for (int y = 2; y <= 5; y++) for (int z = 4; z <= 7; z++) helper.setBlock(new BlockPos(3, y, z), net.minecraft.world.level.block.Blocks.GLASS);
+        float before = target.getHealth();
+        helper.assertTrue(foundry.mc.RaceMobAbilities.fire(fae, target), "no bolt");
+        helper.assertTrue(foundry.mc.RaceMobAbilities.fire(blocked, safe), "no second bolt");
+        helper.runAfterDelay(15, () -> {
+            helper.assertTrue(target.getHealth() <= before - 5.5f, "the bolt did not strike for the staff's damage: " + (before - target.getHealth()));
+            helper.assertTrue(target.hasEffect(MobEffects.POISON), "the staff's poison did not land");
+            helper.assertTrue(target.hasEffect(MobEffects.SLOWNESS), "the Fae's Slow did not land with the bolt");
+            helper.assertTrue(safe.getHealth() == safe.getMaxHealth(), "a bolt went through glass: " + safe.getHealth() + " of "
+                    + safe.getMaxHealth() + ", last hurt by " + safe.getLastDamageSource());
+            helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.GLASS, new BlockPos(3, 3, 5));
+            for (var e : new net.minecraft.world.entity.LivingEntity[] {fae, blocked, target, safe}) e.discard();
+            helper.succeed();
+        });
+    }
 }

@@ -2072,6 +2072,20 @@ public final class CoreSuite {
             check(java.nio.file.Files.isRegularFile(java.nio.file.Path.of("examples/content/kingdoms/items",
                     foundry.core.RaceMobRules.weaponFor(k, false).substring("kingdoms:".length()) + ".json")), k.id() + " weapon exists");
         }
+        // owner 2026-11-30: "Hooks pull players, Drakari venom, Ranged bolts"
+        var ability = new java.util.HashMap<String, foundry.core.RaceMobRules.Ability>();
+        for (var k : kinds) ability.put(k.id(), foundry.core.RaceMobRules.abilityOf(k));
+        check(ability.get("goblin_raider") == foundry.core.RaceMobRules.Ability.HOOK
+                && ability.get("skarn_reaver") == foundry.core.RaceMobRules.Ability.HOOK, "the hooks pull");
+        check(ability.get("drakari_wight") == foundry.core.RaceMobRules.Ability.VENOM, "the claws poison");
+        check(ability.get("drowned_merfolk") == foundry.core.RaceMobRules.Ability.BOLT && ability.get("rogue_fae") == foundry.core.RaceMobRules.Ability.BOLT
+                && ability.get("zombie_fairy") == foundry.core.RaceMobRules.Ability.BOLT, "the trident, staff and wand shoot");
+        check(ability.get("skeletal_dwarf") == foundry.core.RaceMobRules.Ability.NONE
+                && ability.get("sheldorian_hexer") == foundry.core.RaceMobRules.Ability.NONE, "the pick and the witch have none");
+        check(foundry.core.RaceMobRules.HOOK_MIN < foundry.core.RaceMobRules.HOOK_MAX && foundry.core.RaceMobRules.HOOK_PULL_BLOCKS <= 4,
+                "the hook stays short");
+        check(foundry.core.RaceMobRules.VENOM_WILD_TICKS < foundry.core.RaceMobRules.VENOM_MINION_TICKS
+                && foundry.core.RaceMobRules.VENOM_MINION_TICKS <= 100, "venom is short and mild");
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("deep")).get().id().equals("skeletal_dwarf"),
                 "deep skeletons become dwarves");
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("forest")).get().id().equals("rogue_fae"),

@@ -83,6 +83,49 @@ public final class RaceMobRules {
         return kind.weapon() == null ? null : kind.weapon() + "_" + (minion ? MINION_WEAPON_TIER : WILD_WEAPON_TIER);
     }
 
+    /** What a race mob does with its race weapon (owner 2026-11-30: "Hooks pull players, Drakari venom, Ranged bolts"). */
+    public enum Ability {
+        NONE,
+        /** Now and then hooks the player it hunts and drags them a few blocks closer (snaghook, harpoon). */
+        HOOK,
+        /** Its hit poisons (Drakari claws). */
+        VENOM,
+        /** Shoots its weapon's bolt from range, melee up close (trident, staff, wand). */
+        BOLT
+    }
+
+    /** The ability of a kind, by its weapon. */
+    public static Ability abilityOf(Kind kind) {
+        if (kind.weapon() == null) return Ability.NONE;
+        return switch (kind.weapon()) {
+            case "kingdoms:goblin_snaghook", "kingdoms:skarn_harpoon" -> Ability.HOOK;
+            case "kingdoms:drakari_claws" -> Ability.VENOM;
+            case "kingdoms:azurius_trident", "kingdoms:faeloria_staff", "kingdoms:everdelle_wand" -> Ability.BOLT;
+            default -> Ability.NONE;
+        };
+    }
+
+    /** The hook: in reach from 3 to 10 blocks, drags at most 3 blocks, once in 8 seconds per mob. */
+    public static final double HOOK_MIN = 3.0;
+    public static final double HOOK_MAX = 10.0;
+    public static final double HOOK_PULL_BLOCKS = 3.0;
+    /** The shove per block of pull (blocks a tick), and its small lift so the pull clears a step. */
+    public static final double HOOK_SPEED_PER_BLOCK = 0.2;
+    public static final double HOOK_LIFT = 0.32;
+    public static final int HOOK_COOLDOWN_TICKS = 160;
+    /** Drakari venom: Poison I for 3 s in the wild, 5 s for a Warden minion. */
+    public static final int VENOM_WILD_TICKS = 60;
+    public static final int VENOM_MINION_TICKS = 100;
+    /** Bolts: shot from 4.5 to 16 blocks (closer it fights in melee), and they fly 30 ticks at most. */
+    public static final double BOLT_MIN = 4.5;
+    public static final double BOLT_MAX = 16;
+    public static final int BOLT_LIFE_TICKS = 30;
+
+    /** Ticks between a mob's bolts: the heavy trident 5 s, the staff and wand 3 s. */
+    public static int boltCooldown(Kind kind) {
+        return "kingdoms:azurius_trident".equals(kind.weapon()) ? 100 : 60;
+    }
+
     /** The kinds the Nether Warden calls up: ones that can stand in the Nether. */
     public static final List<String> WARDEN_KINDS = List.of("skeletal_dwarf", "goblin_raider", "zombie_fairy",
             "drakari_wight", "skarn_reaver");

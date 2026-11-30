@@ -71,10 +71,12 @@ public final class RaceMobs {
     public static CinderWarden.LandCheck landCheck = (d, x1, z1, x2, z2) -> CinderWarden.landCheck.held(d, x1, z1, x2, z2);
 
     static void register() {
+        RaceMobAbilities.register();
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             // a race mob's weapon on the ground by any route: it is not the players' to take
             if (entity instanceof net.minecraft.world.entity.item.ItemEntity drop && isMobWeapon(drop.getItem())) {
-                drop.discard();
+                // not inside the load callback itself (review LOW 1): the server runs it straight after
+                level.getServer().execute(drop::discard);
                 return;
             }
             if (!(entity instanceof Mob mob)) return;
@@ -83,6 +85,7 @@ public final class RaceMobs {
                 Kind kind = kindOf(mob);
                 if (kind != null) {
                     rig(mob, kind);
+                    RaceMobAbilities.install(mob, kind);
                     // a race mob from before the weapons (or one whose hand was emptied) is armed again
                     if (!isMobWeapon(mob.getMainHandItem())) arm(mob, kind);
                 }
@@ -101,6 +104,7 @@ public final class RaceMobs {
             if (!RaceMobRules.wildSwap(true, false, held, 0)) return;
             dress(mob, kind.get());
             rig(mob, kind.get());
+            RaceMobAbilities.install(mob, kind.get());
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             var rig = RIGS.remove(entity.getUUID());
@@ -232,6 +236,7 @@ public final class RaceMobs {
             case HEX -> hit.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, RaceMobRules.HEX_TICKS, 0), attacker);
             default -> {}
         }
+        if (RaceMobRules.abilityOf(kind) == RaceMobRules.Ability.VENOM) RaceMobAbilities.venom(attacker, hit);
     }
 
     /** The kind a race mob was made as, or null. */
@@ -276,6 +281,7 @@ public final class RaceMobs {
     static void clear() {
         for (var rig : RIGS.values()) MobRig.detach(rig);
         RIGS.clear();
+        RaceMobAbilities.clear();
     }
 
     private static MobEffectInstance forever(net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
