@@ -72,6 +72,7 @@ public final class CharterCurrencyMod implements ModInitializer {
     private JsonStateFile<chartercurrency.core.SpawnBuyer.State> buyerFile;
     private JsonStateFile<SpawnTurnIns.Sites> buyerSitesFile;
     private JsonStateFile<chartercurrency.core.Rounds.State> roundsFile;
+    private JsonStateFile<chartercurrency.core.StatsBoard.State> statsFile;
 
     @Override
     public void onInitialize() {
@@ -235,6 +236,24 @@ public final class CharterCurrencyMod implements ModInitializer {
         services.votes = votes;
         votes.register();
 
+        // The stats sidebar (owner, 2026-11-30): on for everyone, /stats turns it off and on, saved.
+        statsFile = new JsonStateFile<>(configDir, "stats_sidebar.json", chartercurrency.core.StatsBoard.State.class);
+        // Only a preference, not money: a file that cannot be read starts empty (everyone on) instead of stopping the
+        // server, and the next save replaces it.
+        chartercurrency.core.StatsBoard.State statsState;
+        try {
+            statsState = statsFile.load();
+        } catch (RuntimeException bad) {
+            LOG.warn("stats_sidebar.json could not be read; the stats sidebar starts on for everyone", bad);
+            statsState = new chartercurrency.core.StatsBoard.State();
+        }
+        chartercurrency.core.StatsBoard statsBoard = new chartercurrency.core.StatsBoard(statsState, statsFile::markDirty);
+        statsFile.bind(() -> statsBoard.locked(JsonStateFile::toJson));
+        StatsSidebar stats = new StatsSidebar(services, statsBoard);
+        services.stats = stats;
+        stats.icons = StatsIcons.installIfPresent();
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> stats.left(handler.getPlayer()));
+
         EconomyService service = economy;
         EconomyApi.Holder.set(service, leaderboard, currencies, catalog);
 
@@ -249,6 +268,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.enderTabs.registerCommands(dispatcher);
             services.rounds.registerCommands(dispatcher);
             votes.registerCommands(dispatcher);
+            stats.registerCommands(dispatcher);
             new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
             new ShopCommands(service, catalog, log, settings).register(dispatcher);
@@ -277,6 +297,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.rounds.joined(player);
             valorTag.changed(player.getUUID());
             votes.joined(player);
+            stats.joined(player);
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -286,6 +307,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.turnIns.tick(server);
             services.rounds.tick(server);
             votes.tick(server);
+            stats.tick(server);
             // Coin from an older release (other lore) would not stack with new coin, so
             // carried coin is brought up to date every few seconds. Unchanged stacks cost
             // one comparison each.
@@ -305,6 +327,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             SaveAlarm.server = null;
             valorTag.stopping();
             votes.stopping();
+            stats.stopping();
             LOG.info("Flushing economy before shutdown");
             economy.shutdown();
             store.close();
@@ -323,6 +346,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             buyerSitesFile.close();
             services.rounds.forget();
             roundsFile.close();
+            statsFile.close();
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {

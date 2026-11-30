@@ -35,6 +35,10 @@ dependencies {
     // Charter's published api, compile time only. The real classes come from Charter at
     // runtime; the stub module is never shipped (see charter-api-stub/build.gradle.kts).
     compileOnly(project(":charter-api-stub"))
+
+    // The stats sidebar icons go into the Polymer pack Foundry already serves. Compile time only: the server's own
+    // polymer-bundled provides it, and StatsIcons checks it is loaded first.
+    compileOnly("eu.pb4:polymer-resource-pack:0.18.5+26.3")
 }
 
 repositories {

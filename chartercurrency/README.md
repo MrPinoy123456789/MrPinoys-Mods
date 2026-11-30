@@ -472,6 +472,23 @@ Owner, 2026-11-29: one vote pays one Vote Key; all shown sites in one UTC day pa
 `maxLevel` (an enchanted book; skipped when no mod adds it), or `armour` (`diamond` or `netherite`: a random piece with
 a random vanilla trim), plus `name` and `announce`. State is `vote_state.json`.
 
+## Stats sidebar
+
+A sidebar on the right for every player (owner, 2026-11-30): Sovereigns in the bank (whole, with commas), Valor
+as left to spend over all ever earned (`215/500`, the lifetime total from the purple V), their kingdom's Renown and
+their Pit ELO. A dash means no kingdom, or no rating yet.
+
+- Each value line starts with an icon: a coin, a star, a crown, crossed swords. They are glyphs of the font
+  `chartercurrency:stats`, added to the Polymer resource pack when Polymer is on the server. Bedrock players
+  (Floodgate UUIDs) and servers without Polymer get the lines without icons.
+
+- `/stats` turns it off and on. The choice is saved in `stats_sidebar.json`.
+- ELO is read from the vanilla objective `pit_elo` (a dummy the Pit writes). No objective or no score shows a dash.
+- Each player's sidebar is sent by packets; the server scoreboard never holds it. The red numbers are blank.
+- It steps aside for any other sidebar. While the server scoreboard shows an objective in the sidebar slot (or the
+  player's team colour slot), ours is taken off; it comes back when the slot is free.
+- Each line's plain text is also its score name, so Bedrock (Geyser) shows the words even without display text.
+
 ## Setting up a server
 
 1. Drop `chartercurrency-0.1.0.jar` in `mods/` next to Fabric API (and Charter, if used).

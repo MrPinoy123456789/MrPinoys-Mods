@@ -104,6 +104,7 @@ public final class EconomyTest {
         happyHour();
         lifetimeValor();
         votes();
+        statsBoard();
         dungeonIncome();
         playerTextInSovereigns();
         typedAmounts();
@@ -2051,6 +2052,42 @@ public final class EconomyTest {
                 book.stat(PlayerBook.incomeStat("dungeon"), 100, 1) == 28160
                         && book.stat(PlayerBook.incomeStat("dungeon"), 100, 7) == 28224);
         check("the sources with income are listed", book.incomeSources().equals(new java.util.TreeSet<>(List.of("dungeon"))));
+    }
+
+    private static void statsBoard() {
+        java.util.List<StatsBoard.Line> lines = StatsBoard.lines(64L * 2261 + 63, 215, 1500, 4300L, 1200);
+        java.util.List<String> text = new java.util.ArrayList<>();
+        for (StatsBoard.Line l : lines) text.add(l.text());
+        check("stats sidebar: the owner's layout, whole Sovereigns with commas (" + text + ")",
+                text.equals(java.util.List.of("------", "Sovereigns 2,261", "Valor 215/1,500", "Renown 4,300", "ELO 1,200",
+                        "--------")));
+        java.util.List<StatsBoard.Line> bare = StatsBoard.lines(0, 0, 0, null, null);
+        check("stats sidebar: a dash with no kingdom and no rating",
+                bare.get(3).text().equals("Renown -") && bare.get(4).text().equals("ELO -")
+                        && bare.get(1).text().equals("Sovereigns 0") && bare.get(2).text().equals("Valor 0/0"));
+        check("stats sidebar: lifetime Valor never shows below what is left",
+                StatsBoard.lines(0, 300, 120, null, null).get(2).text().equals("Valor 300/300"));
+        check("stats sidebar: an icon on each value line, none on the rules, never in the plain text",
+                lines.get(0).icon() == 0 && lines.get(5).icon() == 0 && lines.get(1).icon() == StatsBoard.COIN
+                        && lines.get(2).icon() == StatsBoard.STAR && lines.get(3).icon() == StatsBoard.CROWN
+                        && lines.get(4).icon() == StatsBoard.SWORDS
+                        && text.stream().noneMatch(x -> x.chars().anyMatch(c -> c >= 0xE000 && c <= 0xF8FF)));
+        check("stats sidebar: every line name differs and fits 40 characters",
+                new java.util.HashSet<>(text).size() == text.size() && text.stream().allMatch(x -> x.length() <= 40));
+        int[] dirty = {0};
+        java.util.UUID a = java.util.UUID.randomUUID();
+        StatsBoard board = new StatsBoard(new StatsBoard.State(), () -> dirty[0]++);
+        check("stats sidebar: on by default", board.shown(a));
+        boolean on = board.toggle(a);
+        check("stats sidebar: /stats turns it off and asks for a save", !on && !board.shown(a) && dirty[0] == 1);
+        StatsBoard.State saved = board.locked(st -> st);
+        StatsBoard reloaded = new StatsBoard(saved, null);
+        check("stats sidebar: off is remembered after a restart", !reloaded.shown(a));
+        check("stats sidebar: /stats again turns it back on", reloaded.toggle(a) && reloaded.shown(a)
+                && reloaded.locked(st -> st.off.isEmpty()));
+        StatsBoard.State hand = new StatsBoard.State();
+        hand.off.add("not a uuid");
+        check("stats sidebar: a bad line in the file is skipped", new StatsBoard(hand, null).shown(a));
     }
 
     private static void votes() {

@@ -41,6 +41,8 @@ final class Services {
     volatile LifetimeValorTag valorTag;
     /** Voting and the Vote Crate (owner, 2026-11-29). */
     volatile Votes votes;
+    /** The stats sidebar (owner, 2026-11-30). */
+    volatile StatsSidebar stats;
     /** The Banks; set once the mod has wired them, null before. */
     BankSites banks;
     BankStation station;

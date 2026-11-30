@@ -33,7 +33,8 @@
       "chartercurrency.SaveFailGameTest",
       "chartercurrency.RenownShopGameTest",
       "chartercurrency.LifetimeValorGameTest",
-      "chartercurrency.VoteGameTest"
+      "chartercurrency.VoteGameTest",
+      "chartercurrency.StatsSidebarGameTest"
     ]
   },
   "depends": {
