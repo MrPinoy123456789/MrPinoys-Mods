@@ -40,18 +40,23 @@ import java.util.function.BiConsumer;
  * are sent.
  *
  * <p>It steps aside for any other sidebar: while the server's scoreboard shows an objective in the sidebar slot (or
- * the player's team colour slot), ours is taken off, and it comes back when the slot is free again.
+ * the player's team colour slot), ours is taken off, and it comes back when the slot is free again. A sidebar another
+ * mod sends by packets cannot be seen on the scoreboard, so such a mod tags the player {@value #OTHER_SIDEBAR_TAG}
+ * while its sidebar is up (Wild Dungeons' trip sidebar). Coming back is always a fresh add, since the other sidebar's
+ * removal may have cleared the slot on the client.
  *
  * <p>The icons are glyphs of this mod's font, served in the Polymer resource pack ({@link StatsIcons}). They are sent
  * only when that pack is on the server, and never to a Bedrock player (a Floodgate UUID), whose client cannot load a
  * Java pack and would draw a box; those players get the same lines without the icon.
  */
-final class StatsSidebar {
+public final class StatsSidebar {
 
     static final String OBJECTIVE = "cc_stats_side";
     /** The Pit writes each player's rating here (a dummy objective). */
     static final String ELO_OBJECTIVE = "pit_elo";
     static final int REFRESH_TICKS = 40;
+    /** An entity tag another mod sets while its own packet sidebar is on the player's screen. */
+    static final String OTHER_SIDEBAR_TAG = "pd.sidebar";
 
     private static final Scoreboard BOARD = new Scoreboard();
 
@@ -61,6 +66,8 @@ final class StatsSidebar {
     private final Map<UUID, List<String>> shown = new HashMap<>();
     /** What the server's sidebar slots held at the last tick, to notice another sidebar coming or going at once. */
     private List<Objective> lastSlots = List.of();
+    /** Players who carried {@link #OTHER_SIDEBAR_TAG} at the last tick, to step aside or come back at once. */
+    private final java.util.Set<UUID> tagged = new java.util.HashSet<>();
     /** Tests swap this to watch the packets. */
     volatile BiConsumer<ServerPlayer, Packet<?>> send = (p, packet) -> p.connection.send(packet);
     /** True once the icon font is in the server's resource pack. Tests set it. */
@@ -91,10 +98,24 @@ final class StatsSidebar {
 
     void left(ServerPlayer player) {
         shown.remove(player.getUUID());
+        tagged.remove(player.getUUID());
+    }
+
+    /** The client is sent back to configuration, which drops its scoreboard; the next refresh adds ours afresh. */
+    void forget(ServerPlayer player) {
+        shown.remove(player.getUUID());
+    }
+
+    /** From the mixin, on the server thread. */
+    public static void reconfiguring(net.minecraft.server.network.ServerGamePacketListenerImpl listener) {
+        Services at = Services.current;
+        StatsSidebar stats = at == null ? null : at.stats;
+        if (stats != null && listener.player != null) stats.forget(listener.player);
     }
 
     void stopping() {
         shown.clear();
+        tagged.clear();
         lastSlots = List.of();
     }
 
@@ -102,8 +123,12 @@ final class StatsSidebar {
         List<Objective> slots = slots(server.getScoreboard());
         boolean slotsChanged = !slots.equals(lastSlots);
         lastSlots = slots;
-        if (!slotsChanged && server.getTickCount() % REFRESH_TICKS != 0) return;
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) refresh(p, slotsChanged);
+        boolean due = slotsChanged || server.getTickCount() % REFRESH_TICKS == 0;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            boolean tag = p.entityTags().contains(OTHER_SIDEBAR_TAG);
+            boolean tagChanged = tag ? tagged.add(p.getUUID()) : tagged.remove(p.getUUID());
+            if (due || tagChanged) refresh(p, slotsChanged);
+        }
     }
 
     /** Every sidebar slot's objective (nulls kept), in a fixed order. */
@@ -118,6 +143,7 @@ final class StatsSidebar {
 
     /** True when another sidebar is on this player's screen from the server's scoreboard. */
     static boolean otherSidebar(Scoreboard board, ServerPlayer player) {
+        if (player.entityTags().contains(OTHER_SIDEBAR_TAG)) return true;
         if (board.getDisplayObjective(DisplaySlot.SIDEBAR) != null) return true;
         PlayerTeam team = board.getPlayersTeam(player.getScoreboardName());
         if (team == null) return false;
@@ -171,9 +197,42 @@ final class StatsSidebar {
         return shown.get(player);
     }
 
-    /** Floodgate gives every Bedrock player a UUID whose top half is zero; no Java account has one. */
+    /**
+     * A Bedrock player: Floodgate's own answer when it is on the server (so a Bedrock player linked to a Java account
+     * counts), else the Floodgate UUID shape, whose top half is zero; no Java account has one.
+     */
     static boolean bedrock(UUID id) {
-        return id.getMostSignificantBits() == 0;
+        if (id.getMostSignificantBits() == 0) return true;
+        java.lang.reflect.Method check = floodgate();
+        if (check == null) return false;
+        try {
+            Object api = FLOODGATE_INSTANCE.invoke(null);
+            return api != null && Boolean.TRUE.equals(check.invoke(api, id));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static java.lang.reflect.Method FLOODGATE_INSTANCE;
+    private static java.lang.reflect.Method FLOODGATE_CHECK;
+    private static boolean floodgateLooked;
+
+    /** FloodgateApi.isFloodgatePlayer, found once by reflection so Currency needs no Floodgate jar. */
+    private static synchronized java.lang.reflect.Method floodgate() {
+        if (!floodgateLooked) {
+            floodgateLooked = true;
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("floodgate")) {
+                try {
+                    Class<?> api = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+                    FLOODGATE_INSTANCE = api.getMethod("getInstance");
+                    FLOODGATE_CHECK = api.getMethod("isFloodgatePlayer", UUID.class);
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    CharterCurrencyMod.LOG.warn("Floodgate is present but its API could not be found; Bedrock is told "
+                            + "apart by UUID only: {}", e.toString());
+                }
+            }
+        }
+        return FLOODGATE_CHECK;
     }
 
     private Long renown(UUID id) {

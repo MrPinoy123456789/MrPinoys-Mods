@@ -138,6 +138,30 @@ public final class StatsSidebarGameTest {
             helper.assertTrue(stats.shownTo(mock.getUUID()) != null && got.size() == 8,
                     "Ours did not come back when the slot was free: " + got);
 
+            // Wild's packet sidebar: the pd.sidebar tag steps ours aside at once, and its removal brings a fresh add.
+            mock.addTag(StatsSidebar.OTHER_SIDEBAR_TAG);
+            got.clear();
+            stats.tick(helper.getLevel().getServer());
+            helper.assertTrue(stats.shownTo(mock.getUUID()) == null && got.size() == 1
+                            && got.get(0) instanceof ClientboundSetObjectivePacket aside
+                            && aside.getMethod() == ClientboundSetObjectivePacket.METHOD_REMOVE,
+                    "The pd.sidebar tag did not step ours aside: " + got);
+            got.clear();
+            stats.refresh(mock, true);
+            helper.assertTrue(got.isEmpty(), "Ours came back while the tag was on: " + got);
+            mock.removeTag(StatsSidebar.OTHER_SIDEBAR_TAG);
+            stats.tick(helper.getLevel().getServer());
+            helper.assertTrue(stats.shownTo(mock.getUUID()) != null && got.size() == 8
+                            && got.get(0) instanceof ClientboundSetObjectivePacket back
+                            && back.getMethod() == ClientboundSetObjectivePacket.METHOD_ADD,
+                    "Clearing the tag did not bring a fresh add: " + got);
+
+            // Back to configuration: the client drops its scoreboard, so the next refresh adds afresh.
+            StatsSidebar.reconfiguring(mock.connection);
+            got.clear();
+            stats.refresh(mock, false);
+            helper.assertTrue(got.size() == 8, "After reconfiguring, ours was not added afresh: " + got);
+
             // /stats off, then on.
             var source = mock.createCommandSourceStack();
             got.clear();
