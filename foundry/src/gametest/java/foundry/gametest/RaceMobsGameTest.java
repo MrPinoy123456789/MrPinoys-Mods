@@ -332,6 +332,15 @@ public final class RaceMobsGameTest {
         var player = helper.makeMockServerPlayerInLevel();
         var savedRoll = RaceMobs.lootRoll;
         RaceMobs.lootRoll = () -> 0.0;
+        // a failed check puts the real roll back, so forced drops never leak into the rest of the run
+        java.util.function.UnaryOperator<Runnable> guard = r -> () -> {
+            try {
+                r.run();
+            } catch (RuntimeException | Error e) {
+                RaceMobs.lootRoll = savedRoll;
+                throw e;
+            }
+        };
         java.util.List<Runnable> steps = new java.util.ArrayList<>();
         for (var kind : RaceMobRules.KINDS) {
             var commons = RaceMobRules.COMMONS.get(kind.id());
@@ -346,23 +355,23 @@ public final class RaceMobsGameTest {
                 mob.setNoAi(true);
                 String weapon = mob.getMainHandItem().isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(mob.getMainHandItem().getItem()).toString();
                 mob.hurtServer(level, level.damageSources().playerAttack(player), 1000);
-                helper.runAfterDelay(1, () -> {
+                helper.runAfterDelay(1, guard.apply(() -> {
                     var got = pickUp(helper, at);
                     for (var d : commons) helper.assertTrue(got.containsKey(d.item()), kind.id() + " did not drop " + d.item() + ": " + got);
                     helper.assertTrue(got.containsKey(rareId), kind.id() + " did not drop its rare " + rareId + ": " + got);
                     helper.assertFalse(!weapon.isEmpty() && got.containsKey(weapon), kind.id() + " dropped its weapon");
-                });
+                }));
             });
             // anything else's kill: none of them
             steps.add(() -> {
                 Mob mob = RaceMobs.spawn(level, kind, at.x, at.y, at.z);
                 mob.setNoAi(true);
                 mob.hurtServer(level, level.damageSources().generic(), 1000);
-                helper.runAfterDelay(1, () -> {
+                helper.runAfterDelay(1, guard.apply(() -> {
                     var got = pickUp(helper, at);
                     for (var d : commons) helper.assertFalse(got.containsKey(d.item()), kind.id() + " dropped " + d.item() + " without a player");
                     helper.assertFalse(got.containsKey(rareId), kind.id() + " dropped its rare without a player");
-                });
+                }));
             });
         }
         // a Warden minion: its parts twice (the dwarf's coal comes as two drops of at least one)
@@ -370,13 +379,13 @@ public final class RaceMobsGameTest {
             Mob mob = RaceMobs.spawn(level, RaceMobRules.byId("skeletal_dwarf").orElseThrow(), at.x, at.y, at.z, foundry.mc.NetherWarden.ADD_TAG);
             mob.setNoAi(true);
             mob.hurtServer(level, level.damageSources().playerAttack(player), 1000);
-            helper.runAfterDelay(1, () -> {
+            helper.runAfterDelay(1, guard.apply(() -> {
                 var got = pickUp(helper, at);
                 helper.assertTrue(got.getOrDefault("minecraft:coal", 0) >= 2, "a minion's parts come twice: " + got);
                 helper.assertTrue(got.containsKey("minecraft:diamond"), "a minion's rare: " + got);
-            });
+            }));
         });
-        for (int i = 0; i < steps.size(); i++) helper.runAfterDelay(1 + i * 3L, steps.get(i));
+        for (int i = 0; i < steps.size(); i++) helper.runAfterDelay(1 + i * 3L, guard.apply(steps.get(i)));
         helper.runAfterDelay(4 + steps.size() * 3L, () -> {
             RaceMobs.lootRoll = savedRoll;
             helper.succeed();

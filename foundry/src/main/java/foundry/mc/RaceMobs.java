@@ -298,8 +298,11 @@ public final class RaceMobs {
         ItemStack stack = stack(r.item(), r.count());
         if (stack.isEmpty()) return stack;
         switch (r.make()) {
+            // only what an enchanting table offers: never a treasure (Frost Walker) or a weapon only enchant (Wind Burst)
             case ENCHANTED -> stack = net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(level.getRandom(), stack,
-                    RaceMobRules.RARE_ENCHANT_LEVEL, level.registryAccess(), java.util.Optional.empty());
+                    RaceMobRules.RARE_ENCHANT_LEVEL, level.registryAccess(), level.registryAccess()
+                            .lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                            .get(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE));
             case POTION -> {
                 String id = RaceMobRules.HEXER_POTIONS.get(level.getRandom().nextInt(RaceMobRules.HEXER_POTIONS.size()));
                 var potion = BuiltInRegistries.POTION.get(Identifier.parse(id));
