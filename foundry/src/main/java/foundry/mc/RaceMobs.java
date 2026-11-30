@@ -74,13 +74,21 @@ public final class RaceMobs {
     /** Whether a kingdom holds the spot; Charter's public map. A test may replace it. */
     public static CinderWarden.LandCheck landCheck = (d, x1, z1, x2, z2) -> CinderWarden.landCheck.held(d, x1, z1, x2, z2);
 
+    /** Marked weapons that reached the ground, removed at the end of the tick (not inside the load callback). */
+    private static final java.util.List<net.minecraft.world.entity.Entity> STRAYS = new java.util.ArrayList<>();
+
     static void register() {
         RaceMobAbilities.register();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (STRAYS.isEmpty()) return;
+            for (var e : STRAYS) if (!e.isRemoved()) e.discard();
+            STRAYS.clear();
+        });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             // a race mob's weapon on the ground by any route: it is not the players' to take
             if (entity instanceof net.minecraft.world.entity.item.ItemEntity drop && isMobWeapon(drop.getItem())) {
-                // not inside the load callback itself (review LOW 1): the server runs it straight after
-                level.getServer().execute(drop::discard);
+                // not inside the load callback itself: at the end of this tick
+                STRAYS.add(drop);
                 return;
             }
             if (!(entity instanceof Mob mob)) return;
@@ -314,6 +322,7 @@ public final class RaceMobs {
     static void clear() {
         for (var rig : RIGS.values()) MobRig.detach(rig);
         RIGS.clear();
+        STRAYS.clear();
         RaceMobAbilities.clear();
     }
 

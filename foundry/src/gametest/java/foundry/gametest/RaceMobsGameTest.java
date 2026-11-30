@@ -382,4 +382,101 @@ public final class RaceMobsGameTest {
             helper.succeed();
         });
     }
+
+    /**
+     * Review M1: the hook walks its whole path, not just the end. Lava in the floor halfway along, or an open trapdoor
+     * over a pit halfway along, stops the pull even though the spot it would end at is solid stone.
+     */
+    @GameTest(maxTicks = 20)
+    public void aHookNeverDragsAPlayerOverAHoleOrLava(GameTestHelper helper) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 1, z), net.minecraft.world.level.block.Blocks.STONE);
+        var savedLand = RaceMobs.landCheck;
+        var savedArea = foundry.mc.RaceMobAbilities.spawnCheck;
+        try {
+            RaceMobs.landCheck = (d, x1, z1, x2, z2) -> false;
+            foundry.mc.RaceMobAbilities.spawnCheck = (l, x, z) -> false;
+            // the same pull on clean ground goes through, so the refusals below are the path's doing
+            Mob clean = still(helper, "goblin_raider", 1.5, 6.5);
+            var p0 = standing(helper, 6.5, 6.5);
+            helper.assertTrue(foundry.mc.RaceMobAbilities.hookRefusal(clean, p0, false) == null,
+                    "a clean pull was refused: " + foundry.mc.RaceMobAbilities.hookRefusal(clean, p0, false));
+            // lava in the floor at x 5, between the player at 6.5 and the end of the pull at 3.5
+            Mob lava = still(helper, "goblin_raider", 1.5, 0.5);
+            var p1 = standing(helper, 6.5, 0.5);
+            helper.setBlock(new BlockPos(5, 1, 0), net.minecraft.world.level.block.Blocks.LAVA);
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(lava, p1, false), "no safe landing", "lava mid path");
+            // an open trapdoor over a pit at x 5
+            Mob trap = still(helper, "goblin_raider", 1.5, 3.5);
+            var p2 = standing(helper, 6.5, 3.5);
+            helper.setBlock(new BlockPos(5, 0, 3), net.minecraft.world.level.block.Blocks.AIR);
+            helper.setBlock(new BlockPos(5, 1, 3), net.minecraft.world.level.block.Blocks.OAK_TRAPDOOR.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN, true));
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(trap, p2, false), "no safe landing", "trapdoor over a pit");
+            for (Mob m : new Mob[] {clean, lava, trap}) m.discard();
+        } finally {
+            RaceMobs.landCheck = savedLand;
+            foundry.mc.RaceMobAbilities.spawnCheck = savedArea;
+        }
+        helper.succeed();
+    }
+
+    /** Review M2: a player in Charter's spawn or a build area (a Friendly PvP area, the arena, the tavern) is never pulled. */
+    @GameTest(maxTicks = 20)
+    public void aHookNeverPullsInABuildArea(GameTestHelper helper) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 1, z), net.minecraft.world.level.block.Blocks.STONE);
+        var savedLand = RaceMobs.landCheck;
+        var savedArea = foundry.mc.RaceMobAbilities.spawnCheck;
+        try {
+            RaceMobs.landCheck = (d, x1, z1, x2, z2) -> false;
+            Mob goblin = still(helper, "goblin_raider", 1.5, 2.5);
+            var p = standing(helper, 6.5, 2.5);
+            int px = p.getBlockX(), pz = p.getBlockZ();
+            // only the player's column is in the area: the goblin stands outside it
+            foundry.mc.RaceMobAbilities.spawnCheck = (l, x, z) -> x == px && z == pz;
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, false), "spawn or build area", "player in a build area");
+            helper.assertFalse(foundry.mc.RaceMobAbilities.tryHook(goblin, p), "the hook pulled a player out of a build area");
+            helper.assertTrue(p.getDeltaMovement().horizontalDistanceSqr() < 1e-6, "the player was moved: " + p.getDeltaMovement());
+            foundry.mc.RaceMobAbilities.spawnCheck = (l, x, z) -> false;
+            helper.assertTrue(foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, false) == null, "outside the area it would pull");
+            goblin.discard();
+        } finally {
+            RaceMobs.landCheck = savedLand;
+            foundry.mc.RaceMobAbilities.spawnCheck = savedArea;
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Review M3: a bolt strikes only what its line passes through. A glass pane just in front of the target, or a
+     * closed door, stops it, though the target stands within half a block of where it stops.
+     */
+    @GameTest(maxTicks = 40)
+    public void aBoltStopsAtAPaneOrADoor(GameTestHelper helper) {
+        Mob paneFae = still(helper, "rogue_fae", 1.5, 1.5);
+        Mob doorFae = still(helper, "rogue_fae", 1.5, 5.5);
+        var behindPane = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(6.4, 2, 1.5));
+        var behindDoor = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(6.0, 2, 5.5));
+        for (int y = 2; y <= 5; y++) for (int z = 0; z <= 3; z++) {
+            helper.setBlock(new BlockPos(5, y, z), net.minecraft.world.level.block.Blocks.GLASS_PANE);
+        }
+        var door = net.minecraft.world.level.block.Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.WEST);
+        for (int z = 4; z <= 7; z++) {
+            helper.setBlock(new BlockPos(4, 2, z), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                    net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+            helper.setBlock(new BlockPos(4, 3, z), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                    net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+            helper.setBlock(new BlockPos(4, 4, z), net.minecraft.world.level.block.Blocks.STONE);
+        }
+        helper.assertTrue(foundry.mc.RaceMobAbilities.fire(paneFae, behindPane), "no bolt at the pane");
+        helper.assertTrue(foundry.mc.RaceMobAbilities.fire(doorFae, behindDoor), "no bolt at the door");
+        helper.runAfterDelay(15, () -> {
+            helper.assertTrue(behindPane.getHealth() == behindPane.getMaxHealth(), "a bolt went through a glass pane");
+            helper.assertTrue(behindDoor.getHealth() == behindDoor.getMaxHealth(), "a bolt went through a door");
+            helper.assertFalse(behindPane.hasEffect(MobEffects.POISON) || behindDoor.hasEffect(MobEffects.POISON), "a blocked bolt's poison landed");
+            helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.GLASS_PANE, new BlockPos(5, 3, 1));
+            for (var e : new net.minecraft.world.entity.LivingEntity[] {paneFae, doorFae, behindPane, behindDoor}) e.discard();
+            helper.succeed();
+        });
+    }
 }
