@@ -32,6 +32,9 @@ public final class NetherWardenGameTest {
         var level = helper.getLevel();
         BlockPos rel = new BlockPos(2, 1, 2);
         BlockPos spot = helper.absolutePos(rel);
+        // the key is used on solid ground: a netherrack block, set before the floor is read so it counts as unchanged
+        helper.setBlock(rel, net.minecraft.world.level.block.Blocks.NETHERRACK);
+        helper.setBlock(rel.east(3), net.minecraft.world.level.block.Blocks.NETHERRACK);
         BlockState[] floor = new BlockState[9];
         for (int i = 0; i < 9; i++) floor[i] = helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -60,9 +63,16 @@ public final class NetherWardenGameTest {
             helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.NO_ROOM,
                     "refused under a low ceiling");
             helper.setBlock(new BlockPos(2, 4, 2), net.minecraft.world.level.block.Blocks.AIR);
+            helper.setBlock(new BlockPos(2, 2, 2), net.minecraft.world.level.block.Blocks.LAVA);
+            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.NO_ROOM,
+                    "refused standing in lava");
+            helper.setBlock(new BlockPos(2, 2, 2), net.minecraft.world.level.block.Blocks.AIR);
+            helper.assertTrue(NetherWarden.trySummon(player, level, spot.above(), keys) == NetherWardenPlan.Refusal.NO_ROOM,
+                    "refused on air, not solid ground");
             NetherWarden.landCheck = (d, x1, z1, x2, z2) -> true;
-            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.KINGDOM_LAND,
-                    "refused on kingdom land");
+            var onLand = NetherWarden.trySummon(player, level, spot, keys);
+            helper.assertTrue(onLand == NetherWardenPlan.Refusal.KINGDOM_LAND, "refused on kingdom land, got " + onLand
+                    + " (ground " + level.getBlockState(spot) + ")");
             helper.assertValueEqual(keys.getCount(), 2, "a refused summon keeps the key");
             NetherWarden.landCheck = (d, x1, z1, x2, z2) -> false;
             helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "open ground in the Nether: it starts");
@@ -168,8 +178,8 @@ public final class NetherWardenGameTest {
                                 var ember = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.ANCIENT_EMBER));
                                 var shard = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.SOUL_SHARD));
                                 var inv = player.getInventory();
-                                helper.assertTrue(inv.countItem(Items.NETHERITE_INGOT) == 2 && inv.countItem(ember) == 1 && inv.countItem(shard) == 4,
-                                        "the only fighter got the whole big haul: 2 ingots, 1 Ember, 4 Shards, got "
+                                helper.assertTrue(inv.countItem(Items.NETHERITE_INGOT) == 2 && inv.countItem(ember) == 1 && inv.countItem(shard) == 2,
+                                        "the only fighter got the whole big haul: 2 ingots, 1 Ember, 2 Shards, got "
                                                 + inv.countItem(Items.NETHERITE_INGOT) + " " + inv.countItem(ember) + " " + inv.countItem(shard));
                                 int pieces = 0;
                                 for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -191,6 +201,8 @@ public final class NetherWardenGameTest {
                                 helper.assertTrue(gapples >= 1 && gapples <= 8, "1 to 8 golden apples, got " + gapples);
                                 helper.assertTrue(NetherWarden.lastCoin().getOrDefault(player.getUUID(), 0) == NetherWardenPlan.COIN
                                         && NetherWarden.lastCoin().size() == 1, "and all 500 Sovereigns: " + NetherWarden.lastCoin());
+                                // no Charter Currency on the test server: the payment fails, is logged, and is never claimed
+                                helper.assertTrue(NetherWarden.lastPaid().isEmpty(), "unpaid coin is never claimed: " + NetherWarden.lastPaid());
                                 var split = NetherWarden.lastSplit();
                                 int lines = 0;
                                 for (var e : split.values()) lines += e.size();

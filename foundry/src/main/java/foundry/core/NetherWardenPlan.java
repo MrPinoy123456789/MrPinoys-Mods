@@ -285,7 +285,7 @@ public final class NetherWardenPlan {
     /**
      * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"; 2026-11-30: "Big haul", since a key is
      * hard to get, then "only drop 1 ancient ember each time" and "a random trimmed piece of netherite armour with random
-     * enchants", then "have it also drop an egap and 1-8 gapples"): 2 netherite ingots, 1 Ancient Ember, 4 Soul Shards, one
+     * enchants", then "have it also drop an egap and 1-8 gapples"): 2 netherite ingots, 1 Ancient Ember, 2 Soul Shards (owner 2026-11-30: "2 Shards a kill"), one
      * {@link #ARMOUR_PRIZE} piece, 1 enchanted golden apple and 1 to 8 golden apples every kill, the Trophy at 25 percent,
      * and {@link #COIN} Sovereigns paid apart ({@link #coinShares}). No gold ingots or nuggets.
      */
@@ -293,7 +293,7 @@ public final class NetherWardenPlan {
         List<Prize> out = new ArrayList<>();
         out.add(new Prize(INGOT, 2));
         out.add(new Prize(ANCIENT_EMBER, 1));
-        out.add(new Prize(SOUL_SHARD, 4));
+        out.add(new Prize(SOUL_SHARD, 2));
         out.add(new Prize(ARMOUR_PRIZE, 1));
         out.add(new Prize(EGAP, 1));
         out.add(new Prize(GAPPLE, 1 + random.nextInt(8)));

@@ -177,8 +177,13 @@ public final class NetherWarden {
                 spot.getX() - r, spot.getZ() - r, spot.getX() + r, spot.getZ() + r);
         var refused = NetherWardenPlan.refusal(nether, room, held);
         if (refused != null) return refused;
-        if (!player.isCreative()) key.shrink(1);
-        FIGHTS.add(new Fight(level, spot, now));
+        Fight started = new Fight(level, spot, now);
+        if (!player.isCreative()) {
+            key.shrink(1);
+            // kept so the key can be given back if the boss cannot rise after all
+            started.keyOwner = player.getUUID();
+        }
+        FIGHTS.add(started);
         for (ServerPlayer p : level.players()) {
             if (p.distanceToSqr(Vec3.atCenterOf(spot)) <= 64 * 64) {
                 p.sendSystemMessage(Component.literal("The key turns. Something old is waking up."), false);
@@ -190,9 +195,18 @@ public final class NetherWarden {
 
     /** Whether the risen boss fits above a spot: its whole body clear of blocks, so it never wakes in a ceiling. */
     static boolean roomFor(ServerLevel level, BlockPos spot) {
+        // it stands on the clicked block, so that must be solid ground, not lava, a slab edge or a flower
+        if (!level.getBlockState(spot).isFaceSturdy(level, spot, net.minecraft.core.Direction.UP)) return false;
         double w = NetherWardenPlan.BASE_WIDTH * NetherWardenPlan.SCALE / 2, h = NetherWardenPlan.BASE_HEIGHT * NetherWardenPlan.SCALE;
         Vec3 c = Vec3.atBottomCenterOf(spot.above());
-        return level.noCollision(new net.minecraft.world.phys.AABB(c.x - w, c.y, c.z - w, c.x + w, c.y + h, c.z + w));
+        var box = new net.minecraft.world.phys.AABB(c.x - w, c.y, c.z - w, c.x + w, c.y + h, c.z + w);
+        if (!level.noCollision(box)) return false;
+        // noCollision lets fluids through: never wake it standing in lava or water
+        for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
+                BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+            if (!level.getFluidState(p).isEmpty()) return false;
+        }
+        return true;
     }
 
     static void tick(MinecraftServer server) {
@@ -244,6 +258,12 @@ public final class NetherWarden {
 
     /** For tests: the Sovereigns each fighter was paid at the last win. */
     static Map<UUID, Integer> lastCoin = Map.of();
+    /** For tests: the Sovereigns Charter Currency confirmed it paid at the last win. */
+    static Map<UUID, Integer> lastPaid = Map.of();
+
+    public static Map<UUID, Integer> lastPaid() {
+        return lastPaid;
+    }
 
     public static Map<UUID, Integer> lastCoin() {
         return lastCoin;
@@ -349,6 +369,8 @@ public final class NetherWarden {
         /** Fighters beyond the anti kite range, since when; and those marked to be pulled, when. */
         final Map<UUID, Long> farSince = new HashMap<>();
         final Map<UUID, Long> pulls = new HashMap<>();
+        /** The survival player whose key started this fight, to give it back if the boss cannot rise; null otherwise. */
+        UUID keyOwner;
         /** Tag on everything this fight makes, put on before it is added, so the stray check knows it at once. */
         final String ownTag = "foundry.nw." + UUID.randomUUID();
 
@@ -744,7 +766,8 @@ public final class NetherWarden {
             readFighters();
             if (!roomFor(level, spot)) {
                 // something filled the space during the delay: it stays asleep rather than wake in a wall
-                say("Not enough room. The Nether Warden stays asleep.");
+                say("Not enough room. The Nether Warden stays asleep, and the key comes back.");
+                refundKey();
                 end(Ending.LOST);
                 return;
             }
@@ -1026,7 +1049,12 @@ public final class NetherWarden {
             readFighters();
             if (how == Ending.WIN) {
                 say("The Nether Warden falls. Its soul fire goes out.");
-                giveLoot();
+                try {
+                    giveLoot();
+                } catch (RuntimeException e) {
+                    // the rig, minions, anchors and boss bar below are always cleaned up
+                    FoundryMod.LOG.error("Foundry: Nether Warden loot failed at {} ({}); cleaning up anyway", spot, e.toString(), e);
+                }
             } else {
                 say(age() >= NetherWardenPlan.MAX_TICKS ? "The Nether Warden loses interest and sinks into the dark."
                         : "The Nether Warden sinks back into the dark.");
@@ -1055,6 +1083,7 @@ public final class NetherWarden {
             var coin = NetherWardenPlan.coinShares(NetherWardenPlan.COIN, inArena);
             lastSplit = new java.util.LinkedHashMap<>(split);
             lastCoin = new java.util.LinkedHashMap<>(coin);
+            lastPaid = new java.util.LinkedHashMap<>();
             for (UUID id : inArena.keySet()) {
                 ServerPlayer p = byId.get(id);
                 var mine = split.getOrDefault(id, List.of());
@@ -1067,9 +1096,10 @@ public final class NetherWarden {
                     p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
                 int coins = coin.getOrDefault(id, 0);
-                if (coins > 0) {
-                    payCoin(p, coins);
+                if (coins > 0 && payCoin(p, coins)) {
+                    // named only when Currency took it, so the chat never promises coin that did not arrive
                     names.add(coins + " Sovereigns");
+                    lastPaid.put(id, coins);
                 }
                 p.sendSystemMessage(Component.literal(names.isEmpty() ? "The loot went to the others this time."
                         : "Your share: " + String.join(", ", names) + "."), false);
@@ -1088,8 +1118,11 @@ public final class NetherWarden {
             ItemStack stack = new ItemStack(item);
             var access = level.registryAccess();
             var rnd = net.minecraft.util.RandomSource.create(random.nextLong());
-            var patterns = access.lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN).listElements().toList();
-            var materials = access.lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL).listElements().toList();
+            // vanilla patterns and materials only, so a data pack's own trim never turns up
+            var patterns = access.lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_PATTERN).listElements()
+                    .filter(h -> "minecraft".equals(h.key().identifier().getNamespace())).toList();
+            var materials = access.lookupOrThrow(net.minecraft.core.registries.Registries.TRIM_MATERIAL).listElements()
+                    .filter(h -> "minecraft".equals(h.key().identifier().getNamespace())).toList();
             if (!patterns.isEmpty() && !materials.isEmpty()) {
                 stack.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.equipment.trim.ArmorTrim(
                         materials.get(random.nextInt(materials.size())), patterns.get(random.nextInt(patterns.size()))));
@@ -1100,11 +1133,39 @@ public final class NetherWarden {
                     NetherWardenPlan.ARMOUR_ENCHANT_LEVEL, access, table);
         }
 
-        /** Pays Sovereigns into a fighter's bank through Charter Currency's console command, as income from "warden". */
-        void payCoin(ServerPlayer p, int coins) {
+        /** Gives the key back to whoever used it (to their inventory, or dropped at the spot if they are gone). */
+        void refundKey() {
+            if (keyOwner == null) return;
+            UUID who = keyOwner;
+            keyOwner = null;
+            ItemStack key = RaceMobs.stack(NetherWardenPlan.KEY, 1);
+            if (key.isEmpty()) return;
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(who);
+            if (owner != null) owner.getInventory().placeItemBackInInventory(key, net.minecraft.util.Prediction.SERVER_ONLY);
+            else level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, centre.x, centre.y + 0.5, centre.z, key));
+        }
+
+        /**
+         * Pays Sovereigns into a fighter's bank through Charter Currency's console command, as income from "warden".
+         * Returns whether it was paid: the command must report success (it reports nothing at all when Currency is
+         * missing or the command does not parse). A failure is logged at WARN with everything staff need to pay by hand.
+         */
+        boolean payCoin(ServerPlayer p, int coins) {
             var server = level.getServer();
-            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
-                    "chartercurrency income " + p.getScoreboardName() + " " + coins + " coin warden");
+            boolean[] paid = {false};
+            try {
+                var source = server.createCommandSourceStack().withSuppressedOutput()
+                        .withCallback((success, result) -> paid[0] = success);
+                server.getCommands().performPrefixedCommand(source,
+                        "chartercurrency income " + p.getScoreboardName() + " " + coins + " coin warden");
+            } catch (RuntimeException e) {
+                paid[0] = false;
+            }
+            if (!paid[0]) {
+                FoundryMod.LOG.warn("Foundry: Nether Warden coin NOT paid: {} ({}) is owed {} Sovereigns, source warden. Pay by hand.",
+                        p.getScoreboardName(), p.getUUID(), coins);
+            }
+            return paid[0];
         }
 
         void say(String text) {

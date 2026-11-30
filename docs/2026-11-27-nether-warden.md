@@ -19,10 +19,10 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 ## The fight
 
 - **Summon.** Right click any block in the Nether with a Nether Warden Key (owner 2026-11-30: "make it spawnable
-  anywhere in the nether"; no fortress, bastion or height rule). Refused without room for its body above the spot (never
-  inside solid rock or a low corridor), or when the 49 by 49 arena touches kingdom land (Charter's public map). No limit
+  anywhere in the nether"; no fortress, bastion or height rule). Refused unless the clicked block is solid ground with room for its body above it and no lava or
+  water in that space (never inside solid rock, a low corridor or a lava pool), or when the 49 by 49 arena touches kingdom land (Charter's public map). No limit
   on how many are awake and no cooldown, like summoning a wither (owner 2026-11-28). The key is used up. Five seconds of
-  soul fire, then it rises.
+  soul fire, then it rises; if the space fills up in those 5 seconds it stays asleep and the key is given back.
 - **Raid boss** (owner 2026-11-28: "it needs to be much harder than the vanilla warden with mechanics", the raid boss
   version). Built for 3 to 5 geared players. A wither skeleton at scale 2.2 (about 5.3 blocks tall), named, with a boss
   bar. Always 1,500 health, however many come (the game caps a mob at 1,024, so it has 1,024 and every hit on it is
@@ -63,14 +63,15 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 - **No harm to land.** No block is broken or lit, nothing explodes; burning only sets players alight.
 - **Loot: one set per kill**, however many fought (owner 2026-11-30: "Big haul", then "only drop 1 ancient ember each
   time", "a random trimmed piece of netherite armour with random enchants" and "have it also drop an egap and 1-8
-  gapples"): 2 netherite ingots, 1 Ancient Ember, 4 Soul Shards, one netherite armour piece, 1 enchanted golden apple and
+  gapples"): 2 netherite ingots, 1 Ancient Ember, 2 Soul Shards ("2 Shards a kill", 2026-11-30), one netherite armour piece, 1 enchanted golden apple and
   1 to 8 golden apples every kill, the Trophy at 25 percent, and 500 Sovereigns. The armour piece
   is a random helmet, chestplate, leggings or boots with a random vanilla trim (any pattern, any material) and enchants
   rolled as an enchanting table does at level 30, from the table's own list (never a curse or treasure enchant). Each
   single item goes whole to one fighter still in the circle who hurt it, picked at random weighted by damage dealt,
   straight into their inventory. The 500 Sovereigns are split by damage share in whole Sovereigns, the remainder to the
   top damage dealer, paid into the bank with Charter Currency's `chartercurrency income <player> <amount> coin warden`
-  (shown as income from "warden"). Each fighter is told "Your share: ..." (items and Sovereigns) or "The loot went to
+  (shown as income from "warden"). If Currency does not confirm a payment, the share line leaves the coin out and the
+  server log has a WARN line naming the player, their UUID and the amount, so staff can pay it by hand. Each fighter is told "Your share: ..." (items and Sovereigns) or "The loot went to
   the others this time." A one hit alt wins only as often as its share of the damage.
 - **Wild.** Only mobs the world spawns by itself (a mixin on `Mob.finalizeSpawn` marks NATURAL and CHUNK_GENERATION
   spawns of the listed types). 3 in 100 become the race mob for that place. Spawners, spawn eggs, commands and other

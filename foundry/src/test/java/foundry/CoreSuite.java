@@ -1991,8 +1991,8 @@ public final class CoreSuite {
             var want = new java.util.LinkedHashMap<String, Integer>();
             for (var prize : set) want.merge(prize.item(), prize.count(), Integer::sum);
             check(want.get("minecraft:netherite_ingot") == 2 && want.get(foundry.core.NetherWardenPlan.ANCIENT_EMBER) == 1
-                    && want.get(foundry.core.NetherWardenPlan.SOUL_SHARD) == 4 && want.get(foundry.core.NetherWardenPlan.ARMOUR_PRIZE) == 1,
-                    "2 ingots, 1 Ember, 4 Shards and one armour piece every kill");
+                    && want.get(foundry.core.NetherWardenPlan.SOUL_SHARD) == 2 && want.get(foundry.core.NetherWardenPlan.ARMOUR_PRIZE) == 1,
+                    "2 ingots, 1 Ember, 2 Shards and one armour piece every kill");
             check(want.get(foundry.core.NetherWardenPlan.EGAP) == 1, "an enchanted golden apple every kill");
             int gapples = want.get(foundry.core.NetherWardenPlan.GAPPLE);
             check(gapples >= 1 && gapples <= 8, "1 to 8 golden apples every kill, got " + gapples);
