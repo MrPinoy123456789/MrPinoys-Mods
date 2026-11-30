@@ -104,6 +104,7 @@ public final class EconomyTest {
         happyHour();
         lifetimeValor();
         votes();
+        marketBook();
         statsBoard();
         dungeonIncome();
         playerTextInSovereigns();
@@ -2088,6 +2089,84 @@ public final class EconomyTest {
         StatsBoard.State hand = new StatsBoard.State();
         hand.off.add("not a uuid");
         check("stats sidebar: a bad line in the file is skipped", new StatsBoard(hand, null).shown(a));
+    }
+
+    private static void marketBook() {
+        int[] o0 = MarketBook.origin(0), o1 = MarketBook.origin(1), o64 = MarketBook.origin(64);
+        check("market: plots on a chunk grid with a chunk of void between",
+                o0[0] == 0 && o0[2] == 0 && o1[0] == 32 && o1[2] == 0 && o64[0] == 0 && o64[2] == 32
+                        && o1[0] % 16 == 0 && o64[2] % 16 == 0);
+        check("market: the slot under a column, none in the gaps",
+                MarketBook.slotAt(5, 5) == 0 && MarketBook.slotAt(33, 15) == 1 && MarketBook.slotAt(16, 5) == -1
+                        && MarketBook.slotAt(5, 20) == -1 && MarketBook.slotAt(3, 40) == 64 && MarketBook.slotAt(-1, 3) == -1);
+        check("market: building space is the plot's columns, floor up, 32 tall",
+                MarketBook.inBuildSpace(1, 32, 64, 0) && MarketBook.inBuildSpace(1, 47, 95, 15)
+                        && !MarketBook.inBuildSpace(1, 47, 96, 15) && !MarketBook.inBuildSpace(1, 48, 70, 0)
+                        && !MarketBook.inBuildSpace(1, 40, 63, 4) && !MarketBook.inBuildSpace(0, 40, 70, 4));
+        check("market: the exit lodestone and button, nothing else",
+                MarketBook.isExit(40, 65, 15) && MarketBook.isExit(40, 66, 15) && !MarketBook.isExit(40, 67, 15)
+                        && !MarketBook.isExit(41, 65, 15));
+        MarketBook.SignAsk ask = MarketBook.readSign("[Shop]", "25", "16");
+        check("market: a sign reads price and count", ask != null && ask.priceMarks() == 25 * 64 && ask.count() == 16);
+        check("market: half Sovereigns, a blank count is 1",
+                MarketBook.readSign("shop", "2.5", "").priceMarks() == 160 && MarketBook.readSign("shop", "1", null).count() == 1);
+        check("market: not a shop sign without the word", MarketBook.readSign("hello", "25", "1") == null);
+        check("market: a bad price or count is refused",
+                MarketBook.readSign("[shop]", "free", "1").priceMarks() == -1
+                        && MarketBook.readSign("[shop]", "0", "1").priceMarks() == -1
+                        && MarketBook.readSign("[shop]", "5", "65").priceMarks() == -1
+                        && MarketBook.readSign("[shop]", "5", "-2").priceMarks() == -1
+                        && MarketBook.readSign("[shop]", "1.234", "1").priceMarks() == -1);
+        String[] lines = MarketBook.signLines("Enchanted Golden Apple", 16, 25 * 64, "Bob");
+        check("market: sign lines fit a sign (" + String.join("|", lines) + ")",
+                lines[1].length() <= 15 && lines[2].equals("16 for 25") && lines[3].equals("Bob"));
+
+        int[] dirty = {0};
+        MarketBook book = new MarketBook(new MarketBook.State(), () -> dirty[0]++);
+        java.util.UUID a = java.util.UUID.randomUUID(), b = java.util.UUID.randomUUID();
+        MarketBook.Plot pa = book.grant(a, "Ann");
+        MarketBook.Plot pb = book.grant(b, "Bob");
+        check("market: plots go to the first free slots, one each",
+                pa.slot == 0 && pb.slot == 1 && book.grant(a, "Ann") == null && book.plotByName("bob") == pb);
+        MarketBook.Shop cheap = shop(b, "Bob", "Oak Log", 64, 640, 100, 33);
+        MarketBook.Shop dear = shop(a, "Ann", "Oak Log", 64, 6400, 200, 1);
+        MarketBook.Shop out = shop(a, "Ann", "Apple", 1, 64, 0, 2);
+        MarketBook.Shop dia = shop(b, "Bob", "Diamond", 1, 640, 5, 34);
+        book.addShop(cheap);
+        book.addShop(dear);
+        book.addShop(out);
+        book.addShop(dia);
+        java.util.List<MarketBook.Shop> all = book.listing("");
+        check("market: in stock first, by name, cheapest first",
+                all.get(0) == dia && all.get(1) == cheap && all.get(2) == dear && all.get(3) == out);
+        check("market: search by item name, any case", book.listing("oak").size() == 2 && book.listing("APP").size() == 1);
+        check("market: one shop per sign", book.shopAt(33, 70, 2) == cheap && book.removeShop(33, 70, 2)
+                && book.shopAt(33, 70, 2) == null && !book.removeShop(33, 70, 2));
+        book.rename(b, "Bobby");
+        check("market: a new name follows the owner", pb.ownerName.equals("Bobby") && dia.ownerName.equals("Bobby"));
+        MarketBook.Back back = new MarketBook.Back();
+        back.dimension = "minecraft:overworld";
+        back.x = 10;
+        book.rememberBack(a, back);
+        MarketBook again = new MarketBook(book.locked(st -> st), null);
+        check("market: the way back survives a restart and is used once",
+                again.hasBack(a) && again.takeBack(a).x == 10 && again.takeBack(a) == null);
+    }
+
+    private static MarketBook.Shop shop(java.util.UUID owner, String name, String item, int count, long price,
+                                        int stock, int x) {
+        MarketBook.Shop s = new MarketBook.Shop();
+        s.owner = owner.toString();
+        s.ownerName = name;
+        s.itemName = item;
+        s.item = "{}";
+        s.count = count;
+        s.priceMarks = price;
+        s.stock = stock;
+        s.x = x;
+        s.y = 70;
+        s.z = 2;
+        return s;
     }
 
     private static void votes() {

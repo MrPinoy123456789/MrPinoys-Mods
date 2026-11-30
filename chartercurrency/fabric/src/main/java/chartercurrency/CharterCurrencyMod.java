@@ -72,6 +72,7 @@ public final class CharterCurrencyMod implements ModInitializer {
     private JsonStateFile<chartercurrency.core.SpawnBuyer.State> buyerFile;
     private JsonStateFile<SpawnTurnIns.Sites> buyerSitesFile;
     private JsonStateFile<chartercurrency.core.Rounds.State> roundsFile;
+    private JsonStateFile<chartercurrency.core.MarketBook.State> marketFile;
     private JsonStateFile<chartercurrency.core.StatsBoard.State> statsFile;
 
     @Override
@@ -236,6 +237,14 @@ public final class CharterCurrencyMod implements ModInitializer {
         services.votes = votes;
         votes.register();
 
+        // Player shops (owner, 2026-11-30): plots in the market dimension, chest shops, /market.
+        marketFile = new JsonStateFile<>(configDir, "market.json", chartercurrency.core.MarketBook.State.class);
+        chartercurrency.core.MarketBook marketBook = new chartercurrency.core.MarketBook(marketFile.load(), marketFile::markDirty);
+        marketFile.bind(() -> marketBook.locked(JsonStateFile::toJson));
+        Market market = new Market(services, marketBook, marketFile::flushNow);
+        services.market = market;
+        market.register();
+
         // The stats sidebar (owner, 2026-11-30): on for everyone, /stats turns it off and on, saved.
         statsFile = new JsonStateFile<>(configDir, "stats_sidebar.json", chartercurrency.core.StatsBoard.State.class);
         // Only a preference, not money: a file that cannot be read starts empty (everyone on) instead of stopping the
@@ -268,6 +277,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.enderTabs.registerCommands(dispatcher);
             services.rounds.registerCommands(dispatcher);
             votes.registerCommands(dispatcher);
+            market.registerCommands(dispatcher);
             stats.registerCommands(dispatcher);
             new PledgeCommands(services).register(dispatcher);
             statsCommands.register(dispatcher);
@@ -297,6 +307,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.rounds.joined(player);
             valorTag.changed(player.getUUID());
             votes.joined(player);
+            market.joined(player);
             stats.joined(player);
         });
 
@@ -307,6 +318,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.turnIns.tick(server);
             services.rounds.tick(server);
             votes.tick(server);
+            market.tick(server);
             stats.tick(server);
             // Coin from an older release (other lore) would not stack with new coin, so
             // carried coin is brought up to date every few seconds. Unchanged stacks cost
@@ -346,6 +358,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             buyerSitesFile.close();
             services.rounds.forget();
             roundsFile.close();
+            marketFile.close();
             statsFile.close();
         });
 

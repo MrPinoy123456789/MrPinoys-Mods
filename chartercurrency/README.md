@@ -489,6 +489,43 @@ their Pit ELO. A dash means no kingdom, or no rating yet.
   player's team colour slot), ours is taken off; it comes back when the slot is free.
 - Each line's plain text is also its score name, so Bedrock (Geyser) shows the words even without display text.
 
+## Player shops
+
+A shop plot is bought in `/shop` for 2,000 Sovereigns (owner, 2026-11-30). It is one chunk in the void dimension
+`chartercurrency:market`: a 16 by 16 floor at y 64, 32 blocks tall, with a chunk of void between plots so none touch.
+Only the plot's owner builds there, and only inside those columns. Every plot has an exit (a button on a lodestone at
+the middle of the south edge) that nobody but staff can break.
+
+- **Making a shop:** stock a chest or barrel, put a wall sign on its front with `[shop]` on line 1, the price in
+  Sovereigns on line 2 (`25` or `2.5`) and how many per sale on line 3 (blank for 1, at most 64), then right click
+  the sign. The first item in the chest is what it sells. The sign is rewritten and waxed. Break it to close the shop.
+- **Buying:** click the sign once to see the price, again within 5 seconds to buy. The price moves from the buyer's
+  bank to the owner's bank; the items come out of the chest into the buyer's pack (or at their feet).
+- **`/market`:** a chest window of every item for sale, in stock first, by name, cheapest first. A click takes the
+  player to that shop's sign. `/market find <item>` searches. Chest windows work on Bedrock through Geyser.
+- **`/market home`**, **`/market visit <owner>`**, **`/market leave`**. Leaving, by command or the exit button, returns
+  the player where they came from (kept in `market.json`, so it survives a restart), else the world spawn.
+- **Safety:** no damage of any kind in the market (a staff `/kill` still works), a fall into the void lands the
+  player back on a plot, withers, dragons, end crystals and lit TNT are removed. Visitors may open doors, gates,
+  trapdoors, buttons and levers; they cannot open containers, break, place, use buckets or spawn eggs, or touch
+  entities.
+- **Getting in:** only from the vanilla worlds, not within 10 seconds of being hit, and Charter's own `/tpa` checks:
+  not in combat or a duel, not a prisoner, bonded, arrested or captured. If Charter is loaded but those checks cannot
+  be found (a renamed class), the market stays shut and the log says why.
+- **Staff:** `/market admin grant <player>` (refused, so the sale refunds, if they already have a plot) and
+  `/market admin list`. The `/shop` listing, price in Marks (2,000 Sovereigns is 128,000 Marks):
+
+```json
+"market_plot": {
+  "command": "market admin grant %player%",
+  "name": "Shop Plot",
+  "icon": "minecraft:chest",
+  "description": "Your own shop in the market. /market home",
+  "price": 128000, "currency": "coin",
+  "limitPerDay": 1
+}
+```
+
 ## Setting up a server
 
 1. Drop `chartercurrency-0.1.0.jar` in `mods/` next to Fabric API (and Charter, if used).

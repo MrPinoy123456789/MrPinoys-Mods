@@ -20,5 +20,7 @@ public abstract class VoteKeyPlaceMixin {
     @Inject(method = "place", at = @At("HEAD"), cancellable = true)
     private void chartercurrency$voteKey(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir) {
         if (VoteKeys.refusePlace(context)) cir.setReturnValue(InteractionResult.FAIL);
+        // Player shops (2026-11-30): in the market, only a plot's owner places, and only inside their plot.
+        else if (chartercurrency.Market.refusePlace(context)) cir.setReturnValue(InteractionResult.FAIL);
     }
 }

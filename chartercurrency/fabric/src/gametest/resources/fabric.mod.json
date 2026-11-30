@@ -34,6 +34,7 @@
       "chartercurrency.RenownShopGameTest",
       "chartercurrency.LifetimeValorGameTest",
       "chartercurrency.VoteGameTest",
+      "chartercurrency.MarketGameTest",
       "chartercurrency.StatsSidebarGameTest"
     ]
   },
