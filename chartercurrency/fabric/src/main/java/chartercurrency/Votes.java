@@ -747,9 +747,62 @@ final class Votes {
                 .append(Component.literal("\n/vote").withStyle(ChatFormatting.YELLOW)));
     }
 
+    /** How near a player must be, in blocks, for a crate to sparkle. */
+    static final double SPARKLE_RANGE = 24;
+
+    /**
+     * A gentle idle glow so players spot the crate at spawn (owner, 2026-11-30): once a second, each crate whose chunk is
+     * already loaded and has a player within {@link #SPARKLE_RANGE} gets a slow turning ring of enchant glyphs and a
+     * couple of green sparkles. Never loads a chunk. Vanilla particles only, so Bedrock sees them through Geyser.
+     * Returns the crates that sparkled this tick, for the gametest.
+     */
+    List<BlockPos> sparkle(MinecraftServer server, long tick) {
+        if (tick % 20 != 0) return List.of();
+        List<String> crates = book.crates();
+        if (crates.isEmpty()) return List.of();
+        List<BlockPos> lit = new ArrayList<>();
+        double turn = (tick / 20 % 16) * (Math.PI / 8);
+        for (String crate : crates) {
+            String[] part = crate.split(" ");
+            if (part.length != 4) continue;
+            BlockPos pos;
+            try {
+                pos = new BlockPos(Integer.parseInt(part[1]), Integer.parseInt(part[2]), Integer.parseInt(part[3]));
+            } catch (NumberFormatException bad) {
+                continue;
+            }
+            ServerLevel level = null;
+            for (ServerLevel l : server.getAllLevels()) {
+                if (l.dimension().identifier().toString().equals(part[0])) {
+                    level = l;
+                    break;
+                }
+            }
+            if (level == null || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
+            double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+            boolean near = false;
+            for (ServerPlayer p : level.players()) {
+                if (!p.isSpectator() && p.distanceToSqr(x, y, z) <= SPARKLE_RANGE * SPARKLE_RANGE) {
+                    near = true;
+                    break;
+                }
+            }
+            if (!near) continue;
+            for (int i = 0; i < 4; i++) {
+                double a = turn + i * (Math.PI / 2);
+                level.sendParticles(ParticleTypes.ENCHANT, x + Math.cos(a) * 0.8, y + 0.4, z + Math.sin(a) * 0.8,
+                        1, 0.05, 0.1, 0.05, 0.0);
+            }
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y + 0.7, z, 2, 0.35, 0.2, 0.35, 0.0);
+            lit.add(pos);
+        }
+        return lit;
+    }
+
     // ---- /vote and the reminder ----
 
     void tick(MinecraftServer server) {
+        sparkle(server, server.getTickCount());
         int minutes = config.remindMinutes;
         if (!config.enabled || minutes <= 0 || shownSites().isEmpty()) return;
         if (++ticks % (minutes * 1200L) != 0) return;

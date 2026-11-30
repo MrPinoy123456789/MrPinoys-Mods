@@ -310,4 +310,33 @@ public final class VoteGameTest {
         helper.succeedWhen(() -> helper.assertTrue(got.get() != null && got.get().username().equals("Zed"),
                 "The vote did not arrive"));
     }
+    /**
+     * Crate sparkle (owner, 2026-11-30): once a second, a crate with a player near sparkles; one with nobody within 24
+     * blocks does not, and a crate in an unloaded chunk is skipped without loading it.
+     */
+    @GameTest
+    public void aCrateSparklesOnlyWithAPlayerNear(GameTestHelper helper) {
+        Votes votes = Services.current.votes;
+        @SuppressWarnings("removal")
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        var level = helper.getLevel();
+        BlockPos near = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos alone = near.above(40);
+        BlockPos unloaded = new BlockPos(2_900_000, 64, 2_900_000);
+        p.teleportTo(near.getX() + 0.5, near.getY() + 1, near.getZ() + 0.5);
+        List<String> added = List.of(Votes.at(level, near), Votes.at(level, alone), Votes.at(level, unloaded));
+        try {
+            for (String at : added) votes.book.addCrate(at);
+            var server = level.getServer();
+            List<BlockPos> lit = votes.sparkle(server, 400);
+            helper.assertTrue(lit.contains(near), "A crate with a player beside it did not sparkle");
+            helper.assertTrue(!lit.contains(alone), "A crate with nobody within 24 blocks sparkled");
+            helper.assertTrue(!lit.contains(unloaded) && !level.hasChunk(unloaded.getX() >> 4, unloaded.getZ() >> 4),
+                    "A crate in an unloaded chunk sparkled or loaded its chunk");
+            helper.assertTrue(votes.sparkle(server, 401).isEmpty(), "A crate sparkled between seconds");
+        } finally {
+            for (String at : added) votes.book.removeCrate(at);
+        }
+        helper.succeed();
+    }
 }
