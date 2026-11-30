@@ -445,17 +445,11 @@ public final class CinderWarden {
         }
     }
 
-    /** Charter's public land map, read by reflection so Foundry does not need Charter to build or run. */
+    private static final CharterCall CHARTER_HOLDS = new CharterCall("charter.api.CharterAreas", "intersects", String.class, int.class,
+            int.class, int.class, int.class);
+
+    /** Charter's public land map (fails closed: held, when Charter is loaded but cannot be asked). */
     private static boolean charterHolds(String dimension, int x1, int z1, int x2, int z2) {
-        try {
-            var c = Class.forName("charter.api.CharterAreas");
-            var m = c.getMethod("intersects", String.class, int.class, int.class, int.class, int.class);
-            return (boolean) m.invoke(null, dimension, x1, z1, x2, z2);
-        } catch (ClassNotFoundException e) {
-            return false;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            FoundryMod.LOG.warn("Foundry: could not read Charter's land map ({}); refusing the summon to be safe.", e.toString());
-            return true;
-        }
+        return CHARTER_HOLDS.ask(dimension, x1, z1, x2, z2);
     }
 }

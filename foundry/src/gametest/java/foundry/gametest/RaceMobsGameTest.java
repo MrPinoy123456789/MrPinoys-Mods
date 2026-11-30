@@ -488,4 +488,30 @@ public final class RaceMobsGameTest {
             helper.succeed();
         });
     }
+    /**
+     * Re-review MEDIUM: with Charter loaded but its land map or spawn rules out of reach (here: not on the class path),
+     * the hook fails closed and refuses, rather than treating every spot as open.
+     */
+    @GameTest(maxTicks = 20)
+    public void aHookRefusesWhenCharterCannotBeAsked(GameTestHelper helper) {
+        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(x, 1, z), net.minecraft.world.level.block.Blocks.STONE);
+        var savedLoaded = foundry.mc.CharterCall.charterLoaded;
+        var savedLand = RaceMobs.landCheck;
+        try {
+            Mob goblin = still(helper, "goblin_raider", 1.5, 2.5);
+            var p = standing(helper, 6.5, 2.5);
+            foundry.mc.CharterCall.charterLoaded = () -> false;
+            helper.assertTrue(foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, false) == null, "without Charter the hook works: "
+                    + foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, false));
+            foundry.mc.CharterCall.charterLoaded = () -> true;
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, false), "kingdom land", "land map out of reach");
+            RaceMobs.landCheck = (d, x1, z1, x2, z2) -> false;
+            helper.assertValueEqual(foundry.mc.RaceMobAbilities.hookRefusal(goblin, p, false), "spawn or build area", "spawn rules out of reach");
+            goblin.discard();
+        } finally {
+            foundry.mc.CharterCall.charterLoaded = savedLoaded;
+            RaceMobs.landCheck = savedLand;
+        }
+        helper.succeed();
+    }
 }

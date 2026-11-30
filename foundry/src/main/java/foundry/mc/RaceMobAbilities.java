@@ -259,17 +259,12 @@ public final class RaceMobAbilities {
                 || st.is(Blocks.POINTED_DRIPSTONE) || st.is(Blocks.POWDER_SNOW) || st.is(Blocks.COBWEB) || st.is(BlockTags.TRAPDOORS);
     }
 
-    /** Charter's spawn and build areas, read by reflection so Foundry does not need Charter to build or run. */
+    private static final CharterCall IN_SPAWN = new CharterCall("charter.mc.land.SpawnRules", "inSpawn",
+            net.minecraft.world.level.Level.class, int.class, int.class);
+
+    /** Charter's spawn and build areas (fails closed: in spawn, when Charter is loaded but cannot be asked). */
     private static boolean charterSpawn(ServerLevel level, int x, int z) {
-        try {
-            var m = Class.forName("charter.mc.land.SpawnRules").getMethod("inSpawn", net.minecraft.world.level.Level.class, int.class, int.class);
-            return (boolean) m.invoke(null, level, x, z);
-        } catch (ClassNotFoundException e) {
-            return false;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            FoundryMod.LOG.warn("Foundry: could not read Charter's spawn and build areas ({}); no hook to be safe.", e.toString());
-            return true;
-        }
+        return IN_SPAWN.ask(level, x, z);
     }
 
     // ---- venom ----
