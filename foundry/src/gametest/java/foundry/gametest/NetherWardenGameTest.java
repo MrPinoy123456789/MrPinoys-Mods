@@ -186,6 +186,9 @@ public final class NetherWardenGameTest {
                                     }
                                 }
                                 helper.assertValueEqual(pieces, 1, "one netherite armour piece");
+                                helper.assertValueEqual(inv.countItem(Items.ENCHANTED_GOLDEN_APPLE), 1, "an enchanted golden apple");
+                                int gapples = inv.countItem(Items.GOLDEN_APPLE);
+                                helper.assertTrue(gapples >= 1 && gapples <= 8, "1 to 8 golden apples, got " + gapples);
                                 helper.assertTrue(NetherWarden.lastCoin().getOrDefault(player.getUUID(), 0) == NetherWardenPlan.COIN
                                         && NetherWarden.lastCoin().size() == 1, "and all 500 Sovereigns: " + NetherWarden.lastCoin());
                                 var split = NetherWarden.lastSplit();
@@ -193,7 +196,7 @@ public final class NetherWardenGameTest {
                                 for (var e : split.values()) lines += e.size();
                                 helper.assertTrue(split.size() <= 1 && split.keySet().stream().allMatch(id -> id.equals(player.getUUID())),
                                         "only fighters in the arena who dealt damage share it");
-                                helper.assertTrue(lines >= 1 && lines <= 4, "one set, never more: " + lines);
+                                helper.assertTrue(lines >= 6 && lines <= 7, "one set, never more (6 lines, 7 with the Trophy): " + lines);
                                 for (Mob add : adds) helper.assertTrue(add.isRemoved(), "its minions go with it");
                                 helper.assertTrue(NetherWarden.anchors().isEmpty(), "no anchor is left");
                                 var box = new net.minecraft.world.phys.AABB(spot).inflate(8);

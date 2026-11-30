@@ -1984,6 +1984,7 @@ public final class CoreSuite {
                 "two minions, three in phase 2, never past six");
         // one set per kill, split by damage one item at a time (owner 2026-11-28 and 2026-11-30: "Big haul")
         int trophies = 0, altWins = 0;
+        var gappleCounts = new java.util.HashSet<Integer>();
         var lr = new java.util.Random(1);
         for (int i = 0; i < 20000; i++) {
             var set = foundry.core.NetherWardenPlan.lootSet(lr);
@@ -1992,8 +1993,12 @@ public final class CoreSuite {
             check(want.get("minecraft:netherite_ingot") == 2 && want.get(foundry.core.NetherWardenPlan.ANCIENT_EMBER) == 1
                     && want.get(foundry.core.NetherWardenPlan.SOUL_SHARD) == 4 && want.get(foundry.core.NetherWardenPlan.ARMOUR_PRIZE) == 1,
                     "2 ingots, 1 Ember, 4 Shards and one armour piece every kill");
-            check(set.stream().noneMatch(p -> p.item().contains("gold") || p.item().contains("coin")),
-                    "no gold item in the loot (coin is paid apart)");
+            check(want.get(foundry.core.NetherWardenPlan.EGAP) == 1, "an enchanted golden apple every kill");
+            int gapples = want.get(foundry.core.NetherWardenPlan.GAPPLE);
+            check(gapples >= 1 && gapples <= 8, "1 to 8 golden apples every kill, got " + gapples);
+            gappleCounts.add(gapples);
+            check(set.stream().noneMatch(p -> p.item().contains("gold_ingot") || p.item().contains("gold_nugget")
+                    || p.item().contains("raw_gold") || p.item().contains("coin")), "no gold ingots or nuggets (coin is paid apart)");
             if (want.containsKey(foundry.core.NetherWardenPlan.TROPHY)) trophies++;
             var damage = new java.util.LinkedHashMap<String, Double>();
             damage.put("main", 599.0);
@@ -2007,6 +2012,7 @@ public final class CoreSuite {
             if (split.containsKey("alt")) altWins++;
         }
         check(trophies > 4600 && trophies < 5400, "the Trophy about 25 percent, got " + trophies + " in 20000");
+        check(gappleCounts.size() == 8, "every golden apple count from 1 to 8 turns up: " + gappleCounts);
         check(altWins > 0 && altWins < 900, "a 1 damage alt wins only by weight (about 1 in 600 an item), got " + altWins);
         check(foundry.core.NetherWardenPlan.split(java.util.List.of(new foundry.core.NetherWardenPlan.Prize("x", 1)),
                 new java.util.LinkedHashMap<String, Double>(), lr).isEmpty(), "nobody dealt damage: nobody gets anything");

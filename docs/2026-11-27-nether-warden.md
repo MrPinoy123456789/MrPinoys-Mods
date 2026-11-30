@@ -62,8 +62,9 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
   that loads with no fight to own it (a crash or restart) is removed that tick. Nothing is kept past a restart.
 - **No harm to land.** No block is broken or lit, nothing explodes; burning only sets players alight.
 - **Loot: one set per kill**, however many fought (owner 2026-11-30: "Big haul", then "only drop 1 ancient ember each
-  time" and "a random trimmed piece of netherite armour with random enchants"): 2 netherite ingots, 1 Ancient Ember, 4
-  Soul Shards and one netherite armour piece every kill, the Trophy at 25 percent, and 500 Sovereigns. The armour piece
+  time", "a random trimmed piece of netherite armour with random enchants" and "have it also drop an egap and 1-8
+  gapples"): 2 netherite ingots, 1 Ancient Ember, 4 Soul Shards, one netherite armour piece, 1 enchanted golden apple and
+  1 to 8 golden apples every kill, the Trophy at 25 percent, and 500 Sovereigns. The armour piece
   is a random helmet, chestplate, leggings or boots with a random vanilla trim (any pattern, any material) and enchants
   rolled as an enchanting table does at level 30, from the table's own list (never a curse or treasure enchant). Each
   single item goes whole to one fighter still in the circle who hurt it, picked at random weighted by damage dealt,

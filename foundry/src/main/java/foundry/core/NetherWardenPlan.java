@@ -268,6 +268,8 @@ public final class NetherWardenPlan {
     public static final String WEAPON = "kingdoms:soulrender";
 
     public static final String INGOT = "minecraft:netherite_ingot";
+    public static final String EGAP = "minecraft:enchanted_golden_apple";
+    public static final String GAPPLE = "minecraft:golden_apple";
     /** Stands for one random netherite armour piece, trimmed and enchanted when it is given (foundry.mc.NetherWarden). */
     public static final String ARMOUR_PRIZE = "foundry:warden_armour";
     /** The four pieces the armour prize picks from, and the enchanting table level its enchants are rolled at. */
@@ -283,8 +285,9 @@ public final class NetherWardenPlan {
     /**
      * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"; 2026-11-30: "Big haul", since a key is
      * hard to get, then "only drop 1 ancient ember each time" and "a random trimmed piece of netherite armour with random
-     * enchants"): 2 netherite ingots, 1 Ancient Ember, 4 Soul Shards and one {@link #ARMOUR_PRIZE} piece every kill, the Trophy
-     * at 25 percent, and {@link #COIN} Sovereigns paid apart ({@link #coinShares}). No gold item.
+     * enchants", then "have it also drop an egap and 1-8 gapples"): 2 netherite ingots, 1 Ancient Ember, 4 Soul Shards, one
+     * {@link #ARMOUR_PRIZE} piece, 1 enchanted golden apple and 1 to 8 golden apples every kill, the Trophy at 25 percent,
+     * and {@link #COIN} Sovereigns paid apart ({@link #coinShares}). No gold ingots or nuggets.
      */
     public static List<Prize> lootSet(Random random) {
         List<Prize> out = new ArrayList<>();
@@ -292,6 +295,8 @@ public final class NetherWardenPlan {
         out.add(new Prize(ANCIENT_EMBER, 1));
         out.add(new Prize(SOUL_SHARD, 4));
         out.add(new Prize(ARMOUR_PRIZE, 1));
+        out.add(new Prize(EGAP, 1));
+        out.add(new Prize(GAPPLE, 1 + random.nextInt(8)));
         if (random.nextDouble() < TROPHY_CHANCE) out.add(new Prize(TROPHY, 1));
         return out;
     }
