@@ -1,6 +1,7 @@
 package foundry.core;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -124,6 +125,74 @@ public final class RaceMobRules {
     /** Ticks between a mob's bolts: the heavy trident 5 s, the staff and wand 3 s. */
     public static int boltCooldown(Kind kind) {
         return "kingdoms:azurius_trident".equals(kind.weapon()) ? 100 : 60;
+    }
+
+    // ---- loot (owner 2026-11-30: "Upgrade loot table for these mobs"; picks: race crafting parts, rare vanilla treasure,
+    // 5% wild and 10% minion, minions roll their commons twice) ----
+
+    /** One common drop: an item, how many, and the chance it comes. */
+    public record Drop(String item, int min, int max, double chance) {}
+
+    /** How a rare is made: as it is, enchanted (a book or a tool, at enchanting level {@link #RARE_ENCHANT_LEVEL}), or a potion. */
+    public enum Make { PLAIN, ENCHANTED, POTION }
+
+    /** A kind's rare: an item, how many, and how it is made. */
+    public record Rare(String item, int min, int max, Make make) {}
+
+    /** One drop rolled: what to make, and how many. */
+    public record Rolled(String item, int count, Make make) {}
+
+    /** Every race mob's race crafting parts, on top of its vanilla drops, from a player's kill only. */
+    public static final Map<String, List<Drop>> COMMONS = Map.of(
+            "skeletal_dwarf", List.of(new Drop("minecraft:coal", 1, 3, 1), new Drop("minecraft:raw_iron", 1, 2, 0.30),
+                    new Drop("minecraft:gold_nugget", 1, 3, 0.25)),
+            "goblin_raider", List.of(new Drop("minecraft:string", 1, 3, 1), new Drop("minecraft:iron_nugget", 1, 4, 0.30),
+                    new Drop("minecraft:leather", 1, 2, 0.20)),
+            "drowned_merfolk", List.of(new Drop("minecraft:prismarine_shard", 1, 2, 1), new Drop("minecraft:prismarine_crystals", 1, 2, 0.30),
+                    new Drop("minecraft:kelp", 1, 3, 1)),
+            "zombie_fairy", List.of(new Drop("minecraft:glow_berries", 1, 3, 1), new Drop("minecraft:glowstone_dust", 1, 2, 0.30)),
+            "rogue_fae", List.of(new Drop("minecraft:sweet_berries", 1, 3, 1), new Drop("minecraft:moss_block", 1, 2, 0.30)),
+            "drakari_wight", List.of(new Drop("minecraft:spider_eye", 1, 1, 0.40), new Drop("minecraft:slime_ball", 1, 1, 0.25)),
+            "skarn_reaver", List.of(new Drop("minecraft:cod", 1, 2, 0.5), new Drop("minecraft:salmon", 1, 2, 0.5),
+                    new Drop("minecraft:iron_nugget", 1, 4, 0.30), new Drop("minecraft:snowball", 1, 3, 1)),
+            "sheldorian_hexer", List.of(new Drop("minecraft:wheat", 1, 3, 1), new Drop("minecraft:carrot", 1, 2, 0.40),
+                    new Drop("minecraft:potato", 1, 2, 0.40), new Drop("minecraft:bone_meal", 1, 3, 0.30)));
+
+    /** Every race mob's rare vanilla treasure (the Hexer's is one random potion of {@link #HEXER_POTIONS}). */
+    public static final Map<String, Rare> RARES = Map.of(
+            "skeletal_dwarf", new Rare("minecraft:diamond", 1, 1, Make.PLAIN),
+            "goblin_raider", new Rare("minecraft:emerald", 1, 2, Make.PLAIN),
+            "drowned_merfolk", new Rare("minecraft:nautilus_shell", 1, 1, Make.PLAIN),
+            "zombie_fairy", new Rare("minecraft:golden_apple", 1, 1, Make.PLAIN),
+            "rogue_fae", new Rare("minecraft:book", 1, 1, Make.ENCHANTED),
+            "drakari_wight", new Rare("minecraft:blaze_rod", 1, 1, Make.PLAIN),
+            "skarn_reaver", new Rare("minecraft:nautilus_shell", 1, 1, Make.PLAIN),
+            "sheldorian_hexer", new Rare("minecraft:potion", 1, 1, Make.POTION));
+    public static final List<String> HEXER_POTIONS = List.of("minecraft:healing", "minecraft:swiftness", "minecraft:strength",
+            "minecraft:fire_resistance");
+    public static final double RARE_WILD = 0.05;
+    public static final double RARE_MINION = 0.10;
+    public static final int MINION_COMMON_ROLLS = 2;
+    public static final int RARE_ENCHANT_LEVEL = 15;
+
+    /**
+     * What a race mob drops on a player's kill, beyond its vanilla drops: its commons (rolled twice for a Nether Warden
+     * minion) and, at the rare chance, its rare. {@code roll} gives numbers from 0 to 1.
+     */
+    public static List<Rolled> roll(Kind kind, boolean minion, java.util.function.DoubleSupplier roll) {
+        List<Rolled> out = new java.util.ArrayList<>();
+        for (int r = 0; r < (minion ? MINION_COMMON_ROLLS : 1); r++) {
+            for (Drop d : COMMONS.getOrDefault(kind.id(), List.of())) {
+                if (roll.getAsDouble() >= d.chance()) continue;
+                out.add(new Rolled(d.item(), d.min() + (int) Math.floor(roll.getAsDouble() * (d.max() - d.min() + 1) * 0.9999), Make.PLAIN));
+            }
+        }
+        Rare rare = RARES.get(kind.id());
+        if (rare != null && roll.getAsDouble() < (minion ? RARE_MINION : RARE_WILD)) {
+            out.add(new Rolled(rare.item(), rare.min() + (int) Math.floor(roll.getAsDouble() * (rare.max() - rare.min() + 1) * 0.9999),
+                    rare.make()));
+        }
+        return out;
     }
 
     /** The kinds the Nether Warden calls up: ones that can stand in the Nether. */

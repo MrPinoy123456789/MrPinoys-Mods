@@ -309,4 +309,77 @@ public final class RaceMobsGameTest {
             helper.succeed();
         });
     }
+    /** The ids and counts of the items lying within a few blocks of a spot, which are then cleared away. */
+    private static java.util.Map<String, Integer> pickUp(GameTestHelper helper, Vec3 at) {
+        java.util.Map<String, Integer> got = new java.util.HashMap<>();
+        for (ItemEntity e : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(at, at).inflate(4))) {
+            got.merge(BuiltInRegistries.ITEM.getKey(e.getItem().getItem()).toString(), e.getItem().getCount(), Integer::sum);
+            e.discard();
+        }
+        return got;
+    }
+
+    /**
+     * Owner 2026-11-30, "Upgrade loot table for these mobs": with every roll forced to come up, each kind killed by a
+     * player drops all its race parts and its rare treasure, and never its weapon; killed by anything else it drops none
+     * of them; a Warden minion's parts come twice.
+     */
+    @GameTest(maxTicks = 200)
+    @SuppressWarnings("removal")
+    public void raceMobsDropTheirLootOnlyToAPlayer(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(new Vec3(3.5, 2, 3.5));
+        var player = helper.makeMockServerPlayerInLevel();
+        var savedRoll = RaceMobs.lootRoll;
+        RaceMobs.lootRoll = () -> 0.0;
+        java.util.List<Runnable> steps = new java.util.ArrayList<>();
+        for (var kind : RaceMobRules.KINDS) {
+            var commons = RaceMobRules.COMMONS.get(kind.id());
+            var rare = RaceMobRules.RARES.get(kind.id());
+            String rareId = switch (rare.make()) {
+                case ENCHANTED -> "minecraft:enchanted_book";
+                default -> rare.item();
+            };
+            // a player's kill: every part and the rare
+            steps.add(() -> {
+                Mob mob = RaceMobs.spawn(level, kind, at.x, at.y, at.z);
+                mob.setNoAi(true);
+                String weapon = mob.getMainHandItem().isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(mob.getMainHandItem().getItem()).toString();
+                mob.hurtServer(level, level.damageSources().playerAttack(player), 1000);
+                helper.runAfterDelay(1, () -> {
+                    var got = pickUp(helper, at);
+                    for (var d : commons) helper.assertTrue(got.containsKey(d.item()), kind.id() + " did not drop " + d.item() + ": " + got);
+                    helper.assertTrue(got.containsKey(rareId), kind.id() + " did not drop its rare " + rareId + ": " + got);
+                    helper.assertFalse(!weapon.isEmpty() && got.containsKey(weapon), kind.id() + " dropped its weapon");
+                });
+            });
+            // anything else's kill: none of them
+            steps.add(() -> {
+                Mob mob = RaceMobs.spawn(level, kind, at.x, at.y, at.z);
+                mob.setNoAi(true);
+                mob.hurtServer(level, level.damageSources().generic(), 1000);
+                helper.runAfterDelay(1, () -> {
+                    var got = pickUp(helper, at);
+                    for (var d : commons) helper.assertFalse(got.containsKey(d.item()), kind.id() + " dropped " + d.item() + " without a player");
+                    helper.assertFalse(got.containsKey(rareId), kind.id() + " dropped its rare without a player");
+                });
+            });
+        }
+        // a Warden minion: its parts twice (the dwarf's coal comes as two drops of at least one)
+        steps.add(() -> {
+            Mob mob = RaceMobs.spawn(level, RaceMobRules.byId("skeletal_dwarf").orElseThrow(), at.x, at.y, at.z, foundry.mc.NetherWarden.ADD_TAG);
+            mob.setNoAi(true);
+            mob.hurtServer(level, level.damageSources().playerAttack(player), 1000);
+            helper.runAfterDelay(1, () -> {
+                var got = pickUp(helper, at);
+                helper.assertTrue(got.getOrDefault("minecraft:coal", 0) >= 2, "a minion's parts come twice: " + got);
+                helper.assertTrue(got.containsKey("minecraft:diamond"), "a minion's rare: " + got);
+            });
+        });
+        for (int i = 0; i < steps.size(); i++) helper.runAfterDelay(1 + i * 3L, steps.get(i));
+        helper.runAfterDelay(4 + steps.size() * 3L, () -> {
+            RaceMobs.lootRoll = savedRoll;
+            helper.succeed();
+        });
+    }
 }

@@ -52,7 +52,9 @@ import net.minecraft.world.phys.Vec3;
  *   swaps the weapon for something else), and any marked weapon that reaches the ground by some other route is removed
  *   as it lands. A race mob from before this is armed when it next loads.</li>
  *   <li><b>Traits.</b> Set once when it is made (size, health, knockback, a lasting effect), and on its hits.</li>
- *   <li><b>Drops.</b> Its own vanilla drops; killed by a player, 1 in 20 also drops a Soul Shard (never a Warden minion).</li>
+ *   <li><b>Drops.</b> Its own vanilla drops; killed by a player (the killing blow, so a fall or lava farm earns nothing
+ *   more), also its race crafting parts and, 5 in 100 (a Warden minion 10, with its parts rolled twice), its rare vanilla
+ *   treasure ({@link RaceMobRules#roll}); and 1 in 20 a Soul Shard (never a Warden minion nor a Drakari Wight).</li>
  * </ul>
  *
  * Bedrock players see the plain base mob with its name: Geyser draws neither worn models on mobs nor displays.
@@ -65,6 +67,8 @@ public final class RaceMobs {
     public static final String MOB_WEAPON = "foundry_race_mob_weapon";
     private static final Map<UUID, MobRig.Rig> RIGS = new HashMap<>();
     private static final Random RANDOM = new Random();
+    /** The loot rolls (0 to 1). A test may replace it to force every drop. */
+    public static java.util.function.DoubleSupplier lootRoll = RANDOM::nextDouble;
     /** The wild roll. A test may replace it to force or stop a swap. */
     public static java.util.function.DoubleSupplier wildRoll = RANDOM::nextDouble;
     /** Whether a kingdom holds the spot; Charter's public map. A test may replace it. */
@@ -118,6 +122,16 @@ public final class RaceMobs {
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (!(entity instanceof Mob mob) || !mob.entityTags().contains(RaceMobRules.TAG)) return;
+            // a player's kill: its race parts and, rarely, its treasure
+            if (source.getEntity() instanceof ServerPlayer && mob.level() instanceof ServerLevel lootLevel) {
+                Kind looted = kindOf(mob);
+                if (looted != null) {
+                    for (var r : RaceMobRules.roll(looted, mob.entityTags().contains(NetherWarden.ADD_TAG), lootRoll)) {
+                        ItemStack stack = make(lootLevel, r);
+                        if (!stack.isEmpty()) mob.spawnAtLocation(lootLevel, stack);
+                    }
+                }
+            }
             // the Warden's minions never drop a shard (owner 2026-11-27), so a long fight is not a key farm
             if (mob.entityTags().contains(NetherWarden.ADD_TAG)) return;
             // nor a Drakari Wight: fortress wither skeleton farms would make it a key engine (master's call 2026-11-28)
@@ -269,6 +283,25 @@ public final class RaceMobs {
     /** For tests: whether a mob has its displays drawn. */
     public static boolean rigged(Mob mob) {
         return RIGS.containsKey(mob.getUUID());
+    }
+
+    /** One rolled drop made as an item: plain, enchanted at the rare level, or one random Hexer potion. */
+    static ItemStack make(ServerLevel level, RaceMobRules.Rolled r) {
+        ItemStack stack = stack(r.item(), r.count());
+        if (stack.isEmpty()) return stack;
+        switch (r.make()) {
+            case ENCHANTED -> stack = net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(level.getRandom(), stack,
+                    RaceMobRules.RARE_ENCHANT_LEVEL, level.registryAccess(), java.util.Optional.empty());
+            case POTION -> {
+                String id = RaceMobRules.HEXER_POTIONS.get(level.getRandom().nextInt(RaceMobRules.HEXER_POTIONS.size()));
+                var potion = BuiltInRegistries.POTION.get(Identifier.parse(id));
+                if (potion.isPresent()) {
+                    stack = net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, potion.get());
+                }
+            }
+            default -> {}
+        }
+        return stack;
     }
 
     /** A Foundry item (or a vanilla one) by id, or empty when it is not loaded. */

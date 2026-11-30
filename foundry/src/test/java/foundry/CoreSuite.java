@@ -2086,6 +2086,25 @@ public final class CoreSuite {
                 "the hook stays short");
         check(foundry.core.RaceMobRules.VENOM_WILD_TICKS < foundry.core.RaceMobRules.VENOM_MINION_TICKS
                 && foundry.core.RaceMobRules.VENOM_MINION_TICKS <= 100, "venom is short and mild");
+        // owner 2026-11-30 loot picks: race parts, rare vanilla treasure, 5% wild and 10% minion, minion parts twice
+        for (var k : kinds) {
+            check(foundry.core.RaceMobRules.COMMONS.containsKey(k.id()) && foundry.core.RaceMobRules.RARES.containsKey(k.id()), k.id() + " has loot");
+            for (var d : foundry.core.RaceMobRules.COMMONS.get(k.id())) {
+                check(d.item().startsWith("minecraft:") && d.min() >= 1 && d.max() <= 4 && d.chance() > 0 && d.chance() <= 1, k.id() + " part " + d.item() + " is sane");
+            }
+            check(!foundry.core.RaceMobRules.COMMONS.get(k.id()).stream().anyMatch(d -> d.item().equals(k.weapon())), k.id() + " never drops its weapon");
+            var high = foundry.core.RaceMobRules.roll(k, false, () -> 0.999);
+            long sure = foundry.core.RaceMobRules.COMMONS.get(k.id()).stream().filter(d -> d.chance() >= 1).count();
+            check(high.size() == sure && high.stream().noneMatch(r -> r.item().equals(foundry.core.RaceMobRules.RARES.get(k.id()).item())),
+                    k.id() + " drops only its sure parts on high rolls");
+            var all = foundry.core.RaceMobRules.roll(k, false, () -> 0.0);
+            check(all.size() == foundry.core.RaceMobRules.COMMONS.get(k.id()).size() + 1, k.id() + " drops every part and the rare on low rolls");
+            var minion = foundry.core.RaceMobRules.roll(k, true, () -> 0.0);
+            check(minion.size() == 2 * foundry.core.RaceMobRules.COMMONS.get(k.id()).size() + 1, k.id() + " minion parts come twice");
+        }
+        check(foundry.core.RaceMobRules.RARE_WILD == 0.05 && foundry.core.RaceMobRules.RARE_MINION == 0.10, "rare chances as picked");
+        var mid = foundry.core.RaceMobRules.roll(foundry.core.RaceMobRules.byId("goblin_raider").orElseThrow(), false, () -> 0.07);
+        check(mid.stream().noneMatch(r -> r.item().equals("minecraft:emerald")), "a 7% roll misses the 5% rare");
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("deep")).get().id().equals("skeletal_dwarf"),
                 "deep skeletons become dwarves");
         check(foundry.core.RaceMobRules.forSpawn("minecraft:skeleton", java.util.Set.of("forest")).get().id().equals("rogue_fae"),
