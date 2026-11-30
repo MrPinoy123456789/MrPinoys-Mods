@@ -1918,14 +1918,14 @@ public final class CoreSuite {
     private static void netherWardenPlan() {
         var P = foundry.core.NetherWardenPlan.class;
         var R = foundry.core.NetherWardenPlan.Refusal.class;
-        check(foundry.core.NetherWardenPlan.refusal(false, true, true, false) == foundry.core.NetherWardenPlan.Refusal.NOT_FORTRESS,
-                "only in a fortress or bastion");
-        check(foundry.core.NetherWardenPlan.refusal(true, false, true, false) == foundry.core.NetherWardenPlan.Refusal.TOO_LOW, "y 50 or higher");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, false, false) == foundry.core.NetherWardenPlan.Refusal.NO_ROOM, "never in a low corridor");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, true, true) == foundry.core.NetherWardenPlan.Refusal.KINGDOM_LAND,
+        check(foundry.core.NetherWardenPlan.refusal(false, true, false) == foundry.core.NetherWardenPlan.Refusal.NOT_NETHER,
+                "only in the Nether");
+        check(foundry.core.NetherWardenPlan.refusal(true, false, false) == foundry.core.NetherWardenPlan.Refusal.NO_ROOM,
+                "never inside solid rock or a low corridor");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, true) == foundry.core.NetherWardenPlan.Refusal.KINGDOM_LAND,
                 "never on kingdom land");
-        check(foundry.core.NetherWardenPlan.refusal(true, true, true, false) == null, "otherwise it starts, however many are awake");
-        check(foundry.core.NetherWardenPlan.Refusal.values().length == 4, "no limit and no cooldown, like a wither");
+        check(foundry.core.NetherWardenPlan.refusal(true, true, false) == null, "anywhere else in the Nether it starts");
+        check(foundry.core.NetherWardenPlan.Refusal.values().length == 3, "no structure, height, limit or cooldown rule");
         check(foundry.core.NetherWardenPlan.maxHealth() == 1024, "1,024 health, the game's cap, however many come");
         check(Math.abs(foundry.core.NetherWardenPlan.maxHealth() / foundry.core.NetherWardenPlan.damageScale() - 1500) < 1e-6,
                 "with every hit scaled, it lasts as long as 1,500 health");
@@ -1982,42 +1982,47 @@ public final class CoreSuite {
         check(foundry.core.NetherWardenPlan.summonCount(1, 0) == 2 && foundry.core.NetherWardenPlan.summonCount(2, 0) == 3
                 && foundry.core.NetherWardenPlan.summonCount(2, 5) == 1 && foundry.core.NetherWardenPlan.summonCount(2, 6) == 0,
                 "two minions, three in phase 2, never past six");
-        // one set per kill, split by damage (owner 2026-11-28: "Fixed, one set split")
-        int trophies = 0, embers = 0, altWins = 0, altItems = 0;
+        // one set per kill, split by damage one item at a time (owner 2026-11-28 and 2026-11-30: "Big haul")
+        int trophies = 0, altWins = 0;
         var lr = new java.util.Random(1);
         for (int i = 0; i < 20000; i++) {
             var set = foundry.core.NetherWardenPlan.lootSet(lr);
-            var scrap = set.get(0);
-            check(scrap.item().equals("minecraft:netherite_scrap") && scrap.count() >= 2 && scrap.count() <= 3, "2 or 3 scrap always");
-            check(set.stream().anyMatch(p -> p.item().equals(foundry.core.NetherWardenPlan.ANCIENT_EMBER))
-                    && set.stream().anyMatch(p -> p.item().equals(foundry.core.NetherWardenPlan.SOUL_SHARD)),
-                    "an Ancient Ember and a Soul Shard every kill");
-            check(set.size() <= 4 && set.stream().map(foundry.core.NetherWardenPlan.Prize::item).distinct().count() == set.size(),
-                    "one set: each prize at most once");
-            for (var prize : set) {
-                check(!prize.item().contains("gold") && !prize.item().contains("coin"), "no gold or coin in the loot");
-                if (prize.item().equals(foundry.core.NetherWardenPlan.TROPHY)) trophies++;
-                if (prize.item().equals(foundry.core.NetherWardenPlan.ANCIENT_EMBER)) embers++;
-            }
+            var want = new java.util.LinkedHashMap<String, Integer>();
+            for (var prize : set) want.merge(prize.item(), prize.count(), Integer::sum);
+            check(want.get("minecraft:netherite_ingot") == 2 && want.get(foundry.core.NetherWardenPlan.ANCIENT_EMBER) == 3
+                    && want.get(foundry.core.NetherWardenPlan.SOUL_SHARD) == 4, "2 ingots, 3 Embers and 4 Shards every kill");
+            check(set.stream().noneMatch(p -> p.item().contains("gold") || p.item().contains("coin")),
+                    "no gold item in the loot (coin is paid apart)");
+            if (want.containsKey(foundry.core.NetherWardenPlan.TROPHY)) trophies++;
             var damage = new java.util.LinkedHashMap<String, Double>();
             damage.put("main", 599.0);
             damage.put("alt", 1.0);
             damage.put("idle", 0.0);
             var split = foundry.core.NetherWardenPlan.split(set, damage, lr);
-            int given = 0;
-            for (var e : split.entrySet()) given += e.getValue().size();
-            check(given == set.size(), "every prize of the set goes to exactly one fighter, never more than one set");
+            var got = new java.util.LinkedHashMap<String, Integer>();
+            for (var lines : split.values()) for (var prize : lines) got.merge(prize.item(), prize.count(), Integer::sum);
+            check(got.equals(want), "every item of the set goes to exactly one fighter, never more than one set");
             check(!split.containsKey("idle"), "a fighter who dealt no damage gets nothing");
-            if (split.containsKey("alt")) {
-                altWins++;
-                altItems += split.get("alt").size();
-            }
+            if (split.containsKey("alt")) altWins++;
         }
-        check(trophies > 2700 && trophies < 3300, "the Trophy about 15 percent, got " + trophies + " in 20000");
-        check(embers == 20000, "an Ember every kill, got " + embers);
-        check(altWins > 0 && altWins < 200, "a 1 damage alt wins only by weight (about 1 in 600 a prize), got " + altWins);
+        check(trophies > 4600 && trophies < 5400, "the Trophy about 25 percent, got " + trophies + " in 20000");
+        check(altWins > 0 && altWins < 900, "a 1 damage alt wins only by weight (about 1 in 600 an item), got " + altWins);
         check(foundry.core.NetherWardenPlan.split(java.util.List.of(new foundry.core.NetherWardenPlan.Prize("x", 1)),
                 new java.util.LinkedHashMap<String, Double>(), lr).isEmpty(), "nobody dealt damage: nobody gets anything");
+        var dmg = new java.util.LinkedHashMap<String, Double>();
+        dmg.put("a", 300.0);
+        dmg.put("b", 200.0);
+        dmg.put("c", 100.0);
+        dmg.put("d", 0.0);
+        var coins = foundry.core.NetherWardenPlan.coinShares(500, dmg);
+        check(coins.values().stream().mapToInt(Integer::intValue).sum() == 500, "the coin shares add up to 500");
+        check(coins.get("a") == 251 && coins.get("b") == 166 && coins.get("c") == 83 && !coins.containsKey("d"),
+                "coin by damage share, whole Sovereigns, the remainder to the top damage dealer: " + coins);
+        var solo = new java.util.LinkedHashMap<String, Double>();
+        solo.put("only", 50.0);
+        check(foundry.core.NetherWardenPlan.coinShares(500, solo).get("only") == 500, "a lone fighter gets all 500");
+        check(foundry.core.NetherWardenPlan.coinShares(500, new java.util.LinkedHashMap<String, Double>()).isEmpty(),
+                "nobody hurt it: nobody is paid");
         check(foundry.core.NetherWardenPlan.inArena(0, 64, 0, 23, 64, 0) && !foundry.core.NetherWardenPlan.inArena(0, 64, 0, 25, 64, 0),
                 "the arena is a 24 block circle");
         check(foundry.core.NetherWardenPlan.nearLine(0, 0, 10, 0, 5, 1, 1.6) && !foundry.core.NetherWardenPlan.nearLine(0, 0, 10, 0, 5, 3, 1.6)

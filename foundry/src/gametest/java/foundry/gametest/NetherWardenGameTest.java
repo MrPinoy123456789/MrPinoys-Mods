@@ -20,8 +20,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The Nether Warden (2026-11-27), in one test because there is only one Warden fight on the server: the key is refused
- * outside a fortress, too low and on kingdom land, starts in a fortress, raises a giant named wither
- * skeleton with its four piece rig and the Soulrender, shrugs off a fall, calls race mobs, ends on a kill with scrap for
+ * outside the Nether, under a low ceiling and on kingdom land, starts anywhere else in the Nether, raises a giant named wither
+ * skeleton with its four piece rig and the Soulrender, shrugs off a fall, calls race mobs, ends on a kill with the big haul for
  * the fighter who hurt it and its minions gone, leaves every block as it was, and a second fight ends on the time limit
  * with nothing left behind. The boss is kept quiet (no AI, no attacks of its own) so neighbouring tests are safe.
  */
@@ -42,24 +42,20 @@ public final class NetherWardenGameTest {
         helper.assertTrue(keyItem != Items.AIR, "the Nether Warden Key is registered");
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(keyItem, 2));
         ItemStack keys = player.getMainHandItem();
-        var structureBefore = NetherWarden.structureCheck;
+        var netherBefore = NetherWarden.netherCheck;
         var landBefore = NetherWarden.landCheck;
-        int minYBefore = NetherWarden.minY;
         Runnable restore = () -> {
-            NetherWarden.structureCheck = structureBefore;
+            NetherWarden.netherCheck = netherBefore;
             NetherWarden.landCheck = landBefore;
-            NetherWarden.minY = minYBefore;
             NetherWarden.quiet = false;
         };
         NetherWarden.quiet = true;
         try {
-            NetherWarden.structureCheck = (l, p) -> null;
-            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.NOT_FORTRESS,
-                    "refused outside a fortress");
-            NetherWarden.structureCheck = (l, p) -> 42L;
-            NetherWarden.minY = Integer.MAX_VALUE;
-            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.TOO_LOW, "refused too low");
-            NetherWarden.minY = Integer.MIN_VALUE;
+            NetherWarden.netherCheck = l -> false;
+            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.NOT_NETHER,
+                    "refused outside the Nether");
+            // anywhere in the Nether: no fortress, no height rule (gametest floors sit far below y 50)
+            NetherWarden.netherCheck = l -> true;
             helper.setBlock(new BlockPos(2, 4, 2), net.minecraft.world.level.block.Blocks.NETHER_BRICKS);
             helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == NetherWardenPlan.Refusal.NO_ROOM,
                     "refused under a low ceiling");
@@ -69,7 +65,7 @@ public final class NetherWardenGameTest {
                     "refused on kingdom land");
             helper.assertValueEqual(keys.getCount(), 2, "a refused summon keeps the key");
             NetherWarden.landCheck = (d, x1, z1, x2, z2) -> false;
-            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "wild fortress: it starts");
+            helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "open ground in the Nether: it starts");
             helper.assertValueEqual(keys.getCount(), player.isCreative() ? 2 : 1, "the key is used up");
             helper.assertTrue(NetherWarden.running(), "a fight is on");
             helper.assertValueEqual(NetherWarden.fights(), 1, "one fight on");
@@ -169,16 +165,14 @@ public final class NetherWardenGameTest {
                                 helper.assertTrue(boss.getHealth() < open, "and it can be hurt again");
                                 boss.hurtServer(level, level.damageSources().playerAttack(player), 5000);
                                 helper.assertFalse(NetherWarden.running(), "the fight ended on the kill");
-                                int scrap = 0;
-                                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-                                    var st = player.getInventory().getItem(i);
-                                    if (st.is(Items.NETHERITE_SCRAP)) scrap += st.getCount();
-                                }
-                                helper.assertTrue(scrap >= 2 && scrap <= 3, "the only fighter got the one set's 2 or 3 scrap, got " + scrap);
                                 var ember = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.ANCIENT_EMBER));
                                 var shard = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.SOUL_SHARD));
-                                helper.assertTrue(player.getInventory().countItem(ember) >= 1 && player.getInventory().countItem(shard) >= 1,
-                                        "and always an Ancient Ember and a Soul Shard");
+                                var inv = player.getInventory();
+                                helper.assertTrue(inv.countItem(Items.NETHERITE_INGOT) == 2 && inv.countItem(ember) == 3 && inv.countItem(shard) == 4,
+                                        "the only fighter got the whole big haul: 2 ingots, 3 Embers, 4 Shards, got "
+                                                + inv.countItem(Items.NETHERITE_INGOT) + " " + inv.countItem(ember) + " " + inv.countItem(shard));
+                                helper.assertTrue(NetherWarden.lastCoin().getOrDefault(player.getUUID(), 0) == NetherWardenPlan.COIN
+                                        && NetherWarden.lastCoin().size() == 1, "and all 500 Sovereigns: " + NetherWarden.lastCoin());
                                 var split = NetherWarden.lastSplit();
                                 int lines = 0;
                                 for (var e : split.values()) lines += e.size();
@@ -197,7 +191,7 @@ public final class NetherWardenGameTest {
                                     helper.assertTrue(helper.getBlockState(new BlockPos(i % 3 + 1, 1, i / 3 + 1)) == floor[i],
                                             "no block changed");
                                 }
-                                // no limit and no cooldown, like a wither: two more start at once, in the same fortress
+                                // no limit and no cooldown, like a wither: two more start at once, side by side
                                 helper.assertTrue(NetherWarden.trySummon(player, level, spot, keys) == null, "a new fight starts at once");
                                 helper.assertTrue(NetherWarden.trySummon(player, level, spot.east(3), keys) == null, "and another beside it");
                                 helper.assertValueEqual(NetherWarden.fights(), 2, "two fights on at once");

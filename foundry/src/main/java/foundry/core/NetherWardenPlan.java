@@ -25,8 +25,6 @@ public final class NetherWardenPlan {
     public static final int LEASH_STUCK_TICKS = 200;
     /** While walking back, a new path at most once a second (unless the last one is done). */
     public static final int LEASH_REPATH_TICKS = 20;
-    /** The lowest a summon may be. */
-    public static final int MIN_Y = 50;
 
     /** Ticks from the key going in to the boss rising, so players can step back. */
     public static final int START_DELAY = 100;
@@ -56,10 +54,12 @@ public final class NetherWardenPlan {
     public static final double BASE_WIDTH = 0.7;
     public static final double BASE_HEIGHT = 2.4;
 
-    /** Why a summon was refused. No limit on fights and no cooldown, like summoning a wither (owner 2026-11-28). */
+    /**
+     * Why a summon was refused. Anywhere in the Nether (owner 2026-11-30: "make it spawnable anywhere in the nether"),
+     * any number at once and no cooldown, like summoning a wither (owner 2026-11-28).
+     */
     public enum Refusal {
-        NOT_FORTRESS("The key only turns in a Nether Fortress or a Bastion."),
-        TOO_LOW("Too deep. Climb above y 50."),
+        NOT_NETHER("The key only turns in the Nether."),
         NO_ROOM("Not enough room. Find open ground."),
         KINGDOM_LAND("Kingdom land. The Warden will not wake here.");
 
@@ -71,9 +71,8 @@ public final class NetherWardenPlan {
     }
 
     /** The first reason to refuse a summon, or null when it may start. */
-    public static Refusal refusal(boolean inStructure, boolean highEnough, boolean room, boolean landHeld) {
-        if (!inStructure) return Refusal.NOT_FORTRESS;
-        if (!highEnough) return Refusal.TOO_LOW;
+    public static Refusal refusal(boolean inNether, boolean room, boolean landHeld) {
+        if (!inNether) return Refusal.NOT_NETHER;
         if (!room) return Refusal.NO_ROOM;
         if (landHeld) return Refusal.KINGDOM_LAND;
         return null;
@@ -268,46 +267,84 @@ public final class NetherWardenPlan {
     public static final String KEY = "kingdoms:nether_warden_key";
     public static final String WEAPON = "kingdoms:soulrender";
 
+    public static final String INGOT = "minecraft:netherite_ingot";
+
     /** The Trophy's chance in the one set a kill gives, the same however many fought. */
-    public static final double TROPHY_CHANCE = 0.15;
+    public static final double TROPHY_CHANCE = 0.25;
+    /** Gold Sovereigns a kill pays, shared by damage (owner 2026-11-30: "Big haul"). */
+    public static final int COIN = 500;
 
     /**
-     * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"; 2026-11-30: "Always something
-     * good"): 2 or 3 netherite scrap, an Ancient Ember and a Soul Shard every kill, and the Trophy at 15 percent.
-     * No gold, no coin.
+     * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"; 2026-11-30: "Big haul", since a key is
+     * hard to get): 2 netherite ingots, 3 Ancient Embers and 4 Soul Shards every kill, the Trophy at 25 percent, and
+     * {@link #COIN} Sovereigns paid apart ({@link #coinShares}). No gold item.
      */
     public static List<Prize> lootSet(Random random) {
         List<Prize> out = new ArrayList<>();
-        out.add(new Prize(SCRAP, 2 + random.nextInt(2)));
-        out.add(new Prize(ANCIENT_EMBER, 1));
-        out.add(new Prize(SOUL_SHARD, 1));
+        out.add(new Prize(INGOT, 2));
+        out.add(new Prize(ANCIENT_EMBER, 3));
+        out.add(new Prize(SOUL_SHARD, 4));
         if (random.nextDouble() < TROPHY_CHANCE) out.add(new Prize(TROPHY, 1));
         return out;
     }
 
     /**
-     * Splits one set among the fighters: each prize line goes whole to one fighter, picked at random weighted by the
-     * damage they dealt. Fighters with no damage (or none at all) get nothing; every prize goes to someone when anyone
-     * dealt damage, and no prize is ever given twice.
+     * Splits one set among the fighters one item at a time: each single item (one ingot, one ember, one shard, the
+     * Trophy) goes whole to one fighter, picked at random weighted by the damage they dealt, and a fighter's items are
+     * gathered into one line each. Fighters with no damage get nothing; every item goes to someone when anyone dealt
+     * damage, and none is given twice.
      *
      * @param damage damage dealt by each fighter still in the arena, in a stable order
      */
     public static <K> java.util.Map<K, List<Prize>> split(List<Prize> set, java.util.Map<K, Double> damage, Random random) {
-        java.util.Map<K, List<Prize>> out = new java.util.LinkedHashMap<>();
+        java.util.Map<K, java.util.Map<String, Integer>> counts = new java.util.LinkedHashMap<>();
         double total = 0;
         for (double d : damage.values()) if (d > 0) total += d;
+        java.util.Map<K, List<Prize>> out = new java.util.LinkedHashMap<>();
         if (total <= 0) return out;
         for (Prize p : set) {
-            double pick = random.nextDouble() * total;
-            K winner = null;
-            for (var e : damage.entrySet()) {
-                if (e.getValue() <= 0) continue;
-                winner = e.getKey();
-                pick -= e.getValue();
-                if (pick < 0) break;
+            for (int i = 0; i < p.count(); i++) {
+                double pick = random.nextDouble() * total;
+                K winner = null;
+                for (var e : damage.entrySet()) {
+                    if (e.getValue() <= 0) continue;
+                    winner = e.getKey();
+                    pick -= e.getValue();
+                    if (pick < 0) break;
+                }
+                counts.computeIfAbsent(winner, k -> new java.util.LinkedHashMap<>()).merge(p.item(), 1, Integer::sum);
             }
-            out.computeIfAbsent(winner, k -> new ArrayList<>()).add(p);
         }
+        counts.forEach((k, m) -> {
+            List<Prize> lines = new ArrayList<>();
+            m.forEach((item, n) -> lines.add(new Prize(item, n)));
+            out.put(k, lines);
+        });
+        return out;
+    }
+
+    /**
+     * Splits {@code total} Sovereigns by damage share: each fighter who dealt damage gets the whole Sovereigns of their
+     * share, rounded down, and what is left over goes to the one who dealt the most. The shares always add up to the total.
+     */
+    public static <K> java.util.Map<K, Integer> coinShares(int total, java.util.Map<K, Double> damage) {
+        java.util.Map<K, Integer> out = new java.util.LinkedHashMap<>();
+        double sum = 0;
+        K top = null;
+        for (var e : damage.entrySet()) {
+            if (e.getValue() <= 0) continue;
+            sum += e.getValue();
+            if (top == null || e.getValue() > damage.get(top)) top = e.getKey();
+        }
+        if (sum <= 0 || total <= 0) return out;
+        int given = 0;
+        for (var e : damage.entrySet()) {
+            if (e.getValue() <= 0) continue;
+            int share = (int) Math.floor(total * e.getValue() / sum);
+            out.put(e.getKey(), share);
+            given += share;
+        }
+        out.merge(top, total - given, Integer::sum);
         return out;
     }
 

@@ -36,8 +36,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -46,9 +44,9 @@ import net.minecraft.world.phys.Vec3;
  * docs/2026-11-27-nether-warden.md. A giant wither skeleton in crystal antlers, glowing ribs, pauldrons and a black
  * banner ({@link MobRig}, Java only; Bedrock sees the giant named wither skeleton).
  *
- * <p><b>Summon.</b> A right click with a Nether Warden Key on any block of a Nether Fortress or a Bastion, at y 50 or
- * higher, with room for its body. One use event: nothing scans. Refused only when the arena touches kingdom land
- * (Charter's public map). No limit on how many fights run and no cooldown, like summoning a wither (owner 2026-11-28).
+ * <p><b>Summon.</b> A right click with a Nether Warden Key on any block in the Nether with room for its body (owner
+ * 2026-11-30: "spawnable anywhere in the nether"). One use event: nothing scans. Refused only when the arena touches
+ * kingdom land (Charter's public map). No limit on how many fights run and no cooldown, like summoning a wither.
  *
  * <p><b>Fight.</b> 1,500 health, no knockback, about 30 a sword hit on Hard. Each fight has its own controller, ticking
  * only while that fight is on.
@@ -63,7 +61,8 @@ import net.minecraft.world.phys.Vec3;
  * boss. Nothing breaks, lights or explodes. Leaving is always possible: it never follows out, and the fight ends when
  * nobody is left, or after 15 minutes.
  *
- * <p><b>Loot.</b> One set per kill, each item to one fighter in the arena picked by damage dealt.
+ * <p><b>Loot.</b> One set per kill, each single item to one fighter in the arena picked by damage dealt, and 500
+ * Sovereigns shared by damage, paid through Charter Currency's console command.
  *
  * <p><b>Cleanup.</b> The boss, minions and anchors carry a tag; any that load with no fight to own them (after a crash
  * or restart) are removed at the end of that tick, and every one is discarded when a fight ends.
@@ -76,14 +75,9 @@ public final class NetherWarden {
     /** Tag that stops a mob's loot table dropping anything (foundry.mixin.NoLootDrops): the boss and its minions. */
     public static final String NO_LOOT_TAG = "foundry.no_loot";
 
-    /** Whether a spot is in a Nether Fortress or a Bastion; returns the structure start, or null. A test may replace it. */
-    public static StructureCheck structureCheck = NetherWarden::fortressAt;
-
-    @FunctionalInterface
-    public interface StructureCheck {
-        /** A key for the structure the spot is in (its cooldown is shared by the whole structure), or null when it is in none. */
-        Long at(ServerLevel level, BlockPos pos);
-    }
+    /** Whether a level counts as the Nether. A test may widen it. */
+    public static java.util.function.Predicate<ServerLevel> netherCheck =
+            level -> level.dimension() == net.minecraft.world.level.Level.NETHER;
 
     /** Whether a kingdom holds land in a box; Charter's public map. A test may replace it. */
     public static CinderWarden.LandCheck landCheck = (d, x1, z1, x2, z2) -> CinderWarden.landCheck.held(d, x1, z1, x2, z2);
@@ -93,9 +87,6 @@ public final class NetherWarden {
      * Boom, rings, Darkness, the pull, the untouched heal), so other tests nearby are safe. The shield and anchors still work.
      */
     public static boolean quiet;
-
-    /** The lowest y a summon may be at. A test may lower it (gametest floors sit far below y 50). */
-    public static int minY = NetherWardenPlan.MIN_Y;
 
     private static final List<Entity> STRAYS = new ArrayList<>();
     /** Every fight that is on, oldest first. */
@@ -180,12 +171,11 @@ public final class NetherWarden {
     /** Checks and starts a summon; returns why it was refused, or null when it started. Public so a test can drive it. */
     public static NetherWardenPlan.Refusal trySummon(ServerPlayer player, ServerLevel level, BlockPos spot, ItemStack key) {
         long now = level.getServer().getTickCount();
-        Long structure = structureCheck.at(level, spot);
         int r = (int) NetherWardenPlan.ARENA_RADIUS;
-        boolean high = spot.getY() >= minY, room = high && structure != null && roomFor(level, spot);
+        boolean nether = netherCheck.test(level), room = nether && roomFor(level, spot);
         boolean held = room && landCheck.held(level.dimension().identifier().toString(),
                 spot.getX() - r, spot.getZ() - r, spot.getX() + r, spot.getZ() + r);
-        var refused = NetherWardenPlan.refusal(structure != null, high, room, held);
+        var refused = NetherWardenPlan.refusal(nether, room, held);
         if (refused != null) return refused;
         if (!player.isCreative()) key.shrink(1);
         FIGHTS.add(new Fight(level, spot, now));
@@ -203,13 +193,6 @@ public final class NetherWarden {
         double w = NetherWardenPlan.BASE_WIDTH * NetherWardenPlan.SCALE / 2, h = NetherWardenPlan.BASE_HEIGHT * NetherWardenPlan.SCALE;
         Vec3 c = Vec3.atBottomCenterOf(spot.above());
         return level.noCollision(new net.minecraft.world.phys.AABB(c.x - w, c.y, c.z - w, c.x + w, c.y + h, c.z + w));
-    }
-
-    /** The key of the fortress or bastion at a spot, or null. */
-    private static Long fortressAt(ServerLevel level, BlockPos pos) {
-        StructureStart start = level.structureManager().getStructureWithPieceAt(pos,
-                h -> h.is(BuiltinStructures.FORTRESS) || h.is(BuiltinStructures.BASTION_REMNANT));
-        return start.isValid() ? start.getChunkPos().pack() : null;
     }
 
     static void tick(MinecraftServer server) {
@@ -257,6 +240,13 @@ public final class NetherWarden {
 
     public static Map<UUID, List<NetherWardenPlan.Prize>> lastSplit() {
         return lastSplit;
+    }
+
+    /** For tests: the Sovereigns each fighter was paid at the last win. */
+    static Map<UUID, Integer> lastCoin = Map.of();
+
+    public static Map<UUID, Integer> lastCoin() {
+        return lastCoin;
     }
 
     /** Minions alive (for tests). */
@@ -1062,7 +1052,9 @@ public final class NetherWarden {
             for (var e : damage.entrySet()) if (byId.containsKey(e.getKey())) inArena.put(e.getKey(), e.getValue());
             var set = NetherWardenPlan.lootSet(random);
             var split = NetherWardenPlan.split(set, inArena, random);
+            var coin = NetherWardenPlan.coinShares(NetherWardenPlan.COIN, inArena);
             lastSplit = new java.util.LinkedHashMap<>(split);
+            lastCoin = new java.util.LinkedHashMap<>(coin);
             for (UUID id : inArena.keySet()) {
                 ServerPlayer p = byId.get(id);
                 var mine = split.getOrDefault(id, List.of());
@@ -1073,9 +1065,21 @@ public final class NetherWarden {
                     names.add((prize.count() > 1 ? prize.count() + " " : "") + stack.getHoverName().getString());
                     p.getInventory().placeItemBackInInventory(stack, net.minecraft.util.Prediction.SERVER_ONLY);
                 }
+                int coins = coin.getOrDefault(id, 0);
+                if (coins > 0) {
+                    payCoin(p, coins);
+                    names.add(coins + " Sovereigns");
+                }
                 p.sendSystemMessage(Component.literal(names.isEmpty() ? "The loot went to the others this time."
                         : "Your share: " + String.join(", ", names) + "."), false);
             }
+        }
+
+        /** Pays Sovereigns into a fighter's bank through Charter Currency's console command, as income from "warden". */
+        void payCoin(ServerPlayer p, int coins) {
+            var server = level.getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "chartercurrency income " + p.getScoreboardName() + " " + coins + " coin warden");
         }
 
         void say(String text) {

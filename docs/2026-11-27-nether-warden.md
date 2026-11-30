@@ -9,7 +9,7 @@ recommendations on 2026-11-27, and added race mobs mid design ("zombie fairies o
 | Question | Pick |
 |---|---|
 | Look | A display rig on a giant wither skeleton. Java sees antlers, glowing ribs, pauldrons and a back banner; Bedrock sees the giant named wither skeleton with its sword. |
-| Spawning | Nether Warden Key only, in a Nether Fortress or a Bastion, y 50 or higher, never on kingdom land. |
+| Spawning | Nether Warden Key only, anywhere in the Nether with room (owner 2026-11-30; first it was fortresses and bastions above y 50), never on kingdom land. |
 | Drops | Soul Shards make the next key; Ancient Embers make one weapon (Soulrender); the Trophy is a placeable head; netherite scrap kept. |
 | Race mobs | The Warden's minions, and a rare themed swap for wild hostiles. |
 
@@ -18,10 +18,11 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 
 ## The fight
 
-- **Summon.** Right click any block of a Nether Fortress or Bastion with a Nether Warden Key, at y 50 or higher. Refused
-  without room for its body above the spot (no low corridors), or when the 49 by 49 arena touches kingdom land
-  (Charter's public map). No limit on how many are awake and no cooldown, like summoning a wither (owner 2026-11-28).
-  The key is used up. Five seconds of soul fire, then it rises.
+- **Summon.** Right click any block in the Nether with a Nether Warden Key (owner 2026-11-30: "make it spawnable
+  anywhere in the nether"; no fortress, bastion or height rule). Refused without room for its body above the spot (never
+  inside solid rock or a low corridor), or when the 49 by 49 arena touches kingdom land (Charter's public map). No limit
+  on how many are awake and no cooldown, like summoning a wither (owner 2026-11-28). The key is used up. Five seconds of
+  soul fire, then it rises.
 - **Raid boss** (owner 2026-11-28: "it needs to be much harder than the vanilla warden with mechanics", the raid boss
   version). Built for 3 to 5 geared players. A wither skeleton at scale 2.2 (about 5.3 blocks tall), named, with a boss
   bar. Always 1,500 health, however many come (the game caps a mob at 1,024, so it has 1,024 and every hit on it is
@@ -60,38 +61,13 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 - **Cleanup.** The boss, its minions and its anchors are tagged; every one is discarded when the fight ends, and any
   that loads with no fight to own it (a crash or restart) is removed that tick. Nothing is kept past a restart.
 - **No harm to land.** No block is broken or lit, nothing explodes; burning only sets players alight.
-- **Loot: one set per kill**, however many fought (owner 2026-11-28; "Always something good" 2026-11-30): 2 or 3
-  netherite scrap, an Ancient Ember and a Soul Shard every kill, and the Trophy at 15 percent. Each item goes whole to one fighter still in the circle who hurt
-  it, picked at random weighted by damage dealt, straight into their inventory. Each of them is told "Your share: ..."
-  or "The loot went to the others this time." A one hit alt wins only as often as its share of the damage.
-
-## New items
-
-| Item | What it does |
-|---|---|
-| Nether Warden Key | Summons the Warden. Craft: a wither skeleton skull, 4 Soul Shards and a netherite scrap. |
-| Soul Shard | Key part. From the Warden, and 1 in 20 race mobs killed by a player (not Warden minions or Drakari Wights). |
-| Ancient Ember | Weapon part, from the Warden only. |
-| Soulrender | Netherite sword side grade: 8 damage, 1.6 speed. Right click: Soul Conduit, a soul fire bolt, 6 damage and Wither II for 3 s, 10 s recharge. Any race. Craft: a netherite sword and 3 Ancient Embers. |
-| Nether Warden Trophy | Placeable furniture: the antlered head on a soul stone plinth. Bedrock sees a wither skeleton skull. |
-
-## Race mobs
-
-Owner, mid design: "Could we also make customer mobs wearing the race fins/ears/wings etc. and have them like zombie
-fairies or skeletal dwarves, etc?", then "not necessarily undead, but hostile mobs". Picks (all recommended): one per race,
-themed wild spawns, never on kingdom land, vanilla drops plus a Soul Shard.
-
-| Mob | Race | Made from | Looks | Trait | Wild where |
-|---|---|---|---|---|---|
-| Skeletal Dwarf | Azrak | skeleton, 0.8, stone axe | Dwarf Beard | hard to knock back (0.6) | skeletons below y 0 or in mountains |
-| Goblin Raider | Goblin | zombie or husk, 0.75, stone sword | Goblin Ears, Goblin Sack | its hit drags you a step closer | zombies on plains and badlands, any husk |
-| Drowned Merfolk | Azurius | drowned, trident | Merfolk Fins, Dorsal Fin | Dolphin's Grace | drowned in oceans and rivers |
-| Zombie Fairy | Everdelle | zombie, 0.75 | Fairy Wings | Slow Falling | zombies in forests |
-| Rogue Fae | Faeloria | skeleton or stray, 0.9 | Antler Circlet, Fae Wings | arrows slow you 3 s | skeletons in forests, any stray |
-| Drakari Wight | Drakari | wither skeleton, stone sword | Drakari Crest | its hit burns 3 s | wither skeletons in the Nether |
-| Skarn Reaver | Skarn | zombie, 1.1, iron axe | Skarn Helm | 3 more damage, knockback | zombies on coasts and mountains |
-| Shel'dorian Hexer | Shel'dorian | witch | Shel'dorian Hat, Shel'dorian Wings | its hit weakens you 4 s | any witch |
-
+- **Loot: one set per kill**, however many fought (owner 2026-11-30: "Big haul", since a key is hard to get): 2
+  netherite ingots, 3 Ancient Embers and 4 Soul Shards every kill, the Trophy at 25 percent, and 500 Sovereigns. Each
+  single item goes whole to one fighter still in the circle who hurt it, picked at random weighted by damage dealt,
+  straight into their inventory. The 500 Sovereigns are split by damage share in whole Sovereigns, the remainder to the
+  top damage dealer, paid into the bank with Charter Currency's `chartercurrency income <player> <amount> coin warden`
+  (shown as income from "warden"). Each fighter is told "Your share: ..." (items and Sovereigns) or "The loot went to
+  the others this time." A one hit alt wins only as often as its share of the damage.
 - **Wild.** Only mobs the world spawns by itself (a mixin on `Mob.finalizeSpawn` marks NATURAL and CHUNK_GENERATION
   spawns of the listed types). 3 in 100 become the race mob for that place. Spawners, spawn eggs, commands and other
   mods' mobs are never changed, nor a mob with any tag or a name of its own (Incendium's structure mobs), nor one on
@@ -128,10 +104,10 @@ display holder while it is loaded.
    looks sit on the back, and the Hexer's hat sits on the witch's head (placed by guess).
 3. Bedrock: the boss shows as a big named wither skeleton holding the Soulrender, no errors in the Geyser log from the
    rig (Bedrock viewers are never sent it), and race mobs show as plain mobs with names.
-4. A real fight with 3 to 5 geared players in a fortress: pace, damage on Hard (melee about 30, Soul Boom 12 through
+4. A real fight with 3 to 5 geared players in the Nether (a fortress bridge and open netherrack): pace, damage on Hard (melee about 30, Soul Boom 12 through
    armour), anchors reachable on fortress bridges (they float 12 blocks out and may hang over lava), the pull on
    bridges, Darkness, and that nothing breaks or lights.
-5. The key refuses on kingdom land near a fortress, and two Wardens awake at once each keep their own fighters, bar and loot.
+5. The key refuses on kingdom land in the Nether, the 500 Sovereigns land in the bank as "warden" income, and two Wardens awake at once each keep their own fighters, bar and loot.
 
 ## Follow ups (not built)
 
