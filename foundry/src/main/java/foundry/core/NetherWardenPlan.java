@@ -268,20 +268,19 @@ public final class NetherWardenPlan {
     public static final String KEY = "kingdoms:nether_warden_key";
     public static final String WEAPON = "kingdoms:soulrender";
 
-    /** Chances in the one set a kill gives (the spec's low end, the same however many fought). */
-    public static final double EMBER_CHANCE = 0.15;
-    public static final double SHARD_CHANCE = 0.10;
-    public static final double TROPHY_CHANCE = 0.05;
+    /** The Trophy's chance in the one set a kill gives, the same however many fought. */
+    public static final double TROPHY_CHANCE = 0.15;
 
     /**
-     * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"): 1 or 2 netherite scrap always, and a
-     * roll each for the Ancient Ember, a Soul Shard and the Trophy. No gold, no coin.
+     * The one set of loot a kill gives (owner 2026-11-28: "Fixed, one set split"; 2026-11-30: "Always something
+     * good"): 2 or 3 netherite scrap, an Ancient Ember and a Soul Shard every kill, and the Trophy at 15 percent.
+     * No gold, no coin.
      */
     public static List<Prize> lootSet(Random random) {
         List<Prize> out = new ArrayList<>();
-        out.add(new Prize(SCRAP, 1 + random.nextInt(2)));
-        if (random.nextDouble() < EMBER_CHANCE) out.add(new Prize(ANCIENT_EMBER, 1));
-        if (random.nextDouble() < SHARD_CHANCE) out.add(new Prize(SOUL_SHARD, 1));
+        out.add(new Prize(SCRAP, 2 + random.nextInt(2)));
+        out.add(new Prize(ANCIENT_EMBER, 1));
+        out.add(new Prize(SOUL_SHARD, 1));
         if (random.nextDouble() < TROPHY_CHANCE) out.add(new Prize(TROPHY, 1));
         return out;
     }

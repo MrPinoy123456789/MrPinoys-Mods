@@ -60,8 +60,8 @@ blaze boss at Ember Shrines) and the Gravewarden sword. Players will need the fu
 - **Cleanup.** The boss, its minions and its anchors are tagged; every one is discarded when the fight ends, and any
   that loads with no fight to own it (a crash or restart) is removed that tick. Nothing is kept past a restart.
 - **No harm to land.** No block is broken or lit, nothing explodes; burning only sets players alight.
-- **Loot: one set per kill**, however many fought (owner 2026-11-28): 1 or 2 netherite scrap always, an Ancient Ember
-  at 15 percent, a Soul Shard at 10, the Trophy at 5. Each item goes whole to one fighter still in the circle who hurt
+- **Loot: one set per kill**, however many fought (owner 2026-11-28; "Always something good" 2026-11-30): 2 or 3
+  netherite scrap, an Ancient Ember and a Soul Shard every kill, and the Trophy at 15 percent. Each item goes whole to one fighter still in the circle who hurt
   it, picked at random weighted by damage dealt, straight into their inventory. Each of them is told "Your share: ..."
   or "The loot went to the others this time." A one hit alt wins only as often as its share of the damage.
 

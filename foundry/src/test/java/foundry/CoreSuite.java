@@ -1988,7 +1988,10 @@ public final class CoreSuite {
         for (int i = 0; i < 20000; i++) {
             var set = foundry.core.NetherWardenPlan.lootSet(lr);
             var scrap = set.get(0);
-            check(scrap.item().equals("minecraft:netherite_scrap") && scrap.count() >= 1 && scrap.count() <= 2, "1 or 2 scrap always");
+            check(scrap.item().equals("minecraft:netherite_scrap") && scrap.count() >= 2 && scrap.count() <= 3, "2 or 3 scrap always");
+            check(set.stream().anyMatch(p -> p.item().equals(foundry.core.NetherWardenPlan.ANCIENT_EMBER))
+                    && set.stream().anyMatch(p -> p.item().equals(foundry.core.NetherWardenPlan.SOUL_SHARD)),
+                    "an Ancient Ember and a Soul Shard every kill");
             check(set.size() <= 4 && set.stream().map(foundry.core.NetherWardenPlan.Prize::item).distinct().count() == set.size(),
                     "one set: each prize at most once");
             for (var prize : set) {
@@ -2010,8 +2013,8 @@ public final class CoreSuite {
                 altItems += split.get("alt").size();
             }
         }
-        check(trophies > 800 && trophies < 1200, "the Trophy about 5 percent, got " + trophies + " in 20000");
-        check(embers > 2600 && embers < 3400, "an Ember about 15 percent a kill, got " + embers);
+        check(trophies > 2700 && trophies < 3300, "the Trophy about 15 percent, got " + trophies + " in 20000");
+        check(embers == 20000, "an Ember every kill, got " + embers);
         check(altWins > 0 && altWins < 200, "a 1 damage alt wins only by weight (about 1 in 600 a prize), got " + altWins);
         check(foundry.core.NetherWardenPlan.split(java.util.List.of(new foundry.core.NetherWardenPlan.Prize("x", 1)),
                 new java.util.LinkedHashMap<String, Double>(), lr).isEmpty(), "nobody dealt damage: nobody gets anything");

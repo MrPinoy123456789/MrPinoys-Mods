@@ -174,7 +174,11 @@ public final class NetherWardenGameTest {
                                     var st = player.getInventory().getItem(i);
                                     if (st.is(Items.NETHERITE_SCRAP)) scrap += st.getCount();
                                 }
-                                helper.assertTrue(scrap >= 1 && scrap <= 2, "the only fighter got the one set's 1 or 2 scrap, got " + scrap);
+                                helper.assertTrue(scrap >= 2 && scrap <= 3, "the only fighter got the one set's 2 or 3 scrap, got " + scrap);
+                                var ember = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.ANCIENT_EMBER));
+                                var shard = BuiltInRegistries.ITEM.getValue(Identifier.parse(NetherWardenPlan.SOUL_SHARD));
+                                helper.assertTrue(player.getInventory().countItem(ember) >= 1 && player.getInventory().countItem(shard) >= 1,
+                                        "and always an Ancient Ember and a Soul Shard");
                                 var split = NetherWarden.lastSplit();
                                 int lines = 0;
                                 for (var e : split.values()) lines += e.size();
