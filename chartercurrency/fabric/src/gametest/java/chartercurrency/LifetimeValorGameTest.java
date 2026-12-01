@@ -26,9 +26,8 @@ public final class LifetimeValorGameTest {
         Objective objective = board.getObjective(LifetimeValorTag.OBJECTIVE);
         helper.assertTrue(objective != null && board.getDisplayObjective(DisplaySlot.BELOW_NAME) == objective,
                 "The lifetime Valor objective is not in the below_name slot");
-        helper.assertTrue(objective.getDisplayName().getString().equals("V")
-                        && TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE).equals(objective.getDisplayName().getStyle().getColor()),
-                "The objective is not a purple V: " + objective.getDisplayName());
+        helper.assertTrue(objective.getDisplayName().getString().isEmpty(),
+                "The objective's own name adds a word after the line: " + objective.getDisplayName());
 
         @SuppressWarnings("removal")
         net.minecraft.server.level.ServerPlayer mock = helper.makeMockServerPlayerInLevel();
@@ -45,9 +44,26 @@ public final class LifetimeValorGameTest {
         ReadOnlyScoreInfo info = board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective);
         helper.assertTrue(info != null && info.value() == (int) total, "No score under the online player's name");
         var shown = info.formatValue(objective.numberFormatOrDefault(null));
-        helper.assertTrue(shown.getString().equals(chartercurrency.core.Wallet.format(total))
-                        && TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE).equals(shown.getStyle().getColor()),
-                "The number is not " + total + " with commas in purple: " + shown);
+        helper.assertTrue(shown.getString().equals("V " + chartercurrency.core.Wallet.shortNumber(total))
+                        && TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE).equals(shown.getSiblings().get(0).getStyle().getColor()),
+                "The line is not a purple V and " + total + ": " + shown);
+
+        // With a world rating (owner, 2026-12-01): one line, purple Valor, a gap, the red rating shortened past 9,999.
+        Objective rating = board.getObjective(LifetimeValorTag.RATING);
+        boolean made = rating == null;
+        if (made) {
+            rating = board.addObjective(LifetimeValorTag.RATING, net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                    net.minecraft.network.chat.Component.literal("Rating"),
+                    net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, false, null);
+        }
+        board.getOrCreatePlayerScore(mock, rating).set(15_340);
+        s.valorTag.show(id);
+        var both = board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective).formatValue(objective.numberFormatOrDefault(null));
+        helper.assertTrue(both.getString().equals("V " + chartercurrency.core.Wallet.shortNumber(total) + "  \u2694 15.3K")
+                        && TextColor.fromLegacyFormat(ChatFormatting.RED).equals(both.getSiblings().get(2).getStyle().getColor()),
+                "The line is not Valor then the red rating: " + both.getString());
+        if (made) board.removeObjective(rating);
+        else board.resetSinglePlayerScore(mock, rating);
         s.valorTag.left(mock);
         helper.assertTrue(board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective) == null,
                 "Leaving did not clear the score");

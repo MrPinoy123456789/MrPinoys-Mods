@@ -2056,6 +2056,16 @@ public final class EconomyTest {
     }
 
     private static void statsBoard() {
+        check("short numbers: full to 9,999, then one cut decimal and a letter",
+                Wallet.shortNumber(0).equals("0") && Wallet.shortNumber(9_999).equals("9,999")
+                        && Wallet.shortNumber(10_000).equals("10K") && Wallet.shortNumber(12_449).equals("12.4K")
+                        && Wallet.shortNumber(125_000).equals("125K") && Wallet.shortNumber(999_999).equals("999.9K")
+                        && Wallet.shortNumber(1_250_000).equals("1.2M") && Wallet.shortNumber(3_400_000_000L).equals("3.4B")
+                        && Wallet.shortNumber(-12_449).equals("-12.4K"));
+        java.util.List<StatsBoard.Line> big = StatsBoard.lines(64L * 2_500_000, 215, 1_500_000, 125_000L, 10_400);
+        check("stats sidebar: big numbers shortened like the name tag",
+                big.get(1).text().equals("Sovereigns 2.5M") && big.get(2).text().equals("Valor 215/1.5M")
+                        && big.get(3).text().equals("Renown 125K") && big.get(4).text().endsWith(" 10.4K"));
         java.util.List<StatsBoard.Line> lines = StatsBoard.lines(64L * 2261 + 63, 215, 1500, 4300L, 1200);
         java.util.List<String> text = new java.util.ArrayList<>();
         for (StatsBoard.Line l : lines) text.add(l.text());

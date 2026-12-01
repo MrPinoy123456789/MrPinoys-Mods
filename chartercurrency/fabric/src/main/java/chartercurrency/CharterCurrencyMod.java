@@ -318,6 +318,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.turnIns.tick(server);
             services.rounds.tick(server);
             votes.tick(server);
+            valorTag.tick(server);
             market.tick(server);
             stats.tick(server);
             // Coin from an older release (other lore) would not stack with new coin, so

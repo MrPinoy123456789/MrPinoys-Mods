@@ -35,13 +35,21 @@ import java.util.stream.Stream;
  * clearing the slot with {@code /scoreboard objectives setdisplay below_name} stays cleared. Removing the objective
  * instead brings it back at the next start. Charter's name tags are teams, which this does not touch.
  *
- * <p>The number is each score's fixed format (with thousands commas), purple; the V is the objective's name, purple.
+ * <p>Owner, 2026-12-01: the line shows lifetime Valor and the world PvP rating together, purple {@code V 12.4K}, a
+ * gap, then red {@code \u2694 1,240}, numbers shortened past 9,999 ({@link Wallet#shortNumber}). It is each score's
+ * fixed format, so it is one line; the objective's own name is empty. Geyser draws a fixed format on Bedrock the same
+ * way (its below name slot uses the score's fixed format in place of the number). The rating is read from Charter's
+ * {@code world_rating} objective and checked every {@link #CHECK_TICKS}; Valor changes show at once.
  * Only online players hold a score: set on join, cleared on leave, so a renamed or reused name never shows someone
  * else's number and nothing piles up in scoreboard.dat. A player with no lifetime Valor has no score.
  */
 final class LifetimeValorTag {
 
     static final String OBJECTIVE = "cc_lifetime_valor";
+    static final String RATING = "world_rating";
+    static final int CHECK_TICKS = 40;
+    /** What each online player's line says now, so an unchanged line is never sent again. */
+    private final java.util.Map<UUID, String> shown = new java.util.HashMap<>();
 
     private final Services s;
     private final LifetimeValor lifetime;
@@ -72,7 +80,7 @@ final class LifetimeValorTag {
         Scoreboard board = server.getScoreboard();
         if (board.getObjective(OBJECTIVE) == null) {
             Objective made = board.addObjective(OBJECTIVE, ObjectiveCriteria.DUMMY,
-                    Component.literal("V").withStyle(ChatFormatting.LIGHT_PURPLE), ObjectiveCriteria.RenderType.INTEGER,
+                    Component.empty(), ObjectiveCriteria.RenderType.INTEGER,
                     false, new StyledFormat(Style.EMPTY.withColor(ChatFormatting.LIGHT_PURPLE)));
             Objective before = board.getDisplayObjective(DisplaySlot.BELOW_NAME);
             if (before != null) {
@@ -82,6 +90,9 @@ final class LifetimeValorTag {
         }
         // Scores left from before (an older build kept offline players' too): start from the players online.
         Objective objective = board.getObjective(OBJECTIVE);
+        // The old "V" title would add a word after the line; the V is in each score now.
+        if (objective != null && !objective.getDisplayName().getString().isEmpty()) objective.setDisplayName(Component.empty());
+        shown.clear();
         if (objective != null) {
             for (var entry : java.util.List.copyOf(board.listPlayerScores(objective))) {
                 board.resetSinglePlayerScore(ScoreHolder.forNameOnly(entry.owner()), objective);
@@ -96,10 +107,37 @@ final class LifetimeValorTag {
         if (at == null) return;
         Objective objective = at.getScoreboard().getObjective(OBJECTIVE);
         if (objective != null) at.getScoreboard().resetSinglePlayerScore(ScoreHolder.forNameOnly(player.getScoreboardName()), objective);
+        shown.remove(player.getUUID());
     }
 
     void stopping() {
         server = null;
+        shown.clear();
+    }
+
+    /** Server thread: the world rating changes in Charter, so every few seconds each line is checked. */
+    void tick(MinecraftServer at) {
+        if (server == null || at.getTickCount() % CHECK_TICKS != 0) return;
+        for (ServerPlayer p : java.util.List.copyOf(at.getPlayerList().getPlayers())) show(p.getUUID());
+    }
+
+    /** The world rating Charter keeps for this player, or null when there is none. */
+    static Integer rating(Scoreboard board, ServerPlayer player) {
+        Objective objective = board.getObjective(RATING);
+        if (objective == null) return null;
+        var info = board.getPlayerScoreInfo(player, objective);
+        return info == null ? null : info.value();
+    }
+
+    /** The line under the name: "V 12.4K" in purple, then "\u2694 1,240" in red; either part only when it has a number. */
+    static Component line(long valor, Integer rating) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        if (valor > 0) out.append(Component.literal("V " + Wallet.shortNumber(valor)).withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (rating != null) {
+            if (valor > 0) out.append(Component.literal("  "));
+            out.append(Component.literal("\u2694 " + Wallet.shortNumber(rating)).withStyle(ChatFormatting.RED));
+        }
+        return out;
     }
 
     /** After a change or a join: the score under that player's name. Any thread. */
@@ -118,14 +156,20 @@ final class LifetimeValorTag {
         if (online == null) return; // offline players hold no score
         ScoreHolder holder = ScoreHolder.forNameOnly(online.getScoreboardName());
         long total = lifetime.of(player);
-        if (total <= 0) {
-            at.getScoreboard().resetSinglePlayerScore(holder, objective);
+        Integer rating = rating(at.getScoreboard(), online);
+        if (total <= 0 && rating == null) {
+            if (shown.remove(player) != null || at.getScoreboard().getPlayerScoreInfo(holder, objective) != null) {
+                at.getScoreboard().resetSinglePlayerScore(holder, objective);
+            }
             return;
         }
+        Component text = line(total, rating);
+        String key = text.getString();
+        if (key.equals(shown.get(player)) && at.getScoreboard().getPlayerScoreInfo(holder, objective) != null) return;
+        shown.put(player, key);
         ScoreAccess score = at.getScoreboard().getOrCreatePlayerScore(holder, objective);
         score.set((int) Math.min(Integer.MAX_VALUE, total));
-        score.numberFormatOverride(new FixedFormat(Component.literal(Wallet.format(total))
-                .withStyle(ChatFormatting.LIGHT_PURPLE)));
+        score.numberFormatOverride(new FixedFormat(text));
     }
 
     /** Every analytics event file, oldest first. Unreadable lines and files are skipped. Returns files read. */

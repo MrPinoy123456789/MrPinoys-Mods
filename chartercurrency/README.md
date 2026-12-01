@@ -472,6 +472,17 @@ Owner, 2026-11-29: one vote pays one Vote Key; all shown sites in one UTC day pa
 `maxLevel` (an enchanted book; skipped when no mod adds it), or `armour` (`diamond` or `netherite`: a random piece with
 a random vanilla trim), plus `name` and `announce`. State is `vote_state.json`.
 
+## Under the name
+
+Every online player shows lifetime Valor and their world PvP rating under their name, on one line (owner,
+2026-12-01): purple `V 12.4K`, a gap, red `⚔ 1,240`. Either part shows only when it has a number. The line is
+each score's fixed format on the objective `cc_lifetime_valor` (in the `below_name` slot, its own name empty); the
+rating comes from Charter's `world_rating` objective and is checked every 2 seconds. Geyser shows a fixed format
+on Bedrock the same way.
+
+Numbers here and on the Stats sidebar: up to 9,999 in full, then one decimal and a letter, the decimal dropped when
+it is 0, cut and never rounded up: `12.4K`, `125K`, `1.2M`, `3.4B`.
+
 ## Stats sidebar
 
 A sidebar on the right for every player (owner, 2026-11-30): Sovereigns in the bank (whole, with commas), Valor

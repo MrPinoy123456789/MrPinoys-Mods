@@ -268,6 +268,24 @@ public final class Wallet {
      * running under a locale using {@code .} as the separator does not render a
      * balance that reads like a decimal.
      */
+    /**
+     * A number that fits a name tag or a sidebar (owner, 2026-12-01): up to 9,999 in full with a comma, then one
+     * decimal and a letter, the decimal dropped when it is 0: {@code 12.4K}, {@code 125K}, {@code 1.2M}, {@code 3.4B}.
+     * Cut, never rounded up, so it never shows more than there is.
+     */
+    public static String shortNumber(long amount) {
+        if (amount < 0) return "-" + shortNumber(amount == Long.MIN_VALUE ? Long.MAX_VALUE : -amount);
+        if (amount < 10_000) return group(amount);
+        long[] units = {1_000L, 1_000_000L, 1_000_000_000L, 1_000_000_000_000L};
+        String[] letters = {"K", "M", "B", "T"};
+        int i = 0;
+        while (i < units.length - 1 && amount >= units[i + 1]) i++;
+        long tenths = amount / (units[i] / 10);
+        long whole = tenths / 10;
+        long dec = tenths % 10;
+        return whole + (dec == 0 ? "" : "." + dec) + letters[i];
+    }
+
     public static String format(long amount) {
         return group(amount);
     }
