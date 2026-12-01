@@ -62,8 +62,25 @@ public final class LifetimeValorGameTest {
         helper.assertTrue(both.getString().equals("V " + chartercurrency.core.Wallet.shortNumber(total) + "  \u2694 15.3K")
                         && TextColor.fromLegacyFormat(ChatFormatting.RED).equals(both.getSiblings().get(2).getStyle().getColor()),
                 "The line is not Valor then the red rating: " + both.getString());
+        // A rating of 0 (Charter writes it for everyone on join) is no rating: only Valor shows.
+        board.getOrCreatePlayerScore(mock, rating).set(0);
+        s.valorTag.show(id);
+        var zero = board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective).formatValue(objective.numberFormatOrDefault(null));
+        helper.assertTrue(zero.getString().equals("V " + chartercurrency.core.Wallet.shortNumber(total)),
+                "A rating of 0 still shows: " + zero.getString());
+        // No Valor and a rating of 0: nothing under the name.
+        @SuppressWarnings("removal")
+        net.minecraft.server.level.ServerPlayer fresh = helper.makeMockServerPlayerInLevel();
+        board.getOrCreatePlayerScore(fresh, rating).set(0);
+        s.valorTag.show(fresh.getUUID());
+        helper.assertTrue(s.lifetimeValor.of(fresh.getUUID()) > 0
+                        || board.getPlayerScoreInfo(ScoreHolder.forNameOnly(fresh.getScoreboardName()), objective) == null,
+                "A player with no Valor and a 0 rating shows a line");
         if (made) board.removeObjective(rating);
-        else board.resetSinglePlayerScore(mock, rating);
+        else {
+            board.resetSinglePlayerScore(mock, rating);
+            board.resetSinglePlayerScore(fresh, rating);
+        }
         s.valorTag.left(mock);
         helper.assertTrue(board.getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective) == null,
                 "Leaving did not clear the score");

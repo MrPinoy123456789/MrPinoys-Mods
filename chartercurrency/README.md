@@ -475,12 +475,13 @@ a random vanilla trim), plus `name` and `announce`. State is `vote_state.json`.
 ## Under the name
 
 Every online player shows lifetime Valor and their world PvP rating under their name, on one line (owner,
-2026-12-01): purple `V 12.4K`, a gap, red `⚔ 1,240`. Either part shows only when it has a number. The line is
+2026-12-01): purple `V 12.4K`, a gap, red `⚔ 1,240`. Either part shows only when it is above 0 (Charter writes a 0 rating for everyone on join), and nothing shows
+when both are 0. The line is
 each score's fixed format on the objective `cc_lifetime_valor` (in the `below_name` slot, its own name empty); the
 rating comes from Charter's `world_rating` objective and is checked every 2 seconds. Geyser shows a fixed format
 on Bedrock the same way.
 
-Numbers here and on the Stats sidebar: up to 9,999 in full, then one decimal and a letter, the decimal dropped when
+Numbers here and on the Stats sidebar (Sovereigns there stay exact, with commas): up to 9,999 in full, then one decimal and a letter, the decimal dropped when
 it is 0, cut and never rounded up: `12.4K`, `125K`, `1.2M`, `3.4B`.
 
 ## Stats sidebar

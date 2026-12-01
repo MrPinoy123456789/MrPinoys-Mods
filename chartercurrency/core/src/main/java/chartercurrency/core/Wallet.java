@@ -268,6 +268,10 @@ public final class Wallet {
      * running under a locale using {@code .} as the separator does not render a
      * balance that reads like a decimal.
      */
+    public static String format(long amount) {
+        return group(amount);
+    }
+
     /**
      * A number that fits a name tag or a sidebar (owner, 2026-12-01): up to 9,999 in full with a comma, then one
      * decimal and a letter, the decimal dropped when it is 0: {@code 12.4K}, {@code 125K}, {@code 1.2M}, {@code 3.4B}.
@@ -284,10 +288,6 @@ public final class Wallet {
         long whole = tenths / 10;
         long dec = tenths % 10;
         return whole + (dec == 0 ? "" : "." + dec) + letters[i];
-    }
-
-    public static String format(long amount) {
-        return group(amount);
     }
 
     /** Marks in one Gold Sovereign. */

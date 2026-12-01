@@ -2063,8 +2063,8 @@ public final class EconomyTest {
                         && Wallet.shortNumber(1_250_000).equals("1.2M") && Wallet.shortNumber(3_400_000_000L).equals("3.4B")
                         && Wallet.shortNumber(-12_449).equals("-12.4K"));
         java.util.List<StatsBoard.Line> big = StatsBoard.lines(64L * 2_500_000, 215, 1_500_000, 125_000L, 10_400);
-        check("stats sidebar: big numbers shortened like the name tag",
-                big.get(1).text().equals("Sovereigns 2.5M") && big.get(2).text().equals("Valor 215/1.5M")
+        check("stats sidebar: exact coin, the rest shortened like the name tag (owner, 2026-12-01)",
+                big.get(1).text().equals("Sovereigns 2,500,000") && big.get(2).text().equals("Valor 215/1.5M")
                         && big.get(3).text().equals("Renown 125K") && big.get(4).text().endsWith(" 10.4K"));
         java.util.List<StatsBoard.Line> lines = StatsBoard.lines(64L * 2261 + 63, 215, 1500, 4300L, 1200);
         java.util.List<String> text = new java.util.ArrayList<>();

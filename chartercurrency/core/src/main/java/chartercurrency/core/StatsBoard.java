@@ -58,7 +58,7 @@ public final class StatsBoard {
     public static List<Line> lines(long marks, long valor, long valorEver, Long renown, Integer elo) {
         List<Line> out = new ArrayList<>(6);
         out.add(new Line(TOP_RULE, null, "dark_gray", (char) 0));
-        out.add(new Line("Sovereigns", Wallet.shortNumber(Math.max(0, marks) / Wallet.MARKS_PER_SOVEREIGN), "gold", COIN));
+        out.add(new Line("Sovereigns", Wallet.format(Math.max(0, marks) / Wallet.MARKS_PER_SOVEREIGN), "gold", COIN));
         out.add(new Line("Valor", Wallet.shortNumber(valor) + "/" + Wallet.shortNumber(Math.max(valor, valorEver)),
                 "light_purple", STAR));
         out.add(new Line("Renown", renown == null ? NONE : Wallet.shortNumber(renown), "aqua", CROWN));

@@ -118,15 +118,29 @@ final class LifetimeValorTag {
     /** Server thread: the world rating changes in Charter, so every few seconds each line is checked. */
     void tick(MinecraftServer at) {
         if (server == null || at.getTickCount() % CHECK_TICKS != 0) return;
-        for (ServerPlayer p : java.util.List.copyOf(at.getPlayerList().getPlayers())) show(p.getUUID());
+        for (ServerPlayer p : java.util.List.copyOf(at.getPlayerList().getPlayers())) {
+            try {
+                show(p.getUUID());
+            } catch (RuntimeException e) {
+                // One bad scoreboard entry never stops the tick; said once per player per start.
+                if (warned.add(p.getUUID())) {
+                    CharterCurrencyMod.LOG.warn("The line under {}'s name could not be shown", p.getName().getString(), e);
+                }
+            }
+        }
     }
 
-    /** The world rating Charter keeps for this player, or null when there is none. */
+    private final java.util.Set<UUID> warned = new java.util.HashSet<>();
+
+    /**
+     * The world rating Charter keeps for this player, or null when there is none. Charter writes 0 for everyone on
+     * join, so 0 is none too (owner, 2026-12-01: "Hide it at 0").
+     */
     static Integer rating(Scoreboard board, ServerPlayer player) {
         Objective objective = board.getObjective(RATING);
         if (objective == null) return null;
         var info = board.getPlayerScoreInfo(player, objective);
-        return info == null ? null : info.value();
+        return info == null || info.value() == 0 ? null : info.value();
     }
 
     /** The line under the name: "V 12.4K" in purple, then "\u2694 1,240" in red; either part only when it has a number. */
