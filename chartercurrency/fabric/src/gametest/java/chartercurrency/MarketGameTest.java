@@ -226,9 +226,26 @@ public final class MarketGameTest {
         // The way back may be a slab, path or carpet (review M-a); only a body's room matters.
         BlockPos slab = chestPos.offset(8, 0, 8);
         mk.setBlock(slab, Blocks.STONE_SLAB.defaultBlockState(), Block.UPDATE_ALL);
-        helper.assertTrue(Market.safe(mk, owner, new Vec3(slab.getX() + 0.5, slab.getY() + 0.5, slab.getZ() + 0.5))
-                        && !Market.safe(mk, owner, new Vec3(slab.getX() + 0.5, slab.getY() - 1, slab.getZ() + 0.5)),
+        helper.assertTrue(Market.safe(mk, owner, new Vec3(slab.getX() + 0.5, slab.getY() + 0.5, slab.getZ() + 0.5), false)
+                        && !Market.safe(mk, owner, new Vec3(slab.getX() + 0.5, slab.getY() - 1, slab.getZ() + 0.5), false),
                 "Standing on a slab is not safe, or standing in the floor is");
+        // No floor within 3 blocks (a broken bridge): not safe. A crouch high gap is fine for someone who went in crouched.
+        BlockPos air = chestPos.offset(8, 10, 8);
+        helper.assertTrue(!Market.safe(mk, owner, Vec3.atBottomCenterOf(air), false), "A spot over the void is safe");
+        BlockPos low = chestPos.offset(-3, 0, 8);
+        mk.setBlock(low.above(), Blocks.STONE_SLAB.defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE,
+                net.minecraft.world.level.block.state.properties.SlabType.TOP), Block.UPDATE_ALL); // a top slab: 1.5 high
+        helper.assertTrue(!Market.safe(mk, owner, Vec3.atBottomCenterOf(low), false)
+                        && Market.safe(mk, owner, Vec3.atBottomCenterOf(low), true),
+                "A crouch high gap is wrong for standing or crouching");
+
+        // A plotless visitor falling into the void is sent out, with no error (review HIGH).
+        @SuppressWarnings("removal")
+        ServerPlayer faller = helper.makeMockServerPlayerInLevel();
+        faller.teleportTo(5000.5, Market.TEST_MIN_Y + 2, 5000.5);
+        helper.assertTrue(Market.inMarket(faller) && market.book().plotOf(faller.getUUID()) == null, "The faller is not set up");
+        market.rescueFallen(mk);
+        helper.assertTrue(!Market.inMarket(faller), "A plotless faller stayed in the void");
 
         // Contents by real name, an anvil name in quotes (review M-b); "more" only past four stacks.
         ItemStack renamed = new ItemStack(Items.DIAMOND_BLOCK);

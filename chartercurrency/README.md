@@ -519,8 +519,8 @@ the middle of the south edge) that nobody but staff can break.
   within 5 seconds of a hit. If Charter is loaded but those checks cannot be found (a renamed class), the market stays
   shut and the log says why. Anyone who arrives another way (another mod's teleport) goes back to where they stood
   the tick before. Ender pearls are not thrown in the market and none rests there, so no stasis chamber is a way in.
-- **Leaving** goes to world spawn instead when the way back has no room for a body, is in lava, or is now enemy
-  land. A slab, path or carpet underfoot is fine.
+- **Leaving** goes to world spawn instead when the way back has no room for a body (crouched, if they went in
+  crouched), no floor within 3 blocks below, lava, or is now enemy land. A slab, path or carpet underfoot is fine.
 - **Staff:** `/market admin grant <player>` (refused, so the sale refunds, if they already have a plot) and
   `/market admin list`. The `/shop` listing, price in Marks (2,000 Sovereigns is 128,000 Marks):
 

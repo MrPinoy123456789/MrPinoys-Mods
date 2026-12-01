@@ -64,6 +64,8 @@ public final class MarketBook {
         public String dimension;
         public double x, y, z;
         public float yaw;
+        /** They went in crouched, so a spot only crouch high is still a way back. */
+        public boolean crouched;
     }
 
     public static final class State {

@@ -358,7 +358,7 @@ public final class Market {
             }
         }
         Block block = state.getBlock();
-        // Beds and respawn anchors explode in this dimension; nobody sets one off.
+        // Beds and respawn anchors: this refusal is what stops them here (26.3 ignores the old bed_works keys).
         if ((block instanceof net.minecraft.world.level.block.BedBlock
                 || block instanceof net.minecraft.world.level.block.RespawnAnchorBlock) && !staff(player)) {
             hint(player, "Not here.");
@@ -699,6 +699,7 @@ public final class Market {
             back.y = player.getY();
             back.z = player.getZ();
             back.yaw = player.getYRot();
+            back.crouched = player.isCrouching();
             book.rememberBack(player.getUUID(), back);
         }
         int[] o = MarketBook.origin(plot.slot);
@@ -741,7 +742,7 @@ public final class Market {
             at = new Vec3(back.x, back.y, back.z);
             yaw = back.yaw;
         }
-        if (to == null || inMarket(to, BlockPos.containing(at)) || !safe(to, player, at)
+        if (to == null || inMarket(to, BlockPos.containing(at)) || !safe(to, player, at, back != null && back.crouched)
                 || CharterChecks.enemyLand(player, to, BlockPos.containing(at))) {
             toSpawn(player);
             pending.remove(player.getUUID());
@@ -755,18 +756,29 @@ public final class Market {
     }
 
     /**
-     * Room for the player's body at that spot and not in lava (review M-a: a slab, path, chest or carpet underfoot is
-     * fine). Only a spot built over since sends the player to spawn instead.
+     * Room for the player's body at that spot (crouched if they went in crouched), not in lava, and something solid
+     * within {@link #FLOOR_DEPTH} blocks below with no lava between (review: a bridge broken while they shopped).
+     * A slab, path, chest or carpet underfoot is fine. Anything else sends the player to spawn instead.
      */
-    static boolean safe(ServerLevel level, ServerPlayer player, Vec3 at) {
+    static boolean safe(ServerLevel level, ServerPlayer player, Vec3 at, boolean crouched) {
         if (at.y < level.getMinY() || at.y > level.getMaxY()) return false;
         BlockPos feet = BlockPos.containing(at);
         if (level.getFluidState(feet).is(net.minecraft.tags.FluidTags.LAVA)
                 || level.getFluidState(feet.above()).is(net.minecraft.tags.FluidTags.LAVA)) {
             return false;
         }
-        return level.noCollision(player, player.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at));
+        var pose = crouched ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING;
+        if (!level.noCollision(player, player.getDimensions(pose).makeBoundingBox(at))) return false;
+        for (int dy = 0; dy <= FLOOR_DEPTH; dy++) {
+            BlockPos p = feet.below(dy);
+            if (p.getY() < level.getMinY()) return false;
+            if (level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA)) return false;
+            if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()) return true;
+        }
+        return false;
     }
+
+    static final int FLOOR_DEPTH = 3;
 
     /** The world spawn. */
     static void toSpawn(ServerPlayer player) {
@@ -820,17 +832,17 @@ public final class Market {
             if (!inMarket(p)) noteOutside(p);
         }
         if (!warmups.isEmpty()) {
-            for (var it = warmups.entrySet().iterator(); it.hasNext(); ) {
-                var e = it.next();
+            // A copy: a teleport below can fire events that touch the map.
+            for (var e : List.copyOf(warmups.entrySet())) {
                 ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
                 Warmup w = e.getValue();
                 if (p == null || !p.isAlive()) {
-                    it.remove();
+                    warmups.remove(e.getKey());
                 } else if (p.position().distanceToSqr(w.from()) > 0.25) {
-                    it.remove();
+                    warmups.remove(e.getKey());
                     hint(p, "Moved. The market can wait.");
                 } else if (now >= w.done()) {
-                    it.remove();
+                    warmups.remove(e.getKey());
                     enterNow(p, w.plot(), w.stand(), w.yaw());
                 }
             }
@@ -845,9 +857,18 @@ public final class Market {
                 if (!(e instanceof Player) && e.getY() < MarketBook.FLOOR_Y - 40) e.discard();
             }
         }
-        if (now % 10 == 0) {
-            for (ServerPlayer p : market.players()) {
-                if (p.getY() >= MarketBook.FLOOR_Y - 24 || testLevel != null) continue;
+        if (now % 10 == 0) rescueFallen(market);
+        if (now % STOCK_TICKS == 0) restock(market);
+    }
+
+    /**
+     * Players fallen into the void: back onto the nearest plot, or out of the market with no plot near. Over a copy
+     * of the player list (review HIGH): sending a player out removes them from it.
+     */
+    void rescueFallen(ServerLevel market) {
+        {
+            for (ServerPlayer p : List.copyOf(market.players())) {
+                if (!inMarket(p) || p.getY() >= MarketBook.FLOOR_Y - 24) continue;
                 MarketBook.Plot plot = book.plotBySlot(nearestSlot(p.getX(), p.getZ()));
                 if (plot == null) plot = book.plotOf(p.getUUID());
                 if (plot == null) {
@@ -862,7 +883,11 @@ public final class Market {
                 p.resetFallDistance();
             }
         }
-        if (now % STOCK_TICKS == 0) {
+    }
+
+    /** Stock counts for every shop whose chunk is loaded; a shop whose sign or chest is gone closes. */
+    void restock(ServerLevel market) {
+        {
             for (MarketBook.Shop shop : book.listing("")) {
                 BlockPos pos = new BlockPos(shop.x, shop.y, shop.z);
                 if (!market.isLoaded(pos)) continue;
