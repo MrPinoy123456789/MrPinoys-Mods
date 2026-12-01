@@ -41,6 +41,8 @@ public final class MarketBook {
         public String ownerName;
         public int slot;
         public boolean built;
+        /** The how to sell sign stands (or was tried once) on this plot. */
+        public boolean helpSign;
     }
 
     public static final class Shop {
@@ -72,6 +74,8 @@ public final class MarketBook {
         public List<Plot> plots = new ArrayList<>();
         public List<Shop> shops = new ArrayList<>();
         public Map<String, Back> backs = new LinkedHashMap<>();
+        /** Players who have been shown the selling steps once. */
+        public List<String> shownHelp = new ArrayList<>();
     }
 
     private final State state;
@@ -82,6 +86,7 @@ public final class MarketBook {
         if (this.state.plots == null) this.state.plots = new ArrayList<>();
         if (this.state.shops == null) this.state.shops = new ArrayList<>();
         if (this.state.backs == null) this.state.backs = new LinkedHashMap<>();
+        if (this.state.shownHelp == null) this.state.shownHelp = new ArrayList<>();
         this.dirty = dirty == null ? () -> { } : dirty;
     }
 
@@ -146,6 +151,37 @@ public final class MarketBook {
         return plot;
     }
 
+    public synchronized void markHelpSign(Plot plot) {
+        plot.helpSign = true;
+        dirty.run();
+    }
+
+    /** True the first time only: this player has not seen the selling steps yet, and now has. */
+    public synchronized boolean firstHelp(UUID player) {
+        String id = player.toString();
+        if (state.shownHelp.contains(id)) return false;
+        state.shownHelp.add(id);
+        dirty.run();
+        return true;
+    }
+
+    // ---- how to sell ------------------------------------------------------------------------------------------------
+
+    /** {@code /market help}, and what a new plot owner is told once: plain lines, fine on Bedrock. */
+    public static final List<String> HELP = List.of(
+            "How to sell in your shop:",
+            "1. Put what you sell in a chest or barrel.",
+            "2. Put a wall sign on the front of it.",
+            "3. Write [shop], then the price in Sovereigns, then how many (blank is 1, up to 64).",
+            "4. Right click the sign. Break it to close the shop.",
+            "/market  everything for sale",
+            "/market find <item>  search",
+            "/market home  your plot",
+            "/market leave  back where you were");
+
+    /** The floor sign on every plot: four lines a sign can hold. */
+    public static final String[] HELP_SIGN = {"How to sell", "Item in chest", "Sign: [shop]", "price, how many"};
+
     public synchronized void markBuilt(Plot plot) {
         plot.built = true;
         dirty.run();
@@ -177,12 +213,19 @@ public final class MarketBook {
     // ---- shop signs -----------------------------------------------------------------------------------------------
 
     /** What an owner wrote on a fresh sign: a price and a count, or null when it is not a shop sign. */
-    public record SignAsk(long priceMarks, int count) {}
+    public record SignAsk(long priceMarks, int count, String problem) {
+        public SignAsk(long priceMarks, int count) {
+            this(priceMarks, count, null);
+        }
+    }
+
+    public static final String BAD_PRICE = "Line 2 must be a price like 25 or 2.5.";
+    public static final String BAD_AMOUNT = "Line 3 must be how many, 1 to 64. Blank is 1.";
 
     /**
      * Line 1 {@code [shop]} (any case, brackets optional), line 2 a price in Sovereigns ({@code 25} or {@code 2.5}),
      * line 3 how many per sale (blank for 1, at most 64). Null when line 1 is not the shop word; a bad price or count
-     * gives a price of -1 so the owner can be told.
+     * gives a price of -1 and a {@code problem} that says which line to fix (owner, 2026-12-01: typo help).
      */
     public static SignAsk readSign(String line1, String line2, String line3) {
         String word = line1 == null ? "" : line1.trim().toLowerCase(Locale.ROOT);
@@ -197,7 +240,8 @@ public final class MarketBook {
                 count = -1;
             }
         }
-        if (count < 1 || count > 64) return new SignAsk(-1, 1);
+        if (price <= 0) return new SignAsk(-1, 1, BAD_PRICE);
+        if (count < 1 || count > 64) return new SignAsk(-1, 1, BAD_AMOUNT);
         return new SignAsk(price, count);
     }
 

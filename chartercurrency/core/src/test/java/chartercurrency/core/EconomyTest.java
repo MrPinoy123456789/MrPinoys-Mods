@@ -2117,6 +2117,15 @@ public final class EconomyTest {
                         && MarketBook.readSign("[shop]", "5", "65").priceMarks() == -1
                         && MarketBook.readSign("[shop]", "5", "-2").priceMarks() == -1
                         && MarketBook.readSign("[shop]", "1.234", "1").priceMarks() == -1);
+        check("market: a bad price says fix line 2, a bad amount says fix line 3",
+                MarketBook.BAD_PRICE.equals(MarketBook.readSign("[SHOP]", "free", "").problem())
+                        && MarketBook.BAD_PRICE.equals(MarketBook.readSign("[shop]", "", "").problem())
+                        && MarketBook.BAD_AMOUNT.equals(MarketBook.readSign("[shop]", "5", "100").problem())
+                        && MarketBook.readSign("[shop]", "5", "").problem() == null);
+        check("market: the help sign fits a sign and is not a shop sign",
+                java.util.Arrays.stream(MarketBook.HELP_SIGN).allMatch(x -> x.length() <= 15)
+                        && MarketBook.readSign(MarketBook.HELP_SIGN[0], MarketBook.HELP_SIGN[1], MarketBook.HELP_SIGN[2]) == null);
+        check("market: help text has no dashes", MarketBook.HELP.stream().noneMatch(x -> x.contains("--") || x.contains("\u2014")));
         String[] lines = MarketBook.signLines("Enchanted Golden Apple", 16, 25 * 64, "Bob");
         check("market: sign lines fit a sign (" + String.join("|", lines) + ")",
                 lines[1].length() <= 15 && lines[2].equals("16 for 25") && lines[3].equals("Bob"));
@@ -2126,6 +2135,7 @@ public final class EconomyTest {
         java.util.UUID a = java.util.UUID.randomUUID(), b = java.util.UUID.randomUUID();
         MarketBook.Plot pa = book.grant(a, "Ann");
         MarketBook.Plot pb = book.grant(b, "Bob");
+        check("market: the steps show once per player", book.firstHelp(a) && !book.firstHelp(a) && book.firstHelp(b));
         check("market: plots go to the first free slots, one each",
                 pa.slot == 0 && pb.slot == 1 && book.grant(a, "Ann") == null && book.plotByName("bob") == pb);
         MarketBook.Shop cheap = shop(b, "Bob", "Oak Log", 64, 640, 100, 33);

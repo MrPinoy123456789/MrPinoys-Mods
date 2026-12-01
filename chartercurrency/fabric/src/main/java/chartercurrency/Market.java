@@ -192,7 +192,14 @@ public final class Market {
             if (inMarket(level, pos)) broken((ServerLevel) level, pos);
         });
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (!inMarket(level, hit.getBlockPos()) || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
+            if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
+            if (!inMarket(level, hit.getBlockPos())) {
+                if (hand == InteractionHand.MAIN_HAND && shopWordSign(level, hit.getBlockPos()) != null) {
+                    hint(sp, book.plotOf(sp.getUUID()) == null ? "Shop signs work on a Shop Plot. Get one in /shop."
+                            : "Shop signs work on your plot. /market home");
+                }
+                return InteractionResult.PASS;
+            }
             return useBlock(sp, (ServerLevel) level, hand, hit.getBlockPos());
         });
         UseItemCallback.EVENT.register((player, level, hand) -> {
@@ -348,14 +355,23 @@ public final class Market {
                 if (hand == InteractionHand.MAIN_HAND) clickShop(player, level, pos, shop);
                 return InteractionResult.SUCCESS;
             }
-            if (ownsHere(player, pos) && level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
-                SignText front = sign.getText(SignTextSlot.FRONT);
-                MarketBook.SignAsk ask = MarketBook.readSign(line(front, 0), line(front, 1), line(front, 2));
-                if (ask != null) {
-                    if (hand == InteractionHand.MAIN_HAND) open(player, level, pos, sign, ask);
-                    return InteractionResult.SUCCESS;
-                }
+        }
+        // A sign that says [shop] but is not a shop yet: open it, or say exactly what to fix (owner, 2026-12-01).
+        MarketBook.SignAsk ask = shopWordSign(level, pos);
+        if (ask != null && level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
+            if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
+            if (!ownsHere(player, pos)) {
+                if (staff(player)) return InteractionResult.PASS;
+                hint(player, book.plotOf(player.getUUID()) == null ? "Not your plot. Get a Shop Plot in /shop."
+                        : "Not your plot. Shop signs work on yours: /market home");
+                return InteractionResult.FAIL;
             }
+            if (!(state.getBlock() instanceof WallSignBlock)) {
+                say(player, "Use a wall sign on the front of the chest or barrel.", ChatFormatting.RED);
+                return InteractionResult.SUCCESS;
+            }
+            open(player, level, pos, sign, ask);
+            return InteractionResult.SUCCESS;
         }
         Block block = state.getBlock();
         // Beds and respawn anchors: this refusal is what stops them here (26.3 ignores the old bed_works keys).
@@ -374,6 +390,14 @@ public final class Market {
         }
         if (level.getBlockEntity(pos) != null) hint(player, "Not your shop.");
         return InteractionResult.FAIL;
+    }
+
+    /** The sign at {@code pos} if its front reads as a shop sign ([shop] on line 1), else null. Any kind of sign. */
+    static MarketBook.SignAsk shopWordSign(Level level, BlockPos pos) {
+        if (!(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.SignBlock)) return null;
+        if (!(level.getBlockEntity(pos) instanceof SignBlockEntity sign)) return null;
+        SignText front = sign.getText(SignTextSlot.FRONT);
+        return MarketBook.readSign(line(front, 0), line(front, 1), line(front, 2));
     }
 
     private static String line(SignText text, int i) {
@@ -401,7 +425,7 @@ public final class Market {
             return;
         }
         if (ask.priceMarks() <= 0) {
-            say(owner, "Line 2: the price in Sovereigns, like 25. Line 3: how many, 1 to 64.", ChatFormatting.RED);
+            say(owner, ask.problem() == null ? MarketBook.BAD_PRICE : ask.problem(), ChatFormatting.RED);
             return;
         }
         ItemStack template = ItemStack.EMPTY;
@@ -842,11 +866,49 @@ public final class Market {
             }
             book.markBuilt(plot);
         }
+        if (!plot.helpSign) {
+            placeHelpSign(market, o);
+            book.markHelpSign(plot);
+        }
         BlockPos base = new BlockPos(o[0] + MarketBook.EXIT_DX, MarketBook.FLOOR_Y + 1, o[2] + MarketBook.EXIT_DZ);
         if (!market.getBlockState(base).is(Blocks.LODESTONE)) market.setBlock(base, Blocks.LODESTONE.defaultBlockState(), Block.UPDATE_ALL);
         if (!(market.getBlockState(base.above()).getBlock() instanceof ButtonBlock)) {
             market.setBlock(base.above(), Blocks.STONE_BUTTON.defaultBlockState()
                     .setValue(ButtonBlock.FACE, AttachFace.FLOOR), Block.UPDATE_ALL);
+        }
+    }
+
+    /**
+     * The how to sell sign (owner, 2026-12-01): a waxed standing sign on the floor beside the landing spot, facing
+     * whoever lands. Only into an empty spot, so an old plot's build is never touched; tried once per plot. It is not
+     * a shop sign, visitors cannot break it (they break nothing), and the owner may.
+     */
+    static BlockPos placeHelpSign(ServerLevel market, int[] o) {
+        for (int dx : new int[] {-2, 2, -3, 3}) {
+            BlockPos at = new BlockPos(o[0] + MarketBook.SPAWN_DX + dx, MarketBook.FLOOR_Y + 1, o[2] + MarketBook.SPAWN_DZ - 1);
+            if (!market.getBlockState(at).isAir() || market.getBlockState(at.below()).isAir()) continue;
+            market.setBlock(at, Blocks.OAK_SIGN.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION, 0), Block.UPDATE_ALL);
+            if (market.getBlockEntity(at) instanceof SignBlockEntity sign) {
+                List<Component> msgs = List.of(
+                        Component.literal(MarketBook.HELP_SIGN[0]).withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.BOLD),
+                        Component.literal(MarketBook.HELP_SIGN[1]), Component.literal(MarketBook.HELP_SIGN[2]),
+                        Component.literal(MarketBook.HELP_SIGN[3]));
+                sign.setText(new SignText(msgs, msgs, DyeColor.BLACK, false), SignTextSlot.FRONT);
+                sign.setWaxed(true);
+                sign.setChanged();
+                market.sendBlockUpdated(at, sign.getBlockState(), sign.getBlockState(), Block.UPDATE_ALL);
+            }
+            return at;
+        }
+        return null;
+    }
+
+    /** The selling steps in chat. */
+    static void sendHelp(ServerPlayer player) {
+        for (int i = 0; i < MarketBook.HELP.size(); i++) {
+            player.sendSystemMessage(Component.literal(MarketBook.HELP.get(i))
+                    .withStyle(i == 0 ? ChatFormatting.GOLD : i <= 4 ? ChatFormatting.WHITE : ChatFormatting.GRAY));
         }
     }
 
@@ -984,7 +1046,12 @@ public final class Market {
                         say(p, "No shop plot yet. Buy one in /shop.", ChatFormatting.GRAY);
                         return 0;
                     }
+                    if (book.firstHelp(p.getUUID())) sendHelp(p);
                     return enter(p, plot, null, 180f) ? 1 : 0;
+                }))
+                .then(Commands.literal("help").executes(ctx -> {
+                    sendHelp(ctx.getSource().getPlayerOrException());
+                    return 1;
                 }))
                 .then(Commands.literal("visit").then(Commands.argument("owner", StringArgumentType.word())
                         .executes(ctx -> {
@@ -1025,6 +1092,7 @@ public final class Market {
         source.sendSuccess(() -> Component.literal("Shop plot granted to " + player.getName().getString()
                 + " in slot " + plot.slot + "."), true);
         say(player, "Your shop plot is ready. /market home", ChatFormatting.GOLD);
+        if (book.firstHelp(player.getUUID())) sendHelp(player);
         return 1;
     }
 

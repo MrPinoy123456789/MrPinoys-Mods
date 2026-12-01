@@ -499,6 +499,11 @@ the middle of the south edge) that nobody but staff can break.
 - **Making a shop:** stock a chest or barrel, put a wall sign on its front with `[shop]` on line 1, the price in
   Sovereigns on line 2 (`25` or `2.5`) and how many per sale on line 3 (blank for 1, at most 64), then right click
   the sign. The first item in the chest is what it sells. The sign is rewritten and waxed. Break it to close the shop.
+- **Help** (owner, 2026-12-01): `/market help` lists the steps. Every plot has a waxed How to sell sign by the
+  landing spot (old plots get it once, on the next visit, only into an empty spot; the owner may break it). A new
+  plot owner is shown the steps once, when the plot is granted or on their first `/market home`. A [shop] sign with a
+  bad price or amount, an empty chest, no chest behind it, standing instead of on a wall, on someone else's plot, or
+  outside the market says what to fix.
 - **Buying:** click the sign once to see the price and the item in chat (its real name, any anvil name in quotes,
   enchantments, wear, what it holds), again within 5 seconds to buy. A held button is not a second click. The pack
   must have room. The price moves from the buyer's bank to the owner's bank and is saved before the items come out of

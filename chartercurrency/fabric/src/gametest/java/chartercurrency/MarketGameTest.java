@@ -110,6 +110,46 @@ public final class MarketGameTest {
         owner.hurtServer(mk, mk.damageSources().fall(), 50f);
         helper.assertTrue(owner.getHealth() == health && owner.isAlive(), "Something hurt a player in the market");
 
+        // How to sell (owner, 2026-12-01): a waxed help sign by the landing spot, and the steps shown once.
+        BlockPos help = new BlockPos(o[0] + MarketBook.SPAWN_DX - 2, MarketBook.FLOOR_Y + 1, o[2] + MarketBook.SPAWN_DZ - 1);
+        helper.assertTrue(plot.helpSign && mk.getBlockState(help).is(Blocks.OAK_SIGN)
+                        && mk.getBlockEntity(help) instanceof SignBlockEntity hs && hs.isWaxed()
+                        && hs.getText(SignTextSlot.FRONT).getMessages(false).get(0).getString().equals("How to sell")
+                        && !market.book().firstHelp(owner.getUUID()),
+                "No help sign on the new plot, or the steps were not marked shown");
+        click(owner, mk, help);
+        helper.assertTrue(market.book().shopAt(help.getX(), help.getY(), help.getZ()) == null, "The help sign became a shop");
+        // An old plot gets its sign once, on the next visit, and only into an empty spot.
+        mk.removeBlock(help, false);
+        plot.helpSign = false;
+        market.ensureBuilt(mk, plot);
+        helper.assertTrue(plot.helpSign && mk.getBlockState(help).is(Blocks.OAK_SIGN), "An old plot did not get its help sign");
+        helper.getLevel().getServer().getCommands().performPrefixedCommand(owner.createCommandSourceStack(), "market help");
+
+        // Typos: a [shop] sign with a bad price, or a standing [shop] sign, says what to fix and opens nothing.
+        BlockPos typoChest = new BlockPos(o[0] + 2, MarketBook.FLOOR_Y + 1, o[2] + 2);
+        mk.setBlock(typoChest, Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+        ((Container) mk.getBlockEntity(typoChest)).setItem(0, new ItemStack(Items.APPLE, 5));
+        BlockPos typo = typoChest.south();
+        mk.setBlock(typo, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
+        List<Component> bad = List.of(Component.literal("[SHOP]"), Component.literal("cheap"), Component.empty(), Component.empty());
+        ((SignBlockEntity) mk.getBlockEntity(typo)).setText(new SignText(bad, bad, net.minecraft.world.item.DyeColor.BLACK, false),
+                SignTextSlot.FRONT);
+        BlockPos standing = typoChest.east(2);
+        mk.setBlock(standing, Blocks.OAK_SIGN.defaultBlockState(), Block.UPDATE_ALL);
+        List<Component> good = List.of(Component.literal("[shop]"), Component.literal("5"), Component.empty(), Component.empty());
+        ((SignBlockEntity) mk.getBlockEntity(standing)).setText(new SignText(good, good, net.minecraft.world.item.DyeColor.BLACK, false),
+                SignTextSlot.FRONT);
+        helper.assertTrue(Market.shopWordSign(mk, typo) != null
+                        && MarketBook.BAD_PRICE.equals(Market.shopWordSign(mk, typo).problem()),
+                "The bad price sign is not read as a [shop] sign with a line 2 problem");
+        click(owner, mk, typo);
+        click(owner, mk, standing);
+        helper.assertTrue(market.book().shopAt(typo.getX(), typo.getY(), typo.getZ()) == null
+                        && market.book().shopAt(standing.getX(), standing.getY(), standing.getZ()) == null
+                        && !((SignBlockEntity) mk.getBlockEntity(typo)).isWaxed(),
+                "A typo sign opened a shop");
+
         // A chest shop: the owner stocks a chest, writes a sign on it, clicks it.
         BlockPos chestPos = new BlockPos(o[0] + 4, MarketBook.FLOOR_Y + 1, o[2] + 4);
         BlockPos signPos = chestPos.south();
