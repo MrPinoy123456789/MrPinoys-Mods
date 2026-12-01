@@ -513,7 +513,9 @@ the middle of the south edge) that nobody but staff can break.
   TNT and TNT carts are removed. Beds and respawn anchors cannot be used. Pistons move only blocks inside their own
   plot, and dispensers do not fire. Visitors may open doors, gates, trapdoors, buttons and levers, empty handed and
   standing; they cannot open containers, break, place, shoot, throw, use buckets or spawn eggs, or touch entities.
-- **Getting in:** stand still 5 seconds (moving or damage breaks it), then 30 seconds before going in again; moving
+- **Getting in:** only standing on land: on the ground, not in a boat or on any mount, not in water or lava, with
+  a floor under them ("Stand on land to go to the market."), checked at the start and again after the wait. Then
+  stand still 5 seconds (moving or damage breaks it), then 30 seconds before going in again; moving
   between plots is instant. Only from the vanilla worlds, never from enemy land, and Charter's own checks: not combat
   tagged or in a duel, not a prisoner, bonded, arrested or captured, not holding the Juggernaut. Without Charter, not
   within 5 seconds of a hit. If Charter is loaded but those checks cannot be found (a renamed class), the market stays
@@ -521,7 +523,8 @@ the middle of the south edge) that nobody but staff can break.
   the tick before. Ender pearls are not thrown in the market and none rests there, so no stasis chamber is a way in.
 - **Leaving** goes to world spawn instead when the way back has no room for a body (crouched, if they went in
   crouched), no floor within 3 blocks below, lava, or is now enemy land. A slab, path or carpet underfoot is fine.
-- **Staff:** `/market admin grant <player>` (refused, so the sale refunds, if they already have a plot) and
+- **Staff:** the `/shop` listing needs `market admin` in `settings.json` under `shop.commandRoots` (a fresh file has it).
+  `/market admin grant <player>` (refused, so the sale refunds, if they already have a plot) and
   `/market admin list`. The `/shop` listing, price in Marks (2,000 Sovereigns is 128,000 Marks):
 
 ```json

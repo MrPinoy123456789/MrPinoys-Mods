@@ -631,11 +631,27 @@ public final class Market {
 
     // ---- getting in and out ---------------------------------------------------------------------------------------
 
+    static final String LAND = "Stand on land to go to the market.";
+
+    /** On the ground, on nothing that carries them, out of water and lava, with a floor under them as safe() asks. */
+    static boolean onLand(ServerPlayer player) {
+        if (!player.onGround() || player.isPassenger() || player.isInWater() || player.isInLava() || player.isSwimming()
+                || player.isFallFlying()) {
+            return false;
+        }
+        if (!(player.level() instanceof ServerLevel level)) return false;
+        BlockPos feet = player.blockPosition();
+        if (!level.getFluidState(feet).isEmpty() || !level.getFluidState(feet.above()).isEmpty()) return false;
+        return floorBelow(level, player, player.position(), player.isCrouching());
+    }
+
     /** Why this player may not go into the market now, or null. */
     String refusal(ServerPlayer player) {
         if (!player.isAlive()) return "Not now.";
         String dim = player.level().dimension().identifier().getNamespace();
         if (!inMarket(player) && !dim.equals("minecraft")) return "Not from here.";
+        // Owner, 2026-11-30, on boats and water: "tell them to go on land and refuse."
+        if (!inMarket(player) && !onLand(player)) return LAND;
         // Charter's combat tag when Charter is here; without it, a hit in the last 5 seconds.
         if (!FabricLoader.getInstance().isModLoaded("charter") && player.getLastHurtByMob() != null
                 && player.tickCount - player.getLastHurtByMobTimestamp() < HURT_TICKS) {
@@ -738,7 +754,11 @@ public final class Market {
         Vec3 at = null;
         float yaw = 0f;
         if (back != null) {
-            to = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(back.dimension)));
+            try {
+                to = server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(back.dimension)));
+            } catch (RuntimeException malformed) {
+                to = null; // a hand edited market.json: spawn instead
+            }
             at = new Vec3(back.x, back.y, back.z);
             yaw = back.yaw;
         }
@@ -769,13 +789,24 @@ public final class Market {
         }
         var pose = crouched ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING;
         if (!level.noCollision(player, player.getDimensions(pose).makeBoundingBox(at))) return false;
+        return floorBelow(level, player, at, crouched);
+    }
+
+    /**
+     * Something to stand on: the player's whole box, stretched {@link #FLOOR_DEPTH} blocks down, touches a block
+     * (review LOW 1: a box, so the edge of an open door or trapdoor beside the column does not count alone), and no
+     * lava in the column on the way down.
+     */
+    static boolean floorBelow(ServerLevel level, ServerPlayer player, Vec3 at, boolean crouched) {
+        var pose = crouched ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING;
+        net.minecraft.world.phys.AABB body = player.getDimensions(pose).makeBoundingBox(at);
+        BlockPos feet = BlockPos.containing(at);
         for (int dy = 0; dy <= FLOOR_DEPTH; dy++) {
-            BlockPos p = feet.below(dy);
-            if (p.getY() < level.getMinY()) return false;
-            if (level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA)) return false;
-            if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()) return true;
+            if (level.getFluidState(feet.below(dy)).is(net.minecraft.tags.FluidTags.LAVA)) return false;
         }
-        return false;
+        net.minecraft.world.phys.AABB under = new net.minecraft.world.phys.AABB(body.minX + 0.05, body.minY - FLOOR_DEPTH,
+                body.minZ + 0.05, body.maxX - 0.05, body.minY + 0.01, body.maxZ - 0.05);
+        return !level.noCollision(player, under);
     }
 
     static final int FLOOR_DEPTH = 3;
@@ -836,6 +867,7 @@ public final class Market {
             for (var e : List.copyOf(warmups.entrySet())) {
                 ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
                 Warmup w = e.getValue();
+                if (warmups.get(e.getKey()) != w) continue; // changed or gone since the copy
                 if (p == null || !p.isAlive()) {
                     warmups.remove(e.getKey());
                 } else if (p.position().distanceToSqr(w.from()) > 0.25) {
@@ -843,6 +875,10 @@ public final class Market {
                     hint(p, "Moved. The market can wait.");
                 } else if (now >= w.done()) {
                     warmups.remove(e.getKey());
+                    if (!onLand(p)) {
+                        say(p, LAND, ChatFormatting.RED);
+                        continue;
+                    }
                     enterNow(p, w.plot(), w.stand(), w.yaw());
                 }
             }

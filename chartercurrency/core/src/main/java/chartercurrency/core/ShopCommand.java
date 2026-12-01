@@ -28,7 +28,7 @@ public final class ShopCommand {
 
     /** The roots a fresh {@code settings.json} allows. */
     public static final List<String> DEFAULT_ROOTS =
-            List.of("lp", "fortune", "valor", "charter admin", "give");
+            List.of("lp", "fortune", "valor", "charter admin", "give", "market admin");
 
     /** Letters, digits and what Java and Floodgate names add; never a space or a quote. */
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9_.+*-]{1,32}");

@@ -3436,6 +3436,8 @@ public final class EconomyTest {
         check("an lp template passes", ShopCommand.problem("lp user %uuid% meta setsuffix 10 \" Delver\"", roots).isEmpty());
         check("a leading slash is forgiven", ShopCommand.problem("/fortune admin ticket give %player%", roots).isEmpty());
         check("a two word root passes", ShopCommand.problem("charter admin faction title x", roots).isEmpty());
+        check("the shop plot listing passes, plain /market does not", ShopCommand.problem("market admin grant %player%", roots).isEmpty()
+                && ShopCommand.problem("market leave", roots).isPresent());
         check("a semicolon is refused", ShopCommand.problem("lp user %uuid% info; op %player%", roots).isPresent());
         check("a line break is refused", ShopCommand.problem("lp user %uuid% info\nop x", roots).isPresent());
         check("a carriage return is refused", ShopCommand.problem("give %uuid% dirt\rop x", roots).isPresent());

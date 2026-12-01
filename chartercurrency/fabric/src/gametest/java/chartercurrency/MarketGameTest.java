@@ -59,6 +59,12 @@ public final class MarketGameTest {
         ServerPlayer buyer = helper.makeMockServerPlayerInLevel();
         owner.setGameMode(GameType.SURVIVAL);
         buyer.setGameMode(GameType.SURVIVAL);
+        // Both stand on land outside the market (below y 34 here) before going in.
+        BlockPos ground = new BlockPos(3000, 20, 3000);
+        mk.setBlock(ground, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        mk.setBlock(ground.east(4), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        stand(owner, ground);
+        stand(buyer, ground.east(4));
         var source = helper.getLevel().getServer().createCommandSourceStack();
 
         helper.assertTrue(market.grant(source, owner) == 1 && market.grant(source, owner) == 0,
@@ -71,11 +77,31 @@ public final class MarketGameTest {
                 "The plot has no floor or no exit");
 
         // In, with the way back remembered; nothing hurts in the market.
+        // Off land: in water, or riding something (a boat, a horse), entry is refused and nothing waits.
+        BlockPos pond = ground.south(4);
+        mk.setBlock(pond.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        mk.setBlock(pond, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+        stand(owner, pond.below());
+        helper.assertTrue(!market.enter(owner, plot, null, 180f) && !market.waiting(owner.getUUID()), "Entry from water went ahead");
+        stand(owner, ground);
+        var boat = new net.minecraft.world.entity.decoration.ArmorStand(mk, owner.getX(), owner.getY(), owner.getZ());
+        mk.addFreshEntity(boat);
+        owner.startRiding(boat, true, false);
+        helper.assertTrue(owner.isPassenger() && !market.enter(owner, plot, null, 180f) && !market.waiting(owner.getUUID()),
+                "Entry while riding went ahead");
+        owner.stopRiding();
+        boat.discard();
+        stand(owner, ground);
+        owner.setOnGround(false);
+        helper.assertTrue(!market.enter(owner, plot, null, 180f), "Entry in mid air went ahead");
+        stand(owner, ground);
+
         // From outside, entry waits 5 seconds still; moving breaks it.
         helper.assertTrue(market.enter(owner, plot, null, 180f) && market.waiting(owner.getUUID()) && !Market.inMarket(owner),
                 "Entry did not wait");
         owner.teleportTo(owner.getX() + 2, owner.getY(), owner.getZ());
         market.tick(helper.getLevel().getServer());
+        stand(owner, ground);
         helper.assertTrue(!market.waiting(owner.getUUID()) && !Market.inMarket(owner), "Moving did not break the wait");
         helper.assertTrue(market.enterNow(owner, plot, null, 180f) && Market.inMarket(owner)
                         && market.book().hasBack(owner.getUUID()), "The owner did not go in");
@@ -119,6 +145,7 @@ public final class MarketGameTest {
         // The buyer: in by the list's path, kept out of the chest and off the blocks.
         s.economy.deposit(buyer.getUUID(), s.coin(), 64L * 7);
         long ownerBefore = s.economy.getBalance(owner.getUUID(), s.coin());
+        stand(buyer, ground.east(4));
         helper.assertTrue(market.goTo(buyer, shop) && market.waiting(buyer.getUUID()), "The list did not start the way in");
         helper.assertTrue(market.enterNow(buyer, plot, signPos.south(), 0f) && Market.inMarket(buyer),
                 "The buyer did not get to the shop");
@@ -261,6 +288,12 @@ public final class MarketGameTest {
         helper.assertTrue(market.leave(owner) == 1 && !Market.inMarket(owner)
                         && !market.book().hasBack(owner.getUUID()), "The owner did not go back");
         helper.succeed();
+    }
+
+    /** On top of a solid block, on the ground. */
+    private static void stand(ServerPlayer p, BlockPos block) {
+        p.teleportTo(block.getX() + 0.5, block.getY() + 1, block.getZ() + 0.5);
+        p.setOnGround(true);
     }
 
     private static void click(ServerPlayer p, ServerLevel level, BlockPos pos) {
