@@ -34,7 +34,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 
 /**
- * The stats sidebar (owner, 2026-11-30): Sovereigns, Valor, kingdom Renown and Pit ELO down the right edge. Each
+ * The stats sidebar (owner, 2026-11-30): Sovereigns, Valor, kingdom Renown and the world PvP rating (Pit ELO until 2026-12-01) down the right edge. Each
  * player gets their own objective, sent by packets from a private {@link Scoreboard}, so the server's scoreboard
  * never holds it. The red numbers are blank. Lines are rebuilt every {@link #REFRESH_TICKS} and only changed lines
  * are sent.
@@ -53,7 +53,7 @@ public final class StatsSidebar {
 
     static final String OBJECTIVE = "cc_stats_side";
     /** The Pit writes each player's rating here (a dummy objective). */
-    static final String ELO_OBJECTIVE = "pit_elo";
+    static final String ELO_OBJECTIVE = "world_rating";
     static final int REFRESH_TICKS = 40;
     /** An entity tag another mod sets while its own packet sidebar is on the player's screen. */
     static final String OTHER_SIDEBAR_TAG = "pd.sidebar";

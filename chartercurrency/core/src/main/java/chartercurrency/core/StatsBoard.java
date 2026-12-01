@@ -17,7 +17,7 @@ import java.util.function.Function;
  * Sovereigns 2,261
  * Valor 215/500
  * Renown 4,300
- * ELO 1,200
+ * World PvP rating 120
  * --------
  * </pre>
  *
@@ -53,7 +53,7 @@ public final class StatsBoard {
     /**
      * The six lines. {@code marks} is the banked coin, shown as whole Sovereigns; {@code valor} the Valor left to
      * spend and {@code valorEver} all Valor ever earned (never shown below what is left); {@code renown} is the
-     * kingdom's, null with no kingdom; {@code elo} is null when the Pit has no rating for the player.
+     * kingdom's, null with no kingdom; {@code elo} is the world PvP rating, null when there is none for the player.
      */
     public static List<Line> lines(long marks, long valor, long valorEver, Long renown, Integer elo) {
         List<Line> out = new ArrayList<>(6);
@@ -62,7 +62,7 @@ public final class StatsBoard {
         out.add(new Line("Valor", Wallet.format(valor) + "/" + Wallet.format(Math.max(valor, valorEver)),
                 "light_purple", STAR));
         out.add(new Line("Renown", renown == null ? NONE : Wallet.format(renown), "aqua", CROWN));
-        out.add(new Line("ELO", elo == null ? NONE : Wallet.format(elo), "yellow", SWORDS));
+        out.add(new Line("World PvP rating", elo == null ? NONE : Wallet.format(elo), "yellow", SWORDS));
         out.add(new Line(BOTTOM_RULE, null, "dark_gray", (char) 0));
         return out;
     }

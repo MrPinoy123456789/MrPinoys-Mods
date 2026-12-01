@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * The stats sidebar (owner, 2026-11-30): per player packets, the owner's lines, blank numbers, only changed lines
- * resent, ELO from {@code pit_elo}, a step aside for any other sidebar, and {@code /stats} turning it off and on.
+ * resent, the world PvP rating from {@code world_rating}, a step aside for any other sidebar, and {@code /stats} turning it off and on.
  */
 public final class StatsSidebarGameTest {
 
@@ -53,7 +53,7 @@ public final class StatsSidebarGameTest {
                     "A join did not add and show the objective with six lines: " + got);
             List<String> lines = stats.shownTo(mock.getUUID());
             long ever = s.lifetimeValor.of(mock.getUUID());
-            helper.assertTrue(lines.equals(List.of("------", "Sovereigns 0", "Valor 0/" + ever, "Renown -", "ELO -", "--------")),
+            helper.assertTrue(lines.equals(List.of("------", "Sovereigns 0", "Valor 0/" + ever, "Renown -", "World PvP rating -", "--------")),
                     "The lines are not the owner's layout: " + lines);
             for (Packet<?> p : got.subList(2, 8)) {
                 helper.assertTrue(p instanceof ClientboundSetScorePacket score
@@ -107,7 +107,7 @@ public final class StatsSidebarGameTest {
             stats.refresh(mock, false);
             helper.assertTrue(got.isEmpty(), "Nothing changed but packets went: " + got);
 
-            // ELO from the Pit's objective.
+            // The rating from Charter's objective.
             elo = board.getObjective(StatsSidebar.ELO_OBJECTIVE);
             if (elo == null) {
                 elo = board.addObjective(StatsSidebar.ELO_OBJECTIVE, ObjectiveCriteria.DUMMY, Component.literal("ELO"),
@@ -118,8 +118,8 @@ public final class StatsSidebarGameTest {
             if (elo != null) {
                 board.getOrCreatePlayerScore(mock, elo).set(1337);
                 stats.refresh(mock, false);
-                helper.assertTrue(stats.shownTo(mock.getUUID()).get(4).equals("ELO 1,337"),
-                        "ELO did not read pit_elo: " + stats.shownTo(mock.getUUID()));
+                helper.assertTrue(stats.shownTo(mock.getUUID()).get(4).equals("World PvP rating 1,337"),
+                        "the rating did not read world_rating: " + stats.shownTo(mock.getUUID()));
             }
 
             // Another sidebar takes the slot: ours goes, and comes back when the slot is free.

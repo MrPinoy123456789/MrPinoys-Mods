@@ -2060,11 +2060,11 @@ public final class EconomyTest {
         java.util.List<String> text = new java.util.ArrayList<>();
         for (StatsBoard.Line l : lines) text.add(l.text());
         check("stats sidebar: the owner's layout, whole Sovereigns with commas (" + text + ")",
-                text.equals(java.util.List.of("------", "Sovereigns 2,261", "Valor 215/1,500", "Renown 4,300", "ELO 1,200",
+                text.equals(java.util.List.of("------", "Sovereigns 2,261", "Valor 215/1,500", "Renown 4,300", "World PvP rating 1,200",
                         "--------")));
         java.util.List<StatsBoard.Line> bare = StatsBoard.lines(0, 0, 0, null, null);
         check("stats sidebar: a dash with no kingdom and no rating",
-                bare.get(3).text().equals("Renown -") && bare.get(4).text().equals("ELO -")
+                bare.get(3).text().equals("Renown -") && bare.get(4).text().equals("World PvP rating -")
                         && bare.get(1).text().equals("Sovereigns 0") && bare.get(2).text().equals("Valor 0/0"));
         check("stats sidebar: lifetime Valor never shows below what is left",
                 StatsBoard.lines(0, 300, 120, null, null).get(2).text().equals("Valor 300/300"));
