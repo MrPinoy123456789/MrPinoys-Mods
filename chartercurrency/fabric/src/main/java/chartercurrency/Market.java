@@ -194,7 +194,9 @@ public final class Market {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
             if (!inMarket(level, hit.getBlockPos())) {
-                if (hand == InteractionHand.MAIN_HAND && shopWordSign(level, hit.getBlockPos()) != null) {
+                // Only a sign that says [shop] with the brackets: a plain "Shop" sign at a store or spawn stays quiet.
+                if (hand == InteractionHand.MAIN_HAND && shopWordSign(level, hit.getBlockPos()) != null
+                        && MarketBook.SIGN_WORD.equals(firstLine(level, hit.getBlockPos()))) {
                     hint(sp, book.plotOf(sp.getUUID()) == null ? "Shop signs work on a Shop Plot. Get one in /shop."
                             : "Shop signs work on your plot. /market home");
                 }
@@ -367,7 +369,7 @@ public final class Market {
                 return InteractionResult.FAIL;
             }
             if (!(state.getBlock() instanceof WallSignBlock)) {
-                say(player, "Use a wall sign on the front of the chest or barrel.", ChatFormatting.RED);
+                say(player, "Use a wall sign on the front of the chest or barrel." + REWRITE, ChatFormatting.RED);
                 return InteractionResult.SUCCESS;
             }
             open(player, level, pos, sign, ask);
@@ -400,6 +402,15 @@ public final class Market {
         return MarketBook.readSign(line(front, 0), line(front, 1), line(front, 2));
     }
 
+    /** Line 1 of a sign's front, trimmed and lower case, or null. */
+    static String firstLine(Level level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof SignBlockEntity sign)) return null;
+        return line(sign.getText(SignTextSlot.FRONT), 0).trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** After a fix that needs new sign text: the editor stays closed, so the sign is written again. */
+    static final String REWRITE = " Break it and write it again.";
+
     private static String line(SignText text, int i) {
         return text.getMessages(false).get(i).getString();
     }
@@ -421,11 +432,11 @@ public final class Market {
     private void open(ServerPlayer owner, ServerLevel level, BlockPos pos, SignBlockEntity sign, MarketBook.SignAsk ask) {
         Container chest = chestOf(level, pos);
         if (chest == null) {
-            say(owner, "Put the sign on the front of a chest or barrel.", ChatFormatting.RED);
+            say(owner, "Put the sign on the front of a chest or barrel." + REWRITE, ChatFormatting.RED);
             return;
         }
         if (ask.priceMarks() <= 0) {
-            say(owner, ask.problem() == null ? MarketBook.BAD_PRICE : ask.problem(), ChatFormatting.RED);
+            say(owner, (ask.problem() == null ? MarketBook.BAD_PRICE : ask.problem()) + REWRITE, ChatFormatting.RED);
             return;
         }
         ItemStack template = ItemStack.EMPTY;
@@ -886,7 +897,8 @@ public final class Market {
     static BlockPos placeHelpSign(ServerLevel market, int[] o) {
         for (int dx : new int[] {-2, 2, -3, 3}) {
             BlockPos at = new BlockPos(o[0] + MarketBook.SPAWN_DX + dx, MarketBook.FLOOR_Y + 1, o[2] + MarketBook.SPAWN_DZ - 1);
-            if (!market.getBlockState(at).isAir() || market.getBlockState(at.below()).isAir()) continue;
+            if (!market.getBlockState(at).isAir()
+                    || !market.getBlockState(at.below()).isFaceSturdy(market, at.below(), Direction.UP)) continue;
             market.setBlock(at, Blocks.OAK_SIGN.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION, 0), Block.UPDATE_ALL);
             if (market.getBlockEntity(at) instanceof SignBlockEntity sign) {

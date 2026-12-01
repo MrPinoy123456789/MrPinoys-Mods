@@ -177,7 +177,8 @@ public final class MarketBook {
             "/market  everything for sale",
             "/market find <item>  search",
             "/market home  your plot",
-            "/market leave  back where you were");
+            "/market leave  back where you were",
+            "/market help  these steps");
 
     /** The floor sign on every plot: four lines a sign can hold. */
     public static final String[] HELP_SIGN = {"How to sell", "Item in chest", "Sign: [shop]", "price, how many"};

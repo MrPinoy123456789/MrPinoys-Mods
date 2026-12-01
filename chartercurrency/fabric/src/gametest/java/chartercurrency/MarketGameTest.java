@@ -143,6 +143,17 @@ public final class MarketGameTest {
         helper.assertTrue(Market.shopWordSign(mk, typo) != null
                         && MarketBook.BAD_PRICE.equals(Market.shopWordSign(mk, typo).problem()),
                 "The bad price sign is not read as a [shop] sign with a line 2 problem");
+        helper.assertTrue("[shop]".equals(Market.firstLine(mk, typo)) && "[shop]".equals(Market.firstLine(mk, standing)),
+                "Line 1 is not read as [shop]");
+        // A plain "Shop" sign is a shop word in the market but not the bracketed one, so outside it says nothing.
+        List<Component> plain = List.of(Component.literal("Shop"), Component.literal("5"), Component.empty(), Component.empty());
+        BlockPos store = standing.east(2);
+        mk.setBlock(store, Blocks.OAK_SIGN.defaultBlockState(), Block.UPDATE_ALL);
+        ((SignBlockEntity) mk.getBlockEntity(store)).setText(new SignText(plain, plain, net.minecraft.world.item.DyeColor.BLACK, false),
+                SignTextSlot.FRONT);
+        helper.assertTrue(Market.shopWordSign(mk, store) != null && !MarketBook.SIGN_WORD.equals(Market.firstLine(mk, store)),
+                "A plain Shop sign would get the outside hint");
+        mk.removeBlock(store, false);
         click(owner, mk, typo);
         click(owner, mk, standing);
         helper.assertTrue(market.book().shopAt(typo.getX(), typo.getY(), typo.getZ()) == null
