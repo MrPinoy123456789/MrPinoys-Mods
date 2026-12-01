@@ -203,6 +203,42 @@ public final class MarketGameTest {
                         && market.book().shopAt(signPos.getX(), signPos.getY(), signPos.getZ()) == null,
                 "Breaking the sign did not close the shop");
 
+        // Ender pearls (review H1): none thrown here, and none rests here, so no stasis chamber pulls anyone in.
+        buyer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ENDER_PEARL, 16));
+        buyer.gameMode.useItem(buyer, mk, buyer.getMainHandItem(), InteractionHand.MAIN_HAND);
+        helper.assertTrue(buyer.getMainHandItem().getCount() == 16, "A pearl was thrown in the market");
+        var pearl = new net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl(mk, owner, new ItemStack(Items.ENDER_PEARL));
+        pearl.setPos(Vec3.atCenterOf(chestPos.above(3)));
+        mk.addFreshEntity(pearl);
+        helper.assertTrue(pearl.isRemoved(), "A pearl rests in the market");
+
+        // Arriving another way goes back to where the player stood the tick before, never to spawn.
+        @SuppressWarnings("removal")
+        ServerPlayer stray = helper.makeMockServerPlayerInLevel();
+        Vec3 before = stray.position();
+        market.tick(helper.getLevel().getServer());
+        stray.teleportTo(chestPos.getX() + 0.5, chestPos.getY() + 3, chestPos.getZ() + 0.5);
+        helper.assertTrue(Market.inMarket(stray), "The stray did not arrive");
+        market.bounce(stray);
+        helper.assertTrue(!Market.inMarket(stray) && stray.position().distanceTo(before) < 0.01,
+                "A stray arrival was not sent back where it stood: " + stray.position() + " not " + before);
+
+        // The way back may be a slab, path or carpet (review M-a); only a body's room matters.
+        BlockPos slab = chestPos.offset(8, 0, 8);
+        mk.setBlock(slab, Blocks.STONE_SLAB.defaultBlockState(), Block.UPDATE_ALL);
+        helper.assertTrue(Market.safe(mk, owner, new Vec3(slab.getX() + 0.5, slab.getY() + 0.5, slab.getZ() + 0.5))
+                        && !Market.safe(mk, owner, new Vec3(slab.getX() + 0.5, slab.getY() - 1, slab.getZ() + 0.5)),
+                "Standing on a slab is not safe, or standing in the floor is");
+
+        // Contents by real name, an anvil name in quotes (review M-b); "more" only past four stacks.
+        ItemStack renamed = new ItemStack(Items.DIAMOND_BLOCK);
+        renamed.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Dirt"));
+        String four = Market.holds(List.of(renamed, new ItemStack(Items.STICK), new ItemStack(Items.STICK), new ItemStack(Items.STICK)));
+        String five = Market.holds(List.of(renamed, new ItemStack(Items.STICK), new ItemStack(Items.STICK), new ItemStack(Items.STICK),
+                new ItemStack(Items.STICK)));
+        helper.assertTrue(four.startsWith("Holds 1 Block of Diamond \"Dirt\"") && !four.endsWith("more") && five.endsWith(", more"),
+                "Contents read wrong: " + four + " / " + five);
+
         // Out, back where they came from.
         helper.assertTrue(market.leave(buyer) == 1 && !Market.inMarket(buyer), "/market leave did not leave");
         helper.assertTrue(market.leave(owner) == 1 && !Market.inMarket(owner)

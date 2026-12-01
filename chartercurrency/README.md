@@ -517,8 +517,10 @@ the middle of the south edge) that nobody but staff can break.
   between plots is instant. Only from the vanilla worlds, never from enemy land, and Charter's own checks: not combat
   tagged or in a duel, not a prisoner, bonded, arrested or captured, not holding the Juggernaut. Without Charter, not
   within 5 seconds of a hit. If Charter is loaded but those checks cannot be found (a renamed class), the market stays
-  shut and the log says why. Anyone who arrives another way (a pearl, another mod's teleport) is sent to spawn.
-- **Leaving** goes to world spawn instead when the way back is blocked, in lava, or now enemy land.
+  shut and the log says why. Anyone who arrives another way (another mod's teleport) goes back to where they stood
+  the tick before. Ender pearls are not thrown in the market and none rests there, so no stasis chamber is a way in.
+- **Leaving** goes to world spawn instead when the way back has no room for a body, is in lava, or is now enemy
+  land. A slab, path or carpet underfoot is fine.
 - **Staff:** `/market admin grant <player>` (refused, so the sale refunds, if they already have a plot) and
   `/market admin list`. The `/shop` listing, price in Marks (2,000 Sovereigns is 128,000 Marks):
 

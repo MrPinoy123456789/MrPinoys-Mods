@@ -181,9 +181,9 @@ public final class Market {
                     || entity instanceof net.minecraft.world.entity.monster.Enemy)) {
                 entity.discard();
             }
-            // A pearl thrown from outside never lands anyone in the market.
-            if (inMarket(entity) && entity instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl pearl
-                    && pearl.getOwner() instanceof Entity owner && !inMarket(owner)) {
+            // No ender pearl rests in the market (review H1): a pearl kept in a stasis chamber would pull its owner in
+            // from anywhere, past every check. Pearls are not thrown here either.
+            if (inMarket(entity) && entity instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl) {
                 entity.discard();
             }
         });
@@ -199,9 +199,9 @@ public final class Market {
             if (!inMarket(player) || !(player instanceof ServerPlayer sp) || staff(sp)) return InteractionResult.PASS;
             ItemStack held = sp.getItemInHand(hand);
             var item = held.getItem();
-            // Nothing shot or thrown: an arrow crosses the gap to a neighbour's frames. Rockets fly elytra; pearls are kept.
+            // Nothing shot or thrown: an arrow crosses the gap to a neighbour's frames, a pearl is a way in. Rockets fly elytra.
             if ((item instanceof net.minecraft.world.item.ProjectileWeaponItem || item instanceof net.minecraft.world.item.TridentItem
-                    || item instanceof net.minecraft.world.item.ProjectileItem)
+                    || item instanceof net.minecraft.world.item.ProjectileItem || item instanceof net.minecraft.world.item.EnderpearlItem)
                     && !(item instanceof net.minecraft.world.item.FireworkRocketItem)) {
                 hint(sp, "Nothing thrown or shot in the market.");
                 return InteractionResult.FAIL;
@@ -220,10 +220,7 @@ public final class Market {
             // Into the market any way but ours (a pearl, another mod's teleport): sent out again. Staff may come.
             if (to.dimension() == KEY && from.dimension() != KEY && !entering.contains(player.getUUID()) && !staff(player)) {
                 to.getServer().execute(() -> {
-                    if (!player.isRemoved() && player.level().dimension() == KEY) {
-                        say(player, "Use /market to come in.", ChatFormatting.GRAY);
-                        toSpawn(player);
-                    }
+                    if (!player.isRemoved() && player.level().dimension() == KEY) bounce(player);
                 });
             }
         });
@@ -232,9 +229,48 @@ public final class Market {
             pending.remove(id);
             lastClick.remove(id);
             warmups.remove(id);
+            lastOutside.remove(id);
         });
-        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> entityRule(player, level, entity));
-        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> entityRule(player, level, entity));
+        // First, ahead of every other mod's listener (review M-c): in the market nobody leads, captures or arrests by
+        // hand, whatever order the mods registered in.
+        Identifier first = Identifier.parse("chartercurrency:market_first");
+        UseEntityCallback.EVENT.addPhaseOrdering(first, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        AttackEntityCallback.EVENT.addPhaseOrdering(first, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        UseEntityCallback.EVENT.register(first, (player, level, hand, entity, hit) -> entityRule(player, level, entity));
+        AttackEntityCallback.EVENT.register(first, (player, level, hand, entity, hit) -> entityRule(player, level, entity));
+    }
+
+    /** Where each online player last stood outside the market, at the end of the last tick. */
+    private final Map<UUID, MarketBook.Back> lastOutside = new HashMap<>();
+
+    /**
+     * Someone who reached the market another way goes back where they stood a moment before, never to spawn, so
+     * arriving is never an escape. With no such place (it cannot normally happen) they are held here and logged.
+     */
+    void bounce(ServerPlayer player) {
+        MarketBook.Back was = lastOutside.get(player.getUUID());
+        MinecraftServer server = player.level().getServer();
+        ServerLevel to = was == null ? null
+                : server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(was.dimension)));
+        if (to == null) {
+            CharterCurrencyMod.LOG.warn("{} reached the market without /market and has no place to go back to; held",
+                    player.getName().getString());
+            hint(player, "Use /market to come in.");
+            return;
+        }
+        say(player, "Use /market to come in.", ChatFormatting.GRAY);
+        player.teleport(new TeleportTransition(to, new Vec3(was.x, was.y, was.z), Vec3.ZERO, was.yaw, 0f,
+                TeleportTransition.DO_NOTHING));
+    }
+
+    /** Remembers where a player outside the market stands. Every tick, one small update per player. */
+    void noteOutside(ServerPlayer p) {
+        MarketBook.Back b = lastOutside.computeIfAbsent(p.getUUID(), k -> new MarketBook.Back());
+        b.dimension = p.level().dimension().identifier().toString();
+        b.x = p.getX();
+        b.y = p.getY();
+        b.z = p.getZ();
+        b.yaw = p.getYRot();
     }
 
     private InteractionResult entityRule(Player player, Level level, Entity entity) {
@@ -473,16 +509,22 @@ public final class Market {
             out.add("Durability " + (item.getMaxDamage() - item.getDamageValue()) + "/" + item.getMaxDamage());
         }
         var contents = item.get(net.minecraft.core.component.DataComponents.CONTAINER);
-        if (contents != null) {
-            int n = 0;
-            List<String> names = new java.util.ArrayList<>();
-            for (ItemStack in : (Iterable<ItemStack>) contents.nonEmptyItemCopyStream()::iterator) {
-                n += in.getCount();
-                if (names.size() < 4) names.add(in.getCount() + " " + in.getHoverName().getString());
-            }
-            out.add(n == 0 ? "Empty inside" : "Holds " + String.join(", ", names) + (names.size() < 4 ? "" : ", more"));
-        }
+        if (contents != null) out.add(holds(contents.nonEmptyItemCopyStream().toList()));
+        var bundle = item.get(net.minecraft.core.component.DataComponents.BUNDLE_CONTENTS);
+        if (bundle != null) out.add(holds(bundle.itemCopies().filter(i -> !i.isEmpty()).toList()));
         return out;
+    }
+
+    /** "Holds 3 Diamond, 1 Stick "Sword"": real names, an anvil name in quotes, the first four stacks. */
+    static String holds(List<ItemStack> stacks) {
+        if (stacks.isEmpty()) return "Empty inside";
+        List<String> names = new java.util.ArrayList<>();
+        for (int i = 0; i < Math.min(4, stacks.size()); i++) {
+            ItemStack in = stacks.get(i);
+            Component custom = in.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+            names.add(in.getCount() + " " + in.getItemName().getString() + (custom == null ? "" : " \"" + custom.getString() + "\""));
+        }
+        return "Holds " + String.join(", ", names) + (stacks.size() > 4 ? ", more" : "");
     }
 
     /** Takes the price bank to bank, then the items out of the chest into the buyer's pack. */
@@ -681,6 +723,15 @@ public final class Market {
             return 0;
         }
         MinecraftServer server = player.level().getServer();
+        ServerLevel here = (ServerLevel) player.level();
+        List<Entity> all = new java.util.ArrayList<>();
+        here.getAllEntities().forEach(all::add);
+        for (Entity e : all) {
+            if (e instanceof net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl pearl
+                    && pearl.getOwner() == player) {
+                e.discard();
+            }
+        }
         MarketBook.Back back = book.takeBack(player.getUUID());
         ServerLevel to = null;
         Vec3 at = null;
@@ -690,7 +741,7 @@ public final class Market {
             at = new Vec3(back.x, back.y, back.z);
             yaw = back.yaw;
         }
-        if (to == null || inMarket(to, BlockPos.containing(at)) || !safe(to, BlockPos.containing(at))
+        if (to == null || inMarket(to, BlockPos.containing(at)) || !safe(to, player, at)
                 || CharterChecks.enemyLand(player, to, BlockPos.containing(at))) {
             toSpawn(player);
             pending.remove(player.getUUID());
@@ -703,15 +754,18 @@ public final class Market {
         return 1;
     }
 
-    /** Room to stand and not in lava: a block built where the player stood sends them to spawn instead. */
-    static boolean safe(ServerLevel level, BlockPos feet) {
-        if (feet.getY() < level.getMinY() || feet.getY() > level.getMaxY()) return false;
-        for (BlockPos p : new BlockPos[] {feet, feet.above()}) {
-            if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty() || level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA)) {
-                return false;
-            }
+    /**
+     * Room for the player's body at that spot and not in lava (review M-a: a slab, path, chest or carpet underfoot is
+     * fine). Only a spot built over since sends the player to spawn instead.
+     */
+    static boolean safe(ServerLevel level, ServerPlayer player, Vec3 at) {
+        if (at.y < level.getMinY() || at.y > level.getMaxY()) return false;
+        BlockPos feet = BlockPos.containing(at);
+        if (level.getFluidState(feet).is(net.minecraft.tags.FluidTags.LAVA)
+                || level.getFluidState(feet.above()).is(net.minecraft.tags.FluidTags.LAVA)) {
+            return false;
         }
-        return true;
+        return level.noCollision(player, player.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at));
     }
 
     /** The world spawn. */
@@ -762,6 +816,9 @@ public final class Market {
 
     void tick(MinecraftServer server) {
         long now = server.getTickCount();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (!inMarket(p)) noteOutside(p);
+        }
         if (!warmups.isEmpty()) {
             for (var it = warmups.entrySet().iterator(); it.hasNext(); ) {
                 var e = it.next();
@@ -782,7 +839,9 @@ public final class Market {
         if (market == null) return;
         // Anything but a player that fell into the void cannot die here, so it goes.
         if (now % 20 == 0 && testLevel == null) {
-            for (Entity e : market.getAllEntities()) {
+            List<Entity> all = new java.util.ArrayList<>();
+            market.getAllEntities().forEach(all::add);
+            for (Entity e : all) {
                 if (!(e instanceof Player) && e.getY() < MarketBook.FLOOR_Y - 40) e.discard();
             }
         }
