@@ -71,7 +71,13 @@ public final class MarketGameTest {
                 "The plot has no floor or no exit");
 
         // In, with the way back remembered; nothing hurts in the market.
-        helper.assertTrue(market.enter(owner, plot, null, 180f) && Market.inMarket(owner)
+        // From outside, entry waits 5 seconds still; moving breaks it.
+        helper.assertTrue(market.enter(owner, plot, null, 180f) && market.waiting(owner.getUUID()) && !Market.inMarket(owner),
+                "Entry did not wait");
+        owner.teleportTo(owner.getX() + 2, owner.getY(), owner.getZ());
+        market.tick(helper.getLevel().getServer());
+        helper.assertTrue(!market.waiting(owner.getUUID()) && !Market.inMarket(owner), "Moving did not break the wait");
+        helper.assertTrue(market.enterNow(owner, plot, null, 180f) && Market.inMarket(owner)
                         && market.book().hasBack(owner.getUUID()), "The owner did not go in");
         float health = owner.getHealth();
         owner.hurtServer(mk, mk.damageSources().generic(), 5f);
@@ -83,8 +89,16 @@ public final class MarketGameTest {
         BlockPos signPos = chestPos.south();
         mk.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
         Container chest = (Container) mk.getBlockEntity(chestPos);
-        chest.setItem(0, new ItemStack(Items.OAK_LOG, 40));
+        // A suite item: custom_data with a whole number (review M1) and an anvil name that lies (review M2).
+        ItemStack sold = new ItemStack(Items.OAK_LOG, 40);
+        net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
+        data.putInt("foundry_tier", 5);
+        data.putString("foundry_id", "gt_log");
+        sold.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(data));
+        sold.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Netherite Ingot"));
+        chest.setItem(0, sold);
         chest.setItem(5, new ItemStack(Items.DIAMOND, 3));
+        chest.setItem(6, new ItemStack(Items.OAK_LOG, 10));
         mk.setBlock(signPos, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH),
                 Block.UPDATE_ALL);
         SignBlockEntity sign = (SignBlockEntity) mk.getBlockEntity(signPos);
@@ -94,19 +108,47 @@ public final class MarketGameTest {
         click(owner, mk, signPos);
         MarketBook.Shop shop = market.book().shopAt(signPos.getX(), signPos.getY(), signPos.getZ());
         helper.assertTrue(shop != null && shop.count == 16 && shop.priceMarks == 5 * 64 && shop.stock == 40
-                        && shop.itemName.equals("Oak Log") && sign.isWaxed(),
+                        && shop.itemName.equals("Oak Log") && "Netherite Ingot".equals(shop.customName) && sign.isWaxed()
+                        && MarketBook.shownName(shop).equals("Oak Log \"Netherite Ingot\""),
                 "The sign did not open a shop of 16 Oak Log for 5: " + (shop == null ? null : shop.itemName));
+        helper.assertTrue(ItemStack.isSameItemSameComponents(market.item(mk, shop), sold)
+                        && market.book().listing("netherite").isEmpty() && market.book().listing("oak").contains(shop),
+                "The stored item does not match the chest's, or the anvil name is searched");
+        helper.assertTrue(Market.details(sold).get(0).contains("Netherite Ingot"), "The preview hides the anvil name");
 
         // The buyer: in by the list's path, kept out of the chest and off the blocks.
         s.economy.deposit(buyer.getUUID(), s.coin(), 64L * 7);
         long ownerBefore = s.economy.getBalance(owner.getUUID(), s.coin());
-        helper.assertTrue(market.goTo(buyer, shop) && Market.inMarket(buyer), "The list did not take the buyer there");
+        helper.assertTrue(market.goTo(buyer, shop) && market.waiting(buyer.getUUID()), "The list did not start the way in");
+        helper.assertTrue(market.enterNow(buyer, plot, signPos.south(), 0f) && Market.inMarket(buyer),
+                "The buyer did not get to the shop");
         click(buyer, mk, chestPos);
         helper.assertTrue(buyer.containerMenu == buyer.inventoryMenu, "A visitor opened the shop's chest");
         helper.assertTrue(Market.refusePlace(new net.minecraft.world.item.context.BlockPlaceContext(buyer, InteractionHand.MAIN_HAND,
                         new ItemStack(Items.STONE), new BlockHitResult(Vec3.atCenterOf(chestPos.east()), Direction.UP,
                         chestPos.east(), false))) && !market.ownsHere(buyer, chestPos.east()),
                 "A visitor may place in someone's plot");
+
+        // A visitor sneaking or holding an item does nothing to a door (review M6); empty handed it opens.
+        BlockPos door = new BlockPos(o[0] + 10, MarketBook.FLOOR_Y + 1, o[2] + 4);
+        mk.setBlock(door, Blocks.OAK_DOOR.defaultBlockState(), Block.UPDATE_ALL);
+        mk.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER),
+                Block.UPDATE_ALL);
+        buyer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FLINT_AND_STEEL));
+        click(buyer, mk, door);
+        helper.assertTrue(!mk.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)
+                        && !mk.getBlockState(door.above()).is(Blocks.FIRE), "A visitor used an item on a door");
+        buyer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        click(buyer, mk, door);
+        helper.assertTrue(mk.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN),
+                "An empty handed visitor could not open a door");
+
+        // Pistons stay in their plot (review M5); dispensers do not fire.
+        BlockPos edge = new BlockPos(o[0] + 15, MarketBook.FLOOR_Y + 2, o[2] + 8);
+        helper.assertTrue(Market.pistonAllowed(mk, edge.west(2), Direction.EAST, List.of(edge.west()), List.of())
+                        && !Market.pistonAllowed(mk, edge.west(), Direction.EAST, List.of(edge), List.of())
+                        && Market.dispenserBlocked(mk, edge), "A piston pushes out of its plot, or a dispenser fires");
 
         // One click asks; a held button (a click a tick later) does not buy; the second click, later, buys.
         click(buyer, mk, signPos);
@@ -126,16 +168,28 @@ public final class MarketGameTest {
                                          ServerPlayer owner, ServerPlayer buyer, Container chest, BlockPos chestPos,
                                          BlockPos signPos, MarketBook.Shop shop, long ownerBefore, BlockPos exit) {
         click(buyer, mk, signPos);
-        helper.assertTrue(count(buyer, Items.OAK_LOG) == 16 && Market.count(chest, new ItemStack(Items.OAK_LOG)) == 24
+        ItemStack sold = market.item(mk, shop);
+        helper.assertTrue(count(buyer, Items.OAK_LOG) == 16 && Market.count(chest, sold) == 24
+                        && Market.count(chest, new ItemStack(Items.OAK_LOG)) == 10
                         && s.economy.getBalance(buyer.getUUID(), s.coin()) == 64L * 2
                         && s.economy.getBalance(owner.getUUID(), s.coin()) == ownerBefore + 64L * 5
                         && chest.getItem(5).getCount() == 3 && shop.stock == 24,
                 "The buy did not move 16 logs and 5 Sovereigns: logs " + count(buyer, Items.OAK_LOG));
 
         // Too poor (2 Sovereigns left): the buy itself refuses and nothing moves.
-        market.buy(buyer, chest, new ItemStack(Items.OAK_LOG), shop);
-        helper.assertTrue(count(buyer, Items.OAK_LOG) == 16 && Market.count(chest, new ItemStack(Items.OAK_LOG)) == 24,
+        market.buy(buyer, chest, sold, shop);
+        helper.assertTrue(count(buyer, Items.OAK_LOG) == 16 && Market.count(chest, sold) == 24,
                 "A buyer without the money got logs");
+
+        // A full pack: refused before any money moves.
+        s.economy.deposit(buyer.getUUID(), s.coin(), 64L * 20);
+        for (int i = 0; i < 36; i++) {
+            buyer.getInventory().setItem(i, new ItemStack(Items.DIRT, 64));
+        }
+        long full = s.economy.getBalance(buyer.getUUID(), s.coin());
+        market.buy(buyer, chest, sold, shop);
+        helper.assertTrue(Market.count(chest, sold) == 24 && s.economy.getBalance(buyer.getUUID(), s.coin()) == full,
+                "A full pack still bought");
 
         // The list.
         helper.assertTrue(market.book().listing("oak").contains(shop) && !market.book().listing("diamond").contains(shop),

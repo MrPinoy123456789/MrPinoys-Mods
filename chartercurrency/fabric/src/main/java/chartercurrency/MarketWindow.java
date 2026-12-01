@@ -46,7 +46,7 @@ final class MarketWindow {
             icon.setCount(Math.max(1, Math.min(shop.count, icon.getMaxStackSize())));
             boolean soldOut = shop.stock < shop.count;
             gui.setSlot(i, GuiElementBuilder.from(icon)
-                    .setName(Component.literal(shop.itemName).withStyle(ChatFormatting.WHITE))
+                    .setName(Component.literal(MarketBook.shownName(shop)).withStyle(ChatFormatting.WHITE))
                     .setLore(List.of(
                             line(shop.count + " for " + Wallet.sovereignWords(shop.priceMarks), ChatFormatting.GOLD),
                             soldOut ? line("Sold out", ChatFormatting.RED) : line("Stock " + shop.stock, ChatFormatting.GREEN),

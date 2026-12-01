@@ -9,6 +9,8 @@
     "PlayerListSaver",
     "OrdersPlaceMixin",
     "VoteKeyPlaceMixin",
+    "MarketPistonMixin",
+    "MarketDispenserMixin",
     "StatsReconfigureMixin",
     "TextDisplayAccessor",
     "RoundsMobXpMixin",

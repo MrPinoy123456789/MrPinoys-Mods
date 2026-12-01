@@ -48,10 +48,12 @@ public final class MarketBook {
         public String ownerName;
         /** The sign's position in the market dimension. */
         public int x, y, z;
-        /** The item sold, as the game's own JSON for one item (components kept). */
+        /** The item sold, as SNBT for one item (components kept, numbers keep their type). */
         public String item;
-        /** A short name for lists and signs. */
+        /** The item's real name (never an anvil name), for lists, search and signs. */
         public String itemName;
+        /** An anvil name, if it has one: shown in quotes beside the real name, never searched. */
+        public String customName;
         public int count;
         public long priceMarks;
         /** Stock at the last look, in items. Updated at every sale and whenever the shop's chunk is loaded. */
@@ -205,6 +207,12 @@ public final class MarketBook {
         java.math.BigDecimal marks = new java.math.BigDecimal(t).multiply(java.math.BigDecimal.valueOf(Wallet.MARKS_PER_SOVEREIGN));
         long out = marks.setScale(0, java.math.RoundingMode.HALF_UP).longValue();
         return out <= 0 ? -1 : out;
+    }
+
+    /** How a list shows the item: the real name, and an anvil name in quotes after it. */
+    public static String shownName(Shop shop) {
+        return shop.customName == null || shop.customName.isBlank() ? shop.itemName
+                : shop.itemName + " \"" + shop.customName + "\"";
     }
 
     /** The four lines a working shop sign shows. Short enough for a sign on Java and Bedrock. */

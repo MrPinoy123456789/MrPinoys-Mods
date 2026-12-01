@@ -499,19 +499,26 @@ the middle of the south edge) that nobody but staff can break.
 - **Making a shop:** stock a chest or barrel, put a wall sign on its front with `[shop]` on line 1, the price in
   Sovereigns on line 2 (`25` or `2.5`) and how many per sale on line 3 (blank for 1, at most 64), then right click
   the sign. The first item in the chest is what it sells. The sign is rewritten and waxed. Break it to close the shop.
-- **Buying:** click the sign once to see the price, again within 5 seconds to buy. The price moves from the buyer's
-  bank to the owner's bank; the items come out of the chest into the buyer's pack (or at their feet).
+- **Buying:** click the sign once to see the price and the item in chat (its real name, any anvil name in quotes,
+  enchantments, wear, what it holds), again within 5 seconds to buy. A held button is not a second click. The pack
+  must have room. The price moves from the buyer's bank to the owner's bank and is saved before the items come out of
+  the chest. Lists and signs show the real item name; an anvil name is shown in quotes and never searched.
+- The item is stored as SNBT, so a suite item's custom data (Foundry items, coins, keys) still matches the chest.
 - **`/market`:** a chest window of every item for sale, in stock first, by name, cheapest first. A click takes the
   player to that shop's sign. `/market find <item>` searches. Chest windows work on Bedrock through Geyser.
 - **`/market home`**, **`/market visit <owner>`**, **`/market leave`**. Leaving, by command or the exit button, returns
   the player where they came from (kept in `market.json`, so it survives a restart), else the world spawn.
 - **Safety:** no damage of any kind in the market (a staff `/kill` still works), a fall into the void lands the
-  player back on a plot, withers, dragons, end crystals and lit TNT are removed. Visitors may open doors, gates,
-  trapdoors, buttons and levers; they cannot open containers, break, place, use buckets or spawn eggs, or touch
-  entities.
-- **Getting in:** only from the vanilla worlds, not within 10 seconds of being hit, and Charter's own `/tpa` checks:
-  not in combat or a duel, not a prisoner, bonded, arrested or captured. If Charter is loaded but those checks cannot
-  be found (a renamed class), the market stays shut and the log says why.
+  player back on a plot; any other entity that falls is removed. Hostile mobs, withers, dragons, end crystals, lit
+  TNT and TNT carts are removed. Beds and respawn anchors cannot be used. Pistons move only blocks inside their own
+  plot, and dispensers do not fire. Visitors may open doors, gates, trapdoors, buttons and levers, empty handed and
+  standing; they cannot open containers, break, place, shoot, throw, use buckets or spawn eggs, or touch entities.
+- **Getting in:** stand still 5 seconds (moving or damage breaks it), then 30 seconds before going in again; moving
+  between plots is instant. Only from the vanilla worlds, never from enemy land, and Charter's own checks: not combat
+  tagged or in a duel, not a prisoner, bonded, arrested or captured, not holding the Juggernaut. Without Charter, not
+  within 5 seconds of a hit. If Charter is loaded but those checks cannot be found (a renamed class), the market stays
+  shut and the log says why. Anyone who arrives another way (a pearl, another mod's teleport) is sent to spawn.
+- **Leaving** goes to world spawn instead when the way back is blocked, in lava, or now enemy land.
 - **Staff:** `/market admin grant <player>` (refused, so the sale refunds, if they already have a plot) and
   `/market admin list`. The `/shop` listing, price in Marks (2,000 Sovereigns is 128,000 Marks):
 
