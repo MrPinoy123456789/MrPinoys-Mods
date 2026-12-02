@@ -48,6 +48,7 @@ final class AdminCommandRunner {
             }
         };
         CommandSourceStack source = player.createCommandSourceStack().withSource(sink);
+        charter.mc.moderation.CommandLog.note(source, command);
         try {
             int result = source.getServer().getCommands().getDispatcher().execute(command, source);
             return new Result(result > 0, lines);
