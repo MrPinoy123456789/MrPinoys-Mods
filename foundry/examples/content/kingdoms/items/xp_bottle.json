@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:xp_bottle",
+  "display_name": "Bottle of Stored XP",
+  "lore": [
+    "Holds 16 XP"
+  ],
+  "base_item": "minecraft:experience_bottle",
+  "texture": "kingdoms:item/xp_bottle",
+  "stack_size": 64,
+  "rarity": "uncommon",
+  "glint": true,
+  "mechanics": [
+    {
+      "trigger": "on_use",
+      "actions": [
+        {
+          "type": "release_xp"
+        }
+      ]
+    }
+  ]
+}

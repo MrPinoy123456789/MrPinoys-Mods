@@ -208,6 +208,7 @@ public final class FoundryMod implements ModInitializer {
         FoodBuffs.register();
         Trinkets.register();
         Bottles.register();
+        XpBottles.register();
         Parry.register();
         ShieldBreak.register();
         Pve.register();

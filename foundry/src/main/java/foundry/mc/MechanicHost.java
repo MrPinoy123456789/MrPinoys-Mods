@@ -627,6 +627,7 @@ public final class MechanicHost implements MechanicRunner.Host {
             }
             case "shell_disc" -> SingingShell.swapDisc(player, contentId);
             case "bottle" -> Bottles.use(player);
+            case "release_xp" -> XpBottles.release(player, contentId);
             case "shell_play" -> SingingShell.play(player, contentId);
             case "trinket" -> Trinkets.mark(player, action.param("kind", ""));
             case "sparkle" -> {
