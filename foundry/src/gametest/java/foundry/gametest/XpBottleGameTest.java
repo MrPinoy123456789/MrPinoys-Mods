@@ -47,8 +47,8 @@ public final class XpBottleGameTest {
 
         // a plain right click with the bottle gives the 16 back, crossing levels exactly
         setPoints(p, 0);
-        ItemStack held = p.getMainHandItem();
-        held.getItem().use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
+        p.setItemInHand(InteractionHand.MAIN_HAND, bottle(1));
+        p.getMainHandItem().getItem().use(helper.getLevel(), p, InteractionHand.MAIN_HAND);
         helper.assertValueEqual(XpBottles.points(p), 16, "points after using a bottle at 0 points");
         helper.assertValueEqual(p.experienceLevel, 2, "16 points from nothing are level 2");
         helper.assertTrue(p.getMainHandItem().is(Items.GLASS_BOTTLE) && p.getMainHandItem().getCount() == 1,
@@ -61,6 +61,21 @@ public final class XpBottleGameTest {
         helper.assertValueEqual(XpBottles.points(p), 74, "points after using one bottle of a stack");
         helper.assertValueEqual(p.getMainHandItem().getCount(), 2, "bottles left in the hand");
         helper.assertTrue(p.getInventory().contains(new ItemStack(Items.GLASS_BOTTLE)), "the glass bottle was not given back");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theOffHandUseOfTheSameClickKeepsTheNewBottle(GameTestHelper helper) {
+        var p = RaceCraftsGameTest.player(helper, 1.5, 1.5);
+        setPoints(p, 58);
+        p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.GLASS_BOTTLE));
+        p.setItemInHand(InteractionHand.OFF_HAND, bottle(1));
+        helper.assertTrue(crouchUse(helper, p).consumesAction(), "a crouched right click with a glass bottle did nothing");
+        // a Java client sends the off hand use of the same click right after
+        p.getOffhandItem().getItem().use(helper.getLevel(), p, InteractionHand.OFF_HAND);
+        helper.assertValueEqual(XpBottles.points(p), 42, "points after the click");
+        helper.assertTrue(p.getMainHandItem().is(RaceCraftsGameTest.item(XpBottles.ITEM)), "the bottle just filled was emptied");
+        helper.assertValueEqual(p.getOffhandItem().getCount(), 1, "off hand bottles after the click");
         helper.succeed();
     }
 
