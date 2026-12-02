@@ -168,8 +168,10 @@ public final class KillCounterGameTest {
     public void theCountStaysThroughRenameAndRepair(GameTestHelper helper) {
         var player = player(helper, 1.5, 1.5);
         player.giveExperienceLevels(30);
-        ItemStack sword = counted(new ItemStack(Items.DIAMOND_SWORD));
-        for (int i = 0; i < 4; i++) KillCounter.died(player(helper, 3.5, 3.5), withSword(helper, sword));
+        var killer = player(helper, 5.5, 5.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.DIAMOND_SWORD)));
+        for (int i = 0; i < 4; i++) killedBy(helper, player(helper, 3.5, 3.5), helper.getLevel().damageSources().playerAttack(killer));
+        ItemStack sword = killer.getMainHandItem().copy();
         helper.assertValueEqual(KillCounter.count(sword), 4, "set up");
         sword.setDamageValue(500);
         // rename
@@ -197,9 +199,83 @@ public final class KillCounterGameTest {
         helper.succeed();
     }
 
-    private static net.minecraft.world.damagesource.DamageSource withSword(GameTestHelper helper, ItemStack sword) {
-        var killer = player(helper, 5.5, 5.5);
+    /** Review M1: an upgrade or the Guardbreaker (a different item) carries the counter and the highest count. */
+    @GameTest
+    public void aCounterMovesToWhatAWeaponIsMadeInto(GameTestHelper helper) {
+        ItemStack one = counted(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:aurelia_oathblade_1"))));
+        ItemStack other = counted(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:aurelia_oathblade_1"))));
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, one);
+        for (int i = 0; i < 3; i++) killedBy(helper, player(helper, 3.5, 3.5), helper.getLevel().damageSources().playerAttack(killer));
+        ItemStack two = KillCounter.carry(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:aurelia_oathblade_2"))),
+                List.of(other, killer.getMainHandItem()));
+        helper.assertValueEqual(KillCounter.count(two), 3, "the upgrade's count");
+        helper.assertValueEqual(lastLore(two), "Player kills: 3", "the upgrade's line");
+        ItemStack breaker = KillCounter.carry(new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:guardbreaker"))),
+                List.of(new ItemStack(Items.NETHERITE_AXE), counted(new ItemStack(Items.NETHERITE_AXE))));
+        helper.assertTrue(KillCounter.has(breaker), "the Guardbreaker lost the counter");
+        // an anvil joining two counted weapons keeps the higher count
+        var player = player(helper, 2.5, 2.5);
+        player.giveExperienceLevels(30);
+        ItemStack joined = anvil(player, worn(counted(new ItemStack(Items.IRON_SWORD))), worn(swordWith(3)))
+                .getSlot(AnvilMenu.RESULT_SLOT).getItem();
+        helper.assertValueEqual(KillCounter.count(joined), 3, "two counted swords at the anvil");
+        // the counted one in the second slot of a join: the first has none
+        ItemStack joined2 = anvil(player, worn(new ItemStack(Items.IRON_SWORD)), worn(swordWith(3))).getSlot(AnvilMenu.RESULT_SLOT).getItem();
+        helper.assertValueEqual(KillCounter.count(joined2), 3, "the counted second weapon's counter was dropped");
+        helper.succeed();
+    }
+
+    /** Joining two weapons at an anvil needs them worn. */
+    private static ItemStack worn(ItemStack stack) {
+        stack.setDamageValue(100);
+        return stack;
+    }
+
+    private static ItemStack swordWith(int kills) {
+        ItemStack sword = counted(new ItemStack(Items.IRON_SWORD));
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA, sword, t -> t.putInt("foundry_kills", kills));
+        return sword;
+    }
+
+    /**
+     * Review M2: a death Charter makes without the damage call (a combat log debt: die with the killer's attack) counts
+     * only the counted weapon that last hit the victim, found by its id; with no recent hit it counts nothing, whatever
+     * the killer holds. A combat log body killed by a counted blow counts, and thorns never do.
+     */
+    @GameTest
+    public void aDeathMadeByCharterCountsTheWeaponThatHitLast(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        ItemStack sword = counted(new ItemStack(Items.IRON_SWORD));
         killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
-        return helper.getLevel().damageSources().playerAttack(killer);
+        var victim = player(helper, 3.5, 1.5);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        helper.assertTrue(victim.isAlive(), "the first hit killed");
+        // the killer now holds something else, the counted sword sits in the pack
+        killer.getInventory().setItem(7, killer.getMainHandItem());
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        victim.setHealth(0);
+        victim.die(level.damageSources().playerAttack(killer));
+        helper.assertValueEqual(KillCounter.count(killer.getInventory().getItem(7)), 1, "the sword that hit last");
+        // no recent hit: nothing, though the killer holds a counted sword
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, killer.getInventory().getItem(7));
+        var stranger = player(helper, 5.5, 1.5);
+        stranger.setHealth(0);
+        stranger.die(level.damageSources().playerAttack(killer));
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 1, "a debt with no hit counted");
+        // a combat log body killed by a counted blow
+        var body = net.minecraft.world.entity.EntityTypes.MANNEQUIN.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+        var at = helper.absoluteVec(new Vec3(5.5, 2, 5.5));
+        body.snapTo(at.x, at.y, at.z, 0f, 0f);
+        body.addTag("charter.combat_body");
+        level.addFreshEntity(body);
+        body.hurtServer(level, level.damageSources().playerAttack(killer), 1000);
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 2, "the body's kill");
+        // thorns
+        var thorned = player(helper, 6.5, 6.5);
+        thorned.hurtServer(level, level.damageSources().thorns(killer), 1000);
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 2, "thorns counted");
+        helper.succeed();
     }
 }

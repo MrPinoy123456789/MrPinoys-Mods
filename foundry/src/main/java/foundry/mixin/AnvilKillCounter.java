@@ -31,4 +31,14 @@ abstract class AnvilKillCounter {
         repairItemCountCost = out.isEmpty() ? 0 : 1;
         ci.cancel();
     }
+
+    /** Two counted weapons joined, or the counted one in the second slot: the result keeps the higher count. */
+    @Inject(method = "createResult", at = @At("RETURN"))
+    private void foundry$keepCount(CallbackInfo ci) {
+        var inputs = ((ItemCombinerInputs) this).foundry$inputs();
+        var results = ((ItemCombinerInputs) this).foundry$result();
+        ItemStack result = results.getItem(0);
+        if (result.isEmpty()) return;
+        foundry.mc.KillCounter.carry(result, java.util.List.of(inputs.getItem(AnvilMenu.INPUT_SLOT), inputs.getItem(AnvilMenu.ADDITIONAL_SLOT)));
+    }
 }

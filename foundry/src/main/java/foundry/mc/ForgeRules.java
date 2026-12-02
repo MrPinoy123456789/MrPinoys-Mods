@@ -231,6 +231,7 @@ public final class ForgeRules {
             }
         }
         MadeBy.sign(result, player, plan.input().items());  // "Made by", or the first maker of a signed ingredient
+        KillCounter.carry(result, plan.input().items());    // a counted weapon's counter and count move to what it makes
         var remaining = holder.value().getRemainingItems(plan.input());
         for (int s : plan.slots()) if (s >= 0) inv.getItem(s).shrink(1);
         if (mainSlot >= 0 && inv.getItem(mainSlot).isEmpty()) {
@@ -255,7 +256,7 @@ public final class ForgeRules {
     /** Worth listing on the anvil screen as a first thing: anything enchantable, enchanted, worn, or an enchanted book. */
     public static boolean enchantableItem(ItemStack stack) {
         return !stack.isEmpty() && (stack.has(DataComponents.ENCHANTABLE) || stack.isEnchanted() || isBook(stack)
-                || stack.isDamageableItem() || KillCounter.isCounter(stack));
+                || stack.isDamageableItem());
     }
 
     /** An enchanted book. */
