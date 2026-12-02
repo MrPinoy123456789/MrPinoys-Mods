@@ -25,7 +25,7 @@ import java.nio.file.Path;
  * Build viewing (owner, 2026-11-14: "toggle all keeps to have the spawn protection and no damage so that we can have build
  * contest viewings"). While it is on, every kingdom's keep plot (the same chunks the keep gate guards) is spawn land for
  * {@link SpawnRules}: nobody is hurt there and nobody builds, breaks or opens anything, except the keep's own members, who
- * keep their usual rights in their own keep. Closed keeps let everyone walk in.
+ * keep their usual rights in their own keep, and its guests, who keep their pass rights. Closed keeps let everyone walk in.
  *
  * <p>One switch for the whole server, {@code /charter admin viewing on|off}. It is saved in {@code viewing.json} in the
  * Charter folder, so it stays on across a restart until staff turn it off, and staff are reminded when they log in.

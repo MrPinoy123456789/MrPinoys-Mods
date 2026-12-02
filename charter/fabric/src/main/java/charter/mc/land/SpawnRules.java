@@ -219,13 +219,17 @@ public final class SpawnRules {
         return viewingAt(level, pos.getX(), pos.getZ());
     }
 
-    /** A member of the kingdom whose keep this is, during build viewing: they keep their usual rights in it. */
+    /**
+     * A member of the kingdom whose keep this is, during build viewing, or a guest with a live, unpaused pass on it: they
+     * keep their usual rights in it, and the claim rules decide (a guest's role, as on any day).
+     */
     public static boolean viewingMember(Player player, Level level, BlockPos pos) {
         OrgId keep = viewingAt(level, pos);
         if (keep == null) return false;
         CharterRuntime rt = rt();
-        return rt.state.membership(new charter.id.PlayerId(player.getUUID()))
-                .map(m -> rt.state.root(m.org()).equals(keep)).orElse(false);
+        charter.id.PlayerId id = new charter.id.PlayerId(player.getUUID());
+        if (rt.state.membership(id).map(m -> rt.state.root(m.org()).equals(keep)).orElse(false)) return true;
+        return !rt.state.guests.rights(rt.state, keep, id, rt.clock.now()).isEmpty();
     }
 
     /** The build area under this block, with the spawn rules on; else null. */
@@ -264,7 +268,7 @@ public final class SpawnRules {
         return area != null && BuildAreas.mayBuild(player, area) && !Protection.isDrifter(player);
     }
 
-    /** Exempt from the building and using rules here: an operator, or a member in their own keep during build viewing. */
+    /** Exempt from the building and using rules here: an operator, or a member or guest in a keep during build viewing. */
     public static boolean exempt(Player player, Level level, BlockPos pos) {
         return isOp(player) || viewingMember(player, level, pos);
     }
@@ -344,7 +348,7 @@ public final class SpawnRules {
         // looks around, here as anywhere.
         BuildAreas.Area area = BuildAreas.at(level, pos);
         if (area != null) return BuildAreas.mayBuild(player, area) && !Protection.isDrifter(player);
-        // During build viewing a keep's own members build there as usual; the claim rules decide.
+        // During build viewing a keep's own members and its guests act there as usual; the claim rules decide.
         return viewingMember(player, level, pos) ? null : false;
     }
 
@@ -399,7 +403,9 @@ public final class SpawnRules {
         BlockPos pos = hit.getBlockPos();
         if (!inSpawn(level, pos) || builds(player, level, pos)) return null;
         ItemStack stack = player.getItemInHand(hand);
-        if ((stack.isEmpty() || !player.isSecondaryUseActive()) && allowedUse(level, pos, level.getBlockState(pos))) {
+        // A keep being viewed is locked to everyone else, doors included (KeepModes).
+        if (viewingAt(level, pos) == null && (stack.isEmpty() || !player.isSecondaryUseActive())
+                && allowedUse(level, pos, level.getBlockState(pos))) {
             return InteractionResult.PASS;
         }
         if (CharterBook.isBook(stack)) {
