@@ -18,10 +18,18 @@ final class CommandLogTest {
         check("command log: root of a bare word", CommandLog.root("spawn").equals("spawn"));
 
         check("command log: an ordinary command is shown whole", CommandLog.shown("spawn").equals("/spawn"));
-        check("command log: one slash only", CommandLog.shown("/tp 0 64 0").equals("/tp 0 64 0"));
+        check("command log: a typed double slash is kept", CommandLog.shown("/spawn").equals("//spawn"));
+        check("command log: spacing is kept as typed", CommandLog.shown("say a   b").equals("/say a   b"));
         check("command log: msg hides the text", CommandLog.shown("msg Bob meet at the gate").equals("/msg Bob <message hidden>"));
         check("command log: namespaced, upper case tell hides the text",
-                CommandLog.shown("/Minecraft:TELL Bob hi").equals("/Minecraft:TELL Bob <message hidden>"));
+                CommandLog.shown("Minecraft:TELL Bob hi").equals("/Minecraft:TELL Bob <message hidden>"));
+        check("command log: a selector target is kept whole", CommandLog.shown("msg @a[name=Bob, limit=1] secret plan")
+                .equals("/msg @a[name=Bob, limit=1] <message hidden>"));
+        check("command log: msg through execute hides the text", CommandLog.shown("execute as @s run msg Bob secret")
+                .equals("/execute as @s run msg Bob <message hidden>"));
+        check("command log: nested execute reply hides the text", CommandLog.shown("execute at @s run execute as @s run r secret")
+                .equals("/execute at @s run execute as @s run r <message hidden>"));
+        check("command log: msg as an argument is not hidden", CommandLog.shown("say msg Bob hi").equals("/say msg Bob hi"));
         check("command log: whisper and w hide the text", CommandLog.shown("w Bob hi").equals("/w Bob <message hidden>")
                 && CommandLog.shown("whisper Bob hi there").equals("/whisper Bob <message hidden>"));
         check("command log: reply hides the text", CommandLog.shown("r on my way").equals("/r <message hidden>")
@@ -34,7 +42,7 @@ final class CommandLogTest {
         String uuid = "00000000-0000-0000-0000-000000000001";
         check("command log: line", CommandLog.line("Steve", uuid, 1, 64, -3, "minecraft:overworld", "invsee Alex")
                 .equals("[Command] Steve (" + uuid + ") at 1 64 -3 in minecraft:overworld: /invsee Alex"));
-        check("command log: line hides a message", CommandLog.line("Steve", uuid, 0, 0, 0, "minecraft:the_nether", "/msg Bob hi")
+        check("command log: line hides a message", CommandLog.line("Steve", uuid, 0, 0, 0, "minecraft:the_nether", "msg Bob hi")
                 .equals("[Command] Steve (" + uuid + ") at 0 0 0 in minecraft:the_nether: /msg Bob <message hidden>"));
     }
 }

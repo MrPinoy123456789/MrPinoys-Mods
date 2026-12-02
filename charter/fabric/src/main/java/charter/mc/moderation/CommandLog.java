@@ -5,6 +5,8 @@ import charter.mc.land.Protection;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -30,18 +32,23 @@ public final class CommandLog {
 
     /** The command's first word, lower case, without a leading slash or a namespace such as {@code minecraft:}. */
     public static String root(String command) {
-        String word = words(command)[0];
-        return word.substring(word.indexOf(':') + 1).toLowerCase(Locale.ROOT);
+        List<int[]> words = words(command);
+        return words.isEmpty() ? "" : bare(word(command, words.getFirst()));
     }
 
-    /** The command as logged, with one leading slash; a private message keeps only its command word and target. */
+    /**
+     * The command as logged: a slash and the command as typed. A private message, also one run through
+     * {@code execute ... run}, keeps its command word and target, and its text is hidden.
+     */
     public static String shown(String command) {
-        String root = root(command);
-        int kept = TARGETED.contains(root) ? 2 : UNTARGETED.contains(root) ? 1 : 0;
-        String[] words = words(command);
-        if (kept == 0 || words.length <= kept) return "/" + String.join(" ", words);
-        String[] head = java.util.Arrays.copyOf(words, kept);
-        return "/" + String.join(" ", head) + " " + HIDDEN;
+        List<int[]> words = words(command);
+        for (int i = 0; i < words.size(); i++) {
+            if (i > 0 && !word(command, words.get(i - 1)).equalsIgnoreCase("run")) continue;
+            String root = bare(word(command, words.get(i)));
+            int kept = TARGETED.contains(root) ? i + 1 : UNTARGETED.contains(root) ? i : -1;
+            if (kept >= 0 && kept + 1 < words.size()) return "/" + command.substring(0, words.get(kept)[1]) + " " + HIDDEN;
+        }
+        return "/" + command;
     }
 
     /** The log line: {@code [Command] Name (uuid) at x y z in minecraft:overworld: /invsee Alex}. */
@@ -57,9 +64,32 @@ public final class CommandLog {
                 player.getBlockY(), player.getBlockZ(), Protection.dimension(player.level()), command));
     }
 
-    private static String[] words(String command) {
-        String text = command.strip();
-        if (text.startsWith("/")) text = text.substring(1);
-        return text.split("\\s+", -1);
+    private static String bare(String word) {
+        if (word.startsWith("/")) word = word.substring(1);
+        return word.substring(word.indexOf(':') + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private static String word(String command, int[] span) {
+        return command.substring(span[0], span[1]);
+    }
+
+    /** The start and end of each word; a selector such as {@code @a[name=Bob, limit=1]} is one word. */
+    private static List<int[]> words(String command) {
+        List<int[]> out = new ArrayList<>();
+        int start = -1;
+        int depth = 0;
+        for (int i = 0; i < command.length(); i++) {
+            char c = command.charAt(i);
+            if (Character.isWhitespace(c) && depth == 0) {
+                if (start >= 0) out.add(new int[] {start, i});
+                start = -1;
+                continue;
+            }
+            if (start < 0) start = i;
+            if (c == '[') depth++;
+            else if (c == ']' && depth > 0) depth--;
+        }
+        if (start >= 0) out.add(new int[] {start, command.length()});
+        return out;
     }
 }
