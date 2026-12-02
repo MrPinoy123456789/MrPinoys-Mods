@@ -25,12 +25,24 @@ public final class KillCounterGameTest {
     /** Stands in for Charter's knock outs (a Friendly PvP area, a down, the Pit): the death is refused. */
     private static final String KNOCK_OUT = "foundry.test.knock_out";
 
+    /** Stands in for Charter's logout finish: a downed player who leaves is finished by their captor. */
+    private static final java.util.Map<java.util.UUID, ServerPlayer> FINISH_ON_LEAVE = new java.util.HashMap<>();
+
     static {
         // as Charter does: the refused death leaves them standing
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (!entity.entityTags().contains(KNOCK_OUT)) return true;
             entity.setHealth(1);
             return false;
+        });
+        // as Charter does: finish the down from a DISCONNECT listener in the default phase
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ServerPlayer victim = handler.getPlayer();
+            ServerPlayer killer = FINISH_ON_LEAVE.remove(victim.getUUID());
+            if (killer == null) return;
+            victim.addTag("charter.finishing");
+            victim.hurtServer(victim.level(), victim.level().damageSources().playerAttack(killer), Float.MAX_VALUE);
+            victim.removeTag("charter.finishing");
         });
     }
 
@@ -351,6 +363,80 @@ public final class KillCounterGameTest {
         // the player is gone from the level, so call the death handler as a later debt would reach it
         KillCounter.died(victim, level.damageSources().playerAttack(killer));
         helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "the hit outlived the disconnect");
+        helper.succeed();
+    }
+
+    /** Review M1: a finish long after the down blow (a bleed out, a carried prisoner) still counts the down blow's weapon. */
+    @GameTest(maxTicks = 800)
+    public void aLateFinishStillCountsTheDownBlow(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        var victim = player(helper, 3.5, 1.5);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        killer.getInventory().setItem(7, killer.getMainHandItem());
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
+        helper.runAfterDelay(700, () -> {
+            victim.addTag("charter.finishing");
+            killedBy(helper, victim, level.damageSources().playerAttack(killer));
+            helper.assertTrue(victim.isDeadOrDying(), "the finish did not kill");
+            helper.assertValueEqual(KillCounter.count(killer.getInventory().getItem(7)), 1, "a finish 700 ticks after the down blow");
+            helper.succeed();
+        });
+    }
+
+    /** Review M2: Charter's logout finish from its own DISCONNECT listener still finds the down blow. */
+    @GameTest
+    public void aLogoutFinishCountsBeforeTheHitIsForgotten(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        var victim = player(helper, 3.5, 1.5);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        killer.getInventory().setItem(7, killer.getMainHandItem());
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        FINISH_ON_LEAVE.put(victim.getUUID(), killer);
+        victim.connection.disconnect(net.minecraft.network.chat.Component.literal("left"));
+        helper.assertFalse(FINISH_ON_LEAVE.containsKey(victim.getUUID()), "the stand in finish did not run");
+        helper.assertValueEqual(KillCounter.count(killer.getInventory().getItem(7)), 1, "the logout finish");
+        helper.succeed();
+    }
+
+    /** Review L3 (fix 4): a combat log body killed by a duelling, fighting or Juggernaut killer counts nothing. */
+    @GameTest
+    public void aCombatLogBodyCountsNothingForATaggedKiller(GameTestHelper helper) {
+        var level = helper.getLevel();
+        int x = 0;
+        for (String tag : List.of("charter.duelling", "charter.fight", foundry.mc.Juggernaut.TAG)) {
+            x += 2;
+            var killer = player(helper, x + 0.5, 1.5);
+            killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+            killer.addTag(tag);
+            var body = EntityTypes.MANNEQUIN.create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+            var at = helper.absoluteVec(new Vec3(x + 0.5, 2, 4.5));
+            body.snapTo(at.x, at.y, at.z, 0f, 0f);
+            body.addTag("charter.combat_body");
+            level.addFreshEntity(body);
+            body.hurtServer(level, level.damageSources().playerAttack(killer), 1000);
+            helper.assertTrue(body.isDeadOrDying(), "the body did not die with " + tag);
+            helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "a body counted with " + tag);
+            killer.removeTag(tag);
+        }
+        helper.succeed();
+    }
+
+    /** Review L3 (fix 3): a death with no player killer still clears the hit, so a later call that tick counts nothing. */
+    @GameTest
+    public void aDeathWithNoPlayerKillerClearsTheHit(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        var victim = player(helper, 3.5, 1.5);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        killedBy(helper, victim, level.damageSources().generic());
+        helper.assertTrue(victim.isDeadOrDying(), "the generic death did not kill");
+        KillCounter.died(victim, level.damageSources().playerAttack(killer));
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "the hit outlived a death with no player killer");
         helper.succeed();
     }
 }
