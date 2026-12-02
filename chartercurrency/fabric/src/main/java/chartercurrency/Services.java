@@ -41,6 +41,8 @@ final class Services {
     volatile LifetimeValorTag valorTag;
     /** Voting and the Vote Crate (owner, 2026-11-29). */
     volatile Votes votes;
+    /** Kingdom titles over members' names (owner, 2026-12-02). */
+    volatile KingdomTitleLabels titleLabels;
     /** Player shops and the market (owner, 2026-11-30). */
     volatile Market market;
     /** The stats sidebar (owner, 2026-11-30). */

@@ -472,6 +472,25 @@ Owner, 2026-11-29: one vote pays one Vote Key; all shown sites in one UTC day pa
 `maxLevel` (an enchanted book; skipped when no mod adds it), or `armour` (`diamond` or `netherite`: a random piece with
 a random vanilla trim), plus `name` and `announce`. State is `vote_state.json`.
 
+## Kingdom titles
+
+A kingdom can hold a title, a short line of honour shown in gold above the name of every member (owner,
+2026-12-02: Faeloria's Best Tavern prize, "Innkeepers of the Realm"). Nothing is built in; staff set it live, no
+restart needed:
+
+- `/chartercurrency title set <kingdom> <text>`: plain text, up to 40 characters, no colour codes.
+- `/chartercurrency title clear <kingdom>` and `/chartercurrency title list`.
+
+Titles are saved in `kingdom_titles.json`. A change, or a player joining or leaving the kingdom, shows within about
+a fifth of a second.
+
+It is a Polymer virtual text display riding the player: packets only, nothing saved in the world, never seen through
+blocks, never shown to the player themselves. It hides while the player sneaks, is invisible, a spectator, dead, not
+standing (gliding, swimming, sleeping) or on a team that hides name tags. A rider hides the vanilla name of a player
+with no team, so for a teamless member the label also carries their name in white under the title (and keeps it,
+dimmed, while they sneak). Bedrock viewers are not sent the label and see no title; their name tags are untouched.
+Without Polymer on the server nothing shows.
+
 ## Under the name
 
 Every online player shows lifetime Valor and their world PvP rating under their name, on one line (owner,

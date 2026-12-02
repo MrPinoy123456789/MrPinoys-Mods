@@ -106,6 +106,7 @@ public final class EconomyTest {
         votes();
         marketBook();
         statsBoard();
+        kingdomTitles();
         dungeonIncome();
         playerTextInSovereigns();
         typedAmounts();
@@ -2053,6 +2054,37 @@ public final class EconomyTest {
                 book.stat(PlayerBook.incomeStat("dungeon"), 100, 1) == 28160
                         && book.stat(PlayerBook.incomeStat("dungeon"), 100, 7) == 28224);
         check("the sources with income are listed", book.incomeSources().equals(new java.util.TreeSet<>(List.of("dungeon"))));
+    }
+
+    private static void kingdomTitles() {
+        int[] dirty = {0};
+        KingdomTitles titles = new KingdomTitles(new KingdomTitles.State(), () -> dirty[0]++);
+        check("kingdom titles: none built in", titles.all().isEmpty() && titles.of("org:a").isEmpty() && titles.of(null).isEmpty());
+        check("kingdom titles: plain short text passes",
+                KingdomTitles.problem("Innkeepers of the Realm") == null && KingdomTitles.problem("  Gold  ") == null);
+        check("kingdom titles: blank, too long and colour codes are refused",
+                KingdomTitles.problem("") != null && KingdomTitles.problem("   ") != null && KingdomTitles.problem(null) != null
+                        && KingdomTitles.problem("x".repeat(KingdomTitles.MAX_LENGTH + 1)) != null
+                        && KingdomTitles.problem("x".repeat(KingdomTitles.MAX_LENGTH)) == null
+                        && KingdomTitles.problem("Bad \u00a7cColour") != null && KingdomTitles.problem("two\nlines") != null);
+        check("kingdom titles: set holds it, trimmed, and asks for a save",
+                titles.set("org:a", "  Innkeepers of the Realm ").isEmpty()
+                        && titles.of("org:a").orElse("").equals("Innkeepers of the Realm") && dirty[0] == 1);
+        check("kingdom titles: setting again returns the old one",
+                titles.set("org:a", "Tavern Kings").orElse("").equals("Innkeepers of the Realm")
+                        && titles.of("org:a").orElse("").equals("Tavern Kings"));
+        titles.set("org:b", "Bakers");
+        check("kingdom titles: list is by kingdom id",
+                titles.all().keySet().stream().toList().equals(java.util.List.of("org:a", "org:b")));
+        KingdomTitles reloaded = new KingdomTitles(titles.locked(st -> st), null);
+        check("kingdom titles: survive a restart", reloaded.of("org:b").orElse("").equals("Bakers")
+                && reloaded.of("org:a").orElse("").equals("Tavern Kings"));
+        check("kingdom titles: clear removes one and says whether it had one",
+                titles.clear("org:a") && titles.of("org:a").isEmpty() && !titles.clear("org:a") && titles.of("org:b").isPresent());
+        KingdomTitles.State blank = new KingdomTitles.State();
+        blank.titles = null;
+        check("kingdom titles: a missing or empty file state is tolerated",
+                new KingdomTitles(null, null).all().isEmpty() && new KingdomTitles(blank, null).all().isEmpty());
     }
 
     private static void statsBoard() {

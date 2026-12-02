@@ -35,7 +35,8 @@
       "chartercurrency.LifetimeValorGameTest",
       "chartercurrency.VoteGameTest",
       "chartercurrency.MarketGameTest",
-      "chartercurrency.StatsSidebarGameTest"
+      "chartercurrency.StatsSidebarGameTest",
+      "chartercurrency.KingdomTitleGameTest"
     ]
   },
   "depends": {

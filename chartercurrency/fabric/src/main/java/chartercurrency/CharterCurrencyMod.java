@@ -72,6 +72,7 @@ public final class CharterCurrencyMod implements ModInitializer {
     private JsonStateFile<chartercurrency.core.SpawnBuyer.State> buyerFile;
     private JsonStateFile<SpawnTurnIns.Sites> buyerSitesFile;
     private JsonStateFile<chartercurrency.core.Rounds.State> roundsFile;
+    private JsonStateFile<chartercurrency.core.KingdomTitles.State> titlesFile;
     private JsonStateFile<chartercurrency.core.MarketBook.State> marketFile;
     private JsonStateFile<chartercurrency.core.StatsBoard.State> statsFile;
 
@@ -235,6 +236,27 @@ public final class CharterCurrencyMod implements ModInitializer {
         // Voting (owner, 2026-11-29): off until vote.json says enabled.
         Votes votes = new Votes(services, configDir, new java.util.Random());
         services.votes = votes;
+
+        // Kingdom titles over names (owner, 2026-12-02): none built in, set with /chartercurrency title.
+        titlesFile = new JsonStateFile<>(configDir, "kingdom_titles.json", chartercurrency.core.KingdomTitles.State.class);
+        // Only cosmetic, not money: a file that cannot be read starts empty instead of stopping the server.
+        chartercurrency.core.KingdomTitles.State titlesState;
+        try {
+            titlesState = titlesFile.load();
+        } catch (RuntimeException bad) {
+            LOG.warn("kingdom_titles.json could not be read; no kingdom holds a title until it is set again", bad);
+            titlesState = new chartercurrency.core.KingdomTitles.State();
+        }
+        chartercurrency.core.KingdomTitles kingdomTitles =
+                new chartercurrency.core.KingdomTitles(titlesState, titlesFile::markDirty);
+        titlesFile.bind(() -> kingdomTitles.locked(JsonStateFile::toJson));
+        KingdomTitleLabels titleLabels = new KingdomTitleLabels(services, kingdomTitles);
+        services.titleLabels = titleLabels;
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> titleLabels.left(handler.getPlayer()));
+        // After placeNewPlayer, so the label rides a player the world already holds.
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.JOIN.register(titleLabels::joined);
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register(
+                (oldPlayer, newPlayer, alive) -> titleLabels.respawned(newPlayer));
         votes.register();
 
         // Player shops (owner, 2026-11-30): plots in the market dimension, chest shops, /market.
@@ -277,6 +299,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.enderTabs.registerCommands(dispatcher);
             services.rounds.registerCommands(dispatcher);
             votes.registerCommands(dispatcher);
+            titleLabels.registerCommands(dispatcher);
             market.registerCommands(dispatcher);
             stats.registerCommands(dispatcher);
             new PledgeCommands(services).register(dispatcher);
@@ -318,6 +341,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             services.turnIns.tick(server);
             services.rounds.tick(server);
             votes.tick(server);
+            titleLabels.tick(server);
             valorTag.tick(server);
             market.tick(server);
             stats.tick(server);
@@ -340,6 +364,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             SaveAlarm.server = null;
             valorTag.stopping();
             votes.stopping();
+            titleLabels.stopping();
             stats.stopping();
             LOG.info("Flushing economy before shutdown");
             economy.shutdown();
@@ -359,6 +384,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             buyerSitesFile.close();
             services.rounds.forget();
             roundsFile.close();
+            titlesFile.close();
             marketFile.close();
             statsFile.close();
         });
@@ -381,6 +407,7 @@ public final class CharterCurrencyMod implements ModInitializer {
             analytics.started(server);
             valorTag.started(server);
             votes.started(server);
+            titleLabels.started(server);
             // The shop is loaded now, so a turn-in the shop undersells can be named.
             services.turnIns.reload(server);
         });

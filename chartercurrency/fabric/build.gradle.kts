@@ -39,6 +39,8 @@ dependencies {
     // The stats sidebar icons go into the Polymer pack Foundry already serves. Compile time only: the server's own
     // polymer-bundled provides it, and StatsIcons checks it is loaded first.
     compileOnly("eu.pb4:polymer-resource-pack:0.18.5+26.3")
+    // Kingdom titles over names (2026-12-02): Polymer virtual entities, also only when the server has them.
+    compileOnly("eu.pb4:polymer-virtual-entity:0.18.5+26.3")
 }
 
 repositories {
