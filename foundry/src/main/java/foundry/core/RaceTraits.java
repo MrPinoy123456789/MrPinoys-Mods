@@ -710,6 +710,10 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
     private static double num(JsonObject o, String key, double def, double min, double max, String where, List<String> problems) {
         if (!o.has(key)) return def;
         double v = o.get(key).getAsDouble();
+        if (!Double.isFinite(v)) {
+            problems.add(where + " " + key + " must be a number from " + plain(min) + " to " + plain(max));
+            return def;
+        }
         if (v < min || v > max) {
             problems.add(where + " " + key + " must be from " + plain(min) + " to " + plain(max));
             v = Math.max(min, Math.min(max, v));

@@ -410,6 +410,9 @@ public final class CoreSuite {
                 && tuned.traits().of("race:a").vesperi().hungryFood() == 9, "Vesperi knobs are read from the file, the rest default");
         check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"low_light_level\":16,\"kill_feed\":30,\"hunger_sense\":{\"trail\":5}}}").problems().isEmpty(),
                 "wild Vesperi numbers are reported");
+        var nan = foundry.core.RaceTraits.parse("{\"race:a\":{\"hunger_sense\":{\"every\":\"NaN\"}}}");
+        check(!nan.problems().isEmpty() && nan.traits().of("race:a").vesperi().hungerSense().every() == 40,
+                "a NaN Vesperi number is reported and the default kept");
         try {
             var shippedV = foundry.core.RaceTraits.parse(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
             check(shippedV.problems().isEmpty() && shippedV.traits().of("race:vesperi").equals(foundry.core.RaceTraits.defaults().of("race:vesperi")),
