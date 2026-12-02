@@ -27,6 +27,7 @@
       "charter.gametest.LocatorBarGameTest",
       "charter.gametest.LocateMarkerGameTest",
       "charter.gametest.FriendlyFireGameTest",
+      "charter.gametest.CommandLogGameTest",
       "charter.gametest.CarryGuardGameTest",
       "charter.gametest.NexusMoveGameTest",
       "charter.gametest.AffiliationGameTest",
