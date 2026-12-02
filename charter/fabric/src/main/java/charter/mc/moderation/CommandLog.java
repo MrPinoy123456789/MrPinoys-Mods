@@ -37,22 +37,20 @@ public final class CommandLog {
     }
 
     /**
-     * The command as logged: a slash and the command as typed. A private message, also one run through
-     * {@code execute ... run}, keeps its command word and target, and its text is hidden.
+     * The command as logged: a slash and the command as typed. A private message keeps its command word and target, and
+     * its text is hidden. Inside {@code execute} or {@code return}, any private message word after a {@code run} counts,
+     * so a score holder named {@code run} hides too much rather than too little.
      */
     public static String shown(String command) {
         List<int[]> words = words(command);
-        int i = 0;
-        while (i < words.size()) {
+        if (words.isEmpty()) return "/" + command;
+        String first = bare(word(command, words.getFirst()));
+        boolean wraps = first.equals("execute") || first.equals("return");
+        for (int i = 0; i < words.size(); i++) {
+            if (i > 0 && !(wraps && word(command, words.get(i - 1)).equalsIgnoreCase("run"))) continue;
             String root = bare(word(command, words.get(i)));
             int kept = TARGETED.contains(root) ? i + 1 : UNTARGETED.contains(root) ? i : -1;
-            if (kept >= 0) {
-                return kept + 1 < words.size() ? "/" + command.substring(0, words.get(kept)[1]) + " " + HIDDEN : "/" + command;
-            }
-            if (!root.equals("execute")) break;
-            int run = i + 1;
-            while (run < words.size() && !word(command, words.get(run)).equalsIgnoreCase("run")) run++;
-            i = run + 1;
+            if (kept >= 0 && kept + 1 < words.size()) return "/" + command.substring(0, words.get(kept)[1]) + " " + HIDDEN;
         }
         return "/" + command;
     }

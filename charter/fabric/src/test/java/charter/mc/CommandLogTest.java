@@ -35,6 +35,10 @@ final class CommandLogTest {
                 .equals("/scoreboard players set run r 5"));
         check("command log: execute run of an ordinary command is shown whole", CommandLog.shown("execute as @s run say r hi")
                 .equals("/execute as @s run say r hi"));
+        check("command log: a score holder named run does not hide a later message", CommandLog.shown(
+                "execute if score run obj matches 1 run msg Bob secret").equals("/execute if score run obj matches 1 run msg Bob <message hidden>"));
+        check("command log: return run msg hides the text", CommandLog.shown("return run msg Bob secret")
+                .equals("/return run msg Bob <message hidden>"));
         check("command log: msg as an argument is not hidden", CommandLog.shown("say msg Bob hi").equals("/say msg Bob hi"));
         check("command log: whisper and w hide the text", CommandLog.shown("w Bob hi").equals("/w Bob <message hidden>")
                 && CommandLog.shown("whisper Bob hi there").equals("/whisper Bob <message hidden>"));
