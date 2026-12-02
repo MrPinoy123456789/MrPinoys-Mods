@@ -429,12 +429,13 @@ public final class SpawnRules {
 
     /**
      * The answer to a right-click on an entity in spawn, or null. Trading with villagers and riding boats, plain carts
-     * and horses are allowed with nothing in hand that would name, leash or feed them; everything else is refused.
+     * and horses are allowed with nothing in hand that would name, leash or feed them. Everything else is refused, but
+     * for those who build here, whom the claim rules judge.
      */
     public static InteractionResult useEntityVerdict(Player player, InteractionHand hand, Entity entity) {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !(player instanceof ServerPlayer)) return null;
-        if (!inSpawn(entity) || builds(player, entity.level(), entity.blockPosition())) return null;
+        if (!inSpawn(entity)) return null;
         if (entity instanceof Player) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
         Item item = stack.getItem();
@@ -445,7 +446,8 @@ public final class SpawnRules {
         boolean rideable = (entity instanceof AbstractBoat && !(entity instanceof AbstractChestBoat))
                 || entity instanceof Minecart || entity instanceof AbstractHorse;
         if (rideable && r.spawnAllowRiding && stack.isEmpty() && !player.isSecondaryUseActive()) return InteractionResult.PASS;
-        return InteractionResult.FAIL;
+        // Builders, and members and guests in a viewed keep, get the claim rules for the rest.
+        return builds(player, entity.level(), entity.blockPosition()) ? null : InteractionResult.FAIL;
     }
 
     /** The answer to a left-click on an entity when either end is in spawn, or null. */
