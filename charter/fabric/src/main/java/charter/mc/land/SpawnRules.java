@@ -219,17 +219,28 @@ public final class SpawnRules {
         return viewingAt(level, pos.getX(), pos.getZ());
     }
 
-    /**
-     * A member of the kingdom whose keep this is, during build viewing, or a guest with a live, unpaused pass on it: they
-     * keep their usual rights in it, and the claim rules decide (a guest's role, as on any day).
-     */
+    /** A member of the kingdom whose keep this is, during build viewing: they keep their usual rights in it. */
     public static boolean viewingMember(Player player, Level level, BlockPos pos) {
         OrgId keep = viewingAt(level, pos);
         if (keep == null) return false;
         CharterRuntime rt = rt();
-        charter.id.PlayerId id = new charter.id.PlayerId(player.getUUID());
-        if (rt.state.membership(id).map(m -> rt.state.root(m.org()).equals(keep)).orElse(false)) return true;
-        return !rt.state.guests.rights(rt.state, keep, id, rt.clock.now()).isEmpty();
+        return rt.state.membership(new charter.id.PlayerId(player.getUUID())).map(m -> rt.state.root(m.org()).equals(keep)).orElse(false);
+    }
+
+    /**
+     * A guest with a live, unpaused pass on the kingdom whose keep this is, during build viewing: the claim rules give
+     * them their role's rights, as on any day. Drops, pearls and the other member exemptions stay with members.
+     */
+    public static boolean viewingGuest(Player player, Level level, BlockPos pos) {
+        OrgId keep = viewingAt(level, pos);
+        if (keep == null) return false;
+        CharterRuntime rt = rt();
+        return !rt.state.guests.rights(rt.state, keep, new charter.id.PlayerId(player.getUUID()), rt.clock.now()).isEmpty();
+    }
+
+    /** Left to the claim rules here: free to build, or a guest of the keep being viewed. */
+    private static boolean claimRulesDecide(Player player, Level level, BlockPos pos) {
+        return builds(player, level, pos) || viewingGuest(player, level, pos);
     }
 
     /** The build area under this block, with the spawn rules on; else null. */
@@ -268,7 +279,7 @@ public final class SpawnRules {
         return area != null && BuildAreas.mayBuild(player, area) && !Protection.isDrifter(player);
     }
 
-    /** Exempt from the building and using rules here: an operator, or a member or guest in a keep during build viewing. */
+    /** Exempt from the building and using rules here: an operator, or a member in their own keep during build viewing. */
     public static boolean exempt(Player player, Level level, BlockPos pos) {
         return isOp(player) || viewingMember(player, level, pos);
     }
@@ -349,7 +360,7 @@ public final class SpawnRules {
         BuildAreas.Area area = BuildAreas.at(level, pos);
         if (area != null) return BuildAreas.mayBuild(player, area) && !Protection.isDrifter(player);
         // During build viewing a keep's own members and its guests act there as usual; the claim rules decide.
-        return viewingMember(player, level, pos) ? null : false;
+        return viewingMember(player, level, pos) || viewingGuest(player, level, pos) ? null : false;
     }
 
     /** Whether a non-player actor (a mob, an arrow without a player) may change things here. */
@@ -401,7 +412,7 @@ public final class SpawnRules {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !(player instanceof ServerPlayer sp)) return null;
         BlockPos pos = hit.getBlockPos();
-        if (!inSpawn(level, pos) || builds(player, level, pos)) return null;
+        if (!inSpawn(level, pos) || claimRulesDecide(player, level, pos)) return null;
         ItemStack stack = player.getItemInHand(hand);
         // A keep being viewed is locked to everyone else, doors included (KeepModes); its waxed signs still read.
         BlockState state = level.getBlockState(pos);
@@ -423,21 +434,25 @@ public final class SpawnRules {
         Player player = context.getPlayer();
         if (player == null || player.level().isClientSide()) return false;
         if (context.getItemInHand().getItem() instanceof BlockItem) return false;
-        if (!inSpawn(context.getLevel(), context.getClickedPos()) || builds(player, context.getLevel(), context.getClickedPos())) return false;
+        if (!inSpawn(context.getLevel(), context.getClickedPos()) || claimRulesDecide(player, context.getLevel(), context.getClickedPos())) return false;
         deny(player, context.getLevel(), context.getClickedPos());
         return true;
     }
 
     /**
      * The answer to a right-click on an entity in spawn, or null. Trading with villagers and riding boats, plain carts
-     * and horses are allowed with nothing in hand that would name, leash or feed them. Everything else is refused, but
-     * for those who build here, whom the claim rules judge.
+     * and horses are allowed with nothing in hand that would name, leash or feed them; everything else is refused. Those
+     * who build here get the claim rules. A keep being viewed is locked to all but its members and guests, who get the
+     * claim rules (owner: "No, touch nothing").
      */
     public static InteractionResult useEntityVerdict(Player player, InteractionHand hand, Entity entity) {
         SpawnRuleSet r = live();
         if (r == null || !r.spawnNoBuild || !(player instanceof ServerPlayer)) return null;
         if (!inSpawn(entity)) return null;
         if (entity instanceof Player) return InteractionResult.PASS;
+        if (viewingAt(entity.level(), entity.blockPosition()) != null) {
+            return claimRulesDecide(player, entity.level(), entity.blockPosition()) ? null : InteractionResult.FAIL;
+        }
         ItemStack stack = player.getItemInHand(hand);
         Item item = stack.getItem();
         if (entity instanceof AbstractVillager && r.spawnAllowTrading
@@ -447,7 +462,6 @@ public final class SpawnRules {
         boolean rideable = (entity instanceof AbstractBoat && !(entity instanceof AbstractChestBoat))
                 || entity instanceof Minecart || entity instanceof AbstractHorse;
         if (rideable && r.spawnAllowRiding && stack.isEmpty() && !player.isSecondaryUseActive()) return InteractionResult.PASS;
-        // Builders, and members and guests in a viewed keep, get the claim rules for the rest.
         return builds(player, entity.level(), entity.blockPosition()) ? null : InteractionResult.FAIL;
     }
 
@@ -458,7 +472,8 @@ public final class SpawnRules {
         if (r == null || !(player instanceof ServerPlayer)) return null;
         if (!(inSpawn(target) || inSpawn(player)) || isOp(player)) return null;
         if (target instanceof Player && fightHere(player, target)) return null;
-        // A member in their own keep during build viewing deals with its mobs and things as usual; never with players.
+        // A member (not a guest) in their own keep during build viewing deals with its mobs and things as usual; never
+        // with players.
         if (!(target instanceof Player) && viewingMember(player, target.level(), target.blockPosition())) return null;
         boolean refused;
         if (target instanceof Player) refused = r.spawnNoPvp;
@@ -471,6 +486,8 @@ public final class SpawnRules {
     public static InteractionResult useItemVerdict(Player player, InteractionHand hand) {
         SpawnRuleSet r = live();
         if (r == null || !(player instanceof ServerPlayer) || !inSpawn(player) || exempt(player, player.level(), player.blockPosition())) return null;
+        // A guest in a keep being viewed keeps their bows and the rest, as its members do (owner, 2026-12-02).
+        if (viewingGuest(player, player.level(), player.blockPosition())) return null;
         // In a duel's fight the two use their bows, potions and wind charges on each other (owner, 2026-11-15).
         if (charter.mc.duel.Duels.armed(player)) return null;
         // In a build area with PvP on, bows, potions, wind charges and the rest are fair (owner, 2026-11-19).
