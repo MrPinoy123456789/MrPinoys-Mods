@@ -131,7 +131,8 @@ public final class Vesperi {
         if (low) {
             // a potion's (or any other) Night Vision is left as it is; the racial one is renewed well before it blinks
             if (have != null && !ours) return;
-            if (have == null || have.getDuration() < ticks - 20) {
+            // checked every 5 ticks, so renewing at ticks - 5 keeps it above the 200 ticks where the client flickers
+            if (have == null || have.getDuration() <= ticks - 5) {
                 player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, ticks, 0, true, false, false));
                 SIGHTED.add(player.getUUID());
             }
