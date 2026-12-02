@@ -42,11 +42,17 @@ public final class CommandLog {
      */
     public static String shown(String command) {
         List<int[]> words = words(command);
-        for (int i = 0; i < words.size(); i++) {
-            if (i > 0 && !word(command, words.get(i - 1)).equalsIgnoreCase("run")) continue;
+        int i = 0;
+        while (i < words.size()) {
             String root = bare(word(command, words.get(i)));
             int kept = TARGETED.contains(root) ? i + 1 : UNTARGETED.contains(root) ? i : -1;
-            if (kept >= 0 && kept + 1 < words.size()) return "/" + command.substring(0, words.get(kept)[1]) + " " + HIDDEN;
+            if (kept >= 0) {
+                return kept + 1 < words.size() ? "/" + command.substring(0, words.get(kept)[1]) + " " + HIDDEN : "/" + command;
+            }
+            if (!root.equals("execute")) break;
+            int run = i + 1;
+            while (run < words.size() && !word(command, words.get(run)).equalsIgnoreCase("run")) run++;
+            i = run + 1;
         }
         return "/" + command;
     }
@@ -73,7 +79,10 @@ public final class CommandLog {
         return command.substring(span[0], span[1]);
     }
 
-    /** The start and end of each word; a selector such as {@code @a[name=Bob, limit=1]} is one word. */
+    /**
+     * The start and end of each word. A selector such as {@code @a[name=Bob, limit=1]} is one word; one whose bracket
+     * never closes is split at its spaces like any other text.
+     */
     private static List<int[]> words(String command) {
         List<int[]> out = new ArrayList<>();
         int start = -1;
@@ -86,10 +95,20 @@ public final class CommandLog {
                 continue;
             }
             if (start < 0) start = i;
+            if (command.charAt(start) != '@') continue;
             if (c == '[') depth++;
             else if (c == ']' && depth > 0) depth--;
         }
-        if (start >= 0) out.add(new int[] {start, command.length()});
+        if (start < 0) return out;
+        if (depth == 0) {
+            out.add(new int[] {start, command.length()});
+            return out;
+        }
+        for (int i = start; i < command.length(); i++) {
+            boolean space = Character.isWhitespace(command.charAt(i));
+            if (!space && (i == start || Character.isWhitespace(command.charAt(i - 1)))) out.add(new int[] {i, i});
+            if (!space) out.getLast()[1] = i + 1;
+        }
         return out;
     }
 }

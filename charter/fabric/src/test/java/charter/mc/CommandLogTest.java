@@ -29,6 +29,12 @@ final class CommandLogTest {
                 .equals("/execute as @s run msg Bob <message hidden>"));
         check("command log: nested execute reply hides the text", CommandLog.shown("execute at @s run execute as @s run r secret")
                 .equals("/execute at @s run execute as @s run r <message hidden>"));
+        check("command log: an unclosed bracket target still hides the text", CommandLog.shown("msg [secret plan")
+                .equals("/msg [secret <message hidden>") && CommandLog.shown("msg @a[secret plan").equals("/msg @a[secret <message hidden>"));
+        check("command log: run as an argument is not a command", CommandLog.shown("scoreboard players set run r 5")
+                .equals("/scoreboard players set run r 5"));
+        check("command log: execute run of an ordinary command is shown whole", CommandLog.shown("execute as @s run say r hi")
+                .equals("/execute as @s run say r hi"));
         check("command log: msg as an argument is not hidden", CommandLog.shown("say msg Bob hi").equals("/say msg Bob hi"));
         check("command log: whisper and w hide the text", CommandLog.shown("w Bob hi").equals("/w Bob <message hidden>")
                 && CommandLog.shown("whisper Bob hi there").equals("/whisper Bob <message hidden>"));
