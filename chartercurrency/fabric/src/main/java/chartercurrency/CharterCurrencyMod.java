@@ -239,14 +239,8 @@ public final class CharterCurrencyMod implements ModInitializer {
 
         // Kingdom titles over names (owner, 2026-12-02): none built in, set with /chartercurrency title.
         titlesFile = new JsonStateFile<>(configDir, "kingdom_titles.json", chartercurrency.core.KingdomTitles.State.class);
-        // Only cosmetic, not money: a file that cannot be read starts empty instead of stopping the server.
-        chartercurrency.core.KingdomTitles.State titlesState;
-        try {
-            titlesState = titlesFile.load();
-        } catch (RuntimeException bad) {
-            LOG.warn("kingdom_titles.json could not be read; no kingdom holds a title until it is set again", bad);
-            titlesState = new chartercurrency.core.KingdomTitles.State();
-        }
+        // Only cosmetic: an unreadable file is kept aside and the server starts with no titles.
+        chartercurrency.core.KingdomTitles.State titlesState = KingdomTitleLabels.load(titlesFile, configDir);
         chartercurrency.core.KingdomTitles kingdomTitles =
                 new chartercurrency.core.KingdomTitles(titlesState, titlesFile::markDirty);
         titlesFile.bind(() -> kingdomTitles.locked(JsonStateFile::toJson));

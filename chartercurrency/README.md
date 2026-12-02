@@ -481,7 +481,9 @@ restart needed:
 - `/chartercurrency title set <kingdom> <text>`: plain text, up to 40 characters, no colour codes.
 - `/chartercurrency title clear <kingdom>` and `/chartercurrency title list`.
 
-Titles are saved in `kingdom_titles.json`. A change, or a player joining or leaving the kingdom, shows within about
+Titles are saved in `kingdom_titles.json`; a file that cannot be read is kept as `kingdom_titles.json.bad-<time>` and
+the server starts with no titles, and a hand edited title that is too long or has colour codes is dropped with a
+warning. A change, or a player joining or leaving the kingdom, shows within about
 a fifth of a second.
 
 It is a Polymer virtual text display riding the player: packets only, nothing saved in the world, never seen through

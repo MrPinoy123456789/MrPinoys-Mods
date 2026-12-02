@@ -2081,6 +2081,16 @@ public final class EconomyTest {
                 && reloaded.of("org:a").orElse("").equals("Tavern Kings"));
         check("kingdom titles: clear removes one and says whether it had one",
                 titles.clear("org:a") && titles.of("org:a").isEmpty() && !titles.clear("org:a") && titles.of("org:b").isPresent());
+        KingdomTitles.State hand = new KingdomTitles.State();
+        hand.titles.put("org:ok", "  Bakers  ");
+        hand.titles.put("org:colour", "Bad \u00a7cColour");
+        hand.titles.put("org:long", "x".repeat(KingdomTitles.MAX_LENGTH + 1));
+        hand.titles.put("org:blank", "   ");
+        java.util.List<String> dropped = KingdomTitles.sanitize(hand);
+        check("kingdom titles: a hand edited file loses the bad titles and keeps the good one trimmed",
+                dropped.size() == 3 && dropped.containsAll(java.util.List.of("org:colour", "org:long", "org:blank"))
+                        && hand.titles.size() == 1 && hand.titles.get("org:ok").equals("Bakers")
+                        && KingdomTitles.sanitize(null).isEmpty());
         KingdomTitles.State blank = new KingdomTitles.State();
         blank.titles = null;
         check("kingdom titles: a missing or empty file state is tolerated",

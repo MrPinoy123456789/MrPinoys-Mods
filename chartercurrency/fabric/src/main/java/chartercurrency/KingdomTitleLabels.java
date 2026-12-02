@@ -161,6 +161,11 @@ final class KingdomTitleLabels {
             return;
         }
         Object label = labels.get(id);
+        // A new entity for the same player (a respawn that was missed): the label is rebuilt on it.
+        if (label != null && Hook.owner(label) != p) {
+            detach(id);
+            label = null;
+        }
         if (label == null) {
             try {
                 label = Hook.create(p);
@@ -199,6 +204,56 @@ final class KingdomTitleLabels {
     /** For tests: whether this player carries a label, and what it last showed ("" when hidden). */
     boolean hasLabel(UUID player) {
         return labels.containsKey(player);
+    }
+
+    /** For tests: the label object itself, to tell a rebuilt one from the old. */
+    Object labelOf(UUID player) {
+        return labels.get(player);
+    }
+
+    /** For tests: the text the label's display holds now, or null with no label. */
+    String elementText(UUID player) {
+        Object label = labels.get(player);
+        return label == null ? null : Hook.text(label);
+    }
+
+    /** For tests: lets this viewer start watching the label, as a player coming into range does. */
+    boolean watch(UUID owner, ServerPlayer viewer) {
+        Object label = labels.get(owner);
+        return label != null && Hook.watch(label, viewer);
+    }
+
+    /** For tests: whether the label is being sent to this viewer. */
+    boolean watching(UUID owner, ServerPlayer viewer) {
+        Object label = labels.get(owner);
+        return label != null && Hook.watching(label, viewer);
+    }
+
+    /**
+     * Reads {@code kingdom_titles.json}. Only cosmetic, not money: a file that cannot be read starts empty instead of
+     * stopping the server, but it is copied to {@code kingdom_titles.json.bad-<time>} first so nothing overwrites it.
+     * Titles that are not plain text, or too long, are dropped with a warning.
+     */
+    static KingdomTitles.State load(JsonStateFile<KingdomTitles.State> file, java.nio.file.Path dir) {
+        KingdomTitles.State state;
+        try {
+            state = file.load();
+        } catch (RuntimeException bad) {
+            java.nio.file.Path src = dir.resolve("kingdom_titles.json");
+            java.nio.file.Path copy = dir.resolve("kingdom_titles.json.bad-" + System.currentTimeMillis());
+            try {
+                if (java.nio.file.Files.exists(src)) java.nio.file.Files.copy(src, copy);
+            } catch (java.io.IOException e) {
+                CharterCurrencyMod.LOG.warn("Could not keep a copy of the unreadable kingdom_titles.json", e);
+            }
+            CharterCurrencyMod.LOG.warn("kingdom_titles.json could not be read (kept as {}); no kingdom holds a title "
+                    + "until it is set again", copy.getFileName(), bad);
+            return new KingdomTitles.State();
+        }
+        for (String id : KingdomTitles.sanitize(state)) {
+            CharterCurrencyMod.LOG.warn("The title of {} in kingdom_titles.json is not plain text or too long; dropped", id);
+        }
+        return state;
     }
 
     String shownFor(UUID player) {
@@ -281,7 +336,23 @@ final class KingdomTitleLabels {
 
     /** The only code that touches Polymer: loaded only when Polymer's virtual entities are on the server. */
     private static final class Hook {
-        private record Label(ElementHolder holder, TextDisplayElement element) {}
+        private record Label(ElementHolder holder, TextDisplayElement element, ServerPlayer player) {}
+
+        static ServerPlayer owner(Object label) {
+            return ((Label) label).player();
+        }
+
+        static String text(Object label) {
+            return ((Label) label).element().getText().getString();
+        }
+
+        static boolean watch(Object label, ServerPlayer viewer) {
+            return ((Label) label).holder().startWatching(viewer.connection);
+        }
+
+        static boolean watching(Object label, ServerPlayer viewer) {
+            return ((Label) label).holder().getWatchingPlayers().contains(viewer.connection);
+        }
 
         static Object create(ServerPlayer player) {
             TextDisplayElement element = new TextDisplayElement(Component.empty());
@@ -305,15 +376,21 @@ final class KingdomTitleLabels {
             // It rides the player: the client moves it, and the holder never sends it a position of its own.
             element.ignorePositionUpdates();
             holder.addPassengerElement(element);
-            EntityAttachment.of(holder, player);
             try {
+                EntityAttachment.of(holder, player);
                 // Viewers already paired (a respawn pairs them first) get the riding link now.
                 holder.sendPacket(new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(player));
-            } catch (RuntimeException e) {
-                holder.destroy();
-                throw e;
+            } catch (Throwable t) {
+                // Anything at all, a missing class included: never a holder left attached, or every check would add
+                // another.
+                try {
+                    holder.destroy();
+                } catch (Throwable ignored) {
+                    // the first failure is the one that matters
+                }
+                throw t;
             }
-            return new Label(holder, element);
+            return new Label(holder, element, player);
         }
 
         static void set(Object label, Look look) {

@@ -1,6 +1,8 @@
 package chartercurrency.core;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -40,6 +42,25 @@ public final class KingdomTitles {
             if (c == '§' || Character.isISOControl(c)) return "Plain text only, no colour codes.";
         }
         return null;
+    }
+
+    /**
+     * Drops every loaded title that {@link #problem} refuses (a hand edit with a colour code, or too long) and trims
+     * the rest. Returns the kingdom ids dropped, for a warning.
+     */
+    public static List<String> sanitize(State state) {
+        List<String> dropped = new ArrayList<>();
+        if (state == null || state.titles == null) return dropped;
+        for (var it = state.titles.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (e.getKey() == null || e.getKey().isBlank() || problem(e.getValue()) != null) {
+                dropped.add(String.valueOf(e.getKey()));
+                it.remove();
+            } else {
+                e.setValue(e.getValue().trim());
+            }
+        }
+        return dropped;
     }
 
     /** Sets a kingdom's title; the caller has checked {@link #problem}. Returns the old title, if any. */

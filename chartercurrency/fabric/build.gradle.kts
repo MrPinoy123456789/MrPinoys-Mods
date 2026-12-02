@@ -41,6 +41,9 @@ dependencies {
     compileOnly("eu.pb4:polymer-resource-pack:0.18.5+26.3")
     // Kingdom titles over names (2026-12-02): Polymer virtual entities, also only when the server has them.
     compileOnly("eu.pb4:polymer-virtual-entity:0.18.5+26.3")
+    // The gametest server runs with Polymer too, so the label code really runs there. Runtime only: it is never
+    // embedded in the shipped jar (only include() does that).
+    runtimeOnly("eu.pb4:polymer-virtual-entity:0.18.5+26.3")
 }
 
 repositories {
