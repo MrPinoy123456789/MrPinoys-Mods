@@ -357,7 +357,7 @@ public final class FoundryMod implements ModInitializer {
                   RaceTraitsRuntime.forget(handler.getPlayer().getUUID()); Pve.forget(handler.getPlayer().getUUID()); StoneAlly.forget(handler.getPlayer().getUUID()); ShoalConch.forget(handler.getPlayer().getUUID()); Steeds.forget(handler.getPlayer().getUUID()); FairyFlight.forget(handler.getPlayer().getUUID()); GliderView.forget(handler.getPlayer().getUUID());
                   Tidewater.forget(handler.getPlayer().getUUID()); ArmsRuntime.forget(handler.getPlayer().getUUID());
                   Combo.forget(handler.getPlayer().getUUID()); TidePull.forget(handler.getPlayer().getUUID()); Tether.forget(handler.getPlayer().getUUID()); Hunting.forget(handler.getPlayer().getUUID());
-                  Hints.forget(handler.getPlayer().getUUID()); });
+                  Hints.forget(handler.getPlayer().getUUID()); KillCounter.forget(handler.getPlayer().getUUID()); });
         PackBuilds.markBaseline();
         LOG.info("Foundry: {} items registered, {} problems", FoundryItems.all().size(), set.problems().size());
     }

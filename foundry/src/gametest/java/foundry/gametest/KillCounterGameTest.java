@@ -278,4 +278,79 @@ public final class KillCounterGameTest {
         helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 2, "thorns counted");
         helper.succeed();
     }
+
+    /**
+     * Review M2-a: Charter finishing a down (tagged charter.finishing) counts the weapon of the down blow, not what the
+     * killer holds then, and nothing when that blow had no counted weapon or was not theirs.
+     */
+    @GameTest
+    public void aFinishedDownCountsTheWeaponOfTheDownBlow(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        var victim = player(helper, 3.5, 1.5);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        helper.assertTrue(victim.isAlive(), "the down blow killed");
+        // the down blow's sword goes to the pack, another counted sword is in the hand
+        killer.getInventory().setItem(7, killer.getMainHandItem());
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.DIAMOND_SWORD)));
+        victim.addTag("charter.finishing");
+        killedBy(helper, victim, level.damageSources().playerAttack(killer));
+        helper.assertTrue(victim.isDeadOrDying(), "the finish did not kill");
+        helper.assertValueEqual(KillCounter.count(killer.getInventory().getItem(7)), 1, "the down blow's sword");
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "the held sword counted");
+        // no down blow on record: nothing
+        var stranger = player(helper, 5.5, 1.5);
+        stranger.addTag("charter.finishing");
+        killedBy(helper, stranger, level.damageSources().playerAttack(killer));
+        helper.assertTrue(stranger.isDeadOrDying(), "the second finish did not kill");
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "a finish with no down blow counted");
+        helper.assertValueEqual(KillCounter.count(killer.getInventory().getItem(7)), 1, "a finish with no down blow counted the old sword");
+        // the down blow was someone else's: nothing
+        var other = player(helper, 1.5, 5.5);
+        other.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_AXE)));
+        var third = player(helper, 3.5, 5.5);
+        third.hurtServer(level, level.damageSources().playerAttack(other), 1);
+        third.addTag("charter.finishing");
+        killedBy(helper, third, level.damageSources().playerAttack(killer));
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()) + KillCounter.count(other.getMainHandItem()), 0,
+                "a finish of another player's down counted");
+        helper.succeed();
+    }
+
+    /** Review L1: a combat log debt (tagged charter.debt) counts nothing, with or without the damage call. */
+    @GameTest
+    public void aCombatLogDebtCountsNothing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        var victim = player(helper, 3.5, 1.5);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        victim.addTag("charter.debt");
+        victim.setHealth(0);
+        victim.die(level.damageSources().playerAttack(killer));
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "the debt counted the last hit");
+        var second = player(helper, 5.5, 1.5);
+        second.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        second.addTag("charter.debt");
+        killedBy(helper, second, level.damageSources().playerAttack(killer));
+        helper.assertTrue(second.isDeadOrDying(), "the debt did not kill");
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "the debt counted the held sword");
+        helper.succeed();
+    }
+
+    /** Review L1: a player who disconnects is forgotten, so a later death without the damage call counts nothing. */
+    @GameTest
+    public void aDisconnectForgetsTheLastHit(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        var victim = player(helper, 3.5, 1.5);
+        victim.hurtServer(level, level.damageSources().playerAttack(killer), 1);
+        victim.connection.disconnect(net.minecraft.network.chat.Component.literal("left"));
+        // the player is gone from the level, so call the death handler as a later debt would reach it
+        KillCounter.died(victim, level.damageSources().playerAttack(killer));
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "the hit outlived the disconnect");
+        helper.succeed();
+    }
 }
