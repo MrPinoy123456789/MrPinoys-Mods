@@ -249,5 +249,38 @@
       "colour": "#3FBF5F",
       "players": true
     }
+  },
+  "race:vesperi": {
+    "low_light_level": 7,
+    "hungry_food": 9,
+    "hunger_drain": 1.2,
+    "kill_feed": 2,
+    "stalker_bonus": 0.10,
+    "night_sight_ticks": 220,
+    "bat_form": {
+      "duration": 100,
+      "cooldown": 1200,
+      "speed_bonus": 0.20
+    },
+    "hunger_sense": {
+      "radius": 24,
+      "every": 40,
+      "players": true,
+      "colour": "#B0122B",
+      "trail": 2
+    },
+    "fang": {
+      "kiss_heal": 4,
+      "kiss_cooldown": 100,
+      "step_cooldown": 80,
+      "step_distance": 2.5
+    },
+    "charm_grimoire": {
+      "target_delay_ticks": 10
+    },
+    "fang_grimoire": {
+      "kiss_heal_bonus": 1,
+      "kiss_cooldown": 60
+    }
   }
 }

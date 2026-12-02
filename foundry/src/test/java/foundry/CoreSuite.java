@@ -384,6 +384,42 @@ public final class CoreSuite {
         } catch (java.io.IOException e) {
             check(false, "race_traits.json could not be read: " + e);
         }
+        // the Vesperi (owner, 2026-12-02, foundry/docs/VESPERI.md): the low light flag, Blood Hunger and every section 0 knob
+        var vesperi = foundry.core.RaceTraits.defaults().of("race:vesperi").vesperi();
+        check(vesperi != null && vesperi.lowLightLevel() == 7 && vesperi.hungryFood() == 9 && vesperi.hungerDrain() == 1.2
+                && vesperi.killFeed() == 2 && vesperi.stalkerBonus() == 0.10, "the Vesperi's section 0 knobs are built in");
+        check(vesperi.batForm().duration() == 100 && vesperi.batForm().cooldown() == 1200 && vesperi.batForm().speedBonus() == 0.20
+                && vesperi.hungerSense().radius() == 24 && vesperi.hungerSense().every() == 40 && vesperi.hungerSense().players()
+                && vesperi.hungerSense().trail() <= 2 && vesperi.fang().kissHeal() == 4 && vesperi.fang().kissCooldown() == 100
+                && vesperi.fang().stepCooldown() == 80 && vesperi.fang().stepDistance() == 2.5
+                && vesperi.charmGrimoire().targetDelayTicks() == 10 && vesperi.fangGrimoire().kissHealBonus() == 1
+                && vesperi.fangGrimoire().kissCooldown() == 60, "the later stage knobs are built in too");
+        check(vesperi.lowLight(20, false, 7) && !vesperi.lowLight(20, false, 8), "light 7 at the eye is low light, 8 is not");
+        check(vesperi.lowLight(9, false, 15) && !vesperi.lowLight(10, false, 15), "food 9 is hungry, food 10 is not");
+        check(vesperi.lowLight(20, true, 15), "the Grimoire of Darkness sets the flag in full light");
+        check(vesperi.fed(10) == 12 && vesperi.fed(19) == 20 && vesperi.fed(20) == 20, "a prey kill gives 2 food, never above 20");
+        check(java.util.Arrays.equals(vesperi.speedShares(true, false), new double[] {0.10, 0})
+                && java.util.Arrays.equals(vesperi.speedShares(false, false), new double[] {0, 0})
+                && java.util.Arrays.equals(vesperi.speedShares(true, true), new double[] {0, 0.20})
+                && java.util.Arrays.equals(vesperi.speedShares(false, true), new double[] {0, 0.20}),
+                "Night Stalker and Bat Form never stack: only the larger is on");
+        check(drakari.vesperi() == null && skarn.vesperi() == null, "nobody else gets the Vesperi's passives");
+        var tuned = foundry.core.RaceTraits.parse("{\"race:a\":{\"low_light_level\":4,\"hunger_sense\":{\"radius\":10}}}");
+        check(tuned.problems().isEmpty() && tuned.traits().of("race:a").vesperi().lowLightLevel() == 4
+                && tuned.traits().of("race:a").vesperi().hungerSense().radius() == 10
+                && tuned.traits().of("race:a").vesperi().hungryFood() == 9, "Vesperi knobs are read from the file, the rest default");
+        check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"low_light_level\":16,\"kill_feed\":30,\"hunger_sense\":{\"trail\":5}}}").problems().isEmpty(),
+                "wild Vesperi numbers are reported");
+        var nan = foundry.core.RaceTraits.parse("{\"race:a\":{\"hunger_sense\":{\"every\":\"NaN\"}}}");
+        check(!nan.problems().isEmpty() && nan.traits().of("race:a").vesperi().hungerSense().every() == 40,
+                "a NaN Vesperi number is reported and the default kept");
+        try {
+            var shippedV = foundry.core.RaceTraits.parse(java.nio.file.Files.readString(java.nio.file.Path.of("examples/config/race_traits.json")));
+            check(shippedV.problems().isEmpty() && shippedV.traits().of("race:vesperi").equals(foundry.core.RaceTraits.defaults().of("race:vesperi")),
+                    "the shipped race_traits.json carries the Vesperi as built in");
+        } catch (java.io.IOException e) {
+            check(false, "race_traits.json could not be read: " + e);
+        }
         check(!foundry.core.RaceTraits.parse("{\"race:a\":{\"treetop_leap\":3,\"prey_sense\":{\"marks\":40}}}").problems().isEmpty(),
                 "wild leap and prey numbers are reported");
         // the Snaghook is a fishing rod with a grapple: 80 blocks, a short recharge, and the pull carries the whole way

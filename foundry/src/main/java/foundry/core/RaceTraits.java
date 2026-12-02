@@ -136,10 +136,19 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
      * {@code health} is extra max health in half hearts (4 is two more hearts). {@code reach} is an extra share of attack
      * and block reach (0.2 is a fifth more) in place of the reach that follows size; 0 keeps the size rule. {@code sea}
      * is the Skarn's cold and sea passives, or null. {@code hunter} is the Drakari's hunting passives, or null.
+     * {@code vesperi} is the Vesperi's darkness and hunger passives, or null.
      */
     public record Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                         Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
-                        double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea, Hunter hunter) {
+                        double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea, Hunter hunter,
+                        Vesperi vesperi) {
+        public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
+                     Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
+                     double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea, Hunter hunter) {
+            this(stride, mount, fallDamage, jumpDrift, sense, tradeDiscount, flight, dash, slide, scrabble, ironGut, scale, furnaceExp, farming, pve,
+                    health, reach, sea, hunter, null);
+        }
+
         public Trait(Stride stride, Mount mount, double fallDamage, double jumpDrift, Sense sense, double tradeDiscount,
                      Flight flight, Dash dash, Slide slide, Scrabble scrabble, boolean ironGut, double scale,
                      double furnaceExp, Farming farming, boolean pve, double health, double reach, Sea sea) {
@@ -352,6 +361,9 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
         // the Drakari (no kingdom, owner 2026-11-27): hunters, player size, with a prey sense in place of a block sense
         r.put("race:drakari", new Trait(null, null, 0, 0, null, 0, null, null, null, null, false, 1, 0, null, false, 0, 0, null,
                 DRAKARI_HUNTER));
+        // the Vesperi (no kingdom, owner 2026-12-02, foundry/docs/VESPERI.md): player size, darkness and hunger passives
+        r.put("race:vesperi", new Trait(null, null, 0, 0, null, 0, null, null, null, null, false, 1, 0, null, false, 0, 0, null,
+                null, Vesperi.DEFAULT));
         return new RaceTraits(Map.copyOf(r));
     }
 
@@ -644,9 +656,137 @@ public record RaceTraits(Map<String, Trait> races, double reachStrength, int com
                     share(o, "wild_hunter", where, problems), share(o, "venom_hardened", where, problems),
                     Math.max(0, Math.min(0.5, leap)), prey);
         }
+        Vesperi vesperi = null;
+        if (VESPERI_KEYS.stream().anyMatch(o::has)) vesperi = vesperi(o, where, problems);
         return new Trait(stride, mount, fall, drift, sense, trade, flight, dash, slide, scrabble, ironGut,
                 Math.max(0.1, Math.min(2, scale)), Math.max(0, Math.min(2, furnaceExp)), farming, pve,
-                Math.max(0, Math.min(20, health)), Math.max(0, Math.min(1, reach)), sea, hunter);
+                Math.max(0, Math.min(20, health)), Math.max(0, Math.min(1, reach)), sea, hunter, vesperi);
+    }
+
+    /** The keys that make a race a Vesperi-style race; any one of them reads the whole block, defaults for the rest. */
+    private static final List<String> VESPERI_KEYS = List.of("low_light_level", "hungry_food", "hunger_drain", "kill_feed",
+            "stalker_bonus", "night_sight_ticks", "bat_form", "hunger_sense", "fang", "charm_grimoire", "fang_grimoire");
+
+    private static Vesperi vesperi(JsonObject o, String where, List<String> problems) {
+        Vesperi d = Vesperi.DEFAULT;
+        JsonObject bf = o.has("bat_form") ? o.getAsJsonObject("bat_form") : new JsonObject();
+        JsonObject hs = o.has("hunger_sense") ? o.getAsJsonObject("hunger_sense") : new JsonObject();
+        JsonObject fa = o.has("fang") ? o.getAsJsonObject("fang") : new JsonObject();
+        JsonObject cg = o.has("charm_grimoire") ? o.getAsJsonObject("charm_grimoire") : new JsonObject();
+        JsonObject fg = o.has("fang_grimoire") ? o.getAsJsonObject("fang_grimoire") : new JsonObject();
+        int colour = d.hungerSense().colour();
+        if (hs.has("colour")) {
+            try {
+                colour = Integer.parseInt(hs.get("colour").getAsString().replace("#", ""), 16);
+            } catch (NumberFormatException ex) {
+                problems.add(where + " hunger_sense colour must be a hex colour like #B0122B");
+            }
+        }
+        var bat = new Vesperi.BatForm((int) num(bf, "duration", d.batForm().duration(), 1, 1200, where + " bat_form", problems),
+                (int) num(bf, "cooldown", d.batForm().cooldown(), 0, 72000, where + " bat_form", problems),
+                num(bf, "speed_bonus", d.batForm().speedBonus(), 0, 1, where + " bat_form", problems));
+        var sense = new Vesperi.HungerSense((int) num(hs, "radius", d.hungerSense().radius(), 1, 64, where + " hunger_sense", problems),
+                (int) num(hs, "every", d.hungerSense().every(), 10, 1200, where + " hunger_sense", problems),
+                !hs.has("players") ? d.hungerSense().players() : hs.get("players").getAsBoolean(), colour,
+                num(hs, "trail", d.hungerSense().trail(), 0.5, 2, where + " hunger_sense", problems));
+        var fang = new Vesperi.Fang(num(fa, "kiss_heal", d.fang().kissHeal(), 0, 20, where + " fang", problems),
+                (int) num(fa, "kiss_cooldown", d.fang().kissCooldown(), 0, 1200, where + " fang", problems),
+                (int) num(fa, "step_cooldown", d.fang().stepCooldown(), 0, 1200, where + " fang", problems),
+                num(fa, "step_distance", d.fang().stepDistance(), 0, 8, where + " fang", problems));
+        var charm = new Vesperi.CharmGrimoire((int) num(cg, "target_delay_ticks", d.charmGrimoire().targetDelayTicks(), 0, 200,
+                where + " charm_grimoire", problems));
+        var fangBook = new Vesperi.FangGrimoire(num(fg, "kiss_heal_bonus", d.fangGrimoire().kissHealBonus(), 0, 20, where + " fang_grimoire", problems),
+                (int) num(fg, "kiss_cooldown", d.fangGrimoire().kissCooldown(), 0, 1200, where + " fang_grimoire", problems));
+        return new Vesperi((int) num(o, "low_light_level", d.lowLightLevel(), 0, 15, where, problems),
+                (int) num(o, "hungry_food", d.hungryFood(), 0, 20, where, problems),
+                num(o, "hunger_drain", d.hungerDrain(), 0, 4, where, problems),
+                (int) num(o, "kill_feed", d.killFeed(), 0, 20, where, problems),
+                num(o, "stalker_bonus", d.stalkerBonus(), 0, 1, where, problems),
+                (int) num(o, "night_sight_ticks", d.nightSightTicks(), 210, 1200, where, problems),
+                bat, sense, fang, charm, fangBook);
+    }
+
+    /** A number from {@code min} to {@code max}, or {@code def} when absent; anything outside is clamped and reported. */
+    private static double num(JsonObject o, String key, double def, double min, double max, String where, List<String> problems) {
+        if (!o.has(key)) return def;
+        double v = o.get(key).getAsDouble();
+        if (!Double.isFinite(v)) {
+            problems.add(where + " " + key + " must be a number from " + plain(min) + " to " + plain(max));
+            return def;
+        }
+        if (v < min || v > max) {
+            problems.add(where + " " + key + " must be from " + plain(min) + " to " + plain(max));
+            v = Math.max(min, Math.min(max, v));
+        }
+        return v;
+    }
+
+    private static String plain(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
+    }
+
+    /**
+     * The Vesperi (owner, 2026-12-02, foundry/docs/VESPERI.md section 0), every knob at the top of the race in
+     * race_traits.json. Used now: {@code low_light_level} and {@code hungry_food} (the low light flag),
+     * {@code night_sight_ticks} (how long the racial Night Vision runs between renewals, over 200 so it never blinks),
+     * {@code stalker_bonus} (Night Stalker speed), {@code hunger_drain} (Blood Hunger), {@code kill_feed} (food from a
+     * prey kill) and {@code hunger_sense}. Read now for later stages: {@code bat_form}, {@code fang},
+     * {@code charm_grimoire}, {@code fang_grimoire}.
+     */
+    public record Vesperi(int lowLightLevel, int hungryFood, double hungerDrain, int killFeed, double stalkerBonus,
+                          int nightSightTicks, BatForm batForm, HungerSense hungerSense, Fang fang,
+                          CharmGrimoire charmGrimoire, FangGrimoire fangGrimoire) {
+        /** The most food a player can have. */
+        public static final int MAX_FOOD = 20;
+        public static final Vesperi DEFAULT = new Vesperi(7, 9, 1.2, 2, 0.10, 220, new BatForm(100, 1200, 0.20),
+                new HungerSense(24, 40, true, 0xB0122B, 2), new Fang(4, 100, 80, 2.5), new CharmGrimoire(10),
+                new FangGrimoire(1, 60));
+
+        /** Hungry: food at or below {@code hungry_food}. */
+        public boolean hungry(int food) {
+            return food <= hungryFood;
+        }
+
+        /**
+         * The one low light flag (section 1): hungry, the Grimoire of Darkness in the offhand, or the light at the eye at
+         * or below {@code low_light_level}. Never reads an effect, so a Night Vision potion cannot set it.
+         */
+        public boolean lowLight(int food, boolean darknessGrimoire, int light) {
+            return hungry(food) || darknessGrimoire || light <= lowLightLevel;
+        }
+
+        /** Food after a prey kill: {@code kill_feed} more, never above 20. */
+        public int fed(int food) {
+            return Math.max(food, Math.min(MAX_FOOD, food + killFeed));
+        }
+
+        /**
+         * The two speed shares, Night Stalker first and Bat Form second: only the larger of the two is on, the other 0, so
+         * they never stack.
+         */
+        public double[] speedShares(boolean low, boolean batForm) {
+            double stalker = low ? stalkerBonus : 0;
+            double bat = batForm ? batForm().speedBonus() : 0;
+            return bat > 0 && bat >= stalker ? new double[] {0, bat} : new double[] {stalker, 0};
+        }
+
+        /** Bat Form (a later stage): {@code duration} and {@code cooldown} in ticks, {@code speed_bonus} a share. */
+        public record BatForm(int duration, int cooldown, double speedBonus) {}
+
+        /**
+         * Hunger Sense: every {@code every} ticks while hungry, a crimson trail at most {@code trail} blocks long points at
+         * the nearest prey within {@code radius} blocks ({@code players} lets an attackable player count).
+         */
+        public record HungerSense(int radius, int every, boolean players, int colour, double trail) {}
+
+        /** The Crimson Fang (a later stage). */
+        public record Fang(double kissHeal, int kissCooldown, int stepCooldown, double stepDistance) {}
+
+        /** The Grimoire of the Charm (a later stage). */
+        public record CharmGrimoire(int targetDelayTicks) {}
+
+        /** The Grimoire of the Fang (a later stage). */
+        public record FangGrimoire(double kissHealBonus, int kissCooldown) {}
     }
 
     /**
