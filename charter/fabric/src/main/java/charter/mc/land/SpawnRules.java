@@ -385,11 +385,11 @@ public final class SpawnRules {
         for (TagKey<Block> tag : USE_TAGS) {
             if (state.is(tag)) return true;
         }
-        if (state.getBlock() instanceof SignBlock) {
-            BlockEntity be = level.getBlockEntity(pos);
-            return be instanceof SignBlockEntity sign && sign.isWaxed();
-        }
-        return false;
+        return waxedSign(level, pos, state);
+    }
+
+    private static boolean waxedSign(Level level, BlockPos pos, BlockState state) {
+        return state.getBlock() instanceof SignBlock && level.getBlockEntity(pos) instanceof SignBlockEntity sign && sign.isWaxed();
     }
 
     /**
@@ -403,9 +403,10 @@ public final class SpawnRules {
         BlockPos pos = hit.getBlockPos();
         if (!inSpawn(level, pos) || builds(player, level, pos)) return null;
         ItemStack stack = player.getItemInHand(hand);
-        // A keep being viewed is locked to everyone else, doors included (KeepModes).
-        if (viewingAt(level, pos) == null && (stack.isEmpty() || !player.isSecondaryUseActive())
-                && allowedUse(level, pos, level.getBlockState(pos))) {
+        // A keep being viewed is locked to everyone else, doors included (KeepModes); its waxed signs still read.
+        BlockState state = level.getBlockState(pos);
+        if ((stack.isEmpty() || !player.isSecondaryUseActive())
+                && (viewingAt(level, pos) == null ? allowedUse(level, pos, state) : waxedSign(level, pos, state))) {
             return InteractionResult.PASS;
         }
         if (CharterBook.isBook(stack)) {
