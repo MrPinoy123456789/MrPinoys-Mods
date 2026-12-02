@@ -187,15 +187,16 @@ public final class Vesperi {
     // ---- Hunger Sense ----
 
     /**
-     * A player Hunger Sense may point at: not the caster, alive, in play and hurtable (not creative), not across the PvE line, not of the caster's
-     * kingdom, not shielded by Charter's godmode and not in Charter's spawn (where Charter is loaded but cannot be asked,
-     * protected).
+     * A player Hunger Sense may point at: not the caster, alive, in play and hurtable (not creative), not across the PvE
+     * line, one vanilla lets the caster hurt (server PvP on, no team friendly fire rule against it), not of the caster's
+     * kingdom, not shielded by Charter's godmode, and neither of the two in Charter's spawn (where Charter is loaded but
+     * cannot be asked, protected).
      */
     public static boolean attackable(ServerPlayer caster, ServerPlayer target) {
         if (target == caster || !target.isAlive() || target.isSpectator() || target.getAbilities().invulnerable) return false;
-        if (Pve.apart(caster, target)) return false;
+        if (Pve.apart(caster, target) || !caster.canHarmPlayer(target)) return false;
         if (foundry.core.mechanics.Combat.sameKingdom(MechanicHost.kingdomOf.apply(caster), MechanicHost.kingdomOf.apply(target))) return false;
-        return !GODMODE.ask(target) && !IN_SPAWN.ask(target);
+        return !GODMODE.ask(target) && !IN_SPAWN.ask(target) && !IN_SPAWN.ask(caster);
     }
 
     /** Points at the nearest prey in range while hungry; returns it, or null. Public for a test. */

@@ -218,6 +218,14 @@ public final class VesperiGameTest {
             MechanicHost.kingdomOf = p -> java.util.Optional.of(p == v ? "Mine" : "Theirs");
             found = Vesperi.sense(v);
             helper.assertTrue(found == other, "Hunger Sense did not point at an attackable player: " + found);
+            var board = helper.getLevel().getScoreboard();
+            var team = board.addPlayerTeam("vesperi_test_" + Math.abs(v.getUUID().hashCode()));
+            team.setAllowFriendlyFire(false);
+            board.addPlayerToTeam(v.getScoreboardName(), team);
+            board.addPlayerToTeam(other.getScoreboardName(), team);
+            found = Vesperi.sense(v);
+            board.removePlayerTeam(team);
+            helper.assertTrue(found == zombie, "Hunger Sense pointed at a teammate vanilla will not let them hurt: " + found);
             other.setGameMode(GameType.CREATIVE);
             found = Vesperi.sense(v);
             helper.assertTrue(found == zombie, "Hunger Sense pointed at a player who cannot be hurt: " + found);
