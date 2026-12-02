@@ -195,6 +195,22 @@ public final class VesperiGameTest {
         float controlDrained = exhaustion(control) - beforeControl;
         helper.assertTrue(Math.abs(drained - 1.2f) < 1e-4 && Math.abs(controlDrained - 1f) < 1e-4,
                 "Exhaustion was " + drained + " for a Vesperi and " + controlDrained + " for a control");
+        // natural healing on a full, saturated bar adds its exhaustion straight to the food bar
+        for (ServerPlayer p : new ServerPlayer[] {v, control}) {
+            p.getFoodData().setFoodLevel(20);
+            p.getFoodData().setSaturation(20);
+            p.setHealth(10);
+        }
+        float healBefore = exhaustion(v);
+        float healBeforeControl = exhaustion(control);
+        for (int i = 0; i < 10; i++) {
+            v.getFoodData().tick(v);
+            control.getFoodData().tick(control);
+        }
+        float healed = exhaustion(v) - healBefore;
+        float healedControl = exhaustion(control) - healBeforeControl;
+        helper.assertTrue(healedControl > 0 && Math.abs(healed - healedControl * 1.2f) < 1e-3,
+                "Healing cost " + healed + " for a Vesperi and " + healedControl + " for a control");
         helper.succeed();
     }
 
