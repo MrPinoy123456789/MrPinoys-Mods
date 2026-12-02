@@ -42,7 +42,7 @@ import java.util.UUID;
  *   invaded, chests are locked, doors are not").</li>
  *   <li><b>viewing</b>: build viewing for this kingdom's keep alone, the same rules as {@link Viewing}: anyone walks in,
  *   nobody is hurt, outsiders touch nothing, doors included (owner: "everything is locked so hosts will have to open
- *   doors"). The kingdom's own members keep their rights.</li>
+ *   doors"). The kingdom's own members keep their rights, and its guests keep their pass rights.</li>
  * </ul>
  *
  * <p>Set with {@code /charter admin keeps <kingdom> protected|invasion|viewing}; saved in {@code keepmodes.json}, so it

@@ -178,7 +178,8 @@ public final class Protection {
         if (!counted && !isMemberOf(player, claim)) {
             // An invaded kingdom's doors open to anyone; its chests and blocks stay locked (KeepModes).
             if (right == Guests.Right.DOORS && KeepModes.of(rt(), claim.owner) == KeepModes.Mode.INVASION) return true;
-            if (right != null && openLand(level, pos, claim, right)) return true;
+            // A keep being viewed stays locked to outsiders even with protection dropped; a guest gets their pass rights.
+            if (right != null && SpawnRules.viewingAt(level, pos) == null && openLand(level, pos, claim, right)) return true;
             return right != null && guestMay(player, level, pos, claim, right);
         }
         CharterRuntime rt = rt();
