@@ -38,6 +38,7 @@ public final class CoreSuite {
         bonuses();
         bedrockSkins();
         bedrockMappings();
+        xpBottle();
         dwarfBeardClearsTheFace();
         raceTraits();
         wingFlight();
@@ -752,6 +753,55 @@ public final class CoreSuite {
                     && java.nio.file.Files.isRegularFile(assets.resolve("textures/item/" + coin[1] + ".png")),
                     model + " has its item definition, model and texture in the pack");
         }
+    }
+
+    /**
+     * The Bottle of Stored XP (owner, 2026-12-02: "Have them store 16 XP each and stack up to 64"): filling takes exactly
+     * 16 points and emptying gives exactly 16 back, at any level; 15 points cannot fill one; it stacks to 64, says it
+     * holds 16 XP, has no recipe and is mapped for Bedrock at 64 a stack.
+     */
+    private static void xpBottle() throws Exception {
+        check(foundry.core.XpPoints.BOTTLE == 16, "a bottle holds 16 points");
+        for (int level = 0; level <= 40; level++) {
+            for (int into = 0; into < foundry.core.XpPoints.needed(level); into += 3) {
+                float progress = (float) into / foundry.core.XpPoints.needed(level);
+                int total = foundry.core.XpPoints.total(level, progress);
+                int[] at = foundry.core.XpPoints.split(total);
+                check(at[0] == level && at[1] == into, "level " + level + " plus " + into + " points reads back the same");
+                if (total < 16) continue;
+                int[] filled = foundry.core.XpPoints.split(total - 16);
+                int after = foundry.core.XpPoints.total(filled[0], (float) filled[1] / foundry.core.XpPoints.needed(filled[0]));
+                check(total - after == 16, "filling at level " + level + " plus " + into + " takes exactly 16 points");
+                int[] emptied = foundry.core.XpPoints.split(after + 16);
+                check(foundry.core.XpPoints.total(emptied[0], (float) emptied[1] / foundry.core.XpPoints.needed(emptied[0])) == total,
+                        "emptying at level " + level + " plus " + into + " gives exactly 16 points back");
+            }
+        }
+        check(!foundry.core.XpPoints.canFill(15), "15 points cannot fill a bottle");
+        check(foundry.core.XpPoints.canFill(16), "16 points fill a bottle");
+        check(foundry.core.XpPoints.total(0, 15f / 7) == 15 && foundry.core.XpPoints.split(16)[0] == 2
+                && foundry.core.XpPoints.split(16)[1] == 0, "16 points are level 2 exactly (7 then 9)");
+
+        var def = ItemParser.parse("xp_bottle.json", Files.readString(Path.of("examples/content/kingdoms/items/xp_bottle.json"))).def();
+        check(def != null && def.id().toString().equals("kingdoms:xp_bottle"), "the Bottle of Stored XP loads");
+        check(def.stackSize() == 64, "the Bottle of Stored XP stacks to 64");
+        check(def.lore().equals(java.util.List.of("Holds 16 XP")), "its lore reads Holds 16 XP");
+        check(def.displayName().equals("Bottle of Stored XP"), "it is named Bottle of Stored XP");
+        check(def.mechanics().size() == 1 && def.mechanics().get(0).trigger() == foundry.core.mechanics.Trigger.ON_USE
+                && def.mechanics().get(0).actions().stream().map(foundry.core.mechanics.Step::type).toList().equals(java.util.List.of("release_xp")),
+                "right click releases the stored XP and nothing else");
+        check(!Files.exists(Path.of("examples/content/kingdoms/recipes/xp_bottle.json")), "the Bottle of Stored XP has no recipe");
+        var mappings = com.google.gson.JsonParser.parseString(Files.readString(
+                Path.of("examples/bedrock/custom_mappings/foundry.json"))).getAsJsonObject().getAsJsonObject("items");
+        boolean mapped = false;
+        if (mappings.has("minecraft:experience_bottle")) {
+            for (var e : mappings.getAsJsonArray("minecraft:experience_bottle")) {
+                var o = e.getAsJsonObject();
+                mapped |= o.get("bedrock_identifier").getAsString().equals("kingdoms:xp_bottle")
+                        && o.getAsJsonObject("components").get("minecraft:max_stack_size").getAsInt() == 64;
+            }
+        }
+        check(mapped, "the Bottle of Stored XP is mapped for Bedrock, 64 a stack");
     }
 
     /**

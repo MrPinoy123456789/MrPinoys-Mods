@@ -198,6 +198,8 @@ public final class MechanicTypes {
         action("shell_disc");
         // Message in a Bottle (foundry.mc.Bottles): seal a note, read it, or throw it out to sea
         action("bottle");
+        // Bottle of Stored XP (foundry.mc.XpBottles): the held bottle becomes its 16 experience points and a glass bottle
+        action("release_xp");
         // The Fih's fish slap (foundry.mc.Trinkets.fishSlap): the one struck is spun round to face the other way
         action("fish_slap", Param.target());
         // The Lucky Horseshoe (foundry.mc.Steeds): a saddled horse under the player, gone when they get off

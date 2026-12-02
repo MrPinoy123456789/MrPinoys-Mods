@@ -2150,6 +2150,23 @@
           "minecraft:max_stack_size": 1
         }
       }
+    ],
+    "minecraft:experience_bottle": [
+      {
+        "type": "definition",
+        "model": "kingdoms:xp_bottle",
+        "bedrock_identifier": "kingdoms:xp_bottle",
+        "display_name": "Bottle of Stored XP",
+        "bedrock_options": {
+          "icon": "kingdoms:xp_bottle",
+          "display_handheld": false,
+          "allow_offhand": true,
+          "creative_category": "items"
+        },
+        "components": {
+          "minecraft:max_stack_size": 64
+        }
+      }
     ]
   }
 }
