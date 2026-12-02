@@ -255,7 +255,7 @@ public final class ForgeRules {
     /** Worth listing on the anvil screen as a first thing: anything enchantable, enchanted, worn, or an enchanted book. */
     public static boolean enchantableItem(ItemStack stack) {
         return !stack.isEmpty() && (stack.has(DataComponents.ENCHANTABLE) || stack.isEnchanted() || isBook(stack)
-                || stack.isDamageableItem());
+                || stack.isDamageableItem() || KillCounter.isCounter(stack));
     }
 
     /** An enchanted book. */

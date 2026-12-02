@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "kingdoms:kill_counter",
+  "display_name": "Kill Counter",
+  "lore": [
+    "Put it on a weapon at an anvil.",
+    "The weapon counts every player it kills.",
+    "One per weapon. Not an enchant."
+  ],
+  "base_item": "minecraft:paper",
+  "texture": "kingdoms:item/kill_counter",
+  "stack_size": 16,
+  "rarity": "rare"
+}

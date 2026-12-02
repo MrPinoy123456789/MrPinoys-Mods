@@ -10,4 +10,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ItemCombinerInputs {
     @Accessor("inputSlots")
     Container foundry$inputs();
+
+    @Accessor("resultSlots")
+    net.minecraft.world.inventory.ResultContainer foundry$result();
 }

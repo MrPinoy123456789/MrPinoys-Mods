@@ -24,6 +24,8 @@ abstract class CraftingGridMadeBy {
                                        @Local(argsOnly = true) Player player, @Local(argsOnly = true) CraftingContainer grid) {
         // a recipe kept for one race (Runesteel, the race weapons' starters) gives nothing to anyone else laid out by hand
         ItemStack allowed = foundry.mc.RecipeUnlocks.allowed(stack, player, grid);
-        original.call(result, slot, allowed.isEmpty() ? allowed : foundry.mc.MadeBy.sign(allowed, player, grid.getItems()));
+        // a grid repair keeps a Kill Counter (KillCounter.carry)
+        original.call(result, slot, allowed.isEmpty() ? allowed
+                : foundry.mc.KillCounter.carry(foundry.mc.MadeBy.sign(allowed, player, grid.getItems()), grid.getItems()));
     }
 }

@@ -80,16 +80,18 @@ public final class MadeBy {
         return result;
     }
 
-    /** The item's own lore with the maker's line under it. */
+    /** The item's own lore, then its Kill Counter line if it has one, then the maker's line when there is a maker. */
     static ItemLore lore(ItemStack stack, String name) {
         ItemLore own = stack.getItem().components().get(DataComponents.LORE);
         List<Component> lines = new ArrayList<>(own == null ? List.of() : own.lines());
-        lines.add(Component.literal(PREFIX + name).withStyle(s -> s.withColor(ChatFormatting.GRAY).withItalic(false)));
+        if (KillCounter.has(stack)) lines.add(KillCounter.line(KillCounter.count(stack)));
+        if (name != null) lines.add(Component.literal(PREFIX + name).withStyle(s -> s.withColor(ChatFormatting.GRAY).withItalic(false)));
         return new ItemLore(lines);
     }
 
     /**
-     * Rebuilds the line under the current item lore on every signed Foundry item the player carries, so a change to a
+     * Rebuilds the line (and a Kill Counter line) under the current item lore on every signed or counted Foundry item the
+     * player carries, so a change to a
      * Foundry item's lore reaches signed ones too. Vanilla items have no lore of their own to change and are left alone.
      */
     static void refresh(ServerPlayer player) {
@@ -98,7 +100,7 @@ public final class MadeBy {
             ItemStack stack = inv.getItem(slot);
             if (!(stack.getItem() instanceof FoundryItem)) continue;
             String name = maker(stack);
-            if (name == null) continue;
+            if (name == null && !KillCounter.has(stack)) continue;
             ItemLore want = lore(stack, name);
             if (!want.equals(stack.get(DataComponents.LORE))) stack.set(DataComponents.LORE, want);
         }

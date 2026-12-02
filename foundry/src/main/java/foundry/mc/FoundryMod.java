@@ -222,6 +222,7 @@ public final class FoundryMod implements ModInitializer {
         IncendiumSwap.register();
         IncendiumRevival.register();
         KillPowers.register();
+        KillCounter.register();
         NetherMobs.register();
         CinderWarden.register();
         NetherWarden.register();

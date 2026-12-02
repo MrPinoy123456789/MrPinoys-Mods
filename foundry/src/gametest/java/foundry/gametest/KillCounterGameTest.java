@@ -1,0 +1,205 @@
+package foundry.gametest;
+
+import foundry.mc.KillCounter;
+import java.util.List;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.GrindstoneMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/** The Kill Counter (owner, 2026-12-02): applied at the anvil, one per weapon, counting real player kills only. */
+public final class KillCounterGameTest {
+    /** Stands in for Charter's knock outs (a Friendly PvP area, a down, the Pit): the death is refused. */
+    private static final String KNOCK_OUT = "foundry.test.knock_out";
+
+    static {
+        // as Charter does: the refused death leaves them standing
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (!entity.entityTags().contains(KNOCK_OUT)) return true;
+            entity.setHealth(1);
+            return false;
+        });
+    }
+
+    @SuppressWarnings("removal")
+    private static ServerPlayer player(GameTestHelper helper, double x, double z) {
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        p.setGameMode(GameType.SURVIVAL);
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        p.getInventory().clearContent();
+        var at = helper.absoluteVec(new Vec3(x, 2, z));
+        p.snapTo(at.x, at.y, at.z, 0f, 0f);
+        return p;
+    }
+
+    private static ItemStack counter(int n) {
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(KillCounter.ITEM)), n);
+    }
+
+    private static AnvilMenu anvil(ServerPlayer player, ItemStack first, ItemStack second) {
+        AnvilMenu anvil = new AnvilMenu(0, player.getInventory());
+        anvil.getSlot(AnvilMenu.INPUT_SLOT).set(first);
+        anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(second);
+        anvil.createResult();
+        return anvil;
+    }
+
+    private static ItemStack counted(ItemStack weapon) {
+        ItemStack out = KillCounter.applied(weapon);
+        if (out.isEmpty()) throw new IllegalStateException("no counter on " + weapon);
+        return out;
+    }
+
+    private static String lastLore(ItemStack stack) {
+        var lore = stack.get(DataComponents.LORE);
+        return lore == null || lore.lines().isEmpty() ? "" : lore.lines().get(lore.lines().size() - 1).getString();
+    }
+
+    private static void killedBy(GameTestHelper helper, ServerPlayer victim, net.minecraft.world.damagesource.DamageSource source) {
+        victim.hurtServer(helper.getLevel(), source, 1000);
+    }
+
+    /** At the anvil: a weapon and a counter make a counted weapon for one level and one counter; never twice, never on a non weapon. */
+    @GameTest
+    public void aCounterGoesOnAWeaponOnceAtTheAnvil(GameTestHelper helper) {
+        var player = player(helper, 1.5, 1.5);
+        player.giveExperienceLevels(10);
+        var anvil = anvil(player, new ItemStack(Items.DIAMOND_SWORD), counter(2));
+        var slot = anvil.getSlot(AnvilMenu.RESULT_SLOT);
+        ItemStack result = slot.getItem().copy();
+        helper.assertTrue(KillCounter.has(result) && KillCounter.count(result) == 0, "the sword was not counted: " + result);
+        helper.assertValueEqual(lastLore(result), "Player kills: 0", "the line");
+        helper.assertValueEqual(anvil.getCost(), 1, "one level");
+        helper.assertFalse(result.isEnchanted() || result.hasFoil(), "it is not an enchantment");
+        helper.assertTrue(result.getOrDefault(DataComponents.REPAIR_COST, 0) == 0, "no repair cost added");
+        helper.assertTrue(slot.mayPickup(player), "the result can be taken");
+        ItemStack taken = slot.remove(1);
+        slot.onTake(player, taken);
+        helper.assertValueEqual(anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).getItem().getCount(), 1, "one counter used");
+        // one per weapon
+        helper.assertTrue(anvil(player, taken, counter(1)).getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), "a second counter went on");
+        // not a weapon
+        for (ItemStack no : List.of(new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIRT), new ItemStack(Items.DIAMOND_CHESTPLATE))) {
+            helper.assertTrue(anvil(player, no, counter(1)).getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(), "counted " + no);
+        }
+        // ranged and race weapons take one
+        for (ItemStack yes : List.of(new ItemStack(Items.BOW), new ItemStack(Items.CROSSBOW), new ItemStack(Items.TRIDENT), new ItemStack(Items.MACE),
+                new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:faeloria_staff_1"))),
+                new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse("kingdoms:goblin_snaghook_2"))))) {
+            helper.assertTrue(KillCounter.has(anvil(player, yes, counter(1)).getSlot(AnvilMenu.RESULT_SLOT).getItem()), "not counted: " + yes);
+        }
+        helper.succeed();
+    }
+
+    /** A real player kill with the blade counts one; a mob does not. */
+    @GameTest
+    public void aPlayerKillCountsOnTheBlade(GameTestHelper helper) {
+        var killer = player(helper, 1.5, 1.5);
+        var victim = player(helper, 3.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        killedBy(helper, victim, helper.getLevel().damageSources().playerAttack(killer));
+        helper.assertTrue(victim.isDeadOrDying(), "the victim did not die");
+        ItemStack sword = killer.getMainHandItem();
+        helper.assertValueEqual(KillCounter.count(sword), 1, "player kills");
+        helper.assertValueEqual(lastLore(sword), "Player kills: 1", "the line");
+        var zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(5.5, 2, 5.5));
+        zombie.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(killer), 1000);
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 1, "a mob kill counted");
+        helper.succeed();
+    }
+
+    /** The bow that fired the arrow counts, wherever it sits in the inventory, and a thrown trident counts on itself. */
+    @GameTest
+    public void aBowAndAThrownTridentCount(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        ItemStack bow = counted(new ItemStack(Items.BOW));
+        killer.getInventory().setItem(5, bow);
+        var arrow = new Arrow(level, killer, new ItemStack(Items.ARROW), bow.copy());
+        var first = player(helper, 3.5, 1.5);
+        killedBy(helper, first, level.damageSources().arrow(arrow, killer));
+        helper.assertValueEqual(KillCounter.count(killer.getInventory().getItem(5)), 1, "the bow's count");
+        var trident = new ThrownTrident(level, killer, counted(new ItemStack(Items.TRIDENT)));
+        var second = player(helper, 5.5, 1.5);
+        killedBy(helper, second, level.damageSources().trident(trident, killer));
+        helper.assertValueEqual(KillCounter.count(trident.getPickupItemStackOrigin()), 1, "the thrown trident's count");
+        arrow.discard();
+        trident.discard();
+        helper.succeed();
+    }
+
+    /** No count in a duel or the Pit (their fight tags), for the Juggernaut's fight, or for a knock out that is not a death. */
+    @GameTest
+    public void noCountInDuelsThePitOrKnockOuts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var killer = player(helper, 1.5, 1.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, counted(new ItemStack(Items.IRON_SWORD)));
+        int z = 1;
+        for (String tag : List.of("charter.duelling", "charter.fight", foundry.mc.Juggernaut.TAG)) {
+            var victim = player(helper, 4.5, z += 1);
+            victim.addTag(tag);
+            killedBy(helper, victim, level.damageSources().playerAttack(killer));
+            helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "counted with " + tag);
+        }
+        var knocked = player(helper, 6.5, 6.5);
+        knocked.addTag(KNOCK_OUT);
+        killedBy(helper, knocked, level.damageSources().playerAttack(killer));
+        helper.assertFalse(knocked.isDeadOrDying(), "the knock out killed");
+        helper.assertValueEqual(KillCounter.count(killer.getMainHandItem()), 0, "a knock out counted");
+        knocked.removeTag(KNOCK_OUT);
+        helper.succeed();
+    }
+
+    /** The count stays through an anvil rename, an anvil repair, the grindstone and a crafting grid repair. */
+    @GameTest
+    public void theCountStaysThroughRenameAndRepair(GameTestHelper helper) {
+        var player = player(helper, 1.5, 1.5);
+        player.giveExperienceLevels(30);
+        ItemStack sword = counted(new ItemStack(Items.DIAMOND_SWORD));
+        for (int i = 0; i < 4; i++) KillCounter.died(player(helper, 3.5, 3.5), withSword(helper, sword));
+        helper.assertValueEqual(KillCounter.count(sword), 4, "set up");
+        sword.setDamageValue(500);
+        // rename
+        AnvilMenu rename = new AnvilMenu(0, player.getInventory());
+        rename.getSlot(AnvilMenu.INPUT_SLOT).set(sword.copy());
+        rename.setItemName("Widowmaker");
+        ItemStack named = rename.getSlot(AnvilMenu.RESULT_SLOT).getItem();
+        helper.assertTrue(named.getHoverName().getString().equals("Widowmaker") && KillCounter.count(named) == 4, "rename lost it: " + named);
+        // repair with diamonds
+        ItemStack repaired = anvil(player, sword.copy(), new ItemStack(Items.DIAMOND, 2)).getSlot(AnvilMenu.RESULT_SLOT).getItem();
+        helper.assertTrue(repaired.getDamageValue() < 500 && KillCounter.count(repaired) == 4, "repair lost it: " + repaired);
+        helper.assertValueEqual(lastLore(repaired), "Player kills: 4", "the line after repair");
+        // the grindstone takes enchants, not the count
+        ItemStack enchanted = sword.copy();
+        enchanted.enchant(helper.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SHARPNESS), 3);
+        GrindstoneMenu grind = new GrindstoneMenu(0, player.getInventory());
+        grind.getSlot(0).set(enchanted);
+        ItemStack ground = grind.getSlot(2).getItem();
+        helper.assertTrue(!ground.isEnchanted() && KillCounter.count(ground) == 4, "the grindstone lost it: " + ground);
+        // a crafting grid repair carries the higher count of the two
+        ItemStack other = counted(new ItemStack(Items.DIAMOND_SWORD));
+        ItemStack fresh = KillCounter.carry(new ItemStack(Items.DIAMOND_SWORD), List.of(other, sword));
+        helper.assertValueEqual(KillCounter.count(fresh), 4, "the grid repair's count");
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.damagesource.DamageSource withSword(GameTestHelper helper, ItemStack sword) {
+        var killer = player(helper, 5.5, 5.5);
+        killer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        return helper.getLevel().damageSources().playerAttack(killer);
+    }
+}
