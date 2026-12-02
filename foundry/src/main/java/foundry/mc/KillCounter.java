@@ -39,9 +39,14 @@ import net.minecraft.world.item.component.ItemLore;
  *   Juggernaut (their tags) is not counted either.</li>
  *   <li><b>Whose weapon.</b> Charter makes some deaths itself, as a player attack by the killer with whatever the killer
  *   holds then (finishing a downed player, a combat log body's debt paid at the next login). A death that goes through
- *   the damage call counts the blow's own weapon. A death made without one (the debt) counts only the counted weapon
- *   that last hit that player in the last {@link #RECENT_TICKS}, and nothing when there was none. A combat log body is
- *   killed by a real blow, so a blow with a counted weapon counts; the debt paid for it at login counts nothing.</li>
+ *   the damage call counts the blow's own weapon. Charter tags the victim {@code charter.finishing} while it finishes a
+ *   down (a bleed out, a logout, a full prison), and then the killer's hand does not count: only the counted weapon of
+ *   the down blow, from the same killer, however long ago (Charter refuses hits on a downed player, so the last hit is
+ *   the down blow), and nothing when there was none. A death made without the damage call counts the counted weapon
+ *   that last hit that player in the last {@link #RECENT_TICKS}. Either way the weapon must still be in the killer's
+ *   inventory, so a thrown trident that made the down blow and was not picked up counts nothing. A combat log body is
+ *   killed by a real blow, so a blow with a counted weapon counts, unless the killer has a no count tag; the debt paid
+ *   for it at login (tagged {@code charter.debt}) counts nothing.</li>
  * </ul>
  */
 public final class KillCounter {
@@ -51,8 +56,16 @@ public final class KillCounter {
     static final String PREFIX = "Player kills: ";
     /** How long a hit is remembered as the last one on a player: 30 seconds. */
     static final long RECENT_TICKS = 600;
+    /** Charter tags a downed player it is finishing, for that damage call. */
+    static final String FINISHING = "charter.finishing";
+    /** Charter tags a player whose combat log debt it is paying, for that call. */
+    static final String DEBT = "charter.debt";
     /** Charter and the Pit tag duelling and fighting players; Charter tags the Juggernaut title holder. */
     private static final List<String> NO_COUNT_TAGS = List.of("charter.duelling", "charter.fight", Juggernaut.TAG);
+
+    /** A DISCONNECT phase after the default one, where Charter's listeners run. */
+    private static final net.minecraft.resources.Identifier AFTER_DEFAULT =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("foundry", "kill_counter_after_default");
 
     private KillCounter() {}
 
@@ -77,6 +90,10 @@ public final class KillCounter {
             return true;
         });
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register(KillCounter::died);
+        // Charter finishes a downed player who logs out from its own DISCONNECT listener; forget them only after that
+        var disconnect = net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT;
+        disconnect.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, AFTER_DEFAULT);
+        disconnect.register(AFTER_DEFAULT, (handler, server) -> forget(handler.getPlayer().getUUID()));
     }
 
     private static boolean thorns(DamageSource source) {
@@ -87,6 +104,12 @@ public final class KillCounter {
     static void clear() {
         HITS.clear();
         LETHAL.clear();
+    }
+
+    /** Drops what is remembered about a player who left. */
+    static void forget(java.util.UUID player) {
+        HITS.remove(player);
+        LETHAL.remove(player);
     }
 
     /** True for a Kill Counter item. */
@@ -175,17 +198,20 @@ public final class KillCounter {
 
     /** Counts a real player kill on the killer's weapon. Public for tests. */
     public static void died(LivingEntity slain, DamageSource source) {
+        Long lethal = LETHAL.remove(slain.getUUID());
+        Hit hit = HITS.remove(slain.getUUID());
         if (!(source.getEntity() instanceof ServerPlayer killer) || killer == slain || thorns(source)) return;
+        for (String tag : NO_COUNT_TAGS) {
+            if (slain.entityTags().contains(tag) || killer.entityTags().contains(tag)) return;
+        }
         if (slain instanceof ServerPlayer victim) {
-            Long lethal = LETHAL.remove(victim.getUUID());
-            Hit hit = HITS.remove(victim.getUUID());
-            for (String tag : NO_COUNT_TAGS) {
-                if (victim.entityTags().contains(tag) || killer.entityTags().contains(tag)) return;
-            }
-            if (lethal == null || lethal != victim.level().getGameTime()) {
-                // made without the damage call (a combat log debt): only the counted weapon that last hit them lately
+            if (victim.entityTags().contains(DEBT)) return;
+            boolean finishing = victim.entityTags().contains(FINISHING);
+            if (finishing || lethal == null || lethal != victim.level().getGameTime()) {
+                // a finished down (the last hit is the down blow, however old), or made without the damage call
+                // (only a recent hit): the counted weapon of that hit
                 if (hit == null || !hit.killer().equals(killer.getUUID()) || hit.weapon() == 0
-                        || victim.level().getGameTime() - hit.tick() > RECENT_TICKS) return;
+                        || !finishing && victim.level().getGameTime() - hit.tick() > RECENT_TICKS) return;
                 ItemStack live = find(killer, hit.weapon());
                 if (live != null) bump(live);
                 return;
