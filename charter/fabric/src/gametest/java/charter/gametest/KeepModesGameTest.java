@@ -12,6 +12,7 @@ import charter.org.Guests;
 import charter.org.actions.AddGuest;
 import charter.time.Durations;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,8 +20,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -167,6 +171,37 @@ public final class KeepModesGameTest {
                 helper.assertTrue(kingdom.equals(SpawnRules.viewingAt(kit.level, door)) && kingdom.equals(SpawnRules.viewingAt(kit.level, wall)),
                         "The keep is not being viewed, so the test proves nothing");
                 wrong.addAll(viewedKeep(kit, door, wall, friend, visitor, stranger, expired, "keep viewing"));
+                // With protection dropped a viewed keep stays locked: a Visitor still builds nothing.
+                boolean dropWas = kit.rt.knobs.dropKeepProtection;
+                kit.rt.knobs.dropKeepProtection = true;
+                try {
+                    kit.level.setBlockAndUpdate(wall, Blocks.COBBLESTONE.defaultBlockState());
+                    visitor.gameMode.destroyBlock(wall);
+                    if (kit.level.getBlockState(wall).isAir() || Protection.mayAct(visitor, kit.level, wall, Guests.Right.BUILDING)) {
+                        wrong.add("dropped protection: a Visitor could build");
+                    }
+                } finally {
+                    kit.rt.knobs.dropKeepProtection = dropWas;
+                }
+                // A Visitor trades as a stranger does, and a waxed sign still reads for a stranger.
+                BlockPos at = kit.pos(8, 2);
+                var villager = EntityTypes.VILLAGER.create(kit.level, EntitySpawnReason.COMMAND);
+                villager.snapTo(at.getX() + 0.5, kit.y, at.getZ() + 0.5);
+                kit.level.addFreshEntity(villager);
+                helper.assertTrue(kingdom.equals(SpawnRules.viewingAt(kit.level, villager.blockPosition())), "The villager is not in the viewed keep");
+                for (ServerPlayer p : List.of(visitor, stranger)) {
+                    p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    if (UseEntityCallback.EVENT.invoker().interact(p, kit.level, InteractionHand.MAIN_HAND, villager, null) != InteractionResult.PASS) {
+                        wrong.add("keep viewing: " + (p == visitor ? "a Visitor" : "a stranger") + " could not trade");
+                    }
+                }
+                BlockPos sign = kit.pos(4, -2);
+                kit.level.setBlockAndUpdate(sign, Blocks.OAK_SIGN.defaultBlockState());
+                if (kit.level.getBlockEntity(sign) instanceof SignBlockEntity be) be.setWaxed(true);
+                BlockHitResult signHit = new BlockHitResult(Vec3.atCenterOf(sign), Direction.UP, sign, false);
+                if (UseBlockCallback.EVENT.invoker().interact(stranger, kit.level, InteractionHand.MAIN_HAND, signHit) != InteractionResult.PASS) {
+                    wrong.add("keep viewing: a stranger could not read a waxed sign");
+                }
                 KeepModes.setMode(kit.rt, kingdom, KeepModes.Mode.PROTECTED);
                 // Server-wide build viewing is one switch, so it is on only inside this call (see ViewingGameTest).
                 Viewing.setOn(true);
